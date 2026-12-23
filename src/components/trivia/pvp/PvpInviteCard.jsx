@@ -3,30 +3,9 @@ import Link from 'next/link';
 import { authedFetch } from '../../../lib/authUtils';
 import { runAfterLoadIdle } from '../../../lib/trivia/afterLoadIdle.mjs';
 import { pvpEntryPointView } from '../../../lib/trivia/pvpEntryPointModel.mjs';
+// One quote cache shared with the World Hub's First Match Free badge.
+import { readPvpQuote } from '../../../lib/trivia/pvpQuoteClient.mjs';
 import styles from './PvpInviteCard.module.css';
-
-const QUOTE_CACHE_TTL_MS = 30_000;
-const quoteCache = new Map();
-
-function readQuote(accountKey) {
-    const now = Date.now();
-    const cached = quoteCache.get(accountKey);
-    if (cached?.promise) return cached.promise;
-    if (cached && now - cached.at < QUOTE_CACHE_TTL_MS) return Promise.resolve(cached.quote);
-    const promise = authedFetch('/api/trivia/pvp/quote', { method: 'GET', cache: 'no-store', credentials: 'same-origin' })
-        .then((resp) => (resp.ok ? resp.json().catch(() => null) : null))
-        .then((payload) => {
-            const quote = payload && payload.success === true ? payload : null;
-            quoteCache.set(accountKey, { quote, at: Date.now(), promise: null });
-            return quote;
-        })
-        .catch(() => {
-            quoteCache.delete(accountKey);
-            return null;
-        });
-    quoteCache.set(accountKey, { quote: null, at: 0, promise });
-    return promise;
-}
 
 /**
  * The PvP call to action used on the trivia lobby and the Nightly result.
@@ -41,7 +20,7 @@ export default function PvpInviteCard({ pvpEnabled = false, authState = 'loading
         if (pvpEnabled !== true || authState !== 'authenticated' || !accountKey) return undefined;
         let active = true;
         const cancel = runAfterLoadIdle(() => {
-            void readQuote(accountKey).then((next) => {
+            void readPvpQuote(accountKey, { fetchImpl: authedFetch }).then((next) => {
                 if (active) setQuote(next);
             });
         }, { delayMs: 0 });

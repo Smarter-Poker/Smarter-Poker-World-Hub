@@ -1,0 +1,51 @@
+/* #SMARTERDESIGN badge above the World Hub Trivia card. Same chrome readout
+   frame, panel and type as the Nightly countdown plate under the card; the
+   accent is the PvP "First Match Free" green, never yellow or gold. */
+.badge {
+    position: absolute;
+    z-index: 6;
+    top: 8px;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 28px;
+    max-width: calc(100% - 24px);
+    padding: 3px 14px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    color: #4ade80;
+    background: #0a1829;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 55%), inset 0 0 10px rgb(74 222 128 / 18%);
+    font-family: 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+}
+
+/* Illuminated status lamp, the hub's LED accent in the badge's green. */
+.lamp {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 6px rgb(74 222 128 / 90%), 0 0 2px #ffffff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lamp {
+        animation: hubFirstMatchFreeLamp 2.4s ease-in-out infinite;
+    }
+}
+
+@keyframes hubFirstMatchFreeLamp {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}

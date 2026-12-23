@@ -498,6 +498,10 @@ jobs:
       - name: An Invite Signup Reaches The Club Join
         run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
+      # Found by name, so a new test cannot be left out of the gate.
+      - name: Every Referral, Invite And Signup Test
+        run: node scripts/ci/run-referral-signup-tests.mjs
+
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free
       # CHECK 8 step that holds the footer's source pins.
@@ -636,6 +640,10 @@ jobs:
 
       - name: Verify Unlimited Arena Player Invites
         run: node --test __tests__/arena-invites-postgres.test.mjs
+
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
       - name: Messenger Statement And Invoice Browser Components
         env:
@@ -1872,6 +1880,7 @@ jobs:
             __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
             __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
+            __tests__/trivia-hub-first-match-free-badge.law.test.mjs \
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
@@ -1993,6 +2002,7 @@ jobs:
             __tests__/avatar-silhouette-bounds.test.mjs \
             __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
             __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/third-party-scripts-are-inventoried.test.mjs \
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
@@ -2066,6 +2076,7 @@ jobs:
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
+            __tests__/offerwall-activity-helper.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \

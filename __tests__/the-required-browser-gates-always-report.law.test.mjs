@@ -42,6 +42,17 @@ test('the required job exists under the name the ruleset matches', () => {
   assert.equal(fast.needs, undefined, 'the required job must not wait on, or be skipped by, another job');
 });
 
+test('the full Chromium and WebKit suite is required too, under a name and shape that always report', () => {
+  // Owner approved 2026-12-22. It had caught a lost-draft defect in Safari that
+  // merged anyway, because a failing check that blocks nothing is not read.
+  assert.equal(slow.name, 'Chromium and WebKit footer contract');
+  assert.equal(slow.strategy, undefined);
+  assert.equal(slow.needs, undefined);
+  assert.equal(slow['continue-on-error'], undefined);
+  assert.equal(slow.if, fast.if, 'it runs whenever the other required job runs');
+  assert.match(read('scripts/check-branch-protection.mjs'), /REQUIRED_CHECKS\s*=[\s\S]{0,1200}?'Chromium and WebKit footer contract'/);
+});
+
 test('the required job can never be skipped on a pull request', () => {
   const on = wf.on ?? wf[true];
   assert.ok(on && 'pull_request' in on, 'the workflow must run on pull requests');

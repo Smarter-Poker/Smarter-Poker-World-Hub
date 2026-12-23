@@ -752,6 +752,17 @@ export async function attemptKingsClubAdOfferAutoPayout(
       });
     } catch { /* welcome DM never blocks payout */ }
 
+  } else if (status === 'declined' && (data?.reason === 'duplicate_device' || data?.reason === 'duplicate_identity')) {
+    // Send a 1-to-1 Club Messenger notice in the KingFish <-> player thread so BOTH
+    // the player and Dan see why the free chips were auto-denied (idempotent: once per player).
+    try {
+      await sendDuplicateAccountDenialMessengerNotice(supabase, {
+        userId,
+        offerType,
+        reason: data.reason,
+      });
+    } catch { /* denial DM never blocks response */ }
+
   } else if (status === 'already_claimed') {
     // Reconcile club_invite_ticket_queue immediately so admin join cards never stay stuck on Pending.
     try {
@@ -1531,6 +1542,73 @@ export async function runKingsClubAdOfferSweep(
   }
 
   return out;
+}
+
+export const DUPLICATE_ACCOUNT_DENIAL_REASONS = new Set(['duplicate_device', 'duplicate_identity']);
+
+export function isDuplicateAccountDenial(offerOrResult) {
+  if (!offerOrResult || typeof offerOrResult !== 'object') return false;
+  const status = String(offerOrResult.status || '').toLowerCase();
+  const reason = String(offerOrResult.reason || offerOrResult.holdReason || offerOrResult.hold_reason || '').toLowerCase();
+  return status === 'declined' && DUPLICATE_ACCOUNT_DENIAL_REASONS.has(reason);
+}
+
+/**
+ * Best-effort 1-to-1 Messenger notice from KingFish (OWNER_USER_ID) when a
+ * player's free signup chips/ticket offer is auto-denied for sharing a device
+ * or identity with another account. Appears inside the KingFish <-> player
+ * thread so BOTH the player and Dan see it immediately in Messenger.
+ * Idempotent: strictly once per player.
+ */
+export async function sendDuplicateAccountDenialMessengerNotice(
+  supabase,
+  { userId, offerType = 'chips25', reason = 'duplicate_device' } = {},
+) {
+  if (!supabase || !userId || userId === OWNER_USER_ID || typeof supabase.rpc !== 'function') {
+    return { sent: false, reason: 'unavailable' };
+  }
+  const { data: convRes, error: convErr } = await supabase.rpc('fn_get_or_create_conversation', {
+    p_user_id: OWNER_USER_ID,
+    p_other_user_id: userId,
+    p_context_entity_id: null,
+    p_context_entity_type: null,
+  });
+  const convId = convRes?.conversation_id || null;
+  if (convErr || !convId) return { sent: false, reason: 'no_conversation' };
+
+  const { data: prior } = await supabase
+    .from('social_messages')
+    .select('id, content, media_metadata')
+    .eq('conversation_id', convId)
+    .eq('sender_id', OWNER_USER_ID)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (
+    Array.isArray(prior)
+    && prior.some(
+      (m) => Boolean(m?.media_metadata?.kc_ad_offer_denial)
+        || (typeof m?.content === 'string' && m.content.includes('not eligible for free chips')),
+    )
+  ) {
+    return { sent: false, reason: 'already_notified', conversationId: convId };
+  }
+
+  const rewardCopy = offerType === 'ticket35'
+    ? '35 Free Tournament Ticket'
+    : '25 Free Chips bonus';
+  const content = `Auto-Denied Free Bonus Notice: Your account was automatically denied the ${rewardCopy} because you already have another account on this device and are not eligible for free chips. Free signup promos are limited to one account per device.`;
+  const { error: msgErr } = await supabase.from('social_messages').insert({
+    conversation_id: convId,
+    sender_id: OWNER_USER_ID,
+    content,
+    media_metadata: {
+      kc_ad_offer_denial: reason || 'duplicate_device',
+      offer_type: offerType,
+      club_id: KINGS_CLUB_UUID,
+    },
+  });
+  if (msgErr) return { sent: false, reason: 'insert_failed' };
+  return { sent: true, conversationId: convId };
 }
 
 /**

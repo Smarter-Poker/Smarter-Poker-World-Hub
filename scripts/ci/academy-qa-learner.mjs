@@ -20,16 +20,23 @@
  * Its progress, attempts and rewards are its own. The verification evidence
  * names the fixture and records its reward ledger separately.
  *
- * SETUP (explicit, once, by an operator with the service credential; never
- * from a workflow):
- *   ACADEMY_QA_SETUP=1 NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
- *   ACADEMY_QA_PASSWORD=<at least 24 characters> node scripts/ci/academy-qa-learner.mjs
- * then store the same password as the ACADEMY_QA_PASSWORD Actions secret.
+ * NO PASSWORD EXISTS FOR IT (2026-12-22). It used to need one that a person had
+ * to choose, install and store as an Actions secret. Nobody did, so the nightly
+ * check never walked the Academy. Like the Trivia, Home Games and VIP menu
+ * fixtures, it is created without a password, and CI signs in with a one-use
+ * token minted by the service credential (no email is sent). The browser step
+ * holds only that session, never the service credential.
+ *
+ * USAGE (from a workflow step that holds SUPABASE_SERVICE_ROLE_KEY):
+ *   ACADEMY_QA_SETUP=1 node scripts/ci/academy-qa-learner.mjs setup
+ *   node scripts/ci/academy-qa-learner.mjs mint-session <absolute file>
  * Pinned by __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PROBE_ALLOWED_ACCOUNTS, isDedicatedProbeAccount } from '../../src/lib/probeIdentity.js';
 
@@ -95,42 +102,78 @@ export async function findAcademyQaLearner(admin, { maxPages = 50, perPage = 100
 }
 
 /**
- * Creates the marked learner if it is absent and installs its credential.
- * An existing account with the address that is not marked is refused, never
- * changed.
+ * Creates the marked learner, without a password, if it is absent. An existing
+ * account with the address that is not marked is refused, never changed.
  */
-export async function setupAcademyQaLearner({ admin, password }) {
-  assert.ok(typeof password === 'string' && password.length >= 24, 'ACADEMY_QA_PASSWORD must come from its dedicated secret');
+export async function setupAcademyQaLearner({ admin }) {
   let user = await findAcademyQaLearner(admin);
+  const created = !user;
   if (!user) {
-    const created = await admin.auth.admin.createUser({
-      email: ACADEMY_QA_LEARNER_EMAIL, password, email_confirm: true,
+    const result = await admin.auth.admin.createUser({
+      email: ACADEMY_QA_LEARNER_EMAIL, email_confirm: true,
       app_metadata: { academy_qualification_fixture: true, purpose: ACADEMY_QA_PURPOSE },
       user_metadata: { username: ACADEMY_QA_USERNAME, poker_alias: ACADEMY_QA_USERNAME, full_name: 'Academy Qualification Learner' },
     });
-    if (created.error) throw new Error('Academy learner creation was not acknowledged; read back the marked identity before retrying');
-    user = created.data?.user;
-  } else {
-    const updated = await admin.auth.admin.updateUserById(user.id, { password });
-    if (updated.error) throw new Error('Academy learner credential installation failed');
+    if (result.error) throw new Error('Academy learner creation was not acknowledged; read back the marked identity before retrying');
+    user = result.data?.user;
   }
   const confirmed = await admin.auth.admin.getUserById(user.id);
   if (confirmed.error) throw new Error('Academy learner readback failed');
-  return { userId: assertAcademyQaLearner(confirmed.data?.user), email: ACADEMY_QA_LEARNER_EMAIL };
+  return { userId: assertAcademyQaLearner(confirmed.data?.user), email: ACADEMY_QA_LEARNER_EMAIL, created };
+}
+
+/** One session for the marked learner. Refuses any other account. */
+export async function mintAcademyQaSession({ admin, anon }) {
+  const user = await findAcademyQaLearner(admin);
+  if (!user) throw new Error('learner-missing: run the Academy nightly workflow once with identity_setup');
+  const userId = assertAcademyQaLearner(user);
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: ACADEMY_QA_LEARNER_EMAIL });
+  const tokenHash = link.data?.properties?.hashed_token;
+  if (link.error || !tokenHash) throw new Error('Academy learner sign-in token was not issued');
+  const verified = await anon.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+  const session = verified.data?.session;
+  if (verified.error || !session) throw new Error('Academy learner sign-in was refused');
+  assert.equal(assertAcademyQaLearner(session.user), userId, 'the minted session belongs to another account');
+  return { session, userId };
+}
+
+/** The session the mint step left for the browser step, or null. */
+export function readMintedAcademySession(env) {
+  const file = env.ACADEMY_QA_SESSION_FILE;
+  if (!file || !fs.existsSync(file)) return null;
+  try {
+    const session = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return session?.access_token && session?.refresh_token && session?.user ? session : null;
+  } catch { return null; }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
+  const command = process.argv[2];
   try {
-    assert.equal(env.ACADEMY_QA_SETUP, '1', 'Explicit one-time learner setup required (ACADEMY_QA_SETUP=1)');
-    for (const key of ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'ACADEMY_QA_PASSWORD']) assert.ok(env[key]?.trim(), `${key} is required`);
-    assert.equal(env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, ''), AUTH_ORIGIN);
+    assert.ok(['setup', 'mint-session'].includes(command), 'usage: setup | mint-session <absolute file>');
+    for (const key of ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) assert.ok(env[key]?.trim(), `${key} is required`);
     const { createClient } = await import('@supabase/supabase-js');
-    const admin = createClient(AUTH_ORIGIN, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-    const result = await setupAcademyQaLearner({ admin, password: env.ACADEMY_QA_PASSWORD });
-    console.log(JSON.stringify({ status: 'ready', userId: result.userId, email: result.email }));
+    const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+    const admin = createClient(AUTH_ORIGIN, env.SUPABASE_SERVICE_ROLE_KEY, options);
+    if (command === 'setup') {
+      assert.equal(env.ACADEMY_QA_SETUP, '1', 'Explicit learner setup required (ACADEMY_QA_SETUP=1)');
+      console.log(JSON.stringify({ status: 'ready', ...await setupAcademyQaLearner({ admin }) }));
+    } else {
+      const out = process.argv[3];
+      assert.ok(out && path.isAbsolute(out), 'mint-session needs an absolute output file');
+      const anon = createClient(AUTH_ORIGIN, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
+      const { session, userId } = await mintAcademyQaSession({ admin, anon });
+      // Hide the tokens from every later log line of this job.
+      if (env.GITHUB_ACTIONS === 'true') {
+        console.log(`::add-mask::${session.access_token}`);
+        console.log(`::add-mask::${session.refresh_token}`);
+      }
+      fs.writeFileSync(out, JSON.stringify(session), { mode: 0o600 });
+      console.log(JSON.stringify({ status: 'session-ready', userId }));
+    }
   } catch (error) {
-    console.error('ACADEMY_QA_LEARNER_SETUP_FAILED:', error.message);
+    console.error('ACADEMY_QA_LEARNER_FAILED:', error.message);
     process.exitCode = 1;
   }
 }

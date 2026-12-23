@@ -1462,6 +1462,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SOCIAL_FEED_EXPECTED_SHA: ${{ inputs.expected_sha }}
           SOCIAL_FEED_SOURCE_SHA: ${{ github.sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Assert complete sanitized Social feed receipt
         run: node scripts/ci/social-feed-normal-live-check.mjs --check-receipt test-results/social-feed-normal/result.json
         env:
@@ -1529,11 +1530,13 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Summarise Bankroll Manager phone speed
         if: ${{ always() }}
         run: node scripts/ci/bankroll-phone-speed-summary.mjs test-results/bankroll-live
         env:
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Verify every published Bankroll Manager section with the designated test account
         if: ${{ !cancelled() }}
         run: npx playwright test --config=playwright.bankroll-live.config.ts --project=bankroll-live-mobile-375 --project=bankroll-live-desktop
@@ -1543,6 +1546,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Retain sanitized Bankroll Manager receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -1604,6 +1608,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Retain sanitized Bankroll Manager write receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -1678,6 +1683,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          SERVED_REVISION_TOKEN: ${{ github.token }}
       - name: Retain push/fold training screenshots and receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

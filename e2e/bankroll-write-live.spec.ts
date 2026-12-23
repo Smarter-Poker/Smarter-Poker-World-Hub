@@ -29,6 +29,7 @@
  * Run only through playwright.bankroll-write-live.config.ts (the
  * `bankroll-write-live` suite of .github/workflows/e2e-tests.yml).
  */
+import { servesRevision } from './fixtures/servedRevision.mjs';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -281,7 +282,8 @@ test('bankroll write paths on the published site, as the service account', async
   expect(EXPECTED_SHA, 'BANKROLL_LIVE_EXPECTED_SHA must be the full deployed commit SHA').not.toBeNull();
   const before = await readHealth();
   expect(before.ok).toBe(true);
-  expect(before.sha, 'production is not serving the pinned deployment').toBe(EXPECTED_SHA);
+  const servedBefore = await servesRevision(EXPECTED_SHA, before.sha);
+  expect(servedBefore.ok, servedBefore.detail).toBe(true);
 
   const ctx: Ctx = {
     uid: null, token: null, apikey: null, supabase: null,
@@ -544,5 +546,6 @@ test('bankroll write paths on the published site, as the service account', async
     writeReceipt();
   }
   const after = await readHealth();
-  expect(after.sha, 'production changed deployment while the suite ran').toBe(EXPECTED_SHA);
+  const servedAfter = await servesRevision(EXPECTED_SHA, after.sha);
+  expect(servedAfter.ok, servedAfter.detail).toBe(true);
 });
