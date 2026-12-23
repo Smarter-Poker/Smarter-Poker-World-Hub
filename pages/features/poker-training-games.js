@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-training-games.mjs';
 import SmarterMiniGtoDrill from '../../src/components/seo/SmarterMiniGtoDrill';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -83,6 +84,7 @@ function PokerTrainingGamesPage() {
         metaTitle="GTO Poker Training Games & Interactive Decision Drills | Smarter.Poker"
         description="Free Interactive GTO Poker Training Games With 100+ Scenarios Across MTT, Cash Games, Spins, And SNGs With Solver-Graded Decision Feedback."
         canonical="/features/poker-training-games"
+        gaps={gaps}
         badgeText="100+ GTO Decision Practice Scenarios"
         primaryCtaText="Start Training Games"
         primaryCtaHref="/hub/training"
