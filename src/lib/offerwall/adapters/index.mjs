@@ -27,6 +27,7 @@ import rapidoreachAdapter from './rapidoreach.mjs';
 import offeryAdapter from './offery.mjs';
 import smarterpokerAdapter from './smarterpoker.mjs';
 import gemiadAdapter, { registerGemiadWithMicroTaskEngine } from './gemiad.mjs';
+import myleadAdapter from './mylead.mjs';
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
@@ -58,6 +59,7 @@ const BUNDLED_ADAPTERS = Object.freeze([
   offeryAdapter,
   smarterpokerAdapter,
   gemiadAdapter,
+  myleadAdapter,
 ]);
 
 /**
@@ -73,6 +75,7 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'rapidoreach.mjs',
   'offery.mjs',
   'gemiad.mjs',
+  'mylead.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
@@ -238,11 +241,12 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG and GemiAd have a per-offer API. Never substitute a hosted wall.
+    // Offerwall.GG, GemiAd, and MyLead have per-offer APIs. Never substitute a hosted wall.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
       && adapter.id !== 'gemiad'
+      && adapter.id !== 'mylead'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
