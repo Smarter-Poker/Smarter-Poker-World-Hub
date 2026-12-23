@@ -66,7 +66,7 @@ test('Phase 69A Law 4: Unclubbed authenticated users receive transient KINGS CLU
   assert.match(nudge, /KINGS_CLUB_SESSION_KEY/);
   assert.match(nudge, /KINGS_CLUB_SNOOZE_KEY/);
   assert.match(nudge, /kings_club_nudge_tapped/);
-  assert.match(nudge, /router\.push\('\/hub\/club-arena'\)/);
+  assert.match(nudge, /window\.location\.assign\('\/hub\/club-arena'\)/);
   assert.match(nudge, /Join KINGS CLUB Free In Poker Arena/);
 });
 

@@ -95,7 +95,7 @@ export default function WelcomePackageNudge({
         }
         if (kingsClubMode) {
             try { capture('kings_club_nudge_tapped', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
-            router.push('/hub/club-arena');
+            window.location.assign('/hub/club-arena');
             return;
         }
         try { capture('welcome_nudge_tapped', { surface: 'hub', pendingVipChips: isVip }); } catch (_e) { /* best-effort */ }
