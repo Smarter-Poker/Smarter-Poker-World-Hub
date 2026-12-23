@@ -1,0 +1,247 @@
+.feed {
+  display: grid;
+  gap: 16px;
+  color: var(--sd-white-ink, #f2f7ff);
+}
+
+.header {
+  display: grid;
+  gap: 8px;
+}
+
+.capRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.capValue {
+  margin: 0;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.muted {
+  margin: 0;
+  color: var(--sd-silver, #bdd0e2);
+}
+
+.error {
+  margin: 0;
+  color: var(--sd-error-red, #ff5b6e);
+}
+
+.chips,
+.sortRow,
+.quickRow,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quickRow {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chip,
+.button,
+.card,
+.quickCard {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(8, 20, 40, 0.85);
+  color: var(--sd-white-ink, #f2f7ff);
+  cursor: pointer;
+}
+
+.chip,
+.button {
+  padding: 8px 12px;
+}
+
+.chipActive,
+.buttonPrimary {
+  background: linear-gradient(180deg, #1981ec, #0c55c0);
+  color: #f4f8ff;
+}
+
+.chip:focus-visible,
+.button:focus-visible,
+.card:focus-visible,
+.quickCard:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--sd-ice, #86daff);
+  outline-offset: 2px;
+}
+
+.select {
+  min-height: 44px;
+  margin-left: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(8, 20, 40, 0.85);
+  color: var(--sd-white-ink, #f2f7ff);
+}
+
+.sectionTitle {
+  margin: 0 0 8px;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-size: 1rem;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+}
+
+.card,
+.quickCard {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px;
+  text-align: left;
+  border-color: rgba(134, 218, 255, 0.28);
+  background: rgba(8, 20, 40, 0.72);
+}
+
+.quickCard {
+  min-width: 220px;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.thumb,
+.thumbFallback {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: #0b1a30;
+}
+
+.thumb {
+  object-fit: cover;
+}
+
+.thumbFallback {
+  display: grid;
+  place-items: center;
+  color: var(--sd-ice, #86daff);
+  font-weight: 700;
+}
+
+.title {
+  display: block;
+  color: #f4f8ff;
+}
+
+.meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--sd-silver, #bdd0e2);
+}
+
+.via {
+  display: block;
+  margin-top: 2px;
+  color: var(--sd-silver-dim, #9fbacc);
+  font-size: 12px;
+}
+
+.disclosure {
+  display: block;
+  margin-top: 4px;
+  color: var(--sd-silver, #bdd0e2);
+  font-size: 12px;
+}
+
+.diamonds {
+  color: var(--sd-ice, #86daff);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  color: var(--sd-ice, #86daff);
+  font-size: 12px;
+}
+
+.sentinel {
+  height: 1px;
+}
+
+.sheetScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(5, 14, 24, 0.62);
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--sp-footer-dock-height, 56px);
+  z-index: 41;
+  max-height: min(78vh, 640px);
+  overflow: auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: #071422;
+  border-top: 1px solid rgba(134, 218, 255, 0.35);
+  color: var(--sd-white-ink, #f2f7ff);
+}
+
+.sheet h3 {
+  margin: 0 0 8px;
+}
+
+.steps {
+  margin: 8px 0 12px;
+  padding-left: 18px;
+  color: var(--sd-white-ink, #f2f7ff);
+}
+
+.frameWrap {
+  display: grid;
+  gap: 8px;
+}
+
+.frame {
+  width: 100%;
+  min-height: 720px;
+  border: 0;
+  background: #06101f;
+}
+
+.history {
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    width: min(560px, calc(100vw - 32px));
+    transform: translateX(-50%);
+    border: 1px solid rgba(134, 218, 255, 0.35);
+    border-radius: 12px 12px 0 0;
+  }
+}
