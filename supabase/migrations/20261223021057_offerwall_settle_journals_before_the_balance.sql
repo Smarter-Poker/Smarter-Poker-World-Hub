@@ -5,9 +5,8 @@
 -- AUTHOR:      production alerts fleet (PRIMARY)
 -- AFFECTS:     public.fn_offerwall_settle
 -- IRREVERSIBLE: no
--- NEEDS:       20261223012443 offerwall_screenout_consolation (installed; its
---              file is on PR #4583). The body below is that installed body,
---              with three statements moved.
+-- NEEDS:       20261223012501_offerwall_screenout_consolation (installed). The
+--              body below is that body with three statements moved.
 --
 -- WHY:
 --   No Earn Diamonds reward has ever reached a real player. Every settlement
@@ -30,8 +29,8 @@
 --
 -- ROLLBACK:
 --   Reinstall the body with md5 f5dd25a2411cb89ecf6395cdfc28aec6, from
---   20261223012501_offerwall_screenout_consolation.sql on PR #4583. That
---   restores the refusal.
+--   20261223012501_offerwall_screenout_consolation.sql. That restores the
+--   refusal.
 -- =======================================================================
 
 BEGIN;

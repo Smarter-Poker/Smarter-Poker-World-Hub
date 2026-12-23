@@ -10,6 +10,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId, visibleOfferwallProviders } from '../../../src/lib/offerwall/providers.mjs';
 import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
+import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -42,7 +43,8 @@ export default async function handler(req, res) {
           name: provider.name,
           category: provider.category,
           kind: 'native',
-          offers,
+          offers: offers.map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+          disclosure: SCREENOUT_DISCLOSURE,
         });
         continue;
       }
@@ -53,6 +55,7 @@ export default async function handler(req, res) {
           name: provider.name,
           category: provider.category,
           error: `${provider.name} Could Not Be Opened.`,
+          disclosure: SCREENOUT_DISCLOSURE,
         });
         continue;
       }
@@ -61,6 +64,7 @@ export default async function handler(req, res) {
         name: provider.name,
         category: provider.category,
         wallUrl,
+        disclosure: SCREENOUT_DISCLOSURE,
       });
     } catch (error) {
       console.warn('[offerwall] wall url failed', provider.id, error?.message || error);
@@ -69,6 +73,7 @@ export default async function handler(req, res) {
         name: provider.name,
         category: provider.category,
         error: `${provider.name} Could Not Be Opened.`,
+        disclosure: SCREENOUT_DISCLOSURE,
       });
     }
   }
@@ -77,6 +82,7 @@ export default async function handler(req, res) {
   return res.status(200).json({
     userId: stableId,
     dailyCap: readDailyCap(process.env),
+    disclosure: SCREENOUT_DISCLOSURE,
     walls,
   });
 }
