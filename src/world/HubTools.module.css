@@ -55,12 +55,20 @@
 }
 
 .views {
+    position: relative;
     display: flex;
     gap: 2px;
-    padding: 1px;
-    border: 1px solid #3b78b8;
-    border-radius: 10px;
-    background: #020a16;
+    padding: 2px 6px;
+}
+
+/* The search bar's own frame, drawn behind so each button keeps 44px. */
+.views::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 6px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 fill / 8px stretch;
+    content: '';
 }
 
 .views button {
@@ -70,14 +78,15 @@
     height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
     background: none;
     color: #bdd0e2;
     cursor: pointer;
 }
 
 .views button[aria-pressed='true'] {
-    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
     color: #fff;
 }
 
