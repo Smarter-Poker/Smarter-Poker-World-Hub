@@ -8,10 +8,9 @@
     height: 56px;
     margin: 0 auto 10px;
     overflow: hidden;
-    border: 1px solid #829fbc;
-    border-radius: 12px;
-    background: linear-gradient(#1a5fc0, #0a3378 55%, #061d49);
-    box-shadow: inset 0 1px #b1dbff66;
+    border: 4px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 5px stretch;
+    background: linear-gradient(#1a5fc0, #0a3378 55%, #061d49) padding-box;
     font: 600 14px/1.25 Inter, system-ui, sans-serif;
 }
 
@@ -25,10 +24,11 @@
     text-decoration: none;
 }
 
+.strip a:active { filter: brightness(.85); }
 .strip a + a { border-left: 1px solid #829fbc; background: #04173899; }
 .strip strong { color: #fff; font-size: 16px; }
 .strip strong, .strip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.strip a:focus-visible { outline: 3px solid #fff; outline-offset: -4px; border-radius: 12px; }
+.strip a:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
 
 .inGrid { max-width: none; height: auto; min-height: 60px; margin: 0 0 14px; }
 

@@ -77,3 +77,16 @@ test('the self-hosted replacements stay self-hosted', () => {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `${file} is vendored`);
     }
 });
+
+/* CspViolationSpike, 2026-12-21: script-src allowed Google's One Tap client but
+   connect-src did not allow the calls it makes, so the script loaded and the
+   sign-in prompt could not work. A vendor client is allowed whole or not at
+   all: https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy */
+test('Google One Tap is allowed in every directive its client needs, scoped to /gsi/', () => {
+    assert.match(read('src/components/seo/SmarterGoogleOneTap.jsx'), /https:\/\/accounts\.google\.com\/gsi\/client/);
+    const google = (name) => directive(name).filter((t) => t.startsWith('https://accounts.google.com'));
+    assert.deepEqual(google('script-src'), ['https://accounts.google.com']);
+    assert.deepEqual(google('connect-src'), ['https://accounts.google.com/gsi/']);
+    assert.deepEqual(google('frame-src'), ['https://accounts.google.com/gsi/']);
+    assert.deepEqual(google('style-src'), ['https://accounts.google.com/gsi/style']);
+});

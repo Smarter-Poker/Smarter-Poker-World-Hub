@@ -8,7 +8,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { clientIp, ipAllowed } from '../../../src/lib/offerwall/crypto.mjs';
-import { getProvider, enabledProviders } from '../../../src/lib/offerwall/providers.mjs';
+import { getProvider, enabledProviders, stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import {
   normalizeQuery,
   publicRequestUrl,
@@ -16,6 +16,11 @@ import {
   rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
+import {
+  activityEventFromSettle,
+  offerIdFromPostback,
+  recordOfferwallActivity,
+} from '../../../src/lib/offerwall/activity.mjs';
 
 export const config = {
   api: {
@@ -106,6 +111,20 @@ export default async function handler(req, res) {
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
+  }
+
+  const activityEvent = activityEventFromSettle(event, result);
+  const activityUserId = stableOfferwallUserId(event.userId);
+  if (activityEvent && activityUserId) {
+    await recordOfferwallActivity(supabase, {
+      userId: activityUserId,
+      provider: provider.id,
+      offerId: offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
+      event: activityEvent,
+      transactionId: event.transactionId,
+      diamonds: result.diamonds || event.diamonds || 0,
+      title: query.offer_name || query.of_name || query.campaign_name || '',
+    });
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,
