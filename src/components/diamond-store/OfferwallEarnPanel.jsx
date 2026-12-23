@@ -77,7 +77,10 @@ export default function OfferwallEarnPanel() {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error || 'Offer walls could not be loaded');
         if (cancelled) return;
-        const walls = Array.isArray(payload.walls) ? payload.walls : [];
+        const walls = (Array.isArray(payload.walls) ? payload.walls : []).filter((wall) => (
+          wall && typeof wall.id === 'string' && wall.id
+          && (wall.kind === 'native' || (typeof wall.wallUrl === 'string' && wall.wallUrl))
+        ));
         setState({ status: 'ready', walls, dailyCap: payload.dailyCap || 0, error: '' });
         setActiveId(walls[0]?.id || '');
       } catch (error) {

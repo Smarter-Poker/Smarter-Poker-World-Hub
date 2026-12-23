@@ -7,7 +7,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { enabledProviders, stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
+import { stableOfferwallUserId, visibleOfferwallProviders } from '../../../src/lib/offerwall/providers.mjs';
 import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
   const walls = [];
-  for (const provider of enabledProviders(process.env)) {
+  for (const provider of visibleOfferwallProviders(process.env)) {
     try {
       if (provider.kind === 'native') {
         const offers = provider.id === 'ogads'
