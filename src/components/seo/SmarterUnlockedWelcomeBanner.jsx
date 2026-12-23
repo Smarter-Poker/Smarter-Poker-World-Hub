@@ -737,14 +737,14 @@ export default function SmarterUnlockedWelcomeBanner() {
         </div>
 
         <div className={styles.unlockedBannerActions}>
-          <Link
+          <a
             href="/hub/club-arena"
             className={styles.ctaPrimary}
             data-testid="unlocked-banner-join-kings-club"
             onClick={() => dismiss('join-kings-club')}
           >
             Join KINGS CLUB Free
-          </Link>
+          </a>
           <Link
             href="/hub/verify-phone?welcome=1"
             className={styles.ctaSecondary}
