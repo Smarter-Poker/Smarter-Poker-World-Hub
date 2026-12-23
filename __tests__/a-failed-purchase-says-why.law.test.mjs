@@ -425,6 +425,8 @@ test('the database holds the same law and no later migration lifts it', () => {
         .map((name) => ({ name, path: join(root, dir, name) }))
     )
     .sort((a, b) => (a.name < b.name ? -1 : 1));
+  // A discovery that found nothing would skip the loop below and pass.
+  assert.ok(files.length > 500, `expected the migration history, found ${files.length} files`);
   const code = (sql) => sql.replace(/--[^\n]*/g, '');
   const installers = files.filter((file) =>
     /ADD CONSTRAINT diamond_purchases_failed_has_reason CHECK/.test(code(readFileSync(file.path, 'utf8')))
