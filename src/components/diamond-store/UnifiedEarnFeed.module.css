@@ -78,7 +78,7 @@
 .card:focus-visible,
 .quickCard:focus-visible,
 .select:focus-visible {
-  outline: 2px solid var(--sd-ice, #86daff);
+  outline: 2px solid var(--sd-ice, #86daff) !important;
   outline-offset: 2px;
 }
 
