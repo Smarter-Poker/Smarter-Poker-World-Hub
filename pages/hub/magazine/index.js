@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
 import MagazineLiveEditionStrip from '../../../src/components/magazine/MagazineLiveEditionStrip.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
+import styles from '../../../src/components/magazine/MagazineNewsstand.module.css';
 import {
     FALLBACK_MAGAZINE_IMAGE,
     MagazinePageSheet,
@@ -141,6 +143,31 @@ export async function getServerSideProps({ res }) {
 const DEPARTMENT_FILTERS = [
     { key: 'all', label: 'All Departments' },
     ...MAGAZINE_TOC_GROUPS,
+];
+
+/** The newsstand's image header reuses the approved news scene and the magazine seal. */
+const NEWSSTAND_HEADER_ART = {
+    scene: '/images/smarterdesign/headers/news-scene.webp',
+    seal: '/images/magazine/brain-mark.webp',
+};
+
+const NEWSSTAND_FAQS = [
+    {
+        question: 'How Do I Read An Issue?',
+        answer: 'Open The Issue To Turn The Pages Like A Print Magazine, Or Choose Reader View For One Easy Column On A Phone. Your Place Is Saved, So Continue Reading Picks Up Where You Stopped.',
+    },
+    {
+        question: 'Can I Download Or Print It?',
+        answer: 'Yes. Download 48-Page PDF Saves The Whole Issue, And Print Edition Shows The Press Proof With Crop Marks For A Print Shop.',
+    },
+    {
+        question: 'What Is The Live Edition?',
+        answer: 'It Is This Month\u2019s Issue As It Comes Together, Refreshed Every Day With The Latest Poker News, New Smarter.Poker Features And Live Series. It Prints On The 1st.',
+    },
+    {
+        question: 'Can My Poker Room Get Printed Copies?',
+        answer: 'Yes. Choose Stock In Your Poker Room To Request Free Print Copies, Or Print The Table-Tent QR Kit For Your Tables.',
+    },
 ];
 
 export default function SmarterPokerMagazineNewsstandPage({
@@ -307,144 +334,45 @@ export default function SmarterPokerMagazineNewsstandPage({
                 />
             </Head>
 
-            <main
-                style={{
-                    minHeight: '100vh',
-                    background: '#05070a',
-                    color: '#ffffff',
-                    padding: '40px 16px 120px 16px',
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                }}
-            >
-                <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
-                    <header
-                        style={{
-                            background: '#0b1520',
-                            border: '1px solid #1b2c3d',
-                            borderRadius: 0,
-                            padding: '26px 28px',
-                            marginBottom: '26px',
-                        }}
+            <main className={`smarterdesign ${styles.page}`} data-magazine-newsstand="">
+                <div className={styles.wrap}>
+                    <BankrollImageHeader
+                        art="news"
+                        artwork={NEWSSTAND_HEADER_ART}
+                        section="magazine-newsstand"
+                        title="Smarter.Poker Magazine"
+                        titleId="magazine-newsstand-title"
+                        parent="Official Print & Digital Newsstand"
+                        back={{ href: '/hub', label: 'Back To The Hub' }}
+                        faqs={NEWSSTAND_FAQS}
+                        helpContent={
+                            <p>
+                                {MAGAZINE_TAGLINE}. Turn The Pages Like A Print Magazine, Switch To Reader View For Easy Reading On A Phone, Or
+                                Download The Whole Issue As A PDF.
+                            </p>
+                        }
                     >
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '12px',
-                                marginBottom: '10px',
-                            }}
-                        >
-                            <span
-                                style={{
-                                    color: '#4fc1b3',
-                                    fontSize: '12px',
-                                    fontWeight: 800,
-                                    letterSpacing: '2.6px',
-                                    textTransform: 'uppercase',
-                                }}
-                            >
-                                Official Print &amp; Digital Newsstand
-                            </span>
-
-                            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                                <Link
-                                    href="/hub/wire"
-                                    style={{
-                                        background: '#102131',
-                                        border: '1px solid #1b2c3d',
-                                        color: '#60a5fa',
-                                        borderRadius: 0,
-                                        padding: '5px 14px',
-                                        fontSize: '12.5px',
-                                        fontWeight: 800,
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    Read Weekly Wire &rarr;
-                                </Link>
-                                <Link
-                                    href="/hub/magazine/poker-rooms"
-                                    style={{
-                                        background: '#102131',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
-                                        borderRadius: 0,
-                                        padding: '5px 14px',
-                                        fontSize: '12.5px',
-                                        fontWeight: 800,
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    Stock In Your Poker Room
-                                </Link>
-                                <a
-                                    href="/hub/magazine/rss.xml"
-                                    type="application/rss+xml"
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        color: '#ffffff',
-                                        background: '#05070a',
-                                        border: '1px solid #1b2c3d',
-                                        borderRadius: 0,
-                                        padding: '5px 13px',
-                                        fontSize: '12.5px',
-                                        fontWeight: 700,
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
-                                    Magazine RSS
-                                </a>
-                            </div>
-                        </div>
-
-                        <h1
-                            style={{
-                                margin: '0 0 8px 0',
-                                fontSize: 'clamp(28px, 4.2vw, 40px)',
-                                fontWeight: 900,
-                                lineHeight: 1.15,
-                                color: '#ffffff',
-                                fontFamily: "Georgia, 'Times New Roman', serif",
-                            }}
-                        >
-                            Smarter.Poker Magazine
-                        </h1>
-                        <p style={{ margin: 0, color: '#9fb3c8', fontSize: '15px', lineHeight: 1.6, maxWidth: '780px' }}>
+                        <p className={styles.headerLine}>
                             {MAGAZINE_TAGLINE}. Turn The Pages Like A Print Magazine, Switch To Reader View For Easy Reading On A Phone, Or Download The Whole Issue As A PDF.
                         </p>
-                    </header>
+                    </BankrollImageHeader>
 
-                    <section
-                        aria-label="Current Magazine Issue Showcase"
-                        style={{
-                            background: 'linear-gradient(135deg, #0b1520 0%, #102131 100%)',
-                            border: '1px solid #1b2c3d',
-                            borderRadius: 0,
-                            padding: '28px',
-                            marginBottom: '28px',
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
-                            gap: '32px',
-                            alignItems: 'center',
-                        }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'center' }}>
-                            <div
-                                style={{
-                                    width: '100%',
-                                    maxWidth: '330px',
-                                    transform: 'perspective(1200px) rotateY(-6deg)',
-                                    boxShadow: '-14px 18px 38px rgba(0, 0, 0, 0.72), -4px 0 0 #4fc1b3',
-                                    borderRadius: 0,
-                                    overflow: 'hidden',
-                                    border: '1px solid #1b2c3d',
-                                }}
-                            >
+                    <nav className={styles.quickRow} aria-label="Magazine Shortcuts">
+                        <Link href="/hub/wire" className="sd-button">
+                            Read Weekly Wire &rarr;
+                        </Link>
+                        <Link href="/hub/magazine/poker-rooms" className="sd-button">
+                            Stock In Your Poker Room
+                        </Link>
+                        <a href="/hub/magazine/rss.xml" type="application/rss+xml" className="sd-button">
+                            <span aria-hidden="true" className={styles.rssDot}>&#9679;</span>
+                            Magazine RSS
+                        </a>
+                    </nav>
+
+                    <section aria-label="Current Magazine Issue Showcase" className={`sd-panel ${styles.panel} ${styles.showcase}`}>
+                        <div className={styles.coverStage}>
+                            <div className={styles.cover}>
                                 <MagazinePageSheet
                                     page={currentHero ? currentHero.frontPage : showcaseFrontPage}
                                     issueMeta={{
@@ -463,228 +391,76 @@ export default function SmarterPokerMagazineNewsstandPage({
                             </div>
                         </div>
 
-                        <div>
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                                <span
-                                    style={{
-                                        background: '#4fc1b3',
-                                        color: '#05070a',
-                                        fontSize: '11px',
-                                        fontWeight: 900,
-                                        letterSpacing: '1.5px',
-                                        textTransform: 'uppercase',
-                                        padding: '4px 10px',
-                                        borderRadius: 0,
-                                    }}
-                                >
+                        <div className={styles.showcaseBody}>
+                            <div className={styles.badges}>
+                                <span className={`sd-metric ${styles.badgeStrong}`}>
                                     {currentHero
                                         ? isPreviewOnly
                                             ? `Preview Staging \u2022 Issue #${currentHero.issueNumber}`
                                             : `Current Issue #${currentHero.issueNumber} \u2022 ${currentHero.periodLabel}`
                                         : `Inaugural Issue Compiling \u2022 ${fallbackPeriodLabel}`}
                                 </span>
-                                <span
-                                    style={{
-                                        background: '#05070a',
-                                        border: '1px solid #1b2c3d',
-                                        color: '#60a5fa',
-                                        fontSize: '11px',
-                                        fontWeight: 800,
-                                        padding: '4px 10px',
-                                        borderRadius: 0,
-                                    }}
-                                >
-                                    {`${currentHero?.pageCount || 48} Pages \u2022 Monthly Issue`}
-                                </span>
+                                <span className="sd-metric">{`${currentHero?.pageCount || 48} Pages \u2022 Monthly Issue`}</span>
                             </div>
 
-                            <h2
-                                style={{
-                                    margin: '0 0 10px 0',
-                                    fontSize: 'clamp(22px, 3.2vw, 32px)',
-                                    fontWeight: 900,
-                                    lineHeight: 1.18,
-                                    color: '#ffffff',
-                                    fontFamily: "Georgia, 'Times New Roman', serif",
-                                }}
-                            >
+                            <h2 className={styles.showcaseTitle}>
                                 {currentHero
                                     ? currentHero.coverHeadline
                                     : 'Inaugural Monthly Issue Compiling From The Smarter.Poker Vault'}
                             </h2>
 
-                            <p style={{ margin: '0 0 16px 0', fontSize: '15px', lineHeight: 1.6, color: '#9fb3c8' }}>
+                            <p className={styles.deck}>
                                 {currentHero
                                     ? currentHero.coverSubheadline
                                     : 'Our Continuous Vault Harvester Is Banking High-Resolution Championship Photography, Global POY Standings, Kings Club 25450 Results, And GTO Solver Columns For This Month.'}
                             </p>
 
                             {currentHero?.coverLines?.length > 0 && (
-                                <ul
-                                    style={{
-                                        margin: '0 0 20px 0',
-                                        padding: '0 0 0 18px',
-                                        color: '#ffffff',
-                                        fontSize: '14px',
-                                        lineHeight: 1.65,
-                                    }}
-                                >
+                                <ul className={styles.coverLines}>
                                     {currentHero.coverLines.slice(0, 3).map((line, idx) => (
                                         <li key={idx}>{line}</li>
                                     ))}
                                 </ul>
                             )}
 
-                            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                            <div className={styles.actions}>
                                 {currentHero ? (
                                     <>
+                                        <Link href={`/hub/magazine/${currentHero.slug}${previewSuffix}`} className="sd-button sd-primary">
+                                            Read The Issue &rarr;
+                                        </Link>
                                         {leadSavedPage > 1 && (
                                             <Link
                                                 href={`/hub/magazine/${currentHero.slug}?page=${leadSavedPage}${isPreviewOnly ? '&preview=1' : ''}`}
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    minHeight: '44px',
-                                                    background: '#102131',
-                                                    border: '2px solid #4fc1b3',
-                                                    color: '#4fc1b3',
-                                                    textDecoration: 'none',
-                                                    fontWeight: 900,
-                                                    fontSize: '14px',
-                                                    padding: '10px 18px',
-                                                    borderRadius: 0,
-                                                }}
+                                                className="sd-button"
                                             >
                                                 {`Continue Reading Issue #${currentHero.issueNumber} (Page ${leadSavedPage})`} &rarr;
                                             </Link>
                                         )}
-                                        <Link
-                                            href={`/hub/magazine/${currentHero.slug}${previewSuffix}`}
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                minHeight: '44px',
-                                                background: '#4fc1b3',
-                                                color: '#05070a',
-                                                textDecoration: 'none',
-                                                fontWeight: 900,
-                                                fontSize: '14px',
-                                                padding: '10px 20px',
-                                                borderRadius: 0,
-                                            }}
-                                        >
-                                            Read The Issue &rarr;
-                                        </Link>
-                                        <Link
-                                            href={`/hub/magazine/${currentHero.slug}${readerSuffix}`}
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                minHeight: '44px',
-                                                background: '#05070a',
-                                                border: '1px solid #60a5fa',
-                                                color: '#60a5fa',
-                                                textDecoration: 'none',
-                                                fontWeight: 800,
-                                                fontSize: '14px',
-                                                padding: '10px 18px',
-                                                borderRadius: 0,
-                                            }}
-                                        >
+                                        <Link href={`/hub/magazine/${currentHero.slug}${readerSuffix}`} className="sd-button">
                                             Reader View
                                         </Link>
                                         <a
                                             href={`/api/news/magazine-pdf?issue=${encodeURIComponent(currentHero.slug)}&download=1${isPreviewOnly ? '&preview=1' : ''}`}
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                minHeight: '44px',
-                                                background: '#05070a',
-                                                border: '1px solid #4fc1b3',
-                                                color: '#ffffff',
-                                                textDecoration: 'none',
-                                                fontWeight: 800,
-                                                fontSize: '14px',
-                                                padding: '10px 18px',
-                                                borderRadius: 0,
-                                            }}
+                                            className="sd-button"
                                         >
                                             Download 48-Page PDF
                                         </a>
-                                        <Link
-                                            href={`/hub/magazine/print/${currentHero.slug}${previewSuffix}`}
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                minHeight: '44px',
-                                                background: '#05070a',
-                                                border: '1px solid #1b2c3d',
-                                                color: '#ffffff',
-                                                textDecoration: 'none',
-                                                fontWeight: 800,
-                                                fontSize: '14px',
-                                                padding: '10px 18px',
-                                                borderRadius: 0,
-                                            }}
-                                        >
+                                        <Link href={`/hub/magazine/print/${currentHero.slug}${previewSuffix}`} className="sd-button">
                                             Print Edition
                                         </Link>
                                     </>
                                 ) : (
-                                    <Link
-                                        href="/hub/wire"
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            minHeight: '44px',
-                                            background: '#4fc1b3',
-                                            color: '#05070a',
-                                            textDecoration: 'none',
-                                            fontWeight: 900,
-                                            fontSize: '14px',
-                                            padding: '10px 20px',
-                                            borderRadius: 0,
-                                        }}
-                                    >
+                                    <Link href="/hub/wire" className="sd-button sd-primary">
                                         Read Weekly Wire Editions &rarr;
                                     </Link>
                                 )}
-
-                                <Link
-                                    href="/hub/magazine/poker-rooms"
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        minHeight: '44px',
-                                        background: '#102131',
-                                        border: '1px solid #4fc1b3',
-                                        color: '#4fc1b3',
-                                        textDecoration: 'none',
-                                        fontWeight: 800,
-                                        fontSize: '14px',
-                                        padding: '10px 18px',
-                                        borderRadius: 0,
-                                    }}
-                                >
+                            </div>
+                            <div className={styles.actions}>
+                                <Link href="/hub/magazine/poker-rooms" className="sd-button">
                                     Stock In Your Poker Room
                                 </Link>
-
-                                <Link
-                                    href="/hub/magazine/table-tent"
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        minHeight: '44px',
-                                        background: '#05070a',
-                                        border: '1px solid #60a5fa',
-                                        color: '#60a5fa',
-                                        textDecoration: 'none',
-                                        fontWeight: 800,
-                                        fontSize: '14px',
-                                        padding: '10px 18px',
-                                        borderRadius: 0,
-                                    }}
-                                >
+                                <Link href="/hub/magazine/table-tent" className="sd-button">
                                     Table-Tent QR Kit
                                 </Link>
                             </div>
@@ -693,39 +469,22 @@ export default function SmarterPokerMagazineNewsstandPage({
 
                     <MagazineLiveEditionStrip board={liveBoard} />
 
-                    <div style={{ marginBottom: '28px' }}>
+                    <div className={styles.capture}>
                         <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine" source="capture:magazine" />
                     </div>
 
-                    <section aria-label="Magazine Back-Issue Rack">
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '12px',
-                                marginBottom: '14px',
-                            }}
-                        >
-                            <h2
-                                style={{
-                                    margin: 0,
-                                    fontSize: '16px',
-                                    fontWeight: 900,
-                                    letterSpacing: '1.6px',
-                                    textTransform: 'uppercase',
-                                    color: '#60a5fa',
-                                }}
-                            >
-                                Magazine Archive &amp; Department Index
-                            </h2>
-                            <span style={{ color: '#9fb3c8', fontSize: '13px', fontWeight: 700 }}>
+                    <section aria-label="Magazine Back-Issue Rack" className={`sd-panel ${styles.panel}`}>
+                        <div className={styles.rackHead}>
+                            <div>
+                                <p className={styles.kicker}>Every Issue In One Rack</p>
+                                <h2 className={styles.rackTitle}>Magazine Archive &amp; Department Index</h2>
+                            </div>
+                            <span className="sd-metric">
                                 {`${filteredIssues.length} Of ${allDisplayIssues.length} ${allDisplayIssues.length === 1 ? 'Issue' : 'Issues'}`}
                             </span>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                        <div className={styles.searchRow}>
                             <input
                                 type="search"
                                 value={searchQuery}
@@ -735,38 +494,16 @@ export default function SmarterPokerMagazineNewsstandPage({
                                 onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 placeholder="Search Issues, Cover Stories, Strategy Columns Or POY"
                                 aria-label="Search Magazine Issues And Departments"
-                                style={{
-                                    flex: '1 1 260px',
-                                    background: '#0b1520',
-                                    border: '1px solid #1b2c3d',
-                                    borderRadius: 0,
-                                    padding: '11px 16px',
-                                    color: '#ffffff',
-                                    fontSize: '16px',
-                                    outline: 'none',
-                                }}
+                                className={styles.search}
                             />
                             {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery('')}
-                                    style={{
-                                        background: '#102131',
-                                        border: '1px solid #1b2c3d',
-                                        color: '#4fc1b3',
-                                        borderRadius: 0,
-                                        padding: '11px 16px',
-                                        fontSize: '13.5px',
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
-                                >
+                                <button type="button" onClick={() => setSearchQuery('')} className="sd-button">
                                     Clear Search
                                 </button>
                             )}
                         </div>
 
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
+                        <div className={styles.filters} role="group" aria-label="Magazine Departments">
                             {DEPARTMENT_FILTERS.map((dept) => {
                                 const selected = activeDepartment === dept.key;
                                 return (
@@ -774,16 +511,8 @@ export default function SmarterPokerMagazineNewsstandPage({
                                         key={dept.key}
                                         type="button"
                                         onClick={() => setActiveDepartment(dept.key)}
-                                        style={{
-                                            background: selected ? '#4fc1b3' : '#0b1520',
-                                            color: selected ? '#05070a' : '#9fb3c8',
-                                            border: `1px solid ${selected ? '#4fc1b3' : '#1b2c3d'}`,
-                                            borderRadius: 0,
-                                            padding: '7px 14px',
-                                            fontSize: '12.5px',
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                        }}
+                                        aria-pressed={selected}
+                                        className={`sd-button ${styles.filter}${selected ? ` sd-primary ${styles.filterOn}` : ''}`}
                                     >
                                         {dept.label}
                                     </button>
@@ -792,55 +521,24 @@ export default function SmarterPokerMagazineNewsstandPage({
                         </div>
 
                         {filteredIssues.length === 0 ? (
-                            <div
-                                style={{
-                                    background: '#0b1520',
-                                    border: '1px solid #1b2c3d',
-                                    borderRadius: 0,
-                                    padding: '32px 24px',
-                                    textAlign: 'center',
-                                }}
-                            >
-                                <h3 style={{ margin: '0 0 8px 0', fontSize: '19px', fontWeight: 800, color: '#ffffff' }}>
+                            <div className={styles.empty}>
+                                <h3 className={styles.emptyTitle}>
                                     {allDisplayIssues.length === 0
                                         ? 'Inaugural Issue Compiling In The Monthly Vault'
                                         : 'No Matching Magazine Issues Found'}
                                 </h3>
-                                <p style={{ margin: '0 auto 18px auto', maxWidth: '580px', color: '#9fb3c8', fontSize: '14.5px', lineHeight: 1.6 }}>
+                                <p className={styles.deck}>
                                     {allDisplayIssues.length === 0
                                         ? 'While Our First 48-Page Monthly Issue Completes Compilation, Read Every Weekly Wire Dispatch Or Request Complimentary Print Copies For Your Cardroom.'
                                         : 'Try Clearing Your Search Query Or Selecting All Departments Above.'}
                                 </p>
-                                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                <div className={`${styles.actions} ${styles.center}`}>
                                     {allDisplayIssues.length === 0 ? (
                                         <>
-                                            <Link
-                                                href="/hub/wire"
-                                                style={{
-                                                    background: '#4fc1b3',
-                                                    color: '#05070a',
-                                                    borderRadius: 0,
-                                                    padding: '10px 18px',
-                                                    fontSize: '13.5px',
-                                                    fontWeight: 800,
-                                                    textDecoration: 'none',
-                                                }}
-                                            >
+                                            <Link href="/hub/wire" className="sd-button sd-primary">
                                                 Read Weekly Wire
                                             </Link>
-                                            <Link
-                                                href="/hub/magazine/poker-rooms"
-                                                style={{
-                                                    background: '#102131',
-                                                    border: '1px solid #60a5fa',
-                                                    color: '#60a5fa',
-                                                    borderRadius: 0,
-                                                    padding: '10px 18px',
-                                                    fontSize: '13.5px',
-                                                    fontWeight: 800,
-                                                    textDecoration: 'none',
-                                                }}
-                                            >
+                                            <Link href="/hub/magazine/poker-rooms" className="sd-button">
                                                 Stock In Your Poker Room
                                             </Link>
                                         </>
@@ -851,16 +549,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 setSearchQuery('');
                                                 setActiveDepartment('all');
                                             }}
-                                            style={{
-                                                background: '#4fc1b3',
-                                                border: 'none',
-                                                color: '#05070a',
-                                                borderRadius: 0,
-                                                padding: '10px 18px',
-                                                fontSize: '13.5px',
-                                                fontWeight: 800,
-                                                cursor: 'pointer',
-                                            }}
+                                            className="sd-button sd-primary"
                                         >
                                             Reset Filters
                                         </button>
@@ -868,30 +557,13 @@ export default function SmarterPokerMagazineNewsstandPage({
                                 </div>
                             </div>
                         ) : (
-                            <div
-                                style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
-                                    gap: '20px',
-                                }}
-                            >
+                            <div className={styles.rack}>
                                 {filteredIssues.map((iss) => (
-                                    <article
-                                        key={iss.id}
-                                        style={{
-                                            background: '#0b1520',
-                                            border: '1px solid #1b2c3d',
-                                            borderRadius: 0,
-                                            overflow: 'hidden',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            justifyContent: 'space-between',
-                                        }}
-                                    >
+                                    <article key={iss.id} className={styles.issueCard}>
                                         <div>
                                             <Link
                                                 href={`/hub/magazine/${iss.slug}${iss.status !== 'published' ? '?preview=1' : ''}`}
-                                                style={{ display: 'block', position: 'relative', background: '#05070a' }}
+                                                className={styles.issueCover}
                                             >
                                                 <img
                                                     src={magazineScreenImageUrl(iss.coverImageUrl, 640) || FALLBACK_MAGAZINE_IMAGE}
@@ -901,96 +573,40 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                     loading="lazy"
                                                     decoding="async"
                                                     onError={handleMagazineImageError}
-                                                    style={{
-                                                        width: '100%',
-                                                        aspectRatio: '8.375 / 10.875',
-                                                        objectFit: 'cover',
-                                                        display: 'block',
-                                                    }}
                                                 />
                                             </Link>
 
-                                            <div style={{ padding: '16px' }}>
-                                                <div
-                                                    style={{
-                                                        display: 'flex',
-                                                        justifyContent: 'space-between',
-                                                        fontSize: '11.5px',
-                                                        fontWeight: 800,
-                                                        color: '#4fc1b3',
-                                                        textTransform: 'uppercase',
-                                                        letterSpacing: '1.2px',
-                                                        marginBottom: '6px',
-                                                    }}
-                                                >
+                                            <div className={styles.issueBody}>
+                                                <div className={styles.issueMeta}>
                                                     <span>{`Issue #${iss.issueNumber}`}</span>
-                                                    <span style={{ color: '#9fb3c8' }}>{iss.periodLabel}</span>
+                                                    <span className={styles.issuePeriod}>{iss.periodLabel}</span>
                                                 </div>
-                                                <h3
-                                                    style={{
-                                                        margin: '0 0 6px 0',
-                                                        fontSize: '17px',
-                                                        fontWeight: 800,
-                                                        lineHeight: 1.3,
-                                                        color: '#ffffff',
-                                                    }}
-                                                >
-                                                    {iss.coverHeadline}
-                                                </h3>
-                                                <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.48, color: '#9fb3c8' }}>
-                                                    {iss.coverSubheadline}
-                                                </p>
+                                                <h3 className={styles.issueTitle}>{iss.coverHeadline}</h3>
+                                                <p className={styles.issueDeck}>{iss.coverSubheadline}</p>
                                             </div>
                                         </div>
 
-                                        <div
-                                            style={{
-                                                padding: '12px 16px 16px 16px',
-                                                borderTop: '1px solid #1b2c3d',
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                gap: '8px',
-                                                flexWrap: 'wrap',
-                                            }}
-                                        >
+                                        <div className={styles.issueActions}>
                                             <Link
                                                 href={
                                                     savedProgressMap[iss.slug] > 1
                                                         ? `/hub/magazine/${iss.slug}?page=${savedProgressMap[iss.slug]}${iss.status !== 'published' ? '&preview=1' : ''}`
                                                         : `/hub/magazine/${iss.slug}${iss.status !== 'published' ? '?preview=1' : ''}`
                                                 }
-                                                style={{
-                                                    color: '#4fc1b3',
-                                                    fontSize: '13px',
-                                                    fontWeight: 800,
-                                                    textDecoration: 'none',
-                                                }}
+                                                className="sd-button sd-primary"
                                             >
                                                 {savedProgressMap[iss.slug] > 1
                                                     ? `Continue Page ${savedProgressMap[iss.slug]}`
                                                     : 'Flip Open'}{' '}
                                                 &rarr;
                                             </Link>
-                                            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                                <a
-                                                    href={`/api/news/magazine-pdf?issue=${encodeURIComponent(iss.slug)}&download=1`}
-                                                    style={{
-                                                        color: '#9fb3c8',
-                                                        fontSize: '12.5px',
-                                                        fontWeight: 700,
-                                                        textDecoration: 'none',
-                                                    }}
-                                                >
+                                            <div className={styles.issueLinks}>
+                                                <a href={`/api/news/magazine-pdf?issue=${encodeURIComponent(iss.slug)}&download=1`} className="sd-button">
                                                     PDF
                                                 </a>
                                                 <Link
                                                     href={`/hub/magazine/print/${iss.slug}${iss.status !== 'published' ? '?preview=1' : ''}`}
-                                                    style={{
-                                                        color: '#60a5fa',
-                                                        fontSize: '12.5px',
-                                                        fontWeight: 700,
-                                                        textDecoration: 'none',
-                                                    }}
+                                                    className="sd-button"
                                                 >
                                                     Print Sheet
                                                 </Link>
@@ -1001,7 +617,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                             </div>
                         )}
                     </section>
-                    <div style={{ marginTop: 28 }}>
+                    <div className={styles.unlock}>
                         <SmarterAccountUnlockGate
                             variant="editorial-wire"
                             context="magazine-index"
