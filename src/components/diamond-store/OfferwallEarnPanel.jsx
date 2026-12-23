@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import supabase from '../../lib/supabase';
+import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 
 const panelStyle = {
@@ -60,40 +60,73 @@ export default function OfferwallEarnPanel() {
   const [state, setState] = useState({ status: 'loading', walls: [], dailyCap: 0, error: '' });
   const [activeId, setActiveId] = useState('');
   const [openOffer, setOpenOffer] = useState(null);
+  const [frameFailed, setFrameFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
+      // Read the same stored session the rest of the store uses. getSession()
+      // alone can hang on the auth lock or return empty while the header still
+      // shows the signed-in account, which left this panel on its sign-in line.
+      let token = null;
+      try {
+        token = await Promise.race([
+          getFreshAccessToken(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+        ]);
+      } catch {
+        token = null;
+      }
+      if (!token && getAuthUser()) {
+        if (!cancelled) {
+          setState({
+            status: 'error',
+            walls: [],
+            dailyCap: 0,
+            error: 'Offer walls could not read this sign-in. Try again.',
+          });
+        }
+        return;
+      }
       if (!token) {
         if (!cancelled) setState({ status: 'signed_out', walls: [], dailyCap: 0, error: '' });
         return;
       }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
         const response = await fetch('/api/offerwall/walls', {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error || 'Offer walls could not be loaded');
         if (cancelled) return;
         const walls = (Array.isArray(payload.walls) ? payload.walls : []).filter((wall) => (
           wall && typeof wall.id === 'string' && wall.id
-          && (wall.kind === 'native' || (typeof wall.wallUrl === 'string' && wall.wallUrl))
         ));
         setState({ status: 'ready', walls, dailyCap: payload.dailyCap || 0, error: '' });
         setActiveId(walls[0]?.id || '');
       } catch (error) {
         if (!cancelled) {
-          setState({ status: 'error', walls: [], dailyCap: 0, error: error.message || 'Offer walls could not be loaded' });
+          const timedOut = error?.name === 'AbortError';
+          setState({
+            status: 'error',
+            walls: [],
+            dailyCap: 0,
+            error: timedOut ? 'Offer walls took too long to load. Try again.' : (error.message || 'Offer walls could not be loaded'),
+          });
         }
+      } finally {
+        clearTimeout(timer);
       }
     }
     load();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   if (state.status === 'loading') {
     return <p style={{ color: '#bdd0e2' }}>Loading Offer Walls...</p>;
@@ -102,7 +135,14 @@ export default function OfferwallEarnPanel() {
     return <p style={{ color: '#bdd0e2' }}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
   }
   if (state.status === 'error') {
-    return <p style={{ color: '#ff8a93' }}>{state.error}</p>;
+    return (
+      <div style={{ display: 'grid', gap: 8 }}>
+        <p style={{ color: '#ff8a93', margin: 0 }}>{state.error}</p>
+        <button type="button" style={buttonStyle} onClick={() => setReloadKey((value) => value + 1)}>
+          Try Again
+        </button>
+      </div>
+    );
   }
   if (state.walls.length === 0) {
     return (
@@ -147,6 +187,7 @@ export default function OfferwallEarnPanel() {
             onClick={() => {
               setActiveId(wall.id);
               setOpenOffer(null);
+              setFrameFailed(false);
             }}
             style={wall.id === active.id ? activeButtonStyle : buttonStyle}
           >
@@ -162,7 +203,9 @@ export default function OfferwallEarnPanel() {
           origin starts go through that handler, which redirects only to the
           store allowlist and otherwise returns the player to the wall. The
           native webview must apply the same allowlist itself. */}
-      {native ? (
+      {active.error ? (
+        <p style={{ color: '#ff8a93', margin: 0 }}>{active.error}</p>
+      ) : native ? (
         openOffer ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <button type="button" style={buttonStyle} onClick={() => setOpenOffer(null)}>
@@ -173,7 +216,7 @@ export default function OfferwallEarnPanel() {
               src={openOffer.frameUrl}
               style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
               allow="clipboard-write"
-              sandbox="allow-scripts allow-forms allow-same-origin"
+              sandbox="allow-scripts allow-forms allow-same-origin allow-storage-access-by-user-activation"
               referrerPolicy="no-referrer"
             />
           </div>
@@ -224,14 +267,17 @@ export default function OfferwallEarnPanel() {
             ))}
           </div>
         )
+      ) : frameFailed || !active.wallUrl ? (
+        <p style={{ color: '#ff8a93', margin: 0 }}>{active.name} could not be opened.</p>
       ) : (
         <iframe
           title={`${active.name} Offer Wall`}
           src={active.wallUrl}
           style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
           allow="clipboard-write"
-          sandbox="allow-scripts allow-forms allow-same-origin"
+          sandbox="allow-scripts allow-forms allow-same-origin allow-storage-access-by-user-activation"
           referrerPolicy="no-referrer"
+          onError={() => setFrameFailed(true)}
         />
       )}
     </div>

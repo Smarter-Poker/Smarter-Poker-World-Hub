@@ -47,7 +47,15 @@ export default async function handler(req, res) {
         continue;
       }
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
-      if (!wallUrl) continue;
+      if (!wallUrl) {
+        walls.push({
+          id: provider.id,
+          name: provider.name,
+          category: provider.category,
+          error: `${provider.name} could not be opened.`,
+        });
+        continue;
+      }
       walls.push({
         id: provider.id,
         name: provider.name,
@@ -56,6 +64,12 @@ export default async function handler(req, res) {
       });
     } catch (error) {
       console.warn('[offerwall] wall url failed', provider.id, error?.message || error);
+      walls.push({
+        id: provider.id,
+        name: provider.name,
+        category: provider.category,
+        error: `${provider.name} could not be opened.`,
+      });
     }
   }
 
