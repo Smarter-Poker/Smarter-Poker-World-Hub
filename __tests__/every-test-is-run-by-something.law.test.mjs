@@ -23,8 +23,8 @@ test('a required job runs the leftover tests and can fail on them', () => {
 
 test('a test nobody lists is in the set, and only PostgreSQL 17 keeps one out', () => {
     const { run, postgres } = unlistedTests();
-    assert.ok(run.includes('every-test-is-run-by-something.law.test.mjs'));
-    assert.ok(!run.includes('invite-signup-reaches-the-club-join.law.test.mjs'), 'already listed, would run twice');
+    assert.ok(run.includes('__tests__/every-test-is-run-by-something.law.test.mjs'));
+    assert.ok(!run.includes('__tests__/invite-signup-reaches-the-club-join.law.test.mjs'), 'already listed, would run twice');
     // Raising this number means writing a test nothing runs: give it a workflow step.
     assert.ok(postgres.length <= 6, `${postgres.length} PostgreSQL tests are run by nothing: ${postgres.join(', ')}`);
 });

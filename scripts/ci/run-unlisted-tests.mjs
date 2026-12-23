@@ -1,5 +1,5 @@
 /**
- * Runs every test in __tests__ that no workflow or npm script runs.
+ * Runs every test in __tests__ and tests that no workflow or npm script runs.
  *
  * On 2026-12-22, 932 of this repository's test files were run by nothing. The
  * gate lists its tests by hand, so a law could be written, merged with its fix
@@ -18,6 +18,9 @@ import { referralSignupTests } from './run-referral-signup-tests.mjs';
 const ROOT = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8');
 
+/** Attack a running server named by TEST_URL; they prove nothing without one. */
+const NEEDS_SERVER = new Set(['tests/orb4-concurrency.test.js', 'tests/orb4-red-team.test.js', 'tests/orb7_red_team.test.mjs']);
+
 /** Starts its own PostgreSQL 17, which this job does not have. */
 const needsPostgres = (source) => /\binitdb\b|\bPG17_BIN\b|\bPG_BIN\b/.test(source);
 
@@ -27,12 +30,14 @@ export function unlistedTests() {
             .map((f) => read(`.github/workflows/${f}`)),
         JSON.stringify(JSON.parse(read('package.json')).scripts),
     ].join('\n').replace(/^\s*#.*$/gm, '');
-    const globs = [...commands.matchAll(/__tests__\/([\w./-]*\*[\w.*/-]*)/g)]
+    const globs = [...commands.matchAll(/\b((?:__tests__|tests)\/[\w./-]*\*[\w.*/-]*)/g)]
         .map((m) => new RegExp(`^${m[1].replace(/\./g, '\\.').replace(/\*+/g, '.*')}$`));
-    const files = readdirSync(new URL('__tests__/', ROOT)).filter((f) => /\.test\.mjs$/.test(f)).sort();
-    const referral = new Set(referralSignupTests());
-    const left = files.filter((f) => !referral.has(f) && !commands.includes(f) && !globs.some((g) => g.test(f)));
-    const postgres = left.filter((f) => needsPostgres(read(`__tests__/${f}`)));
+    const elsewhere = new Set([...NEEDS_SERVER, ...referralSignupTests().map((f) => `__tests__/${f}`)]);
+    const left = ['__tests__', 'tests']
+        .flatMap((dir) => readdirSync(new URL(`${dir}/`, ROOT)).sort().map((f) => `${dir}/${f}`))
+        .filter((f) => /\.test\.m?js$/.test(f) && !elsewhere.has(f))
+        .filter((f) => !commands.includes(f.split('/')[1]) && !globs.some((g) => g.test(f)));
+    const postgres = left.filter((f) => needsPostgres(read(f)));
     return { run: left.filter((f) => !postgres.includes(f)), postgres };
 }
 
@@ -45,7 +50,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     }
     console.log(`Running ${run.length} test files no workflow lists (${postgres.length} need PostgreSQL 17 and are not run here)`);
     const done = spawnSync(process.execPath, ['--experimental-vm-modules', '--experimental-test-module-mocks', '--test',
-        '--test-reporter=dot', `--test-concurrency=${availableParallelism()}`, ...run.map((f) => `__tests__/${f}`)],
+        '--test-reporter=dot', `--test-concurrency=${availableParallelism()}`, ...run],
     { stdio: 'inherit', cwd: fileURLToPath(ROOT), env: { ...process.env, PROMO_SIGNUP_SECRET: 'test-only' } });
     process.exit(done.status ?? 1);
 }
