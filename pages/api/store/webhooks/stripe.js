@@ -28,6 +28,7 @@ import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalE
 import { compensatedIntro, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
+import { vipRenewalCollectionHold } from '../../../../src/lib/store/vipRenewalCollectionHold.mjs';
 import {
     applyVipPromoAward,
     canCoalesceSettledVipWebhookBurst,
@@ -1438,6 +1439,50 @@ async function compensateVipReactivationConflict(subscription, triggerInvoice) {
     await cancelDeniedVipSubscription(subscription.id);
 }
 
+// Never throws: the hold is a courtesy to a member whose charge has not been
+// tried yet, and it must not be able to fail the event that carries it. With
+// no hold the member is exactly where they were before 2026-12-22.
+async function holdVipRenewalCollectionWindow({
+    subscription, candidate, existingSubscription, existingClaim,
+    tier, priceUsd, userId, customerId, requestId, intentHash, profile,
+}) {
+    try {
+        if (!existingSubscription || existingSubscription.user_id !== userId
+            || existingSubscription.stripe_customer_id !== customerId
+            || profile?.id !== userId || existingClaim?.state === 'admitting') return 'skipped';
+        const decision = vipRenewalCollectionHold({
+            subscription, invoice: candidate, ledger: existingSubscription, tier,
+        });
+        if (!decision.hold) return decision.reason;
+        const { data, error } = await vipSubscriptionRpc(() =>
+            getSupabase().rpc('apply_vip_subscription_projection', {
+                p_user_id: userId,
+                p_stripe_subscription_id: subscription.id,
+                p_stripe_customer_id: customerId,
+                p_request_id: requestId,
+                p_intent_hash: intentHash,
+                p_tier: tier,
+                p_status: 'active',
+                p_price_usd: priceUsd,
+                p_current_period_start: decision.paidPeriodStart,
+                p_current_period_end: decision.holdUntil,
+                p_cancel_at_period_end: false,
+                p_canceled_at: null,
+            })
+        );
+        if (error || data?.success !== true) {
+            console.warn(`[stripe-webhook] VIP renewal hold for ${subscription.id} not written: `
+                + `${error?.message || data?.state || 'unknown'}`);
+            return 'not_written';
+        }
+        console.info(`[stripe-webhook] VIP renewal hold for ${subscription.id} until ${decision.holdUntil}`);
+        return 'held';
+    } catch (error) {
+        console.warn('[stripe-webhook] VIP renewal hold failed:', error?.message || error);
+        return 'failed';
+    }
+}
+
 async function handleStripeSubscriptionEvent(subscriptionReference, {
     checkoutSession: suppliedCheckoutSession = null,
     triggerInvoice = null,
@@ -1713,7 +1758,17 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         }
         // A pending provider update must not promote the next month early.
         // The signed success event will project it once the charge settles.
-        if (!triggerInvoice && ['open', 'draft'].includes(candidate.status)) return;
+        // Until Stripe has TRIED the card (about an hour after the boundary)
+        // the paid term is held open, at most two hours, so a member in good
+        // standing does not lose VIP on every renewal. A failed attempt
+        // revokes it; see src/lib/store/vipRenewalCollectionHold.mjs.
+        if (!triggerInvoice && ['open', 'draft'].includes(candidate.status)) {
+            await holdVipRenewalCollectionWindow({
+                subscription, candidate, existingSubscription, existingClaim,
+                tier, priceUsd, userId, customerId, requestId, intentHash, profile,
+            });
+            return;
+        }
         const sameTerm = existingSubscription?.status === 'active'
             && Date.parse(existingSubscription.current_period_start) === Date.parse(currentPeriodStart)
             && Date.parse(existingSubscription.current_period_end) === Date.parse(currentPeriodEnd);
