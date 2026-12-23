@@ -3,12 +3,12 @@
  * and due friend-challenge horse answers.
  *
  * Normally Hetzner runs `/cron/trivia-nightly-tournament` every minute under the
- * canonical scheduler identity returned by `trivia_tournament_scheduler_job()`.
+ * canonical scheduler identity `openclaw:trivia-nightly-tournament`.
  * During a Hetzner outage (such as the 5h 28m December 18 server block) or when
  * the 1-minute Hetzner runner stalls past 95 seconds, `critical-pager` on Vercel
  * steps in:
  *
- *   1. Reads `trivia_tournament_scheduler_job()` and the newest row in
+ *   1. Reads that identity's newest row in
  *      `public.trivia_tournament_scheduler_runs`.
  *   2. If Hetzner is silent OR no run started within `staleThresholdSeconds`
  *      (95 s), acquires the fenced Postgres lease in
@@ -30,10 +30,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { drainPushOutbox } from './hetznerSilence.mjs';
+import { openFiringAlertIdsBySource, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import { announceHorseAcceptances } from '../trivia/friendChallengeAcceptance.mjs';
 import { emitTriviaRealtimeBroadcasts } from '../trivia/realtimeBroadcast.mjs';
 
-export const TRIVIA_SCHEDULER_JOB_RPC = 'trivia_tournament_scheduler_job';
 export const TRIVIA_SCHEDULER_ACQUIRE_RPC = 'trivia_tournament_scheduler_acquire';
 export const TRIVIA_SCHEDULER_TICK_RPC = 'trivia_tournament_scheduler_tick';
 export const TRIVIA_SCHEDULER_RELEASE_RPC = 'trivia_tournament_scheduler_release';
@@ -135,10 +135,17 @@ export function classifyTriviaSchedulerStaleness({
 }
 
 /**
- * Executes the bounded Vercel Trivia failover check and fenced step-in.
+ * Executes the bounded Vercel Trivia failover check and fenced step-in, and
+ * with `report: true` writes its failure or recovery to the alert store.
  * Never throws.
  */
-export async function runTriviaFailover(sb, {
+export async function runTriviaFailover(sb, { report = false, ...options } = {}) {
+  const result = await checkTriviaFailover(sb, options);
+  if (report) result.alert = await reportTriviaFailover(result);
+  return result;
+}
+
+async function checkTriviaFailover(sb, {
   hetznerSilent = false,
   now = Date.now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -171,19 +178,10 @@ export async function runTriviaFailover(sb, {
   }
 
   try {
-    // 1. Resolve the canonical scheduler job identity via trivia_tournament_scheduler_job().
-    let jobIdentity = DEFAULT_SCHEDULER_JOB_IDENTITY;
-    const jobCall = await boundedQuery(
-      () => sb.rpc(TRIVIA_SCHEDULER_JOB_RPC),
-      { now, deadlineAt: workDeadlineAt, callTimeoutMs, timerImpl },
-    );
-    if (jobCall.kind === 'result' && !jobCall.result.error) {
-      if (typeof jobCall.result.data === 'string' && jobCall.result.data.trim()) {
-        jobIdentity = jobCall.result.data.trim();
-      }
-    } else {
-      errors.push(`scheduler_job: ${describeFailure(jobCall)}`);
-    }
+    // 1. The identity is a constant. The database function that returns it,
+    // trivia_tournament_scheduler_job(), is private: calling it from here was
+    // refused on every tick, so a healthy check always answered ok: false.
+    const jobIdentity = DEFAULT_SCHEDULER_JOB_IDENTITY;
 
     // 2. Check the newest run in public.trivia_tournament_scheduler_runs.
     const latestRunCall = await boundedQuery(
@@ -452,5 +450,38 @@ export async function runTriviaFailover(sb, {
       errors,
       ms: now() - startedAt,
     };
+  }
+}
+
+const FAILOVER_ALERT = { source: 'worldhub.trivia-failover', alertname: 'TriviaFailoverFailing' };
+
+/**
+ * One alert row while the failover check fails, and one recovery when it works
+ * again. Never throws: critical-pager runs it after the owner pages are sent.
+ */
+export async function reportTriviaFailover(result, {
+  nowMs = Date.now(), record = recordOperationalAlerts, findOpen = openFiringAlertIdsBySource,
+} = {}) {
+  try {
+    const open = await findOpen(FAILOVER_ALERT);
+    const failing = result?.ok !== true;
+    if (failing === open.length > 0) return { failing, recorded: false };
+    const errors = (result?.errors || [result?.error || 'unknown']).slice(0, 10);
+    await record([{
+      ...FAILOVER_ALERT,
+      event_key: `trivia-failover:${failing ? 'failing' : 'recovered'}:${nowMs}`,
+      status: failing ? 'firing' : 'resolved',
+      severity: failing ? 'warning' : 'info',
+      payload: failing
+        ? {
+            summary: `The Vercel backup for Trivia tournaments reported an error: ${errors[0]}`.slice(0, 400),
+            errors, reason: result?.reason ?? null, stepped_in: result?.triggered === true,
+            runbook: 'src/lib/ops/triviaFailoverDriver.mjs',
+          }
+        : { summary: 'The Vercel backup for Trivia tournaments works again.', resolves: open },
+    }]);
+    return { failing, recorded: true };
+  } catch (err) {
+    return { recorded: false, error: String(err?.message || err).slice(0, 200) };
   }
 }
