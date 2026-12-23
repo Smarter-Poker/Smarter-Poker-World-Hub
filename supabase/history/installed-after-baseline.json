@@ -2809,6 +2809,12 @@
       "sha256": "08bc2ac04c8cb6c14fc8e2ca4f80158e5d84e0e6afb9202cd1d77353ecccd589",
       "installedVersion": "20261223012443",
       "installedName": "offerwall_screenout_consolation"
+    },
+    {
+      "path": "supabase/migrations/20261223013537_offerwall_activity_owner_read.sql",
+      "sha256": "6e58127c9890fb52a69fde8802c7a9ec5251cddd8894f65d8c534160f70b706d",
+      "installedVersion": "20261223013537",
+      "installedName": "offerwall_activity_owner_read"
     }
   ]
 }
