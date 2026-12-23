@@ -270,7 +270,6 @@ export default function SmarterQuickSignupSheet() {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
       const cbParams = new URLSearchParams();
       cbParams.set('redirect', payload.redirectPath);
-      cbParams.set('signup_profile', '1');
       if (payload.unlockKey) cbParams.set('unlock', String(payload.unlockKey).slice(0, 64));
       if (payload.source) cbParams.set('src', String(payload.source).slice(0, 64));
       const baseCallbackUrl = `${origin}/auth/callback?${cbParams.toString()}`;
@@ -372,7 +371,7 @@ export default function SmarterQuickSignupSheet() {
         email: trimmed,
         options: {
           emailRedirectTo: callbackUrl,
-          shouldCreateUser: false,
+          shouldCreateUser: true,
         },
       });
 
@@ -637,8 +636,8 @@ export default function SmarterQuickSignupSheet() {
             }}
           >
             {magicLinkBusy
-              ? 'Sending Magic Sign-In Link...'
-              : 'Already Have An Account? Email 1-Click Magic Sign-In Link'}
+              ? 'Sending 1-Click Free Access Link...'
+              : 'Email Me A 1-Click Free Access Link (No Password Needed)'}
           </button>
 
           {magicLinkSent ? (
