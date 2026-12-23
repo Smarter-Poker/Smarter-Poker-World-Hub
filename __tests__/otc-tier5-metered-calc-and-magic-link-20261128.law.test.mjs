@@ -244,15 +244,15 @@ test('OTC-T5 LAW 2: SmarterCalculatorSaveBar renders dismissible calc-metered-mi
   }
 });
 
-test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic Sign-In Link with shouldCreateUser: false while keeping all existing controls intact', async () => {
+test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires 1-Click Passwordless Free Access Link with shouldCreateUser: true while keeping all existing controls intact', async () => {
   const rel = 'src/components/seo/SmarterQuickSignupSheet.jsx';
   const src = read(rel);
 
   assert.match(src, /data-testid="quick-sheet-magic-link-btn"/);
   assert.match(src, /data-testid="quick-sheet-magic-link-sent"/);
-  assert.match(src, /Already Have An Account\? Email 1-Click Magic Sign-In Link/);
+  assert.match(src, /Email Me A 1-Click Free Access Link \(No Password Needed\)/);
   assert.match(src, /supabase\.auth\.signInWithOtp\(/);
-  assert.match(src, /shouldCreateUser:\s*false/);
+  assert.match(src, /shouldCreateUser:\s*true/);
   assert.match(src, /seo_quick_signup_magic_link_sent/);
 
   const funnelEvents = [];
@@ -375,7 +375,7 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
     assert.ok(tree.root.findByProps({ 'data-testid': 'quick-signup-live-proof' }));
 
     const magicBtn = tree.root.findByProps({ 'data-testid': 'quick-sheet-magic-link-btn' });
-    assert.equal(magicBtn.children.join(''), 'Already Have An Account? Email 1-Click Magic Sign-In Link');
+    assert.equal(magicBtn.children.join(''), 'Email Me A 1-Click Free Access Link (No Password Needed)');
 
     // 1) Empty email -> shows clean inline prompt and does NOT call signInWithOtp
     await renderer.act(async () => {
@@ -400,7 +400,7 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
 
     assert.equal(otpCalls.length, 1);
     assert.equal(otpCalls[0].email, 'returning.player@example.com');
-    assert.equal(otpCalls[0].options.shouldCreateUser, false);
+    assert.equal(otpCalls[0].options.shouldCreateUser, true);
     assert.equal(
       otpCalls[0].options.emailRedirectTo,
       'https://smarter.poker/auth/callback?redirect=%2Ftools%2Ficm-calculator&unlock=calc-session-milestone&src=calc-metered-milestone',
