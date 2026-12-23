@@ -23,13 +23,16 @@
  *     corrupt cached state
  *   - Explicit invalidation (`invalidateMessengerClubMetadataCache`) evicts
  *     both by club ID (`clubs.id` / `social_pages.linked_entity_id`) and by
- *     social page ID (`social_pages.id`), and prevents in-flight pre-mutation
- *     reads from writing stale values after settling
+ *     social page ID (`social_pages.id`), and fences cold/expired mid-flight
+ *     reads via monotonic `partition.generation` + bounded 512-entry
+ *     `partition.invalidatedAtGen` LRU tombstones so pre-mutation flights can
+ *     never write stale values after settling
  */
 
 export const MESSENGER_CLUB_METADATA_TTL_MS = 30_000;
 export const MESSENGER_CLUB_METADATA_MAX_ENTRIES = 2048;
 const MAX_URL_PARTITIONS = 16;
+const MAX_INVALIDATION_TOMBSTONES = 512;
 
 const sharedUrlPartitions = new Map();
 const objectDbPartitions = new WeakMap();
@@ -48,7 +51,43 @@ function createPartition() {
         clubs: createBucket(),
         socialPagesByClub: createBucket(),
         clubIdByPageId: new Map(),
+        generation: 0,
+        fullFlushGen: 0,
+        invalidatedAtGen: new Map(),
     };
+}
+
+function recordInvalidatedTarget(partition, targetId, gen) {
+    if (!targetId) return;
+    const key = String(targetId);
+    if (partition.invalidatedAtGen.has(key)) {
+        partition.invalidatedAtGen.delete(key);
+    } else {
+        while (partition.invalidatedAtGen.size >= MAX_INVALIDATION_TOMBSTONES) {
+            const oldestKey = partition.invalidatedAtGen.keys().next().value;
+            if (oldestKey === undefined) break;
+            partition.invalidatedAtGen.delete(oldestKey);
+        }
+    }
+    partition.invalidatedAtGen.set(key, gen);
+}
+
+function wasInvalidatedSince(partition, startGen, id, row) {
+    if (partition.fullFlushGen > startGen) return true;
+    if (partition.generation - startGen >= MAX_INVALIDATION_TOMBSTONES) return true;
+    const candidates = [
+        id != null ? String(id) : null,
+        row?.id != null ? String(row.id) : null,
+        row?.linked_entity_id != null ? String(row.linked_entity_id) : null,
+    ];
+    for (const candidate of candidates) {
+        if (!candidate) continue;
+        const invalidatedGen = partition.invalidatedAtGen.get(candidate);
+        if (invalidatedGen !== undefined && invalidatedGen > startGen) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function sweepDeadPartitionRefs() {
@@ -118,7 +157,7 @@ function writeBoundedEntry(bucket, key, rawValue, expiresAt, hooks) {
     hooks?.onWrite?.(key, storedValue);
 }
 
-async function loadCoalescedEntities(bucket, requestedIds, fetchBatchMap, hooks) {
+async function loadCoalescedEntities(partition, bucket, requestedIds, fetchBatchMap, hooks, allowRefetch = true) {
     const uniqueIds = [];
     const seen = new Set();
     for (const rawId of requestedIds || []) {
@@ -128,6 +167,7 @@ async function loadCoalescedEntities(bucket, requestedIds, fetchBatchMap, hooks)
     }
     if (!uniqueIds.length) return new Map();
 
+    const readerStartGen = partition.generation;
     const now = Date.now();
     const resolved = new Map();
     const inflightByRequestedId = new Map();
@@ -144,48 +184,77 @@ async function loadCoalescedEntities(bucket, requestedIds, fetchBatchMap, hooks)
             bucket.entries.delete(id);
             hooks?.onEvict?.(id, cached.value);
         }
-        const pending = bucket.inflight.get(id);
-        if (pending) {
-            inflightByRequestedId.set(id, pending);
-            waitOn.add(pending);
+        const pendingFlight = bucket.inflight.get(id);
+        if (pendingFlight) {
+            inflightByRequestedId.set(id, pendingFlight);
+            waitOn.add(pendingFlight.promise);
         } else {
             missingIds.push(id);
         }
     }
 
     if (missingIds.length > 0) {
+        const startGen = partition.generation;
+        let flightRecord;
         const batchPromise = (async () => {
             const fetchedMap = await fetchBatchMap(missingIds);
             const expiresAt = Date.now() + MESSENGER_CLUB_METADATA_TTL_MS;
             for (const id of missingIds) {
                 const row = fetchedMap.has(id) ? fetchedMap.get(id) : null;
-                // Only populate L1 if this in-flight slot was not invalidated while awaiting DB
-                if (bucket.inflight.get(id) === batchPromise) {
+                // Only populate L1 if this in-flight slot is still active AND neither
+                // the club ID, social_pages.id, nor linked_entity_id was invalidated since startGen.
+                if (
+                    bucket.inflight.get(id) === flightRecord &&
+                    !wasInvalidatedSince(partition, startGen, id, row)
+                ) {
                     writeBoundedEntry(bucket, id, row, expiresAt, hooks);
                 }
             }
             return fetchedMap;
         })().finally(() => {
             for (const id of missingIds) {
-                if (bucket.inflight.get(id) === batchPromise) {
+                if (bucket.inflight.get(id) === flightRecord) {
                     bucket.inflight.delete(id);
                 }
             }
         });
 
+        flightRecord = { promise: batchPromise, startGen };
         for (const id of missingIds) {
-            bucket.inflight.set(id, batchPromise);
-            inflightByRequestedId.set(id, batchPromise);
+            bucket.inflight.set(id, flightRecord);
+            inflightByRequestedId.set(id, flightRecord);
         }
         waitOn.add(batchPromise);
     }
 
     if (waitOn.size > 0) {
         await Promise.all(waitOn);
-        for (const [id, promise] of inflightByRequestedId.entries()) {
-            const batchMap = await promise;
+        const staleForPostInvalidationReader = [];
+        for (const [id, flight] of inflightByRequestedId.entries()) {
+            const batchMap = await flight.promise;
             const row = batchMap.has(id) ? batchMap.get(id) : null;
-            resolved.set(id, shallowCloneRow(row));
+            if (
+                allowRefetch &&
+                flight.startGen < readerStartGen &&
+                wasInvalidatedSince(partition, flight.startGen, id, row)
+            ) {
+                staleForPostInvalidationReader.push(id);
+            } else {
+                resolved.set(id, shallowCloneRow(row));
+            }
+        }
+        if (staleForPostInvalidationReader.length > 0) {
+            const freshMap = await loadCoalescedEntities(
+                partition,
+                bucket,
+                staleForPostInvalidationReader,
+                fetchBatchMap,
+                hooks,
+                false,
+            );
+            for (const [id, row] of freshMap.entries()) {
+                resolved.set(id, row);
+            }
         }
     }
 
@@ -217,7 +286,7 @@ export async function loadCachedMessengerClubAndPageMetadata(db, clubIds, { fetc
     };
 
     const [clubsById, socialPagesByClubId] = await Promise.all([
-        loadCoalescedEntities(partition.clubs, clubIds, async (missingClubIds) => {
+        loadCoalescedEntities(partition, partition.clubs, clubIds, async (missingClubIds) => {
             const rows = await fetchClubsByIds(missingClubIds);
             const map = new Map();
             for (const id of missingClubIds) map.set(id, null);
@@ -226,7 +295,7 @@ export async function loadCachedMessengerClubAndPageMetadata(db, clubIds, { fetc
             }
             return map;
         }),
-        loadCoalescedEntities(partition.socialPagesByClub, clubIds, async (missingClubIds) => {
+        loadCoalescedEntities(partition, partition.socialPagesByClub, clubIds, async (missingClubIds) => {
             const rows = await fetchSocialPagesByClubIds(missingClubIds);
             const map = new Map();
             for (const id of missingClubIds) map.set(id, null);
@@ -260,12 +329,14 @@ function normalizeTargetIds(clubOrEntityIds) {
     return out;
 }
 
-function evictClubKeyFromPartition(partition, clubKey) {
+function evictClubKeyFromPartition(partition, clubKey, gen) {
+    recordInvalidatedTarget(partition, clubKey, gen);
     partition.clubs.entries.delete(clubKey);
     partition.clubs.inflight.delete(clubKey);
     const existingPageEntry = partition.socialPagesByClub.entries.get(clubKey);
     if (existingPageEntry?.value?.id) {
         const pid = String(existingPageEntry.value.id);
+        recordInvalidatedTarget(partition, pid, gen);
         if (partition.clubIdByPageId.get(pid) === clubKey) {
             partition.clubIdByPageId.delete(pid);
         }
@@ -277,24 +348,41 @@ function evictClubKeyFromPartition(partition, clubKey) {
 /**
  * Immediately invalidates cached `clubs` and club-linked `social_pages`
  * metadata for one or more club IDs or `social_pages.id` values across all
- * active L1 partitions in this process.
+ * active L1 partitions in this process. When called with zero arguments,
+ * performs a full generation-fenced flush across all partitions.
  */
 export function invalidateMessengerClubMetadataCache(clubOrEntityIds) {
+    if (arguments.length === 0) {
+        forEachActivePartition((partition) => {
+            partition.generation += 1;
+            partition.fullFlushGen = partition.generation;
+            partition.clubs.entries.clear();
+            partition.clubs.inflight.clear();
+            partition.socialPagesByClub.entries.clear();
+            partition.socialPagesByClub.inflight.clear();
+            partition.clubIdByPageId.clear();
+        });
+        return;
+    }
+
     const targets = normalizeTargetIds(clubOrEntityIds);
     if (!targets.size) return;
 
     forEachActivePartition((partition) => {
+        partition.generation += 1;
+        const gen = partition.generation;
         for (const id of targets) {
-            evictClubKeyFromPartition(partition, id);
+            recordInvalidatedTarget(partition, id, gen);
+            evictClubKeyFromPartition(partition, id, gen);
             const linkedClubId = partition.clubIdByPageId.get(id);
             if (linkedClubId) {
                 partition.clubIdByPageId.delete(id);
-                evictClubKeyFromPartition(partition, linkedClubId);
+                evictClubKeyFromPartition(partition, linkedClubId, gen);
             }
             // Defensive scan in case a cached social_pages row matches `id` directly
             for (const [clubKey, entry] of partition.socialPagesByClub.entries.entries()) {
                 if (entry?.value?.id && String(entry.value.id) === id) {
-                    evictClubKeyFromPartition(partition, clubKey);
+                    evictClubKeyFromPartition(partition, clubKey, gen);
                 }
             }
         }
@@ -306,6 +394,9 @@ export function invalidateMessengerClubMetadataCache(clubOrEntityIds) {
  */
 export function clearMessengerClubMetadataCacheForTests() {
     forEachActivePartition((partition) => {
+        partition.generation = 0;
+        partition.fullFlushGen = 0;
+        partition.invalidatedAtGen.clear();
         partition.clubs.entries.clear();
         partition.clubs.inflight.clear();
         partition.socialPagesByClub.entries.clear();
