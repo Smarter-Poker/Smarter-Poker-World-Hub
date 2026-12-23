@@ -62,6 +62,16 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 /** One tick settles at most this many clubs. Three carry rakeback today. */
 const MAX_CLUBS = 50;
 
+/**
+ * The owner ruled on 2026-09-02 that weeks before 2026-09-07 held under a
+ * union's own books are never settled: they were credited on the old basis that
+ * treated the union as a club. Their 1,767 rows stay `pending` as the record,
+ * and settle_club_rakeback refuses a union, so counting them as due failed this
+ * job every Monday (alert 461772). A union row for a later week is not covered
+ * by the ruling and still fails.
+ */
+const UNION_WEEKS_NEVER_SETTLED_THROUGH = '2026-09-06';
+
 let _admin = null;
 function getAdmin() {
   if (_admin) return _admin;
@@ -100,7 +110,7 @@ async function handler(req, res) {
     // an under-report that would have looked like progress on every tick.
     const PAGE = 1000;
     const MAX_PAGES = 50; // 50k periods is far beyond any real backlog
-    const rows = [];
+    const pending = [];
     for (let page = 0; page < MAX_PAGES; page++) {
       const { data: chunk, error: pendErr } = await admin
         .from('rakeback_periods')
@@ -118,9 +128,28 @@ async function handler(req, res) {
           duration_ms: Date.now() - started,
         });
       }
-      rows.push(...(chunk || []));
+      pending.push(...(chunk || []));
       if (!chunk || chunk.length < PAGE) break;
     }
+
+    const { data: unions, error: unionErr } = await admin
+      .from('clubs')
+      .select('id')
+      .eq('is_union', true);
+    if (unionErr) {
+      return res.status(500).json({
+        status: 'failed',
+        stage: 'read_unions',
+        error: unionErr.message,
+        duration_ms: Date.now() - started,
+      });
+    }
+    const unionIds = new Set((unions || []).map((u) => u.id));
+    const rows = pending.filter(
+      (r) => !(unionIds.has(r.club_id) && r.period_end <= UNION_WEEKS_NEVER_SETTLED_THROUGH)
+    );
+    const neverSettled = pending.length - rows.length;
+
     const clubs = [...new Set(rows.map((r) => r.club_id).filter(Boolean))];
     const owed = rows.reduce(
       (sum, r) => sum + Number(r.rakeback_amount ?? r.rakeback_earned ?? 0),
@@ -132,6 +161,7 @@ async function handler(req, res) {
         status: 'ok',
         dry_run: dryRun,
         pending_periods: 0,
+        never_settled_by_ruling: neverSettled,
         note: 'nothing due',
         duration_ms: Date.now() - started,
       });
@@ -143,6 +173,7 @@ async function handler(req, res) {
         dry_run: true,
         pending_periods: rows.length,
         pending_clubs: clubs.length,
+        never_settled_by_ruling: neverSettled,
         estimated_payout: Math.round(owed * 100) / 100,
         oldest_period_end: rows.reduce(
           (min, r) => (!min || r.period_end < min ? r.period_end : min),
@@ -212,11 +243,22 @@ async function handler(req, res) {
     }
 
     // ── 3. What is left ──────────────────────────────────────────────────
-    const { count: remaining } = await admin
+    const { count: stillPending, error: remainingErr } = await admin
       .from('rakeback_periods')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending')
       .lt('period_end', today);
+    if (remainingErr) {
+      return res.status(500).json({
+        status: 'failed',
+        stage: 'read_remaining',
+        periods_settled: periodsSettled,
+        failures,
+        error: remainingErr.message,
+        duration_ms: Date.now() - started,
+      });
+    }
+    const remaining = Math.max(0, (stillPending ?? 0) - neverSettled);
 
     // A club that refuses settlement is money still owed to real players, so
     // it is an operator-visible failure, not a line in a log nobody reads.
@@ -227,13 +269,13 @@ async function handler(req, res) {
     // reports success is the exact failure this whole endpoint exists to end:
     // the next tick is a WEEK away. Anything still owed that is not merely
     // waiting for a club to be funded is now a 500.
-    const unfinished = (remaining ?? 0) > 0;
+    const unfinished = remaining > 0;
     const blockedOnFunding =
       (deferredReasons.insufficient_club_treasury || 0) +
       (deferredReasons.no_membership_at_earning_club || 0);
     // Deferrals with a durable cause are reported, not paged on - a club with
     // an empty treasury is not something another tick fixes.
-    const actionable = unfinished && (remaining ?? 0) > blockedOnFunding;
+    const actionable = unfinished && remaining > blockedOnFunding;
     const status = failures.length > 0 || actionable ? 500 : 200;
 
     return res.status(status).json({
@@ -242,7 +284,8 @@ async function handler(req, res) {
       clubs_processed: Math.min(clubs.length, MAX_CLUBS),
       periods_settled: periodsSettled,
       total_payout: Math.round(totalPayout * 100) / 100,
-      periods_remaining: remaining ?? null,
+      periods_remaining: remaining,
+      never_settled_by_ruling: neverSettled,
       deferred: deferredTotal,
       deferred_reasons: deferredReasons,
       ran_out_of_time: ranOutOfTime,

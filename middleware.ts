@@ -144,6 +144,13 @@ const AUTH_ALWAYS_ALLOW = [
   '/start/',
   '/api/reddit/start-signup',
   '/api/reddit/claim-welcome-bonus',
+  // PWA install assets must stay reachable from every jurisdiction, including
+  // logged-out app-directory crawlers. The matcher below already skips these
+  // files; this list is the second guard if a later matcher change puts them
+  // back on the edge.
+  '/manifest.json',
+  '/icons/',
+  '/screenshots/',
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
@@ -678,7 +685,13 @@ export const config = {
     // manifest.json, the prerender manifest) are deliberately NOT in the
     // extension list below. Pinned by
     // __tests__/club-arena-static-skips-middleware.test.mjs.
-    '/((?!api|_next/static|_next/image|favicon.ico|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$|audio/announcements/.*\\.(?:mp3|ogg|wav|m4a|webm)$).*)',
+    //
+    // PWA INSTALL ASSETS ALSO SKIP THIS FUNCTION (2026-12-23). An app
+    // directory fetches /manifest.json plus the icons and screenshots it
+    // names, often from a logged-out crawler. Those files must return 200
+    // with their real content-type and no redirect. Pinned by
+    // __tests__/pwa-install-assets-are-public.law.test.mjs.
+    '/((?!api|_next/static|_next/image|favicon.ico|manifest\\.json$|icons/.*\\.(?:png|jpe?g|webp|svg|ico)$|screenshots/.*\\.png$|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$|audio/announcements/.*\\.(?:mp3|ogg|wav|m4a|webm)$).*)',
     // Club Arena native app CORS (section 0) - nothing else runs on these
     '/api/club-arena/:path*',
     '/api/store/:path*',

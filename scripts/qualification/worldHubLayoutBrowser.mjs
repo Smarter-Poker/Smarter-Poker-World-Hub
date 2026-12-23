@@ -82,7 +82,7 @@ export default router;
 const fixtureModules = {
   router: routerSource,
   avatar: `const guest = { user: localStorage.getItem('fixture:member') ? { id: 'member' } : null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `const member = localStorage.getItem('fixture:member'); export const getAuthUserId = () => member && 'member'; export const getAuthUser = () => null; export const getAccessToken = () => member;`,
+  auth: `const member = localStorage.getItem('fixture:member'); export const getAuthUserId = () => member && 'member'; export const getAuthUser = () => null; export const getAccessToken = () => member; export const authedFetch = () => Promise.reject(new Error('offline fixture'));`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
@@ -795,6 +795,22 @@ try {
       assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
       assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
       await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
+      if (viewport.width === 1440) {
+        for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [844, 390]]) {
+          await page.setViewportSize({ width, height });
+          // A resize lands a moment later, so wait for the result, not for time.
+          await page.waitForFunction(({ width, height }) => {
+            const row = document.querySelector('nav[aria-label="Jump To A Category"]');
+            const buttons = [...row.querySelectorAll('button')];
+            // Wide: every category is reachable by mouse. Sideways phone: one swipeable row.
+            return innerWidth === width && buttons.length >= 12 && (height > 600
+              ? buttons.every(button => button.getBoundingClientRect().right <= width)
+              : row.getBoundingClientRect().height < 70);
+          }, { width, height }, { timeout: 5000 }).catch(() => assert.fail(width + 'x' + height + ': the category row is clipped or too tall'));
+          await page.screenshot({ path: join(evidence, casePrefix + '-directory-at-' + width + 'x' + height + '.png') });
+        }
+        await page.setViewportSize(viewport);
+      }
       const portrait = await directory.locator('header img').boundingBox();
       assert.ok(Math.abs(portrait.width - portrait.height) < 1, 'the Geeves portrait stays round');
       // Favorites and the checklist use only this device in the guest fixture.
@@ -894,7 +910,17 @@ try {
       await page.goBack();
       await grid.waitFor();
       await explain();
-      await page.keyboard.press('Escape');
+      // Escape is pressed from inside the page the instant the mode exists, so
+      // no wait is needed. hub-polish.test.mjs pins the listener to first paint.
+      await page.evaluate(() => new Promise(done => {
+        const press = () => {
+          if (!document.querySelector('[data-hub-explaining]')) return false;
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          done();
+          return true;
+        };
+        if (!press()) { const watch = new MutationObserver(() => { if (press()) watch.disconnect(); }); watch.observe(document.body, { childList: true, subtree: true }); }
+      }));
       await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
 
       // Steps, languages, text size and the simple Hub.
@@ -907,7 +933,23 @@ try {
       await press(directory.locator('[data-hub-trouble] summary'));
       await press(directory.getByRole('button', { name: 'I Cannot Find A Feature' }));
       await directory.getByText('Type What You Want To Do In The Search Box').waitFor();
+      await field.fill('zzqqxx');
+      await directory.getByRole('button', { name: 'Get Help' }).waitFor();
+      const send = await directory.getByRole('button', { name: 'Send' }).evaluate(node => {
+        const box = node.getBoundingClientRect(), field = node.previousElementSibling.getBoundingClientRect();
+        return { fill: getComputedStyle(node).backgroundImage, top: Math.abs(box.top - field.top), bottom: Math.abs(box.bottom - field.bottom) };
+      });
+      assert.match(send.fill, /25, 129, 236/, 'Send keeps its own cobalt, not the plain button beside it');
+      assert.ok(send.top < 1 && send.bottom < 1, 'Send lines up with its box');
+      await page.screenshot({ path: join(evidence, casePrefix + '-nothing-found.png') });
+      await field.fill('');
       const display = directory.locator('[data-hub-display-panel]');
+      await display.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(evidence, casePrefix + '-display.png') });
+      await press(display.getByRole('switch', { name: 'Stronger Contrast' }));
+      await directory.locator('[data-hub-directory-list]').evaluate(el => { el.scrollTop = 0; });
+      await page.screenshot({ path: join(evidence, casePrefix + '-contrast.png') });
+      await press(display.getByRole('switch', { name: 'Stronger Contrast' }));
       await press(display.getByRole('button', { name: 'Largest' }));
       await press(display.getByRole('button', { name: 'Español' }));
       await directory.getByRole('heading', { name: '¿Qué estás buscando?' }).waitFor();

@@ -85,19 +85,23 @@
 .arrow {
     display: grid;
     place-items: center;
-    width: 44px;
+    width: 56px;
     height: 44px;
     padding: 0;
-    border: 1px solid rgba(213, 231, 242, 0.5);
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.45);
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #17385f, #0a1d38 48%, #050f20 52%, #0b2444) padding-box;
     color: #eaf4fa;
     font: 32px/1 system-ui, sans-serif;
     cursor: pointer;
 }
 
-.arrow:hover {
-    border-color: #fff;
+.arrow:hover:enabled {
+    filter: brightness(1.25);
+}
+
+.arrow:active:enabled {
+    filter: brightness(0.82);
 }
 
 .arrow:disabled {

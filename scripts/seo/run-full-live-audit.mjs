@@ -57,6 +57,18 @@ const PHASE59_PROBES = [
   { path: '/compare/best-poker-home-game-apps.md', type: 'text/markdown' },
   { path: '/compare/smarter-poker-vs-chips-of-fury', type: 'text/html' },
   { path: '/compare/smarter-poker-vs-pokerrrr-2', type: 'text/html' },
+  { path: '/compare/best-free-gto-poker-trainers-2027', type: 'text/html' },
+  { path: '/compare/best-free-gto-poker-trainers-2027.md', type: 'text/markdown' },
+  { path: '/compare/smarter-poker-vs-gto-nexus', type: 'text/html' },
+  { path: '/compare/smarter-poker-vs-live-poker-theory', type: 'text/html' },
+  { path: '/compare/smarter-poker-vs-pokerstars-learn', type: 'text/html' },
+  { path: '/compare/best-poker-trivia-and-quiz-apps', type: 'text/html' },
+  { path: '/compare/best-free-poker-bankroll-tracker-apps', type: 'text/html' },
+  { path: '/compare/best-poker-dealer-toke-tracker-apps', type: 'text/html' },
+  { path: '/compare/best-ai-poker-coaches-2027', type: 'text/html' },
+  { path: '/compare/best-ai-poker-coaches-2027.md', type: 'text/markdown' },
+  { path: '/guides/how-to-run-a-poker-home-game-league', type: 'text/html' },
+  { path: '/guides/how-to-run-a-poker-home-game-league.md', type: 'text/markdown' },
 ];
 
 async function main() {

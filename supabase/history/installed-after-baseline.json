@@ -2709,6 +2709,12 @@
       "installedName": "home_game_saved_search_large_first_check"
     },
     {
+      "path": "supabase/migrations/20261223000714_home_game_review_category_stars_and_reminder_link.sql",
+      "sha256": "ac3051a4ad17831518e74204b156fea65bc6a90e67e3c324aaf60821d612a0df",
+      "installedVersion": "20261223000714",
+      "installedName": "home_game_review_category_stars_and_reminder_link"
+    },
+    {
       "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
       "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
       "installedVersion": "20261222153926",
@@ -2791,6 +2797,24 @@
       "sha256": "d97d98f401de6347e1f8945b54d7c880cb0305db71f88baaa3c90b34d3dafc24",
       "installedVersion": "20261222204116",
       "installedName": "offerwall_admantum_reversal_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261223012500_offerwall_activity_screened_out.sql",
+      "sha256": "5110715cbcde762a49c2abd4b1594d70690eb9ba6817972a4b89090f99724a87",
+      "installedVersion": "20261223012436",
+      "installedName": "offerwall_activity_screened_out"
+    },
+    {
+      "path": "supabase/migrations/20261223012501_offerwall_screenout_consolation.sql",
+      "sha256": "08bc2ac04c8cb6c14fc8e2ca4f80158e5d84e0e6afb9202cd1d77353ecccd589",
+      "installedVersion": "20261223012443",
+      "installedName": "offerwall_screenout_consolation"
+    },
+    {
+      "path": "supabase/migrations/20261223013537_offerwall_activity_owner_read.sql",
+      "sha256": "6e58127c9890fb52a69fde8802c7a9ec5251cddd8894f65d8c534160f70b706d",
+      "installedVersion": "20261223013537",
+      "installedName": "offerwall_activity_owner_read"
     }
   ]
 }

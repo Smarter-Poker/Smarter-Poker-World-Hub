@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { HUB_DESTINATIONS } from '../src/lib/hub/navigation.mjs';
 import { JOIN_CLUB_REMINDER, reminderHours, runJoinClubReminder } from '../src/lib/hub/joinClubReminder.mjs';
@@ -97,4 +97,60 @@ test('the reminder never reaches a phone at night, in winter or summer', async (
     assert.deepEqual(db.saved, []);
   }
   for (const day of ['2026-12-23T16:00:00Z', '2026-12-24T01:59:00Z', '2026-07-02T00:59:00Z', '2026-07-01T15:00:00Z']) assert.equal(reminderHours(at(day)), true, day);
+});
+
+// Owner, 2026-12-22: the directory's buttons, categories, steps and panels were
+// flat hairline boxes beside chrome-framed search and result rows. Every Hub
+// stylesheet is read, so a new one is held to this without being listed here.
+// docs/world-hub/ROOT-CAUSE-AND-HARDENING-LEDGER.md
+const hubStyles = ['src/world', 'src/world/components'].flatMap(folder => readdirSync(new URL('../' + folder, import.meta.url))
+  .filter(name => name.endsWith('.module.css')).map(name => folder + '/' + name));
+const rulesOf = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => [match[1].trim().replace(/\s+/g, ' '), match[2]]);
+// Round things and pictures, which a nine-slice frame cannot go around.
+const NOT_A_BOX = {
+  '.top img': 'the round Geeves portrait', '.open img': 'card art', '.plain img': 'card art', '.card img': 'card art',
+  '.tile': 'the enamel icon plate', '.switch i': 'the round toggle track', '.switch i::after': 'the round toggle knob',
+};
+function flatBoxes(css) {
+  return rulesOf(css).filter(([selector, body]) => !(selector in NOT_A_BOX) && !selector.includes('[data-hub-contrast]') && !/progress/.test(selector)
+    && (/(?:^|[;\s])border: ?\d+px solid (?!transparent)/.test(body) || /border-radius: ?(?:[5-9]|\d\d+)px/.test(body)))
+    .map(([selector]) => selector);
+}
+
+test('no Hub surface is a flat hairline or rounded box', () => {
+  assert.ok(hubStyles.length >= 9, 'the Hub stylesheets were found');
+  assert.deepEqual(hubStyles.flatMap(path => flatBoxes(read(path)).map(selector => path + ' ' + selector)), []);
+  // The guard itself must still see what it was written for.
+  assert.deepEqual(flatBoxes('.a { border: 1px solid #2f6cab; } .b { border-radius: 22px; } .c { border: 3px solid transparent; }'), ['.a', '.b']);
+});
+
+test('every Hub frame is real art, and stronger contrast can replace it', () => {
+  const files = new Set(hubStyles.flatMap(path => [...read(path).matchAll(/url\('(\/images\/smarterdesign\/[^']+)'\)/g)].map(match => match[1])));
+  assert.ok(files.size >= 3);
+  for (const file of files) assert.ok(existsSync(new URL('../public' + file, import.meta.url)), file);
+  // A border-image hides border-color, so a contrast border must switch it off.
+  for (const path of hubStyles) for (const [selector, body] of rulesOf(read(path))) {
+    if (selector.includes('[data-hub-contrast]') && /border:|border-color:/.test(body)) assert.match(body, /border-image: none/, path + ' ' + selector);
+  }
+});
+
+test('the framed controls keep their frame', () => {
+  const framed = {
+    'src/world/components/HubDirectory.module.css': ['.top button, .none > button', '.directory .box input', '.chips button', '.row', '.checklist', '.task', '.task div button'],
+    'src/world/components/HubPanels.module.css': ['.panel, .trouble', '.choices button', '.looking', '.looking input', '.looking button', '.sent'],
+    'src/world/HubTools.module.css': ['.search, .explore', '.views::before', ".views button[aria-pressed='true']"],
+    'src/world/HubCardNavigation.module.css': ['.arrow'],
+    'src/world/HubCardGrid.module.css': ['.plain', '.card span'],
+    'src/world/HubWhatsThis.module.css': ['.bar', '.bar button, .actions button', '.card'],
+    'src/world/HubGames.module.css': ['.strip'],
+    'src/world/WorldHubLayout.module.css': ['.keyboardWorlds button', '.upcoming'],
+  };
+  for (const [path, selectors] of Object.entries(framed)) for (const selector of selectors) {
+    const body = rulesOf(read(path)).filter(([name]) => name === selector).map(([, rule]) => rule).join('\n');
+    assert.match(body, /border-image: ?url\('\/images\/smarterdesign\/chrome-[a-z0-9-]+\.webp'\)/, path + ' ' + selector);
+  }
+});
+
+test('What\'s This? hears Escape and taps from its first paint', () => {
+  assert.match(read('src/world/HubWhatsThis.jsx'), /useLayoutEffect\(\(\) => \{\s*const click =[\s\S]*?addEventListener\('keydown', key\);/);
 });

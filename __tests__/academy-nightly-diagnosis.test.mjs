@@ -8,6 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import {
   diagnoseNightly, issueText, classifySignInError, resolveServing, HEALTH_URL,
@@ -47,13 +49,14 @@ function fakeFetch({ health = () => res(200, { json: HEALTH }), audio = () => re
   return fn;
 }
 
-const signInClient = (login, user = LEARNER) => () => ({ auth: {
-  signInWithPassword: async () => login,
-  getUser: async () => ({ data: { user } }),
-  signOut: async () => ({}),
+const SESSION_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'academy-diagnosis-')), 'session.json');
+fs.writeFileSync(SESSION_FILE, JSON.stringify({ access_token: 'x'.repeat(24), refresh_token: 'r', user: LEARNER }));
+const authClient = (error = null, user = LEARNER) => () => ({ auth: {
+  signInWithPassword: async () => assert.fail('the learner has no password'),
+  getUser: async () => (error ? { error, data: {} } : { data: { user } }),
 } });
-const GOOD_LOGIN = { data: { session: { access_token: 't' } } };
-const ENV = { GITHUB_REF: 'refs/heads/main', ACADEMY_QA_PASSWORD: 'x'.repeat(24), NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', PUBLIC_EVIDENCE: '/tmp/e.json' };
+const ENV = { GITHUB_REF: 'refs/heads/main', ACADEMY_QA_SESSION_FILE: SESSION_FILE, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', PUBLIC_EVIDENCE: '/tmp/e.json' };
+const NO_SESSION = { ...ENV, ACADEMY_QA_SESSION_FILE: '/nonexistent/session.json' };
 const quick = { resolveServing: (f) => resolveServing(f, { attempts: 1 }) };
 
 test('every voice manifest yields the URLs the site requests, and the sample includes the ends', () => {
@@ -109,9 +112,8 @@ test('the voice check covers every manifest and separates broken from could-not-
   assert.deepEqual(noManifest.problems.map((p) => [p.kind, p.group, p.outcome]), [['manifest', 'phrases', 'missing']]);
 });
 
-test('sign-in errors are told apart: refused credentials versus an Auth outage', () => {
-  assert.equal(classifySignInError({ status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' }).outcome, 'sign-in-refused');
-  assert.equal(classifySignInError({ status: 400, message: 'Invalid login credentials' }).reason, 'credentials');
+test('sign-in errors are told apart: a refused session versus an Auth outage', () => {
+  assert.equal(classifySignInError({ status: 403, code: 'session_not_found' }).outcome, 'sign-in-refused');
   assert.equal(classifySignInError({ status: 400, code: 'email_not_confirmed' }).reason, 'unconfirmed');
   assert.equal(classifySignInError({ status: 500 }).outcome, 'auth-unknown');
   assert.equal(classifySignInError({ status: 429 }).outcome, 'auth-unknown');
@@ -130,57 +132,56 @@ test('each night has one named outcome, and only a full pass exits 0', async () 
   const noHealthShape = await diagnoseNightly(ENV, { ...quick, fetchImpl: fakeFetch({ health: () => res(200, { json: { ok: true } }) }) });
   assert.equal(noHealthShape.outcome, 'site-down');
 
-  // The owner's state on December 11: no secret. The voice is still checked.
-  const noSecret = await run({ ...ENV, ACADEMY_QA_PASSWORD: '' }, { createClient: () => assert.fail('no sign-in without the secret') });
-  assert.equal(noSecret.outcome, 'secret-missing');
+  // No learner yet, so no session. The voice is still checked.
+  const noSecret = await run(NO_SESSION, { createClient: () => assert.fail('no client without a session') });
+  assert.equal(noSecret.outcome, 'learner-missing');
   assert.equal(noSecret.voice.status, 'passed');
   assert.equal(noSecret.exitCode, 1);
 
-  const refused = await run(ENV, { createClient: signInClient({ error: { status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' }, data: {} }) });
+  const refused = await run(ENV, { createClient: authClient({ status: 403, code: 'session_not_found' }) });
   assert.equal(refused.outcome, 'sign-in-refused');
 
-  const authDown = await run(ENV, { createClient: signInClient({ error: { status: 503 }, data: {} }) });
+  const authDown = await run(ENV, { createClient: authClient({ status: 503 }) });
   assert.equal(authDown.outcome, 'auth-unknown');
   assert.equal(authDown.exitCode, 3, 'could not tell is its own exit code, never 0');
 
-  const unmarked = await run(ENV, { createClient: signInClient(GOOD_LOGIN, { ...LEARNER, app_metadata: {} }) });
+  const unmarked = await run(ENV, { createClient: authClient(null, { ...LEARNER, app_metadata: {} }) });
   assert.equal(unmarked.outcome, 'learner-unmarked');
 
   let walked = null;
-  const defect = await run(ENV, { createClient: signInClient(GOOD_LOGIN), runNightly: async (env) => { walked = env; throw new Error('Try A Sample Hand link missing'); } });
+  const defect = await run(ENV, { createClient: authClient(), runNightly: async (env) => { walked = env; throw new Error('Try A Sample Hand link missing'); } });
   assert.equal(defect.outcome, 'academy-defect');
   assert.equal(walked.SERVING_SHA, SHA, 'the walk checks the revision production reports');
   assert.equal(walked.DEPLOYMENT_URL, 'https://' + HEALTH.deploymentUrl);
   assert.match(defect.walk.detail, /Sample Hand/);
 
-  const pass = await run(ENV, { createClient: signInClient(GOOD_LOGIN), runNightly: async () => ({ status: 'passed' }) });
+  const pass = await run(ENV, { createClient: authClient(), runNightly: async () => ({ status: 'passed' }) });
   assert.equal(pass.outcome, 'passed');
   assert.equal(pass.exitCode, 0);
 
-  const voiceGone = await diagnoseNightly({ ...ENV, ACADEMY_QA_PASSWORD: '' }, { ...quick, fetchImpl: fakeFetch({ audio: () => res(404) }) });
-  assert.equal(voiceGone.outcome, 'voice-broken', 'a missing recording is reported ahead of the missing secret');
-  assert.equal(voiceGone.signIn.outcome, 'secret-missing', 'and the secret is still reported');
+  const voiceGone = await diagnoseNightly(NO_SESSION, { ...quick, fetchImpl: fakeFetch({ audio: () => res(404) }) });
+  assert.equal(voiceGone.outcome, 'voice-broken', 'a missing recording is reported ahead of the missing learner');
+  assert.equal(voiceGone.signIn.outcome, 'learner-missing', 'and the learner is still reported');
 });
 
 test('the issue says in plain words what is wrong and the exact steps to fix it', async () => {
-  const noSecret = await diagnoseNightly({ ...ENV, ACADEMY_QA_PASSWORD: '' }, { ...quick, fetchImpl: fakeFetch() });
+  const noSecret = await diagnoseNightly(NO_SESSION, { ...quick, fetchImpl: fakeFetch() });
   const text = issueText(noSecret, { runUrl: 'https://github.com/x/runs/1' });
   assert.equal(text.title, 'Poker Academy Nightly Check: The Academy Test Learner Is Not Set Up');
-  assert.match(text.body, /ACADEMY_QA_PASSWORD is not set/);
-  assert.match(text.body, /ACADEMY_QA_SETUP=1/);
-  assert.match(text.body, /node scripts\/ci\/academy-qa-learner\.mjs/);
-  assert.match(text.body, /gh secret set ACADEMY_QA_PASSWORD/);
+  assert.match(text.body, /No session was issued for the isolated test learner/);
+  assert.match(text.body, /-f identity_setup=true/);
+  assert.match(text.body, /Mint a session for the test learner/);
   assert.match(text.body, /Run workflow/);
   assert.match(text.body, /Recorded voice: passed \(7 manifests, 56 recordings sampled\)/);
   assert.match(text.body, /https:\/\/github\.com\/x\/runs\/1/);
-  assert.doesNotMatch(text.body, /x{24}/, 'the password never reaches the issue');
+  assert.doesNotMatch(text.body, /x{24}/, 'the session never reaches the issue');
 
   const titles = new Set();
-  for (const outcome of ['site-down', 'voice-broken', 'voice-unknown', 'secret-missing', 'sign-in-refused', 'auth-unknown', 'learner-unmarked', 'academy-defect']) {
+  for (const outcome of ['site-down', 'voice-broken', 'voice-unknown', 'learner-missing', 'sign-in-refused', 'auth-unknown', 'learner-unmarked', 'academy-defect']) {
     const t = issueText({ outcome, serving: { ok: true, sha: SHA, url: 'u' }, voice: null, signIn: null, walk: null });
     titles.add(t.title);
     assert.match(t.body, /## How To Fix It\n\n\S/, outcome);
   }
   assert.equal(titles.size, 8, 'every outcome has its own title');
-  assert.match(issueText({ outcome: 'sign-in-refused', signIn: { detail: 'd' } }).body, /account was never created, or the secret holds a different password/);
+  assert.match(issueText({ outcome: 'sign-in-refused', signIn: { detail: 'd' } }).body, /Supabase refused the session/);
 });

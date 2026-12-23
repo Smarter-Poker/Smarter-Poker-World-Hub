@@ -27,12 +27,12 @@ const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECT
 test('fixed designated audit identity and refusal boundaries', () => {
   assert.equal(validateConfig(base).expectedSha, base.EXPECTED_SHA);
   // The Academy runs as the isolated learner: its own credential, never TEST_USER_*.
-  const academyEnv = { ...base, TEST_USER_EMAIL: '', TEST_USER_PASSWORD: '', ACADEMY_QA_PASSWORD: 'fixture' };
+  const academyEnv = { ...base, TEST_USER_EMAIL: '', TEST_USER_PASSWORD: '', ACADEMY_QA_SESSION_FILE: '/fixture/session.json' };
   assert.equal(validateConfig({ ...academyEnv, TRAINING_VERIFICATION: 'academy' }).expectedSha, base.EXPECTED_SHA);
   assert.equal(validateConfig({ ...academyEnv, TRAINING_VERIFICATION: 'academy' }).academy, true);
   assert.throws(() => validateConfig({ ...academyEnv, TRAINING_VERIFICATION: 'academy', TRAINING_GAME_IDS: 'cash-001' }), /game filters/);
   assert.doesNotThrow(() => validateConfig({ ...academyEnv, TRAINING_VERIFICATION: 'academy-full' }));
-  assert.throws(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy-full' }), /ACADEMY_QA_PASSWORD required/);
+  assert.throws(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy-full' }), /ACADEMY_QA_SESSION_FILE required/);
   assert.equal(AUDIT_UUID, '2d1cd6c3-5700-4af9-a271-d4863fdab20d');
   for (const changed of [{ GITHUB_REF: 'refs/heads/feature' }, { EXPECTED_SHA: 'b'.repeat(40) }, { TEST_USER_PASSWORD: '' }, { NEXT_PUBLIC_SUPABASE_URL: 'https://other.supabase.co' }, { DEPLOYMENT_URL: 'https://example.com' }]) assert.throws(() => validateConfig({ ...base, ...changed }));
 });
@@ -71,7 +71,9 @@ test('workflow connects maintained public collector without exporting session or
   assert.match(source, /mode: 0o600/);
   assert.match(source, /runProductionDeliveryAttestation/);
   assert.match(source, /await rm\(privateDir/);
-  assert.doesNotMatch(workflow, /path:.*state|ADMIN_DATABASE|SERVICE_ROLE/);
+  // The Academy mint step alone may hold the service credential.
+  const publicSteps = workflow.split(/\n      - /).filter((step) => !/academy-qa-learner\.mjs mint-session/.test(step)).join('\n');
+  assert.doesNotMatch(publicSteps, /path:.*state|ADMIN_DATABASE|SERVICE_ROLE/);
   assert.doesNotMatch(source, /releaseGateReady\s*[:=]\s*true/);
   const safety = readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8');
   assert.match(safety, /run: node --test __tests__\/training-phase6-public-certificate\.test\.mjs/);

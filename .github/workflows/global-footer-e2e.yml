@@ -69,7 +69,8 @@ jobs:
   # Bankroll and Toke #SmarterDesign headers, the Video Library one-frame rule
   # and the mobile performance budget) run here, on their own build, in about
   # a third of the time, and this job is a required check on main. Everything
-  # else stays in the non-required job below, which runs in parallel.
+  # else stays in the job below, which runs in parallel and has been required
+  # too since 2026-12-22 (owner approved).
   #
   # A required check that never reports blocks every PR, so this job has no
   # paths filter and the workflow's pull_request trigger stays unfiltered.
@@ -639,10 +640,9 @@ jobs:
           retention-days: 14
 
   footer:
-    # Not a required check, so it does not run in the merge queue: a second
-    # ~30-minute browser run per queue entry would only hold runners that the
-    # required checks of the next entries need.
-    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    # A required check since 2026-12-22, so it reports in the merge queue too:
+    # a required check that never reports blocks every entry.
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
     name: Chromium and WebKit footer contract
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean production build currently takes about six minutes. The serialized
