@@ -13,6 +13,7 @@ import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
 import { buildLocationDirectorySchema, serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { buildLocationFaqJsonLd, buildLocationPaaQuestions } from '../../lib/seo/locationAeo.mjs';
+import { cityPageHasDetails, roomFactLines } from '../../lib/poker-near-me/roomFacts.mjs';
 import { venueMarkUrl } from './venueMarks';
 import { venuePlateUrl } from './venuePlates';
 import {
@@ -170,6 +171,7 @@ function VenueCard({ venue }) {
                 {cashGameLabel}
               </span>
             )}
+            {roomFactLines(venue).map((line) => <span key={line} data-room-fact="true">{line}</span>)}
             {venue.is_featured && <span>Featured Room</span>}
             {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && (
               <span data-testid="location-commander-badge">Club Commander Live</span>
@@ -397,7 +399,7 @@ export default function PokerNearMeLocationPage({
         description={description}
         canonical={canonical}
         ogImage={`https://smarter.poker${hero.image}`}
-        noindex={directoryCount === 0}
+        noindex={directoryCount === 0 || Boolean(city && !cityPageHasDetails(venues))}
         geoRegion={geoRegion}
         geoPlacename={geoPlacename}
         markdownUrl={canonical ? (canonical.startsWith('http') ? `${canonical}.md` : `https://smarter.poker${canonical}.md`) : undefined}
