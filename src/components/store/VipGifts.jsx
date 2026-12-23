@@ -223,13 +223,13 @@ export default function VipGifts({ accountId, productPlan = null }) {
     <div className={theme.sectionHeading}>
       <span className={theme.membershipLabel}>Give Them An Edge</span>
       <h2 id="vip-gifts-title">{productPlan ? `${names[productPlan]} VIP Gift Card` : 'Gift A VIP'}</h2>
-      <p>{productPlan ? vipGiftTerms(productPlan) : 'Send A Friend A Monthly, Yearly, Or Lifetime VIP Gift Card. Pay Once With A Card Or Diamonds. They Choose When To Redeem.'}</p>
+      <p>{productPlan ? vipGiftTerms(productPlan) : 'Send A Friend A Monthly, Yearly, Or Lifetime VIP Gift Card. Pay Once With A Card. They Choose When To Redeem.'}</p>
     </div>
     <p>You Must Be Accepted Friends Before Sending A Gift.</p>
     <ul role="list" className={styles.publicTerms} aria-label="VIP Gift Card Prices And Terms">
       {Object.entries(VIP_TERMS).filter(([key]) => !productPlan || key === productPlan).map(([key, term]) => <li key={key}>
         <strong>{term.label} VIP Gift Card</strong>
-        <span>${formatStoreUsd(VIP_MEMBERSHIP[key].price)} Or {Math.round(VIP_MEMBERSHIP[key].price * 100).toLocaleString('en-US')} Diamonds</span>
+        <span>${formatStoreUsd(VIP_MEMBERSHIP[key].price)}</span>
         <small>{vipGiftTerms(key)}</small>
         {!productPlan && <a className={theme.action} href={vipProductPath(key, true)}>View {term.label} Gift Card</a>}
       </li>)}
@@ -254,26 +254,19 @@ export default function VipGifts({ accountId, productPlan = null }) {
               <select id="vip-gift-plan" value={plan} disabled={busy || !!pending || !!productPlan} onChange={e => { setPlan(e.target.value); setReview(null); }}>
                 {Object.keys(names).filter(key => !productPlan || key === productPlan).map(key => <option key={key} value={key}>{names[key]} VIP</option>)}
               </select>
-              <label htmlFor="vip-gift-payment">Payment Method</label>
-              <select id="vip-gift-payment" value={method} disabled={busy || !!pending} onChange={e => { setMethod(e.target.value); setReview(null); }}>
-                <option value="card">Card Checkout</option><option value="diamonds">Diamonds</option>
-              </select>
               <div className={styles.card} role="img" aria-label={`${names[plan]} VIP Gift Card Preview`}>
                 <span>Smarter.Poker</span><strong>VIP</strong><b>{names[plan]} Gift Card</b>
                 <span>For {recipient ? personName(recipient) : 'Your Friend'}</span>
                 <small>{plan === 'lifetime' ? 'Lifetime Access. No Expiry.' : `${plan === 'monthly' ? '30' : '365'} Days Of VIP. Starts On Redemption.`}</small>
               </div>
-              <p className={styles.price}>{method === 'card' ? price(Math.round(VIP_MEMBERSHIP[plan].price * 100))
-                : `${Math.round(VIP_MEMBERSHIP[plan].price * 100).toLocaleString('en-US')} Diamonds`} <span>One-Time Gift</span></p>
+              <p className={styles.price}>{price(Math.round(VIP_MEMBERSHIP[plan].price * 100))} <span>One-Time Gift</span></p>
               {!review ? <button type="button" className={theme.action} disabled={!recipient || busy || otherPending}
                 onClick={() => setReview(vipGiftOffer(accountId, recipient, plan, method, VIP_MEMBERSHIP))}>Review Gift</button>
                 : <div className={styles.review}>
-                  <h4>Review Your Gift</h4><p>{names[plan]} VIP For {personName(recipient)}. {method === 'card'
-                    ? `${price(Math.round(VIP_MEMBERSHIP[plan].price * 100))} At Secure Checkout.`
-                    : `${Math.round(VIP_MEMBERSHIP[plan].price * 100).toLocaleString('en-US')} Diamonds From Your Wallet.`}</p>
+                  <h4>Review Your Gift</h4><p>{names[plan]} VIP For {personName(recipient)}. {`${price(Math.round(VIP_MEMBERSHIP[plan].price * 100))} At Secure Checkout.`}</p>
                   <p>Delivered To This Friend Only. One Redemption. An Unredeemed Card Can Be Returned To The Sender.</p>
                   <button type="button" className={`${theme.action} ${theme.primaryAction}`} disabled={busy} onClick={purchase}>
-                    {busy ? 'Processing Your Gift...' : pending ? 'Retry / Resume This Gift' : method === 'card' ? 'Continue To Gift Checkout' : 'Pay Diamonds And Send Gift'}</button>
+                    {busy ? 'Processing Your Gift...' : pending ? 'Retry / Resume This Gift' : 'Continue To Gift Checkout'}</button>
                   {!pending && <button type="button" className={theme.action} disabled={busy} onClick={() => setReview(null)}>Edit Gift</button>}
                 </div>}
             </>}

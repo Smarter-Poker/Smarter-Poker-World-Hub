@@ -25,3 +25,10 @@ failed only between 10 PM and 8 AM; they now say quiet hours are off.
 
 Pinned by `__tests__/quiet-hours-are-on-for-everyone.law.test.mjs`. No
 migration.
+
+**First night (2026-12-23).** The same bonus notice that rang at 11:47 PM was
+held from 12:08 AM, while tournament reminders and blinding-off alerts still
+arrived. One nudge got through at 12:17 AM: `kings_club_reload_ready`, a type
+nobody had filed under a switch, so Bonuses off did not stop it either. It and
+`kings_club_ad_offer_unlocked` are now Bonuses and wait for morning, and the law
+fails on any acquisition notice that is under no switch.

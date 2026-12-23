@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 
 function hasStoredAuthSession() {
@@ -161,7 +162,8 @@ const PRESETS = {
 
 export default function SmarterAccountUnlockGate({
   variant = 'study-deck',
-  context = 'seo-unlock-gate',
+  context,
+  surface,
   eyebrow,
   title,
   // Heading for a signed-in member. A "With A Free Account" pitch reads wrong
@@ -173,6 +175,7 @@ export default function SmarterAccountUnlockGate({
   redirectPath,
   className = '',
 }) {
+  const resolvedContext = context || surface || 'seo-unlock-gate';
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
 
@@ -192,7 +195,7 @@ export default function SmarterAccountUnlockGate({
 
   const signupHref = buildSignupUrl({
     redirectPath: currentPath,
-    unlockKey: context,
+    unlockKey: resolvedContext,
     source: `unlock-${variant}`,
   });
   const loginHref = `/auth/login?redirect=${encodeURIComponent(currentPath)}`;
@@ -200,8 +203,13 @@ export default function SmarterAccountUnlockGate({
   const handleOpenQuickSheet = (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    trackSeoFunnelEvent('seo_unlock_gate_click', {
+      context: resolvedContext,
+      variant,
+      path: currentPath,
+    });
     openQuickSignup({
-      unlockKey: context,
+      unlockKey: resolvedContext,
       eyebrow: resolvedEyebrow,
       title: resolvedTitle,
       subtitle: resolvedSubtitle,

@@ -340,6 +340,7 @@ jobs:
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
           __tests__/home-game-room-camera-page.test.mjs
+          __tests__/home-game-room-camera-opens-on-this-device.law.test.mjs
           __tests__/home-game-next-game.test.mjs
           __tests__/home-game-push-expiry.test.mjs
           __tests__/home-game-trust-terms.test.mjs
@@ -2080,6 +2081,7 @@ jobs:
             __tests__/offerwall-activity-helper.test.mjs \
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
+            __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \

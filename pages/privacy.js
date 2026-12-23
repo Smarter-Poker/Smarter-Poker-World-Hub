@@ -55,7 +55,7 @@ export default function PrivacyPolicy() {
                         </div>
 
                         <div style={styles.footer}>
-                            <p style={styles.lastUpdated}>Last Updated: September 8, 2026</p>
+                            <p style={styles.lastUpdated}>Last Updated: December 22, 2026</p>
                             <p style={styles.contact}>
                                 Questions? Contact Us at{' '}
                                 <a href="mailto:support@smarter.poker" style={styles.link}>

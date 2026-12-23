@@ -9,7 +9,7 @@
 export const MIN_RATING = 4.0;
 export const MIN_CONVERSION = 0.80;
 
-const BLOCKED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|insurance|paid\s*trials?|free\s*trials?|gambling|casino|sportsbook|sweepstake)\b/i;
+const BLOCKED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|link\s+your\s+bank\s+account|insurance|(?:auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+|paid\s*trials?|free\s*trials?|gambling|casino|sportsbook|sweepstakes?|real[\s-]?money|win\s+real\s+(?:cash|money))\b/i;
 const ADS = /\b(zerdice|zerads|advertisement|place your bets|third[- ]party ads?)\b/i;
 const APP_STORE = /^(https:\/\/(apps\.apple\.com|itunes\.apple\.com|play\.google\.com)\/|market:\/\/|itms-apps:\/\/)/i;
 

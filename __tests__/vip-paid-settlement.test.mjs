@@ -3,6 +3,7 @@
 // payment rails and authentication hook use isolated stand-ins.
 import test from 'node:test';
 import { verifyVipCycles } from './helpers/vip-accelerated-cycle.mjs';
+import { verifyVipRenewalRulings } from './helpers/vip-renewal-rulings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -360,6 +361,8 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     });
     await t.test('signed checkout, two month-end renewals, interrupted settlement and member recovery', () =>
       verifyVipCycles({ admin, worker, replay, read, club }));
+    await t.test('the $20 renewal on production bodies: hold, failed charge, recovery, replay, short fund, no club', () =>
+      verifyVipRenewalRulings({ admin, worker, read, club }));
   } finally {
     await Promise.all(clients.map((c) => c.end()));
     if (running) invoke('pg_ctl', ['-D', data, '-w', '-m', 'fast', 'stop']);

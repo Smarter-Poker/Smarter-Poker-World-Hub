@@ -85,7 +85,7 @@ export default function DashboardSection({
   fileAllSuggested, filterMenuToggle, filteredAnalyticsEntries, filters,
   finishAutoFlush, gameTypeFilter, goToSection, handleDeleteEntry,
   handleEditEntry, handleLogClick, haptic, hasLoadedOnce, heldScans,
-  isLoading, isVip, loadData, loadPendingReceipts, locationFilter,
+  isLoading, isVip, loadData, loadPendingReceipts, periodLoading, locationFilter,
   locations, online, openAdjustModal, openFilter, pendingReceipts,
   preferences, refreshTrigger, reportReady, reportScope, resumeHeldScan,
   resumeReceipt, resumingHeld, saveReceiptRow, selectedLocationName,
@@ -463,13 +463,13 @@ export default function DashboardSection({
                   ? formatCurrency(stats.allInNet, preferences.currencyEUR)
                   : '-'
             }
-            isLoading={isLoading}
+            isLoading={periodLoading}
           />
         </div>
 
         {/* Bankroll Trend Chart, filtered by gameTypeFilter, always include expenses */}
         <div data-tutorial="chart">
-        <BankrollTrendChart displayEUR={preferences.currencyEUR} entries={chartEntries} isLoading={isLoading} chartType={chartType} timeFilter={timeFilter} lineAxis={sanitizeLineAxis(filters.lineAxis)} onLineAxisChange={setLineAxis} />
+        <BankrollTrendChart displayEUR={preferences.currencyEUR} entries={chartEntries} isLoading={periodLoading} loadFailed={failedScope === reportScope} chartType={chartType} timeFilter={timeFilter} lineAxis={sanitizeLineAxis(filters.lineAxis)} onLineAxisChange={setLineAxis} />
 
         {/* Filters Row. Two columns at phone width (bankroll.css),
             so the right column's menus open leftward to stay on
@@ -551,7 +551,7 @@ export default function DashboardSection({
         <div className={layout.analyticsGrid} style={{ filter: isVip ? 'none' : 'blur(3px)', pointerEvents: isVip ? 'auto' : 'none' }}>
           <div className={layout.analyticsCard}>
             <HubErrorBoundary name="Location Analytics">
-              <LocationAnalytics displayEUR={preferences.currencyEUR} entries={filteredAnalyticsEntries} isLoading={isLoading} />
+              <LocationAnalytics displayEUR={preferences.currencyEUR} entries={filteredAnalyticsEntries} isLoading={periodLoading} />
             </HubErrorBoundary>
           </div>
           <div className={layout.analyticsCard}>

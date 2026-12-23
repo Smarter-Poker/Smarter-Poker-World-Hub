@@ -62,7 +62,7 @@ export default function PokerBrainPage() {
       <>
         <Head>
           <title>Poker Brain | Smarter.Poker</title>
-          <meta name="description" content="Live poker HUD with GTO recommendations powered by Horse Brain AI" />
+          <meta name="description" content="Live poker HUD with real-time GTO recommendations" />
           <meta name="robots" content="noindex, nofollow" />
         </Head>
         <HUDLoadingPlaceholder />
@@ -83,7 +83,7 @@ export default function PokerBrainPage() {
     <>
       <Head>
         <title>Poker Brain | Smarter.Poker</title>
-        <meta name="description" content="Live poker HUD with GTO recommendations powered by Horse Brain AI" />
+        <meta name="description" content="Live poker HUD with real-time GTO recommendations" />
               <meta name="robots" content="noindex, nofollow" />
       </Head>
       <PokerBrainHUD

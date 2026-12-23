@@ -5,7 +5,12 @@ import { MICRO_TASK_PROVIDERS, providerEnabled } from '../src/lib/offerwall/engi
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
+import { loadAdapterModule, loadRegisteredAdapters } from '../src/lib/offerwall/engine/loadAdapters.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
+import {
+  OFFERWALL_ADAPTERS,
+  resetOfferwallAdapterLoadForTests,
+} from '../src/lib/offerwall/adapters/index.mjs';
 
 test('registry lists every current partner and keeps RapidoReach off by default', () => {
   const ids = MICRO_TASK_PROVIDERS.map((item) => item.id);
@@ -48,6 +53,23 @@ test('quality gate drops blocked categories, ads, low rating, and low conversion
     kind: 'wall',
     clickUrl: 'https://example.test/wall',
   }).ok, false);
+  for (const roe8 of [
+    { title: 'Liberty Mutual', description: 'Get an auto quote.', clickUrl: 'https://example.test/1' },
+    { title: 'RefiMeNow', description: 'Check refinance rates.', clickUrl: 'https://example.test/2' },
+    { title: 'Credit Genie', description: 'Link your bank account.', clickUrl: 'https://example.test/3' },
+    { title: 'Klover - Instant Cash Advance', description: 'Instant cash advance.', clickUrl: 'https://example.test/4' },
+    { title: 'Experian', description: 'Sign up & check credit report for $1', clickUrl: 'https://example.test/5' },
+    { title: 'Thrillz - Real Money Games', description: 'Win real cash prizes.', clickUrl: 'https://example.test/6' },
+    { title: 'Low Cvr OGAds', provider: 'ogads', category: 'app-installs', conversion: '17.68', clickUrl: 'https://example.test/7' },
+  ]) {
+    assert.equal(evaluateCatalogQuality(roe8).ok, false, roe8.title);
+  }
+  assert.equal(evaluateCatalogQuality({
+    title: 'JustPlay',
+    description: 'Play free games.',
+    category: 'app-installs',
+    clickUrl: 'https://example.test/justplay',
+  }).ok, true);
 });
 
 test('dedupe keeps the higher Diamond payout', () => {
@@ -91,4 +113,23 @@ test('Chicago 4 AM window matches CST and CDT UTC hours', () => {
   assert.equal(chicagoClock(cdt).hour, 4);
   assert.equal(isChicagoDailySyncWindow(cdt), true);
   assert.equal(isChicagoDailySyncWindow(evening), false);
+});
+
+test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAdaptersLoaded', async () => {
+  const saved = OFFERWALL_ADAPTERS.slice();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  try {
+    const loaded = await loadRegisteredAdapters();
+    const byId = new Map(loaded.map((row) => [row.provider.id, row.adapter]));
+    for (const id of ['ogads', 'offerwallgg', 'rewardtym', 'admantum', 'offery']) {
+      assert.equal(byId.get(id)?.id, id);
+    }
+    assert.equal((await loadAdapterModule('smarterpoker'))?.id, 'smarterpoker');
+    assert.equal(await loadAdapterModule('../index'), null);
+  } finally {
+    OFFERWALL_ADAPTERS.length = 0;
+    OFFERWALL_ADAPTERS.push(...saved);
+    resetOfferwallAdapterLoadForTests();
+  }
 });

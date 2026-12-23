@@ -9,7 +9,7 @@
  *            and full 3-path signup conversion wiring (Email, OTP, OAuth Step 2).
  *  - Law 15: Meta OAuth Canary `event_key` operational alert contract, strict
  *            Meta dialog HTTP status failure, and live `/i/ZG9YGMZ` end-to-end probe.
- *  - Law 16: Non-truncated `/i/[code]` OG descriptions (`Includes Horses` preserved)
+ *  - Law 16: Non-truncated `/i/[code]` OG descriptions
  *            and proportional club logo scaling + responsive fallback typography.
  *  - Law 17: Mobile speed diet on `/auth/*` (zero `SoundEngine.init()`, zero
  *            `seedLocalStorageFromDB`, zero 1500ms `/auth/v1/health` probe).
@@ -265,7 +265,7 @@ describe('Law 15: Meta OAuth Canary event_key Fix, Strict Dialog HTTP Check & Li
           ok: true,
           headers: new Headers(),
           text: async () =>
-            '<meta property="og:title" content="KingFish Invited You To KINGS CLUB"/><meta property="og:image" content="https://smarter.poker/api/og/club-invite?code=ZG9YGMZ"/><meta property="og:description" content="59 members · 231 playing · Includes Horses. Join KINGS CLUB on Smarter.Poker."/>',
+            '<meta property="og:title" content="KingFish Invited You To KINGS CLUB"/><meta property="og:image" content="https://smarter.poker/api/og/club-invite?code=ZG9YGMZ"/><meta property="og:description" content="1,880 Members In KINGS CLUB · 231 Players Across Midway Union Now. Join KINGS CLUB on Smarter.Poker."/>',
         };
       }
       if (url.endsWith('/api/auth/signup-referral')) {
@@ -340,7 +340,7 @@ describe('Law 15: Meta OAuth Canary event_key Fix, Strict Dialog HTTP Check & Li
 describe('Law 16: OG Preview Non-Truncation & Responsive Club Logo Scaling', () => {
   test('pages/i/[code].js preserves full og:description without 155-char slicing and logs click funnel telemetry only on real opens', () => {
     const invitePage = read('pages/i/[code].js');
-    assert.doesNotMatch(invitePage, /\.slice\(0,\s*152\)/, 'Must never slice og:description at 152 chars (severs Includes Horses)');
+    assert.doesNotMatch(invitePage, /\.slice\(0,\s*152\)/, 'Must never slice og:description at 152 chars');
     assert.match(invitePage, /if \(countClick\)/);
     assert.match(invitePage, /club_invite_funnel_events/);
   });

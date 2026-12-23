@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { isWithinQuietHours } from '../src/lib/push/push-prefs.js';
 import * as gate from '../src/lib/push/push-gate.js';
 import { markJoinSeenInWorker } from '../src/lib/notifications/joinSeen.mjs';
+import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 import { changePushSubscription } from '../src/lib/push/subscription-ownership.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -63,6 +64,7 @@ function fixture() {
         ...gate, selectInBatches, createClient:()=>db, getServerUserWithFallback: async req => ({user:req.auth?{id:viewer}:null}),
         changePushSubscription, applyRateLimit:()=>true, isPushConfigured:()=>true, isReceiptEvent:()=>false,
         isOwnerOperationalPush:()=>false, isRoutedToProductionAlerts:()=>false, mayDeliverNotification:()=>true,
+        formatNotificationDisplayText,
         SUBSCRIPTION_COLUMNS:'id', notePushAccepted:async()=>false, withDeviceReceipt:p=>p,
         sendPush:async(sub,payload,opts)=>{sent.push({id:sub.id,payload,ttl:opts.ttl});return {ok:true};},
     };
