@@ -67,7 +67,7 @@ export const PAGE_ONE_GAPS = Object.freeze({
       },
       {
         question: 'What Should A Down-By-Down Log Show If The Room Reports A Different Number?',
-        answer: 'Record The Date, Room, Table, Down Start, Cash Or Tournament, Tokes Kept, And Tokes Paid Out To Others. Then Compare Your Monthly Total With Your Pay Stub. A Gap You Can Trace To One Date Is Easy To Raise With Payroll. A Gap In A Yearly Total Is Not.',
+        answer: 'Record The Date, Room, Table, Down Start, Cash Or Tournament, Tokes Kept, And Tokes Paid Out To Others. Then Compare Your Monthly Total With Your Pay Statement. A Gap You Can Trace To One Date Is Easy To Raise With Payroll. A Gap In A Yearly Total Is Not.',
       },
     ],
     cluster: [
