@@ -55,6 +55,7 @@ function HandHistoryPageBody() {
   const [cropFile, setCropFile] = useState(null);
   const [reviewData, setReviewData] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [olderLocked, setOlderLocked] = useState(0); // the server's own answer, never worked out here
   const userIdRef = useRef(null);
   const fileInputRef = useRef(null);
   const { isVip } = useVIP();
@@ -189,12 +190,25 @@ function HandHistoryPageBody() {
         if (!user) { setLoading(false); return; }
         userIdRef.current = user.id;
       }
-      const res = await authedFetch(`/api/poker/saved-hands?limit=${allowed ? 1000 : 50}`);
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.success) {
+      // The server decides how far back this list goes; the page follows its
+      // cursor until there is no more (a member's first 1,000 hands).
+      const list = [];
+      let body = null;
+      let cursor = null;
+      let failed = false;
+      for (let page = 0; page < 10; page += 1) {
+        const res = await authedFetch(`/api/poker/saved-hands?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        body = await res.json().catch(() => null);
+        failed = !res.ok || !body?.success;
+        if (failed) break;
+        if (Array.isArray(body.hands)) list.push(...body.hands);
+        cursor = body.nextCursor || null;
+        if (!cursor) break;
+      }
+      if (failed) {
         setLoadError(body?.error || 'Could Not Load Your Saved Hands');
       } else {
-        const list = Array.isArray(body.hands) ? body.hands : [];
+        setOlderLocked(body?.olderHandsLocked === true ? body.freeHands : 0);
         setHands(filterTable === 'all' ? list : list.filter(h => h.table_id === filterTable));
         setLoadError(null);
       }
@@ -203,7 +217,7 @@ function HandHistoryPageBody() {
       setLoadError('Could Not Load Your Saved Hands');
     }
     setLoading(false);
-  }, [filterTable, allowed]);
+  }, [filterTable]);
 
   useEffect(() => { fetchHands(); }, [fetchHands]);
 
@@ -322,6 +336,21 @@ function HandHistoryPageBody() {
         {!loading && !loadError && hands.length === 0 && (
           <div style={{ color: T.textDim, textAlign: 'center', padding: 40 }}>
             No Saved Hands Yet. Scan A Hand Screenshot To Save It Here.
+          </div>
+        )}
+
+        {!loading && !loadError && olderLocked > 0 && (
+          <div role="status" style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12,
+            padding: '10px 14px', borderRadius: 10, background: 'rgba(79,172,254,0.08)', border: '1px solid rgba(79,172,254,0.3)',
+          }}>
+            <span style={{ color: T.text, fontSize: 13, lineHeight: 1.4 }}>
+              Showing Your Newest {olderLocked} Hands. Your Older Hands Are Saved And Open With VIP.
+            </span>
+            <button onClick={showUpgradeModal} style={{
+              flexShrink: 0, minHeight: 44, padding: '0 16px', borderRadius: 8, cursor: 'pointer',
+              background: 'rgba(79,172,254,0.15)', border: '1px solid rgba(79,172,254,0.4)', color: T.accent, fontSize: 13, fontWeight: 700,
+            }}>Go VIP</button>
           </div>
         )}
 

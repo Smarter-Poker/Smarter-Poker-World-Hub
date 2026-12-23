@@ -8,8 +8,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAvatar } from '../../contexts/AvatarContext';
-import useVIPGate from '../../hooks/useVIPGate';
-import VIPGateModal from '../ui/VIPGateModal';
 import { sendKeptWrite } from '../../lib/refusedRequest.mjs';
 
 const T = {
@@ -41,11 +39,10 @@ const COLOR_TAGS = [
 
 export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
     const { user } = useAvatar();
-    // Wrap access with VIP hook (Bankroll Pro feature)
-    const { allowed, loading: gateLoading, featureConfig, showUpgradeModal, upgradeModalVisible, hideUpgradeModal } = useVIPGate('bankroll-manager');
     const [note, setNote] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState(null);
     
     // Editable state
     const [content, setContent] = useState('');
@@ -79,13 +76,9 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
     }, [targetPlayerId, user?.id]);
 
     useEffect(() => {
-        // Only fetch if gate allowed
-        if (allowed && user?.id) {
-            fetchNote();
-        } else if (!gateLoading) {
-            setLoading(false);
-        }
-    }, [fetchNote, allowed, gateLoading, user?.id]);
+        if (user?.id) fetchNote();
+        else setLoading(false);
+    }, [fetchNote, user?.id]);
 
     const handleSave = async () => {
         if (!content.trim() && !note) {
@@ -94,6 +87,7 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
         }
 
         setSaving(true);
+        setSaveError(null);
         try {
             const token = getAccessToken();
             const res = await sendKeptWrite('/api/poker/player-notes', { // REFUSED-WRITES-ARE-KEPT-AND-SENT-1
@@ -114,46 +108,20 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
                 const data = await res.json();
                 setNote(data.note);
                 setIsEditing(false);
+            } else {
+                // The draft stays on screen; the server's own words say why.
+                const data = await res.json().catch(() => null);
+                setSaveError(data?.error || 'Could Not Save This Note. Try Again.');
             }
         } catch (e) {
             console.warn('[PlayerNotes] Failed to save:', e);
+            setSaveError('Could Not Save This Note. Try Again.');
         } finally {
             setSaving(false);
         }
     };
 
-    if (gateLoading || loading) return <div style={{ color: T.textSec, fontSize: 12 }}>Loading Notes...</div>;
-
-    // Gated Experience
-    if (!allowed) {
-        return (
-            <div style={{
-                background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: `1px solid ${T.border}`, padding: 16,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center'
-            }}>
-                <div style={{ fontSize: 24, marginBottom: 8 }}></div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 4 }}>Player Notes</div>
-                <div style={{ fontSize: 13, color: T.textSec, marginBottom: 12 }}>
-                    Keep Private Strategic Notes On {targetPlayerName || 'this opponent'} To Gain An Edge.
-                </div>
-                <button
-                    onClick={showUpgradeModal}
-                    style={{
-                        padding: '8px 16px', borderRadius: 8, background: 'rgba(255,215,0,0.1)',
-                        border: `1px solid ${T.gold}44`, color: T.gold, fontSize: 13, fontWeight: 700, cursor: 'pointer'
-                    }}
-                >
-                    Unlock With Bankroll Pro
-                </button>
-                <VIPGateModal 
-                    visible={upgradeModalVisible} 
-                    onClose={hideUpgradeModal} 
-                    featureName="Player Notes (Bankroll Pro)"
-                    featureConfig={featureConfig}
-                />
-            </div>
-        );
-    }
+    if (loading) return <div style={{ color: T.textSec, fontSize: 12 }}>Loading Notes...</div>;
 
     const hasNote = !!note;
     const isEditingMode = isEditing || (!hasNote && isEditing);
@@ -213,6 +181,10 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
                         }}
                     />
                     
+                    {saveError && (
+                        <div role="alert" style={{ color: T.text, fontSize: 13, lineHeight: 1.4 }}>{saveError}</div>
+                    )}
+
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                         <button
                             onClick={() => {
