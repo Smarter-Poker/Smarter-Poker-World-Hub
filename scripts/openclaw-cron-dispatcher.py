@@ -1128,6 +1128,12 @@ ALL_CRONS = [
     # The 1st at 9 AM Central: builds last month's issue and releases it online
     # by itself when it passes the quality gate. Never emails subscribers.
     ('/api/news/magazine?action=monthly_release', dict(day=1, hour=15, minute=0)),
+    # Same-day second try (2026-12-23, hardening): if the 9 AM release was held
+    # (for example the writer was down, so stories were not yet in our words),
+    # the release runs again at 5:40 PM Central, after the evening refresh. It
+    # is the same gated, never-emailing release, and an issue already online is
+    # left as it is.
+    ('/api/news/magazine?action=monthly_release', dict(day=1, hour=23, minute=40)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash
