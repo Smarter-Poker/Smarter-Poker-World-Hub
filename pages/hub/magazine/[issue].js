@@ -28,6 +28,7 @@ import { firstThatFits } from '../../../src/lib/seo/titleFit.js';
 import { optimizedImageUrl } from '../../../src/lib/images/optimizedSrcSet.mjs';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
+import MagazineReaderDesk from '../../../src/components/magazine/MagazineReaderDesk';
 import {
     MAGAZINE_PAGE_VIEW_DWELL_MS,
     MAGAZINE_PAGE_VIEW_EVENT,
@@ -3179,6 +3180,13 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         })}
                     </main>
                 )}
+                {/* The Smarter.Poker Test board and Send Us A Hand (Dan, 2026-12-23). A
+                    draft preview has no board: scores save on published issues only. */}
+                <MagazineReaderDesk
+                    slug={issue?.isPreview ? '' : manifest.slug}
+                    quizPage={(pages.find((p) => p?.kind === 'the_test_quiz') || {}).pageNumber || 0}
+                    onOpenQuiz={jumpToPageNumber}
+                />
                 <div
                     id={MAGAZINE_ISSUE_SUBSCRIBE_ID}
                     data-magazine-subscribe="capture:magazine_issue"
