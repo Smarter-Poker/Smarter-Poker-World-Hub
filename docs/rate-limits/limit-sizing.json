@@ -896,12 +896,6 @@
     "pages/api/onboarding/events.js": {
       "{ max: 40, windowMs: 60000, scope: 'onboarding-clicks' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 40, windowMs: 60000, scope: 'onboarding-clicks' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/poker-brain/calibration.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker-brain/decide.js": {
-      "{ max: 120, windowMs: 60_000, scope: 'poker-brain-decide' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 120, windowMs: 60_000, scope: 'poker-brain-decide' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan). Code says: Each call runs the full decision engine on the server. Two a second is far above what one player acting at one table produces."
-    },
     "pages/api/poker/activity.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

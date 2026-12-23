@@ -112,7 +112,7 @@ export default function PokerCityPage({ state, city, ...props }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(cityPath)}&src=pnm-city`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(cityPath)}`}
-            highlights={['100% Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
+            highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
           />
         </div>
       )}

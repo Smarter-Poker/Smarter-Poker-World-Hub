@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { DAILY_REWARD_TERMS } from '../src/config/diamondRewards.js';
 import { VIP_MONTHLY_ALLOWANCES } from '../src/data/vipMonthlyAllowances.js';
 import {
   DAILY_WEEK, VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
@@ -226,6 +227,8 @@ test('what every player has free is not sold as a VIP perk', () => {
 
 test('the daily row states the perfect week the reward terms pay, and VIP is double', () => {
   assert.deepEqual({ ...DAILY_WEEK }, { free: 135, vip: 270 });
+  const week = (who) => DAILY_REWARD_TERMS.checkIn[who].reduce((sum, paid) => sum + paid + DAILY_REWARD_TERMS.mission[who], 0);
+  assert.deepEqual({ ...DAILY_WEEK }, { free: week('free'), vip: week('vip') });
   const row = visibleVipWallRows().find((entry) => entry.id === 'daily-diamonds');
   assert.equal(row.detail, 'Up To 270 A Week');
   assert.equal(row.without, 'Up To 135 A Week');

@@ -54,6 +54,8 @@ const MONTHLY_PRICE = `$${VIP_INTRO_OFFER.regularCents / 100}`;
 /**
  * smarter_private.daily_v1_reward_terms, version 2 (from December 24, 2026): the
  * seven check-ins of a perfect week and the daily mission, for each member.
+ * Copied from DAILY_REWARD_TERMS (src/config/diamondRewards.js), which a law
+ * compares: importing it would ship the whole reward catalog in every prompt.
  */
 const DAILY_TERMS = Object.freeze({
   free: { checkIn: [5, 5, 10, 10, 15, 15, 40], mission: 5 },

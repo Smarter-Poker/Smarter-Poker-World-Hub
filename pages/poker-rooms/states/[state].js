@@ -529,7 +529,7 @@ export default function USStatePokerDetailPage({
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=poker-rooms-state`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
-            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll & Tax Log']}
+            highlights={['Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll & Tax Log']}
           />
         </div>
 

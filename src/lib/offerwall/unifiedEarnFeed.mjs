@@ -78,7 +78,7 @@ export function isSurveyOffer(offer) {
 
 const FEATURED_SURVEY_TITLE = /smarter\.?poker\s+player\s+survey/i;
 const HOSTED_WALL_HOST = /(^|\.)(admantum\.com|offerwall\.gg|rewardtym\.online)$/i;
-const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|wager|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|link\s+your\s+bank\s+account|(?:insurance|auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+)/i;
+const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|wager|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|link\s+your\s+bank\s+account|(?:insurance|auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+)/i;
 const GAMBLING_TEXT = /\b(gambling|casino|sportsbook|slot\s*machine|slots?\b|poker\s*room|real[\s-]?money|win\s+real\s+(?:cash|money)|sweepstakes?|betting|wager|place\s+your\s+bets?|roulette|blackjack|lottery|zerdice)\b/i;
 const THIRD_PARTY_AD_TEXT = /\b(banner\s*ad|display\s*ad|third[\s-]?party\s*ad|interstitial\s*ad|pop[\s-]?under|advertisement|zerads)\b/i;
 

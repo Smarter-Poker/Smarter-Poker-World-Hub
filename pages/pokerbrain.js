@@ -1,20 +1,14 @@
 /**
  * Poker Brain Dashboard -- smarter.poker/pokerbrain
- * Full stats dashboard, session history, hand review, and settings.
+ * Study of finished hands only: stats, past sessions and hand review.
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import supabase from '../src/lib/supabase';
 import { analyzeSession, analyzeHand } from '../src/lib/poker-brain/session-audit';
 
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
-
-// Lazy-load the HUD launcher — it uses getDisplayMedia (browser-only)
-const PokerBrainLaunchButton = dynamic(
-  () => import('../src/components/poker-brain/LaunchButton'),
-  { ssr: false }
-);
 
 const getSupabase = () => typeof window !== 'undefined' ? supabase : null;
 
@@ -57,7 +51,7 @@ function EquityBar({ value, max = 100 }) {
 // ─── Tab components ───────────────────────────────────────────────
 function OverviewTab({ stats, loading }) {
   if (loading) return <div className="text-center text-slate-400 py-12">Loading Stats...</div>;
-  if (!stats) return <div className="text-center text-slate-500 py-12">No Data Yet. Start A Poker Brain Session To See Your Stats.</div>;
+  if (!stats) return <div className="text-center text-slate-500 py-12">No Saved Sessions Yet. Upload Finished Hands To Review Your Play.</div>;
 
   return (
     <div className="space-y-6">
@@ -473,153 +467,6 @@ function SessionsTab({ userId }) {
   );
 }
 
-function SettingsTab({ userId }) {
-  const [profiles, setProfiles] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [migrating, setMigrating] = useState(false);
-  const [migrateResult, setMigrateResult] = useState(null);
-
-  const fetchProfiles = useCallback(async () => {
-    try {
-      const sb = getSupabase();
-      const { data: { session } } = await sb.auth.getSession();
-      const resp = await fetch('/api/poker-brain/calibration', {
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
-      const json = await resp.json();
-      setProfiles(json.profiles || []);
-    } catch (e) {
-      console.warn('[PokerBrain] calibration fetch error:', e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetchProfiles(); }, [fetchProfiles]);
-
-  const saveCurrentCalibration = useCallback(async () => {
-    try {
-      const overrides = localStorage.getItem('pokerBrain.layoutOverrides.v1');
-      if (!overrides) { alert('No local calibration data found.'); return; }
-      const sb = getSupabase();
-      const { data: { session } } = await sb.auth.getSession();
-      const name = prompt('Name this calibration profile:');
-      if (!name) return;
-      const device = navigator.userAgent.includes('Mac') ? 'Mac' : navigator.userAgent.includes('Win') ? 'Windows' : 'Device';
-      await fetch('/api/poker-brain/calibration', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({ name, device_name: device, overrides })
-      });
-      fetchProfiles();
-    } catch (e) {
-      console.warn('[PokerBrain] save calibration error:', e);
-    }
-  }, [fetchProfiles]);
-
-  const loadProfile = useCallback((overrides) => {
-    localStorage.setItem('pokerBrain.layoutOverrides.v1', typeof overrides === 'string' ? overrides : JSON.stringify(overrides));
-    alert('Calibration profile loaded. Restart Poker Brain to apply.');
-  }, []);
-
-  const runMigration = useCallback(async (dryRun) => {
-    setMigrating(true);
-    setMigrateResult(null);
-    try {
-      const sb = getSupabase();
-      const { data: { session } } = await sb.auth.getSession();
-      const resp = await fetch('/api/poker-brain/migrate-equities', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({ dryRun, batchSize: 200 })
-      });
-      const json = await resp.json();
-      setMigrateResult(json);
-    } catch (e) {
-      setMigrateResult({ error: e.message });
-    } finally {
-      setMigrating(false);
-    }
-  }, []);
-
-  return (
-    <div className="space-y-6">
-      {/* Calibration Profiles */}
-      <div className="bg-slate-800 rounded-none p-4">
-        <h3 className="text-sm font-bold text-white mb-3">Calibration Profiles</h3>
-        <p className="text-xs text-slate-400 mb-3">
-          Save Your Current Calibration To The Cloud So You Can Load It On Other Devices.
-        </p>
-        <button
-          onClick={saveCurrentCalibration}
-          className="text-xs bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-none font-bold mb-3"
-        >
-          Save Current Calibration
-        </button>
-        {loading ? (
-          <div className="text-xs text-slate-500">Loading Profiles...</div>
-        ) : profiles.length === 0 ? (
-          <div className="text-xs text-slate-500">No Saved Profiles Yet.</div>
-        ) : (
-          <div className="space-y-2">
-            {profiles.map(p => (
-              <div key={p.id} className="flex items-center justify-between bg-slate-900 rounded-none px-3 py-2">
-                <div>
-                  <div className="text-xs text-white font-bold">{p.name}</div>
-                  <div className="text-[10px] text-slate-500">{p.device_name} -- {new Date(p.updated_at || p.created_at).toLocaleDateString()}</div>
-                </div>
-                <button
-                  onClick={() => loadProfile(p.overrides)}
-                  className="text-[10px] bg-slate-700 hover:bg-slate-600 text-white px-2 py-1 rounded-none"
-                >
-                  Load
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Equity Migration */}
-      <div className="bg-slate-800 rounded-none p-4">
-        <h3 className="text-sm font-bold text-white mb-3">Equity Recomputation</h3>
-        <p className="text-xs text-slate-400 mb-3">
-          Recompute Equity Values For Hands Stored Under Older Engine Versions.
-          Run A Dry Run First To See How Many Hands Need Updating.
-        </p>
-        <div className="flex gap-2">
-          <button
-            onClick={() => runMigration(true)}
-            disabled={migrating}
-            className="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-none font-bold disabled:opacity-40"
-          >
-            {migrating ? 'Running...' : 'Dry Run'}
-          </button>
-          <button
-            onClick={() => runMigration(false)}
-            disabled={migrating}
-            className="text-xs bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-none font-bold disabled:opacity-40"
-          >
-            {migrating ? 'Running...' : 'Run Migration'}
-          </button>
-        </div>
-        {migrateResult && (
-          <pre className="mt-3 text-[10px] text-slate-300 bg-slate-900 rounded-none p-2 overflow-x-auto">
-            {JSON.stringify(migrateResult, null, 2)}
-          </pre>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Audit Tab: analyze recent sessions in bulk ──────────────────
 function AuditTab({ userId }) {
   const [loading, setLoading] = useState(true);
   const [auditData, setAuditData] = useState(null);
@@ -824,7 +671,6 @@ function PokerBrainDashboardBody() {
     { id: 'overview', label: 'Overview' },
     { id: 'sessions', label: 'Sessions' },
     { id: 'audit', label: 'Audit' },
-    { id: 'settings', label: 'Settings' },
   ];
 
   if (!user) {
@@ -882,9 +728,11 @@ function PokerBrainDashboardBody() {
         </div>
       </div>
 
-      {/* Launch HUD Button */}
-      <div className="max-w-lg mx-auto px-4 pt-4 flex justify-center">
-        <PokerBrainLaunchButton label="Launch Poker Brain HUD" />
+      {/* Finished hands only. Live capture and in-hand advice were removed on
+          2026-12-23; see __tests__/no-real-time-help-during-a-hand.law.test.mjs. */}
+      <div className="max-w-lg mx-auto px-4 pt-4 text-center">
+        <p className="text-sm text-slate-300 mb-3">Review Hands You Have Finished. Poker Brain Does Not Give Advice During A Hand.</p>
+        <Link href="/hub/training/hand-history-upload" className="sd-button sd-primary">Upload Finished Hands</Link>
       </div>
 
       {/* Content */}
@@ -892,7 +740,6 @@ function PokerBrainDashboardBody() {
         {activeTab === 'overview' && <OverviewTab stats={stats} loading={statsLoading} />}
         {activeTab === 'sessions' && <SessionsTab userId={user.id} />}
         {activeTab === 'audit' && <AuditTab userId={user.id} />}
-        {activeTab === 'settings' && <SettingsTab userId={user.id} />}
       </div>
 
     </div>

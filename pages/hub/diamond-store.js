@@ -621,7 +621,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Are My Options For Getting VIP?',
-    a: 'Three Terms. Monthly Is $20 A Month. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Once And Never Expires. Every Term Is Paid By Card.',
+    a: 'Three Terms, All Paid By Card. Monthly Is $20, With A $1 First Month If You Have Not Subscribed Before. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 And Never Expires.',
   },
   {
     q: 'What Happens When My VIP Expires?',

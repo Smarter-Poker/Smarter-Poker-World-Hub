@@ -467,7 +467,7 @@ export default function StakingCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Staking & Markup Splits & Track Series Action Free"
-              description="Bookmark Backer ROI Calculations, Log Sold Action In Bankroll Manager, And Unlock 107 Free GTO Games."
+              description="Bookmark Backer ROI Calculations, Log Sold Action In Bankroll Manager, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/staking-calculator&src=staking-calc"
               secondaryLabel="Sign In"
