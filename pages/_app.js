@@ -366,6 +366,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/lives',
   '/hub/magazine',
   '/hub/magazine/[issue]',
+  '/hub/magazine/[issue]/[story]',
   '/hub/magazine/live',
   '/hub/magazine/permission',
   '/hub/magazine/poker-rooms',
