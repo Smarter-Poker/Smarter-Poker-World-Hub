@@ -19,9 +19,8 @@ test('the ad offer and the invite offer are asked for again every hour', () => {
     assert.match(hourly, /await runKingsClubInviteOffers\(sb/);
 
     const sweep = read('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-    const pending = sweep.slice(sweep.indexOf("from('club_invite_promo_offers')", sweep.indexOf('fn_expire_kings_club_ad_promo_tickets')));
-    assert.match(pending.slice(0, 400), /\.eq\('status', 'pending'\)/);
-    assert.match(pending.slice(0, 2500), /attemptKingsClubAdOfferAutoPayout\(/);
+    const waiting = /const \{ data: pendingRows \}[\s\S]{0,300}?\.eq\('status', 'pending'\)[\s\S]{0,2500}?phone_verified === true && emailVerified === true[\s\S]{0,200}?attemptKingsClubAdOfferAutoPayout\(/;
+    assert.match(sweep, waiting);
 
     // Null asks for every player, not only the one who happens to be here.
     assert.match(read('src/lib/acquisition/kingsClubInviteOffers.mjs'),
