@@ -30,6 +30,10 @@ export default function TournamentStyleOfferCard({
   const ratingValue = renderStarsLabel(offer.rating);
   const ratingCount = Math.max(7, Math.floor(Number(offer.ratingCount) || 7));
   const milestoneCount = Array.isArray(offer.milestones) ? offer.milestones.length : 0;
+  const paidCount = Math.min(
+    milestoneCount,
+    Math.max(0, Math.floor(Number(offer.paidMilestonesCount) || 0)),
+  );
 
   return (
     <article
@@ -87,7 +91,29 @@ export default function TournamentStyleOfferCard({
               {milestoneCount >= 2 ? (
                 <span className={styles.tagMilestone}>{milestoneCount} Milestones</span>
               ) : null}
+              {offer.payoutBoosted ? (
+                <span className={styles.tagBoosted}>Payout Boosted</span>
+              ) : null}
+              {offer.endingSoon ? (
+                <span className={styles.tagEnding}>Ending Soon</span>
+              ) : null}
+              {offer.previouslyInstalled ? (
+                <span className={styles.tagPrevious}>Previously Installed</span>
+              ) : null}
             </span>
+            {status === 'In Progress' && milestoneCount >= 2 ? (
+              <span
+                className={styles.milestoneBar}
+                role="progressbar"
+                aria-label="Milestones Paid"
+                aria-valuemin={0}
+                aria-valuemax={milestoneCount}
+                aria-valuenow={paidCount}
+              >
+                <span className={styles.milestoneFill} style={{ width: `${Math.round((paidCount / milestoneCount) * 100)}%` }} />
+                <span className={styles.milestoneText}>{paidCount} / {milestoneCount} Milestones Paid</span>
+              </span>
+            ) : null}
             {isSurveyOffer(offer) && !isFeaturedPlayerSurvey(offer) ? (
               <span className={styles.disclosure}>{SURVEY_DISCLOSURE}</span>
             ) : null}

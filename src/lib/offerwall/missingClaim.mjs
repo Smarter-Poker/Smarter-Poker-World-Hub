@@ -3,6 +3,7 @@
  * Pure ESM module so both Next.js API routes and `node --test` suites can import it directly.
  */
 import { stableOfferwallUserId } from './providers.mjs';
+import { parseClickReceipt } from './feedIntelligence.mjs';
 
 export const MISSING_CLAIM_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -32,7 +33,7 @@ export async function submitMissingDiamondsClaim(supabase, {
 
   const { data: rows, error: readErr } = await supabase
     .from('offerwall_user_activity')
-    .select('offer_id, event, diamonds, title, category, repeatable, created_at')
+    .select('offer_id, event, transaction_id, diamonds, title, category, repeatable, created_at')
     .eq('user_id', uid)
     .eq('provider', prov)
     .in('offer_id', [oid, `${prov}:${oid}`]) // in-list: bounded 2-item raw and prefixed offer_id lookup
@@ -91,6 +92,8 @@ export async function submitMissingDiamondsClaim(supabase, {
     };
   }
 
+  const receiptRow = [...activity].reverse().find((row) => parseClickReceipt(row));
+  const receipt = receiptRow ? parseClickReceipt({ ...receiptRow, provider: prov, offer_id: oid }) : null;
   const claimTxId = `missing_claim:${uid}:${prov}:${oid}`;
   const insertRow = {
     user_id: uid,
@@ -126,6 +129,7 @@ export async function submitMissingDiamondsClaim(supabase, {
       status: 'claim_submitted',
       provider: prov,
       offerId: oid,
+      receipt,
     },
   };
 }

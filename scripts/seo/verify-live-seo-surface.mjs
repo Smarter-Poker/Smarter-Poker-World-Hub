@@ -14,7 +14,7 @@
  *   5. /api/seo/indexnow returns a real 32-hex key and matching /<key>.txt keyLocation
  *   6. /api/og/tool-card, /api/og/formula-card, /api/og/tournament-card return 200 with max-age=86400
  *   7. /authors & /authors/quantitative-solver-desk do NOT return private/no-store
- *   8. Public SEO pages emit reviewedBy + /authors/<desk> JSON-LD, hreflang, RSS & llms.txt alternates
+ *   8. Public SEO pages emit /authors/<desk> JSON-LD, hreflang, RSS & llms.txt alternates
  *   9. All 6 newly bridged verticals return 200 text/markdown on ?format=md
  *  10. /sitemap links to /authors, /compare/decision-matrix, and /tools/odds/aa-vs-kk
  */
@@ -126,7 +126,7 @@ export async function runLiveSeoCanary({
   }
   record('ssr-edge-cache', ssrAllOk, ssrDetails.join(' | '));
 
-  // 8. JSON-LD E-E-A-T reviewedBy + author desk URL + discovery tags + CitationBacklinkBox on final 5 tools
+  // 8. JSON-LD E-E-A-T author desk URL + discovery tags + CitationBacklinkBox on final 5 tools
   const pageTargets = [
     ['/rules/texas-holdem', '/authors/quantitative-solver-desk'],
     ['/poker-rooms/guides/las-vegas', '/authors/live-venue-intelligence-team'],
@@ -142,7 +142,6 @@ export async function runLiveSeoCanary({
     const html = await r.text();
     const ok =
       r.status === 200 &&
-      html.includes('"reviewedBy"') &&
       html.includes(expectedDesk) &&
       html.includes('application/rss+xml') &&
       /hreflang=["']en["']/i.test(html) &&

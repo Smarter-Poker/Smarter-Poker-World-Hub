@@ -11,11 +11,15 @@
  */
 // Room counts are getters reading the current read (src/lib/venueClaims.mjs).
 import { currentRoomLabel } from '../lib/venueClaims.mjs';
+import { NAMED_REVIEWERS } from './reviewers.mjs';
 import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_POKER_THRESHOLD_STATUS } from '../lib/poker/tools/poker-tax-calculator.mjs';
 
 export const AUTHORS_AS_OF = '2026-11-24';
 export const AUTHORS_BASE_PATH = '/authors';
 export const AUTHORS_URL = 'https://smarter.poker/authors';
+
+/** Said on /authors and in its Markdown twin until a person is listed. */
+export const REVIEWERS_NONE_YET = 'No Outside Reviewer Is Named Yet. Pages Are Written And Checked By The Desks Above.';
 
 export function authorPath(slug) {
   return `/authors/${slug}`;
@@ -247,6 +251,14 @@ export const EDITORIAL_AUTHORS = [
   },
 ];
 
+/** Addresses the old text version of /authors printed for desks that never had a page. */
+export const RETIRED_AUTHOR_SLUGS = Object.freeze({
+  'quantitative-research-group': 'quantitative-solver-desk',
+  'live-cardroom-operations-desk': 'live-venue-intelligence-team',
+  'tournament-icm-and-bounty-lab': 'tournament-icm-research-group',
+  'plo-and-mixed-games-faculty': 'quantitative-solver-desk',
+});
+
 export function findAuthorBySlug(slug) {
   if (!slug) return null;
   const clean = String(slug).trim().toLowerCase();
@@ -272,11 +284,17 @@ export function renderAuthorsIndexMarkdown() {
         `| [${a.name}](${AUTHORS_URL}/${a.slug}) | ${a.specialty} | ${a.primaryDoi} | ${AUTHORS_URL}/${a.slug} |`
     ),
     '',
+    ...EDITORIAL_AUTHORS.flatMap((a) => [`### ${a.name}`, a.summary, '']),
+    '## Named Reviewers',
+    ...(NAMED_REVIEWERS.length
+      ? NAMED_REVIEWERS.map((r) => `- **${r.name}**, ${r.title}: ${r.bio} (${r.profileUrl})`)
+      : [REVIEWERS_NONE_YET]),
+    '',
   ].join('\n');
 }
 
 export function renderAuthorDetailMarkdown(slugOrObj) {
-  const a = typeof slugOrObj === 'string' ? findAuthorBySlug(slugOrObj) : slugOrObj;
+  const a = typeof slugOrObj === 'string' ? findAuthorBySlug(RETIRED_AUTHOR_SLUGS[slugOrObj] || slugOrObj) : slugOrObj;
   if (!a) return '';
   const url = `${AUTHORS_URL}/${a.slug}`;
   return [
