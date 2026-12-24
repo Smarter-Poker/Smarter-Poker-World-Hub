@@ -14,7 +14,6 @@ import gemiadAdapter, {
   gemiadTransactionId,
   mapGemiadAdapterOffer,
   parseGemiadPostback,
-  registerGemiadWithMicroTaskEngine,
 } from '../src/lib/offerwall/adapters/gemiad.mjs';
 import {
   adapterEnabled,
@@ -25,11 +24,10 @@ import {
 import {
   OFFERWALL_ADAPTERS,
   ensureOfferwallAdaptersLoaded,
-  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 import {
-  MICRO_TASK_PROVIDERS,
   getMicroTaskProvider,
+  providerEnabled,
 } from '../src/lib/offerwall/engine/registry.mjs';
 import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { createMemoryLedger } from '../src/lib/offerwall/settle.mjs';
@@ -66,7 +64,6 @@ test('GemiAd adapter matches the shared contract and stays unregistered until lo
   clearGemiadFeedCache();
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   try {
     assert.equal(isOfferwallAdapter(gemiadAdapter), true);
     assert.equal(gemiadAdapter.id, 'gemiad');
@@ -77,7 +74,6 @@ test('GemiAd adapter matches the shared contract and stays unregistered until lo
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
-    resetOfferwallAdapterLoadForTests();
   }
 });
 
@@ -319,12 +315,11 @@ test('verifyPostback credits payout, ignores reward, and reverses rejected statu
   assert.equal(capped.status, 'daily_cap');
 });
 
-test('the Micro Task Engine registry hook registers GemiAd once when the engine is on the branch', async () => {
-  const existingIndex = MICRO_TASK_PROVIDERS.findIndex((item) => item.id === 'gemiad');
-  if (existingIndex >= 0) MICRO_TASK_PROVIDERS.splice(existingIndex, 1);
-  assert.equal(await registerGemiadWithMicroTaskEngine(), true);
-  assert.equal(getMicroTaskProvider('gemiad')?.id, 'gemiad');
-  assert.equal(await registerGemiadWithMicroTaskEngine(), false);
+test('the daily sync lists GemiAd and keeps it off until its flag is on', () => {
+  const provider = getMicroTaskProvider('gemiad');
+  const env = { GEMIAD_API_KEY: 'k', GEMIAD_SECRET_KEY: 's', GEMIAD_PLACEMENT_ID: 'p' };
+  assert.equal(providerEnabled(provider, env), false);
+  assert.equal(providerEnabled(provider, { ...env, GEMIAD_ENABLED: '1' }), true);
 });
 
 test('GemiAd hosted wall tiles stay out of the unified feed', () => {
