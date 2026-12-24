@@ -99,7 +99,7 @@ export default function PlayerQuickView({ player, isOpen, onClose, onOpenNotes, 
 
             {/* Note preview */}
             {note?.notes && (
-              <div style={{ fontSize: 11, color: T.dim, marginBottom: 10, padding: '6px 8px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div data-user-content="true" style={{ fontSize: 11, color: T.dim, marginBottom: 10, padding: '6px 8px', background: 'rgba(255,255,255,0.04)', borderRadius: 6, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {note.notes}
               </div>
             )}
