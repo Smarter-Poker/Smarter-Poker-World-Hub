@@ -21,7 +21,7 @@ import { spec as queueSpec, handle as queue } from '../pages/api/horses/product-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const migrations = fs.readdirSync(path.join(ROOT, 'supabase/migrations'))
-  .filter((f) => /_product_reviews_(storage|written_by_real_customers)\.sql$/.test(f)).map((f) => read(`supabase/migrations/${f}`));
+  .filter((f) => /_product_reviews_(storage|written_by_real_customers|server_role_least_privilege)\.sql$/.test(f)).map((f) => read(`supabase/migrations/${f}`));
 const good = { product: 'club-commander', rating: 1, role: 'room-operator', name: 'Sam', body: 'The waitlist froze twice on a busy Friday night.' };
 
 test('every product can be reviewed, and each points at a page that exists', () => {
@@ -93,7 +93,7 @@ test('star markup exists only when the page has published reviews, and says what
 });
 
 test('the installed database refuses fake customers and rating-based hiding', () => {
-  assert.equal(migrations.length, 2);
+  assert.equal(migrations.length, 3);
   const sql = migrations.join('\n');
   assert.match(sql, /smarter_private\.sp_real_humans/);
   assert.match(sql, /'not_a_customer'/);
@@ -103,6 +103,8 @@ test('the installed database refuses fake customers and rating-based hiding', ()
   assert.ok(!listed.some((r) => /rating|negative|star|score/.test(r)));
   assert.deepEqual(/reviewer_role IN \(([^)]+)\)/.exec(sql)[1].match(/[a-z-]+/g), REVIEWER_ROLES.map((r) => r.id));
   assert.match(sql, /REVOKE ALL ON public\.product_reviews FROM PUBLIC, anon, authenticated/);
+  // The server reads and removes; only the functions write.
+  assert.match(sql, /REVOKE ALL ON TABLE public\.product_reviews FROM [^;]*service_role;\s*GRANT SELECT, DELETE ON TABLE/);
 });
 
 test('nobody is paid for a review, and the rating never decides whether it is published', () => {
