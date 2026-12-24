@@ -646,9 +646,9 @@ jobs:
         # Alert 459468: questions that had just arrived were reported as waiting 48 h.
         run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
-      - name: A Commander Visit Over A Hundred Hours Can Close
-        # A forgotten check-out made every later check-out of that player fail.
-        run: node --test __tests__/commander-long-visit-can-close.law.test.mjs
+      - name: A Refused Club Commander Save Is An Alert
+        # 27 refused check-outs were logged by Commander and paged nobody.
+        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
 
       - name: Messenger Statement And Invoice Browser Components
         env:

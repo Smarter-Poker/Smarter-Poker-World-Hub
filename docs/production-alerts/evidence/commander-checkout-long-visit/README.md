@@ -19,5 +19,6 @@ Read from production on 2026-12-24 between 05:05 and 05:15 UTC. Nothing was writ
 - **Exposure**: no refusal was logged at a real room. Open visits at 05:10Z: 45 at Club JAQK
   (oldest 36 hours), 1 at The Felt Society (251 hours), 1 in the sandbox.
 - **Alerts**: `operational_alert_events` has no row for any of the 27 refusals.
-- **Installed function**: `md5(pg_get_functiondef(...))` = `2541ca21eceeef89d5e074312f2eb399`.
-  The regression test builds that same definition, so the migration's pin accepts it.
+- **Repaired by Commander**: its migration `20261224054006_commander_long_visit_can_close` widened both columns to
+  `numeric(10,2)` at 05:40Z (read back 10:12Z). This branch's own migration did the same and was removed on 2026-12-24.
+  What stays is the alert: a refused save reaches the private store within five minutes.
