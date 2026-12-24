@@ -12,11 +12,11 @@ import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { buildPlayerRatingSignalsMap, computeMicroTaskRating } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
-import { diffPayoutBoosts, normalizeGeoList, resolveSyncGeoBuckets } from '../feedIntelligence.mjs';
+import { UNPAID_CLAIMS_REASON, normalizeGeoList } from '../feedIntelligence.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
-import { providerEnabled } from './registry.mjs';
+import { getMicroTaskProvider, providerEnabled } from './registry.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
 export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
@@ -53,6 +53,7 @@ export function detectPartnerAnomalies({
   for (const provider of enabledProviders) {
     const pid = String(provider.id || '').trim().toLowerCase();
     if (!pid || pid === 'smarter' || pid === 'smarterpoker') continue;
+    if (getMicroTaskProvider(pid)?.wallOnly) continue;
 
     // Check 2 consecutive 0-offer syncs.
     const counts = [];
@@ -221,6 +222,7 @@ export async function runMicroTaskSync({
   env = process.env,
   fetchImpl = fetch,
   now = new Date(),
+  canary = null,
 } = {}) {
   if (!supabase) throw new Error('supabase_required');
 
@@ -274,7 +276,7 @@ export async function runMicroTaskSync({
       ok: true,
       rawCount: rows.length,
       gatedCount: 0,
-      health: 'ok',
+      health: provider.wallOnly ? 'wall_only' : 'ok',
       error: null,
       keptLastGood: false,
       adapterPresent: Boolean(adapter),
@@ -371,8 +373,11 @@ export async function runMicroTaskSync({
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');
     }
-    const shouldHide = (learned.hide || lowPlayerRating) && offer.provider !== 'smarter';
     const existing = existingById.get(key.id);
+    // Hidden for claims stays hidden until the partner pays somebody for it.
+    const unpaidClaims = existing?.hidden_reason === UNPAID_CLAIMS_REASON && !(summary?.credits > 0);
+    if (unpaidClaims && !hiddenReasons.includes(UNPAID_CLAIMS_REASON)) hiddenReasons.push(UNPAID_CLAIMS_REASON);
+    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims) && offer.provider !== 'smarter';
     let status = existing?.status === 'featured' ? 'live' : (existing?.status || 'probation');
     if (!existing) status = 'probation';
     if (shouldHide) status = 'hidden';
@@ -442,8 +447,6 @@ export async function runMicroTaskSync({
     surveyRow.probation = false;
   }
 
-  const payoutBoosts = diffPayoutBoosts(existingRows, upserts);
-
   if (upserts.length) {
     const { error } = await supabase.from('micro_task_offers').upsert(upserts, { onConflict: 'id' });
     if (error) throw new Error(error.message);
@@ -464,6 +467,8 @@ export async function runMicroTaskSync({
   }
 
   for (const report of providerReports) {
+    const proof = canary?.results?.find((row) => row.id === report.id);
+    if (proof) report.canary = proof;
     report.gatedCount = upserts.filter((row) => row.provider === report.id && row.status !== 'hidden' && row.status !== 'expired').length;
     await supabase.from('micro_task_providers').upsert({
       id: report.id,
@@ -542,8 +547,6 @@ export async function runMicroTaskSync({
     anomalies,
     featured: [...featuredIds],
     dropped: gateDropped.length,
-    payoutBoosts: payoutBoosts.length,
-    geoBuckets: resolveSyncGeoBuckets(env),
     referralSweep,
   };
 }

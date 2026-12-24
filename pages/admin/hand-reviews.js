@@ -12,12 +12,12 @@ function redirectedQuery(query, tab) {
 export async function getServerSideProps({ query }) {
   return {
     redirect: {
-      destination: `/horses?${redirectedQuery(query, 'hg-moderation')}`,
+      destination: `/admin?${redirectedQuery(query, 'hand-reviews')}`,
       permanent: false,
     },
   };
 }
 
-export default function HgModerationRedirect() {
+export default function HandReviewsRedirect() {
   return null;
 }

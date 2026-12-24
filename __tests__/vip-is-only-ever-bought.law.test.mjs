@@ -277,7 +277,7 @@ test('law: promo codes never grant VIP - grantVipUntil is gone and VIP reward ty
     for (const t of ['vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip']) {
         assert.doesNotMatch(list[1], new RegExp(`['"]${t}['"]`), `an operator must not be able to create a ${t} promo code`);
     }
-    assert.doesNotMatch(read('src/components/horses/PromoPanel.jsx'), /['"]vip_days['"]/, 'the /horses promo form must not offer vip_days');
+    assert.doesNotMatch(read('src/components/horses/PromoPanel.jsx'), /['"]vip_days['"]/, 'the /admin promo form must not offer vip_days');
 });
 
 test('law: the Reddit /start bonus and the welcome-back offer pay Diamonds and chips, never VIP', async () => {

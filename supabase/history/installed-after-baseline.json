@@ -2941,6 +2941,18 @@
       "sha256": "f9d3f9d2ee58f61bb951d275fe519b7f3cc1ca77403226db5ef983313c61e7f2",
       "installedVersion": "20261223003425",
       "installedName": "offerwall_user_activity"
+    },
+    {
+      "path": "supabase/migrations/20261224143338_magazine_quiz_scores_and_reader_hands.sql",
+      "sha256": "b5d541fa48cad5fa60d3f26575256ad53b24e5a2d760394f91fd6a3f8d44fcf9",
+      "installedVersion": "20261224143338",
+      "installedName": "magazine_quiz_scores_and_reader_hands"
+    },
+    {
+      "path": "supabase/migrations/20261224160508_the_ticket_queue_link_says_admin.sql",
+      "sha256": "7c261b74afafc353800b0f69e212dc37a10fa37a21b748a9d23d5824d6763e2b",
+      "installedVersion": "20261224160508",
+      "installedName": "the_ticket_queue_link_says_admin"
     }
   ]
 }

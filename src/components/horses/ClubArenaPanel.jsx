@@ -11,7 +11,7 @@ import DataTable from './DataTable';
 import StatusPill from './StatusPill';
 import ClubsUnionsPanel from './ClubsUnionsPanel';
 import AnnouncementsPanel from './AnnouncementsPanel';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import panelStyles from './legacyPanels.module.css';
 import {
   T, downloadCsv, num, signed, stampedName, toCsv, when,
@@ -274,7 +274,7 @@ export default function ClubArenaPanel({
    * the player's balance.
    *
    * Opening the dialog is separate from sending, so the confirmation can say
-   * what will actually happen. A /horses operator takes the platform-override
+   * what will actually happen. A /admin operator takes the platform-override
    * path of /api/club-arena/approve-cashout, which is the path Phase 2 gates
    * with requireApproval: with approvals on and the amount at or over
    * cashout_threshold the route answers 202 and moves nothing. The
@@ -709,7 +709,7 @@ export default function ClubArenaPanel({
 
               {/* ── CASHOUT CONFIRMATION ──────────────────────────────────
                   The shared dialog, not window.confirm, because this is the
-                  one place a /horses operator moves a player's chips and the
+                  one place a /admin operator moves a player's chips and the
                   sentence about whether they move on Confirm has to come from
                   thresholdDecision, the same as the Mint. Sticky while the
                   request is in flight. */}

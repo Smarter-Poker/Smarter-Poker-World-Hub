@@ -132,7 +132,7 @@ test('script-src and script-src-attr are ENFORCED (2026-12-10)', () => {
   // The report-only policy keeps the SAME script-src (2026-12-11). It carries
   // default-src 'self', so without its own script-src it judged every hashed
   // inline script and listed host by 'self' and reported each one on every
-  // load: four csp-report POSTs per /horses visit, which failed
+  // load: four csp-report POSTs per /admin visit, which failed
   // e2e/025-horses-console-phase9.spec.ts. The header-level check is in
   // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
   const reportOnly = CONFIG.slice(CONFIG.indexOf('const csp = ['), CONFIG.indexOf('const enforcedCsp = ['));

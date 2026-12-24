@@ -8,8 +8,7 @@
  * alone does not stop it, because the attack walks thousands of numbers.
  *
  * The guard therefore refuses, before any money is spent:
- *   1. a destination outside SMS_ALLOWED_COUNTRIES (decided from where
- *      verified players actually are, see below);
+ *   1. a destination outside SMS_ALLOWED_COUNTRIES (see below);
  *   2. a number libphonenumber-js does not call valid, or whose type is not a
  *      personal line (premium rate, shared cost, toll free, UAN, pager,
  *      voicemail, personal-number redirect, unknown);
@@ -20,30 +19,28 @@
  *      Club Commander;
  *   4. and when a counter cannot be read it refuses (503), never passes.
  *
- * ALLOWED COUNTRIES. Measured 2026-12-11 (read-only aggregate over
- * profiles.phone where phone_verified): 97 verified numbers in US/Canada,
- * one each in Greece, Italy and South Korea, nothing else. The send log's
- * busiest hour ever was 13 codes and its busiest day 20. The list below is
- * those countries plus the low-fraud-risk Western European and English
- * speaking markets the verify page offers. Countries the page lists that are
- * common SMS-pumping destinations stay off until a real player needs one:
- * adding a country is one line here and one in Commander's copy
- * (src/lib/commander/smsSendGuard.js), and should be matched by the Twilio
- * account's SMS and Voice geo permissions.
- *
- * NANP: +1 covers 25 countries. The guard reads the region, not the dial
- * code, so a Caribbean +1 number (a classic pumping range) is refused while
- * US and Canadian numbers pass.
+ * ALLOWED COUNTRIES. Owner direction 2026-12-24: open verification to the
+ * low-risk developed markets (a Czech player could not verify under the
+ * earlier 24-country list), and keep every high-risk or developing market
+ * off. The list is the US and Canada, the EU, EEA and UK with Switzerland
+ * and the European microstates, and the developed Asia-Pacific markets. It
+ * is matched by the Twilio account's SMS geo permissions. NANP: the guard
+ * reads the region, not the dial code, so a Caribbean +1 number (a classic
+ * pumping range) is refused while US and Canadian numbers pass.
  */
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 export const SMS_ALLOWED_COUNTRIES = Object.freeze([
-    // Where verified players are (2026-12-11 measurement).
-    'US', 'CA', 'GR', 'IT', 'KR',
-    // Low-risk markets offered on /hub/verify-phone.
-    // GB numbers include the Crown Dependencies' +44 ranges (GG, JE, IM).
-    'GB', 'GG', 'JE', 'IM', 'IE', 'AU', 'NZ', 'DE', 'FR', 'ES', 'NL', 'BE', 'AT', 'CH',
-    'PT', 'SE', 'NO', 'DK', 'FI',
+    // North America (US and Canada only; other +1 regions stay off).
+    'US', 'CA',
+    // European Union.
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    // Rest of Western Europe. GB numbers include the Crown Dependencies' +44
+    // ranges (GG, JE, IM).
+    'GB', 'GG', 'JE', 'IM', 'CH', 'NO', 'IS', 'LI', 'AD', 'MC', 'SM',
+    // Developed Asia-Pacific. Israel stays off: Twilio rates +972 high risk.
+    'AU', 'NZ', 'JP', 'KR', 'SG', 'HK', 'TW',
 ]);
 
 /** Line types a person can receive a code on. Everything else is refused. */

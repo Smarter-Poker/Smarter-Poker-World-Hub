@@ -1,6 +1,6 @@
 /* SHARED HORSES CONSOLE PRIMITIVES
    ---------------------------------------------------------------------------
-   Every colour here is a var() from pages/horses/horses.module.css, which
+   Every colour here is a var() from pages/admin/horses.module.css, which
    declares the palette on .dashboard, .modalOverlay, .loading, .loginContainer
    and .notification. Custom properties inherit, so anything rendered inside
    the dashboard subtree resolves them. The fallbacks are rgba/plain values so

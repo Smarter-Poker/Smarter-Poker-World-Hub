@@ -632,8 +632,8 @@ export function readFeedPayload(payload) {
   const streakSource = source.streak && typeof source.streak === 'object' ? source.streak : null;
   const streak = {
     currentDays: Math.max(0, Math.floor(finiteNumber(streakSource?.currentDays) || 0)),
-    nextMilestoneDays: Math.max(1, Math.floor(finiteNumber(streakSource?.nextMilestoneDays) || 3)),
-    nextBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextBonusDiamonds) || 150)),
+    nextMilestoneDays: Math.max(0, Math.floor(finiteNumber(streakSource?.nextMilestoneDays) || 0)),
+    nextBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextBonusDiamonds) || 0)),
     earnedTodayCount: Math.max(0, Math.floor(finiteNumber(streakSource?.earnedTodayCount) || 0)),
   };
   const refSource = source.referralProgress && typeof source.referralProgress === 'object' ? source.referralProgress : null;

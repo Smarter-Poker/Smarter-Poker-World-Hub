@@ -66,3 +66,30 @@ export async function reportSettlement(event, result, {
     return 'unrecorded';
   }
 }
+
+/** Asks an operator to look at a conversion that was held instead of paid. */
+export async function reportHeldConversion(event, { record = recordOperationalAlerts } = {}) {
+  const conversion = `${event.provider}:${event.transactionId}`;
+  try {
+    await record([{
+      source: SETTLEMENT_ALERT_SOURCE,
+      event_key: `OfferwallConversionHeld:${conversion}`,
+      alertname: 'OfferwallConversionHeld',
+      status: 'firing',
+      severity: 'warning',
+      payload: {
+        conversion,
+        provider: event.provider,
+        offer_id: event.offerId || null,
+        user_id: event.userId || null,
+        payout_usd: event.payoutUsd ?? null,
+        reason: event.held,
+        summary: `An offer conversion from ${event.provider} was held, not paid: ${event.held}`,
+      },
+    }]);
+    return 'firing';
+  } catch (error) {
+    console.error('[offerwall] held conversion alert not recorded', conversion, error?.message || error);
+    return 'unrecorded';
+  }
+}

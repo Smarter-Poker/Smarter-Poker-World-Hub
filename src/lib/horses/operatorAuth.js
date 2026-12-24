@@ -1,5 +1,5 @@
 /**
- * Operator authentication and authorisation for /horses routes.
+ * Operator authentication and authorisation for /admin routes.
  *
  *   const op = await requireOperator(req, res, { permission: PERMISSIONS.MONEY_WRITE });
  *   if (!op) return;              // the response has already been written

@@ -24,15 +24,11 @@
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import stripeRuntimeMode from './stripeRuntimeMode.js';
 import { isVipComebackSubscription, VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
-import { VIP_DISCOUNTED_ADMISSION_DENIALS } from './vipDiscountedAdmission.mjs';
+import { VIP_COMPENSATED_REFUND_REASONS as VIP_COMPENSATED_REFUND_REASON_LIST } from './vipCompensatedRefundReasons.mjs';
 import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
 import { isVipIntroSubscription, VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
-const VIP_COMPENSATED_REFUND_REASONS = new Set([
-  'vip_acquisition_overlap',
-  'vip_reactivation_overlap',
-  ...Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS),
-]);
+const VIP_COMPENSATED_REFUND_REASONS = new Set(VIP_COMPENSATED_REFUND_REASON_LIST);
 
 export const VIP_WEBHOOK_ALERT_SOURCE = 'worldhub.stripe-webhook';
 export const VIP_WEBHOOK_UNCONFIRMED_ALERT = 'StripeVipPaymentUnconfirmed';

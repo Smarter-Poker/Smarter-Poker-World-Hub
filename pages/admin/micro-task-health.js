@@ -134,6 +134,11 @@ export default function MicroTaskHealthPage() {
 
   const pnl = data?.pnl || null;
   const anomalies = Array.isArray(data?.anomalies) ? data.anomalies : [];
+  // The daily sync stores its canary; pressing the button shows a fresh one.
+  const dailyRows = (data?.lastSync?.provider_counts || []).map((row) => row.canary).filter(Boolean);
+  const canaryShown = canary || (dailyRows.length ? {
+    ok: dailyRows.every((row) => row.ok), failed: dailyRows.filter((row) => !row.ok).map((row) => row.id), results: dailyRows,
+  } : null);
   const missingClaims = Array.isArray(data?.missingClaims) ? data.missingClaims : [];
 
   return (
@@ -152,12 +157,12 @@ export default function MicroTaskHealthPage() {
           <button type="button" onClick={runCanary}>Run Postback Canary</button>
           {actionMessage ? <span>{actionMessage}</span> : null}
         </div>
-        {canary ? (
+        {canaryShown ? (
           <section>
-            <h2>Postback Canary ({canary.ok ? 'All Partners Pass' : `Failing: ${(canary.failed || []).join(', ')}`})</h2>
+            <h2>Postback Canary ({canaryShown.ok ? 'All Partners Pass' : `Failing: ${(canaryShown.failed || []).join(', ')}`})</h2>
             <ul>
-              {(canary.results || []).map((row) => (
-                <li key={row.id}>{`${row.id}: Unsigned ${row.refusalStatus}, Dry Run ${row.dryRunStatus}`}</li>
+              {(canaryShown.results || []).map((row) => (
+                <li key={row.id}>{`${row.id}: Unsigned ${row.refusal ? 'Refused' : 'Accepted'}, Tampered ${row.tampered ? 'Refused' : 'Accepted'}, Signed ${row.signed ? 'Accepted' : 'Refused'}, Live Route ${row.liveStatus}${row.error ? ` (${row.error})` : ''}`}</li>
               ))}
             </ul>
           </section>

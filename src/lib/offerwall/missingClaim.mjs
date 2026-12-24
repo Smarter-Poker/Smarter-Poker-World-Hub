@@ -3,7 +3,12 @@
  * Pure ESM module so both Next.js API routes and `node --test` suites can import it directly.
  */
 import { stableOfferwallUserId } from './providers.mjs';
-import { parseClickReceipt } from './feedIntelligence.mjs';
+import {
+  MISSING_CLAIM_QUARANTINE_THRESHOLD,
+  UNPAID_CLAIMS_REASON,
+  parseClickReceipt,
+  quarantineOffer,
+} from './feedIntelligence.mjs';
 
 export const MISSING_CLAIM_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -13,6 +18,24 @@ function cleanOfferId(provider, rawOfferId) {
   return provider && raw.startsWith(`${provider}:`)
     ? raw.slice(provider.length + 1).trim()
     : raw;
+}
+
+/**
+ * Hide an offer once enough different players say it did not pay and it has
+ * never paid anyone. A read that fails hides nothing.
+ */
+export async function quarantineUnpaidOffer(supabase, { provider, offerId }) {
+  const { data, error } = await supabase
+    .from('offerwall_user_activity')
+    .select('user_id, event')
+    .eq('provider', provider)
+    .in('offer_id', [offerId, `${provider}:${offerId}`]) // in-list: bounded 2-item raw and prefixed offer_id lookup
+    .in('event', ['missing_claim', 'credit', 'completion', 'payout'])
+    .limit(1000);
+  if (error || !Array.isArray(data)) return false;
+  if (data.some((row) => row.event !== 'missing_claim')) return false;
+  if (new Set(data.map((row) => row.user_id)).size < MISSING_CLAIM_QUARANTINE_THRESHOLD) return false;
+  return (await quarantineOffer(supabase, { provider, offerId, reason: UNPAID_CLAIMS_REASON })).ok;
 }
 
 export async function submitMissingDiamondsClaim(supabase, {
@@ -120,6 +143,11 @@ export async function submitMissingDiamondsClaim(supabase, {
       body: { ok: false, error: 'Could Not Record Missing Diamonds Claim.', code: 'write_failed' },
     };
   }
+
+  // The claim is already recorded, so a failed check never fails the claim.
+  await quarantineUnpaidOffer(supabase, { provider: prov, offerId: oid }).catch((error) => {
+    console.warn('[offerwall] claim quarantine check failed', prov, oid, error?.message || error);
+  });
 
   return {
     statusCode: 200,
