@@ -15,7 +15,7 @@ import {
 } from './registry.mjs';
 
 const REQUEST_MS = 8000;
-const OFFER_LIMIT = 80;
+export const OFFER_LIMIT = 2500;
 
 function envValue(env, name) {
   return String(env?.[name] || '').trim();
@@ -118,19 +118,28 @@ async function fetchOfferwallGg(env, fetchImpl) {
   const publicKey = envValue(env, 'OFFERWALLGG_PUBLIC_KEY');
   const secret = envValue(env, 'OFFERWALLGG_SECRET_KEY');
   if (!publicKey || !secret) return [];
-  const url = new URL('https://offerwall.gg/api/v1/offers');
-  url.searchParams.set('appId', publicKey);
-  url.searchParams.set('userId', CATALOG_SYNC_USER_ID);
-  url.searchParams.set('limit', String(OFFER_LIMIT));
   const explicitIp = envValue(env, 'MICRO_TASK_SYNC_IP');
-  if (explicitIp) url.searchParams.set('ip', explicitIp);
-  const payload = await fetchJson(url.toString(), {
-    fetchImpl,
-    headers: { 'X-Api-Key': secret },
-  });
-  const rows = Array.isArray(payload?.data?.offers) ? payload.data.offers : [];
   const share = readShare(env, 'offerwallgg');
-  return rows.map((row) => {
+  const rows = [];
+  let page = 1;
+  let totalPages = 1;
+  while (page <= totalPages && page <= 10) {
+    const url = new URL('https://offerwall.gg/api/v1/offers');
+    url.searchParams.set('appId', publicKey);
+    url.searchParams.set('userId', CATALOG_SYNC_USER_ID);
+    url.searchParams.set('limit', '200');
+    if (page > 1) url.searchParams.set('page', String(page));
+    if (explicitIp) url.searchParams.set('ip', explicitIp);
+    const payload = await fetchJson(url.toString(), {
+      fetchImpl,
+      headers: { 'X-Api-Key': secret },
+    });
+    const pageRows = Array.isArray(payload?.data?.offers) ? payload.data.offers : [];
+    rows.push(...pageRows);
+    totalPages = Math.max(1, Math.min(10, Number(payload?.data?.pagination?.pages ?? payload?.pagination?.pages ?? 1) || 1));
+    page += 1;
+  }
+  return rows.slice(0, OFFER_LIMIT).map((row) => {
     const payoutUsd = Number(row?.payoutUsd);
     const diamonds = payoutUsd > 0
       ? diamondsFromUsd(payoutUsd, share)
@@ -160,11 +169,10 @@ async function fetchAdmantum(env, fetchImpl) {
   url.searchParams.set('appid', appid);
   url.searchParams.set('uid', CATALOG_SYNC_USER_ID);
   url.searchParams.set('ip', envValue(env, 'MICRO_TASK_SYNC_IP') || CATALOG_SYNC_IP);
-  url.searchParams.set('device', 'desktop');
   const payload = await fetchJson(url.toString(), { fetchImpl });
   const rows = Array.isArray(payload?.offers) ? payload.offers : [];
   const share = readShare(env, 'admantum');
-  return rows.map((row) => {
+  return rows.slice(0, OFFER_LIMIT).map((row) => {
     const payoutUsd = Number(String(row?.offer_payout ?? row?.payout ?? '').replace(/[$,\s]/g, ''));
     return rowOffer({
       provider: 'admantum',
