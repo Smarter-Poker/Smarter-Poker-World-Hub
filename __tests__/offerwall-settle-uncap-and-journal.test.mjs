@@ -40,6 +40,7 @@ import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const ROOT = resolve(import.meta.dirname, '..');
 const ACTIVITY_MIGRATION_REL = 'supabase/migrations/20261223143500_offerwall_activity_listed_diamonds_and_missing_claim.sql';
 const SETTLE_MIGRATION_REL = 'supabase/migrations/20261223143501_offerwall_settle_journal_first_uncap_and_screenout_lookup.sql';
+const LABEL_MIGRATION_REL = 'supabase/migrations/20261224200749_offerwall_settle_names_a_payout_below_one_diamond.sql';
 const PRE_MIGRATION_REL = 'supabase/migrations/20261223012501_offerwall_screenout_consolation.sql';
 const USER_A = '8cc877ee-af19-488d-b28d-216fb866b996';
 const USER_B = '11111111-2222-4333-8444-555555555555';
@@ -764,4 +765,32 @@ test('PostgreSQL 17 integration: fn_offerwall_settle passes DR6, pays 130,080 un
   assert.equal(Number(psql(`SELECT sum(amount) FROM public.diamond_transactions WHERE user_id = '${USER_A}'`)), expectedBalance);
   assert.equal(psql(`SELECT count(*) FILTER (WHERE journaled) || '/' || count(*) FROM public.ca_diamond_balance_audit`), '6/6');
   assert.equal(psql('SELECT count(*) FROM public.ca_ledger_write_failures'), '0');
+
+  // 7. A payout under one Diamond is named for what it is. Only a cap is called a cap.
+  const last = (tx) => psql(`SELECT status || ' ' || diamonds || ' ' || payout_usd FROM public.offerwall_ledger WHERE transaction_id = '${tx}'`);
+  assert.equal(settle('ogads', 'tx-small-old', 'credit', 0, { payoutUsd: 0.007 }).status, 'daily_cap');
+  const grants = `SELECT coalesce(proacl::text, '') FROM pg_proc WHERE proname = 'fn_offerwall_settle'`;
+  const grantsBefore = psql(grants);
+  const labelSql = readFileSync(join(ROOT, LABEL_MIGRATION_REL), 'utf8');
+  psql(labelSql);
+  assert.equal(psql(grants), grantsBefore);
+  assert.throws(() => psql(labelSql), /changed since it was read/);
+
+  assert.deepEqual(settle('ogads', 'tx-small', 'credit', 0, { payoutUsd: 0.007 }), { ok: true, status: 'below_one_diamond', diamonds: 0 });
+  assert.equal(last('tx-small'), 'below_one_diamond 0 0.007');
+  assert.equal(settle('ogads', 'tx-small', 'credit', 0, { payoutUsd: 0.007 }).status, 'duplicate');
+  assert.equal(settle('ogads', 'tx-small-capped', 'credit', 0, { payoutUsd: 0.007, cap: 1 }).status, 'below_one_diamond');
+  assert.equal(settle('ogads', 'tx-capped', 'credit', 50, { payoutUsd: 0.5, cap: 1 }).status, 'daily_cap');
+  assert.deepEqual(settle('ogads', 'tx-whole', 'credit', 50, { payoutUsd: 0.5 }), { ok: true, status: 'credited', diamonds: 50 });
+  assert.equal(settle('ogads', 'tx-small-back', 'reversal', 0, { ref: 'tx-small' }).status, 'reversal_without_credit');
+  assert.equal(Number(psql(`SELECT diamonds FROM public.profiles WHERE id = '${USER_A}'`)), expectedBalance + 50);
+  assert.equal(psql(`SELECT status FROM public.offerwall_ledger WHERE transaction_id = 'tx-small-old'`), 'daily_cap', 'stored rows are left alone');
+});
+
+test('the in-memory ledger names a payout under one Diamond as the database does', async () => {
+  const ledger = createMemoryLedger();
+  const event = { provider: 'ogads', userId: USER_A, knownUsers: new Set([USER_A]), kind: 'credit', day: '2026-12-24' };
+  assert.equal((await ledger.settle({ ...event, transactionId: 'a', diamonds: 0 })).status, 'below_one_diamond');
+  assert.equal((await ledger.settle({ ...event, transactionId: 'b', diamonds: 5, dailyCap: 5 })).status, 'credited');
+  assert.equal((await ledger.settle({ ...event, transactionId: 'c', diamonds: 5, dailyCap: 5 })).status, 'daily_cap');
 });
