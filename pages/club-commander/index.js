@@ -1,5 +1,6 @@
 import React from 'react';
 import Head from 'next/head';
+import CustomerReviews from '../../src/components/reviews/CustomerReviews';
 import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -629,6 +630,8 @@ export default function ClubCommanderSeoHubPage() {
             </div>
           ))}
         </section>
+
+        <CustomerReviews product="club-commander" />
       </main>
     </div>
   );

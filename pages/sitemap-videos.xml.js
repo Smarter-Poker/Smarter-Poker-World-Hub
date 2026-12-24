@@ -24,6 +24,7 @@ import { VIDEO_ROW_FIELDS, normaliseVideoRow, videoSitemapEntry } from '../src/l
 import { getVideoChannel } from '../src/lib/videoLibraryCards';
 import { sendSitemapXmlResponse, escapeXml } from '../src/lib/seo/sitemapBuilders.mjs';
 import { listAllAcademyClips } from '../src/content/academy/videoSchema.js';
+import { listProductVideoSitemapEntries } from '../src/lib/seo/productVideoSchema.mjs';
 import { registerVideoLibraryCatalogCacheInvalidator } from '../src/lib/videoLibraryCatalogCache.mjs';
 
 function buildAcademyFirstPartyVideoEntries(origin = 'https://smarter.poker') {
@@ -54,6 +55,26 @@ ${videoBlocks}
   </url>`);
     }
     return entries.join('\n');
+}
+
+/** The product demo videos, each at its one watch page. */
+function buildProductVideoEntries(origin = 'https://smarter.poker') {
+    return listProductVideoSitemapEntries(origin).map(item => `  <url>
+    <loc>${escapeXml(item.loc)}</loc>
+    <lastmod>${item.lastmod}</lastmod>
+    <video:video>
+      <video:thumbnail_loc>${escapeXml(item.thumbnailLoc)}</video:thumbnail_loc>
+      <video:title>${escapeXml(item.title)}</video:title>
+      <video:description>${escapeXml(item.description)}</video:description>
+      <video:content_loc>${escapeXml(item.contentLoc)}</video:content_loc>
+      <video:duration>${item.seconds}</video:duration>
+      <video:publication_date>${escapeXml(item.uploadDate)}</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+      <video:requires_subscription>no</video:requires_subscription>
+      <video:live>no</video:live>
+      <video:uploader info="${escapeXml(origin)}">Smarter.Poker</video:uploader>
+    </video:video>
+  </url>`).join('\n');
 }
 
 const PAGE_SIZE = 1000;
@@ -112,6 +133,7 @@ function buildVideoSitemapXml(videos) {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+${buildProductVideoEntries()}
 ${academyEntries}
 ${catalogEntries}
 </urlset>`;

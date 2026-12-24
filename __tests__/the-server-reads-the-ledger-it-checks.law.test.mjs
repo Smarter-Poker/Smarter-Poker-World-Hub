@@ -53,8 +53,11 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
         reportLedgerUnreadable: async (error, reader) => { alerts.push({ code: error?.code, reader }); },
       },
+      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
     },
     real: [
+      '../../../src/lib/offerwall/activity.mjs',
+      '../../../src/lib/offerwall/feedIntelligence.mjs',
       '../../../src/lib/offerwall/crypto.mjs',
       '../../../src/lib/offerwall/adapters/contract.mjs',
       '../../../src/lib/offerwall/adapters/offery.mjs',
@@ -97,7 +100,8 @@ test('the admin P&L is absent, not zero, when the ledger is refused', async () =
       },
       '../../../src/lib/offerwall/engine/registry.mjs': { MICRO_TASK_PROVIDERS: [], providerEnabled: () => false },
     },
-    real: ['../../../src/lib/offerwall/engine/pnlScorecard.mjs', '../../../src/lib/offerwall/engine/sync.mjs'],
+    real: ['../../../src/lib/offerwall/engine/pnlScorecard.mjs', '../../../src/lib/offerwall/engine/sync.mjs',
+      '../../../src/lib/offerwall/feedIntelligence.mjs'],
   });
   const res = fakeRes();
   await withEnv(ENV, () => route.default(fakeReq(), res));

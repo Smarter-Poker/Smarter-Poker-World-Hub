@@ -12,6 +12,7 @@ import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { buildPlayerRatingSignalsMap, computeMicroTaskRating } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
+import { diffPayoutBoosts, normalizeGeoList, resolveSyncGeoBuckets } from '../feedIntelligence.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
@@ -387,7 +388,7 @@ export async function runMicroTaskSync({
       description: offer.description || '',
       category: offer.category,
       devices: offer.devices || [],
-      geo: offer.geo || [],
+      geo: normalizeGeoList(offer.geo),
       payout_usd: offer.payoutUsd || (offer.payoutDiamonds / 100),
       payout_diamonds: offer.payoutDiamonds,
       estimated_minutes: summary?.medianMinutes || offer.estimatedMinutes,
@@ -440,6 +441,8 @@ export async function runMicroTaskSync({
     surveyRow.status = 'featured';
     surveyRow.probation = false;
   }
+
+  const payoutBoosts = diffPayoutBoosts(existingRows, upserts);
 
   if (upserts.length) {
     const { error } = await supabase.from('micro_task_offers').upsert(upserts, { onConflict: 'id' });
@@ -539,6 +542,8 @@ export async function runMicroTaskSync({
     anomalies,
     featured: [...featuredIds],
     dropped: gateDropped.length,
+    payoutBoosts: payoutBoosts.length,
+    geoBuckets: resolveSyncGeoBuckets(env),
     referralSweep,
   };
 }

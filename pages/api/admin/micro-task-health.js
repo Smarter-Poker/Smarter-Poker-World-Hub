@@ -9,6 +9,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { MICRO_TASK_PROVIDERS, providerEnabled } from '../../../src/lib/offerwall/engine/registry.mjs';
 import { buildMicroTaskPnlScorecard } from '../../../src/lib/offerwall/engine/pnlScorecard.mjs';
 import { detectPartnerAnomalies } from '../../../src/lib/offerwall/engine/sync.mjs';
+import { buildPartnerLeaderboard, consolationMarginFlag } from '../../../src/lib/offerwall/feedIntelligence.mjs';
 
 export { buildMicroTaskPnlScorecard };
 
@@ -44,7 +45,7 @@ async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const [providers, logs, offerRows, ledgerRows, surveyRows, referralChipRows, missingClaims] = await Promise.all([
+  const [providers, logs, offerRows, ledgerRows, surveyRows, referralChipRows, missingClaims, activityRows, resolvedClaims] = await Promise.all([
     safeSelect(supabase.from('micro_task_providers').select('*').order('id')),
     safeSelect(supabase.from('micro_task_sync_log').select('*').order('started_at', { ascending: false }).limit(10)),
     safeSelect(supabase.from('micro_task_offers').select('id,provider,status,featured,payout_diamonds,hidden_reason')),
@@ -75,7 +76,29 @@ async function handler(req, res) {
         .order('created_at', { ascending: false })
         .limit(100),
     ),
+    safeSelect(
+      supabase
+        .from('offerwall_user_activity')
+        .select('provider,event,diamonds')
+        .in('event', ['start', 'click', 'credit', 'completion', 'screened_out'])
+        .limit(10000),
+    ),
+    safeSelect(
+      supabase
+        .from('offerwall_user_activity')
+        .select('user_id,provider,offer_id,transaction_id')
+        .in('event', ['payout', 'screened_out'])
+        .like('transaction_id', 'claim_resolved:%')
+        .limit(1000),
+    ),
   ]);
+  const resolvedKeys = new Set(resolvedClaims.map((row) => `${row.user_id}:${row.provider}:${row.offer_id}`));
+  const openClaims = missingClaims.filter((row) => !resolvedKeys.has(`${row.user_id}:${row.provider}:${row.offer_id}`));
+  const leaderboard = buildPartnerLeaderboard(activityRows);
+  const marginGuardrail = consolationMarginFlag({
+    consolationDiamonds: leaderboard.reduce((sum, row) => sum + row.consolationDiamonds, 0),
+    creditedDiamonds: leaderboard.reduce((sum, row) => sum + row.creditedDiamonds, 0),
+  });
 
   const registry = MICRO_TASK_PROVIDERS.map((provider) => {
     const live = providers.find((row) => row.id === provider.id) || null;
@@ -126,7 +149,9 @@ async function handler(req, res) {
   return res.status(200).json({
     providers: providersWithAnomalies,
     anomalies,
-    missingClaims,
+    missingClaims: openClaims,
+    leaderboard,
+    marginGuardrail,
     counts,
     pnl,
     lastSync: logs[0] || null,

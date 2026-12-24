@@ -11,6 +11,17 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import {
+  applyForYouRanking,
+  baseCatalogCache,
+  computeOfferSignals,
+  filterOffersByGeo,
+  geoBucketOf,
+  markPreviouslyInstalled,
+  normalizeGeoBucket,
+  priorListedPayouts,
+  scrubOfferCopy,
+} from '../../../src/lib/offerwall/feedIntelligence.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -53,7 +64,7 @@ async function loadActivityRows(supabase, userId) {
   try {
     const query = supabase
       .from('offerwall_user_activity')
-      .select('provider, offer_id, event, diamonds, title, category, repeatable, created_at')
+      .select('provider, offer_id, event, diamonds, listed_diamonds, claimed_minutes, title, category, repeatable, created_at')
       .eq('user_id', userId);
     if (typeof query?.order !== 'function') return [];
     const ordered = query.order('created_at', { ascending: false });
@@ -65,7 +76,7 @@ async function loadActivityRows(supabase, userId) {
   }
 }
 
-async function loadCatalogRows(supabase) {
+async function loadCatalogRowsUncached(supabase) {
   if (typeof supabase?.from !== 'function') return [];
   try {
     const query = supabase
@@ -80,6 +91,28 @@ async function loadCatalogRows(supabase) {
   } catch {
     return [];
   }
+}
+
+/** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync. */
+function loadCatalogRows(supabase) {
+  return baseCatalogCache.get(() => loadCatalogRowsUncached(supabase));
+}
+
+/** Lightweight per-user overlay applied on top of the shared base catalog. */
+export function applyUserOverlay(offers, { geoBucket, sort, surveyRow, activityRows, now = Date.now() } = {}) {
+  const prior = priorListedPayouts(activityRows);
+  let rows = filterOffersByGeo(offers, geoBucket).map((offer) => {
+    const scrubbed = scrubOfferCopy(offer);
+    const signals = computeOfferSignals(scrubbed, { priorPayouts: prior, now });
+    return {
+      ...scrubbed,
+      ...(signals.payoutBoosted ? { payoutBoosted: true, previousPayoutDiamonds: signals.previousPayoutDiamonds } : {}),
+      ...(signals.endingSoon ? { endingSoon: true } : {}),
+    };
+  });
+  rows = markPreviouslyInstalled(rows, activityRows);
+  if (sort === 'for_you') rows = applyForYouRanking(rows, { surveyRow, activityRows });
+  return rows;
 }
 
 async function loadPlayerRatingRows(supabase) {
@@ -203,14 +236,20 @@ export default async function handler(req, res) {
     referralProgress,
   });
 
+  const requestedGeo = normalizeGeoBucket(Array.isArray(req.query?.geo) ? req.query.geo[0] : req.query?.geo);
+  const geoBucket = requestedGeo || geoBucketOf(req.headers?.['x-vercel-ip-country'] || '');
+  const sort = String(Array.isArray(req.query?.sort) ? req.query.sort[0] : (req.query?.sort || '')).trim().toLowerCase();
+  const overlaid = applyUserOverlay(feed.offers, { geoBucket, sort, surveyRow, activityRows });
+
   res.setHeader('Cache-Control', 'private, no-store');
   return res.status(200).json({
+    geo: geoBucket,
     userId: stableId,
     dailyCap: feed.dailyCap,
     unlimited: feed.unlimited,
     categories: feed.categories,
     featured: feed.featured || null,
-    offers: feed.offers,
+    offers: overlaid,
     completed: feed.completed,
     inProgress: feed.inProgress,
     streak: feed.streak,

@@ -20,6 +20,16 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { recordOfferwallActivity } from '../../../src/lib/offerwall/activity.mjs';
+import {
+  buildClickReceipt,
+  detectDeviceOs,
+  isDeadLaunchStatus,
+  LAUNCH_FAILED_REASON,
+  newClickId,
+  quarantineOffer,
+} from '../../../src/lib/offerwall/feedIntelligence.mjs';
+import { clearOfferFeedCache } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import { clientIp } from '../../../src/lib/offerwall/crypto.mjs';
 import { clickUrlCarriesUserId } from '../../../src/lib/offerwall/adapters/contract.mjs';
 import { offeryRestoreUserId } from '../../../src/lib/offerwall/adapters/offery.mjs';
@@ -285,10 +295,34 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: inspected.error || 'Invalid Launch Target URL' });
   }
 
+  // Dead partner link (404, 410 or 5xx): hide the offer from every player and do not launch it.
+  if (isDeadLaunchStatus(inspected.partnerStatus) && provider && offerId) {
+    await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
+    clearOfferFeedCache();
+    return res.status(502).json({
+      ok: false,
+      code: LAUNCH_FAILED_REASON,
+      error: 'This Offer Is No Longer Available. Try Another Task.',
+    });
+  }
+
+  // Click id attribution receipt: click_id and device_os ride in transaction_id, launched_at is the row time.
+  const clickId = newClickId();
+  if (provider && offerId) {
+    await recordOfferwallActivity(supabase, {
+      userId: auth.userId,
+      provider,
+      offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
+      event: 'click',
+      transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
+    });
+  }
+
   if (inspected.mode === 'store' && inspected.storeUrl) {
     if (jsonMode) {
       return res.status(200).json({
         ok: true,
+        clickId,
         mode: 'store',
         storeUrl: inspected.storeUrl,
         outboundPath: `/api/offerwall/out?u=${encodeURIComponent(inspected.storeUrl)}`,
@@ -302,6 +336,7 @@ export default async function handler(req, res) {
   if (jsonMode) {
     return res.status(200).json({
       ok: true,
+      clickId,
       mode: 'frame',
       frameUrl: clickUrl,
       frameBlocked: Boolean(inspected.frameBlocked),

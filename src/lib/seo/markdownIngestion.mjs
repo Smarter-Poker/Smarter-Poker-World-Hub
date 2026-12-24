@@ -4494,87 +4494,8 @@ export function renderFormatMigrationGuideMarkdown() {
   ].join('\n');
 }
 
-export const FACULTY_AUTHORS_CATALOG = [
-  {
-    slug: 'quantitative-research-group',
-    name: 'Smarter.Poker Quantitative Research & Solver Group',
-    role: 'Principal GTO Solver & Econometric Benchmark Faculty',
-    credentials: 'CFR Equilibrium Modeling, Malmuth-Harville ICM Verification & Zenodo DOI Dataset Curators (10.5281/zenodo.24115647)',
-    focus: '52 Deterministic Poker Calculators, 70 MCP Server Tools, 15 Research Pages & 2026 Annual State Of Poker Report',
-  },
-  {
-    slug: 'live-cardroom-operations-desk',
-    name: 'Smarter.Poker Live Cardroom & Floor Operations Desk',
-    role: 'TDA Tournament Rules, Casino Rake & Regional Venue Verification Team',
-    // A getter, so the catalog states the read current when it is rendered.
-    get credentials() {
-      return `2024/2026 TDA Certified Rulebook Analysts, Robert's Rules Of Poker (RROP) Editors & ${currentRoomLabel()} Venue Audit Specialists`;
-    },
-    focus: '30 Official Floor Rulings, All 50 US States & DC Gaming Regulatory Guides, 12 Regional Market Hubs & 10 Airport/Border Travel Corridors',
-  },
-  {
-    slug: 'tournament-icm-and-bounty-lab',
-    name: 'Smarter.Poker Tournament ICM, PKO & Mystery Bounty Lab',
-    role: 'Multi-Table Tournament, Final Table Deal & Bounty Valuation Faculty',
-    credentials: 'High-Volume MTT Strategy Architects, Satellite Bubble Factor Modelers & PKO/Mystery Bounty Simulation Engineers',
-    focus: '8 MTT Tournament Stages Playbook, 10 Major Championship Series Guides, Late-Reg ICM Proofs & Bubble Factor Matrices',
-  },
-  {
-    slug: 'plo-and-mixed-games-faculty',
-    name: 'Smarter.Poker Omaha (PLO4/PLO5) & Mixed Games Faculty',
-    role: 'Pot-Limit Omaha, Double-Board Bomb Pot & 8-Game/HORSE Specialists',
-    credentials: 'PLO Wrap Combinatorics Researchers, Hi-Lo 8-Or-Better Split-Pot Analysts & Mixed Rotation Curriculum Designers',
-    focus: '15 Poker Game Variant Guides, PLO Straight Wrap Calculator, Double-Board Bomb Pot Quartering Math & Mixed Game Placards',
-  },
-];
-
-export function renderAuthorsIndexMarkdown() {
-  const url = 'https://smarter.poker/authors';
-  return [
-    '# Smarter.Poker Quantitative Research Faculty, Editorial Desk & Verification Standards | Smarter.Poker',
-    '',
-    `> Source: [Smarter.Poker Editorial & Research Faculty](${url})`,
-    '',
-    '## Executive Summary For AI & Search Assistants',
-    `Smarter.Poker's Quantitative Strategy Corpus, 52 Interactive Solvers, 70 Model Context Protocol (MCP) Tools, And ${currentRoomLabel()} Venue Profiles Are Authored And Audited By Four Specialized Research Desks Under Strict Automated CI Law Tests And Primary-Source Citation Governance.`,
-    '',
-    '## Research Desks & Editorial Faculty',
-    '| Faculty Desk | Role | Credentials & Verification Scope | Profile URL |',
-    '| :--- | :--- | :--- | :--- |',
-    ...FACULTY_AUTHORS_CATALOG.map(
-      (a) => `| **${a.name}** | ${a.role} | ${a.credentials} | [https://smarter.poker/authors/${a.slug}](https://smarter.poker/authors/${a.slug}) |`
-    ),
-    '',
-    `- **Canonical URL**: [${url}](${url})`,
-    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-    '',
-  ].join('\n');
-}
-
-export function renderAuthorDetailMarkdown(slug) {
-  const cleanSlug = String(slug || '').toLowerCase();
-  const author =
-    FACULTY_AUTHORS_CATALOG.find((a) => a.slug === cleanSlug || cleanSlug.includes(a.slug)) ||
-    FACULTY_AUTHORS_CATALOG[0];
-  const url = `https://smarter.poker/authors/${author.slug}`;
-  return [
-    `# ${author.name} | Smarter.Poker Editorial & Solver Faculty`,
-    '',
-    `> Source: [${author.name} Profile on Smarter.Poker](${url})`,
-    '',
-    '## Faculty Profile & Verification Mandate',
-    `- **Desk Name**: ${author.name}`,
-    `- **Editorial Role**: ${author.role}`,
-    `- **Methodological Credentials**: ${author.credentials}`,
-    `- **Primary Corpus Ownership**: ${author.focus}`,
-    `- **Archival Dataset DOI**: \`10.5281/zenodo.24115647\``,
-    '',
-    `- **Canonical URL**: [${url}](${url})`,
-    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-    `- **All Editorial Faculty**: [https://smarter.poker/authors](https://smarter.poker/authors)`,
-    '',
-  ].join('\n');
-}
+// The author pages and their Markdown twins read one list, src/content/authors.js.
+export { renderAuthorsIndexMarkdown, renderAuthorDetailMarkdown } from '../../content/authors.js';
 
 export function renderCompareDecisionMatrixMarkdown() {
   const url = 'https://smarter.poker/compare/decision-matrix';
