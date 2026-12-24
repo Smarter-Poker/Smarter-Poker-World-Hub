@@ -150,10 +150,10 @@ test('SAFE 4: a write-up names only a page players can see, changed by its own p
     const W = await import('../src/lib/magazine/featureWire.mjs');
     assert.deepEqual(W.playerSurfaces(['pages/hub/trivia/index.js', 'src/components/trivia/Board.js', '__tests__/trivia.test.mjs'], 'smarter-poker-world-hub'), { touchesUi: true, routes: ['/hub/trivia'] });
     assert.deepEqual(W.playerSurfaces(['pages/api/trivia/start.js', 'src/lib/trivia/engine.mjs', 'docs/trivia.md', 'supabase/migrations/1.sql'], 'smarter-poker-world-hub'), { touchesUi: false, routes: [] }, 'jobs, APIs, libraries and docs are not something a player sees');
-    assert.deepEqual(W.playerSurfaces(['pages/hub/admin/magazine.js', 'pages/horses/index.js', 'src/components/admin/Panel.js'], 'smarter-poker-world-hub'), { touchesUi: false, routes: [] }, 'staff and simulated-player screens are not either');
+    assert.deepEqual(W.playerSurfaces(['pages/hub/admin/magazine.js', 'pages/admin/index.js', 'src/components/admin/Panel.js'], 'smarter-poker-world-hub'), { touchesUi: false, routes: [] }, 'staff and simulated-player screens are not either');
     assert.deepEqual(W.playerSurfaces(['pages/hub/club/[id].js'], 'smarter-poker-world-hub').routes, [], 'a page with a placeholder is not a link');
     assert.equal(W.playerSurfaces(['src/components/Lobby.tsx'], 'smarter-poker-club-arena').touchesUi, true);
-    for (const p of ['/admin/x', '/hub/admin', '/horses', '/commander/floor', '/api/news', '/hub/godmode', '/hub/reliability/x']) assert.equal(W.isInternalPath(p), true, p);
+    for (const p of ['/admin/x', '/hub/admin', '/admin', '/commander/floor', '/api/news', '/hub/godmode', '/hub/reliability/x']) assert.equal(W.isInternalPath(p), true, p);
     for (const p of ['/hub', '/hub/trivia', '/hub/commander', '/hub/club-arena']) assert.equal(W.isInternalPath(p), false, p);
     for (const [area, route] of Object.entries(W.AREA_HOME_ROUTES)) {
         assert.ok(W.RELEASE_NOTE_AREAS.includes(area), `${area} is an area`);

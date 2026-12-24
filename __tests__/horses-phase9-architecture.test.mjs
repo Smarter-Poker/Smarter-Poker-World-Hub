@@ -14,9 +14,9 @@ const ROOT = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, ROOT), 'utf8');
 
 const LEGACY_REDIRECTS = new Map([
-  ['pages/horses/sql-console.js', 'sql-console'],
-  ['pages/horses/hg-moderation.js', 'hg-moderation'],
-  ['pages/horses/hand-reviews.js', 'hand-reviews'],
+  ['pages/admin/sql-console.js', 'sql-console'],
+  ['pages/admin/hg-moderation.js', 'hg-moderation'],
+  ['pages/admin/hand-reviews.js', 'hand-reviews'],
 ]);
 
 test('the operator registry has 29 real, pure-data tabs', () => {
@@ -68,7 +68,7 @@ test('every tab resolves through one explicit top-level dynamic declaration', as
 
 test('the shell has one registry panel seam and no external or inline legacy tab bodies', async () => {
   const [shell, registry] = await Promise.all([
-    read('pages/horses/index.js'),
+    read('pages/admin/index.js'),
     read('src/components/horses/tabRegistry.js'),
   ]);
   assert.doesNotMatch(registry, /\bEXTERNAL_LINKS\b/);
@@ -92,7 +92,7 @@ test('legacy standalone routes are non-permanent server redirect wrappers', asyn
     const source = await read(path);
     assert.match(source, /export async function getServerSideProps\(\{ query \}\)/, path);
     assert.match(source, new RegExp(`redirectedQuery\\(query, ['"]${tab}['"]\\)`), path);
-    assert.match(source, /destination:\s*`\/horses\?\$\{/, path);
+    assert.match(source, /destination:\s*`\/admin\?\$\{/, path);
     assert.match(source, /permanent:\s*false/, path);
     assert.match(source, /export default function \w+Redirect\(\)\s*\{\s*return null;\s*\}/, path);
     assert.doesNotMatch(source, /useRouter|useEffect|window\.location|<Head|<main/, path);

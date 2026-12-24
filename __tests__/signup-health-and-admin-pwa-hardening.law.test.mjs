@@ -63,7 +63,7 @@ test('cold push mount on /admin/signup-health marks sp:session-alive without ove
 test('installPromptDelay suppresses PWA install prompt on all operator routes', () => {
   const created = Date.UTC(2026, 11, 1, 0, 0, 0);
   const user = { id: 'u1', created_at: new Date(created).toISOString() };
-  for (const route of ['/admin', '/admin/signup-health', '/hub/admin', '/hub/admin/video-operations', '/horses', '/horses/sql-console']) {
+  for (const route of ['/admin', '/admin/signup-health', '/hub/admin', '/hub/admin/video-operations', '/admin', '/admin/sql-console']) {
     assert.equal(installPromptDelay(user, route, created + 999999), null, `${route} must suppress PWAInstallPrompt`);
   }
 });

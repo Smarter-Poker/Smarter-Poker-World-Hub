@@ -2722,7 +2722,7 @@ ${messages.map(m =>
         if (!hasMention) return false;
 
         try {
-            // Log to admin messages table for the /horses panel
+            // Log to admin messages table for the /admin panel
             const { error: err_messenger_admin_messages_xm9fq } = await supabase.from('messenger_admin_messages').insert({
                 message_id: messageId,
                 user_id: currentUser.id,

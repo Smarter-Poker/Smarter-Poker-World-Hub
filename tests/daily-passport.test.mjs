@@ -33,7 +33,7 @@ test("separates qualifying Hub foregrounds from Arena, operators and wallet read
     "/hub/admin",
     "/hub/admin/tools",
     "/hub/wallet",
-    "/horses",
+    "/admin",
   ])
     assert.equal(isPassportVisit(p), false);
   assert.equal(isPassportVisit("/hub/daily-rewards", true), false);

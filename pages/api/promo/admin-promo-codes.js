@@ -22,7 +22,7 @@ import { randomInt } from 'crypto';
 // values already present in production. An unknown type would create a code
 // that redeems into nothing.
 //
-// `vip_trial` IS NOT ONE OF THEM and must not be added. The /horses UI offered
+// `vip_trial` IS NOT ONE OF THEM and must not be added. The /admin UI offered
 // it as one of three choices, so picking it 400'd every time. The
 // allowlist is echoed back on GET as `rewardTypes` so a UI can build its
 // select from the truth instead of guessing.
@@ -116,7 +116,7 @@ export default async function handler(req, res) {
       // Because promo_codes is a global diamond-granting table with no
       // venue_id column, that let any venue manager on the platform list,
       // create, re-price and deactivate EVERY promo code. That branch is
-      // deleted; this surface is reached only from /horses.
+      // deleted; this surface is reached only from /admin.
       const { data: profile } = await getSupabase()
           .from('profiles')
           .select('role')

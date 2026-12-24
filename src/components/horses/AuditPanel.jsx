@@ -6,7 +6,7 @@ import exportAllCsv from './exportAllCsv';
 import DataTable from './DataTable';
 import Modal from './Modal';
 import Pager from './Pager';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import shared from './shared.module.css';
 import panelStyles from './legacyPanels.module.css';
 

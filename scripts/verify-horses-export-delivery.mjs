@@ -59,7 +59,7 @@ try {
   });
   const page = await context.newPage();
   let pageErrors = 0; page.on('pageerror', () => { pageErrors++; });
-  await page.goto('/horses?tab=floor', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto('/admin?tab=floor', { waitUntil: 'domcontentloaded', timeout: 45000 });
   requireCondition(new URL(page.url()).origin === PRODUCTION_ORIGIN, 'page_left_origin');
   await page.getByRole('heading', { name: 'Live Floor', exact: true }).waitFor({ timeout: 30000 });
   const center = page.getByRole('region', { name: 'Private export files', exact: true });
