@@ -867,6 +867,53 @@ export function magazinePlayerStoriesForPage(page, playerStories) {
 }
 
 /**
+ * Reader Hand Of The Month (Dan, 2026-12-23): a hand a player sent in, with
+ * their permission to print it, that an admin approved and then picked for
+ * this issue (readerHands.mjs buildReaderHandStory, attached by the compiler).
+ * Only a hand carrying status 'picked', the player's permission and its row id
+ * survives this normalizer; anything else is dropped, so it can never reach a
+ * page, the print proof or the PDF. Returns the hand or null.
+ */
+const READER_HAND_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function normalizeManifestReaderHand(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (raw.kind !== 'reader_hand' || raw.status !== 'picked' || raw.permissionToPrint !== true) return null;
+    const handId = String(raw.handId || '').trim();
+    if (!READER_HAND_ID_RE.test(handId)) return null;
+    const screenName = cleanStoryText(raw.screenName, 40);
+    const headline = cleanStoryText(raw.headline, 160);
+    const label = cleanStoryText(raw.label, 60);
+    const rawBody = Array.isArray(raw.body) ? raw.body : [];
+    const body = rawBody.map((b) => cleanStoryText(b, 640)).filter(Boolean);
+    // A cut or emptied sentence means it is not what the admin approved: nothing prints.
+    if (!screenName || !headline || !label || !body.length || body.length !== rawBody.length || body.length > 3) return null;
+    const replayPath = raw.replayPath ? String(raw.replayPath) : '';
+    if (replayPath && !PLAYER_STORY_REPLAY_RE.test(replayPath)) return null;
+    return {
+        kind: 'reader_hand',
+        label,
+        headline,
+        body,
+        screenName,
+        ...(replayPath ? { replayPath } : {}),
+        handId: handId.toLowerCase(),
+        status: 'picked',
+        permissionToPrint: true,
+    };
+}
+
+/**
+ * The reader hand one page prints: the second AI Coach page (p. 33, the
+ * Strategy Lab), and nowhere else. Pages 38-39 are a hypothetical spot that
+ * names no real player, so a real reader's hand never prints there.
+ */
+export function magazineReaderHandForPage(page, readerHand) {
+    if (!page || page.kind !== 'strategy_ai_coach' || Number(page.runIndex || 0) !== 1) return null;
+    return normalizeManifestReaderHand(readerHand);
+}
+
+/**
  * Defensive normalizer ensuring reader, flipbook, and print pages always receive
  * a valid, complete manifest structure.
  */
@@ -980,6 +1027,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
         stats: Array.isArray(m.stats) ? m.stats.map(sanitizeManifestStat) : [],
         meta: m.meta && typeof m.meta === 'object' ? m.meta : {},
         playerStories: normalizeManifestPlayerStories(m.playerStories),
+        readerHand: normalizeManifestReaderHand(m.readerHand),
         pages,
     };
 }

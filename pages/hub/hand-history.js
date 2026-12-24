@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import supabase from '../../src/lib/supabase';
 import { authedFetch } from '../../src/lib/authUtils';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
@@ -12,9 +11,11 @@ import ImageCropModal from '../../src/components/poker/ImageCropModal';
 import ReviewHandModal from '../../src/components/poker/ReviewHandModal';
 
 const ShareableHandCard = dynamic(() => import('../../src/components/poker/ShareableHandCard'), { ssr: false });
-// 2026-05-07 — UI-UX-Pro-Max icons (no-emoji-icons rule)
-import { History, Check, X, Share2, Sparkles } from 'lucide-react';
 
+import BankrollImageHeader from '../../src/components/bankroll/BankrollImageHeader';
+import PlayingCard from '../../src/components/poker/PlayingCard';
+import { VipCrest, VipCta, VipGhost } from '../../src/components/vip/VipKit';
+import styles from '../../src/components/poker/HandsAndNotes.module.css';
 import SEOHead from '../../src/components/seo/SEOHead';
 
 const getSupabase = () => typeof window !== 'undefined' ? supabase : null;
@@ -26,10 +27,6 @@ function cardStr(idx) {
   if (typeof idx === 'string') return idx; // already string like "Ah"
   if (typeof idx !== 'number' || idx < 0 || idx > 51) return '??';
   return RANKS[idx % 13] + SUITS[Math.floor(idx / 13)];
-}
-function isRed(card) {
-  const s = typeof card === 'string' ? card : cardStr(card);
-  return s.endsWith('h') || s.endsWith('d');
 }
 function cardToIdx(s) {
   if (!s || s.length !== 2) return null;
@@ -55,6 +52,7 @@ function HandHistoryPageBody() {
   const [cropFile, setCropFile] = useState(null);
   const [reviewData, setReviewData] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [olderLocked, setOlderLocked] = useState(0); // the server's own answer, never worked out here
   const userIdRef = useRef(null);
   const fileInputRef = useRef(null);
   const { isVip } = useVIP();
@@ -189,12 +187,25 @@ function HandHistoryPageBody() {
         if (!user) { setLoading(false); return; }
         userIdRef.current = user.id;
       }
-      const res = await authedFetch(`/api/poker/saved-hands?limit=${allowed ? 1000 : 50}`);
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.success) {
+      // The server decides how far back this list goes; the page follows its
+      // cursor until there is no more (a member's first 1,000 hands).
+      const list = [];
+      let body = null;
+      let cursor = null;
+      let failed = false;
+      for (let page = 0; page < 10; page += 1) {
+        const res = await authedFetch(`/api/poker/saved-hands?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        body = await res.json().catch(() => null);
+        failed = !res.ok || !body?.success;
+        if (failed) break;
+        if (Array.isArray(body.hands)) list.push(...body.hands);
+        cursor = body.nextCursor || null;
+        if (!cursor) break;
+      }
+      if (failed) {
         setLoadError(body?.error || 'Could Not Load Your Saved Hands');
       } else {
-        const list = Array.isArray(body.hands) ? body.hands : [];
+        setOlderLocked(body?.olderHandsLocked === true ? body.freeHands : 0);
         setHands(filterTable === 'all' ? list : list.filter(h => h.table_id === filterTable));
         setLoadError(null);
       }
@@ -203,7 +214,7 @@ function HandHistoryPageBody() {
       setLoadError('Could Not Load Your Saved Hands');
     }
     setLoading(false);
-  }, [filterTable, allowed]);
+  }, [filterTable]);
 
   useEffect(() => { fetchHands(); }, [fetchHands]);
 
@@ -238,262 +249,210 @@ function HandHistoryPageBody() {
     return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
-  const T = {
-    bg: '#0a0a0a', card: '#18191a', border: '#3E4042',
-    text: '#E4E6EB', textSec: '#B0B3B8', textDim: '#65676B',
-    green: '#4ade80', red: '#ef4444', gold: '#FFD700',
-    accent: '#4facfe',
+  const signed = (n) => `${n > 0 ? '+' : ''}${Number(n || 0).toLocaleString()}`;
+  const tone = (n) => (n > 0 ? styles.up : n < 0 ? styles.down : '');
+  const pickTable = (tid) => {
+    if (tid === filterTable) return; // nothing would be read, so nothing would end the loading state
+    setFilterTable(tid);
+    setLoading(true);
+  };
+  const retry = () => { setLoading(true); fetchHands(); };
+  const filterButton = (tid, label) => {
+    const Button = filterTable === tid ? VipCta : VipGhost;
+    return <Button key={tid} className={styles.fit} aria-pressed={filterTable === tid} onClick={() => pickTable(tid)}>{label}</Button>;
   };
 
   return (
-    <div style={{ minHeight: '100vh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: T.bg, padding: '20px 16px', fontFamily: "'Segoe UI', sans-serif" }}>
-      <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-          <div>
-            <h1 style={{ color: T.text, fontSize: 22, fontWeight: 600, margin: 0, letterSpacing: '-0.4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <History size={22} aria-hidden style={{ color: T.accent }} />
-              <span>Hand History</span>
-            </h1>
-            {stats && (
-              <span style={{ color: T.textSec, fontSize: 11, fontWeight: 600, display: 'block', marginTop: 4 }}>
-                {stats.totalHands} Hands • {stats.winPct}% Win • Avg Pot {stats.avgPot.toLocaleString()}
-              </span>
-            )}
-          </div>
-          <div>
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingImage}
-              style={{
-                background: 'linear-gradient(135deg, #a78bfa, #8b5cf6)', border: 'none',
-                padding: '8px 14px', borderRadius: 8, color: '#fff', fontSize: 12, fontWeight: 700,
-                cursor: 'pointer', opacity: uploadingImage ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: 6
-              }}
-            >
-              <Sparkles size={14} aria-hidden />
-              {uploadingImage ? 'Scanning...' : 'AI Scan'}
-            </button>
-            <input type="file" ref={fileInputRef} onChange={handleFileInput} accept="image/*" style={{ display: 'none' }} />
-          </div>
-        </div>
+    <div className={`smarterdesign ${styles.page}`}>
+      <div className={styles.column}>
+        <BankrollImageHeader
+          art="training-hand-comparison"
+          artwork={{ seal: '/images/smarterdesign/headers/training-my-playbook-seal.webp' }}
+          title="Hand History"
+          parent="Your Saved Hands"
+          helpContent={(
+            <>
+              <p>Every Hand You Save Is Listed Here, Newest First. Open A Hand To See The Cards, The Board, The Players And The Action.</p>
+              <p>AI Scan Reads A Screenshot Of A Hand. Check What It Read, Then Save It To This List.</p>
+            </>
+          )}
+        />
 
-        {/* Table Filter */}
-        {tableIds.length > 1 && (
-          <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => { setFilterTable('all'); setLoading(true); }}
-              style={{
-                padding: '5px 12px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer',
-                background: filterTable === 'all' ? 'rgba(79,172,254,0.15)' : 'rgba(255,255,255,0.04)',
-                border: filterTable === 'all' ? '1px solid rgba(79,172,254,0.4)' : `1px solid ${T.border}`,
-                color: filterTable === 'all' ? T.accent : T.textSec,
-              }}
-            >All Tables</motion.button>
-            {tableIds.map(tid => (
-              <motion.button
-                key={tid}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => { setFilterTable(tid); setLoading(true); }}
-                style={{
-                  padding: '5px 12px', borderRadius: 8, fontSize: 10, fontWeight: 700, cursor: 'pointer',
-                  background: filterTable === tid ? 'rgba(79,172,254,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: filterTable === tid ? '1px solid rgba(79,172,254,0.4)' : `1px solid ${T.border}`,
-                  color: filterTable === tid ? T.accent : T.textSec,
-                }}
-              >{tid.length > 12 ? tid.slice(0, 12) + '…' : tid}</motion.button>
-            ))}
+        {stats && (
+          <div className={styles.readouts}>
+            <div className={styles.readout}><strong>{stats.totalHands.toLocaleString()}</strong><span>Hands</span></div>
+            <div className={styles.readout}><strong>{stats.winPct}%</strong><span>Hands Won</span></div>
+            <div className={styles.readout}><strong>{stats.avgPot.toLocaleString()}</strong><span>Average Pot</span></div>
           </div>
         )}
 
-        {loading && (
-          <div style={{ color: T.textSec, textAlign: 'center', padding: 40 }}>Loading Hand Histories...</div>
-        )}
+        <VipCta onClick={() => fileInputRef.current?.click()} disabled={uploadingImage} sub="Read A Hand From A Screenshot">
+          {uploadingImage ? 'Scanning...' : 'AI Scan'}
+        </VipCta>
+        <input type="file" ref={fileInputRef} onChange={handleFileInput} accept="image/*" style={{ display: 'none' }} />
 
-        {!loading && loadError && (
-          <div role="alert" style={{ color: T.red, textAlign: 'center', padding: 16 }}>
-            {loadError}
+        {!loading && !loadError && olderLocked > 0 && (
+          <div role="status" className={`${styles.panel} ${styles.vip}`}>
+            <VipCrest className={styles.crest} />
+            <div className={styles.vipCopy}>
+              <strong>Showing Your Newest {olderLocked} Hands</strong>
+              <p>Your Older Hands Are Saved And Open With VIP.</p>
+            </div>
+            <VipCta className={styles.fit} onClick={showUpgradeModal}>Go VIP</VipCta>
           </div>
         )}
 
-        {!loading && !loadError && hands.length === 0 && (
-          <div style={{ color: T.textDim, textAlign: 'center', padding: 40 }}>
-            No Saved Hands Yet. Scan A Hand Screenshot To Save It Here.
+        {/* A chosen table leaves one id in the list; All Tables must stay reachable. */}
+        {(tableIds.length > 1 || filterTable !== 'all') && (
+          <div className={styles.filters} role="group" aria-label="Filter By Table">
+            {filterButton('all', 'All Tables')}
+            {tableIds.map(tid => filterButton(tid, tid.length > 12 ? tid.slice(0, 12) + '…' : tid))}
           </div>
         )}
 
-        {/* Hand List */}
-        <AnimatePresence>
-          {hands.map(h => {
-            const hd = h.hand_data || {};
-            const heroPlayer = (hd.players || []).find(p => String(p.id) === String(userIdRef.current));
-            const heroWon = (h.winner_ids || []).includes(userIdRef.current);
-            const heroNet = heroPlayer?.netResult || 0;
-            const heroCards = heroPlayer?.holeCards || [];
-            const winners = hd.winners || [];
+        <section className={styles.panel} aria-label="Saved Hands" aria-busy={loading || undefined}>
+          <div className={styles.bar}>
+            <h2>Saved Hands</h2>
+            {hands.length > 0 && <span className={styles.barCount}>Newest First</span>}
+          </div>
 
-            // Community cards — use hand_data.streets.flop/turn/river cards or communityCards
-            const streets = hd.streets || {};
-            const flopCards = streets.flop?.cards || [];
-            const turnCards = streets.turn?.cards || [];
-            const riverCards = streets.river?.cards || [];
-            const allBoardCards = [...new Set([...flopCards, ...turnCards.slice(flopCards.length), ...riverCards.slice(turnCards.length)])].slice(0, 5);
-            // Fallback to communityCards if streets didn't give us anything
-            const board = allBoardCards.length > 0 ? allBoardCards : (hd.communityCards || []).slice(0, 5);
+          {loading && (
+            <div className={styles.state} role="status">
+              <span className={styles.scan} aria-hidden="true" />
+              <p>Loading Your Saved Hands...</p>
+            </div>
+          )}
 
-            // Action log from all streets
-            const actionLog = [
-              ...(streets.preflop?.actions || []),
-              ...(streets.flop?.actions || []),
-              ...(streets.turn?.actions || []),
-              ...(streets.river?.actions || []),
-            ];
+          {!loading && loadError && (
+            <div className={styles.state} role="alert">
+              <strong>{loadError}</strong>
+              <p>Your Hands Are Still Saved. Try Again In A Moment.</p>
+              <VipGhost className={styles.fit} onClick={retry}>Try Again</VipGhost>
+            </div>
+          )}
 
-            const isExpanded = expandedId === h.id;
+          {!loading && !loadError && hands.length === 0 && (
+            <div className={styles.state}>
+              <strong>No Saved Hands Yet</strong>
+              <p>Scan A Hand Screenshot To Save It Here.</p>
+            </div>
+          )}
 
-            return (
-              <motion.div
-                key={h.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setExpandedId(isExpanded ? null : h.id)}
-                style={{
-                  background: T.card, borderRadius: 10, padding: 12, marginBottom: 6,
-                  border: `1px solid ${isExpanded ? (heroWon ? T.green : T.red) + '44' : T.border}`,
-                  cursor: 'pointer', transition: 'border-color 0.2s',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ color: T.text, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ color: heroWon ? T.green : T.red, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        {heroWon ? <Check size={12} aria-hidden /> : <X size={12} aria-hidden />}
-                        {heroWon ? 'Won' : 'Lost'}
-                      </span>
-                      <span style={{ color: T.textDim, fontSize: 9 }}>Hand #{h.hand_number || '-'}</span>
-                    </div>
-                    <div style={{ color: T.textDim, fontSize: 9, marginTop: 2 }}>
-                      {formatDate(h.completed_at || h.created_at)} • {h.small_blind}/{h.big_blind} {h.variant || 'NLH'}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{
-                      fontSize: 14, fontWeight: 800,
-                      color: heroNet >= 0 ? T.green : T.red,
-                    }}>
-                      {heroNet >= 0 ? '+' : ''}{heroNet.toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: 8, color: T.textDim }}>Pot {(h.pot_total || 0).toLocaleString()}</div>
-                  </div>
-                </div>
+          {hands.length > 0 && (
+            <ul className={styles.hands}>
+              {hands.map(h => {
+                const hd = h.hand_data || {};
+                const heroPlayer = (hd.players || []).find(p => String(p.id) === String(userIdRef.current));
+                const heroWon = (h.winner_ids || []).includes(userIdRef.current);
+                const heroNet = heroPlayer?.netResult || 0;
+                const heroCards = heroPlayer?.holeCards || [];
+                const winners = hd.winners || [];
 
-                {/* Expanded Detail */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      style={{ overflow: 'hidden', marginTop: 10 }}
+                // Community cards — use hand_data.streets.flop/turn/river cards or communityCards
+                const streets = hd.streets || {};
+                const flopCards = streets.flop?.cards || [];
+                const turnCards = streets.turn?.cards || [];
+                const riverCards = streets.river?.cards || [];
+                const allBoardCards = [...new Set([...flopCards, ...turnCards.slice(flopCards.length), ...riverCards.slice(turnCards.length)])].slice(0, 5);
+                // Fallback to communityCards if streets didn't give us anything
+                const board = allBoardCards.length > 0 ? allBoardCards : (hd.communityCards || []).slice(0, 5);
+
+                // Action log from all streets
+                const actionLog = [
+                  ...(streets.preflop?.actions || []),
+                  ...(streets.flop?.actions || []),
+                  ...(streets.turn?.actions || []),
+                  ...(streets.river?.actions || []),
+                ];
+
+                const isExpanded = expandedId === h.id;
+
+                return (
+                  <li key={h.id} className={styles.hand} style={{ '--led': heroWon ? '#4dc660' : '#f0495a' }}>
+                    <button
+                      type="button"
+                      className={styles.handHead}
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedId(isExpanded ? null : h.id)}
                     >
-                      {/* Hero Cards */}
-                      {heroCards.length > 0 && (
-                        <div style={{ marginBottom: 8 }}>
-                          <div style={{ fontSize: 8, color: T.textDim, fontWeight: 700, textTransform: 'uppercase', marginBottom: 3 }}>Your Cards</div>
-                          <div style={{ display: 'flex', gap: 3 }}>
-                            {heroCards.map((c, i) => (
-                              <div key={i} style={{
-                                width: 28, height: 38, borderRadius: 4,
-                                background: 'linear-gradient(135deg, #1a1a3e, #2a2a4e)',
-                                border: '1px solid rgba(255,255,255,0.2)',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: 11, fontWeight: 800,
-                                color: isRed(c) ? '#e53935' : '#fff',
-                              }}>{cardStr(c)}</div>
-                            ))}
+                      <span>
+                        <span className={styles.title}>
+                          <span className={heroWon ? styles.up : styles.down}>{heroWon ? 'Won' : 'Lost'}</span> Hand #{h.hand_number || '-'}
+                        </span>
+                        <span className={styles.meta}>
+                          {formatDate(h.completed_at || h.created_at)} • {h.small_blind}/{h.big_blind} {h.variant || 'NLH'}
+                        </span>
+                      </span>
+                      <span>
+                        <span className={`${styles.net} ${tone(heroNet)}`}>{signed(heroNet)}</span>
+                        <span className={styles.pot}>Pot {(h.pot_total || 0).toLocaleString()}</span>
+                      </span>
+                    </button>
+
+                    {isExpanded && (
+                      <div className={styles.detail}>
+                        {heroCards.length > 0 && (
+                          <div>
+                            <h4>Your Cards</h4>
+                            <div className={styles.cards}>{heroCards.map((c, i) => <PlayingCard key={i} card={cardStr(c)} width={46} arena />)}</div>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Board */}
-                      {board.length > 0 && (
-                        <div style={{ marginBottom: 8 }}>
-                          <div style={{ fontSize: 8, color: T.textDim, fontWeight: 700, textTransform: 'uppercase', marginBottom: 3 }}>Board</div>
-                          <div style={{ display: 'flex', gap: 2 }}>
-                            {board.map((c, i) => (
-                              <div key={i} style={{
-                                width: 24, height: 32, borderRadius: 3,
-                                background: 'linear-gradient(135deg, #0a0a1e, #1a1a3e)',
-                                border: '1px solid rgba(255,255,255,0.12)',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: 9, fontWeight: 800,
-                                color: isRed(c) ? '#e53935' : '#fff',
-                              }}>{cardStr(c)}</div>
-                            ))}
+                        {board.length > 0 && (
+                          <div>
+                            <h4>Board</h4>
+                            <div className={styles.cards}>{board.map((c, i) => <PlayingCard key={i} card={cardStr(c)} width={46} arena />)}</div>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Winners */}
-                      {winners.length > 0 && (
-                        <div style={{ marginBottom: 8 }}>
-                          <div style={{ fontSize: 8, color: T.textDim, fontWeight: 700, textTransform: 'uppercase', marginBottom: 3 }}>Winners</div>
-                          {winners.map((w, i) => (
-                            <div key={i} style={{ fontSize: 10, color: T.green, fontWeight: 600 }}>
-                              {w.hand || 'Winner'} - {(w.amount || 0).toLocaleString()} Chips
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Players */}
-                      {(hd.players || []).length > 0 && (
-                        <div style={{ marginBottom: 8 }}>
-                          <div style={{ fontSize: 8, color: T.textDim, fontWeight: 700, textTransform: 'uppercase', marginBottom: 3 }}>Players</div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {(hd.players || []).map((pl, i) => (
-                              <div key={i} style={{
-                                fontSize: 9, color: pl.netResult >= 0 ? T.green : T.red, fontWeight: 600,
-                                background: 'rgba(255,255,255,0.03)', padding: '2px 6px', borderRadius: 4,
-                              }}>
-                                {String(pl.id) === String(userIdRef.current) ? '⭐ You' : `Seat ${pl.seatIndex}`}
-                                : {pl.netResult >= 0 ? '+' : ''}{pl.netResult}
-                                {pl.showedCards && pl.holeCards ? ` [${pl.holeCards.map(c => cardStr(c)).join('')}]` : ''}
-                              </div>
-                            ))}
+                        {winners.length > 0 && (
+                          <div>
+                            <h4>Winners</h4>
+                            <ul className={styles.lines}>
+                              {winners.map((w, i) => (
+                                <li key={i}><strong>{w.hand || 'Winner'}</strong> {(w.amount || 0).toLocaleString()} Chips</li>
+                              ))}
+                            </ul>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Action Log */}
-                      {actionLog.length > 0 && (
-                        <div>
-                          <div style={{ fontSize: 8, color: T.textDim, fontWeight: 700, textTransform: 'uppercase', marginBottom: 3 }}>Action Log ({actionLog.length})</div>
-                          <div style={{ maxHeight: 100, overflowY: 'auto' }}>
-                            {actionLog.map((a, i) => {
-                              const isHero = String(a.playerId) === String(userIdRef.current);
-                              return (
-                                <div key={i} style={{ fontSize: 9, color: T.textSec, padding: '1px 0' }}>
-                                  <span style={{ color: isHero ? T.accent : T.text, fontWeight: isHero ? 700 : 600 }}>
-                                    {isHero ? '⭐ You' : `${a.playerId?.slice(0, 8) || 'Player'}`}
-                                  </span>{' '}
-                                  {a.type}{a.amount > 0 ? ` ${a.amount.toLocaleString()}` : ''}
-                                </div>
-                              );
-                            })}
+                        {(hd.players || []).length > 0 && (
+                          <div>
+                            <h4>Players</h4>
+                            <ul className={styles.lines}>
+                              {(hd.players || []).map((pl, i) => {
+                                const isHero = String(pl.id) === String(userIdRef.current);
+                                return (
+                                  <li key={i}>
+                                    <strong className={isHero ? styles.me : undefined}>{isHero ? 'You' : `Seat ${pl.seatIndex}`}</strong>{' '}
+                                    <span className={tone(pl.netResult)}>{signed(pl.netResult)}</span>
+                                    {pl.showedCards && pl.holeCards ? ` [${pl.holeCards.map(c => cardStr(c)).join(' ')}]` : ''}
+                                  </li>
+                                );
+                              })}
+                            </ul>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Share Button */}
-                      <div style={{ marginTop: 12, textAlign: 'right' }}>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
+                        {actionLog.length > 0 && (
+                          <div>
+                            <h4>Action Log ({actionLog.length})</h4>
+                            <ul className={`${styles.lines} ${styles.log}`} tabIndex={0} aria-label="Action Log">
+                              {actionLog.map((a, i) => {
+                                const isHero = String(a.playerId) === String(userIdRef.current);
+                                return (
+                                  <li key={i}>
+                                    <strong className={isHero ? styles.me : undefined}>{isHero ? 'You' : `${a.playerId?.slice(0, 8) || 'Player'}`}</strong>{' '}
+                                    {a.type}{a.amount > 0 ? ` ${a.amount.toLocaleString()}` : ''}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+
+                        <VipGhost
+                          onClick={() => {
                             if (!allowed) {
                               showUpgradeModal();
                               return;
@@ -509,24 +468,19 @@ function HandHistoryPageBody() {
                               playerName: 'Smarter.Poker User'
                             });
                           }}
-                          style={{
-                            background: 'rgba(79,172,254,0.1)', border: '1px solid rgba(79,172,254,0.3)',
-                            color: T.accent, fontSize: 11, fontWeight: 700, padding: '6px 14px',
-                            borderRadius: 20, cursor: 'pointer'
-                          }}
                         >
-                          <Share2 size={12} aria-hidden style={{ verticalAlign: '-1px', marginRight: 4 }} />Share Hand Card
-                        </button>
+                          Share Hand Card
+                        </VipGhost>
                       </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
-      
+
       {cropFile && <ImageCropModal file={cropFile} onCropComplete={processCroppedImage} onCancel={() => setCropFile(null)} />}
       {reviewData && <ReviewHandModal initialData={reviewData} onSave={handleReviewSave} onCancel={() => setReviewData(null)} />}
       

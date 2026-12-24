@@ -225,6 +225,11 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'Choose An Available Item And Reward Date' });
     }
 
+    const requestId = req.body?.requestId;
+    if (action === 'protect' && (typeof requestId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))) {
+        return res.status(400).json({ success: false, error: 'Secure Request Id Required' });
+    }
+
     const supabase = getSupabase();
 
     const token = req.headers.authorization?.replace('Bearer ', '');
@@ -243,11 +248,16 @@ export default async function handler(req, res) {
         global: { headers: { Authorization: 'Bearer ' + token } },
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
-    const { data: passport, error: passportError } = await member.rpc('sp_daily_rewards_v1', {
+    // A streak shield is its own transaction. The price and the date it covers are the database's.
+    const { data: passport, error: passportError } = action === 'protect' ? await member.rpc('fn_protect_my_streak', {
+        p_request_id: requestId, p_lane: 'hub'
+    }) : await member.rpc('sp_daily_rewards_v1', {
         p_lane: 'hub', p_action: action,
         ...(action === 'claim' ? { p_day: rewardDate, p_item: item } : {}),
         ...((action === 'history' || legacyHistory) && before ? { p_day: before } : {}),
-        ...(action === 'equip' ? { p_item: item } : {})
+        ...(action === 'equip' ? { p_item: item } : {}),
+        // This client can ask about a missed date, so a visit may wait for the answer before it pays.
+        ...(action === 'visit' && req.body?.canAsk === true ? { p_answer: 'can_ask' } : {})
     });
     if (passportError && hasPassportMigration(passportError)) {
         return res.status(503).json({ success: false, error: 'Passport Temporarily Unavailable' });
