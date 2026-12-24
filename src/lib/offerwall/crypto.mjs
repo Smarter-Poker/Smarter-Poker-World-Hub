@@ -33,6 +33,16 @@ export function bitlabsCallbackValid(fullUrl, secret) {
   return safeEqual(hmacHex('sha1', secret, signed), received);
 }
 
+/**
+ * Prime: SHA1 of the called URL without hash and shash, then the salt.
+ * https://docs.primeearn.com/integration/postbacks
+ */
+export function primeUrlHash(fullUrl, salt) {
+  const [base, search = ''] = String(fullUrl).split('?');
+  const kept = search.split('&').filter((part) => part && !/^s?hash(=|$)/.test(part)).join('&');
+  return createHash('sha1').update(`${kept ? `${base}?${kept}` : base}${salt}`).digest('hex');
+}
+
 /** TheoremReach entry and callback: URL-safe Base64 HMAC-SHA1 of the URL up to &hash=. */
 export function theoremReachHash(urlWithoutHash, secret) {
   const digest = createHmac('sha1', String(secret)).update(String(urlWithoutHash)).digest();

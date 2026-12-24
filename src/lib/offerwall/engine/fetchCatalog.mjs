@@ -4,7 +4,6 @@
  * documented offer API with the catalog sync identity. Secrets stay in env.
  */
 
-import { createHash } from 'node:crypto';
 import { diamondsFromUsd, diamondsFromProviderCurrency, readShare } from '../money.mjs';
 import { ogadsOfferRequestUrl, ogadsPayoutUsd } from '../ogads.mjs';
 import { mapOfferCategory, normalizeDevices, normalizeOffer } from '../adapters/contract.mjs';
@@ -251,40 +250,6 @@ async function fetchBitlabs(env, fetchImpl) {
   }).filter(Boolean);
 }
 
-async function fetchCpx(env, fetchImpl) {
-  const appId = envValue(env, 'CPX_APP_ID');
-  const secret = envValue(env, 'CPX_SECURE_HASH');
-  if (!appId || !secret) return [];
-  const hash = createHash('md5').update(`${CATALOG_SYNC_USER_ID}-${secret}`).digest('hex');
-  const url = new URL('https://live-api.cpx-research.com/api/get-surveys.php');
-  url.searchParams.set('app_id', appId);
-  url.searchParams.set('ext_user_id', CATALOG_SYNC_USER_ID);
-  url.searchParams.set('output_method', 'api');
-  url.searchParams.set('ip_user', envValue(env, 'MICRO_TASK_SYNC_IP') || CATALOG_SYNC_IP);
-  url.searchParams.set('user_agent', CATALOG_SYNC_USER_AGENT);
-  url.searchParams.set('limit', String(OFFER_LIMIT));
-  url.searchParams.set('secure_hash', hash);
-  const payload = await fetchJson(url.toString(), { fetchImpl });
-  const rows = Array.isArray(payload?.surveys) ? payload.surveys : [];
-  const share = readShare(env, 'cpx');
-  return rows.map((row) => {
-    const payoutUsd = Number(row?.payout_usd ?? row?.payout);
-    return rowOffer({
-      provider: 'cpx',
-      id: row?.id,
-      title: row?.title || `Survey ${row?.id || ''}`,
-      description: row?.description || 'CPX survey',
-      category: 'surveys',
-      payoutUsd,
-      payoutDiamonds: payoutUsd > 0 ? diamondsFromUsd(payoutUsd, share) : diamondsFromProviderCurrency(row?.payout, share),
-      estimatedMinutes: row?.loi,
-      clickUrl: row?.href || row?.url,
-      rating: row?.statistics_rating_avg || row?.rating,
-      conversion: row?.conversion_rate,
-    });
-  }).filter(Boolean);
-}
-
 async function fetchMylead(env, fetchImpl) {
   const token = envValue(env, 'MYLEAD_API_TOKEN');
   if (!token) return [];
@@ -354,7 +319,6 @@ const FALLBACK_FETCHERS = {
   admantum: fetchAdmantum,
   offery: fetchOffery,
   bitlabs: fetchBitlabs,
-  cpx: fetchCpx,
   mylead: fetchMylead,
   rapidoreach: fetchRapidoreach,
 };

@@ -53,7 +53,7 @@ export function detectPartnerAnomalies({
   for (const provider of enabledProviders) {
     const pid = String(provider.id || '').trim().toLowerCase();
     if (!pid || pid === 'smarter' || pid === 'smarterpoker') continue;
-    if (getMicroTaskProvider(pid)?.wallOnly) continue;
+    if (getMicroTaskProvider(pid)?.wallOnly || getMicroTaskProvider(pid)?.perPlayer) continue;
 
     // Check 2 consecutive 0-offer syncs.
     const counts = [];
@@ -242,6 +242,21 @@ export async function runMicroTaskSync({
         rawCount: 0,
         gatedCount: 0,
         health: provider.id === 'rapidoreach' ? 'disabled' : 'missing_credentials',
+        error: null,
+        keptLastGood: false,
+      });
+      continue;
+    }
+
+    if (provider.perPlayer) {
+      providerReports.push({
+        id: provider.id,
+        name: provider.name,
+        enabled: true,
+        ok: true,
+        rawCount: 0,
+        gatedCount: 0,
+        health: 'per_player',
         error: null,
         keptLastGood: false,
       });

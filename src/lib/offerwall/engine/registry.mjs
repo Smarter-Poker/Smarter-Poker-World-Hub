@@ -23,6 +23,8 @@ export const DIAMONDS_PER_USD = 100;
  * @property {number} currencyRate Diamonds per USD.
  * @property {boolean} [wallOnly] The partner has a hosted wall and no per-offer
  *   API, so a sync has nothing to list and zero offers is not a fault.
+ * @property {boolean} [perPlayer] Every link belongs to one player, so the
+ *   offers are asked for with each feed and never stored for everyone.
  * @property {boolean} [defaultOff] RapidoReach stays off unless its flag is on.
  */
 
@@ -93,6 +95,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['CPX_APP_ID', 'CPX_SECURE_HASH']),
     postbackSecretEnv: 'CPX_SECURE_HASH',
     currencyRate: DIAMONDS_PER_USD,
+    perPlayer: true,
   }),
   Object.freeze({
     id: 'mylead',
