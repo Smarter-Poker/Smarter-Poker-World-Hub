@@ -2911,6 +2911,24 @@
       "sha256": "9adbee4564b745d86d81e5e1aed3c8d76fa8961a3bbafc4f62a20094e6d8480d",
       "installedVersion": "20261223182207",
       "installedName": "micro_task_player_ratings"
+    },
+    {
+      "path": "supabase/migrations/20261224034123_product_reviews_storage.sql",
+      "sha256": "09557a85db63574710b38a2245b6a7b11165e12c9b471700d014dee912444341",
+      "installedVersion": "20261224034123",
+      "installedName": "product_reviews_storage"
+    },
+    {
+      "path": "supabase/migrations/20261224034125_product_reviews_written_by_real_customers.sql",
+      "sha256": "dda1cbfdc412ac3e6a114c98c96401fd9f745dee5ba24e9a7c695ddc48aff2d0",
+      "installedVersion": "20261224034125",
+      "installedName": "product_reviews_written_by_real_customers"
+    },
+    {
+      "path": "supabase/migrations/20261224041920_product_reviews_server_role_least_privilege.sql",
+      "sha256": "d071537ff5cc3f88cbb4636fcebc4020b15c9c59a0b5b3800d502c9aa66dfde5",
+      "installedVersion": "20261224041920",
+      "installedName": "product_reviews_server_role_least_privilege"
     }
   ]
 }
