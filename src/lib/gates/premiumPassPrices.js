@@ -32,3 +32,22 @@ export async function readPassPrices(supabase, featureKey) {
         return null;
     }
 }
+
+/**
+ * Every pass in `featureKeys` with what it costs, for the VIP wall.
+ * @returns {Promise<Record<string, number|null>|null>} a key is null when that
+ *   pass is not sold; the whole answer is null when the prices could not be read
+ */
+export async function readPassCosts(supabase, featureKeys) {
+    try {
+        const { data, error } = await supabase.rpc('fn_premium_pass_catalog');
+        if (error || !Array.isArray(data) || data.length === 0) {
+            console.warn('[premiumPassPrices] read failed:', error?.message || 'no rows');
+            return null;
+        }
+        return Object.fromEntries(featureKeys.map((key) => [key, toPass(data, key)?.cost ?? null]));
+    } catch (e) {
+        console.warn('[premiumPassPrices] read failed:', e?.message || e);
+        return null;
+    }
+}

@@ -81,11 +81,9 @@ test('diamond rails scroll by keyboard and all VIP plans use native controls', (
 });
 
 test('VIP headings no longer skip level two and store corners stay sharp without touching the header', () => {
-  assert.match(
-    STORE,
-    /<h2 id="vip-benefits-title">[\s\S]{0,100}Everything Included With[\s\S]{0,100}<\/h2>/
-  );
-  assert.match(STORE, /lifetimeSelected \? 'Lifetime VIP' : 'VIP'/);
+  const wall = read('src/components/vip/VipWall.jsx');
+  assert.match(wall, /<h2 id=\{titleId\}>/);
+  assert.match(wall, /<h3>\{group\.title\}<\/h3>/);
   assert.doesNotMatch(STORE, /<h3 style=\{styles\.benefitsTitle\}>/);
   assert.match(SHELL_CSS, /\.root :is\(article, button, a\[href\]/);
   assert.match(SHELL_CSS, /border-radius:\s*0 !important/);
