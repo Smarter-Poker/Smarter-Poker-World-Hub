@@ -5,6 +5,7 @@
  */
 import crypto from 'crypto';
 import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
+import { isVipCompensatedRefundReason } from '../store/vipCompensatedRefundReasons.mjs';
 
 const trim = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -318,6 +319,17 @@ export function chicagoDayUnixRange(day) {
  * Daily Stripe Balance Transactions summary for one America/Chicago day:
  * gross charges, refunds, Stripe processing fees, and net settled cash.
  * Returns null if STRIPE_SECRET_KEY is not configured; never throws.
+ *
+ * It also names the charges that were never a sale (2026-12-24). When the
+ * webhook refuses a VIP payment (the member already holds VIP, or the
+ * discounted first month is not theirs) it refunds the whole amount and stamps
+ * the refund with one of VIP_COMPENSATED_REFUND_REASONS. Stripe still counts
+ * the charge as gross; the database rightly records no sale. On 2026-12-23 one
+ * such 1.00 payment made the summary report "Stripe gross charges ($24.00)
+ * differ from database revenue ($23.00)". `compensated_usd` is the gross of
+ * those charges, proven per charge by its own succeeded full refund, so the
+ * comparison can leave exactly them out. A charge whose refund cannot be read
+ * is not left out: the difference stays reported.
  */
 export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOverride = null } = {}) {
     const key = trim(keyOverride) || trim(process.env.STRIPE_SECRET_KEY);
@@ -332,6 +344,15 @@ export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOv
     let refundCount = 0;
     let startingAfter = null;
     let truncated = false;
+    // charge id -> cents, for every charge of the day that Stripe shows as given back in full
+    const fullyRefunded = new Map();
+    // charge ids whose succeeded refund of this day carries a platform refusal reason
+    const compensatedByRefund = new Set();
+    const idOf = (v) => (typeof v === 'string' ? v : (typeof v?.id === 'string' ? v.id : null));
+    const stripeGet = (path, params) => fetchImpl(`https://api.stripe.com/v1/${path}?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(10000),
+    });
 
     try {
         for (let page = 0; page < 5; page++) {
@@ -340,11 +361,9 @@ export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOv
                 'created[lt]': String(range.end),
                 limit: '100',
             });
+            params.append('expand[]', 'data.source');
             if (startingAfter) params.set('starting_after', startingAfter);
-            const res = await fetchImpl(`https://api.stripe.com/v1/balance_transactions?${params.toString()}`, {
-                headers: { Authorization: `Bearer ${key}` },
-                signal: AbortSignal.timeout(10000),
-            });
+            const res = await stripeGet('balance_transactions', params);
             const body = await res.json().catch(() => ({}));
             if (!res.ok) return { day, error: `Stripe HTTP ${res.status}` };
             const rows = Array.isArray(body?.data) ? body.data : [];
@@ -352,20 +371,59 @@ export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOv
                 const amt = Number(tx?.amount) || 0;
                 const fee = Number(tx?.fee) || 0;
                 const type = String(tx?.type || '');
+                const source = tx?.source && typeof tx.source === 'object' ? tx.source : null;
                 if (type === 'charge' || type === 'payment') {
                     grossCents += amt;
                     feeCents += fee;
                     chargeCount += 1;
+                    const chargeId = idOf(tx?.source);
+                    if (chargeId && source?.refunded === true && amt > 0
+                        && Number(source.amount_refunded) === Number(source.amount)
+                        && Number(source.amount) === amt) {
+                        fullyRefunded.set(chargeId, amt);
+                    }
                 } else if (type === 'refund' || type === 'payment_refund') {
                     refundCents += Math.abs(amt);
                     feeCents += fee;
                     refundCount += 1;
+                    const chargeId = idOf(source?.charge);
+                    if (chargeId && source?.status === 'succeeded'
+                        && isVipCompensatedRefundReason(source?.metadata?.smarter_poker_reason)) {
+                        compensatedByRefund.add(chargeId);
+                    }
                 }
             }
             if (!body?.has_more || !rows.length) break;
             startingAfter = rows[rows.length - 1]?.id || null;
             if (!startingAfter) break;
             if (page === 4) truncated = true;
+        }
+
+        // A charge is left out of the revenue comparison only on proof: its own
+        // succeeded refund of the whole amount, stamped with a refusal reason. The
+        // refund is usually in the same day's rows; one made after midnight is
+        // read from the charge. Unread, unproven or over the lookup limit: counted.
+        let compensatedCents = 0;
+        let compensatedCount = 0;
+        let lookups = 0;
+        for (const [chargeId, cents] of fullyRefunded) {
+            let proven = compensatedByRefund.has(chargeId);
+            if (!proven && lookups < 10) {
+                lookups += 1;
+                try {
+                    const res = await stripeGet('refunds', new URLSearchParams({ charge: chargeId, limit: '100' }));
+                    const body = res.ok ? await res.json().catch(() => null) : null;
+                    proven = Array.isArray(body?.data) && body.has_more === false && body.data.some((refund) =>
+                        refund?.status === 'succeeded'
+                        && Number(refund.amount) === cents
+                        && idOf(refund.charge) === chargeId
+                        && isVipCompensatedRefundReason(refund.metadata?.smarter_poker_reason));
+                } catch { proven = false; }
+            }
+            if (proven) {
+                compensatedCents += cents;
+                compensatedCount += 1;
+            }
         }
         const grossUsd = Math.round(grossCents) / 100;
         const refundsUsd = Math.round(refundCents) / 100;
@@ -379,6 +437,8 @@ export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOv
             net_usd: netUsd,
             charge_count: chargeCount,
             refund_count: refundCount,
+            compensated_usd: Math.round(compensatedCents) / 100,
+            compensated_count: compensatedCount,
             truncated,
         };
     } catch (err) {
