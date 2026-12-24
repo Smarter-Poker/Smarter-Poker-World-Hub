@@ -15,11 +15,11 @@
     display: flex; align-items: center; gap: 14px; min-height: 44px; margin-top: 16px; padding: 12px 14px; border: 1px solid #2c3949; border-top-color: #04060a; border-bottom-color: #7c8ea3; border-radius: 12px;
     background: linear-gradient(180deg, #05080c, #0f1620 60%, #1a2431); font-size: 17px; font-weight: 700; cursor: pointer;
 }
-.choice input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: #2f8dea; cursor: pointer; }
+.choice input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: #2f8dea; color-scheme: light; cursor: pointer; }
 .choice:has(input:disabled) { opacity: .6; }
 .number { margin: 12px 2px 0; font-size: 14px; color: #d7e2ee; }
 .terms { margin: 10px 2px 0; font-size: 13px; line-height: 1.55; color: #a9b8c8; }
-.terms a, .number a { color: #8cc8ff; text-decoration: underline; }
+.terms a, .number a { font-size: inherit !important; line-height: inherit; color: #8cc8ff; text-decoration: underline; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
 .note { font-size: 14px; color: #8cc8ff; }
 .words { margin: 0 0 18px; padding: 14px 16px; border: 1px solid #2c3949; border-bottom-color: #7c8ea3; border-radius: 12px; background: linear-gradient(180deg, #05080c, #0f1620 60%, #1a2431); font-size: 15px; line-height: 1.5; text-align: left; }
