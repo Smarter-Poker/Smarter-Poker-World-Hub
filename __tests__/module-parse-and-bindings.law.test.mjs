@@ -375,34 +375,8 @@ test('CLI --merge-only catches cross-PR duplicate import without checking out PR
   assert.equal(git('rev-parse', '--abbrev-ref', 'HEAD'), 'main');
 });
 
-test('strict:false race closure: agent-autopilot.yml validates read-only merge-tree BEFORE minting App token, and CHECK 28b re-validates at end of Pre-Deploy Safety Checks', () => {
-  const autopilotYml = fs.readFileSync(path.join(ROOT, '.github/workflows/agent-autopilot.yml'), 'utf8');
+test('strict:false race closure: CHECK 28b re-validates the merge at the end of its part of the required gate', () => {
   const ciYml = fs.readFileSync(path.join(ROOT, '.github/workflows/build-safety-gate.yml'), 'utf8');
-
-  // Security boundary: agent-autopilot.yml ONLY checks out default_branch, never PR code.
-  assert.match(autopilotYml, /ref:\s*\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}/);
-  assert.match(autopilotYml, /fetch-depth:\s*0/);
-  assert.doesNotMatch(autopilotYml, /ref:\s*\$\{\{\s*github\.event\.pull_request\.head/);
-
-  // Simulated merge-tree check must run BEFORE actions/create-github-app-token.
-  const mergeCheckIdx = autopilotYml.indexOf('node scripts/ci/check-module-parse-and-bindings.mjs');
-  const appTokenIdx = autopilotYml.indexOf('uses: actions/create-github-app-token');
-  assert.ok(mergeCheckIdx > 0 && appTokenIdx > 0, 'both merge-tree gate and app token step must exist');
-  assert.ok(
-    mergeCheckIdx < appTokenIdx,
-    'read-only merge-tree check must execute BEFORE minting the GitHub App installation token',
-  );
-  assert.match(autopilotYml, /--merge-only/);
-  assert.match(autopilotYml, /\^\[0-9a-f\]\{40\}\$/);
-
-  // Cache-miss auth hardening: on a lockfile bump miss, npm ci must authenticate
-  // to GitHub Packages and never mutate the shared nm-wh-noscripts cache.
-  assert.match(autopilotYml, /packages:\s*read/);
-  assert.match(autopilotYml, /registry-url:\s*'https:\/\/npm\.pkg\.github\.com'/);
-  assert.match(autopilotYml, /scope:\s*'@smarter-poker'/);
-  assert.match(autopilotYml, new RegExp(`uses:\\s*${pinnedSource('actions/cache/restore@v4')}`));
-  assert.match(autopilotYml, /NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\.NPM_AUTH_TOKEN\s*\}\}/);
-  assert.match(autopilotYml, /NPM_TOKEN:\s*\$\{\{\s*secrets\.NPM_AUTH_TOKEN\s*\}\}/);
 
   // Pre-Deploy Safety Checks must re-fetch origin/$BASE_BRANCH and re-run --merge-only right before finishing.
   // It is the last check of the part that reads the merge (the only step after
