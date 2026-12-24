@@ -26,7 +26,7 @@ function message(id, createdAt, subject) {
             'Bug Report [HIGH]', `Subject: ${subject}`, `Reference: BUG-${id.slice(0, 8).toUpperCase()}`,
             'Reporter: Fixture Reporter (@fixture)', 'Priority: High', 'Page: /hub/messenger',
             'Reported: 2026-11-09 04:11 Central', '', 'The Table Froze\nAfter The Flop', '',
-            'Open Ticket Queue: https://smarter.poker/horses?tab=players',
+            'Open Ticket Queue: https://smarter.poker/admin?tab=players',
             `Record: live_help_tickets ${id}`, 'Reporter Profile: https://smarter.poker/hub/user/fixture',
         ].join('\n'),
     };
@@ -122,7 +122,7 @@ test('the configured recipient receives reports newest first with unread state',
     assert.equal(newest.priority, 'High');
     assert.equal(newest.page, '/hub/messenger');
     assert.equal(newest.description, 'The Table Froze\nAfter The Flop');
-    assert.equal(newest.queueUrl, 'https://smarter.poker/horses?tab=players');
+    assert.equal(newest.queueUrl, 'https://smarter.poker/admin?tab=players');
     assert.equal(newest.profileUrl, 'https://smarter.poker/hub/user/fixture');
 });
 

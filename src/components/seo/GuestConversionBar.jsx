@@ -71,7 +71,6 @@ export function isGuestBarHiddenRoute(rawPath) {
   if (path === '/commander' || path.startsWith('/commander/')) return true;
   if (path === '/admin' || path.startsWith('/admin/')) return true;
   if (path === '/hub/admin' || path.startsWith('/hub/admin/')) return true;
-  if (path === '/horses' || path.startsWith('/horses/')) return true;
   if (path === '/hub/magazine/print' || path.startsWith('/hub/magazine/print/')) return true;
   if (path === '/hub/magazine/table-tent' || path.startsWith('/hub/magazine/table-tent/')) return true;
   return false;

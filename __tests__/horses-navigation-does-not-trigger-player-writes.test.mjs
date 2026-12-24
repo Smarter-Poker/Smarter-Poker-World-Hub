@@ -7,7 +7,7 @@ const app = readFileSync(new URL('../pages/_app.js', import.meta.url), 'utf8');
 const avatar = readFileSync(new URL('../src/contexts/AvatarContext.jsx', import.meta.url), 'utf8');
 
 test('staff navigation excludes automatic reward and install writes while retaining providers', () => {
-  assert.match(app, /const automaticPlayerWrites = path !== '\/horses' && !path\.startsWith\('\/horses\/'\)/);
+  assert.match(app, /const automaticPlayerWrites = path !== '\/admin' && !path\.startsWith\('\/admin\/'\)/);
   assert.match(app, /<AvatarProvider automaticPlayerWrites=\{automaticPlayerWrites\}>/);
   for (const component of ['EasterEggWatcher', 'PWAInstallPrompt', 'GlobalNotificationPrompt']) {
     assert.ok(app.includes(`{automaticPlayerWrites && <${component} />}`));
@@ -68,7 +68,7 @@ test('actual auth subscription suppresses initialization on staff routes and res
   const session = { access_token: 'synthetic-token', user: { id: 'test-user', user_metadata: {} } };
   const routePolicy = app.match(/const automaticPlayerWrites = (.*);/)[1];
   const allowed = new Function('path', `return ${routePolicy}`);
-  for (const rawPath of ['/horses', '/horses/', '/horses?tab=floor', '/horses#floor', '/horses/?tab=floor#x']) {
+  for (const rawPath of ['/admin', '/admin/', '/admin?tab=floor', '/admin#floor', '/admin/?tab=floor#x']) {
     const path = rawPath.split(/[?#]/, 1)[0];
     assert.equal(allowed(path), false);
     ref.current = allowed(path);

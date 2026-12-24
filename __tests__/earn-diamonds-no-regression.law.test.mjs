@@ -79,14 +79,12 @@ import {
   buildUserOfferHistory,
   clearOfferFeedCache,
   computeCreditLatencyStats,
-  computeDailyMicroTaskStreak,
   dedupeOffersByEffectiveYield,
   extractPaidMilestonesByOffer,
 } from '../src/lib/offerwall/feed/aggregate.mjs';
 import {
   OFFERWALL_ADAPTERS,
   registerOfferwallAdapter,
-  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 import { dedupeAdjacentOfferArt, microTaskArtSrc, microTaskArtSrcSet } from '../src/lib/offerwall/microTaskArt.mjs';
 import {
@@ -639,7 +637,6 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
 test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&L scorecard aggregates USD, consolation, reversals & survey referrals', async () => {
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
   try {
     registerOfferwallAdapter({
@@ -722,7 +719,6 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
-    resetOfferwallAdapterLoadForTests();
     clearOfferFeedCache();
   }
 
@@ -817,7 +813,6 @@ test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title 
 test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit latency, auto-hide low player ratings, partner anomalies, milestone paid flags, survey pre-targeting, and streak', async () => {
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
   let catPartnerLiveCalls = 0;
   let unstockedPartnerLiveCalls = 0;
@@ -933,7 +928,6 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
 
     // Streak & referralProgress populated.
     assert.equal(feed.streak.currentDays, 2);
-    assert.equal(feed.streak.nextMilestoneDays, 3);
     assert.equal(feed.streak.earnedTodayCount, 1);
     assert.equal(feed.referralProgress.chipsPaid, 20);
 
@@ -962,7 +956,6 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
-    resetOfferwallAdapterLoadForTests();
     clearOfferFeedCache();
   }
 
@@ -996,13 +989,12 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
   });
   assert.equal(latency.typicalMinutesFor('admantum', 'admantum:1'), 10);
 
-  const streak = computeDailyMicroTaskStreak([
+  const streak = computeStreak([
     { status: 'credited', created_at: '2026-12-23T08:00:00Z' },
     { status: 'credited', created_at: '2026-12-22T08:00:00Z' },
     { status: 'credited', created_at: '2026-12-21T08:00:00Z' },
   ], Date.parse('2026-12-23T12:00:00Z'));
   assert.equal(streak.currentDays, 3);
-  assert.equal(streak.nextMilestoneDays, 7);
 
   const anomalies = detectPartnerAnomalies({
     providers: [{ id: 'admantum', enabled: true }, { id: 'offerwallgg', enabled: true }],
@@ -1087,7 +1079,6 @@ test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs,
 // v5 laws
 // ---------------------------------------------------------------------------
 import {
-  awardStreakMilestones,
   applyForYouRanking,
   buildClickReceipt,
   buildPartnerLeaderboard,
@@ -1095,7 +1086,6 @@ import {
   computeOfferSignals,
   consolationMarginFlag,
   createBaseCatalogCache,
-  dueStreakMilestones,
   geoBucketOf,
   isDeadLaunchStatus,
   markPreviouslyInstalled,
@@ -1103,8 +1093,8 @@ import {
   parseClickReceipt,
   priorListedPayouts,
   quarantineOffer,
-  resolveSyncGeoBuckets,
 } from '../src/lib/offerwall/feedIntelligence.mjs';
+import { computeStreak } from '../src/lib/offerwall/streakBonus.mjs';
 import { runPostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
 import { diagnoseRewardtymEmpty, parseRewardtymOfferRows } from '../src/lib/offerwall/adapters/rewardtym.mjs';
 import { quickFilterCounts } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
@@ -1121,8 +1111,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.equal(geoBucketOf(''), 'US');
   assert.equal(geoBucketOf('DE'), 'EU');
   assert.equal(geoBucketOf('JP'), 'ROW');
-  assert.deepEqual(resolveSyncGeoBuckets({}), ['US']);
-  assert.deepEqual(resolveSyncGeoBuckets({ MICRO_TASK_SYNC_GEOS: 'us,gb,zz' }), ['US', 'GB']);
   assert.equal(offerMatchesGeoBucket({ geo: ['GB'] }, 'US'), false);
   assert.equal(offerMatchesGeoBucket({ geo: ['GB'] }, 'GB'), true);
   assert.equal(offerMatchesGeoBucket({ geo: [] }, 'CA'), true);
@@ -1187,18 +1175,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.deepEqual(await cache.get(loader), [2]);
   cache.clear();
   assert.equal(cache.peek(), null);
-  // Streak milestones: +50 at 3 days, +150 at 7 days, idempotent reference ids
-  assert.deepEqual(dueStreakMilestones(2), []);
-  assert.deepEqual(dueStreakMilestones(3).map((m) => m.diamonds), [50]);
-  assert.deepEqual(dueStreakMilestones(7).map((m) => m.diamonds), [50, 150]);
-  const calls = [];
-  const awardClient = { rpc: async (name, args) => { calls.push({ name, args }); return { data: { success: true }, error: null }; } };
-  await awardStreakMilestones(awardClient, { userId: 'u1', streakDays: 7, streakStartKey: '2026-12-18' });
-  await awardStreakMilestones(awardClient, { userId: 'u1', streakDays: 7, streakStartKey: '2026-12-18' });
-  assert.equal(calls.length, 4);
-  assert.equal(calls[0].name, 'award_diamonds_v2');
-  assert.equal(calls[0].args.p_reference_id, calls[2].args.p_reference_id);
-  assert.notEqual(calls[0].args.p_reference_id, calls[1].args.p_reference_id);
   // Pill counts
   const counts = quickFilterCounts(
     [{ id: 'x', estimatedMinutes: 2, payoutDiamonds: 1500, rating: 4.8 }, { id: 'y', estimatedMinutes: 20, payoutDiamonds: 10, rating: 3 }],
@@ -1246,13 +1222,11 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
     assert.match(src, /withAdminSecondFactor\(handler\)/);
     assert.match(src, /applyRateLimit\(req, res, LIMITS\.write\)/);
   }
-  // Canary: an enabled partner that refuses unsigned calls and is ready passes
-  const strict = { id: 'strict', parse: ({ query }) => ({ verified: query.sig === 'ok' }) };
-  const lax = { id: 'lax', parse: () => ({ verified: true }) };
-  assert.equal(runPostbackCanary([strict], {}).ok, true);
-  const bad = runPostbackCanary([strict, lax], {});
-  assert.equal(bad.ok, false);
-  assert.deepEqual(bad.failed, ['lax']);
+  // Canary: a partner it cannot sign for is unproven, never a pass
+  const lax = runPostbackCanary([{ id: 'lax', parse: () => ({ verified: true, transactionId: 't', kind: 'credit', diamonds: 1 }) }], {});
+  assert.equal(lax.ok, false);
+  assert.equal(lax.results[0].refusal, false);
+  assert.equal(lax.results[0].error, 'no_signing_rule');
   // Smoke script is read only
   const smoke = read('scripts/ops/micro-tasks-prod-smoke.mjs');
   assert.match(smoke, /390/);

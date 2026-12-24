@@ -35,7 +35,7 @@ const CONSOLE_NAV_ITEMS = [
   { href: '/hub/admin/video-sources', label: 'Video Sources' },
   { href: '/hub/admin/video-native-studio', label: 'Video Native Studio' },
   { href: '/hub/admin/video-rights-moderation', label: 'Video Rights' },
-  { href: '/horses', label: 'Stable Admin' },
+  { href: '/admin', label: 'Stable Admin' },
   { href: '/hub', label: 'World Hub', isExit: true },
 ];
 

@@ -1766,7 +1766,7 @@ BUILTIN_TOURS = [
     ("WPT", "World Poker Tour", "https://www.worldpokertour.com/event/schedule"),
     ("WPTPRIME", "WPT Prime", "https://www.worldpokertour.com/event/schedule"),
     ("MSPT", "Mid-States Poker Tour", "https://msptpoker.com/"),
-    ("RGPS", "RunGood Poker Series", "https://www.rungood.com/pages/schedule"),
+    ("RGPS", "RunGood Poker Series", "https://www.rungood.com/pages/events"),
     ("PGT", "PokerGO Tour", "https://www.pgt.com/schedule"),
     ("GCPT", "Gulf Coast Poker Tour", "https://gulfcoastpoker.net/schedule/"),
     ("LIPS", "Ladies International Poker Series", "https://lipstour.com/schedule/"),
@@ -1805,13 +1805,16 @@ def select_schedule_url(code: str, url: str) -> str:
     if code in {'WSOP', 'WSOPC'} and url.rstrip('/') in {
             'https://www.wsop.com/tournaments', 'https://www.wsop.com/circuit'}:
         return 'https://www.wsop.com/schedule/'
-    # Evergreen upgrades for expired single-season 2026 schedule URLs
-    if code == 'RGPS' and '2026-fall-season-golden-expedition' in url:
-        return 'https://www.rungood.com/pages/schedule'
-    if code in {'SEMINOLE', 'SHRPO'} and '2026-rock-n-roll-poker-open-schedule' in url:
-        return 'https://www.seminolehardrockpokeropen.com/'
-    if code == 'WTP' and url.rstrip('/').endswith('/open-2026'):
-        return 'https://www.worldtavernpoker.com/'
+    # A stored address moves only to a page its parser has been shown to read
+    # (2026-12-24). #3993 moved three finished 2026 season pages to "evergreen"
+    # addresses that nobody had read: RunGood's /pages/schedule is a 404, and the
+    # Seminole and World Tavern home pages carry no schedule rows. On the first
+    # run of a release with those moves (a508a1ca, 2026-12-24 14:57Z) Seminole
+    # and World Tavern went from "between seasons" to errors and RunGood stayed
+    # one. The stored addresses stay; a finished season on them is recognised by
+    # season_ended_on_known_page. RunGood's next season is published on
+    # /pages/events in a different layout (a table per month: Dates, Venue,
+    # Series / Schedule, no location column); reading it needs its own parser.
     return url
 
 

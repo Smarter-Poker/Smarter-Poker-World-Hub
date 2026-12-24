@@ -71,7 +71,7 @@ function targetLabel(row) {
   if (!row) return '-';
   const label = row.target_label || row.target_id;
   if (!label) return '-';
-  if (row.kind === 'tournament_cancel') return <a className={styles.opsLink} href="/horses?tab=tournaments">Tournament {String(label)}: Return To Oversight</a>;
+  if (row.kind === 'tournament_cancel') return <a className={styles.opsLink} href="/admin?tab=tournaments">Tournament {String(label)}: Return To Oversight</a>;
   return row.target_type ? `${row.target_type}: ${label}` : String(label);
 }
 

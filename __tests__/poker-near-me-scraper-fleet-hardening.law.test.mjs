@@ -164,7 +164,7 @@ test('API routes and dashboards enforce multi-slice catalog health, per-daemon c
     readFile(new URL('../pages/api/admin/scraper-health.js', import.meta.url), 'utf8'),
     readFile(new URL('../pages/api/poker/scraper-metrics.js', import.meta.url), 'utf8'),
     readFile(new URL('../pages/api/poker/live-games.js', import.meta.url), 'utf8'),
-    readFile(new URL('../pages/horses/index.js', import.meta.url), 'utf8'),
+    readFile(new URL('../pages/admin/index.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/poker-near-me/ScraperHealthDashboard.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/horses/ScrapersPanel.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/poker-near-me/LiveGamesFeed.jsx', import.meta.url), 'utf8'),
@@ -185,7 +185,7 @@ test('API routes and dashboards enforce multi-slice catalog health, per-daemon c
   assert.match(adminHealthSrc, /id: 'tour-scraper'[\s\S]*healthyMinutes: 4500,\s*deadMinutes: 8640,\s*dataTable: 'tour_source_registry'/);
   assert.match(adminHealthSrc, /healthyMinutes: daemonHealthyMin,\s*deadMinutes: daemonDeadMin/);
 
-  // 3. /horses bootstraps deadScrapers on mount so the nav badge is truthful before visiting Scrapers tab.
+  // 3. /admin bootstraps deadScrapers on mount so the nav badge is truthful before visiting Scrapers tab.
   assert.match(horsesIndexSrc, /authFetch\('\/api\/admin\/scraper-health'\)/);
   assert.match(horsesIndexSrc, /deadScrapers: Number\(scraperSummary\.deadCount \|\| 0\)/);
 

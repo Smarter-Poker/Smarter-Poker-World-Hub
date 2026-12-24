@@ -6,7 +6,7 @@ import { hasPermission } from './operatorPermissions';
 import ConfirmDialog from './ConfirmDialog';
 import Modal from './Modal';
 import VirtualDataTable from './VirtualDataTable';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 const SYNC_CHANNEL = 'horses-admin-sync';
 const ROSTER_PAGE_SIZE = 1000;
