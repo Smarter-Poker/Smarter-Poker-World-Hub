@@ -113,6 +113,24 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
+   The migration endpoint (MCP `apply_migration`) is this repository's install
+   route for the objects this repository's migrations define. It is not a route
+   for a function a Club Arena migration defines (`fn_ca_*`, the terms, money,
+   seat and engine functions): those install only from Club Arena's protected
+   main. Before changing any function, find the newest migration that defines
+   it, in both repositories, and read both repositories' open pull requests and
+   Club Arena's refused `Apply Merged Migration` runs for a fix already merged
+   and waiting. On 2026-12-24 a session fixing a live login lock-out installed
+   `fn_ca_accept_terms_revision` directly (version 20261224141724) while Club
+   Arena's own fix (20261224105002) sat merged behind a refused older file. The
+   direct install ended the lock-out, and then made 20261224105002 fail its
+   `@replaces-md5` check, which held every newer Club Arena migration until
+   Club Arena #14259 recorded it. Only an active outage justifies it, and then
+   the same session records the byte-exact statement on Club Arena's main as
+   its next step (Club Arena CLAUDE.md, Production DDL policy rule 11) and says
+   so on the pull request that owns the queued fix.
+
 ### 1.3 Push, merge and publication
 
 Use normal Git in an owned worktree and the configured authenticated GitHub
@@ -756,6 +774,26 @@ letter on a coloured disc and Facebook's URL expires, so five players sat with
 an initial or a dead link (repaired 2026-12-23). Pinned by
 `__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
 `20261223050954`.
+
+## 10.72 NO ADDRESS SAYS HORSES, AND A MESSAGE SHOWS A SHORT LINK (Dan, 2026-12-24, BINDING)
+
+Dan, verbatim: "no link anywhere inside of smarter.poker should ever say horses
+... If this is for the admin page, change horses to Admin, and full links
+should never be shown like this in messenger, it should be displayed as a short
+link." The staff console lives at `/admin` (`/admin/sql-console`,
+`/admin/hg-moderation`, `/admin/hand-reviews`); `/horses/:path*` redirects there
+permanently. No page is published under `pages/horses`, and no page, component,
+library or database function writes a `/horses` page address. `/api/horses/*`
+is an internal address nobody is shown and is unchanged. Message text draws a
+web address through `shortLinkLabel` (`src/lib/messenger/shortLinkLabel.mjs`):
+no scheme, no query string, a long path cut; `href` keeps the full address.
+
+Why it broke: the console was published at `/horses` when it was built, the
+Help Ticket function `fn_route_bug_report_to_owner` carried that address
+(changed by migration 20261224160508), and `MessageContent` printed each
+address in full. Pinned by
+`__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
+the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
 
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
