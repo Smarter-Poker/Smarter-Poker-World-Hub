@@ -1238,6 +1238,10 @@
     "pages/api/reels/saved.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: 100 saved reels per page, MAX_SAVED_REELS_PAGES (100) pages at most (worst 100 a minute)"
     },
+    "pages/api/reviews/index.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening product pages or saving one review by hand; generic 120 reads and 30 writes a minute; no timer or keystroke caller",
+      "{ key: `product-review:day:${userId}`, max: REVIEWS_PER_DAY, windowSeconds: 86400 }": "Sized for one signed-in member (counted by account in the database) writing a review of each of the 16 products in a day, with four corrections"
+    },
     "pages/api/rewards/birthday-reward.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

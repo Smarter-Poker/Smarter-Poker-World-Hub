@@ -270,6 +270,7 @@ export const TOOLS_PAGES = [
 export const STATIC_PAGES = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
+  { path: '/reviews', priority: '0.6', changefreq: 'weekly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
   { path: '/corrections', priority: '0.6', changefreq: 'monthly' },

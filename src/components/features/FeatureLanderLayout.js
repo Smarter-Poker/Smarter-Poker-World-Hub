@@ -9,6 +9,8 @@ import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
 import { hreflangPair } from '../../lib/seo/spanishPairs.mjs';
 import PageOneGaps from '../seo/PageOneGaps';
+import CustomerReviews from '../reviews/CustomerReviews';
+import { reviewProductForPath } from '../../lib/reviews/productReviews.mjs';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 const FEATURE_SEMANTIC_MESH = {
@@ -562,6 +564,8 @@ export default function FeatureLanderLayout({
           )}
 
           {gaps && <PageOneGaps entry={gaps} />}
+
+          <CustomerReviews product={reviewProductForPath(canonical)?.id} />
 
           {FEATURE_SEMANTIC_MESH[canonical] && (
             <section style={styles.section}>
