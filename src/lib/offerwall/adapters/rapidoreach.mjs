@@ -265,7 +265,7 @@ const adapter = {
       image: '',
       category: 'surveys',
       payoutDiamonds: 50,
-      estimatedMinutes: 8,
+      estimatedMinutes: null,
       devices: [],
       repeatable: true,
       clickUrl,

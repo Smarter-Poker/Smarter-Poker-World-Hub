@@ -18,11 +18,13 @@ test('U4.3 counts only explicit completed successes', () => {
 
 test('script execution telemetry regression runs as a blocking U4.3 precheck', () => {
   const unitStep = workflow.indexOf('Test Open Claw script execution telemetry');
-  const livenessStep = workflow.indexOf('Check every scheduled cron has succeeded at least once');
-  assert.ok(unitStep >= 0 && livenessStep > unitStep);
-  assert.match(workflow.slice(unitStep, livenessStep), /python3 scripts\/ci\/test-openclaw-script-logging\.py/);
-  assert.match(workflow.slice(unitStep, livenessStep), /node --test __tests__\/openclaw-script-execution-log\.test\.mjs/);
-  assert.doesNotMatch(workflow.slice(unitStep, livenessStep), /continue-on-error:\s*true/);
+  assert.ok(unitStep > workflow.indexOf('name: "U4.3: Scheduled jobs actually succeed"'));
+  const steps = workflow.slice(unitStep); // U4.3 is the last job of the workflow
+  assert.match(steps, /python3 scripts\/ci\/test-openclaw-script-logging\.py/);
+  assert.match(steps, /node --test __tests__\/openclaw-script-execution-log\.test\.mjs/);
+  assert.doesNotMatch(steps, /continue-on-error:\s*true/);
+  // The live half runs after every merge, where its answer has a reader.
+  assert.match(readFileSync(path.join(root, 'scripts/ci/live-drift.mjs'), 'utf8'), /'scripts\/ci\/check-cron-liveness\.mjs'/);
 });
 
 test('dispatcher outcome tests exercise success, failure, timeout, retry and telemetry outage', () => {

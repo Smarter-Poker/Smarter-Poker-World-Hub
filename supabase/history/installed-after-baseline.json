@@ -2941,6 +2941,42 @@
       "sha256": "f9d3f9d2ee58f61bb951d275fe519b7f3cc1ca77403226db5ef983313c61e7f2",
       "installedVersion": "20261223003425",
       "installedName": "offerwall_user_activity"
+    },
+    {
+      "path": "supabase/migrations/20261224143338_magazine_quiz_scores_and_reader_hands.sql",
+      "sha256": "b5d541fa48cad5fa60d3f26575256ad53b24e5a2d760394f91fd6a3f8d44fcf9",
+      "installedVersion": "20261224143338",
+      "installedName": "magazine_quiz_scores_and_reader_hands"
+    },
+    {
+      "path": "supabase/migrations/20261224163920_micro_task_streak_bonuses_and_payout_boost.sql",
+      "sha256": "6888b6e82900188e84c25c2537028b7483a39ca5f8bedfb60041037ffcd79128",
+      "installedVersion": "20261224163920",
+      "installedName": "micro_task_streak_bonuses_and_payout_boost"
+    },
+    {
+      "path": "supabase/migrations/20261224164201_micro_task_offer_milestones.sql",
+      "sha256": "9f18d5c37e253ed8883ed0d32c737abfc5a6ba0c78dfe63ef3cb25951b1133b0",
+      "installedVersion": "20261224164201",
+      "installedName": "micro_task_offer_milestones"
+    },
+    {
+      "path": "supabase/migrations/20261224160508_the_ticket_queue_link_says_admin.sql",
+      "sha256": "7c261b74afafc353800b0f69e212dc37a10fa37a21b748a9d23d5824d6763e2b",
+      "installedVersion": "20261224160508",
+      "installedName": "the_ticket_queue_link_says_admin"
+    },
+    {
+      "path": "supabase/migrations/20261224200749_offerwall_settle_names_a_payout_below_one_diamond.sql",
+      "sha256": "6d47cab55dedeafe82528dedd63741a8eddca2d9e7cf10b5bd41fb4e9b930d5b",
+      "installedVersion": "20261224210456",
+      "installedName": "offerwall_settle_names_a_payout_below_one_diamond"
+    },
+    {
+      "path": "supabase/migrations/20261223171047_offerwall_ledger_is_readable_by_the_server_that_checks_it.sql",
+      "sha256": "44e0248e601ebe1e6a239f33bee08c58e0a512ffc0433042c30cd1dbab519ecd",
+      "installedVersion": "20261224230433",
+      "installedName": "offerwall_ledger_is_readable_by_the_server_that_checks_it"
     }
   ]
 }

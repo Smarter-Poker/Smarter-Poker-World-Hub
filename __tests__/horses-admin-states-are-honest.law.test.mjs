@@ -26,7 +26,7 @@ const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => readFile(path.join(repo, relative), 'utf8');
 
 test('the stable admin header names the engine it actually read', async () => {
-  const page = await read('pages/horses/index.js');
+  const page = await read('pages/admin/index.js');
   assert.doesNotMatch(
     page,
     /'Engine Running' : 'Engine Stopped'/,

@@ -8,7 +8,7 @@
  *   PushSubscriptionSync       -- silently repairs a rotated subscription
  *
  * STAFF SURFACES ARE EXEMPT FROM THE PROMPT (2026-08-26). It is a modal with
- * `aria-modal` and a backdrop, and it mounts on EVERY route, so on /horses it
+ * `aria-modal` and a backdrop, and it mounts on EVERY route, so on /admin it
  * appeared over the admin console and intercepted every click until dismissed.
  * Found by walking the panel in a real browser: it interrupted the walk part
  * way through, which is worse than appearing at load -- an operator gets it
@@ -37,9 +37,9 @@ import { pushAskMaySettle } from '../../lib/push/pushAskGate.mjs';
 
 /**
  * Routes that belong to staff tooling rather than the product. Prefix match,
- * so /horses covers /horses/sql-console, /horses/hg-moderation and the rest.
+ * so /admin covers /admin/sql-console, /admin/hg-moderation and the rest.
  */
-const STAFF_ROUTE_PREFIXES = ['/horses', '/commander', '/admin', '/hub/admin'];
+const STAFF_ROUTE_PREFIXES = ['/commander', '/admin', '/hub/admin'];
 
 function isStaffRoute(pathname) {
     if (!pathname) return false;

@@ -16,7 +16,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const COMPACT = 'aaaaaaaabbbb4ccc8dddeeeeeeeeeeee';
@@ -48,11 +48,11 @@ function paidRow(overrides = {}) {
   };
 }
 
-test('Offery adapter matches the shared contract and stays unregistered on main', () => {
+test('Offery adapter matches the shared contract and ships in the bundle', () => {
   assert.equal(isOfferwallAdapter(offeryAdapter), true);
   assert.equal(offeryAdapter.id, 'offery');
   assert.deepEqual(offeryAdapter.requiredEnv, ['OFFERY_API_KEY', 'OFFERY_SECRET_KEY']);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'offery'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(offeryAdapter), true);
 });
 
 test('Offery user ids are the documented 32-character form and restore to a UUID', () => {

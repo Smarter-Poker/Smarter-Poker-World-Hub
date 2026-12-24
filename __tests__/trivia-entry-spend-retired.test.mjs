@@ -72,6 +72,9 @@ test('no app code sends a trivia_entry spend', () => {
         // Pure read-only receipt projection. It must know the transaction kind
         // to verify the database-owned entry charge, but cannot initiate one.
         'src/lib/trivia/settlementReceiptPolicy.mjs',
+        // Read-only: sums the entry charges already in the ledger for the VIP
+        // page's "You Spent" line. It selects and never inserts or calls an RPC.
+        'src/lib/store/vipWallUsage.mjs',
     ]);
     const found = [];
     const walk = dir => {

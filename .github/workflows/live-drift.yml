@@ -1,0 +1,55 @@
+# LIVE DRIFT: does the code on main match production? (2026-12-24)
+#
+# Pull requests are held only for problems they add
+# (scripts/ci/only-new-problems.mjs). A mismatch that is already on main belongs
+# to whoever changed the database, and this is where they are told: after every
+# merge, each check runs in full, and one issue labelled `live-drift` stays open
+# while any of them fails. It closes itself when they all pass.
+#
+# An installed migration whose code merges an hour later opens it for that hour.
+# That is true, and useful to the person who installed it; it blocks nobody.
+name: Live Drift
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-drift
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Compare main with production
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+
+      - name: Restore node_modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Run every live check in full
+        id: checks
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+        run: node scripts/ci/live-drift.mjs run "$RUNNER_TEMP/live-drift.json"
+
+      - name: Raise it, or close it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/live-drift.mjs report "$RUNNER_TEMP/live-drift.json"

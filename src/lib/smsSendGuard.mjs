@@ -8,8 +8,7 @@
  * alone does not stop it, because the attack walks thousands of numbers.
  *
  * The guard therefore refuses, before any money is spent:
- *   1. a destination outside SMS_ALLOWED_COUNTRIES (decided from where
- *      verified players actually are, see below);
+ *   1. a destination outside SMS_ALLOWED_COUNTRIES (see below);
  *   2. a number libphonenumber-js does not call valid, or whose type is not a
  *      personal line (premium rate, shared cost, toll free, UAN, pager,
  *      voicemail, personal-number redirect, unknown);
@@ -20,36 +19,51 @@
  *      Club Commander;
  *   4. and when a counter cannot be read it refuses (503), never passes.
  *
- * ALLOWED COUNTRIES. Measured 2026-12-11 (read-only aggregate over
- * profiles.phone where phone_verified): 97 verified numbers in US/Canada,
- * one each in Greece, Italy and South Korea, nothing else. The send log's
- * busiest hour ever was 13 codes and its busiest day 20. The list below is
- * those countries plus the low-fraud-risk Western European and English
- * speaking markets the verify page offers. Countries the page lists that are
- * common SMS-pumping destinations stay off until a real player needs one:
- * adding a country is one line here and one in Commander's copy
- * (src/lib/commander/smsSendGuard.js), and should be matched by the Twilio
- * account's SMS and Voice geo permissions.
- *
- * NANP: +1 covers 25 countries. The guard reads the region, not the dial
- * code, so a Caribbean +1 number (a classic pumping range) is refused while
- * US and Canadian numbers pass.
+ * ALLOWED COUNTRIES. Owner direction 2026-12-24: open verification to the
+ * low-risk developed markets (a Czech player could not verify under the
+ * earlier 24-country list), and keep every high-risk or developing market
+ * off. The list is the US and Canada, the EU, EEA and UK with Switzerland
+ * and the European microstates, and the developed Asia-Pacific markets. It
+ * is matched by the Twilio account's SMS geo permissions. NANP: the guard
+ * reads the region, not the dial code, so a Caribbean +1 number (a classic
+ * pumping range) is refused while US and Canadian numbers pass.
  */
+import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 export const SMS_ALLOWED_COUNTRIES = Object.freeze([
-    // Where verified players are (2026-12-11 measurement).
-    'US', 'CA', 'GR', 'IT', 'KR',
-    // Low-risk markets offered on /hub/verify-phone.
-    // GB numbers include the Crown Dependencies' +44 ranges (GG, JE, IM).
-    'GB', 'GG', 'JE', 'IM', 'IE', 'AU', 'NZ', 'DE', 'FR', 'ES', 'NL', 'BE', 'AT', 'CH',
-    'PT', 'SE', 'NO', 'DK', 'FI',
+    // North America (US and Canada only; other +1 regions stay off).
+    'US', 'CA',
+    // European Union.
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    // Rest of Western Europe. GB numbers include the Crown Dependencies' +44
+    // ranges (GG, JE, IM).
+    'GB', 'GG', 'JE', 'IM', 'CH', 'NO', 'IS', 'LI', 'AD', 'MC', 'SM',
+    // Developed Asia-Pacific. Israel stays off: Twilio rates +972 high risk.
+    'AU', 'NZ', 'JP', 'KR', 'SG', 'HK', 'TW',
 ]);
 
-/** Line types a person can receive a code on. Everything else is refused. */
+/** Line types a person can receive a code on. VoIP/app numbers are refused. */
 export const SMS_ALLOWED_LINE_TYPES = Object.freeze([
-    'MOBILE', 'FIXED_LINE_OR_MOBILE', 'FIXED_LINE', 'VOIP',
+    'MOBILE', 'FIXED_LINE_OR_MOBILE', 'FIXED_LINE',
 ]);
+
+/** Twilio Lookup v2 line_type_intelligence types treated as virtual/app VoIP numbers. */
+export const BLOCKED_TWILIO_VOIP_TYPES = Object.freeze([
+    'nonfixedvoip',
+    'non_fixed_voip',
+    'voip',
+]);
+
+export const VOIP_REFUSAL_MESSAGE =
+    'VoIP and virtual app numbers cannot be used for phone verification. Please use a personal mobile carrier number.';
+
+export function isBlockedVoipLineType(lineType) {
+    if (typeof lineType !== 'string') return false;
+    const normalized = lineType.trim().toLowerCase().replace(/[\s-]+/g, '');
+    return BLOCKED_TWILIO_VOIP_TYPES.includes(normalized);
+}
 
 export const SMS_SEND_LIMITS = Object.freeze({
     phoneHour: 3,
@@ -188,4 +202,109 @@ export async function guardSmsSend(supabase, { phone, purpose, userId = null, ca
         }
     }
     return { ok: true, country: dest.country };
+}
+
+/**
+ * Check Twilio Lookup v2 Line Type Intelligence (cached in public.phone_line_type_cache)
+ * to block virtual/app VoIP numbers (TextNow, Google Voice, Bandwidth, etc.) on phone verification.
+ * Fails open on transient lookup/cache errors so real mobile carrier users are never locked out.
+ */
+export async function checkTwilioVoipLineType(supabase, phone, { creds = null, fetchImpl = globalThis.fetch } = {}) {
+    if (typeof phone !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone)) {
+        return { ok: true, skipped: 'invalid_e164' };
+    }
+    const phoneHash = createHash('sha256').update(phone).digest('hex');
+
+    // 1. Check durable cache first (pay Twilio Lookup at most once per number).
+    if (supabase?.from) {
+        try {
+            const { data: cached, error: cacheErr } = await supabase
+                .from('phone_line_type_cache')
+                .select('line_type, carrier_name, is_voip')
+                .eq('phone_hash', phoneHash)
+                .maybeSingle();
+            if (!cacheErr && cached) {
+                if (cached.is_voip || isBlockedVoipLineType(cached.line_type)) {
+                    return {
+                        ok: false,
+                        status: 400,
+                        reason: 'voip_not_allowed',
+                        error: VOIP_REFUSAL_MESSAGE,
+                        lineType: cached.line_type || 'voip',
+                        carrierName: cached.carrier_name || null,
+                        cached: true,
+                    };
+                }
+                return {
+                    ok: true,
+                    lineType: cached.line_type || null,
+                    carrierName: cached.carrier_name || null,
+                    cached: true,
+                };
+            }
+        } catch (err) {
+            console.warn('[smsSendGuard] phone_line_type_cache read failed (continuing):', err?.message || err);
+        }
+    }
+
+    // 2. Call Twilio Lookup v2 when credentials are present.
+    if (!creds?.accountSid || !creds?.authToken || typeof fetchImpl !== 'function') {
+        return { ok: true, skipped: 'lookup_unconfigured' };
+    }
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    try {
+        const url = `https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(phone)}?Fields=line_type_intelligence`;
+        const auth = Buffer.from(`${creds.accountSid}:${creds.authToken}`).toString('base64');
+        const resp = await fetchImpl(url, {
+            method: 'GET',
+            headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
+            ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (!resp.ok) {
+            console.warn(`[smsSendGuard] Twilio Lookup v2 returned HTTP ${resp.status}; failing open`);
+            return { ok: true, skipped: `http_${resp.status}` };
+        }
+        const payload = await resp.json();
+        const lti = payload?.line_type_intelligence || {};
+        const lineType = typeof lti.type === 'string' ? lti.type : null;
+        const carrierName = typeof lti.carrier_name === 'string' ? lti.carrier_name : null;
+        const isVoip = isBlockedVoipLineType(lineType);
+
+        if (supabase?.from && lineType) {
+            try {
+                await supabase.from('phone_line_type_cache').upsert(
+                    {
+                        phone_hash: phoneHash,
+                        line_type: lineType,
+                        carrier_name: carrierName,
+                        is_voip: isVoip,
+                        checked_at: new Date().toISOString(),
+                    },
+                    { onConflict: 'phone_hash' }
+                );
+            } catch (writeErr) {
+                console.warn('[smsSendGuard] phone_line_type_cache write failed:', writeErr?.message || writeErr);
+            }
+        }
+
+        if (isVoip) {
+            return {
+                ok: false,
+                status: 400,
+                reason: 'voip_not_allowed',
+                error: VOIP_REFUSAL_MESSAGE,
+                lineType,
+                carrierName,
+                cached: false,
+            };
+        }
+        return { ok: true, lineType, carrierName, cached: false };
+    } catch (err) {
+        console.warn('[smsSendGuard] Twilio Lookup v2 error (failing open):', err?.message || err);
+        return { ok: true, skipped: 'lookup_error' };
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
 }

@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lintMigration } from '../scripts/ci/migration-security-lint.mjs';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const rules = (sql) => lintMigration(sql).map((f) => f.rule);
 
@@ -88,10 +89,8 @@ test('the secret gate is wired into the required gate, pinned and checksum-verif
   assert.match(gate, /CHECK 31a[\s\S]*?bash scripts\/ci\/gitleaks-pr-scan\.sh "\$PR_BASE_SHA" "\$PR_HEAD_SHA"/);
   assert.match(gate, /CHECK 31b[\s\S]*?node scripts\/ci\/migration-security-lint\.mjs/);
   // Both steps live in the required Pre-Deploy Safety Checks job.
-  const job = gate.slice(gate.indexOf('name: Pre-Deploy Safety Checks'));
-  const nextJob = job.slice(1).search(/\n  [a-z][\w-]*:\n    name:/);
-  const body = nextJob < 0 ? job : job.slice(0, nextJob + 1);
-  assert.ok(body.includes('CHECK 31a') && body.includes('CHECK 31b'));
+  const names = requiredGate(gate).steps.map((step) => step.name ?? '');
+  for (const check of ['CHECK 31a', 'CHECK 31b']) assert.ok(names.some((name) => name.startsWith(check)), `${check} left the required gate`);
 
   const script = readFileSync(new URL('../scripts/ci/gitleaks-pr-scan.sh', import.meta.url), 'utf8');
   assert.match(script, /^GITLEAKS_VERSION="8\.\d+\.\d+"$/m);

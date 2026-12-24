@@ -4,7 +4,7 @@
 //   1. When Hetzner's 1-minute `/cron/trivia-nightly-tournament` runner is fresh
 //      (<= 95s) and Hetzner is not silent, Vercel's critical-pager leaves it alone.
 //   2. When Hetzner is silent OR `trivia_tournament_scheduler_runs` has no run
-//      within 95 seconds, Vercel steps in through `trivia_tournament_scheduler_job()`,
+//      within 95 seconds, Vercel steps in through
 //      fenced `trivia_tournament_scheduler_acquire` -> `tick` -> `release`,
 //      idempotent reminder/invite dispatches, and due friend-challenge horse answers.
 //   3. Postgres lease + fencing token prevent concurrent double-execution if
@@ -25,10 +25,10 @@ import {
   TRIVIA_NIGHTLY_INVITES_RPC,
   TRIVIA_NIGHTLY_REMINDERS_RPC,
   TRIVIA_SCHEDULER_ACQUIRE_RPC,
-  TRIVIA_SCHEDULER_JOB_RPC,
   TRIVIA_SCHEDULER_RELEASE_RPC,
   TRIVIA_SCHEDULER_TICK_RPC,
   classifyTriviaSchedulerStaleness,
+  reportTriviaFailover,
   runTriviaFailover,
 } from '../src/lib/ops/triviaFailoverDriver.mjs';
 import {
@@ -49,7 +49,6 @@ const ADMIN_ID_2 = 'cccccccc-1111-4222-8333-dddddddddddd';
 function makeFailoverMockDb({
   latestStartedAt = null,
   runsReadError = null,
-  jobIdentity = 'openclaw:trivia-nightly-tournament',
   leaseResponse = { owner: true, run_id: RUN_ID, fencing_token: 42 },
   tickResponses = [{ data: { healthy: true, actions: { 'round_open:t1': true }, next_poll_ms: 60_000 }, error: null }],
   releaseResponse = { data: { released: true }, error: null },
@@ -81,8 +80,9 @@ function makeFailoverMockDb({
     rpc(fn, args = {}) {
       rpcCalls.push([fn, args]);
       let response;
-      if (fn === TRIVIA_SCHEDULER_JOB_RPC) {
-        response = { data: jobIdentity, error: null };
+      if (fn === 'trivia_tournament_scheduler_job') {
+        // Production's answer: the function is private to the database.
+        response = { data: null, error: { message: `permission denied for function ${fn}` } };
       } else if (fn === TRIVIA_SCHEDULER_ACQUIRE_RPC) {
         response = leaseResponse?.error
           ? leaseResponse
@@ -173,7 +173,35 @@ test('fresh Hetzner Trivia driver makes zero lease or tick mutations', async () 
   assert.equal(out.triggered, false);
   assert.equal(out.staleSeconds, 30);
   assert.equal(drains, 0);
-  assert.deepEqual(db.rpcCalls.map((c) => c[0]), [TRIVIA_SCHEDULER_JOB_RPC]);
+  assert.deepEqual(db.rpcCalls.map((c) => c[0]), []);
+});
+
+test('a failing failover opens one alert row, and one recovery closes it', async () => {
+  const rows = [];
+  let open = [];
+  const deps = { nowMs: T0, record: async (e) => { rows.push(...e); }, findOpen: async () => open };
+
+  await reportTriviaFailover({ ok: true, errors: [] }, deps);
+  assert.equal(rows.length, 0);
+
+  const bad = { ok: false, triggered: true, reason: 'scheduler_stale', errors: ['scheduler_acquire: denied'] };
+  await reportTriviaFailover(bad, deps);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'firing');
+  assert.match(rows[0].payload.summary, /scheduler_acquire: denied/);
+
+  open = [7];
+  await reportTriviaFailover(bad, deps);
+  assert.equal(rows.length, 1);
+  await reportTriviaFailover({ ok: true, errors: [] }, deps);
+  assert.equal(rows[1].status, 'resolved');
+  assert.deepEqual(rows[1].payload.resolves_event_ids, [7]);
+
+  const down = await reportTriviaFailover(bad, { ...deps, findOpen: async () => { throw new Error('store down'); } });
+  assert.equal(down.error, 'store down');
+
+  const pager = readFileSync(new URL('../pages/api/cron/critical-pager.js', import.meta.url), 'utf8');
+  assert.match(pager, /runTriviaFailover\(sb, \{[^}]*report: true/);
 });
 
 test('stale Hetzner driver triggers fenced tournament tick, reminders, due horse answers, and push drain', async () => {
@@ -209,7 +237,6 @@ test('stale Hetzner driver triggers fenced tournament tick, reminders, due horse
   assert.ok(broadcasts.length >= 1);
 
   const calledNames = db.rpcCalls.map((c) => c[0]);
-  assert.ok(calledNames.includes(TRIVIA_SCHEDULER_JOB_RPC));
   assert.ok(calledNames.includes(TRIVIA_SCHEDULER_ACQUIRE_RPC));
   assert.ok(calledNames.includes(TRIVIA_SCHEDULER_TICK_RPC));
   assert.ok(calledNames.includes(TRIVIA_SCHEDULER_RELEASE_RPC));
@@ -455,14 +482,13 @@ test('critical-pager isolates Trivia failover errors and backup channel failures
     validateCronAuth: () => true,
     withCronHealth: (_name, handler) => handler,
     adminRecipients: async () => [{ email: 'owner@example.invalid' }],
-    TEXT_CHANNEL_RULE: 'texts_down',
     watchHetznerSilence: async () => ({ silent: true, silent_minutes: 15 }),
     watchTextChannel: async () => ({ working: false, reason: 'Twilio closed' }),
     watchScheduledJobs: async () => ({ conditions: 0, recorded: 0 }),
     watchCommanderSaves: async () => ({ conditions: 0, recorded: 0 }),
     watchMagazine: async () => ({ conditions: [], recorded: 0 }),
     sendEmail: async (msg) => { emails.push(msg); return { ok: true }; },
-    sendSms: async () => { throw new Error('must not be called while texts are closed'); },
+    messageOwner: async () => ({ ok: true }),
     dispatchBackupPage: async () => { throw new Error('webhook down and webpush failed'); },
     runTriviaFailover: async () => ({
       triggered: true,

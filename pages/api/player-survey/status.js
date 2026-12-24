@@ -54,6 +54,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       featured: featuredSurveyOffer({ userId, completed: rewarded }),
       rewarded,
+      rewardPending: Boolean(row?.quality_passed) && !rewarded,
       status: row?.status || 'none',
       qualityPassed: Boolean(row?.quality_passed),
       canStart: gate.ok,

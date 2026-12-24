@@ -1,17 +1,15 @@
 /**
  * Offer-feed registry.
  *
- * Adapter PRs add one file each under this folder and do not edit this
- * module. ensureOfferwallAdaptersLoaded() registers every adapter file that
- * is present. A missing file is skipped. Nothing here invents offers.
+ * Every adapter is a static import listed in BUNDLED_ADAPTERS, so the bundler
+ * ships it. Files are never looked up on disk at runtime: in production the
+ * source folder is not importable, so every lookup failed there while passing
+ * in tests. A new partner is one adapter file plus one import line here.
  *
  * Existing wall postbacks stay in ../providers.mjs. Do not invent a second
  * offerwall home.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   adapterEnabled,
   dropUnpaidOffers,
@@ -26,31 +24,11 @@ import ogadsAdapter from './ogads.mjs';
 import rapidoreachAdapter from './rapidoreach.mjs';
 import offeryAdapter from './offery.mjs';
 import smarterpokerAdapter from './smarterpoker.mjs';
-import gemiadAdapter, { registerGemiadWithMicroTaskEngine } from './gemiad.mjs';
+import gemiadAdapter from './gemiad.mjs';
 import myleadAdapter from './mylead.mjs';
+import cpxAdapter from './cpx.mjs';
 
-const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
-const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
-const ADAPTER_MODULE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mjs$/;
-
-/**
- * Webpack rewrites import.meta.url to the compiled chunk directory. The
- * adapter files themselves are traced to src/lib/offerwall/adapters, so a
- * lookup beside the chunk finds nothing and the live feed stays empty.
- */
-export function adapterSearchDirs() {
-  const dirs = [];
-  const add = (dir) => {
-    const value = String(dir || '').trim();
-    if (value && !dirs.includes(value)) dirs.push(value);
-  };
-  add(ADAPTER_DIR);
-  add(join(process.cwd(), 'src/lib/offerwall/adapters'));
-  add('/var/task/src/lib/offerwall/adapters');
-  return dirs;
-}
-
-const BUNDLED_ADAPTERS = Object.freeze([
+export const BUNDLED_ADAPTERS = Object.freeze([
   offerwallGgAdapter,
   rewardtymAdapter,
   admantumAdapter,
@@ -60,42 +38,11 @@ const BUNDLED_ADAPTERS = Object.freeze([
   smarterpokerAdapter,
   gemiadAdapter,
   myleadAdapter,
-]);
-
-/**
- * Named load paths for partner adapters. A path is imported only when that
- * file exists. Adapter PRs land the file; this list is the registration door.
- */
-export const ADAPTER_LOAD_PATHS = Object.freeze([
-  'smarterpoker.mjs',
-  'offerwallgg.mjs',
-  'rewardtym.mjs',
-  'admantum.mjs',
-  'ogads.mjs',
-  'rapidoreach.mjs',
-  'offery.mjs',
-  'gemiad.mjs',
-  'mylead.mjs',
-  'bitlabs.mjs',
-  'ayet.mjs',
-  'cpx.mjs',
-  'theoremreach.mjs',
-  'adgem.mjs',
-  'lootably.mjs',
-  'torox.mjs',
-  'adgate.mjs',
-  'revu.mjs',
-  'monlix.mjs',
-  'inbrain.mjs',
-  'timewall.mjs',
-  'primesurveys.mjs',
-  'tapresearch.mjs',
+  cpxAdapter,
 ]);
 
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */
 export const OFFERWALL_ADAPTERS = [];
-
-let loadPromise = null;
 
 /**
  * Register an adapter if it implements the contract and is not already listed.
@@ -111,96 +58,10 @@ export function registerOfferwallAdapter(adapter) {
   return true;
 }
 
-function adapterFromModule(mod) {
-  if (!mod || typeof mod !== 'object') return null;
-  if (isOfferwallAdapter(mod.default)) return mod.default;
-  if (isOfferwallAdapter(mod.adapter)) return mod.adapter;
-  if (isOfferwallAdapter(mod.offerwallAdapter)) return mod.offerwallAdapter;
-  if (isOfferwallAdapter(mod)) return mod;
-  return null;
-}
-
-/** True only for adapter module filenames. README.md and other files stay out. */
-export function isAdapterModuleFile(fileName) {
-  const name = String(fileName || '');
-  if (!ADAPTER_MODULE_FILE.test(name) || SKIP_FILES.has(name)) return false;
-  return true;
-}
-
-function discoveredAdapterFiles() {
-  const names = new Set(ADAPTER_LOAD_PATHS.filter((file) => isAdapterModuleFile(file)));
-  for (const dir of adapterSearchDirs()) {
-    try {
-      for (const file of readdirSync(dir)) {
-        if (!isAdapterModuleFile(file)) continue;
-        names.add(file);
-      }
-    } catch {
-      // Directory listing can fail in a bundled runtime. Named paths still load.
-    }
-  }
-  return [...names];
-}
-
-async function importAdapterFile(fileName) {
-  if (!isAdapterModuleFile(fileName)) return null;
-  for (const dir of adapterSearchDirs()) {
-    const abs = join(dir, fileName);
-    if (!existsSync(abs)) continue;
-    try {
-      return await import(pathToFileURL(abs).href);
-    } catch (error) {
-      console.warn('[offerwall] adapter file failed to load', fileName, error?.message || error);
-    }
-  }
-  try {
-    // Restrict webpack's directory context to adapter modules. A bare
-    // `./${fileName}` import matches every file, including README.md.
-    return await import(
-      /* webpackInclude: /\.mjs$/ */
-      /* webpackExclude: /(?:^|[\\/])(?:index|contract|shared)\.mjs$/ */
-      `./${fileName}`
-    );
-  } catch (error) {
-    if (ADAPTER_LOAD_PATHS.includes(fileName)) return null;
-    console.warn('[offerwall] adapter file failed to load', fileName, error?.message || error);
-    return null;
-  }
-}
-
-async function loadAdapterFiles() {
-  for (const adapter of BUNDLED_ADAPTERS) {
-    registerOfferwallAdapter(adapter);
-  }
-  for (const fileName of discoveredAdapterFiles()) {
-    if (!isAdapterModuleFile(fileName)) continue;
-    const mod = await importAdapterFile(fileName);
-    const adapter = adapterFromModule(mod);
-    if (adapter) registerOfferwallAdapter(adapter);
-  }
-  try {
-    await registerGemiadWithMicroTaskEngine();
-  } catch {
-    // Engine registry is optional until the Micro Task Engine lands on main.
-  }
-  if (OFFERWALL_ADAPTERS.length === 0) {
-    console.warn('[offerwall] no adapters registered');
-  }
-  return OFFERWALL_ADAPTERS;
-}
-
-/**
- * Load adapter files that exist on disk and register each valid adapter.
- * Safe to call more than once. Missing files are skipped.
- */
+/** Register every bundled adapter. Safe to call more than once. */
 export async function ensureOfferwallAdaptersLoaded() {
-  if (!loadPromise) loadPromise = loadAdapterFiles();
-  return loadPromise;
-}
-
-/** Test helper: forget the load cache so a newly written adapter file can register. */
-export function resetOfferwallAdapterLoadForTests() {
-  loadPromise = null;
+  for (const adapter of BUNDLED_ADAPTERS) registerOfferwallAdapter(adapter);
+  return OFFERWALL_ADAPTERS;
 }
 
 /**

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useVipIntroPrompt } from '../../lib/store/useVipIntroOffer';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../lib/store/vipIntroPrompt.mjs';
 import {
   phoneOfferCopy,
@@ -9,6 +10,7 @@ import {
   rememberPhoneOfferSkipped,
 } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
 import styles from './VipKit.module.css';
+import { VIP_PROMPT_ROW_IDS, vipWallHighlights } from '../../data/vipWall';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 
 /*
@@ -104,6 +106,7 @@ export function vipIntroPlateProps(state) {
 /** The monthly price this account will pay, read from the status route. */
 export function VipIntroPrice({ accountId = null, enabled = true, compact = false, className = '' }) {
   const { state } = useVipIntroPrompt(accountId, { enabled });
+  useVipOfferSeen(enabled && state === 'intro');
   return <VipPricePlate {...vipIntroPlateProps(state)} state={state} compact={compact} className={className} />;
 }
 
@@ -128,6 +131,19 @@ export const VipCta = forwardRef(function VipCta(props, ref) {
 export const VipGhost = forwardRef(function VipGhost(props, ref) {
   return <Plate ref={ref} variant="ghost" {...props} />;
 });
+
+/** Named rows of the VIP wall inside a prompt, and the way to the whole list. */
+export function VipWallRows({ ids = VIP_PROMPT_ROW_IDS, onNavigate }) {
+  const rows = vipWallHighlights(ids);
+  return (
+    <>
+      <ul className={styles.perks} aria-label="What VIP Includes" data-vip-wall-rows="">
+        {rows.map((row) => <li key={row.id}><span>{row.label}</span><span>{row.detail}</span></li>)}
+      </ul>
+      <Link className={styles.wallLink} href="/hub/vip-membership#vip-wall" onClick={onNavigate}>See Everything VIP Includes</Link>
+    </>
+  );
+}
 
 /** One tap to the monthly VIP purchase page, worded for this account. */
 export function VipMonthlyCta({ accountId = null, enabled = true, onNavigate, className = '' }) {
@@ -295,6 +311,7 @@ export function VipUpgradePrompt({
         </div>
       </div>
       <VipIntroPrice accountId={accountId} enabled={enabled} compact />
+      <VipWallRows onNavigate={onNavigate} />
       <VipMonthlyCta accountId={accountId} enabled={enabled} onNavigate={onNavigate} />
       {children}
     </section>

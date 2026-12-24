@@ -119,16 +119,15 @@ test('no page, component or data file writes an allowance as a number', () => {
 });
 
 test('the store builds its three allowance sentences from the copy', () => {
+  const wall = readFileSync(join(root, 'src/data/vipWall.js'), 'utf8');
   const catalog = readFileSync(join(root, 'src/data/diamondStoreData.js'), 'utf8');
   const store = readFileSync(join(root, 'pages/hub/diamond-store.js'), 'utf8');
-  assert.match(catalog, /import \{ VIP_MONTHLY_ALLOWANCES \} from '\.\/vipMonthlyAllowances';/);
+  // Since 2026-12-23 the store's rows are the VIP wall's rows.
+  assert.match(wall, /import \{ VIP_MONTHLY_ALLOWANCES \} from '\.\/vipMonthlyAllowances\.js';/);
+  assert.match(catalog, /return visibleVipWallRows\(/);
   assert.match(store, /from '\.\.\/\.\.\/src\/data\/vipMonthlyAllowances';/);
-  for (const title of [
-    '${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts Every Month',
-    '${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month',
-    '${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables Every Month',
-  ]) {
-    assert.ok(catalog.includes(`title: \`${title}\`,`), title);
+  for (const key of ['rabbitHunts', 'timeBanks', 'throwables']) {
+    assert.ok(wall.includes(`${'$'}{count(VIP_MONTHLY_ALLOWANCES.${key})} A Month`), key);
   }
   // The page passes the finished answer through; the module that owns the numbers builds it.
   assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);

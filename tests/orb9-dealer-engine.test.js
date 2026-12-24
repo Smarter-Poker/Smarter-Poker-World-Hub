@@ -56,16 +56,23 @@ const allDealt = [];
 for (let i = 0; i < 52; i++) allDealt.push(deck.deal());
 assert(new Set(allDealt).size === 52, 'All 52 cards unique after full deal');
 
-// CSPRNG uniformity test (statistical)
+// CSPRNG uniformity test (statistical). The worst of 52 cards off by 25% in
+// 10,000 deals is 3.5 sigma on 52 tries: a fair deck failed 1 run in 37 and held
+// other people's changes (2026-12-24). Chi-square weighs all 52 cards at once; a
+// fair deck exceeds 138 about once in a billion runs (51 degrees of freedom), and
+// one card dealt 50% too often always fails.
+const DEALS = 40000;
+const chiSquare = (counts) => counts.reduce((sum, f) => sum + (f - DEALS / 52) ** 2 / (DEALS / 52), 0);
 const freq = new Array(52).fill(0);
-for (let t = 0; t < 10000; t++) {
+for (let t = 0; t < DEALS; t++) {
   const d = new Dealer.Deck();
   d.reset();
   freq[d.deal()]++;
 }
-const expected = 10000 / 52;
-const maxDev = Math.max(...freq.map(f => Math.abs(f - expected) / expected));
-assert(maxDev < 0.25, `CSPRNG uniformity: ${(maxDev * 100).toFixed(1)}% max deviation < 25%`);
+assert(chiSquare(freq) < 138, `CSPRNG uniformity: chi-square ${chiSquare(freq).toFixed(1)} < 138`);
+const loaded = new Array(52).fill((DEALS - (DEALS / 52) * 1.5) / 51);
+loaded[7] = (DEALS / 52) * 1.5;
+assert(chiSquare(loaded) > 138, 'The uniformity check catches one loaded card');
 
 // Verify crypto module is used (not Math.random)
 const d1 = new Dealer.Deck(); d1.reset();

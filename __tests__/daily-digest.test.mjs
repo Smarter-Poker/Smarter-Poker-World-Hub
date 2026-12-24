@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHtml, buildSubject, buildText, esc, trendBars, priorAverage, sectionRows, shortTitle, SECTION_DEFS, horseRosterRows, allowedNumbers, playerTotalsRows, fmtSigned, fmtMinutes, signupsRows, welcomeBackRows, agentScoreboardRows } from '../src/lib/dailyDigest/render.mjs';
-import { signViewToken, verifyViewToken, ownerPhone, digestRecipients, adminRecipients } from '../src/lib/dailyDigest/delivery.mjs';
+import { signViewToken, verifyViewToken, digestRecipients, adminRecipients } from '../src/lib/dailyDigest/delivery.mjs';
 import { loadAlertFixes } from '../src/lib/dailyDigest/assemble.mjs';
 
 function alertProofFixture() {
@@ -289,9 +289,6 @@ test('recipient and phone defaults', () => {
     assert.deepEqual(digestRecipients(), [], 'no literal fallback recipient');
     process.env.DAILY_DIGEST_TO = 'owner@example.test, second@example.test';
     assert.deepEqual(digestRecipients(), ['owner@example.test', 'second@example.test']);
-    process.env.MY_PHONE_NUMBER = '(708) 555-0101\n';
-    delete process.env.DIGEST_ALERT_PHONE;
-    assert.equal(ownerPhone(), '+17085550101');
 });
 
 test('long grouped attention titles end at a complete item', () => {
@@ -1873,4 +1870,115 @@ test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Ren
     }
     assert.ok(!emailHtml.includes('—'), 'no em dashes in email HTML');
     assert.ok(Buffer.byteLength(emailHtml) < 102000, `email bytes ${Buffer.byteLength(emailHtml)} must stay under Gmail 102KB clip limit`);
+});
+
+// 2026-12-24. On 2026-12-23 the webhook refused one 1.00 VIP payment (the member
+// already held VIP), refunded it in full and cancelled the subscription. Stripe
+// counted the charge as gross; the database rightly recorded no sale; the summary
+// reported "Stripe gross charges ($24.00) differ from database revenue ($23.00) by
+// $1.00". A refused and refunded payment is proven by its own refund and left out;
+// anything unproven stays in the comparison.
+test('a VIP payment the webhook refused and refunded is not reported as missing revenue', async () => {
+    const { stripeDailySummary } = await import('../src/lib/dailyDigest/delivery.mjs');
+    const { addStripeReconciliationAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const { VIP_COMPENSATED_REFUND_REASONS } = await import('../src/lib/store/vipCompensatedRefundReasons.mjs');
+    const digestWith = (revenue) => ({ attention: [], metrics: { sales: { revenue_usd: revenue } } });
+    const charge = (n, cents, extra = {}) => ({
+        id: `txn_c${n}`, type: 'charge', amount: cents, fee: 33,
+        source: { id: `ch_${n}`, object: 'charge', amount: cents, amount_refunded: 0, refunded: false, ...extra },
+    });
+    const refund = (n, cents, reason, extra = {}) => ({
+        id: `txn_r${n}`, type: 'refund', amount: -cents, fee: 0,
+        source: {
+            id: `re_${n}`, object: 'refund', amount: cents, charge: `ch_${n}`, status: 'succeeded',
+            metadata: reason ? { smarter_poker_reason: reason } : {}, ...extra,
+        },
+    });
+    // December 23 as it happened: twelve 1.00 VIP charges, four diamond packs worth 12.00.
+    const dec23 = (first, rest = []) => [
+        first, ...Array.from({ length: 11 }, (_, i) => charge(i + 2, 100)),
+        charge(20, 500), charge(21, 300), charge(22, 200), charge(23, 200), ...rest,
+    ];
+    const calls = [];
+    const serve = (rows, refunds = null) => async (url) => {
+        calls.push(String(url));
+        if (String(url).includes('/v1/refunds?')) {
+            if (refunds === null) return new Response('err', { status: 500 });
+            return Response.json({ has_more: false, data: refunds });
+        }
+        return Response.json({ has_more: false, data: rows });
+    };
+    const run = (rows, refunds) => stripeDailySummary('2026-12-23', { fetchImpl: serve(rows, refunds), apiKey: 'sk_test_fixture' });
+
+    // The refund is in the same day's rows and carries the refusal reason.
+    const refused = await run(dec23(
+        charge(1, 100, { amount_refunded: 100, refunded: true }),
+        [refund(1, 100, 'vip_acquisition_overlap')],
+    ));
+    assert.equal(refused.gross_usd, 24);
+    assert.equal(refused.refunds_usd, 1);
+    assert.equal(refused.compensated_usd, 1);
+    assert.equal(refused.compensated_count, 1);
+    assert.match(calls[0], /expand%5B%5D=data\.source/, 'the rows are read with their charge or refund');
+    assert.equal(calls.filter((u) => u.includes('/v1/refunds?')).length, 0, 'no second read when the refund is already in hand');
+    const quiet = digestWith(23);
+    addStripeReconciliationAttention(quiet, refused);
+    assert.equal(quiet.attention.length, 0, 'December 23 raises nothing');
+    assert.equal(quiet.stripe_summary.compensated_count, 1, 'and the refused payment is still on the summary');
+
+    // The same day with a sale the database missed is still reported, with the refused payment named.
+    const short = digestWith(20);
+    addStripeReconciliationAttention(short, refused);
+    assert.equal(short.attention.length, 1);
+    assert.equal(short.attention[0].rule, 'stripe_revenue_mismatch');
+    assert.equal(short.attention[0].title,
+        'Stripe gross charges ($23.00 after leaving out 1 refused and refunded VIP payment ($1.00)) differ from database revenue ($20.00) by $3.00');
+    assert.equal(short.attention[0].detail.stripe_refused_and_refunded_usd, 1);
+
+    // Refunded after midnight: the refund is not in the day's rows, so it is read from the charge.
+    calls.length = 0;
+    const late = await run(
+        dec23(charge(1, 100, { amount_refunded: 100, refunded: true })),
+        [{ id: 're_1', amount: 100, charge: 'ch_1', status: 'succeeded', metadata: { smarter_poker_reason: 'vip_intro_card_reused' } }],
+    );
+    assert.equal(late.compensated_usd, 1);
+    assert.equal(calls.filter((u) => u.includes('/v1/refunds?charge=ch_1')).length, 1);
+
+    // Unproven is never left out: an ordinary refund of a real sale, a refund with no
+    // reason, a pending refund, a partial refund, a refund list that cannot be read.
+    const unproven = [
+        await run(dec23(charge(1, 100, { amount_refunded: 100, refunded: true }), [refund(1, 100, null)]), []),
+        await run(dec23(charge(1, 100, { amount_refunded: 100, refunded: true }), [refund(1, 100, 'requested_by_customer')]), []),
+        await run(dec23(charge(1, 100, { amount_refunded: 100, refunded: true }), [refund(1, 100, 'vip_acquisition_overlap', { status: 'pending' })]), []),
+        await run(dec23(charge(1, 100, { amount_refunded: 50, refunded: false }), [refund(1, 50, 'vip_acquisition_overlap')]), []),
+        await run(dec23(charge(1, 100, { amount_refunded: 100, refunded: true })), null),
+        await run(dec23(charge(1, 100, { amount_refunded: 100, refunded: true })),
+            [{ id: 're_1', amount: 100, charge: 'ch_other', status: 'succeeded', metadata: { smarter_poker_reason: 'vip_acquisition_overlap' } }]),
+    ];
+    for (const [i, summary] of unproven.entries()) {
+        assert.equal(summary.compensated_usd, 0, `case ${i} is not left out`);
+        const d = digestWith(23);
+        addStripeReconciliationAttention(d, summary);
+        assert.equal(d.attention.length, 1, `case ${i} is still reported`);
+        assert.equal(d.attention[0].title, 'Stripe gross charges ($24.00) differ from database revenue ($23.00) by $1.00');
+    }
+
+    // A summary can never leave out more than Stripe took.
+    const absurd = digestWith(23);
+    addStripeReconciliationAttention(absurd, { ...refused, compensated_usd: 99 });
+    assert.equal(absurd.attention.length, 1);
+
+    // One list of refusal reasons: the webhook stamps them, the receipt check and this summary read them.
+    const fs = await import('node:fs');
+    const awards = fs.readFileSync(new URL('../src/lib/store/vipPromoAwards.mjs', import.meta.url), 'utf8');
+    assert.match(awards, /from '\.\/vipCompensatedRefundReasons\.mjs'/);
+    assert.doesNotMatch(awards, /'vip_acquisition_overlap',\s*\n\s*'vip_reactivation_overlap'/, 'no second copy of the list');
+    const webhook = fs.readFileSync(new URL('../pages/api/store/webhooks/stripe.js', import.meta.url), 'utf8');
+    for (const stamped of webhook.matchAll(/'(vip_(?:acquisition|reactivation)_overlap)'/g)) {
+        assert.ok(VIP_COMPENSATED_REFUND_REASONS.includes(stamped[1]), `${stamped[1]} is a known refusal reason`);
+    }
+    const { VIP_DISCOUNTED_ADMISSION_DENIALS } = await import('../src/lib/store/vipDiscountedAdmission.mjs');
+    for (const reason of Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS)) {
+        assert.ok(VIP_COMPENSATED_REFUND_REASONS.includes(reason), `${reason} is a known refusal reason`);
+    }
 });

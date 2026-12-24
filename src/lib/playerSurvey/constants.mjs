@@ -11,8 +11,7 @@ export const MEDIAN_FLOOR_SECONDS = 150;
 export const SPEED_MEDIAN_FRACTION = 0.4;
 export const MS_PER_WORD = 250;
 export const MIN_READ_FLOOR_MS = 1500;
-export const TOO_FAST_FAIL_COUNT = 8;
-export const TOO_FAST_FAIL_RATIO = 0.35;
+export const TOO_FAST_RATIO = 0.5;
 export const ATTENTION_MISS_FAIL = 2;
 export const RETAKE_WAIT_MS = 24 * 60 * 60 * 1000;
 export const MAX_ATTEMPTS = 2;
@@ -22,3 +21,9 @@ export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
 export const FAKE_POKER_SITE_ID = 'riverbank_poker';
 export const QUALITY_FAIL_MESSAGE = "Some answers didn't pass our quality check. You can retake it in 24 hours.";
 export const QUALITY_FAIL_FINAL_MESSAGE = "Some answers didn't pass our quality check.";
+
+/** True when the survey has nothing left to give this player: paid, or failed for good. */
+export function surveyIsOver(row) {
+  if (row?.rewarded_at) return true;
+  return row?.status === 'failed' && Number(row.attempt_count || 0) >= MAX_ATTEMPTS;
+}

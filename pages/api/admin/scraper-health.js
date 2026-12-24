@@ -19,7 +19,7 @@ import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
  * 2026-08-23). Nothing writes `bravo`, and the seven non-live daemons were
  * never instrumented at all. The route nevertheless scored all nine on the
  * same scale, so seven sat permanently at 'unknown', bravo sat permanently at
- * 'unknown', and the /horses nav carried a permanent red alarm for daemons
+ * 'unknown', and the /admin nav carried a permanent red alarm for daemons
  * that were never reporting in the first place.
  *
  * The instrumented set is now DISCOVERED from the distinct `source` values in
@@ -404,7 +404,7 @@ async function handler(req, res) {
     warningCount: countOf('warning'),
     // Only genuinely instrumented-and-stale daemons land here. Disabled and
     // uninstrumented daemons cannot inflate this number, which is what the
-    // /horses nav badge counts.
+    // /admin nav badge counts.
     deadCount,
     notInstrumentedCount,
     disabledCount,

@@ -60,7 +60,7 @@ import {
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
-import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
+import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun, writerRefusal } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { PREFLIGHT_JOB, runReleasePreflight } from '../../../src/lib/magazine/releasePreflight.mjs';
 import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
@@ -660,7 +660,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     // that read GitHub cleanly (up to a week), so missed features still bank.
     const readMeta = deps.readDailyRunMeta || readDailyRunMeta;
     const meta = await readMeta(sb);
-    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.last_success_at || '', now });
+    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.writer_down_since || meta?.last_success_at || '', now });
     const featureWire = await wire(sb, { now, sinceDay, registry: RELEASE_NOTES, siteUrl });
     const period = currentIssuePeriod();
     // Step 2: retell this month's outlet stories in our own words before the
@@ -755,8 +755,11 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
     // A player story goes out only while its permission still stands: a story
     // withdrawn since the compile is taken out of what is published.
     const beforeStories = manifest.playerStories?.length || 0;
+    const beforeReaderHand = Boolean(manifest.readerHand);
     manifest = await keepStillGrantedPlayerStories(sb, manifest);
-    if (wasAlreadyPublished && issue?.id && (manifest.playerStories?.length || 0) !== beforeStories) {
+    const printChanged =
+        (manifest.playerStories?.length || 0) !== beforeStories || Boolean(manifest.readerHand) !== beforeReaderHand;
+    if (wasAlreadyPublished && issue?.id && printChanged) {
         await sb
             .from('magazine_issues')
             .update({ manifest_json: manifest, pdf_url: null, pdf_storage_path: null, updated_at: new Date().toISOString() })
@@ -1260,9 +1263,10 @@ export default async function handler(req, res) {
                 throw err;
             }
             const failure = dailyRefreshFailure(refreshed);
+            const writerError = writerRefusal(refreshed);
             const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
-            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
-            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, published: false });
+            await recordMagazineRun(sb, DAILY_JOB, { failure, writerError, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
+            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, writerWaiting: writerError || null, published: false });
         }
 
         // The scheduled 1st-of-month release: publishes online only when the

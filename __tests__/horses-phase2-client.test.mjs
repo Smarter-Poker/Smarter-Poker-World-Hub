@@ -1,5 +1,5 @@
 /**
- * /horses console - Phase 2 client contract tests.
+ * /admin console - Phase 2 client contract tests.
  *
  * Same split as the Phase 1 suite, and for the same reason: a test that only
  * asserts a string appears in a file passes happily while the function that
@@ -96,7 +96,7 @@ const read = (path) => path === INDEX
   ? readHorsesConsoleSource()
   : readFile(new URL(path, ROOT), 'utf8');
 
-const INDEX = 'pages/horses/index.js';
+const INDEX = 'pages/admin/index.js';
 const COMPONENT_DIR = 'src/components/horses/';
 
 /** The files this phase owns. The hygiene block at the bottom runs over all
@@ -1013,7 +1013,7 @@ test('THE GUARD CANNOT FIRE ON A LEGACY OPERATOR', () => {
 });
 
 test('A DEEP LINK SURVIVES THE GUARD', () => {
-  // /horses?tab=mint used to land on Settings and lose the link: the mint tab
+  // /admin?tab=mint used to land on Settings and lose the link: the mint tab
   // asked for a permission nobody held, so the guard relocated and the URL
   // write effect rewrote ?tab= behind it. Both halves are checked here - the
   // URL resolves to the tab it names, and the guard leaves it alone.

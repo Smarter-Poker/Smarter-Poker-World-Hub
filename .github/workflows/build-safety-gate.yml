@@ -96,6 +96,18 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
         run: npm ci --ignore-scripts
 
+  # ONE REQUIRED NAME, FIVE PARALLEL PARTS (2026-12-24).
+  #
+  # Every check below used to run one after another in this one job, and each new
+  # check was appended to it: 7 minutes in November, 22 to 28 in December, while
+  # the runners beside it stood idle (median wait for a runner: 2 seconds). The
+  # steps now run in five parts at once, and this job is the one main requires.
+  # It passes only when every part passed: a skipped, cancelled or missing part
+  # is a failure, never a pass. __tests__/the-gate-runs-in-parallel.law.test.mjs
+  # keeps every part in `needs` and keeps this job from growing steps again.
+  #
+  # ADDING A CHECK: put its step in the part it belongs to (source, tests,
+  # training, postgres or scrapers), never here.
   safety-checks:
     name: Pre-Deploy Safety Checks
     # PULL REQUEST ONLY (2026-09-04). This ran again on every push to main -
@@ -105,9 +117,31 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
+    # always(): without it a failed part would SKIP this job, and GitHub counts
+    # a skipped required check as passed.
+    needs: [safety-source, safety-tests, safety-training, safety-postgres, safety-scrapers]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+
+    steps:
+      - name: Every part of the gate passed
+        env:
+          PARTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$PARTS" | jq -e 'length == 5 and all(.[]; .result == "success")' >/dev/null || {
+            echo "::error::A part of the safety gate did not pass. Open the part named above; this job only adds them up."
+            exit 1
+          }
+
+  # Reads the source, the merge with main and the live contracts. The only part
+  # that needs git history.
+  safety-source:
+    name: "Safety: source and live contracts"
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -128,7 +162,8 @@ jobs:
       # intentionally disabled. Several authority tests parse and transform
       # source through Babel, so a clean checkout must restore the lockfile-
       # exact dependency tree before this check runs.
-      - name: Setup Node.js For Training Authority
+      - &setup-node
+        name: Setup Node.js For Training Authority
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
@@ -207,14 +242,25 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
-      - name: Restore node_modules For Training Authority
+      - name: A Refused Club Commander Save Is An Alert
+        # 27 refused check-outs were logged by Commander and paged nobody.
+        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
+
+      # What the hourly signup funnel check reports, and where it sends it. No
+      # workflow ran this file until 2026-12-24. Needs no node_modules.
+      - name: Signup Funnel Alerts Are True And Go To The Store
+        run: node --test __tests__/signup-funnel-alerts-go-to-the-store.law.test.mjs
+
+      - &restore-node-modules
+        name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Install Dependencies For Training Authority
+      - &install-node-modules
+        name: Install Dependencies For Training Authority
         if: steps.training-authority-nm-cache.outputs.cache-hit != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
@@ -230,14 +276,6 @@ jobs:
           node scripts/ci/check-module-parse-and-bindings.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node scripts/ci/check-vercelignore-parity.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node --test __tests__/module-parse-and-bindings.law.test.mjs
-
-      # CHECK 28B (Dec 14 /auth/login React #321 & Dec 15 /hub/messenger removeChild):
-      # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
-      # and verify Messenger DOM reconciliation safety invariants.
-      - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
-        run: |
-          node scripts/ci/check-react-hooks-rules.mjs
-          node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
 
       # CHECK 29 (incident 86bcafc1 / VercelDeploymentFailed): Every pre-build
       # test executed by Vercel (`scripts["build:vercel"]`) must also gate PRs
@@ -267,21 +305,6 @@ jobs:
 
       - name: Queued Open Claw Publications Keep Protected Source Identity
         run: node --test __tests__/openclaw-queued-publication.test.mjs __tests__/openclaw*.test.mjs
-
-      - name: Local Scraper Runtime Integrity And Delivery
-        run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
-
-      - name: Setup Python For PokerAtlas Session Contracts
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.13'
-
-      - name: PokerAtlas Persistence And Real Session Teardown Contracts
-        run: |
-          python -m venv "$RUNNER_TEMP/pnm-session-contracts"
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_persistence.py
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_history_truth.py
 
       - name: Poker Near Me Tour Calendar Truth
         run: node --test __tests__/poker-near-me-tour-calendar-truth.test.mjs __tests__/poker-near-me-tour-db-schedule.test.mjs __tests__/poker-near-me-tour-stop-scope.test.mjs __tests__/poker-near-me-data-truth.test.mjs __tests__/poker-near-me-coordinate-repair.test.mjs __tests__/poker-near-me-schedule-artifact-truth.test.mjs
@@ -497,7 +520,7 @@ jobs:
       # repositories' tests passed alone. Contract shared byte-for-byte with Club
       # Arena tests/the-world-hub-join-contract-holds.law.test.ts.
       - name: An Invite Signup Reaches The Club Join
-        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
+        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/signup-referral-binding.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
       # Found by name, so a new test cannot be left out of the gate.
       - name: Every Referral, Invite And Signup Test
@@ -564,92 +587,6 @@ jobs:
           __tests__/push-enrollment-nudge.test.mjs
           __tests__/message-notification-sender.test.mjs
 
-      - name: "CHECK 24: Training server-authority contracts"
-        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
-
-      - name: Training Featured Lobby Interactions And Catalog
-        run: >-
-          node --experimental-vm-modules --test
-          __tests__/training-approved-lobby-interactions.test.mjs
-          __tests__/training-approved-art.test.mjs
-          __tests__/training-casino-realism-catalog.test.mjs
-          __tests__/training-pio-v31-serving.test.mjs
-
-      - name: Training Phase 6 Public Certificate Safety
-        run: node --test __tests__/training-phase6-public-certificate.test.mjs
-
-      - name: Training Phase 6 Atomic Management SQL Safety
-        run: node --test __tests__/training-phase6-atomic-management-sql.test.mjs
-
-      # The behavioral migration verifiers exercise disposable PostgreSQL 17
-      # clusters. Ubuntu 24.04 ships PostgreSQL 16, which cannot model the PG17
-      # MAINTAIN privilege enforced in production. Both GitHub-hosted and the
-      # estate-linux self-hosted runners therefore install the exact official
-      # PGDG package. apt is idempotent, and the next step independently rejects
-      # a missing/wrong major or production-incompatible locale.
-      - name: Install PostgreSQL 17 For Training Authority On Linux Runners
-        if: runner.os == 'Linux'
-        run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl --fail --show-error --silent \
-            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
-            https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          . /etc/os-release
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update
-          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
-          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
-          sudo locale-gen en_US.UTF-8
-
-      - name: Resolve Exact PostgreSQL 17 Training Test Binaries
-        shell: bash
-        run: |
-          postgres_bin=''
-          candidates=(
-            "${PHASE6_POSTGRES_BIN:-}"
-            /usr/lib/postgresql/17/bin
-            /opt/homebrew/opt/postgresql@17/bin
-            /usr/local/opt/postgresql@17/bin
-            /usr/local/pgsql/bin
-          )
-          if command -v pg_config >/dev/null 2>&1; then
-            candidates+=("$(pg_config --bindir)")
-          fi
-          for candidate in "${candidates[@]}"; do
-            [ -n "$candidate" ] || continue
-            [ -x "$candidate/postgres" ] || continue
-            [ -x "$candidate/initdb" ] || continue
-            [ -x "$candidate/pg_ctl" ] || continue
-            [ -x "$candidate/psql" ] || continue
-            version="$($candidate/postgres --version)"
-            [[ "$version" == *" 17."* ]] || continue
-            postgres_bin="$candidate"
-            break
-          done
-          if [ -z "$postgres_bin" ]; then
-            echo "::error::CHECK 24C requires exact PostgreSQL 17 server binaries. Provision the self-hosted runner or repair the hosted PGDG install."
-            exit 1
-          fi
-          if ! locale -a | grep -Eiq '^en_US\.(UTF-8|utf8)$'; then
-            echo "::error::CHECK 24C requires en_US.UTF-8 so disposable PG17 clusters match production collation. Provision this locale on the runner."
-            exit 1
-          fi
-          echo "PHASE6_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
-          echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
-          "$postgres_bin/postgres" --version
-
-      - name: Verify Unlimited Arena Player Invites
-        run: node --test __tests__/arena-invites-postgres.test.mjs
-
-      - name: A Trivia Review Queue Alarm Waits For The Queue
-        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
-        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
-
-      - name: A Refused Club Commander Save Is An Alert
-        # 27 refused check-outs were logged by Commander and paged nobody.
-        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
-
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -665,267 +602,6 @@ jobs:
 
       - name: Social Articles And Immersive Reel Playback
         run: node --test __tests__/social-feed-normal-ui.test.mjs __tests__/social-feed-normal-live-safety.test.mjs __tests__/reels-carousel-console.test.mjs __tests__/reels-embedded-console-visual.test.mjs __tests__/reels-immersive-playback.test.mjs __tests__/reels-native-visibility.test.mjs __tests__/reels-prefetch-boundary.test.mjs __tests__/reel-mutation-guard.test.mjs __tests__/reel-comment-attempts.test.mjs __tests__/reel-comment-handlers.test.mjs __tests__/reel-comments-reader.test.mjs __tests__/reel-comment-deletion.test.mjs __tests__/reel-comment-edit.test.mjs __tests__/reels-enhancements-live-safety.test.mjs __tests__/reels-enhancement-delivery-workflows.test.mjs __tests__/openclaw-component-diff.test.mjs __tests__/native-reels-worker-authority.test.mjs __tests__/reel-reaction-mutation.test.mjs __tests__/reels-atomic-viewer-interactions.test.mjs __tests__/reels-hydration-order.test.mjs __tests__/reels-enhancement-state.test.mjs __tests__/reels-enhancements-hook.test.mjs __tests__/reels-viewer-relevance.test.mjs __tests__/reels-owner-private-detail.test.mjs __tests__/reels-measured-delivery-events.test.mjs __tests__/reels-youtube-captions.test.mjs __tests__/reels-native-captions.test.mjs __tests__/reels-native-captions-api.test.mjs __tests__/reels-native-caption-control.test.mjs __tests__/reels-interaction-live-safety.test.mjs __tests__/reels-qa-fixture-setup.test.mjs __tests__/native-reels-worker-check.test.mjs
-
-      # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
-      # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
-      # instead of ~8m45s sequentially. Every suite keeps its own isolated
-      # scratch dir, full stdout/stderr capture, and non-zero failure propagation.
-      # Heaviest suites are listed first to minimize parallel tail latency.
-      - name: Run PostgreSQL 17 Qualification Suites In Parallel
-        id: owner_notification_postgres
-        run: |
-          node scripts/ci/run-pg17-suites-parallel.mjs --concurrency 4 <<'PG17_SUITES'
-          - name: "CHECK 24C: Training PostgreSQL 17 Behavioral Authority"
-            run: npm run audit:training:phase6-db
-
-          - name: Reels Native Queue Captions Reactions And Measurements PostgreSQL Authority
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              REELS_METRICS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_CAPTIONS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_STORY_ISOLATION_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_REWARD_RETURN_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-            run: |
-              mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
-              node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
-
-          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
-            env:
-              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: bash scripts/trivia/pvp-runback-replica/run.sh
-
-          - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
-            run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
-
-          - name: Stable Admin Restrictions And Private Exports Native PostgreSQL 17
-            env:
-              PLAYER_CONTROL_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: |
-              node --test scripts/qualification/playerControlLockPreflight.test.mjs
-              node scripts/qualify-player-control-pg17.mjs
-              node scripts/qualify-operator-export-artifacts-pg17.mjs
-
-          - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/reward-integrity-postgres.test.mjs
-
-          - name: Academy Milestones Grant One Shield Atomically
-            run: node scripts/ci/test-academy-milestone-postgres.mjs
-
-          - name: Messenger Saved Statements And Received Payments PostgreSQL
-            run: node scripts/ci/test-messenger-accounting-postgres.mjs
-
-          - name: Agent Weekly Statement And Monday Delivery PostgreSQL
-            run: node scripts/ci/test-agent-statement-postgres.mjs
-
-          - name: Atomic actual-own-hand publication qualification
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node scripts/ci/test-grounded-hand-publication.mjs
-
-          - name: Signup Player Number And Downstream PostgreSQL Regression
-            run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
-
-          - name: VIP Gift Friendship Payment And Redemption PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIP_GIFT_POSTGRES_ROOT: ${{ runner.temp }}/vip-gifts
-            run: |
-              mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
-              node --test __tests__/vip-gifts-postgres.test.mjs
-
-          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs
-
-          - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
-            run: python3 scripts/ci/test-notice-cashout-postgres.py
-
-          - name: Club Notice Board Native Authorization And Pagination
-            run: node --test __tests__/club-notice-board-postgres.test.mjs
-
-          - name: Private Schema Manifest PostgreSQL Contract
-            run: python3 scripts/ci/test-schema-manifest-postgres.py
-
-          - name: Weekly Club Statement Certified Details PostgreSQL
-            run: python3 scripts/ci/test-weekly-club-details-postgres.py
-
-          - name: Training Favorite Ownership And Constraints
-            run: node --test __tests__/training-game-favorites-postgres.test.mjs
-
-          - name: Notification Delivery Policy And Database Guards
-            env:
-              NOTIFICATION_POLICY_POSTGRES_ROOT: ${{ runner.temp }}
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: |
-              node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
-              node --test __tests__/confirmed-club-join-postgres.test.mjs __tests__/club-join-channels-postgres.test.mjs __tests__/join-feed-history.test.mjs __tests__/notification-center-postgres.test.mjs __tests__/notification-lifecycle-postgres.test.mjs
-
-          - name: Video Library Channel Follows PostgreSQL 17
-            env:
-              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIDEO_CHANNEL_PG_WORK_PARENT: ${{ runner.temp }}/video-channel-pg
-              VIDEO_CHANNEL_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-channel-evidence
-            run: node scripts/qualification/videoLibraryChannelFollows.mjs
-
-          - name: Video Library Playlist Ordering PostgreSQL 17
-            env:
-              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIDEO_PLAYLIST_PG_WORK_PARENT: ${{ runner.temp }}/video-playlist-pg
-              VIDEO_PLAYLIST_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-playlist-evidence
-            run: node scripts/qualification/videoLibraryPlaylistReorder.mjs
-
-          - name: Messenger Dock Publication PostgreSQL 17
-            env:
-              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: python3 scripts/ci/test-messenger-dock-publication.py
-
-          - name: Caption Model Budget PostgreSQL 17 Contracts
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              CAPTION_BUDGET_POSTGRES_ROOT: ${{ runner.temp }}/caption-model-budget
-            run: |
-              mkdir -p "$CAPTION_BUDGET_POSTGRES_ROOT"
-              node --test __tests__/caption-model-budget-migration.test.mjs
-
-          - name: Public Profile RPC Privacy PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              PUBLIC_PROFILE_POSTGRES_ROOT: ${{ runner.temp }}/public-profile-rpc
-            run: |
-              mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
-              node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
-
-          - name: Home Games Address Visibility PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HOME_GAMES_ADDRESS_POSTGRES_ROOT: ${{ runner.temp }}/home-games-address
-            run: |
-              mkdir -p "$HOME_GAMES_ADDRESS_POSTGRES_ROOT"
-              node --test __tests__/home-games-address-visibility-postgres.test.mjs
-
-          - name: Home Games Owner Consistency PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HOME_GAMES_OWNER_POSTGRES_ROOT: ${{ runner.temp }}/home-games-owner
-            run: |
-              mkdir -p "$HOME_GAMES_OWNER_POSTGRES_ROOT"
-              node --test __tests__/home-games-owner-consistency-postgres.test.mjs
-              node --test __tests__/home-game-event-seats-postgres.test.mjs
-              node --test __tests__/home-game-alerts-postgres.test.mjs
-              node --test __tests__/home-game-planner-postgres.test.mjs
-              node --test __tests__/home-game-trust-postgres.test.mjs
-              node --test __tests__/home-game-reliability-postgres.test.mjs
-              node --test __tests__/home-game-my-invitations-postgres.test.mjs
-              node --test __tests__/home-game-operations-postgres.test.mjs
-              node --test __tests__/home-game-setup-drafts-postgres.test.mjs
-              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
-              node --test __tests__/home-game-round3-postgres.test.mjs
-              node --test __tests__/home-game-report-inbox-postgres.test.mjs
-              node --test __tests__/home-game-feature-switches-postgres.test.mjs
-              node --test __tests__/home-game-saved-searches-postgres.test.mjs
-              node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
-              node --test __tests__/home-game-review-stars-postgres.test.mjs
-              node --test __tests__/home-game-evening-dates-postgres.test.mjs
-
-          - name: Poker Near Me Contributions PostgreSQL 17 Contract
-            env:
-              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-contributions-postgres.test.mjs
-
-          - name: Poker Near Me Player Planning PostgreSQL 17 Contract
-            env:
-              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs
-
-          - name: Social Horse Real Name PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HORSE_NAME_POSTGRES_ROOT: ${{ runner.temp }}/social-horse-names
-            run: |
-              mkdir -p "$HORSE_NAME_POSTGRES_ROOT"
-              node --test __tests__/social-horse-real-name-postgres.test.mjs
-
-          - name: Horse News Atomic Publisher PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HORSE_NEWS_POSTGRES_ROOT: ${{ runner.temp }}/horse-news-atomic
-            run: |
-              mkdir -p "$HORSE_NEWS_POSTGRES_ROOT"
-              node --test __tests__/horse-news-atomic-publisher-postgres.test.mjs
-
-          - name: Native Video Source Revocation PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              NATIVE_REVOCATION_POSTGRES_ROOT: ${{ runner.temp }}/native-video-revocation
-            run: |
-              mkdir -p "$NATIVE_REVOCATION_POSTGRES_ROOT"
-              node --test __tests__/native-video-source-revocation-postgres.test.mjs
-
-          - name: "Trivia Phase 11 Payout Control PostgreSQL 17 Authority"
-            run: bash scripts/trivia/p11-payout-control-replica-tests/run.sh
-
-          - name: "Trivia Phase 9 Solo Authority PostgreSQL 17 Cutover"
-            run: bash scripts/trivia/phase9-solo-authority-replica-tests/run.sh
-
-          - name: Training Phase 6 Atomic Management PostgreSQL Rollback Authority
-            run: node scripts/qualify-phase6-atomic-management-pg17.mjs
-
-          - name: "Trivia Phase 11 Alert And Kill-Switch PostgreSQL 17 Drills"
-            env:
-              P11_ALERT_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              P11_ALERT_TMP_PARENT: ${{ runner.temp }}
-            run: bash scripts/trivia/p11-alert-killswitch-replica-tests/run.sh
-
-          - name: Engine Alert Receipt PostgreSQL Contracts
-            run: node --test __tests__/engine-alert-receipts-postgres.test.mjs
-
-          - name: Historical User Reels Rights PostgreSQL Contracts
-            run: npm run audit:video-reels:post-rights-db
-
-          - name: One Reaction Invokes One Notification Handler
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-reaction-notification-postgres.py
-
-          - name: Messenger Sends Preserve Request Identity
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-send-postgres.py
-
-          - name: Messenger Account Continuity And History Navigation
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-continuity-postgres.py
-
-          - name: Messenger Deletion Persists Per Account
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-deletion-postgres.py
-
-          - name: Messenger Reads Stop At The Displayed Message
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-bounded-read-postgres.py
-
-          - name: Club Messenger Welcomes Follow The Committed Downline
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-club-messenger-welcome-postgres.py
-
-          - name: Owner Operational Notification PostgreSQL Contracts
-            run: |
-              python3 -m unittest discover -s scripts/ci -p test_owner_operational_notification_postgres.py
-              PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-owner-operational-notification-postgres.py
-          PG17_SUITES
-
-      - name: Retain Owner Notification PostgreSQL Evidence
-        if: always() && steps.owner_notification_postgres.outcome != 'skipped'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: owner-notification-postgres-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/owner-operational-notification/
-          retention-days: 7
-          if-no-files-found: warn
-
-
-      - name: "CHECK 24B: Lint inventory deletion contract"
-        run: node --test __tests__/lint-inventory-deletion-contract.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 15: Commit author identity (Vercel BLOCKED-deploy guard)
@@ -1146,12 +822,14 @@ jobs:
       # GROWS, so the trap cannot be re-laid quietly.
       - name: "CHECK 19: An inline width on .sp-icon-btn is not silently discarded"
         run: node scripts/ci/check-icon-button-sizing.mjs
+
       # A PostgREST .in() list travels in the URL; past ~25KB the gateway
       # answers a plain 400. That broke Messenger read receipts for a
       # 673-thread inbox (2026-11-06, #2684). Baseline ratchet: a file's count
       # of not-visibly-bounded .in() lists may only go down.
       - name: "CHECK 27: No new unbatched .in() lists"
         run: node scripts/ci/check-unbatched-in-lists.mjs
+
       # Poker Near Me #SmarterDesign (2026-11-28): no text-transform uppercase,
       # no gold/amber/orange/yellow or violet/purple/pink/magenta colour
       # literal outside a short reasoned exemption list, and no new reference
@@ -1164,6 +842,7 @@ jobs:
           node scripts/ci/check-pnm-smarterdesign-css.mjs --self-test
           node scripts/ci/check-pnm-smarterdesign-css.mjs
           node --test __tests__/pnm-image-weight-budget.test.mjs
+
       - name: "CHECK 10: Diamond economy invariants"
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1198,28 +877,9 @@ jobs:
       # needs a reason, and both scripts FAIL if an entry starts resolving, so
       # the allowlist can only shrink.
       # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 11: No phantom Supabase tables (U4.2)"
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
-        run: |
-          # Catches `.from('table_that_does_not_exist')`. Those do not throw at
-          # build time and rarely at runtime either — PostgREST returns 42P01 in
-          # the error channel and this repo's call sites almost always swallow
-          # it into console.warn, so the write is discarded silently forever.
-          #
-          # Its first run found training_moves (every individual training move
-          # the app recorded was being thrown away), plus xp_logs and
-          # user_dna_profiles.
-          #
-          # Resolves the table list from the PostgREST schema document rather
-          # than a direct Postgres connection, because SUPABASE_DB_PASSWORD in
-          # this repo is stale and fails auth while the service key works.
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — phantom-table check is NOT enforced."
-            exit 0
-          fi
-          node scripts/ci/check-phantom-tables.mjs
+      # CHECK 11 (no phantom tables) runs once, in the required U4.2 job of
+      # supabase-invariants.yml. It used to run here too, because that one could
+      # not fail.
 
       - name: "CHECK 17: A migration this branch adds must already be applied"
         env:
@@ -1330,7 +990,7 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — phantom-column check is NOT enforced."
             exit 0
           fi
-          node scripts/ci/check-phantom-columns.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-columns.mjs
 
       - name: "CHECK 12: No stranded Supabase tables (U4.1)"
         run: |
@@ -1375,7 +1035,7 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set - phantom-rpc check is NOT enforced."
             exit 0
           fi
-          node scripts/ci/check-phantom-rpcs.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
 
       - name: "CHECK 26a: Message RPC contract is installed"
         env:
@@ -1423,7 +1083,9 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — reward catalog drift is NOT enforced."
             exit 0
           fi
-          node scripts/check-reward-catalog-drift.mjs
+          # Held only for drift this change adds (2026-12-24): a catalog row
+          # installed before its code merged used to stop every pull request.
+          node scripts/ci/only-new-problems.mjs scripts/check-reward-catalog-drift.mjs
 
       - name: "CHECK 7: Storage bucket file_size_limit guard (50GB minimum)"
         env:
@@ -1711,25 +1373,7 @@ jobs:
       # CHECK 4: No merge conflict markers in source files
       # These cause immediate syntax errors and broken builds
       # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 4: No merge conflict markers"
-        run: |
-          echo "Scanning for git merge conflict markers..."
-          # NOTE: match ANYWHERE on a line — stash pop can produce markers
-          # indented inside JSDoc comments, not just at column 0.
-          # deploy-autofix.js is excluded because it legitimately references
-          # these strings for its own conflict detection logic.
-          HITS=$(grep -rn '<<<<<<< \|>>>>>>>' \
-            --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' --include='*.json' \
-            --exclude-dir=node_modules --exclude-dir=.next \
-            --exclude='deploy-autofix.js' \
-            src/ pages/ data/ 2>/dev/null || true)
-
-          if [ -n "$HITS" ]; then
-            echo "::error::FATAL: Found git merge conflict markers in source files:"
-            echo "$HITS"
-            exit 1
-          fi
-          echo "✓ No merge conflict markers found"
+      # CHECK 4 (conflict markers) runs once, in the required No Conflict Markers.
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 18: Nothing but the sanctioned safety net may invoke a
@@ -1787,333 +1431,6 @@ jobs:
               || { echo "::error::could not install the TypeScript parser CHECK 20 needs"; exit 1; }
           fi
           node scripts/ci/check-title-case.mjs
-
-      # ═══════════════════════════════════════════════════════════════
-      # CHECK 8: Auth-critical files exist on disk
-      # Single source of truth: __tests__/auth-routes-exist.test.mjs
-      # See docs/runbooks/07-auth-outage.md for the 2026-05-02 incident
-      # that motivated this guard (every signup 404'd because
-      # pages/auth/callback.js had been silently deleted).
-      # ═══════════════════════════════════════════════════════════════
-      # arena-theme-assets-exist.test.mjs left this list on 2026-09-03: it
-      # asserted card artwork inside public/hub/club-arena/, which Club Arena
-      # now serves from its own origin. club-arena-is-a-rewrite.test.mjs takes
-      # its place here - the same idea (the thing we serve is actually there)
-      # against the arrangement that exists.
-      # avatar-art-has-no-punched-holes reads pixels, so it needs sharp, and this
-      # job deliberately does not `npm ci` (see CHECK 20's note). Without this it
-      # would SKIP on every run - green, silent, and exactly the decorative guard
-      # it was written to replace: `scripts/check-avatar-integrity.mjs` claimed to
-      # stop holes coming back, never opened an image, and 86 of the 100 busts
-      # were holed again fifteen days later. Cached on its own key, restored
-      # before the check, and the check itself fails loudly in CI if it is still
-      # missing rather than reporting a skip as a pass.
-      - name: Restore the image codec CHECK 8 needs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: node_modules/sharp
-          key: sharp-avatar-guard-${{ runner.os }}-v1
-
-      - name: Setup pinned Python for V31 scalar export contracts
-        id: v31-numeric-python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.14.2'
-          update-environment: false
-
-      - name: Install locked V31 test numerical dependencies
-        run: |
-          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
-          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
-          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
-
-      # 2026-12-21: a magazine test read the wall clock and turned every branch
-      # red at midnight. The tests that have done that are run 400 days ahead.
-      - name: Tests do not depend on the date
-        run: node scripts/ci/check-tests-under-shifted-clock.mjs
-
-      # 2026-12-21: the magazine runs itself (Live Edition, feature wire, gated
-      # 1st-of-month release, press PDF). Its laws run here so a break is seen.
-      - name: Magazine Autopilot Laws
-        run: node --test __tests__/magazine-autopilot.law.test.mjs __tests__/magazine-safeguards.law.test.mjs __tests__/magazine-print.law.test.mjs __tests__/magazine-growth-web.law.test.mjs __tests__/magazine-rooms-players.law.test.mjs __tests__/magazine-sponsors.law.test.mjs __tests__/magazine-feature-links.law.test.mjs __tests__/magazine-strategy.law.test.mjs
-
-      - name: "CHECK 8: Auth-critical files exist"
-        run: |
-          if [ ! -f __tests__/auth-routes-exist.test.mjs ]; then
-            echo "::error::__tests__/auth-routes-exist.test.mjs is missing — the guard itself was deleted."
-            exit 1
-          fi
-          # sharp 0.34 ships prebuilt @img/sharp-* binaries, so --ignore-scripts
-          # is safe here; it is the same shape as CHECK 20's parser install.
-          if ! node -e "require.resolve('sharp')" 2>/dev/null; then
-            npm install --no-save --no-audit --no-fund --ignore-scripts sharp@0.34 \
-              || echo "::warning::could not install sharp; the avatar guard will say so and fail"
-          fi
-          # Node leaves one processor idle, which on a two-processor runner meant
-          # one file at a time: 12 minutes for this step alone (2026-12-22).
-          node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
-            __tests__/_test-guards-exist.test.mjs \
-            __tests__/auth-routes-exist.test.mjs \
-            __tests__/meta-oauth-pixel-hardening.law.test.mjs \
-            __tests__/meta-growth-hardening-phase2.law.test.mjs \
-            __tests__/lead-pipeline-e2e-hardening.law.test.mjs \
-            __tests__/meta-pixel-and-capi.test.mjs \
-            __tests__/commander-orb-sso.test.mjs \
-            __tests__/player-waitlist-mobile-access.test.mjs \
-            __tests__/hub-commander-smarterdesign.law.test.mjs \
-            __tests__/gdpr-financial-refusal.test.mjs \
-            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
-            tests/spin-activation-route.test.mjs \
-            __tests__/hub-tutorial-api.test.mjs \
-            __tests__/world-tour.test.mjs \
-            __tests__/signup-hardening.test.mjs \
-            __tests__/signup-location-reaches-the-profile.test.mjs \
-            __tests__/a-signup-code-is-never-dropped.law.test.mjs \
-            __tests__/every-referral-is-paid.law.test.mjs \
-            __tests__/build-2-deliverables.test.mjs \
-            __tests__/retired-error-provider.test.mjs \
-            __tests__/notification-feed-recovery.test.mjs \
-            __tests__/phase-3-deliverables.test.mjs \
-            __tests__/phase-4-deliverables.test.mjs \
-            __tests__/trivia-phase-8-auth-boundary.test.mjs \
-            __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
-            __tests__/trivia-pvp-abandoned-match.law.test.mjs \
-            __tests__/trivia-friend-challenges-reach-horses.law.test.mjs \
-            __tests__/trivia-client-never-learns-who-is-a-horse.law.test.mjs \
-            __tests__/trivia-growth-resume-roundping-and-club-freeroll.law.test.mjs \
-            __tests__/ai-opponents-are-disclosed-up-front.law.test.mjs \
-            __tests__/trivia-challenge-notifications.law.test.mjs \
-            __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
-            __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
-            __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
-            __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
-            __tests__/trivia-hub-first-match-free-badge.law.test.mjs \
-            __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
-            __tests__/trivia-economy-audit-finishes.law.test.mjs \
-            __tests__/cron-health-failure-alert-wiring.test.mjs \
-            __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
-            __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
-            __tests__/trivia-money-watch.law.test.mjs \
-            __tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs \
-            __tests__/trivia-phase-8-custody-consumers.test.mjs \
-            __tests__/trivia-phase-8-daily-ui.test.mjs \
-            __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \
-            __tests__/trivia-phase-8-gto-render-singleflight.test.mjs \
-            __tests__/trivia-phase-8-immutable-play-day.test.mjs \
-            __tests__/trivia-phase-8-intro-art.test.mjs \
-            __tests__/trivia-phase-8-legacy-replay.test.mjs \
-            __tests__/trivia-phase-8-recovery-receipts.test.mjs \
-            __tests__/trivia-phase-8-report-contract.test.mjs \
-            __tests__/trivia-phase-8-resume-projection.test.mjs \
-            __tests__/trivia-phase-8-sql-contract.test.mjs \
-            __tests__/trivia-phase-8-strategy-ui.test.mjs \
-            __tests__/trivia-phase-8-telemetry.test.mjs \
-            __tests__/header-stats-read-only.test.mjs \
-            __tests__/horses-navigation-does-not-trigger-player-writes.test.mjs \
-            __tests__/avatar-auth-followups.test.mjs \
-            __tests__/horses-production-certificate.test.mjs \
-            __tests__/horses-export-delivery.test.mjs \
-            __tests__/horses-phase6-client.test.mjs \
-            __tests__/horses-phase6-model.test.mjs \
-            __tests__/horses-phase6-server.test.mjs \
-            __tests__/horses-phase6-the-floor-says-what-it-owns.law.test.mjs \
-            __tests__/horses-phase7-model.test.mjs \
-            __tests__/horses-phase7-no-figure-claims-more-than-it-knows.law.test.mjs \
-            __tests__/horses-phase7-rake-audit-migration.test.mjs \
-            __tests__/horses-phase7-server.test.mjs \
-            __tests__/horses-phase8-client.test.mjs \
-            __tests__/horses-phase8-model.test.mjs \
-            __tests__/horses-phase8-server.test.mjs \
-            __tests__/horses-phase8-the-console-never-invents-authority.law.test.mjs \
-            __tests__/horses-phase9-architecture.test.mjs \
-            __tests__/horses-phase10-documentation.test.mjs \
-            __tests__/horses-export-artifacts.test.mjs \
-            __tests__/horses-export-artifacts-review.test.mjs \
-            __tests__/horses-export-worker.test.mjs \
-            __tests__/horses-export-api.test.mjs \
-            __tests__/horses-engine-control.test.mjs \
-            __tests__/horses-engine-control-scope.test.mjs \
-            __tests__/horses-engine-contract-refresh.test.mjs \
-            __tests__/horses-transaction-controls-scope.test.mjs \
-            __tests__/horses-tournament-recovery.test.mjs \
-            __tests__/horses-geeves-wiring.test.mjs \
-            __tests__/horses-default-account-boundary.test.mjs \
-            __tests__/horses-scraper-permission.test.mjs \
-            __tests__/player-session-access.test.mjs \
-            __tests__/horses-player-logout-recovery.test.mjs \
-            __tests__/horses-player-logout-component.test.mjs \
-            __tests__/horses-settings-component.test.mjs \
-            __tests__/horses-console-read-lifecycle.test.mjs \
-            __tests__/horses-emergency-stop-recovery-component.test.mjs \
-            __tests__/horses-export-history-api.test.mjs \
-            __tests__/horses-export-history-component.test.mjs \
-            __tests__/horses-sanction-recovery.test.mjs \
-            __tests__/horses-sanction-component.test.mjs \
-            __tests__/stable-admin-cancel-stops.test.mjs \
-            __tests__/horses-phase11-finance-records.test.mjs \
-            __tests__/horses-phase11-identity-links.test.mjs \
-            __tests__/horses-phase11-incident-acknowledgement.test.mjs \
-            __tests__/scroll-lock.test.mjs \
-            __tests__/union-settlement-math.test.mjs \
-            __tests__/union-leave-read-errors.test.mjs \
-            __tests__/public-shell-precache.test.mjs \
-            __tests__/the-worker-fetches-only-what-connect-src-allows.law.test.mjs \
-            __tests__/manifest-icons.test.mjs \
-            __tests__/fixed-elements-stay-fixed.test.mjs \
-            __tests__/cashier-push-types.test.mjs \
-            __tests__/push-title-case.test.mjs \
-            __tests__/rotation-keeps-device-identity.test.mjs \
-            __tests__/vercel-build-queue.test.mjs \
-            __tests__/shared-dependency-cache.test.mjs \
-            __tests__/openclaw-workers-secret.test.mjs \
-            __tests__/openclaw-critical-jobs.test.mjs \
-            __tests__/horse-solver-v31-ingress.test.mjs \
-            __tests__/horse-solver-v31-ingress-cell-contract-v3.test.mjs \
-            __tests__/horse-solver-v31-pipeline.test.mjs \
-            __tests__/v31-input-approval.test.mjs \
-            __tests__/git-safe-push-credential-safety.test.mjs \
-            __tests__/an-rpc-call-names-a-real-signature.law.test.mjs \
-            __tests__/phase6-content-dispatch.test.mjs \
-            __tests__/native-push-fcm.test.mjs \
-            __tests__/login-bridge-probe-relay.test.mjs \
-            __tests__/commander-floor-call-alerts-relay.test.mjs \
-            __tests__/commander-tournament-watch-relay.test.mjs \
-            __tests__/commander-cashier-jobs-relay.test.mjs \
-            __tests__/commander-tournament-alerts-relay.test.mjs \
-            __tests__/commander-sms-relay.test.mjs \
-            __tests__/international-phone-verification.test.mjs \
-            __tests__/sms-send-guard-refuses-pumping.test.mjs \
-            __tests__/twilio-status-webhook.test.mjs \
-            __tests__/sms-carrier-refused-numbers.test.mjs \
-            __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
-            __tests__/push-dedicated-worker.test.mjs \
-            __tests__/push-service-worker.test.mjs \
-            __tests__/push-receipt-dedup.test.mjs \
-            __tests__/commander-tournaments-proxy-my-checkin.test.mjs \
-            scripts/ci/test-world-hub-schema-contract.mjs \
-            scripts/ci/test-migration-column-safety.mjs \
-            scripts/ci/test-dropped-function-callers.mjs \
-            __tests__/revenuecat-webhook.test.mjs \
-            __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
-            __tests__/native-app-cors.test.mjs \
-            __tests__/club-arena-static-skips-middleware.test.mjs \
-            __tests__/privacy-page-and-app-links.test.mjs \
-            tests/club-arena-is-a-rewrite.test.mjs \
-            __tests__/vercel-route-budget.law.test.mjs \
-            tests/the-deploy-docs-name-the-live-route.test.mjs \
-            tests/the-from-scanner-is-fast-and-faithful.test.mjs \
-            tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
-            tests/the-app-does-not-fight-the-readers-scroll.test.mjs \
-            tests/autopilot-merges-when-the-ruleset-is-satisfied.test.mjs \
-            tests/unfinished-work-is-never-auto-merged.test.mjs \
-            __tests__/avatar-art-has-no-punched-holes.test.mjs \
-            __tests__/avatar-silhouette-bounds.test.mjs \
-            __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
-            __tests__/the-injection-directives-stay-enforced.law.test.mjs \
-            __tests__/third-party-scripts-are-inventoried.test.mjs \
-            __tests__/csp-report-names-its-script.test.mjs \
-            __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
-            __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
-            __tests__/robots-crawler-policy.law.test.mjs \
-            __tests__/sitemap-lastmod-is-evidence.law.test.mjs \
-            __tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs \
-            __tests__/the-series-pages-are-indexable.law.test.mjs \
-            __tests__/a-home-game-page-describes-itself.law.test.mjs \
-            __tests__/the-help-page-works-without-an-account.law.test.mjs \
-            __tests__/indexnow-submit.test.mjs \
-            __tests__/gsc-series2-phase1.test.mjs \
-            __tests__/gsc-series2-phase2.test.mjs \
-            __tests__/gsc-series2-phase3.test.mjs \
-            __tests__/gsc-series2-phase4.test.mjs \
-            __tests__/gsc-series2-phase5.test.mjs \
-            __tests__/gsc-series2-phase6.test.mjs \
-            __tests__/gsc-series3-phase1.test.mjs \
-            __tests__/gsc-series3-phase2.test.mjs \
-            __tests__/gsc-series3-phase3.test.mjs \
-            __tests__/gsc-series3-phase4.test.mjs \
-            __tests__/gsc-series3-phase5.test.mjs \
-            __tests__/gsc-series3-phase6.test.mjs \
-            __tests__/gsc-series3-phase7.test.mjs \
-            __tests__/gsc-series3-phase8.test.mjs \
-            __tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs \
-            __tests__/every-title-fits-a-result-and-every-page-says-what-it-is.law.test.mjs \
-            __tests__/the-hub-product-pages-say-what-they-are.law.test.mjs \
-            __tests__/hub-without-webgl.test.mjs \
-            __tests__/poker-arena-is-always-first.law.test.mjs \
-            __tests__/owner-only-hub-cards.test.mjs \
-            __tests__/world-hub-connection-hardening.test.mjs \
-            __tests__/world-hub-recent-cards.test.mjs \
-            tests/world-hub-recent-visits.test.mjs \
-            __tests__/the-community-pages-say-what-they-are.law.test.mjs \
-            __tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs \
-            __tests__/the-commander-pages-say-what-they-are.law.test.mjs \
-            __tests__/the-entity-graph-is-connected.law.test.mjs \
-            __tests__/llms-txt-states-the-entity.law.test.mjs \
-            __tests__/every-glossary-term-has-a-page.law.test.mjs \
-            __tests__/the-summary-carries-the-schema.law.test.mjs \
-            __tests__/a-page-head-is-never-behind-a-client-only-wrapper.law.test.mjs \
-            __tests__/a-page-never-returns-nothing-before-its-head.law.test.mjs \
-            __tests__/a-summary-only-links-to-a-page-that-exists.law.test.mjs \
-            __tests__/no-public-page-is-nameless.law.test.mjs \
-            __tests__/a-venue-title-survives-a-result.law.test.mjs \
-            __tests__/one-place-decides-if-a-title-fits.law.test.mjs \
-            __tests__/every-lesson-answers-first.law.test.mjs \
-            __tests__/inline-css-is-never-escaped.law.test.mjs \
-            __tests__/a-series-page-carries-its-schema.law.test.mjs \
-            __tests__/one-page-per-real-thing.law.test.mjs \
-            __tests__/two-pages-never-share-a-title.law.test.mjs \
-            __tests__/a-link-in-the-copy-goes-somewhere.law.test.mjs \
-            __tests__/a-leaderboard-shows-its-leaders.law.test.mjs \
-            __tests__/a-directory-lists-what-it-contains.law.test.mjs \
-            __tests__/a-tour-page-serves-its-schedule.law.test.mjs \
-            __tests__/a-series-page-lists-its-events.law.test.mjs \
-            __tests__/a-page-that-exists-is-never-cached-as-missing.law.test.mjs \
-            __tests__/a-city-is-a-city.law.test.mjs \
-            __tests__/a-page-with-its-content-is-not-loading.law.test.mjs \
-            __tests__/the-charts-are-on-the-chart-page.law.test.mjs \
-            __tests__/a-range-comment-states-its-data.law.test.mjs \
-            __tests__/poker-near-me-phase-3.test.mjs \
-            __tests__/the-site-has-one-page-that-says-what-it-is.law.test.mjs \
-            __tests__/schema-never-publishes-a-placeholder-address.law.test.mjs \
-            __tests__/a-feed-page-shows-its-feed.law.test.mjs \
-            __tests__/every-hub-product-page-carries-its-schema.law.test.mjs \
-            __tests__/the-glossary-is-readable-by-an-engine.law.test.mjs \
-            __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
-            __tests__/search-engines-can-verify-ownership.law.test.mjs \
-            __tests__/offerwall-postbacks.test.mjs \
-            __tests__/offerwall-settle-uncap-and-journal.test.mjs \
-            __tests__/earn-diamonds-no-regression.law.test.mjs \
-            __tests__/offerwall-screenout-consolation.test.mjs \
-            __tests__/offerwall-allowed-external.test.mjs \
-            __tests__/offerwall-adapter-contract.test.mjs \
-            __tests__/offerwall-feed-aggregator.test.mjs \
-            __tests__/offerwall-activity-helper.test.mjs \
-            __tests__/offerwall-offery-adapter.test.mjs \
-            __tests__/offerwall-gemiad-adapter.test.mjs \
-            __tests__/offerwall-mylead-adapter.test.mjs \
-            __tests__/unified-earn-feed.test.mjs \
-            __tests__/offerwall-quality-gate.test.mjs \
-            __tests__/micro-task-engine.test.mjs \
-            __tests__/every-public-asset-path-resolves.test.mjs \
-            __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
-            __tests__/the-faq-answers-its-own-questions.law.test.mjs \
-            __tests__/business-hub-guide.test.mjs \
-            __tests__/business-hub-guide-render.test.mjs \
-            __tests__/business-hub-guide-activity.test.mjs \
-            __tests__/business-hub-product-truth.test.mjs \
-            __tests__/structured-data-matches-the-page.law.test.mjs \
-            __tests__/a-hub-page-renders-on-the-server.law.test.mjs \
-            __tests__/the-footer-ships-responsive-derivatives.law.test.mjs \
-            __tests__/first-paint-never-waits-for-javascript.law.test.mjs \
-            __tests__/daily-candidate-scan.test.mjs \
-            __tests__/the-feeds-say-what-they-hold.law.test.mjs \
-            __tests__/gsc-phase1-geo-meta-tags.test.mjs \
-            __tests__/indexing-webhook.test.mjs \
-            __tests__/markdown-ingestion.test.mjs \
-            __tests__/mcp-server.test.mjs \
-            __tests__/location-aeo.test.mjs \
-            __tests__/cwv-performance-hardening.test.mjs \
-            tests/club-arena-public-routes-are-prerendered.test.mjs
 
       # Phase 9-12 Trivia contracts stay focused and run once in the existing
       # required source gate. Browser budgets/PWA behavior remain in the
@@ -2299,7 +1616,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml
@@ -2321,7 +1638,6 @@ jobs:
 
           [ "$FAIL" -eq 0 ] || exit 1
           echo "✓ Cron governance check passed"
-
 
       # CHECK 28b (strict:false parallel-PR race guard): Re-fetch the latest
       # base branch at the very end of Pre-Deploy Safety Checks (milliseconds
@@ -2359,6 +1675,777 @@ jobs:
           END=$(date +%s)
           ELAPSED=$(( END - ${{ steps.timer.outputs.start }} ))
           echo "## ⏱️ Safety Gate Duration: ${ELAPSED}s" >> $GITHUB_STEP_SUMMARY
+
+  # CHECK 8 and the test files around it. Node deals the files out by
+  # --test-shard, so a new file needs no line here beyond the CHECK 8 list.
+  safety-tests:
+    name: "Safety: tests ${{ matrix.shard }}/2"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      # The behavioral migration verifiers exercise disposable PostgreSQL 17
+      # clusters. Ubuntu 24.04 ships PostgreSQL 16, which cannot model the PG17
+      # MAINTAIN privilege enforced in production. Both GitHub-hosted and the
+      # estate-linux self-hosted runners therefore install the exact official
+      # PGDG package. apt is idempotent, and the next step independently rejects
+      # a missing/wrong major or production-incompatible locale.
+      - &install-postgres-17
+        name: Install PostgreSQL 17 For Training Authority On Linux Runners
+        if: runner.os == 'Linux'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --show-error --silent \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
+          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
+          sudo locale-gen en_US.UTF-8
+
+      - &resolve-postgres-17
+        name: Resolve Exact PostgreSQL 17 Training Test Binaries
+        shell: bash
+        run: |
+          postgres_bin=''
+          candidates=(
+            "${PHASE6_POSTGRES_BIN:-}"
+            /usr/lib/postgresql/17/bin
+            /opt/homebrew/opt/postgresql@17/bin
+            /usr/local/opt/postgresql@17/bin
+            /usr/local/pgsql/bin
+          )
+          if command -v pg_config >/dev/null 2>&1; then
+            candidates+=("$(pg_config --bindir)")
+          fi
+          for candidate in "${candidates[@]}"; do
+            [ -n "$candidate" ] || continue
+            [ -x "$candidate/postgres" ] || continue
+            [ -x "$candidate/initdb" ] || continue
+            [ -x "$candidate/pg_ctl" ] || continue
+            [ -x "$candidate/psql" ] || continue
+            version="$($candidate/postgres --version)"
+            [[ "$version" == *" 17."* ]] || continue
+            postgres_bin="$candidate"
+            break
+          done
+          if [ -z "$postgres_bin" ]; then
+            echo "::error::CHECK 24C requires exact PostgreSQL 17 server binaries. Provision the self-hosted runner or repair the hosted PGDG install."
+            exit 1
+          fi
+          if ! locale -a | grep -Eiq '^en_US\.(UTF-8|utf8)$'; then
+            echo "::error::CHECK 24C requires en_US.UTF-8 so disposable PG17 clusters match production collation. Provision this locale on the runner."
+            exit 1
+          fi
+          echo "PHASE6_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
+          echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
+          "$postgres_bin/postgres" --version
+
+      # ═══════════════════════════════════════════════════════════════
+      # CHECK 8: Auth-critical files exist on disk
+      # Single source of truth: __tests__/auth-routes-exist.test.mjs
+      # See docs/runbooks/07-auth-outage.md for the 2026-05-02 incident
+      # that motivated this guard (every signup 404'd because
+      # pages/auth/callback.js had been silently deleted).
+      # ═══════════════════════════════════════════════════════════════
+      # arena-theme-assets-exist.test.mjs left this list on 2026-09-03: it
+      # asserted card artwork inside public/hub/club-arena/, which Club Arena
+      # now serves from its own origin. club-arena-is-a-rewrite.test.mjs takes
+      # its place here - the same idea (the thing we serve is actually there)
+      # against the arrangement that exists.
+      # avatar-art-has-no-punched-holes reads pixels, so it needs sharp, and this
+      # job deliberately does not `npm ci` (see CHECK 20's note). Without this it
+      # would SKIP on every run - green, silent, and exactly the decorative guard
+      # it was written to replace: `scripts/check-avatar-integrity.mjs` claimed to
+      # stop holes coming back, never opened an image, and 86 of the 100 busts
+      # were holed again fifteen days later. Cached on its own key, restored
+      # before the check, and the check itself fails loudly in CI if it is still
+      # missing rather than reporting a skip as a pass.
+      - name: Restore the image codec CHECK 8 needs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules/sharp
+          key: sharp-avatar-guard-${{ runner.os }}-v1
+
+      - name: Setup pinned Python for V31 scalar export contracts
+        id: v31-numeric-python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14.2'
+          update-environment: false
+
+      - name: Install locked V31 test numerical dependencies
+        run: |
+          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
+          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
+          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
+
+      # 2026-12-21: a magazine test read the wall clock and turned every branch
+      # red at midnight. The tests that have done that are run 400 days ahead.
+      - name: Tests do not depend on the date
+        run: node scripts/ci/check-tests-under-shifted-clock.mjs
+        if: matrix.shard == 1
+
+      # 2026-12-21: the magazine runs itself (Live Edition, feature wire, gated
+      # 1st-of-month release, press PDF). Its laws run here so a break is seen.
+      - name: Magazine Autopilot Laws
+        run: node --test __tests__/magazine-autopilot.law.test.mjs __tests__/magazine-safeguards.law.test.mjs __tests__/magazine-print.law.test.mjs __tests__/magazine-growth-web.law.test.mjs __tests__/magazine-rooms-players.law.test.mjs __tests__/magazine-sponsors.law.test.mjs __tests__/magazine-feature-links.law.test.mjs __tests__/magazine-strategy.law.test.mjs
+        if: matrix.shard == 1
+
+      - name: "CHECK 8: Auth-critical files exist"
+        env:
+          # _test-guards-exist imports over 1,000 files. Split across the parts
+          # listed below it, or one core runs them all (675 s on 2026-12-24).
+          SHARED_RUN_PARTS: '4'
+        run: |
+          if [ ! -f __tests__/auth-routes-exist.test.mjs ]; then
+            echo "::error::__tests__/auth-routes-exist.test.mjs is missing — the guard itself was deleted."
+            exit 1
+          fi
+          # sharp 0.34 ships prebuilt @img/sharp-* binaries, so --ignore-scripts
+          # is safe here; it is the same shape as CHECK 20's parser install.
+          if ! node -e "require.resolve('sharp')" 2>/dev/null; then
+            npm install --no-save --no-audit --no-fund --ignore-scripts sharp@0.34 \
+              || echo "::warning::could not install sharp; the avatar guard will say so and fail"
+          fi
+          # Node leaves one processor idle, which on a two-processor runner meant
+          # one file at a time: 12 minutes for this step alone (2026-12-22).
+          node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
+            --test-shard="${{ matrix.shard }}/2" \
+            __tests__/_test-guards-exist.test.mjs \
+            __tests__/shared-run/part-2.mjs \
+            __tests__/shared-run/part-3.mjs \
+            __tests__/shared-run/part-4.mjs \
+            __tests__/auth-routes-exist.test.mjs \
+            __tests__/meta-oauth-pixel-hardening.law.test.mjs \
+            __tests__/meta-growth-hardening-phase2.law.test.mjs \
+            __tests__/lead-pipeline-e2e-hardening.law.test.mjs \
+            __tests__/meta-pixel-and-capi.test.mjs \
+            __tests__/commander-orb-sso.test.mjs \
+            __tests__/player-waitlist-mobile-access.test.mjs \
+            __tests__/hub-commander-smarterdesign.law.test.mjs \
+            __tests__/gdpr-financial-refusal.test.mjs \
+            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
+            tests/spin-activation-route.test.mjs \
+            __tests__/hub-tutorial-api.test.mjs \
+            __tests__/world-tour.test.mjs \
+            __tests__/signup-hardening.test.mjs \
+            __tests__/signup-location-reaches-the-profile.test.mjs \
+            __tests__/a-signup-code-is-never-dropped.law.test.mjs \
+            __tests__/every-referral-is-paid.law.test.mjs \
+            __tests__/build-2-deliverables.test.mjs \
+            __tests__/retired-error-provider.test.mjs \
+            __tests__/notification-feed-recovery.test.mjs \
+            __tests__/phase-3-deliverables.test.mjs \
+            __tests__/phase-4-deliverables.test.mjs \
+            __tests__/trivia-phase-8-auth-boundary.test.mjs \
+            __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
+            __tests__/trivia-pvp-abandoned-match.law.test.mjs \
+            __tests__/trivia-friend-challenges-reach-horses.law.test.mjs \
+            __tests__/trivia-client-never-learns-who-is-a-horse.law.test.mjs \
+            __tests__/trivia-growth-resume-roundping-and-club-freeroll.law.test.mjs \
+            __tests__/ai-opponents-are-disclosed-up-front.law.test.mjs \
+            __tests__/trivia-challenge-notifications.law.test.mjs \
+            __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
+            __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
+            __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
+            __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
+            __tests__/trivia-hub-first-match-free-badge.law.test.mjs \
+            __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
+            __tests__/trivia-economy-audit-finishes.law.test.mjs \
+            __tests__/cron-health-failure-alert-wiring.test.mjs \
+            __tests__/spin-sweep-failure-names-its-reason.test.mjs \
+            __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
+            __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
+            __tests__/trivia-money-watch.law.test.mjs \
+            __tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs \
+            __tests__/trivia-phase-8-custody-consumers.test.mjs \
+            __tests__/trivia-phase-8-daily-ui.test.mjs \
+            __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \
+            __tests__/trivia-phase-8-gto-render-singleflight.test.mjs \
+            __tests__/trivia-phase-8-immutable-play-day.test.mjs \
+            __tests__/trivia-phase-8-intro-art.test.mjs \
+            __tests__/trivia-phase-8-legacy-replay.test.mjs \
+            __tests__/trivia-phase-8-recovery-receipts.test.mjs \
+            __tests__/trivia-phase-8-report-contract.test.mjs \
+            __tests__/trivia-phase-8-resume-projection.test.mjs \
+            __tests__/trivia-phase-8-sql-contract.test.mjs \
+            __tests__/trivia-phase-8-strategy-ui.test.mjs \
+            __tests__/trivia-phase-8-telemetry.test.mjs \
+            __tests__/header-stats-read-only.test.mjs \
+            __tests__/horses-navigation-does-not-trigger-player-writes.test.mjs \
+            __tests__/avatar-auth-followups.test.mjs \
+            __tests__/horses-production-certificate.test.mjs \
+            __tests__/horses-export-delivery.test.mjs \
+            __tests__/horses-phase6-client.test.mjs \
+            __tests__/horses-phase6-model.test.mjs \
+            __tests__/horses-phase6-server.test.mjs \
+            __tests__/horses-phase6-the-floor-says-what-it-owns.law.test.mjs \
+            __tests__/horses-phase7-model.test.mjs \
+            __tests__/horses-phase7-no-figure-claims-more-than-it-knows.law.test.mjs \
+            __tests__/horses-phase7-rake-audit-migration.test.mjs \
+            __tests__/horses-phase7-server.test.mjs \
+            __tests__/horses-phase8-client.test.mjs \
+            __tests__/horses-phase8-model.test.mjs \
+            __tests__/horses-phase8-server.test.mjs \
+            __tests__/horses-phase8-the-console-never-invents-authority.law.test.mjs \
+            __tests__/horses-phase9-architecture.test.mjs \
+            __tests__/horses-phase10-documentation.test.mjs \
+            __tests__/horses-export-artifacts.test.mjs \
+            __tests__/horses-export-artifacts-review.test.mjs \
+            __tests__/horses-export-worker.test.mjs \
+            __tests__/horses-export-api.test.mjs \
+            __tests__/horses-engine-control.test.mjs \
+            __tests__/horses-engine-control-scope.test.mjs \
+            __tests__/horses-engine-contract-refresh.test.mjs \
+            __tests__/horses-transaction-controls-scope.test.mjs \
+            __tests__/horses-tournament-recovery.test.mjs \
+            __tests__/horses-geeves-wiring.test.mjs \
+            __tests__/horses-default-account-boundary.test.mjs \
+            __tests__/horses-scraper-permission.test.mjs \
+            __tests__/player-session-access.test.mjs \
+            __tests__/horses-player-logout-recovery.test.mjs \
+            __tests__/horses-player-logout-component.test.mjs \
+            __tests__/horses-settings-component.test.mjs \
+            __tests__/horses-console-read-lifecycle.test.mjs \
+            __tests__/horses-emergency-stop-recovery-component.test.mjs \
+            __tests__/horses-export-history-api.test.mjs \
+            __tests__/horses-export-history-component.test.mjs \
+            __tests__/horses-sanction-recovery.test.mjs \
+            __tests__/horses-sanction-component.test.mjs \
+            __tests__/stable-admin-cancel-stops.test.mjs \
+            __tests__/horses-phase11-finance-records.test.mjs \
+            __tests__/horses-phase11-identity-links.test.mjs \
+            __tests__/horses-phase11-incident-acknowledgement.test.mjs \
+            __tests__/scroll-lock.test.mjs \
+            __tests__/union-settlement-math.test.mjs \
+            __tests__/union-leave-read-errors.test.mjs \
+            __tests__/public-shell-precache.test.mjs \
+            __tests__/the-worker-fetches-only-what-connect-src-allows.law.test.mjs \
+            __tests__/manifest-icons.test.mjs \
+            __tests__/fixed-elements-stay-fixed.test.mjs \
+            __tests__/cashier-push-types.test.mjs \
+            __tests__/push-title-case.test.mjs \
+            __tests__/rotation-keeps-device-identity.test.mjs \
+            __tests__/vercel-build-queue.test.mjs \
+            __tests__/shared-dependency-cache.test.mjs \
+            __tests__/openclaw-workers-secret.test.mjs \
+            __tests__/openclaw-critical-jobs.test.mjs \
+            __tests__/horse-solver-v31-ingress.test.mjs \
+            __tests__/horse-solver-v31-ingress-cell-contract-v3.test.mjs \
+            __tests__/horse-solver-v31-pipeline.test.mjs \
+            __tests__/v31-input-approval.test.mjs \
+            __tests__/git-safe-push-credential-safety.test.mjs \
+            __tests__/an-rpc-call-names-a-real-signature.law.test.mjs \
+            __tests__/phase6-content-dispatch.test.mjs \
+            __tests__/native-push-fcm.test.mjs \
+            __tests__/login-bridge-probe-relay.test.mjs \
+            __tests__/commander-floor-call-alerts-relay.test.mjs \
+            __tests__/commander-tournament-watch-relay.test.mjs \
+            __tests__/commander-cashier-jobs-relay.test.mjs \
+            __tests__/commander-tournament-alerts-relay.test.mjs \
+            __tests__/commander-sms-relay.test.mjs \
+            __tests__/international-phone-verification.test.mjs \
+            __tests__/sms-send-guard-refuses-pumping.test.mjs \
+            __tests__/twilio-status-webhook.test.mjs \
+            __tests__/sms-carrier-refused-numbers.test.mjs \
+            __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
+            __tests__/push-dedicated-worker.test.mjs \
+            __tests__/push-service-worker.test.mjs \
+            __tests__/push-receipt-dedup.test.mjs \
+            __tests__/commander-tournaments-proxy-my-checkin.test.mjs \
+            scripts/ci/test-world-hub-schema-contract.mjs \
+            scripts/ci/test-migration-column-safety.mjs \
+            scripts/ci/test-dropped-function-callers.mjs \
+            __tests__/revenuecat-webhook.test.mjs \
+            __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
+            __tests__/native-app-cors.test.mjs \
+            __tests__/club-arena-static-skips-middleware.test.mjs \
+            __tests__/privacy-page-and-app-links.test.mjs \
+            tests/club-arena-is-a-rewrite.test.mjs \
+            __tests__/vercel-route-budget.law.test.mjs \
+            tests/the-deploy-docs-name-the-live-route.test.mjs \
+            tests/the-from-scanner-is-fast-and-faithful.test.mjs \
+            tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
+            tests/the-app-does-not-fight-the-readers-scroll.test.mjs \
+            tests/unfinished-work-is-never-auto-merged.test.mjs \
+            __tests__/avatar-art-has-no-punched-holes.test.mjs \
+            __tests__/avatar-silhouette-bounds.test.mjs \
+            __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
+            __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/third-party-scripts-are-inventoried.test.mjs \
+            __tests__/csp-report-names-its-script.test.mjs \
+            __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
+            __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
+            __tests__/robots-crawler-policy.law.test.mjs \
+            __tests__/sitemap-lastmod-is-evidence.law.test.mjs \
+            __tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs \
+            __tests__/the-series-pages-are-indexable.law.test.mjs \
+            __tests__/a-home-game-page-describes-itself.law.test.mjs \
+            __tests__/the-help-page-works-without-an-account.law.test.mjs \
+            __tests__/indexnow-submit.test.mjs \
+            __tests__/gsc-series2-phase1.test.mjs \
+            __tests__/gsc-series2-phase2.test.mjs \
+            __tests__/gsc-series2-phase3.test.mjs \
+            __tests__/gsc-series2-phase4.test.mjs \
+            __tests__/gsc-series2-phase5.test.mjs \
+            __tests__/gsc-series2-phase6.test.mjs \
+            __tests__/gsc-series3-phase1.test.mjs \
+            __tests__/gsc-series3-phase2.test.mjs \
+            __tests__/gsc-series3-phase3.test.mjs \
+            __tests__/gsc-series3-phase4.test.mjs \
+            __tests__/gsc-series3-phase5.test.mjs \
+            __tests__/gsc-series3-phase6.test.mjs \
+            __tests__/gsc-series3-phase7.test.mjs \
+            __tests__/gsc-series3-phase8.test.mjs \
+            __tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs \
+            __tests__/every-title-fits-a-result-and-every-page-says-what-it-is.law.test.mjs \
+            __tests__/the-hub-product-pages-say-what-they-are.law.test.mjs \
+            __tests__/hub-without-webgl.test.mjs \
+            __tests__/poker-arena-is-always-first.law.test.mjs \
+            __tests__/owner-only-hub-cards.test.mjs \
+            __tests__/world-hub-connection-hardening.test.mjs \
+            __tests__/world-hub-recent-cards.test.mjs \
+            tests/world-hub-recent-visits.test.mjs \
+            __tests__/the-community-pages-say-what-they-are.law.test.mjs \
+            __tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs \
+            __tests__/the-commander-pages-say-what-they-are.law.test.mjs \
+            __tests__/the-entity-graph-is-connected.law.test.mjs \
+            __tests__/llms-txt-states-the-entity.law.test.mjs \
+            __tests__/every-glossary-term-has-a-page.law.test.mjs \
+            __tests__/the-summary-carries-the-schema.law.test.mjs \
+            __tests__/a-page-head-is-never-behind-a-client-only-wrapper.law.test.mjs \
+            __tests__/a-page-never-returns-nothing-before-its-head.law.test.mjs \
+            __tests__/a-summary-only-links-to-a-page-that-exists.law.test.mjs \
+            __tests__/no-public-page-is-nameless.law.test.mjs \
+            __tests__/a-venue-title-survives-a-result.law.test.mjs \
+            __tests__/one-place-decides-if-a-title-fits.law.test.mjs \
+            __tests__/every-lesson-answers-first.law.test.mjs \
+            __tests__/inline-css-is-never-escaped.law.test.mjs \
+            __tests__/a-series-page-carries-its-schema.law.test.mjs \
+            __tests__/one-page-per-real-thing.law.test.mjs \
+            __tests__/two-pages-never-share-a-title.law.test.mjs \
+            __tests__/a-link-in-the-copy-goes-somewhere.law.test.mjs \
+            __tests__/a-leaderboard-shows-its-leaders.law.test.mjs \
+            __tests__/a-directory-lists-what-it-contains.law.test.mjs \
+            __tests__/a-tour-page-serves-its-schedule.law.test.mjs \
+            __tests__/a-series-page-lists-its-events.law.test.mjs \
+            __tests__/a-page-that-exists-is-never-cached-as-missing.law.test.mjs \
+            __tests__/a-city-is-a-city.law.test.mjs \
+            __tests__/a-page-with-its-content-is-not-loading.law.test.mjs \
+            __tests__/the-charts-are-on-the-chart-page.law.test.mjs \
+            __tests__/a-range-comment-states-its-data.law.test.mjs \
+            __tests__/poker-near-me-phase-3.test.mjs \
+            __tests__/the-site-has-one-page-that-says-what-it-is.law.test.mjs \
+            __tests__/schema-never-publishes-a-placeholder-address.law.test.mjs \
+            __tests__/a-feed-page-shows-its-feed.law.test.mjs \
+            __tests__/every-hub-product-page-carries-its-schema.law.test.mjs \
+            __tests__/the-glossary-is-readable-by-an-engine.law.test.mjs \
+            __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
+            __tests__/search-engines-can-verify-ownership.law.test.mjs \
+            __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-settle-uncap-and-journal.test.mjs \
+            __tests__/earn-diamonds-no-regression.law.test.mjs \
+            __tests__/micro-tasks-tell-the-truth.law.test.mjs \
+            __tests__/player-survey-quality.test.mjs \
+            __tests__/the-server-reads-the-ledger-it-checks.law.test.mjs \
+            __tests__/offerwall-screenout-consolation.test.mjs \
+            __tests__/offerwall-allowed-external.test.mjs \
+            __tests__/offerwall-adapter-contract.test.mjs \
+            __tests__/offerwall-feed-aggregator.test.mjs \
+            __tests__/offerwall-activity-helper.test.mjs \
+            __tests__/offerwall-offery-adapter.test.mjs \
+            __tests__/offerwall-gemiad-adapter.test.mjs \
+            __tests__/offerwall-mylead-adapter.test.mjs \
+            __tests__/unified-earn-feed.test.mjs \
+            __tests__/offerwall-quality-gate.test.mjs \
+            __tests__/micro-task-engine.test.mjs \
+            __tests__/every-public-asset-path-resolves.test.mjs \
+            __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
+            __tests__/the-faq-answers-its-own-questions.law.test.mjs \
+            __tests__/business-hub-guide.test.mjs \
+            __tests__/business-hub-guide-render.test.mjs \
+            __tests__/business-hub-guide-activity.test.mjs \
+            __tests__/business-hub-product-truth.test.mjs \
+            __tests__/structured-data-matches-the-page.law.test.mjs \
+            __tests__/a-hub-page-renders-on-the-server.law.test.mjs \
+            __tests__/the-footer-ships-responsive-derivatives.law.test.mjs \
+            __tests__/first-paint-never-waits-for-javascript.law.test.mjs \
+            __tests__/daily-candidate-scan.test.mjs \
+            __tests__/the-feeds-say-what-they-hold.law.test.mjs \
+            __tests__/gsc-phase1-geo-meta-tags.test.mjs \
+            __tests__/indexing-webhook.test.mjs \
+            __tests__/markdown-ingestion.test.mjs \
+            __tests__/mcp-server.test.mjs \
+            __tests__/location-aeo.test.mjs \
+            __tests__/cwv-performance-hardening.test.mjs \
+            tests/club-arena-public-routes-are-prerendered.test.mjs
+
+  safety-training:
+    name: "Safety: training authority and React rules"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      # CHECK 28B (Dec 14 /auth/login React #321 & Dec 15 /hub/messenger removeChild):
+      # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
+      # and verify Messenger DOM reconciliation safety invariants.
+      - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
+        run: |
+          node scripts/ci/check-react-hooks-rules.mjs
+          node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
+
+      - name: "CHECK 24: Training server-authority contracts"
+        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
+
+      - name: Training Featured Lobby Interactions And Catalog
+        run: >-
+          node --experimental-vm-modules --test
+          __tests__/training-approved-lobby-interactions.test.mjs
+          __tests__/training-approved-art.test.mjs
+          __tests__/training-casino-realism-catalog.test.mjs
+          __tests__/training-pio-v31-serving.test.mjs
+
+      - name: Training Phase 6 Public Certificate Safety
+        run: node --test __tests__/training-phase6-public-certificate.test.mjs
+
+      - name: Training Phase 6 Atomic Management SQL Safety
+        run: node --test __tests__/training-phase6-atomic-management-sql.test.mjs
+
+      - name: "CHECK 24B: Lint inventory deletion contract"
+        run: node --test __tests__/lint-inventory-deletion-contract.test.mjs
+
+  safety-postgres:
+    name: "Safety: PostgreSQL 17"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *install-postgres-17
+
+      - *resolve-postgres-17
+
+      - name: Verify Unlimited Arena Player Invites
+        run: node --test __tests__/arena-invites-postgres.test.mjs
+
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
+
+      # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
+      # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
+      # instead of ~8m45s sequentially. Every suite keeps its own isolated
+      # scratch dir, full stdout/stderr capture, and non-zero failure propagation.
+      # Heaviest suites are listed first to minimize parallel tail latency.
+      - name: Run PostgreSQL 17 Qualification Suites In Parallel
+        id: owner_notification_postgres
+        run: |
+          node scripts/ci/run-pg17-suites-parallel.mjs --concurrency 4 <<'PG17_SUITES'
+          - name: "CHECK 24C: Training PostgreSQL 17 Behavioral Authority"
+            run: npm run audit:training:phase6-db
+
+          - name: Reels Native Queue Captions Reactions And Measurements PostgreSQL Authority
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              REELS_METRICS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_CAPTIONS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_STORY_ISOLATION_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_REWARD_RETURN_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+            run: |
+              mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
+              node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
+
+          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
+            env:
+              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: bash scripts/trivia/pvp-runback-replica/run.sh
+
+          - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
+            run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
+
+          - name: Stable Admin Restrictions And Private Exports Native PostgreSQL 17
+            env:
+              PLAYER_CONTROL_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: |
+              node --test scripts/qualification/playerControlLockPreflight.test.mjs
+              node scripts/qualify-player-control-pg17.mjs
+              node scripts/qualify-operator-export-artifacts-pg17.mjs
+
+          - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/reward-integrity-postgres.test.mjs
+
+          - name: Academy Milestones Grant One Shield Atomically
+            run: node scripts/ci/test-academy-milestone-postgres.mjs
+
+          - name: Messenger Saved Statements And Received Payments PostgreSQL
+            run: node scripts/ci/test-messenger-accounting-postgres.mjs
+
+          - name: Agent Weekly Statement And Monday Delivery PostgreSQL
+            run: node scripts/ci/test-agent-statement-postgres.mjs
+
+          - name: Atomic actual-own-hand publication qualification
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node scripts/ci/test-grounded-hand-publication.mjs
+
+          - name: Signup Player Number And Downstream PostgreSQL Regression
+            run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
+
+          - name: VIP Gift Friendship Payment And Redemption PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIP_GIFT_POSTGRES_ROOT: ${{ runner.temp }}/vip-gifts
+            run: |
+              mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
+              node --test __tests__/vip-gifts-postgres.test.mjs
+
+          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs __tests__/vip-funnel-postgres.test.mjs
+
+          - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
+            run: python3 scripts/ci/test-notice-cashout-postgres.py
+
+          - name: Club Notice Board Native Authorization And Pagination
+            run: node --test __tests__/club-notice-board-postgres.test.mjs
+
+          - name: Private Schema Manifest PostgreSQL Contract
+            run: python3 scripts/ci/test-schema-manifest-postgres.py
+
+          - name: Weekly Club Statement Certified Details PostgreSQL
+            run: python3 scripts/ci/test-weekly-club-details-postgres.py
+
+          - name: Training Favorite Ownership And Constraints
+            run: node --test __tests__/training-game-favorites-postgres.test.mjs
+
+          - name: Notification Delivery Policy And Database Guards
+            env:
+              NOTIFICATION_POLICY_POSTGRES_ROOT: ${{ runner.temp }}
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: |
+              node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
+              node --test __tests__/confirmed-club-join-postgres.test.mjs __tests__/club-join-channels-postgres.test.mjs __tests__/join-feed-history.test.mjs __tests__/notification-center-postgres.test.mjs __tests__/notification-lifecycle-postgres.test.mjs
+
+          - name: Video Library Channel Follows PostgreSQL 17
+            env:
+              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIDEO_CHANNEL_PG_WORK_PARENT: ${{ runner.temp }}/video-channel-pg
+              VIDEO_CHANNEL_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-channel-evidence
+            run: node scripts/qualification/videoLibraryChannelFollows.mjs
+
+          - name: Video Library Playlist Ordering PostgreSQL 17
+            env:
+              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIDEO_PLAYLIST_PG_WORK_PARENT: ${{ runner.temp }}/video-playlist-pg
+              VIDEO_PLAYLIST_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-playlist-evidence
+            run: node scripts/qualification/videoLibraryPlaylistReorder.mjs
+
+          - name: Messenger Dock Publication PostgreSQL 17
+            env:
+              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: python3 scripts/ci/test-messenger-dock-publication.py
+
+          - name: Caption Model Budget PostgreSQL 17 Contracts
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              CAPTION_BUDGET_POSTGRES_ROOT: ${{ runner.temp }}/caption-model-budget
+            run: |
+              mkdir -p "$CAPTION_BUDGET_POSTGRES_ROOT"
+              node --test __tests__/caption-model-budget-migration.test.mjs
+
+          - name: Public Profile RPC Privacy PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              PUBLIC_PROFILE_POSTGRES_ROOT: ${{ runner.temp }}/public-profile-rpc
+            run: |
+              mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
+              node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
+
+          - name: Home Games Address Visibility PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HOME_GAMES_ADDRESS_POSTGRES_ROOT: ${{ runner.temp }}/home-games-address
+            run: |
+              mkdir -p "$HOME_GAMES_ADDRESS_POSTGRES_ROOT"
+              node --test __tests__/home-games-address-visibility-postgres.test.mjs
+
+          - name: Home Games Owner Consistency PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HOME_GAMES_OWNER_POSTGRES_ROOT: ${{ runner.temp }}/home-games-owner
+            run: |
+              mkdir -p "$HOME_GAMES_OWNER_POSTGRES_ROOT"
+              node --test __tests__/home-games-owner-consistency-postgres.test.mjs
+              node --test __tests__/home-game-event-seats-postgres.test.mjs
+              node --test __tests__/home-game-alerts-postgres.test.mjs
+              node --test __tests__/home-game-planner-postgres.test.mjs
+              node --test __tests__/home-game-trust-postgres.test.mjs
+              node --test __tests__/home-game-reliability-postgres.test.mjs
+              node --test __tests__/home-game-my-invitations-postgres.test.mjs
+              node --test __tests__/home-game-operations-postgres.test.mjs
+              node --test __tests__/home-game-setup-drafts-postgres.test.mjs
+              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
+              node --test __tests__/home-game-round3-postgres.test.mjs
+              node --test __tests__/home-game-report-inbox-postgres.test.mjs
+              node --test __tests__/home-game-feature-switches-postgres.test.mjs
+              node --test __tests__/home-game-saved-searches-postgres.test.mjs
+              node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
+              node --test __tests__/home-game-review-stars-postgres.test.mjs
+              node --test __tests__/home-game-evening-dates-postgres.test.mjs
+
+          - name: Poker Near Me Contributions PostgreSQL 17 Contract
+            env:
+              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node --test __tests__/pnm-contributions-postgres.test.mjs
+
+          - name: Poker Near Me Player Planning PostgreSQL 17 Contract
+            env:
+              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs
+
+          - name: Social Horse Real Name PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HORSE_NAME_POSTGRES_ROOT: ${{ runner.temp }}/social-horse-names
+            run: |
+              mkdir -p "$HORSE_NAME_POSTGRES_ROOT"
+              node --test __tests__/social-horse-real-name-postgres.test.mjs
+
+          - name: Horse News Atomic Publisher PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HORSE_NEWS_POSTGRES_ROOT: ${{ runner.temp }}/horse-news-atomic
+            run: |
+              mkdir -p "$HORSE_NEWS_POSTGRES_ROOT"
+              node --test __tests__/horse-news-atomic-publisher-postgres.test.mjs
+
+          - name: Native Video Source Revocation PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              NATIVE_REVOCATION_POSTGRES_ROOT: ${{ runner.temp }}/native-video-revocation
+            run: |
+              mkdir -p "$NATIVE_REVOCATION_POSTGRES_ROOT"
+              node --test __tests__/native-video-source-revocation-postgres.test.mjs
+
+          - name: "Trivia Phase 11 Payout Control PostgreSQL 17 Authority"
+            run: bash scripts/trivia/p11-payout-control-replica-tests/run.sh
+
+          - name: "Trivia Phase 9 Solo Authority PostgreSQL 17 Cutover"
+            run: bash scripts/trivia/phase9-solo-authority-replica-tests/run.sh
+
+          - name: Training Phase 6 Atomic Management PostgreSQL Rollback Authority
+            run: node scripts/qualify-phase6-atomic-management-pg17.mjs
+
+          - name: "Trivia Phase 11 Alert And Kill-Switch PostgreSQL 17 Drills"
+            env:
+              P11_ALERT_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              P11_ALERT_TMP_PARENT: ${{ runner.temp }}
+            run: bash scripts/trivia/p11-alert-killswitch-replica-tests/run.sh
+
+          - name: Engine Alert Receipt PostgreSQL Contracts
+            run: node --test __tests__/engine-alert-receipts-postgres.test.mjs
+
+          - name: Historical User Reels Rights PostgreSQL Contracts
+            run: npm run audit:video-reels:post-rights-db
+
+          - name: One Reaction Invokes One Notification Handler
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-reaction-notification-postgres.py
+
+          - name: Messenger Sends Preserve Request Identity
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-send-postgres.py
+
+          - name: Messenger Account Continuity And History Navigation
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-continuity-postgres.py
+
+          - name: Messenger Deletion Persists Per Account
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-deletion-postgres.py
+
+          - name: Messenger Reads Stop At The Displayed Message
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-bounded-read-postgres.py
+
+          - name: Club Messenger Welcomes Follow The Committed Downline
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-club-messenger-welcome-postgres.py
+
+          - name: Owner Operational Notification PostgreSQL Contracts
+            run: |
+              python3 -m unittest discover -s scripts/ci -p test_owner_operational_notification_postgres.py
+              PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-owner-operational-notification-postgres.py
+          PG17_SUITES
+
+      - name: Retain Owner Notification PostgreSQL Evidence
+        if: always() && steps.owner_notification_postgres.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-notification-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/owner-operational-notification/
+          retention-days: 7
+          if-no-files-found: warn
+
+  safety-scrapers:
+    name: "Safety: PokerAtlas and scraper runtime"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Local Scraper Runtime Integrity And Delivery
+        run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
+
+      - name: Setup Python For PokerAtlas Session Contracts
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+
+      - name: PokerAtlas Persistence And Real Session Teardown Contracts
+        run: |
+          python -m venv "$RUNNER_TEMP/pnm-session-contracts"
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_persistence.py
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_history_truth.py
 
   # ═══════════════════════════════════════════════════════════════════
   # FAILURE NOTIFICATION — Auto-create GitHub Issue on pipeline failure

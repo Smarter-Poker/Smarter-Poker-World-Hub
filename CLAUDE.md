@@ -113,6 +113,24 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
+   The migration endpoint (MCP `apply_migration`) is this repository's install
+   route for the objects this repository's migrations define. It is not a route
+   for a function a Club Arena migration defines (`fn_ca_*`, the terms, money,
+   seat and engine functions): those install only from Club Arena's protected
+   main. Before changing any function, find the newest migration that defines
+   it, in both repositories, and read both repositories' open pull requests and
+   Club Arena's refused `Apply Merged Migration` runs for a fix already merged
+   and waiting. On 2026-12-24 a session fixing a live login lock-out installed
+   `fn_ca_accept_terms_revision` directly (version 20261224141724) while Club
+   Arena's own fix (20261224105002) sat merged behind a refused older file. The
+   direct install ended the lock-out, and then made 20261224105002 fail its
+   `@replaces-md5` check, which held every newer Club Arena migration until
+   Club Arena #14259 recorded it. Only an active outage justifies it, and then
+   the same session records the byte-exact statement on Club Arena's main as
+   its next step (Club Arena CLAUDE.md, Production DDL policy rule 11) and says
+   so on the pull request that owns the queued fix.
+
 ### 1.3 Push, merge and publication
 
 Use normal Git in an owned worktree and the configured authenticated GitHub
@@ -158,7 +176,7 @@ shared-clone local-build script and its skip flags are not the active route.
 - CHECK 1: No `.single()` calls (must use `.maybeSingle()`)
 - CHECK 2: No unused React hook imports
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
-- CHECK 4: No merge conflict markers in source files
+- CHECK 4: moved 2026-12-24 to the required `No Conflict Markers`, its only home
 - CHECK 5: TypeScript compilation (advisory, does not block)
 - CHECK 15: Commit author resolves to a GitHub user (RULE 3). Vercel will not
   build a commit it cannot attribute — the deployment goes to **BLOCKED** with
@@ -757,6 +775,26 @@ an initial or a dead link (repaired 2026-12-23). Pinned by
 `__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
 `20261223050954`.
 
+## 10.72 NO ADDRESS SAYS HORSES, AND A MESSAGE SHOWS A SHORT LINK (Dan, 2026-12-24, BINDING)
+
+Dan, verbatim: "no link anywhere inside of smarter.poker should ever say horses
+... If this is for the admin page, change horses to Admin, and full links
+should never be shown like this in messenger, it should be displayed as a short
+link." The staff console lives at `/admin` (`/admin/sql-console`,
+`/admin/hg-moderation`, `/admin/hand-reviews`); `/horses/:path*` redirects there
+permanently. No page is published under `pages/horses`, and no page, component,
+library or database function writes a `/horses` page address. `/api/horses/*`
+is an internal address nobody is shown and is unchanged. Message text draws a
+web address through `shortLinkLabel` (`src/lib/messenger/shortLinkLabel.mjs`):
+no scheme, no query string, a long path cut; `href` keeps the full address.
+
+Why it broke: the console was published at `/horses` when it was built, the
+Help Ticket function `fn_route_bug_report_to_owner` carried that address
+(changed by migration 20261224160508), and `MessageContent` printed each
+address in full. Pinned by
+`__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
+the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.
@@ -915,38 +953,19 @@ GitHub's environment to execute:
 - **Historical, inactive release entry:** `branch-protection-watchdog.yml` — daily 09:00 UTC, auto-corrects `main` branch protection (added 2026-05-10 with PR #302)
 - **Historical, inactive release entry:** `push-velocity-watchdog.yml` — hourly during work hours, alerts via GitHub Issue if no commits land on main for >4h (added 2026-05-10 after the 3h CHECK 6c stall)
 - **Historical, inactive release entry:** `vercel-deploy-retry.yml` — already present in the CHECK 6c allowlist but previously missing from this list; recorded here to remove the doc/CI drift.
-- **Historical, inactive release entry:** `agent-autopilot.yml` — formerly an every-10-minutes sweep that enables squash auto-merge
-  on open pull requests and refreshes a branch only when it cannot merge as it
-  stands. It is CI-side work by definition: it operates on GitHub pull requests
-  through the GitHub API and has no application logic and no database access,
-  so Open Claw is not merely inconvenient here, it is the wrong layer. Added to
-  this list and to CHECK 6c on 2026-08-22 — the workflow was rolled out across
-  all seven repos without either, and CHECK 6 had been failing on `main` ever
-  since, which is one of the two reasons Pre-Deploy Safety Checks could not be
-  made a required check.
-  **Correction (2026-11-27): this entry is NOT inactive.** `agent-autopilot.yml`
-  still runs on `pull_request_target`, and together with
-  `agent-branch-proposal.yml` and `agent-open-pr.yml` it opens a PR for a pushed
-  agent branch and squash auto-merges it once required checks pass. That chain
-  merged a handoff bookmark (`bookmark/video-library-smarterdesign-2026-11-27`,
-  PR #3170) into production without owner approval. Since #3182 all three call
-  `.github/scripts/unfinished-work-guard.sh`. Only an explicit signal holds
-  work: a branch with a `bookmark`, `handoff` or `wip` path segment; a head
-  commit subject that starts with a marker (`wip`, `[wip]`, `bookmark:`,
-  `bookmark(`, `handoff:`, `handoff(`, `do-not-ship:`) or contains
-  `[do-not-ship]` anywhere; a draft PR; or a PR carrying the `do-not-ship`
-  label (the older `do-not-merge`, `hold` and `wip` labels hold too). Such work
-  never gets a PR from automation and never gets auto-merge. The word
-  "bookmark" or "unfinished" in an ordinary subject is NOT a marker, so
-  "feat(video-library): bookmark timestamps" ships normally (the first version
-  of the guard matched the bare words and silently refused real features).
-  Autopilot also runs on `labeled`/`unlabeled`: labelling an already-queued PR
-  `do-not-ship` turns its auto-merge off, and removing the label queues it
-  again. Pinned by `tests/unfinished-work-is-never-auto-merged.test.mjs`.
-  To park work without shipping it, push it under `bookmark/`, `handoff/` or
-  `wip/`, mark the head commit `wip:` or `[do-not-ship]`, label its PR
-  `do-not-ship`, or keep the PR in draft. A push to any other agent branch
-  should be treated as a release.
+- ~~`agent-autopilot.yml`~~ — **DELETED 2026-12-24.** The owner retired autopilot on
+  September 17: the agent that owns a pull request merges it (PUBLISHING.md).
+  Nothing in this repository merges by itself. The file had also been dead
+  since 2026-12-02, when GitHub began refusing `pull_request_target` in public
+  repositories by default: every run ended `startup_failure`, with no job and
+  no log. Do not use that event here. `agent-branch-proposal.yml` and
+  `agent-open-pr.yml` still open a PR for a pushed agent branch, unless
+  `.github/scripts/unfinished-work-guard.sh` holds it: a branch with a
+  `bookmark`, `handoff` or `wip` path segment, or a head commit subject that
+  starts with `wip`, `[wip]`, `bookmark:`, `bookmark(`, `handoff:`, `handoff(`
+  or `do-not-ship:`, or contains `[do-not-ship]`. That guard exists because on
+  2026-11-27 a handoff bookmark (PR #3170) was opened and auto-merged into
+  production. Pinned by `tests/unfinished-work-is-never-auto-merged.test.mjs`.
 - **Historical, inactive release entry:** `publish-watchdog.yml` — formerly every 15 minutes, compared `main`'s HEAD against the
   short sha `/api/health` reports and raises a self-closing issue when they
   diverge past a 20-minute budget. It cannot live in Open Claw: it asks GitHub

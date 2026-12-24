@@ -17,18 +17,19 @@ import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
+import { computeStreak } from '../streakBonus.mjs';
 import {
-  buildPlayerRatingSignalsMap,
+  buildPlayerRatings,
   cleanMicroTaskTitle,
-  computeMicroTaskRating,
   describeMicroTask,
+  playerRatingOf,
+  ratingKeyOf,
 } from '../ratings.mjs';
 import {
   OFFER_CATEGORIES,
   clickUrlCarriesUserId,
   dedupeKey,
   dropUnpaidOffers,
-  estimateOfferMinutes,
   normalizeOffer,
 } from '../adapters/contract.mjs';
 import {
@@ -44,12 +45,6 @@ import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engin
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = 24;
 export const FAST_CREDIT_MAX_MINUTES = 15;
-const STREAK_MILESTONES = Object.freeze([
-  { days: 3, bonusDiamonds: 150 },
-  { days: 7, bonusDiamonds: 500 },
-  { days: 14, bonusDiamonds: 1200 },
-  { days: 30, bonusDiamonds: 3000 },
-]);
 
 export function buildSurveyTargetingParams(surveyRow, country = '') {
   const params = {};
@@ -184,23 +179,24 @@ export function computeCreditLatencyStats({
   };
 }
 
-export function effectiveYieldScore(offer, ratingSignalsMap = null) {
+// Used only to pick between two partners' copies of one task. Never shown.
+const UNRATED_QUALITY = 4;
+
+export function effectiveYieldScore(offer, playerRatings = null) {
   const payout = Math.max(0, Number(offer?.payoutDiamonds) || 0);
   if (payout <= 0) return 0;
   const rawSuccess = Number(offer?.successRate ?? offer?.measured_success_rate);
   const successFactor = Number.isFinite(rawSuccess) && rawSuccess > 0
     ? Math.min(1, Math.max(0.1, rawSuccess > 1 ? rawSuccess / 100 : rawSuccess))
     : 0.8;
-  const key = String(offer?.id || '').trim().toLowerCase();
-  const explicitRating = Number(offer?.rating);
-  const ratingVal = Number.isFinite(explicitRating) && explicitRating >= 1 && explicitRating <= 5
-    ? explicitRating
-    : computeMicroTaskRating(offer, ratingSignalsMap?.get?.(key) || null).rating;
+  const partnerScore = Number(offer?.rating);
+  const ratingVal = playerRatingOf(playerRatings?.get?.(ratingKeyOf(offer))).rating
+    ?? (partnerScore >= 1 && partnerScore <= 5 ? partnerScore : UNRATED_QUALITY);
   const ratingFactor = Math.min(1, Math.max(0.2, ratingVal / 5));
   return payout * successFactor * ratingFactor;
 }
 
-export function dedupeOffersByEffectiveYield(offers, ratingSignalsMap = null) {
+export function dedupeOffersByEffectiveYield(offers, playerRatings = null) {
   const best = new Map();
   for (const offer of Array.isArray(offers) ? offers : []) {
     if (!offer) continue;
@@ -221,8 +217,8 @@ export function dedupeOffersByEffectiveYield(offers, ratingSignalsMap = null) {
       best.set(key, offer);
       continue;
     }
-    const nextScore = effectiveYieldScore(offer, ratingSignalsMap);
-    const currScore = effectiveYieldScore(current, ratingSignalsMap);
+    const nextScore = effectiveYieldScore(offer, playerRatings);
+    const currScore = effectiveYieldScore(current, playerRatings);
     if (nextScore > currScore || (nextScore === currScore && (offer.payoutDiamonds || 0) > (current.payoutDiamonds || 0))) {
       best.set(key, offer);
     }
@@ -265,45 +261,23 @@ export function extractPaidMilestonesByOffer(ledgerRows = []) {
   return map;
 }
 
-export function computeDailyMicroTaskStreak(ledgerRows = [], now = Date.now()) {
-  const toUtcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const todayDay = toUtcDay(now);
-  const yesterdayDay = toUtcDay(now - 86_400_000);
-  const activeDays = new Set();
-  let earnedTodayCount = 0;
-
-  for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    const status = String(row?.status || '').trim().toLowerCase();
-    if (status === 'reversed') continue;
-    if (status && status !== 'credited' && status !== 'screened_out') continue;
-    const ts = Date.parse(row?.created_at || '');
-    if (!Number.isFinite(ts)) continue;
-    const day = toUtcDay(ts);
-    activeDays.add(day);
-    if (day === todayDay) earnedTodayCount += 1;
-  }
-
-  let currentDays = 0;
-  let cursorMs = activeDays.has(todayDay) ? now : (activeDays.has(yesterdayDay) ? now - 86_400_000 : null);
-  while (cursorMs !== null) {
-    const day = toUtcDay(cursorMs);
-    if (!activeDays.has(day)) break;
-    currentDays += 1;
-    cursorMs -= 86_400_000;
-  }
-
-  const nextMilestone = STREAK_MILESTONES.find((m) => m.days > currentDays)
-    || { days: currentDays + 7, bonusDiamonds: 3000 };
-
-  return {
-    currentDays,
-    nextMilestoneDays: nextMilestone.days,
-    nextBonusDiamonds: nextMilestone.bonusDiamonds,
-    earnedTodayCount,
-  };
+function isMilestonePaid(milestone, paidTokens) {
+  const id = String(milestone?.id || '').trim().toLowerCase();
+  const title = String(milestone?.title || '').trim().toLowerCase();
+  return Boolean(paidTokens && ((id && paidTokens.has(id)) || (title && paidTokens.has(title))));
 }
 
-export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
+function countPaidMilestones(milestones, paidTokens) {
+  return milestones.filter((milestone) => isMilestonePaid(milestone, paidTokens)).length;
+}
+
+/** The milestones that pay something. A step worth nothing never keeps an offer open. */
+function payingMilestones(milestones) {
+  return (Array.isArray(milestones) ? milestones : []).filter((milestone) => Number(milestone?.payoutDiamonds) > 0);
+}
+
+// CPX allows a survey list to be kept 120 seconds at most.
+export const OFFER_FEED_CACHE_MS = 2 * 60 * 1000;
 
 const cache = new Map();
 
@@ -466,6 +440,11 @@ function extractOfferIdFromPayload(rawPayload) {
   return '';
 }
 
+/** Measured or partner-stated minutes stored for a catalog row, or null. */
+function catalogMinutes(row) {
+  return Number(row?.estimated_minutes || row?.claimed_minutes) || null;
+}
+
 export function buildUserOfferHistory({
   surveyRow = null,
   surveyCompleted = false,
@@ -492,6 +471,9 @@ export function buildUserOfferHistory({
   if (surveyCompleted) {
     completedOfferIds.add('smarterpoker:player-survey');
     completedOfferIds.add('smarter:player_profile_survey');
+  }
+  // A survey that failed its quality check is over but paid nothing.
+  if (surveyCompleted && (!surveyRow || surveyRow.rewarded_at)) {
     completedMap.set('smarterpoker:player-survey', {
       id: 'smarterpoker:player-survey',
       provider: 'smarterpoker',
@@ -534,10 +516,7 @@ export function buildUserOfferHistory({
           0,
           Math.floor(Number(row?.diamonds || prev?.payoutDiamonds || catRow?.payout_diamonds || 0) || 0),
         ),
-        estimatedMinutes: Number(catRow?.estimated_minutes || catRow?.claimed_minutes || 0) || estimateOfferMinutes({
-          category: row?.category || catRow?.category || 'other',
-          title: row?.title || catRow?.title || '',
-        }),
+        estimatedMinutes: catalogMinutes(catRow),
         startedAt: prev?.startedAt || row?.created_at || '',
         repeatable,
       });
@@ -565,7 +544,7 @@ export function buildUserOfferHistory({
         id: key,
         provider: prov,
         title: String(row?.title || catRow?.title || `${prov} Offer`).trim(),
-        diamonds: Math.max(0, Math.floor(Number(row?.diamonds || catRow?.payout_diamonds || 0) || 0)),
+        diamonds: Math.max(0, Math.floor(Number(row?.diamonds ?? catRow?.payout_diamonds) || 0)),
         completedAt: row?.created_at || '',
         status: event === 'screened_out' ? 'screened_out' : 'credited',
       });
@@ -593,6 +572,32 @@ export function buildUserOfferHistory({
         diamonds: Math.max(0, Math.floor(Number(row?.diamonds || 0) || 0)),
         completedAt: row?.created_at || '',
         status: String(row?.status || 'credited'),
+      });
+    }
+  }
+
+  // A multi-step offer pays per milestone. It is finished when the last paying
+  // milestone is, not at the first payment.
+  const paidMilestones = extractPaidMilestonesByOffer(ledgerRows);
+  for (const [key, catRow] of catalogByKey) {
+    if (!completedOfferIds.has(key)) continue;
+    const paying = payingMilestones(catRow.milestones);
+    const paidCount = countPaidMilestones(paying, paidMilestones.get(key.toLowerCase()));
+    if (paidCount === 0 || paidCount >= paying.length) continue;
+    const paidRow = completedMap.get(key);
+    completedOfferIds.delete(key);
+    completedMap.delete(key);
+    if (!startedMap.has(key)) {
+      startedMap.set(key, {
+        id: key,
+        offerId: key.slice(key.indexOf(':') + 1),
+        provider: key.slice(0, key.indexOf(':')),
+        title: String(catRow.title || paidRow?.title || 'Micro Task').trim(),
+        category: String(catRow.category || 'other').trim(),
+        payoutDiamonds: Math.max(0, Math.floor(Number(catRow.payout_diamonds) || 0)),
+        estimatedMinutes: catalogMinutes(catRow),
+        startedAt: paidRow?.completedAt || '',
+        repeatable: false,
       });
     }
   }
@@ -701,6 +706,7 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       estimatedMinutes: row.estimated_minutes ?? row.claimed_minutes,
       devices: Array.isArray(row.devices) ? row.devices : [],
       repeatable: false,
+      milestones: Array.isArray(row.milestones) ? row.milestones : [],
       clickUrl,
       rating: row.rating,
       conversion: row.conversion,
@@ -708,7 +714,9 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       createdAt: row.first_seen_at || row.updated_at || '',
       successRate: row.measured_success_rate,
     }, env);
-    if (normalized) out.push(normalized);
+    if (!normalized) continue;
+    const previousPayout = Math.floor(Number(row.previous_payout_diamonds) || 0);
+    out.push(previousPayout > 0 ? { ...normalized, previousPayoutDiamonds: previousPayout } : normalized);
   }
   return out;
 }
@@ -798,7 +806,7 @@ export async function buildOfferFeed({
     now,
   });
 
-  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -813,7 +821,11 @@ export async function buildOfferFeed({
     return { ...cached, cached: true };
   }
 
-  const catalogNormalized = normalizeCatalogOfferRows(catalogRows, { userId, env });
+  // The catalog is synced from a United States address, so it holds offers that
+  // track for United States players. Everyone else gets offers the partners
+  // return for their own address and country.
+  const catalogServesPlayer = !country || country === 'US';
+  const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
@@ -856,10 +868,7 @@ export async function buildOfferFeed({
     return true;
   });
 
-  const ratingSignalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: playerRatingRows,
-    outcomeRows: globalOutcomeRows,
-  });
+  const playerRatings = buildPlayerRatings(playerRatingRows);
   const latencyStats = computeCreditLatencyStats({
     activityRows,
     ledgerRows,
@@ -868,7 +877,7 @@ export async function buildOfferFeed({
   const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
 
   const unpaidDropped = dropHiddenHostedWalls(
-    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), ratingSignalsMap),
+    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), playerRatings),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(
@@ -891,10 +900,9 @@ export async function buildOfferFeed({
     sortByHighestPayout([...featuredKept, ...gated])
       .map((offer) => {
         const withArt = withFirstPartyHeroImage(offer);
-        const offerKeyLower = String(withArt.id || '').trim().toLowerCase();
-        const signals = ratingSignalsMap.get(offerKeyLower) || null;
-        const ratingInfo = computeMicroTaskRating(withArt, signals);
-        if (!isFeaturedPlayerSurvey(withArt) && shouldAutoHidePoorPlayerRating(ratingInfo, signals)) {
+        const offerKeyLower = ratingKeyOf(withArt);
+        const ratingInfo = playerRatingOf(playerRatings.get(offerKeyLower));
+        if (!isFeaturedPlayerSurvey(withArt) && shouldAutoHidePoorPlayerRating(ratingInfo)) {
           return null;
         }
         const userRating = userRatingsByKey.get(offerKeyLower) ?? null;
@@ -905,9 +913,7 @@ export async function buildOfferFeed({
         let paidMilestonesCount = 0;
         if (Array.isArray(milestones) && milestones.length > 0) {
           milestones = milestones.map((m) => {
-            const idTok = String(m?.id || '').trim().toLowerCase();
-            const titleTok = String(m?.title || '').trim().toLowerCase();
-            const isPaid = Boolean(paidTokens && ((idTok && paidTokens.has(idTok)) || (titleTok && paidTokens.has(titleTok))));
+            const isPaid = isMilestonePaid(m, paidTokens);
             if (isPaid) paidMilestonesCount += 1;
             return { ...m, paid: isPaid };
           });
@@ -916,6 +922,7 @@ export async function buildOfferFeed({
           ...withArt,
           title: cleanMicroTaskTitle(withArt.title),
           description: describeMicroTask(withArt),
+          // Replaces the partner's own score, which is not a player rating.
           rating: ratingInfo.rating,
           ratingCount: ratingInfo.ratingCount,
           playerRatingsCount: ratingInfo.playerRatingsCount,
@@ -971,7 +978,7 @@ export async function buildOfferFeed({
     ledgerRows,
     now,
   });
-  const streak = computeDailyMicroTaskStreak(ledgerRows, now);
+  const streak = computeStreak(ledgerRows, now);
   const normalizedReferralProgress = referralProgress && typeof referralProgress === 'object'
     ? {
       totalInvited: Math.max(0, Math.floor(Number(referralProgress.totalInvited) || 0)),

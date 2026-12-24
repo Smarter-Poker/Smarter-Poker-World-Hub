@@ -2,21 +2,27 @@
 
 Partner walls live on the existing Smarter Rewards page, Earn Diamonds tab (`/hub/smarter-rewards`). A wall is shown only when every env var for that provider is set. Nothing credits until the matching postback secret is configured.
 
-Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_USER_SHARE` of the publisher payout (default 1), floored. $1.00 received is 100 diamonds. When a postback includes publisher USD, diamonds are computed from that USD amount at 100 diamonds per dollar. A provider currency amount is used only when USD is absent, and only matches that rule when the provider dashboard is set to 100 Diamonds per USD. If both amounts are present and disagree, the USD amount is credited and the ledger records `currency_usd_mismatch`. Offerwall credits use `OFFERWALL_DAILY_DIAMOND_CAP` (default 5000) and do not consume the catalog activity cap of 110 / 150. The terms page is unchanged. Diamonds have no cash value.
+Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_USER_SHARE` of the publisher payout (default 1), floored. $1.00 received is 100 diamonds. When a postback includes publisher USD, diamonds are computed from that USD amount at 100 diamonds per dollar. A provider currency amount is used only when USD is absent, and only matches that rule when the provider dashboard is set to 100 Diamonds per USD. If both amounts are present and disagree, the USD amount is credited and the ledger records `currency_usd_mismatch`. Offerwall credits have no daily limit unless `OFFERWALL_DAILY_DIAMOND_CAP` is set, and do not consume the catalog activity cap of 110 / 150. The terms page is unchanged. Diamonds have no cash value.
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
 ## Survey screen-out
 
-Every wall entry and native offer card shows: `You may not qualify; if screened out you still get 50% of the listed Diamonds.`
+Survey entries show `SCREENOUT_DISCLOSURE` from `src/lib/offerwall/screenout.mjs`: `You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.` It is not a guarantee: a partner that sends no screen-out callback pays nothing for one.
 
-When a live postback reports screen-out, disqualification, or terminate, `fn_offerwall_settle` records ledger status and activity event `screened_out`, once per provider transaction id. House consolation is 50% of the listed Diamonds, floored. If the listed amount is missing, consolation is 0. A provider screen-out payout is added only when the provider actually paid. The whole screen-out credit counts inside `OFFERWALL_DAILY_DIAMOND_CAP`. Diamonds have no cash value.
+When a live postback reports screen-out, disqualification, or terminate, `fn_offerwall_settle` records ledger status and activity event `screened_out`, once per provider transaction id. House consolation is 50% of the listed Diamonds, floored. If the listed amount is missing, consolation is 0. A provider screen-out payout is added only when the provider actually paid. House consolation stops at 500 Diamonds per player per Chicago day; the partner-paid part does not. Both count inside `OFFERWALL_DAILY_DIAMOND_CAP` when it is set. Diamonds have no cash value.
 
 Offerwall.GG documents postback status `credited` or `reversed` only. Placement currency name, including `GGs` on placement 10149, is a dashboard setting. Native lists in this app say Diamonds.
 
 In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Earn Diamonds shows a curated Top list ranked across providers. Hosted iframes stay off until a provider can filter categories server-side. Offers that require a purchase, deposit, wager, credit card, loan, insurance quote, or paid trial stay out of the curated list. External navigation is allowed only to the app stores.
 
 The optional Suggested For You profile is stored in `offerwall_player_profile`. Authenticated players can read only their own row. The service role can read and save a profile. It cannot delete profile rows.
+
+## Ratings and times
+
+A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.
+
+`estimatedMinutes` is the partner's number, or the measured median, or `null`. Screens show no time for `null`, and it sorts last by time.
 
 ## Postback URLs
 
@@ -35,7 +41,7 @@ The optional Suggested For You profile is stored in `offerwall_player_profile`. 
 | Monlix | `https://smarter.poker/api/offerwall/monlix?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&virtual_currency_reward={virtual_currency_reward}&status={status}&secret={secretKey}` |
 | inBrain.ai | `https://smarter.poker/api/offerwall/inbrain` |
 | TimeWall | `https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}` |
-| Prime Surveys | `https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}` |
+| Prime (surveys and games) | `https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&status={status}&reward={reward}&payout={payout}&offer_id={offer_hash}&offer_name={offer_name}&event_id={task_uuid}&event_name={task_name}` (Prime adds `hash`; set the dashboard to 100 Diamonds per dollar) |
 | TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
 | RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
 | RewardTym | `https://smarter.poker/api/offerwall/rewardtym` |
@@ -49,14 +55,15 @@ Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed
 Shared:
 
 - `OFFERWALL_USER_SHARE` default `1`
-- `OFFERWALL_DAILY_DIAMOND_CAP` default `5000`
+- `OFFERWALL_DAILY_DIAMOND_CAP` no limit when unset
+- `OFFERWALL_SCREENOUT_CONSOLATION_DAILY_CAP` default `500`
 - `OFFERWALL_<PROVIDER>_USER_SHARE` optional per-provider override
 
 Providers:
 
 - BitLabs: `BITLABS_API_TOKEN`, `BITLABS_APP_SECRET`
 - ayeT-Studios: `AYET_ADSLOT_ID`, `AYET_API_KEY`
-- CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`
+- CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`. Surveys are asked for per player and never stored in the shared catalog
 - TheoremReach: `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET`
 - AdGem: `ADGEM_APP_ID`, `ADGEM_POSTBACK_KEY`, optional `ADGEM_POSTBACK_IPS`
 - Lootably: `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_POSTBACK_SECRET`
@@ -67,7 +74,7 @@ Providers:
 - Monlix: `MONLIX_APP_KEY`, `MONLIX_APP_ZONE_ID`, `MONLIX_SECRET_KEY`
 - inBrain.ai: `INBRAIN_WALL_URL` (include `{userId}`), `INBRAIN_CALLBACK_SECRET`
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
-- Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
+- Prime: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET` (the dashboard security hash salt). No offer feed yet: their docs do not show the link format, and our launch route opens only links that carry the player id
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
 - RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. The Earn Diamonds tab stays hidden until `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
@@ -82,7 +89,7 @@ RewardTym sends a POST JSON body, and the same fields are accepted as GET query 
 
 AdMantum sends a POST. The same fields are accepted from the body or the query: `user_id`, `amount`, `payout`, `transaction_id`, `status`, `offer_id`, and `hash`. `hash` is MD5 of `user_id + offer_id + amount + ADMANTUM_SECRET_KEY` with no separators. The hex compare ignores case. Status `1` credits `payout` at 100 diamonds per dollar, or `amount` when `payout` is missing. Status `0` reverses the earlier credit for that user and offer. The reversal has its own `transaction_id`, and a repeated `transaction_id` does not pay or debit twice. The response body is `OK`. The wall is `https://www.admantum.com/offers?appid=...&uid=...` and the card stays hidden until both env vars are set.
 
-OGAds has no hosted wall. The Earn Diamonds tab loads offers from `OGADS_API_ENDPOINT` on the server with `Authorization: Bearer` and the API key. The request sends the player's IP, user agent, `site=smarter.poker`, language, and `aff_sub4=<uid>.<hmac>`. The hmac is the first 16 hex characters of HMAC-SHA256 of the user id, keyed from the API key. `ctype` is left unset. The list shows each returned offer that pays more than $0: name, description, payout times 100 Diamonds, and icon. OGAds sends `payout` as a decimal string. A `$` prefix or a nested amount is accepted. An offer whose payout is missing, unreadable, or `0.00` is hidden, because it cannot credit Diamonds. A click opens a store URL through `/api/offerwall/out`. Every other offer link opens in the in-app frame. The postback is a GET. OGAds does not sign it, so the hmac in `user_id` is verified and `aff_id` must be `50752`. The credit uses payout at 100 Diamonds per dollar, the daily cap applies, and the idempotency key is `(offer_id, uid, ran)`, or `ts` when `ran` is empty. The response body is `1`.
+OGAds has no hosted wall. The Earn Diamonds tab loads offers from `OGADS_API_ENDPOINT` on the server with `Authorization: Bearer` and the API key. The request sends the player's IP, user agent, `site=smarter.poker`, language, and `aff_sub4=<uid>.<hmac>`. The hmac is the first 16 hex characters of HMAC-SHA256 of the user id, keyed from the API key. `ctype` is left unset. The list shows each returned offer that pays more than $0: name, description, payout times 100 Diamonds, and icon. OGAds sends `payout` as a decimal string. A `$` prefix or a nested amount is accepted. An offer whose payout is missing, unreadable, or `0.00` is hidden, because it cannot credit Diamonds. A click opens a store URL through `/api/offerwall/out`. Every other offer link opens in the in-app frame. The postback is a GET. OGAds does not sign it, so the hmac in `user_id` is verified, `aff_id` must be `50752`, and the sender must be proven: the call comes from an address in `OGADS_POSTBACK_IPS` (built-in list, or the env value) or carries `secret` equal to `OGADS_POSTBACK_SECRET`. Any other call is held as `pending` once per player and offer, raises `OfferwallConversionHeld`, and never credits. The credit uses payout at 100 Diamonds per dollar, the daily cap applies, and the idempotency key is `(offer_id, uid, ran)`, or `ts` when `ran` is empty. The response body is `1`.
 
 Offerwall.GG accepts GET and POST. The placement URL uses `user`, `tx`, `amount`, `status`, `test`, and `sig`. The full names `userId`, `transactionId`, `currencyAmount`, `payoutUsd`, and `signature` are accepted too. `sig` is HMAC-SHA256 of `userId:transactionId:currencyAmount`, keyed with `OFFERWALLGG_SECRET_KEY`, compared in constant time and without regard to hex case. `amount` is already Diamonds. Fractional amounts are floored, and the daily cap still applies. Status `credited` credits. Status `reversed` debits, and the amount arrives negative. `test=1` returns `OK` and does not credit. A repeated `(transactionId, status)` does not pay or debit twice. The wall is `https://offerwall.gg/wall/{publicKey}?userId=...`. The card stays hidden until `OFFERWALLGG_PUBLIC_KEY`, `OFFERWALLGG_SECRET_KEY`, and `OFFERWALLGG_PLACEMENT_ID` are set. Domain verification is the meta tag in the document head and `public/offerwall.txt`. `/offerwall.txt` is on the geo allow list, and `www` redirects to the apex with the same path.
 

@@ -9,14 +9,11 @@
 import {
   OFFER_CATEGORIES,
   categoryLabel as baseCategoryLabel,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   normalizeMilestones,
 } from './adapters/contract.mjs';
-import {
-  cleanMicroTaskTitle,
-  computeMicroTaskRating,
-  describeMicroTask,
-} from './ratings.mjs';
+import { cleanMicroTaskTitle, describeMicroTask } from './ratings.mjs';
+import { SCREENOUT_DISCLOSURE } from './screenout.mjs';
 import { dedupeAdjacentOfferArt } from './microTaskArt.mjs';
 
 export { dedupeAdjacentOfferArt };
@@ -60,8 +57,7 @@ export const RATE_PATH = '/api/offerwall/rate';
 export const DAILY_CAP_DEFAULT = null;
 export const QUICK_WIN_MINUTES = 5;
 export const PAGE_SIZE = 48;
-export const SURVEY_DISCLOSURE =
-  'You may not qualify; if screened out you still get 50% of the listed Diamonds.';
+export const SURVEY_DISCLOSURE = SCREENOUT_DISCLOSURE;
 
 export const RELIABLE_CATEGORY_IDS = Object.freeze([
   'videos',
@@ -162,16 +158,43 @@ export function diamondsOf(offer) {
   return amount === null ? 0 : Math.max(0, Math.floor(amount));
 }
 
+/** Minutes the task takes, or null when nobody has said. */
 export function minutesOf(offer) {
   const amount = finiteNumber(offer?.estimatedMinutes);
   if (amount !== null && amount > 0) return amount;
-  return estimateOfferMinutes(offer || {});
+  return statedOfferMinutes(offer);
+}
+
+/** "8 Min", or an empty string when the time is unknown. */
+export function minutesLabel(offer) {
+  const minutes = minutesOf(offer);
+  return minutes === null ? '' : `${Math.max(1, Math.round(minutes))} Min`;
+}
+
+/** Shorter first (or longer first). A task with no known time always comes last. */
+function compareMinutes(left, right, direction = 1) {
+  const a = minutesOf(left);
+  const b = minutesOf(right);
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return (a - b) * direction;
+}
+
+/** Average player stars, or null when no player has rated the task. */
+export function playerStarsOf(offer) {
+  const rating = finiteNumber(offer?.rating);
+  const count = finiteNumber(offer?.ratingCount ?? offer?.rating_count);
+  if (rating === null || rating < 1 || rating > 5 || count === null || count < 1) return null;
+  return Math.round(rating * 10) / 10;
+}
+
+export function ratingCountLabel(offer) {
+  const count = Math.floor(Number(offer?.ratingCount) || 0);
+  return `${count.toLocaleString('en-US')} Player Rating${count === 1 ? '' : 's'}`;
 }
 
 export function diamondsPerMinute(offer) {
   const minutes = minutesOf(offer);
-  if (minutes <= 0) return 0;
-  return diamondsOf(offer) / minutes;
+  return minutes === null ? 0 : diamondsOf(offer) / minutes;
 }
 
 export function isSurveyOffer(offer) {
@@ -279,7 +302,7 @@ export function pinFeaturedSurvey(offers) {
 
 export function isQuickWin(offer) {
   const minutes = minutesOf(offer);
-  return minutes > 0 && minutes < QUICK_WIN_MINUTES;
+  return minutes !== null && minutes < QUICK_WIN_MINUTES;
 }
 
 function createdAtValue(offer) {
@@ -294,16 +317,12 @@ export function successRateOf(offer) {
   if (amount !== null && amount > 0) {
     return amount > 1 ? Math.min(100, amount) : Math.max(0, amount * 100);
   }
-  const rating = finiteNumber(offer?.rating);
-  if (rating !== null && rating > 0) {
-    return Math.min(100, Math.max(0, (rating / 5) * 100));
-  }
   return 0;
 }
 
 export function durationBucketOf(offer) {
   const minutes = minutesOf(offer);
-  if (minutes <= 0) return '';
+  if (minutes === null) return '';
   if (minutes < 5) return 'quick';
   if (minutes < 15) return 'short';
   if (minutes < 30) return 'medium';
@@ -358,26 +377,26 @@ export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
   rows.sort((left, right) => {
     if (mode === 'reward_desc') {
       return diamondsOf(right) - diamondsOf(left)
-        || minutesOf(left) - minutesOf(right)
+        || compareMinutes(left, right)
         || compareIds(left, right);
     }
     if (mode === 'reward_asc') {
       return diamondsOf(left) - diamondsOf(right)
-        || minutesOf(left) - minutesOf(right)
+        || compareMinutes(left, right)
         || compareIds(left, right);
     }
     if (mode === 'time_asc') {
-      return minutesOf(left) - minutesOf(right)
+      return compareMinutes(left, right)
         || diamondsOf(right) - diamondsOf(left)
         || compareIds(left, right);
     }
     if (mode === 'time_desc') {
-      return minutesOf(right) - minutesOf(left)
+      return compareMinutes(left, right, -1)
         || diamondsOf(right) - diamondsOf(left)
         || compareIds(left, right);
     }
     if (mode === 'rating_desc') {
-      return (Number(right?.rating) || 0) - (Number(left?.rating) || 0)
+      return (playerStarsOf(right) || 0) - (playerStarsOf(left) || 0)
         || (Number(right?.ratingCount) || 0) - (Number(left?.ratingCount) || 0)
         || diamondsOf(right) - diamondsOf(left)
         || compareIds(left, right);
@@ -402,7 +421,7 @@ export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
       const recDelta = Number(Boolean(right?.recommended)) - Number(Boolean(left?.recommended));
       if (recDelta !== 0) return recDelta;
       return diamondsOf(right) - diamondsOf(left)
-        || minutesOf(left) - minutesOf(right)
+        || compareMinutes(left, right)
         || compareIds(left, right);
     }
     // 'rate': Best Diamonds Per Minute
@@ -466,22 +485,10 @@ export function normalizeOfferRow(input, providers = []) {
     : milestones.filter((m) => m.paid).length;
   const typicalCreditMinutes = finiteNumber(input.typicalCreditMinutes);
   const fastCredit = Boolean(input.fastCredit || (typicalCreditMinutes !== null && typicalCreditMinutes > 0 && typicalCreditMinutes <= 15));
-  const estimatedMinutes = estimateOfferMinutes({
-    ...input,
-    category,
-    payoutDiamonds: diamonds,
-    milestones,
-  });
+  const estimatedMinutes = minutesOf(input);
   const cleanTitle = cleanMicroTaskTitle(title);
-  const explicitRating = finiteNumber(input.rating);
-  const explicitRatingCount = finiteNumber(input.ratingCount ?? input.rating_count);
-  const fallbackRating = computeMicroTaskRating({ id, provider, title: cleanTitle, featured: Boolean(input.featured) });
-  const rating = explicitRating !== null && explicitRating >= 1 && explicitRating <= 5 && explicitRatingCount !== null && explicitRatingCount > 0
-    ? Math.round(explicitRating * 10) / 10
-    : fallbackRating.rating;
-  const ratingCount = explicitRatingCount !== null && explicitRatingCount > 0
-    ? Math.floor(explicitRatingCount)
-    : fallbackRating.ratingCount;
+  const rating = playerStarsOf(input);
+  const ratingCount = rating === null ? 0 : Math.floor(Number(input.ratingCount ?? input.rating_count));
   const description = describeMicroTask({
     ...input,
     id,
@@ -522,7 +529,7 @@ export function normalizeOfferRow(input, providers = []) {
     playerRatingsCount: Math.max(0, Math.floor(finiteNumber(input.playerRatingsCount) || 0)),
     userRating: finiteNumber(input.userRating),
     conversion: finiteNumber(input.conversion),
-    successRate: successRateOf({ ...input, rating }),
+    successRate: successRateOf(input),
     createdAt: input.createdAt || input.created_at || '',
     typicalCreditMinutes: typicalCreditMinutes !== null && typicalCreditMinutes > 0 ? Math.round(typicalCreditMinutes) : null,
     fastCredit,
@@ -582,7 +589,7 @@ export function readFeedPayload(payload) {
       category: String(row?.category || matchedOffer?.category || 'other'),
       payoutDiamonds,
       diamonds: payoutDiamonds,
-      estimatedMinutes: finiteNumber(row?.estimatedMinutes) || matchedOffer?.estimatedMinutes || estimateOfferMinutes({ category: row?.category }),
+      estimatedMinutes: minutesOf(row) ?? matchedOffer?.estimatedMinutes ?? null,
       startedAt: String(row?.startedAt || row?.created_at || ''),
       ageHours: finiteNumber(row?.ageHours) || 0,
       remainingClaimHours: finiteNumber(row?.remainingClaimHours) !== null
@@ -632,8 +639,8 @@ export function readFeedPayload(payload) {
   const streakSource = source.streak && typeof source.streak === 'object' ? source.streak : null;
   const streak = {
     currentDays: Math.max(0, Math.floor(finiteNumber(streakSource?.currentDays) || 0)),
-    nextMilestoneDays: Math.max(1, Math.floor(finiteNumber(streakSource?.nextMilestoneDays) || 3)),
-    nextBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextBonusDiamonds) || 150)),
+    nextMilestoneDays: Math.max(0, Math.floor(finiteNumber(streakSource?.nextMilestoneDays) || 0)),
+    nextBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextBonusDiamonds) || 0)),
     earnedTodayCount: Math.max(0, Math.floor(finiteNumber(streakSource?.earnedTodayCount) || 0)),
   };
   const refSource = source.referralProgress && typeof source.referralProgress === 'object' ? source.referralProgress : null;
@@ -675,7 +682,7 @@ export function quickFilterCounts(offers, { favoriteIds = [] } = {}) {
   return {
     quick_wins: rows.filter((offer) => isQuickWin(offer)).length,
     high_reward: rows.filter((offer) => diamondsOf(offer) >= 1000).length,
-    top_rated: rows.filter((offer) => (Number(offer?.rating) || 0) >= 4.5).length,
+    top_rated: rows.filter((offer) => (playerStarsOf(offer) || 0) >= 4.5).length,
     saved: rows.filter((offer) => favSet.has(offer.id)).length,
   };
 }
@@ -697,7 +704,7 @@ export function filterOffers(offers, {
     if (duration && durationBucketOf(offer) !== duration) return false;
     if (quick === 'quick_wins' && !isQuickWin(offer)) return false;
     if (quick === 'high_reward' && diamondsOf(offer) < 1000) return false;
-    if (quick === 'top_rated' && (Number(offer?.rating) || 0) < 4.5) return false;
+    if (quick === 'top_rated' && (playerStarsOf(offer) || 0) < 4.5) return false;
     if (quick === 'saved' && !favSet.has(offer.id)) return false;
     if (!offerMatchesDevice(offer, device, userAgent)) return false;
     if (!offerMatchesSearch(offer, query)) return false;

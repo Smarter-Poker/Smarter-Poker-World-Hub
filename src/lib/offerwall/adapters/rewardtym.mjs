@@ -68,7 +68,7 @@ function wallTile(ctx = {}) {
     image: '',
     category: 'other',
     payoutDiamonds: REWARDTYM_WALL_TILE_DIAMONDS,
-    estimatedMinutes: 6,
+    estimatedMinutes: null,
     devices: [],
     repeatable: true,
     clickUrl,

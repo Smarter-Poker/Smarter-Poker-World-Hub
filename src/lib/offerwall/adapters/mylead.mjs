@@ -24,15 +24,13 @@
  * credentials are absent).
  */
 
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hideCompletedOneTimeOffers } from '../activity.mjs';
+import { filterOffersByQuality } from '../qualityGate.mjs';
 import { hmacHex, ipAllowed, md5Hex, safeEqual, sha256Hex } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { isScreenoutSignal, readListedDiamonds } from '../screenout.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -49,7 +47,6 @@ export const MYLEAD_DEFAULT_ENDPOINT = 'https://api.mylead.global/api/external/v
 
 const BANNED_OFFER_TEXT = /\b(purchase|buy\s+now|deposit|wager|credit\s*cards?|creditcards?|loans?|payday|insurance(?:\s+quote)?|paid\s*trials?|free\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|casino|gambling|sportsbook|sweepstake|slots?\b|poker\s*room|real[\s-]?money|betting|roulette|blackjack|lottery|adult|xxx|porn|dating)\b/i;
 const HOSTED_WALL_PATH = /\/(?:offerwall|reward-wall|wall)\b/i;
-const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 
 const feedCache = new Map();
 
@@ -295,15 +292,7 @@ export function mapMyleadAdapterOffer(row, { userId, share = 1 } = {}) {
         ? body.goals
         : [];
   const milestones = normalizeMilestones(rawEvents, { OFFERWALL_USER_SHARE: String(share) }, 'mylead');
-  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    estimatedMinutes: explicitMinutes,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = readMinutes(row) ?? readMinutes(body);
   const mapped = {
     id,
     provider: 'mylead',
@@ -340,33 +329,14 @@ function offerRows(payload) {
   return [];
 }
 
-async function optionalModule(fileName) {
-  const abs = join(LIB_DIR, '..', fileName);
-  if (!existsSync(abs)) return null;
-  try {
-    return await import(pathToFileURL(abs).href);
-  } catch {
-    return null;
-  }
-}
-
-async function applyQualityGate(offers) {
-  const gate = await optionalModule('qualityGate.mjs');
-  if (gate && typeof gate.filterOffersByQuality === 'function') {
-    return gate.filterOffersByQuality(offers, { provider: 'mylead' });
-  }
-  const engineQuality = await optionalModule('engine/quality.mjs');
-  if (engineQuality && typeof engineQuality.offerPassesCatalogQuality === 'function') {
-    return offers.filter((offer) => engineQuality.offerPassesCatalogQuality(offer));
-  }
-  return offers;
+function applyQualityGate(offers) {
+  return filterOffersByQuality(offers, { provider: 'mylead' });
 }
 
 async function hideCompletedOffers(offers, ctx) {
-  const activity = await optionalModule('activity.mjs');
   const rows = ctx?.activityRows || ctx?.activity;
-  if (activity && typeof activity.hideCompletedOneTimeOffers === 'function' && Array.isArray(rows)) {
-    return activity.hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
+  if (Array.isArray(rows)) {
+    return hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
   }
   const listed = ctx?.completedOfferIds || ctx?.completedOffers;
   if (!Array.isArray(listed) || listed.length === 0) return offers;
@@ -561,21 +531,6 @@ function rankOffers(offers) {
     if (conversion !== 0) return conversion;
     return (right.rating || 0) - (left.rating || 0);
   });
-}
-
-export const MYLEAD_ENGINE_PROVIDER = Object.freeze({
-  id: 'mylead',
-  name: 'MyLead',
-  adapter: 'mylead.mjs',
-  credentialEnv: Object.freeze(['MYLEAD_API_TOKEN']),
-  postbackSecretEnv: 'MYLEAD_POSTBACK_SECRET',
-  currencyRate: 100,
-});
-
-export async function registerMyleadWithMicroTaskEngine() {
-  const registry = await optionalModule('engine/registry.mjs');
-  if (!registry || typeof registry.registerFutureProvider !== 'function') return false;
-  return registry.registerFutureProvider(MYLEAD_ENGINE_PROVIDER);
 }
 
 const myleadAdapter = {

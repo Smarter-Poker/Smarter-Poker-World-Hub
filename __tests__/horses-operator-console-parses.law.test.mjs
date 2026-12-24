@@ -31,7 +31,6 @@ import { parse } from '@babel/parser';
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const ROOTS = [
-  'pages/horses',
   'pages/api/horses',
   'pages/admin',
   'pages/hub/admin',

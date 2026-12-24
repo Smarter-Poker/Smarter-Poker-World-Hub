@@ -35,6 +35,7 @@ export default function WelcomePackageNudge({
     userId,
     isVip = false,
     phoneUnverified = false,
+    decemberChips = false,
     unclubbedKingsClub = false,
     step2Pending = false,
     step2ClubName = '',
@@ -103,23 +104,27 @@ export default function WelcomePackageNudge({
     };
 
     const clubLabel = step2ClubName ? String(step2ClubName).trim() : 'Your Club';
+    // A Dec 23 to 31 account earns 25 chips with the same one step (isDecemberSignup).
+    const oneStep = decemberChips === true && phoneUnverified === true && !isVip;
     const title = step2Pending
         ? 'Pick Your Poker Alias & Avatar'
         : (isVip
             ? 'Claim Your 25 VIP Signup Chips'
-            : (kingsClubMode ? 'Join KINGS CLUB Free In Poker Arena' : 'Claim Your 500 Free Diamonds'));
+            : (kingsClubMode ? 'Join KINGS CLUB Free In Poker Arena' : (oneStep ? '1 Step Left: 25 Free Chips' : 'Claim Your 500 Free Diamonds')));
     const sub = step2Pending
         ? `Tap To Finish Joining ${clubLabel} & Claim Your Ticket`
         : (isVip
             ? 'Verify Your Phone Number To Unlock Your 25 Chips'
-            : (kingsClubMode ? 'Tap To Enter Live Cash & Tournament Tables' : 'Verify Your Phone For 500 Free Diamonds'));
+            : (kingsClubMode ? 'Tap To Enter Live Cash & Tournament Tables' : (oneStep ? 'Verify Your Phone For 25 Chips And 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds')));
     const aria = step2Pending
         ? `Pick Your Poker Alias And Avatar To Finish Joining ${clubLabel}`
         : (isVip
             ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
             : (kingsClubMode
                 ? 'Join KINGS CLUB Free In Poker Arena: Tap To Enter Live Cash And Tournament Tables'
-                : 'Claim Your 500 Free Diamonds: Verify Your Phone Number'));
+                : (oneStep
+                    ? '1 Step Left: Verify Your Phone Number For 25 Free Chips And 500 Diamonds'
+                    : 'Claim Your 500 Free Diamonds: Verify Your Phone Number')));
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">

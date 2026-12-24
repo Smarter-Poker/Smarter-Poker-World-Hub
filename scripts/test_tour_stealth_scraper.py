@@ -10,6 +10,7 @@ from datetime import date
 import io
 import json
 import sys
+from pathlib import Path
 import types
 from unittest import mock
 
@@ -1266,7 +1267,6 @@ class ASeasonReadLateIsStillKnownToHaveEndedTests(unittest.TestCase):
     TODAY = date(2026, 12, 21)
     OLD = ('https://www.rungood.com/blogs/tour-news-1/'
            'rungood-poker-series-announces-2026-fall-season-golden-expedition')
-    NEW = 'https://www.rungood.com/pages/schedule'
     PAGE = '''<h2>2026 RunGood Poker Series Fall Schedule</h2><table><thead><tr><th>Dates</th><th>Venue</th><th>Location</th></tr></thead><tbody>
       <tr><td>August 18 to 23</td><td>Caesars Southern Indiana</td><td>Elizabeth, Indiana</td></tr>
       <tr><td>September 15 to 20</td><td>Downstream Casino</td><td>Joplin, Missouri</td></tr>
@@ -1297,10 +1297,32 @@ class ASeasonReadLateIsStillKnownToHaveEndedTests(unittest.TestCase):
         self.assertEqual(scraper.extract_stops(self.PAGE, self.OLD, self.TODAY, 'RGPS'), [])
         self.assertTrue(self.ended(self.held()))
 
-    def test_rows_recorded_under_the_retired_address_still_belong_to_the_source(self):
-        self.assertTrue(self.ended(self.held(), url=self.NEW))
+    def test_rows_belong_to_the_address_they_were_read_from(self):
+        self.assertTrue(self.ended(self.held(), url=self.OLD))
         self.assertFalse(self.ended(
-            [dict(r, source_url='https://other.test/x') for r in self.held()], url=self.NEW))
+            [dict(r, source_url='https://other.test/x') for r in self.held()], url=self.OLD))
+
+    def test_a_stored_address_is_not_moved_to_a_page_nobody_has_read(self):
+        """2026-12-24: the first run of the release that moved these three
+        addresses fetched a 404 for RunGood and two home pages with no schedule
+        rows, and turned two "between seasons" sources into errors."""
+        stored = {
+            'RGPS': self.OLD,
+            'SEMINOLE': 'https://www.seminolehardrockpokeropen.com/2026-rock-n-roll-poker-open-schedule/',
+            'SHRPO': 'https://www.seminolehardrockpokeropen.com/2026-rock-n-roll-poker-open-schedule/',
+            'WTP': 'https://www.worldtavernpoker.info/open-2026',
+        }
+        for code, url in stored.items():
+            with self.subTest(tour_code=code):
+                self.assertEqual(scraper.select_schedule_url(code, url), url)
+        with mock.patch.object(scraper, 'sb_get', return_value=[
+                {'tour_code': code, 'schedule_url': url} for code, url in stored.items()]):
+            self.assertEqual({code: url for code, _name, url in scraper.load_tours()
+                              if code in stored}, stored)
+        # The address that was never read is nowhere in the collector.
+        with open(scraper.__file__, encoding='utf-8') as handle:
+            source = handle.read()
+        self.assertNotIn('rungood.com/pages/schedule', source)
 
     def test_an_unknown_or_uncurated_stop_keeps_the_error_and_is_named(self):
         notes = []
@@ -1639,6 +1661,160 @@ class TourHardeningAndAll21RegistryTests(unittest.TestCase):
         # Shared weekday-certified parser accepts both punctuated and plain weekdays.
         self.assertEqual(scraper.weekday_certified_year('Dec', 7, 'Mon', today), 2026)
         self.assertEqual(scraper.weekday_certified_year('Dec', 12, 'Sat', today), 2026)
+
+
+TOUR_FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'tour-collector'
+
+
+def tour_fixture(name):
+    return (TOUR_FIXTURES / name).read_text(encoding='utf-8')
+
+
+class APublishedNextSeasonIsReadTests(unittest.TestCase):
+    """2026-12-24: Seminole and Ante Up were recorded as "between seasons" while
+    their own sites already published the next stops. The pages below are as
+    served that day; the .ocr.txt files are tesseract's reading of the two
+    schedule pictures Ante Up links."""
+
+    TODAY = date(2026, 12, 24)
+    SITE = 'https://www.seminolehardrockpokeropen.com/'
+    STORED = SITE + '2026-rock-n-roll-poker-open-schedule/'
+    NEXT = SITE + '2027-poker-showdown-schedule/'
+    ANTE_UP = 'https://anteupmagazine.com/where-to-play/tour/'
+    CHAMPIONSHIP = {'stop_name': 'Ante Up Poker Championship', 'start': '2026-12-24', 'end': '2026-12-30',
+                    'venue': 'Venetian Las Vegas', 'source_scope': 'weekday-certified schedule picture'}
+    BESTBET = {'stop_name': 'Ante Up Poker Tour bestbet Jacksonville', 'start': '2027-01-27',
+               'end': '2027-02-07', 'venue': 'bestbet Jacksonville',
+               'source_scope': 'weekday-certified schedule picture'}
+
+    def picture(self, url, host):
+        self.assertEqual(host, 'anteupmagazine.com')
+        return tour_fixture('ante-up-championship-venetian.ocr.txt' if 'Venetian' in url
+                            else 'ante-up-bestbet-jacksonville.ocr.txt')
+
+    def test_seminole_2027_table_is_read_under_its_renamed_columns(self):
+        page = tour_fixture('seminole-2027-poker-showdown.html')
+        self.assertEqual(scraper.extract_stops(page, self.NEXT, self.TODAY, 'SEMINOLE'), [{
+            'stop_name': '2027 Poker Showdown', 'start': '2027-01-12', 'end': '2027-01-26',
+            'source_scope': 'dated schedule envelope', 'venue': 'Seminole Hard Rock Hollywood'}])
+        self.assertEqual(scraper.extract_stops(
+            page.replace('Total Buy-in', 'Prize Amount'), self.NEXT, self.TODAY, 'SEMINOLE'), [])
+
+    def test_the_stored_season_page_names_the_other_season_pages(self):
+        links = scraper.season_page_links(tour_fixture('seminole-2026-rock-n-roll.html'), self.STORED)
+        self.assertEqual(links[0], self.NEXT)
+        self.assertNotIn(self.STORED, links)
+        self.assertTrue(all(link.startswith(self.SITE) for link in links))
+        self.assertEqual(scraper.season_page_links(
+            '<a href="https://evil.test/2027-poker-open-schedule/">x</a>'
+            '<a href="/2025-poker-open-schedule/">x</a><a href="/2027-poker-room-rates/">x</a>',
+            self.STORED), [])
+
+    def run_main(self, tour, pages, stored):
+        inserted, registry, session = [], [], mock.Mock()
+        def get(table, query):
+            if table == 'poker_venues':
+                return [row for row in [
+                    {'name': 'Seminole Hard Rock Hollywood', 'city': 'Hollywood', 'state': 'FL'},
+                    {'name': 'bestbet Jacksonville', 'city': 'Jacksonville', 'state': 'FL'},
+                ] if scraper.urllib.parse.quote(row['name']) in query]
+            return stored
+        with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
+             mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
+             mock.patch.object(scraper, 'load_tours', return_value=[tour]), \
+             mock.patch.object(scraper, 'load_tour_health_map', return_value={}), \
+             mock.patch.object(scraper, 'create_session', return_value=session), \
+             mock.patch.object(scraper, 'fetch_page', side_effect=lambda _s, u, **_k: (
+                 pages.get(u, ''), 'a' * 64, session, u if u in pages else '')), \
+             mock.patch.object(scraper, 'schedule_image_text', side_effect=self.picture), \
+             mock.patch.object(scraper, 'sb_get', side_effect=get), \
+             mock.patch.object(scraper, 'sb_insert', side_effect=lambda _t, rows: inserted.extend(rows) or len(rows)), \
+             mock.patch.object(scraper, 'update_tour_registry', side_effect=lambda *a: registry.append(a) or True), \
+             mock.patch.object(scraper, 'update_tour_registry_diagnostics',
+                               side_effect=lambda *a: registry.append(a) or True), \
+             mock.patch.object(scraper, 'sync_tour_source_alerts', return_value=[]), \
+             mock.patch.object(scraper, 'write_heartbeat'), \
+             mock.patch.object(scraper.time, 'sleep'), \
+             mock.patch.object(scraper, 'datetime', wraps=scraper.datetime) as dt:
+            dt.now.return_value = scraper.datetime(2026, 12, 24, 22, 0, tzinfo=scraper.timezone.utc)
+            try:
+                scraper.main()
+            except SystemExit as stopped:
+                # The only tour of this run failed; run_exit_code reports that.
+                self.assertEqual((stopped.code, registry[0][2]), (1, 'error'))
+        return inserted, registry
+
+    def held(self):
+        return [{'id': 'r1', 'stop_name': '2026 Rock ‘N’ Roll Poker Open', 'stop_start_date': '2026-11-17',
+                 'start_date': '2026-11-17', 'stop_end_date': '2026-12-01',
+                 'data_quality': 'scraped_inferred', 'source_url': self.STORED}]
+
+    def test_the_collector_stores_the_next_seminole_series_from_its_own_page(self):
+        inserted, registry = self.run_main(
+            ('SEMINOLE', 'Seminole Hard Rock Poker', self.STORED),
+            {self.STORED: tour_fixture('seminole-2026-rock-n-roll.html'),
+             self.NEXT: tour_fixture('seminole-2027-poker-showdown.html')}, self.held())
+        self.assertEqual([(r['stop_name'], r['source_url'], r['stop_venue'], r['stop_city'], r['stop_state'])
+                          for r in inserted],
+                         [('2027 Poker Showdown', self.NEXT, 'Seminole Hard Rock Hollywood', 'Hollywood', 'FL')])
+        self.assertIn('City and state from our venue record', inserted[0]['notes'])
+        self.assertEqual(registry[0][2:], ('active', 1))
+
+    def test_a_published_next_season_that_cannot_be_read_is_an_error_not_a_pause(self):
+        _rows, registry = self.run_main(
+            ('SEMINOLE', 'Seminole Hard Rock Poker', self.STORED),
+            {self.STORED: tour_fixture('seminole-2026-rock-n-roll.html')}, self.held())
+        self.assertEqual(registry[0][2], 'error')
+        self.assertIn(f'published schedule not read: {self.NEXT}', registry[1][2])
+        # With no later schedule linked, the finished season is still a pause.
+        old = tour_fixture('seminole-2026-rock-n-roll.html').replace('2027', '2026')
+        _rows, registry = self.run_main(
+            ('SEMINOLE', 'Seminole Hard Rock Poker', self.STORED), {self.STORED: old}, self.held())
+        self.assertEqual(registry[0][2], 'pending')
+
+    def test_ante_up_reads_the_two_stops_it_publishes_as_pictures(self):
+        with mock.patch.object(scraper, 'schedule_image_text', side_effect=self.picture):
+            stops = scraper.extract_stops(tour_fixture('ante-up-tour.html'), self.ANTE_UP, self.TODAY, 'AUPT')
+        self.assertEqual(stops, [self.CHAMPIONSHIP, self.BESTBET])
+
+    def test_a_venue_without_one_exact_record_is_stored_without_a_city(self):
+        inserted, registry = self.run_main(
+            ('AUPT', 'Ante Up Poker Tour', self.ANTE_UP),
+            {self.ANTE_UP: tour_fixture('ante-up-tour.html')}, [])
+        self.assertEqual({r['stop_venue']: (r.get('stop_city'), r.get('stop_state')) for r in inserted},
+                         {'Venetian Las Vegas': (None, None), 'bestbet Jacksonville': ('Jacksonville', 'FL')})
+        self.assertEqual(registry[0][2:], ('active', 2))
+
+    def test_an_unreadable_picture_is_named_and_never_guessed(self):
+        notes = []
+        with mock.patch.object(scraper, 'schedule_image_text', return_value=''):
+            self.assertEqual(scraper.extract_stops(
+                tour_fixture('ante-up-tour.html'), self.ANTE_UP, self.TODAY, 'AUPT', diagnostics=notes), [])
+        self.assertEqual(len(notes), 2)
+        self.assertTrue(all(note.startswith(scraper.UNREAD_SCHEDULE) for note in notes), notes)
+
+    def test_a_misread_picture_yields_nothing(self):
+        text = tour_fixture('ante-up-championship-venetian.ocr.txt')
+        f = scraper.ocr_certified_span
+        self.assertEqual(f(text, self.TODAY), (date(2026, 12, 24), date(2026, 12, 30)))
+        self.assertIsNone(f(text.replace('DECEMBER 27', 'DECEMBER 21'), self.TODAY))
+        self.assertIsNone(f(text + '\nJANUARY 19\n', self.TODAY))
+        self.assertIsNone(f('Thu Dec 24\nFri Dec 25', self.TODAY))
+        self.assertIsNone(f('Thu Dec 24\nFri Dec 25\nSat Jan 2', self.TODAY))
+        self.assertIsNone(f('', self.TODAY))
+
+    def test_only_a_picture_on_the_sources_own_host_is_fetched(self):
+        with mock.patch.object(scraper.urllib.request, 'urlopen') as opened:
+            for url in ('http://anteupmagazine.com/a.jpg', 'https://evil.test/a.jpg', 'https://anteupmagazine.com/a.pdf'):
+                self.assertEqual(scraper.schedule_image_text(url, 'anteupmagazine.com'), '')
+        opened.assert_not_called()
+
+    def test_world_tavern_has_no_later_schedule_and_stays_between_seasons(self):
+        self.assertEqual(scraper.next_season_links(
+            '<a href="https://www.worldtavernpoker.info/open-2026">OPEN 2026</a>'
+            '<a href="https://worldtavernpoker.com/seasonschedules.aspx">Season Schedule 2027</a>',
+            'https://www.worldtavernpoker.info/open-2026', [{'end': '2026-11-05'}]), [])
 
 
 if __name__ == "__main__":

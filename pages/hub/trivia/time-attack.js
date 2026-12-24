@@ -57,6 +57,7 @@ const TriviaKeyboardShortcutsModal = dynamic(
     { ssr: false },
 );
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
+import { TRIVIA_ENTRY_DIAMONDS } from '../../../src/content/product/passes.mjs';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 // Roster size requested from /api/trivia/session-start. The 30-second clock
@@ -586,7 +587,7 @@ export default function TimeAttackPage() {
     };
 
 
-    const timeAttackCostLabel = isVip ? 'VIP Free' : '10 Diamonds';
+    const timeAttackCostLabel = isVip ? 'VIP Free' : `${TRIVIA_ENTRY_DIAMONDS} Diamonds`;
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
         : pageLoading || gameState === 'playing' || gameState === 'saving'
@@ -675,7 +676,7 @@ export default function TimeAttackPage() {
                                 >
                                     <h2 id="time-attack-diamonds-title">Not Enough Diamonds</h2>
                                     <p>
-                                        Each Game Costs 10 Diamonds. Get More Diamonds Or Upgrade To VIP For Unlimited Access.
+                                        Each Game Costs {TRIVIA_ENTRY_DIAMONDS} Diamonds. Get More Diamonds Or Upgrade To VIP For Unlimited Access.
                                     </p>
                                     <VipUpgradePrompt
                                         accountId={userId}

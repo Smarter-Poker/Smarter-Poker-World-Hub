@@ -1,6 +1,7 @@
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import React from 'react';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import styles from './VipMembershipCard.module.css';
 
 /* PackageCard and MerchCard used to live here. Neither was imported
@@ -25,6 +26,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
      caller decides whether it applies to this viewer; the card only words it. */
   const intro = introOffer === true && plan.interval === 'month';
   const comeback = !intro && comebackOffer === true && plan.interval === 'month';
+  useVipOfferSeen(intro);
   const regularPrice = `$${formatStoreUsd(Number(plan.price) || 0)}`;
   return (
     <button
@@ -44,16 +46,11 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
         <span className={styles.vipPlanName}>{marketplaceCopy(plan.name)}</span>
         {comeback && <span className={styles.vipOfferTag}>Welcome Back</span>}
         {intro && <span className={styles.vipOfferTag}>New Member Offer</span>}
-        <span className={styles.vipPriceRow}>
+        <span className={`${styles.vipPriceRow} ${intro || comeback ? styles.vipPriceOneSize : ''}`}>
           <strong>{intro ? '$1' : comeback ? '$10' : regularPrice}</strong>
           <span>{intro || comeback ? 'First Month' : term}</span>
         </span>
         <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : comeback ? `Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
-        {/* The Diamond route is its own price for its own term, never a
-            conversion of the Card price above it. */}
-        <span className={styles.vipDiamondPrice}>
-          Or {Math.round((Number(plan.price) || 0) * 100).toLocaleString()} Diamonds {lifetime ? 'Once' : plan.interval === 'year' ? 'For 365 Days' : 'For 30 Days'}
-        </span>
       </span>
       <span className={styles.vipSelection} aria-hidden="true">{isSelected ? 'Selected' : 'Select'}</span>
     </button>

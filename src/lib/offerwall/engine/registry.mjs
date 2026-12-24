@@ -2,8 +2,8 @@
  * Micro Task provider registry.
  *
  * Adding a partner is an adapter file that follows the #4578 contract, the
- * env secrets named here, and the enabled flag. The daily sync loads every
- * registered adapter whose file exists.
+ * env secrets named here, and the enabled flag. The daily sync reads this
+ * list, so a partner missing from it never stocks the catalog.
  */
 
 import { adapterEnabled, envReady, flagOn, providerEnabledFlagName } from '../adapters/contract.mjs';
@@ -21,6 +21,10 @@ export const DIAMONDS_PER_USD = 100;
  * @property {string[]} credentialEnv
  * @property {string} postbackSecretEnv
  * @property {number} currencyRate Diamonds per USD.
+ * @property {boolean} [wallOnly] The partner has a hosted wall and no per-offer
+ *   API, so a sync has nothing to list and zero offers is not a fault.
+ * @property {boolean} [perPlayer] Every link belongs to one player, so the
+ *   offers are asked for with each feed and never stored for everyone.
  * @property {boolean} [defaultOff] RapidoReach stays off unless its flag is on.
  */
 
@@ -49,6 +53,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['REWARDTYM_PARTNER_ID', 'REWARDTYM_WEBHOOK_SECRET']),
     postbackSecretEnv: 'REWARDTYM_WEBHOOK_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+    wallOnly: true,
   }),
   Object.freeze({
     id: 'admantum',
@@ -90,6 +95,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['CPX_APP_ID', 'CPX_SECURE_HASH']),
     postbackSecretEnv: 'CPX_SECURE_HASH',
     currencyRate: DIAMONDS_PER_USD,
+    perPlayer: true,
   }),
   Object.freeze({
     id: 'mylead',
@@ -98,6 +104,15 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['MYLEAD_API_TOKEN']),
     postbackSecretEnv: 'MYLEAD_POSTBACK_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+  }),
+  Object.freeze({
+    id: 'gemiad',
+    name: 'GemiAd',
+    adapter: 'gemiad.mjs',
+    credentialEnv: Object.freeze(['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID']),
+    postbackSecretEnv: 'GEMIAD_SECRET_KEY',
+    currencyRate: DIAMONDS_PER_USD,
+    defaultOff: true,
   }),
 ];
 
@@ -117,19 +132,4 @@ export function providerEnabled(provider, env = process.env) {
 
 export function adapterShapeEnabled(adapter, env = process.env) {
   return adapterEnabled(adapter, env);
-}
-
-export function registerFutureProvider(provider) {
-  if (!provider || typeof provider.id !== 'string' || !provider.id.trim()) return false;
-  if (MICRO_TASK_PROVIDERS.some((item) => item.id === provider.id)) return false;
-  MICRO_TASK_PROVIDERS.push(Object.freeze({
-    id: provider.id,
-    name: provider.name || provider.id,
-    adapter: provider.adapter || `${provider.id}.mjs`,
-    credentialEnv: Object.freeze([...(provider.credentialEnv || [])]),
-    postbackSecretEnv: provider.postbackSecretEnv || '',
-    currencyRate: Number(provider.currencyRate) > 0 ? Number(provider.currencyRate) : DIAMONDS_PER_USD,
-    defaultOff: Boolean(provider.defaultOff),
-  }));
-  return true;
 }

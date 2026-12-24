@@ -7,13 +7,15 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
-import { requireAuth } from '../../../src/lib/rewards/auth';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAccess.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import {
   applyForYouRanking,
   baseCatalogCache,
+  createBaseCatalogCache,
   computeOfferSignals,
   filterOffersByGeo,
   geoBucketOf,
@@ -22,6 +24,7 @@ import {
   priorListedPayouts,
   scrubOfferCopy,
 } from '../../../src/lib/offerwall/feedIntelligence.mjs';
+import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -52,6 +55,7 @@ async function loadLedgerRows(supabase, userId) {
       : filtered;
     const limited = typeof ordered?.limit === 'function' ? ordered.limit(500) : ordered;
     const { data, error } = await limited;
+    if (error) console.error('[offerwall/feed] completed offers could not be read:', error.message);
     return !error && Array.isArray(data) ? data : [];
   } catch {
     return [];
@@ -80,7 +84,7 @@ async function loadCatalogRowsUncached(supabase) {
   try {
     const query = supabase
       .from('micro_task_offers')
-      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, estimated_minutes, claimed_minutes, requirements, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
+      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
     if (typeof query?.in !== 'function') return [];
     const filtered = query.in('status', ['live', 'featured', 'probation']);
     const limited = typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
@@ -91,6 +95,13 @@ async function loadCatalogRowsUncached(supabase) {
     return [];
   }
 }
+
+/**
+ * Rows every player shares. Kept 60 seconds beside the catalog, so a warm
+ * request reads only the signed-in player's own rows.
+ */
+const ratingRowsCache = createBaseCatalogCache();
+const outcomeRowsCache = createBaseCatalogCache();
 
 /** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync. */
 function loadCatalogRows(supabase) {
@@ -119,7 +130,7 @@ async function loadPlayerRatingRows(supabase) {
   try {
     const query = supabase
       .from('micro_task_player_ratings')
-      .select('offer_key, user_id, rating');
+      .select('offer_key, user_id, rating, source');
     const limited = typeof query?.limit === 'function' ? query.limit(5000) : query;
     const { data, error } = await limited;
     return !error && Array.isArray(data) ? data : [];
@@ -135,7 +146,8 @@ async function loadGlobalOutcomeRows(supabase) {
       .from('offerwall_user_activity')
       .select('user_id, provider, offer_id, event, duration_seconds, created_at');
     if (typeof query?.in !== 'function') return [];
-    const filtered = query.in('event', ['start', 'credit', 'screenout', 'reversal']);
+    // in-list: the two events a time to credit is measured from
+    const filtered = query.in('event', ['start', 'credit']);
     const limited = typeof filtered?.limit === 'function' ? filtered.limit(5000) : filtered;
     const { data, error } = await limited;
     return !error && Array.isArray(data) ? data : [];
@@ -199,27 +211,35 @@ export default async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const userId = await requireAuth(req, res, supabase);
-  if (!userId) return;
+  // The token is verified here without a network call. Whether its session is
+  // still alive is asked at the same time as the player's rows, and nothing is
+  // answered until that says alive.
+  const started = Date.now();
+  let token = '';
+  const { user } = await getServerUserWithFallback(req, supabase, {
+    verifySession: async (_user, bearer) => { token = bearer; return 'alive'; },
+  });
+  if (!user) return res.status(401).json({ error: 'Invalid token' });
+  const verified = Date.now();
 
-  const stableId = stableOfferwallUserId(userId);
+  const stableId = stableOfferwallUserId(user.id);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
-  const [surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
+  const [session, surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
+    playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
     loadLedgerRows(supabase, stableId),
     loadActivityRows(supabase, stableId),
     loadCatalogRows(supabase),
-    loadPlayerRatingRows(supabase),
-    loadGlobalOutcomeRows(supabase),
+    ratingRowsCache.get(() => loadPlayerRatingRows(supabase)),
+    outcomeRowsCache.get(() => loadGlobalOutcomeRows(supabase)),
     loadReferralProgress(supabase, stableId),
   ]);
+  if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
+  if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
+  const loaded = Date.now();
 
-  const surveyCompleted = Boolean(
-    surveyRow?.rewarded_at
-    || (surveyRow?.completed_at && surveyRow?.status !== 'failed')
-    || (surveyRow?.completed_at && Number(surveyRow?.attempt_count || 0) >= 2),
-  );
+  const surveyCompleted = surveyIsOver(surveyRow);
 
   const feed = await buildOfferFeed({
     req,
@@ -241,6 +261,7 @@ export default async function handler(req, res) {
   const overlaid = applyUserOverlay(feed.offers, { geoBucket, sort, surveyRow, activityRows });
 
   res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Server-Timing', `auth;dur=${verified - started}, load;dur=${loaded - verified}, build;dur=${Date.now() - loaded}`);
   return res.status(200).json({
     geo: geoBucket,
     userId: stableId,

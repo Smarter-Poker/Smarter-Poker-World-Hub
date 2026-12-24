@@ -119,17 +119,6 @@ export function normalizeGeoList(list) {
   return out;
 }
 
-/** Buckets covered by a sync env value such as "US,CA,GB". Default US only. */
-export function resolveSyncGeoBuckets(env = {}) {
-  const raw = String(env?.MICRO_TASK_SYNC_GEOS || '').split(',');
-  const buckets = [];
-  for (const item of raw) {
-    const bucket = normalizeGeoBucket(item);
-    if (bucket && !buckets.includes(bucket)) buckets.push(bucket);
-  }
-  return buckets.length ? buckets : [DEFAULT_GEO_BUCKET];
-}
-
 /** An offer with no geo list is treated as unrestricted. */
 export function offerMatchesGeoBucket(offer, bucket = DEFAULT_GEO_BUCKET) {
   const wanted = normalizeGeoBucket(bucket) || DEFAULT_GEO_BUCKET;
@@ -196,18 +185,24 @@ export function computeOfferSignals(offer, { priorPayouts = new Map(), now = Dat
   return { payoutBoosted, endingSoon, previousPayoutDiamonds: payoutBoosted ? previous : null };
 }
 
-/** Compare stored catalog payouts with a fresh sync to find real boosts. */
-export function diffPayoutBoosts(existingRows = [], upserts = []) {
-  const before = new Map((Array.isArray(existingRows) ? existingRows : []).map((row) => [row?.id, Number(row?.payout_diamonds)]));
-  const boosted = [];
-  for (const row of Array.isArray(upserts) ? upserts : []) {
-    const prev = before.get(row?.id);
-    const next = Number(row?.payout_diamonds);
-    if (Number.isFinite(prev) && prev > 0 && Number.isFinite(next) && next > prev) {
-      boosted.push({ id: row.id, from: prev, to: next });
-    }
+export const BOOST_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * What the catalog stores about a payout change. A rise is remembered with the
+ * payout it rose from, and is dropped after 72 hours or once the rise is gone.
+ */
+export function payoutBoostColumns(existing, payoutDiamonds, now = Date.now()) {
+  const none = { previous_payout_diamonds: null, payout_boosted_at: null };
+  const before = Number(existing?.payout_diamonds);
+  const next = Number(payoutDiamonds);
+  if (!(before > 0) || !(next > 0)) return none;
+  if (next > before) return { previous_payout_diamonds: before, payout_boosted_at: new Date(now).toISOString() };
+  const from = Number(existing.previous_payout_diamonds);
+  const at = Date.parse(existing.payout_boosted_at || '');
+  if (from > 0 && next > from && now - at < BOOST_WINDOW_MS) {
+    return { previous_payout_diamonds: from, payout_boosted_at: existing.payout_boosted_at };
   }
-  return boosted;
+  return none;
 }
 
 // ---------------------------------------------------------------------------
@@ -321,6 +316,7 @@ export function applyForYouRanking(offers, context = {}) {
 // ---------------------------------------------------------------------------
 
 export const LAUNCH_FAILED_REASON = 'launch_failed';
+export const UNPAID_CLAIMS_REASON = 'unpaid_claims';
 export const MISSING_CLAIM_QUARANTINE_THRESHOLD = 5;
 
 export function isDeadLaunchStatus(status) {
@@ -439,46 +435,6 @@ export const baseCatalogCache = createBaseCatalogCache();
 
 export function clearBaseCatalogCache() {
   baseCatalogCache.clear();
-}
-
-// ---------------------------------------------------------------------------
-// Streak milestone bonus
-// ---------------------------------------------------------------------------
-
-export const STREAK_MILESTONES = Object.freeze([
-  Object.freeze({ days: 3, diamonds: 50, key: 'streak_3' }),
-  Object.freeze({ days: 7, diamonds: 150, key: 'streak_7' }),
-]);
-
-export function dueStreakMilestones(streakDays) {
-  const days = Math.max(0, Math.floor(Number(streakDays) || 0));
-  return STREAK_MILESTONES.filter((milestone) => days >= milestone.days);
-}
-
-/**
- * Idempotent: the reference id is fixed per user, milestone and streak start,
- * so award_diamonds_v2 pays each milestone once per streak.
- */
-export async function awardStreakMilestones(supabase, { userId, streakDays, streakStartKey = '' } = {}) {
-  const uid = String(userId || '').trim();
-  if (!supabase || typeof supabase.rpc !== 'function' || !uid) return [];
-  const results = [];
-  for (const milestone of dueStreakMilestones(streakDays)) {
-    const referenceId = `micro_task_${milestone.key}:${uid}:${streakStartKey || 'current'}`;
-    try {
-      const { data, error } = await supabase.rpc('award_diamonds_v2', {
-        p_user_id: uid,
-        p_action_key: 'micro_task_streak_bonus',
-        p_reference_id: referenceId,
-        p_target_id: null,
-        p_metadata: { source: 'earn_diamonds_streak', milestone: milestone.key, diamonds: milestone.diamonds },
-      });
-      results.push({ key: milestone.key, diamonds: milestone.diamonds, ok: !error && data?.success !== false, error: error?.message || null, data: data || null });
-    } catch (error) {
-      results.push({ key: milestone.key, diamonds: milestone.diamonds, ok: false, error: error?.message || 'award_failed' });
-    }
-  }
-  return results;
 }
 
 // ---------------------------------------------------------------------------

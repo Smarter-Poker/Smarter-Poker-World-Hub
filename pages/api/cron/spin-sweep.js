@@ -142,6 +142,7 @@ async function handler(req, res) {
       p_lookback_mins: LOOKBACK_MINS,
     });
     if (sweepErr) {
+      res.cronFailureReason = `sweep: ${sweepErr.message}`;
       return res.status(500).json({
         status: 'failed',
         stage: 'sweep',
@@ -186,6 +187,7 @@ async function handler(req, res) {
         'spin_count.gt.0,shortfall_events.gt.0,unbooked_24h.gt.0,null_multiplier_24h.gt.0,fee_violations_24h.gt.0'
       );
     if (healthErr) {
+      res.cronFailureReason = `health: ${healthErr.message}`;
       return res.status(500).json({
         status: 'failed',
         stage: 'health',
@@ -366,10 +368,14 @@ async function handler(req, res) {
       console.warn('[spin-sweep] heartbeat write failed:', heartbeatErr.message);
     }
 
+    // The failure alert carries this. "http_500" alone left a canceled
+    // double-deal check unread for four days (alerts 458870, 462438, 462485).
+    if (alerts.length > 0) res.cronFailureReason = alerts.join('; ');
     // See the header: a condition needing a human is a red light, because
     // this dashboard is the only place anyone would see it.
     return res.status(alerts.length === 0 ? 200 : 500).json(payload);
   } catch (err) {
+    res.cronFailureReason = err?.message;
     return res.status(500).json({ status: 'error', error: err?.message });
   }
 }

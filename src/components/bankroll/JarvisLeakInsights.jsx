@@ -4,7 +4,7 @@ import { ChevronRight, LockKeyhole } from 'lucide-react';
 import useVIPGate from '../../hooks/useVIPGate';
 import { acquireScrollLock } from '../../lib/scrollLock';
 import { getFreshAccessToken } from '../../lib/authUtils';
-import VIPGateModal from '../ui/VIPGateModal';
+import FeatureGatePopup from '../gates/FeatureGatePopup';
 import view from './JarvisLeakInsights.module.css';
 import BankrollImageHeader from './BankrollImageHeader';
 import { localDay } from '../../lib/bankroll/localDates.mjs';
@@ -61,7 +61,7 @@ function Results({ report, displayEUR }) {
 }
 
 function OwnerInsights({ userId, displayEUR }) {
-  const { allowed, loading: checkingAccess, showUpgradeModal, upgradeModalVisible, hideUpgradeModal, featureConfig } = useVIPGate('bankroll-manager');
+  const { allowed, loading: checkingAccess, showUpgradeModal, upgradePopup } = useVIPGate('bankroll-manager');
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState(90);
   const [revision, setRevision] = useState(0);
@@ -114,7 +114,7 @@ function OwnerInsights({ userId, displayEUR }) {
       <span className={view.launchCopy}><strong>Jarvis Insights</strong><span>Review Session Results, Hourly Earnings And Drawdowns.</span></span>
       {allowed ? <ChevronRight aria-hidden="true" size={21} /> : <LockKeyhole aria-hidden="true" size={17} />}
     </button>
-    <VIPGateModal visible={upgradeModalVisible} onClose={hideUpgradeModal} featureName="Jarvis Insights" featureConfig={featureConfig} />
+    {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
     {open && allowed && createPortal(<dialog className={'smarterdesign ' + view.sheet}
       aria-labelledby="bankroll-insights-title" ref={dialogRef}
       onCancel={event => {

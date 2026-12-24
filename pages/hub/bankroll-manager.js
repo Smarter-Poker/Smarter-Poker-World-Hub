@@ -1626,7 +1626,7 @@ export default function BankrollManagerPage() {
       <PullToRefresh onRefresh={loadData} disabled={showLogModal || showAdjustModal || showScanner || showProjection}>
       <div className="bankroll-page smarterdesign" style={styles.container}>
 
-        <FeatureGate featureKey="bankroll_pro" userId={userId} cost={25} duration={24} featureName="Bankroll Manager" description="Track Sessions, Analyze Leaks, And Manage Your Poker Bankroll For 24 Hours." hideBadge>
+        <FeatureGate featureKey="bankroll_pro" userId={userId} featureName="Bankroll Manager" description="Track Sessions, Analyze Leaks, And Manage Your Poker Bankroll For 24 Hours." hideBadge>
           {/* Hamburger Menu */}
           <HamburgerMenu
             isOpen={menuOpen}

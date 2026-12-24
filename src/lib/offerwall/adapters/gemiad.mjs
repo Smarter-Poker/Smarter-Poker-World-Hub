@@ -24,14 +24,12 @@
  * GemiAd with no player-facing error.
  */
 
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hideCompletedOneTimeOffers } from '../activity.mjs';
+import { filterOffersByQuality } from '../qualityGate.mjs';
 import { ipAllowed, safeEqual, sha256Hex } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -49,7 +47,6 @@ export const GEMIAD_POSTBACK_IP = '64.226.92.208';
 export const GEMIAD_HTTPS_FEED = 'https://api.gemiwall.com/api/offers/static';
 export const GEMIAD_HTTP_FEED = 'http://api.gemiwall.com/api/offers/static';
 const PAYMENT_REQUIRED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|insurance(?:\s+quote)?|paid\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|casino|gambling|sportsbook|sweepstake)\b/i;
-const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 
 const feedCache = new Map();
 const feedHits = new Map();
@@ -233,15 +230,7 @@ export function mapGemiadAdapterOffer(row, { env, userId, share = 1, sub1, sub2 
   const category = mapOfferCategory(offerType || `${title} ${description}`);
   const rawEvents = Array.isArray(row?.events) ? row.events : Array.isArray(body.events) ? body.events : [];
   const milestones = normalizeMilestones(rawEvents, env, 'gemiad');
-  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    estimatedMinutes: explicitMinutes,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = readMinutes(row) ?? readMinutes(body);
   const mapped = {
     id,
     provider: 'gemiad',
@@ -283,26 +272,8 @@ function payloadUsable(payload) {
   return offerRows(payload).length > 0 || Array.isArray(payload) || Array.isArray(payload.offers) || Array.isArray(payload.data);
 }
 
-async function optionalModule(fileName) {
-  const abs = join(LIB_DIR, '..', fileName);
-  if (!existsSync(abs)) return null;
-  try {
-    return await import(pathToFileURL(abs).href);
-  } catch {
-    return null;
-  }
-}
-
-async function applyQualityGate(offers) {
-  const gate = await optionalModule('qualityGate.mjs');
-  if (gate && typeof gate.filterOffersByQuality === 'function') {
-    return gate.filterOffersByQuality(offers, { provider: 'gemiad' });
-  }
-  const engineQuality = await optionalModule('engine/quality.mjs');
-  if (engineQuality && typeof engineQuality.offerPassesCatalogQuality === 'function') {
-    return offers.filter((offer) => engineQuality.offerPassesCatalogQuality(offer));
-  }
-  return offers;
+function applyQualityGate(offers) {
+  return filterOffersByQuality(offers, { provider: 'gemiad' });
 }
 
 function completedIdsFromCtx(ctx) {
@@ -318,10 +289,9 @@ function completedIdsFromCtx(ctx) {
 }
 
 async function hideCompletedOffers(offers, ctx) {
-  const activity = await optionalModule('activity.mjs');
   const rows = ctx?.activityRows || ctx?.activity;
-  if (activity && typeof activity.hideCompletedOneTimeOffers === 'function' && Array.isArray(rows)) {
-    return activity.hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
+  if (Array.isArray(rows)) {
+    return hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
   }
   const completed = completedIdsFromCtx(ctx);
   if (completed.size === 0) return offers;
@@ -520,22 +490,6 @@ function rankOffers(offers) {
 }
 
 /** Descriptor the Micro Task Engine registerFutureProvider hook accepts. */
-export const GEMIAD_ENGINE_PROVIDER = Object.freeze({
-  id: 'gemiad',
-  name: 'GemiAd',
-  adapter: 'gemiad.mjs',
-  credentialEnv: Object.freeze(['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID']),
-  postbackSecretEnv: 'GEMIAD_SECRET_KEY',
-  currencyRate: 100,
-  defaultOff: true,
-});
-
-export async function registerGemiadWithMicroTaskEngine() {
-  const registry = await optionalModule('engine/registry.mjs');
-  if (!registry || typeof registry.registerFutureProvider !== 'function') return false;
-  return registry.registerFutureProvider(GEMIAD_ENGINE_PROVIDER);
-}
-
 const gemiadAdapter = {
   id: 'gemiad',
   name: 'GemiAd',

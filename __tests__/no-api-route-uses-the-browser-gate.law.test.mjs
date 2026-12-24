@@ -43,7 +43,6 @@ function walk(dir, out = []) {
 
 /** The routes that carried the defect on 2026-09-08. */
 const PREMIUM_ROUTES = [
-    'pages/api/poker/player-notes.js',
     'pages/api/bankroll/export.js',
     'pages/api/bankroll/export-pdf.js',
     'pages/api/bankroll/tax-report.js',

@@ -48,7 +48,8 @@ test('an install is judged against a lockfile by npm’s own record, and a misma
     assert.match(src, /v\.optional\) continue/, 'optional platform packages, empty by design, do not count');
     assert.match(src, /node_modules_matches_lockfile "\$src\/node_modules" "\$dst\/package-lock\.json"/, 'the source is checked against the tree lockfile');
     assert.match(src, /node_modules_matches_lockfile "\$dst\/node_modules" "\$dst\/package-lock\.json"/, 'and so is the clone, after it lands');
-    assert.match(src, /\(cd "\$dst" && npm ci --no-audit --no-fund/, 'a mismatched clone is finished with npm ci in the tree itself');
+    assert.match(src, /^TREE_NPM_CI="npm ci --ignore-scripts --no-audit --no-fund"$/m);
+    assert.match(src, /\(cd "\$1" && \$TREE_NPM_CI/, 'a mismatched clone is finished with npm ci in the tree itself');
 });
 
 test('the repair script exists here, runs, and installs without the browser downloads', () => {

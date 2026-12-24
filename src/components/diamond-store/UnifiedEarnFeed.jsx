@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import supabase from '../../lib/supabase';
-import { subscribeResilientRealtimeChannel } from '../../lib/walletRealtimeResilience.mjs';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
@@ -8,6 +7,7 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import { microTaskArtSrc } from '../../lib/offerwall/microTaskArt.mjs';
+import { CREDIT_WATCH_MS, readNewCredits } from '../../lib/offerwall/creditWatch.mjs';
 import {
   ACTIVITY_PATH,
   DEFAULT_SORT_ID,
@@ -34,8 +34,11 @@ import {
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
   isSurveyOffer,
+  minutesLabel,
   minutesOf,
   normalizeSortId,
+  playerStarsOf,
+  ratingCountLabel,
   readFeedPayload,
   visibleOffers,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
@@ -256,106 +259,54 @@ export default function UnifiedEarnFeed() {
     };
   }, [reloadKey]);
 
-  // Realtime celebration toast on diamond_transactions INSERT for offerwall credits / screenouts.
+  // Credit toast: read this player's new payments on opening, on coming back to
+  // the page, and every 30 seconds while it is on screen.
+  const creditUserId = String(state.feed?.userId || '').trim();
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const authUser = getAuthUser();
-    const uid = String(authUser?.id || state.feed?.userId || '').trim();
-    if (!uid) return undefined;
-
-    let toastTimer = null;
-    const realtimeSub = subscribeResilientRealtimeChannel({
-      supabase,
-      isPrivate: true,
-      onReconnect: () => {},
-      createChannel: (instanceSuffix) =>
-        supabase
-          .channel(`earn-diamonds-credits-${uid}-${instanceSuffix}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'INSERT',
-              schema: 'public',
-              table: 'diamond_transactions',
-              filter: `user_id=eq.${uid}`,
-            },
-            (payload) => {
-              const row = payload?.new;
-              if (!row) return;
-              const txType = String(row.transaction_type || '').toLowerCase();
-              const amount = Number(row.amount || 0);
-              if (
-                amount > 0
-                && (
-                  txType.startsWith('offerwall_')
-                  || txType === 'player_profile_survey'
-                  || /offerwall|survey/i.test(String(row.description || ''))
-                )
-              ) {
-                setCreditToast({
-                  amount: Math.floor(amount),
-                  isScreenout: txType.includes('screenout'),
-                });
-                if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => setCreditToast(null), 7000);
-                setReloadKey((k) => k + 1);
-                try {
-                  window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
-                } catch {
-                  // Ignore CustomEvent failure in restricted browsers.
-                }
-              }
-            },
-          ),
-    });
-
-    return () => {
-      if (toastTimer) clearTimeout(toastTimer);
-      if (realtimeSub && typeof realtimeSub.dispose === 'function') {
-        realtimeSub.dispose();
-      }
-    };
-  }, [state.feed?.userId]);
-
-  // Live settle toast: offerwall_ledger INSERT for the signed-in player (guarded, optional).
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const authUser = getAuthUser();
-    const uid = String(authUser?.id || state.feed?.userId || '').trim();
-    if (!uid) return undefined;
-    let toastTimer = null;
-    let realtimeSub = null;
+    if (typeof window === 'undefined' || !creditUserId) return undefined;
+    const storageKey = `earn-diamonds-credit-seen:${creditUserId}`;
+    let since = '';
     try {
-      realtimeSub = subscribeResilientRealtimeChannel({
-        supabase,
-        isPrivate: true,
-        onReconnect: () => {},
-        createChannel: (instanceSuffix) =>
-          supabase
-            .channel(`earn-diamonds-ledger-${uid}-${instanceSuffix}`)
-            .on(
-              'postgres_changes',
-              { event: 'INSERT', schema: 'public', table: 'offerwall_ledger', filter: `user_id=eq.${uid}` },
-              (payload) => {
-                const row = payload?.new;
-                const settled = String(row?.status || '').toLowerCase();
-                const amount = Number(row?.diamonds || 0);
-                if (!row || amount <= 0 || (settled !== 'credited' && settled !== 'screened_out')) return;
-                setCreditToast({ amount: Math.floor(amount), isScreenout: settled === 'screened_out' });
-                if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => setCreditToast(null), 7000);
-                setReloadKey((k) => k + 1);
-              },
-            ),
-      });
+      since = window.localStorage.getItem(storageKey) || '';
     } catch {
-      realtimeSub = null;
+      // Private browsing: this visit still works, the next one starts fresh.
     }
+    let stopped = false;
+    let reading = false;
+    async function check() {
+      if (stopped || reading || document.visibilityState !== 'visible') return;
+      reading = true;
+      const found = await readNewCredits(supabase, { userId: creditUserId, since }).catch(() => null);
+      reading = false;
+      if (stopped || !found) return;
+      since = found.since;
+      try {
+        window.localStorage.setItem(storageKey, since);
+      } catch {
+        // As above.
+      }
+      if (found.amount <= 0) return;
+      setCreditToast({ amount: found.amount, isScreenout: found.isScreenout });
+      setReloadKey((k) => k + 1);
+      window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
+    }
+    check();
+    const timer = setInterval(check, CREDIT_WATCH_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
     return () => {
-      if (toastTimer) clearTimeout(toastTimer);
-      if (realtimeSub && typeof realtimeSub.dispose === 'function') realtimeSub.dispose();
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
     };
-  }, [state.feed?.userId]);
+  }, [creditUserId]);
+
+  useEffect(() => {
+    if (!creditToast) return undefined;
+    const timer = setTimeout(() => setCreditToast(null), 7000);
+    return () => clearTimeout(timer);
+  }, [creditToast]);
 
   // Offer sheet: remember the trigger, close on Escape, trap Tab, restore focus on close.
   useEffect(() => {
@@ -580,6 +531,10 @@ export default function UnifiedEarnFeed() {
         setLaunchNotice(data.error || 'Offer Launch Restricted Due To Multiple Chargeback Reversals.');
         return;
       }
+      if (response.status === 503 && data?.code === 'ledger_unreadable') {
+        setLaunchNotice(data.error || 'We Could Not Check Your Offer History. Please Try Again In A Moment.');
+        return;
+      }
       if (response.ok && data?.mode === 'store' && data?.storeUrl) {
         const storeOutbound = offerwallOutboundPath(data.storeUrl)
           || `/api/offerwall/out?u=${encodeURIComponent(data.storeUrl)}`;
@@ -791,7 +746,11 @@ export default function UnifiedEarnFeed() {
   const selectedInProgress = selected
     ? inProgressItems.find((item) => item.id === selected.id) || null
     : null;
-  const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 3, nextBonusDiamonds: 150, earnedTodayCount: 0 };
+  const selectedStars = playerStarsOf(selected);
+  // The server decides who may rate. This only avoids offering it to somebody it would refuse.
+  const canRateSelected = Boolean(selected)
+    && (combinedStartedIds.includes(selected.id) || completedIds.includes(selected.id));
+  const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 0, nextBonusDiamonds: 0, earnedTodayCount: 0 };
   const referralProgress = feed?.referralProgress || { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
   const nextBestTask = offers.find((item) => item && !isFeaturedPlayerSurvey(item)) || offers[0] || null;
   const latestCreditedOffer = completedRows[0] || null;
@@ -803,7 +762,7 @@ export default function UnifiedEarnFeed() {
           <div className={styles.toastBody}>
             <span>
               +{creditToast.amount.toLocaleString()} Diamonds Credited!
-              {creditToast.isScreenout ? ' (50% Screen-Out Protection)' : ''}
+              {creditToast.isScreenout ? ' (Survey Screen-Out)' : ''}
             </span>
             <div className={styles.toastPromptRow}>
               <span className={styles.toastPromptLabel}>Rate &amp; Next Best Task:</span>
@@ -859,17 +818,19 @@ export default function UnifiedEarnFeed() {
             <span
               className={styles.streakPill}
               role="img"
-              aria-label={`Daily Micro Task Streak: ${streak.currentDays} Days. Next Bonus: +${streak.nextBonusDiamonds} Diamonds At ${streak.nextMilestoneDays} Days`}
+              aria-label={`Daily Micro Task Streak: ${streak.currentDays} Days.${streak.nextBonusDiamonds > 0 ? ` Next Bonus: +${streak.nextBonusDiamonds} Diamonds At ${streak.nextMilestoneDays} Days` : ''}`}
             >
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
                 <path fill="currentColor" d="M13.5 2.5c.4 3.2-1.2 5.3-3 7.1-1.6 1.6-2.5 3.1-2.5 5.1 0 2.7 2.1 4.8 4.8 4.8 2.9 0 5.2-2.3 5.2-5.3 0-3.3-2.1-6.5-4.5-11.7Z" />
               </svg>
               <span>
-                {streak.currentDays} Day Streak · Next +{streak.nextBonusDiamonds.toLocaleString()} Diamonds At {streak.nextMilestoneDays}d
+                {streak.currentDays} Day Streak{streak.nextBonusDiamonds > 0 ? ` · Next +${streak.nextBonusDiamonds.toLocaleString()} Diamonds At ${streak.nextMilestoneDays}d` : ''}
               </span>
             </span>
             <span className={styles.guaranteeBadge}>
-              Unlimited Daily Earnings · $1 = 100 Diamonds · 50% Screen-Out Protection
+              {feed.unlimited
+                ? 'No Daily Limit On Completed Tasks'
+                : `Up To ${feed.dailyCap.toLocaleString()} Diamonds A Day`} · $1 = 100 Diamonds
             </span>
           </div>
         </div>
@@ -1114,7 +1075,7 @@ export default function UnifiedEarnFeed() {
                 <strong className={styles.title}>{item.title}</strong>
                 <span className={styles.meta}>
                   {categoryLabel(item.category)} · {item.providerName || item.provider}
-                  {item.estimatedMinutes ? ` · ${Math.round(item.estimatedMinutes)} Min` : ''}
+                  {minutesLabel(item) ? ` · ${minutesLabel(item)}` : ''}
                   {item.typicalCreditMinutes ? ` · Typical Credit ~${item.typicalCreditMinutes} Min` : ''}
                 </span>
                 {item.payoutDiamonds > 0 ? (
@@ -1176,7 +1137,7 @@ export default function UnifiedEarnFeed() {
                 <strong className={styles.title}>{row.title}</strong>
                 <span className={styles.meta}>
                   {row.providerName || row.provider || 'Smarter.Poker'}
-                  {row.status === 'screened_out' ? ' · 50% Screen-Out Consolation' : ''}
+                  {row.status === 'screened_out' ? ' · Survey Screen-Out' : ''}
                   {row.status === 'reversed' ? ' · Reversed' : ''}
                 </span>
               </div>
@@ -1218,12 +1179,15 @@ export default function UnifiedEarnFeed() {
               ) : null}
             </div>
             <p className={styles.meta}>
-              {categoryLabel(selected.category)} · {selected.providerName || selected.provider} · {Math.round(minutesOf(selected))} Min
+              {categoryLabel(selected.category)} · {selected.providerName || selected.provider}
+              {minutesLabel(selected) ? ` · ${minutesLabel(selected)}` : ''}
               {selected.typicalCreditMinutes ? ` · Typical Credit ~${selected.typicalCreditMinutes} Min` : ''}
             </p>
-            <div className={styles.guaranteeBanner}>
-              <strong>50% Screen-Out Guarantee:</strong> {SURVEY_DISCLOSURE}
-            </div>
+            {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
+              <div className={styles.guaranteeBanner}>
+                <strong>If You Are Screened Out:</strong> {SURVEY_DISCLOSURE}
+              </div>
+            ) : null}
             <p className={styles.trackingHeadsUp}>
               Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion
             </p>
@@ -1243,26 +1207,30 @@ export default function UnifiedEarnFeed() {
             </ul>
             <div className={styles.ratingRow}>
               <span className={styles.ratingSummary}>
-                Rated {Number(selected.rating || 4.5).toFixed(1)} / 5 ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
+                {selectedStars !== null
+                  ? `Rated ${selectedStars.toFixed(1)} / 5 (${ratingCountLabel(selected)})`
+                  : 'No Player Ratings Yet'}
               </span>
-              <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    disabled={ratingBusy}
-                    aria-label={`Rate ${star} Stars`}
-                    className={(Number(selected.userRating || 0) >= star)
-                      ? `${styles.ratingStarBtn} ${styles.ratingStarBtnOn}`
-                      : styles.ratingStarBtn}
-                    onClick={() => handleRateOffer(selected, star)}
-                  >
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                      <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
+              {canRateSelected ? (
+                <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      disabled={ratingBusy}
+                      aria-label={`Rate ${star} Stars`}
+                      className={(Number(selected.userRating || 0) >= star)
+                        ? `${styles.ratingStarBtn} ${styles.ratingStarBtnOn}`
+                        : styles.ratingStarBtn}
+                      onClick={() => handleRateOffer(selected, star)}
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               {ratingNotice ? <span className={styles.via}>{ratingNotice}</span> : null}
             </div>
             {selectedInProgress ? (

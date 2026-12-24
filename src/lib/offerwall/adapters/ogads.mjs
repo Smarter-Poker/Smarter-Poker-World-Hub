@@ -24,7 +24,7 @@ import {
 import { getProvider } from '../providers.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
   normalizeMilestones,
@@ -84,12 +84,7 @@ export function mapOgadsAdapterOffer(offer, { userId, apiKey, share = 1 } = {}) 
   const category = mapOfferCategory(ogadsCategory(offer) || offer.category || `${title} ${description}`);
   const rawEvents = Array.isArray(offer.events) ? offer.events : Array.isArray(offer.goals) ? offer.goals : [];
   const milestones = normalizeMilestones(rawEvents, { OFFERWALL_USER_SHARE: String(share) }, 'ogads');
-  const estimatedMinutes = estimateOfferMinutes({
-    ...offer,
-    category,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes(offer);
   const mapped = {
     id,
     provider: 'ogads',
@@ -242,6 +237,7 @@ const ogadsAdapter = {
       body: ctx?.body,
       env,
       requestUrl: ctx?.requestUrl,
+      ip: ctx?.ip,
     });
     const userId = String(event?.userId || '');
     const transactionId = String(event?.transactionId || ogadsTransactionId({

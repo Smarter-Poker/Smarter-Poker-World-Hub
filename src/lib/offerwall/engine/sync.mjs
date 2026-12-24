@@ -7,35 +7,26 @@
 import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
-import { dedupeKey, dedupeOffersByHighestPayout, estimateOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
+import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
-import { buildPlayerRatingSignalsMap, computeMicroTaskRating } from '../ratings.mjs';
+import { buildPlayerRatings, playerRatingOf } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
-import { diffPayoutBoosts, normalizeGeoList, resolveSyncGeoBuckets } from '../feedIntelligence.mjs';
+import { UNPAID_CLAIMS_REASON, normalizeGeoList, payoutBoostColumns } from '../feedIntelligence.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
-import { providerEnabled } from './registry.mjs';
+import { getMicroTaskProvider, providerEnabled } from './registry.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
 export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
 export const ANOMALY_REVERSAL_RATE_THRESHOLD = 0.15;
 export const ANOMALY_WINDOW_DAYS = 7;
 
-export function shouldAutoHidePoorPlayerRating(ratingInfo, signals = null) {
-  const realCount = Math.max(0, Math.floor(Number(ratingInfo?.playerRatingsCount) || 0));
-  if (realCount < LOW_PLAYER_RATING_MIN_COUNT) return false;
-  const blended = Number(ratingInfo?.rating);
-  if (Number.isFinite(blended) && blended < LOW_PLAYER_RATING_MAX_AVG) return true;
-  if (signals && typeof signals === 'object') {
-    const count = (Number(signals.reviewCount) || 0) + (Number(signals.outcomeCount) || 0);
-    const sum = (Number(signals.reviewSum) || 0) + (Number(signals.outcomeSum) || 0);
-    if (count >= LOW_PLAYER_RATING_MIN_COUNT && (sum / count) < LOW_PLAYER_RATING_MAX_AVG) {
-      return true;
-    }
-  }
-  return false;
+/** Hide a task once enough real players have rated it badly. */
+export function shouldAutoHidePoorPlayerRating(ratingInfo) {
+  return Number(ratingInfo?.playerRatingsCount) >= LOW_PLAYER_RATING_MIN_COUNT
+    && Number(ratingInfo.rating) < LOW_PLAYER_RATING_MAX_AVG;
 }
 
 export function detectPartnerAnomalies({
@@ -53,6 +44,7 @@ export function detectPartnerAnomalies({
   for (const provider of enabledProviders) {
     const pid = String(provider.id || '').trim().toLowerCase();
     if (!pid || pid === 'smarter' || pid === 'smarterpoker') continue;
+    if (getMicroTaskProvider(pid)?.wallOnly || getMicroTaskProvider(pid)?.perPlayer) continue;
 
     // Check 2 consecutive 0-offer syncs.
     const counts = [];
@@ -221,6 +213,7 @@ export async function runMicroTaskSync({
   env = process.env,
   fetchImpl = fetch,
   now = new Date(),
+  canary = null,
 } = {}) {
   if (!supabase) throw new Error('supabase_required');
 
@@ -240,6 +233,21 @@ export async function runMicroTaskSync({
         rawCount: 0,
         gatedCount: 0,
         health: provider.id === 'rapidoreach' ? 'disabled' : 'missing_credentials',
+        error: null,
+        keptLastGood: false,
+      });
+      continue;
+    }
+
+    if (provider.perPlayer) {
+      providerReports.push({
+        id: provider.id,
+        name: provider.name,
+        enabled: true,
+        ok: true,
+        rawCount: 0,
+        gatedCount: 0,
+        health: 'per_player',
         error: null,
         keptLastGood: false,
       });
@@ -274,7 +282,7 @@ export async function runMicroTaskSync({
       ok: true,
       rawCount: rows.length,
       gatedCount: 0,
-      health: 'ok',
+      health: provider.wallOnly ? 'wall_only' : 'ok',
       error: null,
       keptLastGood: false,
       adapterPresent: Boolean(adapter),
@@ -294,7 +302,7 @@ export async function runMicroTaskSync({
     const payoutDiamonds = offer.payoutDiamonds > 0
       ? offer.payoutDiamonds
       : diamondsFromUsd(offer.payoutUsd, 1);
-    const estimatedMinutes = estimateOfferMinutes({ ...offer, category, payoutDiamonds });
+    const estimatedMinutes = statedOfferMinutes(offer);
     gated.push({
       ...offer,
       category,
@@ -319,7 +327,7 @@ export async function runMicroTaskSync({
   try {
     const ratingRes = await supabase
       .from('micro_task_player_ratings')
-      .select('offer_key,user_id,rating')
+      .select('offer_key,user_id,rating,source')
       .limit(5000);
     if (!ratingRes?.error && Array.isArray(ratingRes?.data)) {
       playerRatingRows = ratingRes.data;
@@ -327,10 +335,7 @@ export async function runMicroTaskSync({
   } catch {
     playerRatingRows = [];
   }
-  const ratingSignalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: playerRatingRows,
-    outcomeRows: activityRows || [],
-  });
+  const playerRatings = buildPlayerRatings(playerRatingRows);
 
   const { data: surveyRows } = await supabase
     .from('player_profile_survey')
@@ -342,7 +347,7 @@ export async function runMicroTaskSync({
 
   const { data: existingRows } = await supabase
     .from('micro_task_offers')
-    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,title');
+    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,previous_payout_diamonds,payout_boosted_at,title');
   const existingById = new Map((existingRows || []).map((row) => [row.id, row]));
 
   const keptIds = new Set();
@@ -363,16 +368,17 @@ export async function runMicroTaskSync({
       : offerKey(offer);
     const summary = summariesByKey.get(key.id) || summariesByKey.get(`${key.provider}:${key.offerId}`);
     const learned = learningDecision(offer, summary);
-    const signalKey = key.id.toLowerCase();
-    const ratingSignals = ratingSignalsMap.get(signalKey) || null;
-    const ratingInfo = computeMicroTaskRating({ ...offer, id: key.id }, ratingSignals);
-    const lowPlayerRating = offer.provider !== 'smarter' && shouldAutoHidePoorPlayerRating(ratingInfo, ratingSignals);
+    const lowPlayerRating = offer.provider !== 'smarter'
+      && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
     const hiddenReasons = [...(learned.reasons || [])];
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');
     }
-    const shouldHide = (learned.hide || lowPlayerRating) && offer.provider !== 'smarter';
     const existing = existingById.get(key.id);
+    // Hidden for claims stays hidden until the partner pays somebody for it.
+    const unpaidClaims = existing?.hidden_reason === UNPAID_CLAIMS_REASON && !(summary?.credits > 0);
+    if (unpaidClaims && !hiddenReasons.includes(UNPAID_CLAIMS_REASON)) hiddenReasons.push(UNPAID_CLAIMS_REASON);
+    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims) && offer.provider !== 'smarter';
     let status = existing?.status === 'featured' ? 'live' : (existing?.status || 'probation');
     if (!existing) status = 'probation';
     if (shouldHide) status = 'hidden';
@@ -391,9 +397,11 @@ export async function runMicroTaskSync({
       geo: normalizeGeoList(offer.geo),
       payout_usd: offer.payoutUsd || (offer.payoutDiamonds / 100),
       payout_diamonds: offer.payoutDiamonds,
+      ...payoutBoostColumns(existing, offer.payoutDiamonds, now.getTime()),
       estimated_minutes: summary?.medianMinutes || offer.estimatedMinutes,
       claimed_minutes: offer.estimatedMinutes,
       requirements: offer.requirements || '',
+      milestones: Array.isArray(offer.milestones) && offer.milestones.length > 0 ? offer.milestones : null,
       tracking_url: offer.trackingUrl || offer.clickUrl,
       hero_image: microTaskArtSrc({ ...offer, id: key.id }),
       rating: offer.rating,
@@ -442,8 +450,6 @@ export async function runMicroTaskSync({
     surveyRow.probation = false;
   }
 
-  const payoutBoosts = diffPayoutBoosts(existingRows, upserts);
-
   if (upserts.length) {
     const { error } = await supabase.from('micro_task_offers').upsert(upserts, { onConflict: 'id' });
     if (error) throw new Error(error.message);
@@ -464,6 +470,8 @@ export async function runMicroTaskSync({
   }
 
   for (const report of providerReports) {
+    const proof = canary?.results?.find((row) => row.id === report.id);
+    if (proof) report.canary = proof;
     report.gatedCount = upserts.filter((row) => row.provider === report.id && row.status !== 'hidden' && row.status !== 'expired').length;
     await supabase.from('micro_task_providers').upsert({
       id: report.id,
@@ -542,8 +550,7 @@ export async function runMicroTaskSync({
     anomalies,
     featured: [...featuredIds],
     dropped: gateDropped.length,
-    payoutBoosts: payoutBoosts.length,
-    geoBuckets: resolveSyncGeoBuckets(env),
+    payoutBoosts: upserts.filter((row) => row.payout_boosted_at === now.toISOString()).length,
     referralSweep,
   };
 }

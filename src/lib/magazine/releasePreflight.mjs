@@ -30,7 +30,9 @@ import crypto from 'node:crypto';
 import { auditMagazineManifest } from './magazineQualityGate.mjs';
 import { currentIssuePeriod, normalizeIssueManifest, stripMagazineDashes } from './magazineSchema.mjs';
 import { keepStillGrantedPlayerStories } from './playerStoryServer.mjs';
-import { DAILY_JOB, recordMagazineRun } from './magazineWatchdog.mjs';
+import { DAILY_JOB, recordMagazineRun, writerProblem } from './magazineWatchdog.mjs';
+
+export { writerProblem };
 
 export const PREFLIGHT_JOB = 'magazine-release-preflight';
 /** The last this-many days of a month are the warning window (26th to 31st in December). */
@@ -72,55 +74,6 @@ export function preflightWindow(now = new Date()) {
         daysToRelease: lastDay - day + 1,
         period: currentIssuePeriod(d),
         releaseLabel: `${release.toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })} at 9 AM Central`,
-    };
-}
-
-/**
- * Why the writer is failing, in plain words, from the daily refresh's last
- * recorded error, or null when the text names no writer failure. Pure.
- */
-export function writerProblem(errorText) {
-    const t = String(errorText || '');
-    if (!/writer/i.test(t)) return null;
-    if (/credit balance is too low|purchase credits|billing/i.test(t)) {
-        return {
-            kind: 'writer_credit',
-            why: 'the writer is refused because the Anthropic credit balance is too low',
-            fix: 'add credit to the Anthropic API account; the next daily refresh (5:20 AM or 5:20 PM Central) retells the stories by itself',
-        };
-    }
-    if (/writer key missing/i.test(t)) {
-        return {
-            kind: 'writer_key_missing',
-            why: "the writer's API key is not set on Vercel",
-            fix: "set the writer's Anthropic API key on the hub-vanguard Vercel project; the next daily refresh retells the stories",
-        };
-    }
-    if (/answered 40[13]\b|invalid x-api-key|authentication_error|permission_error/i.test(t)) {
-        return {
-            kind: 'writer_key_refused',
-            why: "the writer's API key is refused",
-            fix: "replace the writer's Anthropic API key on the hub-vanguard Vercel project; the next daily refresh retells the stories",
-        };
-    }
-    if (/answered 429\b|rate_limit/i.test(t)) {
-        return {
-            kind: 'writer_rate_limited',
-            why: 'the writer is rate limited',
-            fix: 'nothing to change if it clears; the next daily refresh tries again. If it repeats, raise the Anthropic rate limit',
-        };
-    }
-    if (/answered 5\d\d\b|overloaded|timed? ?out|abort/i.test(t)) {
-        return {
-            kind: 'writer_down',
-            why: 'the writer service is down or overloaded',
-            fix: 'nothing to change if it clears; the next daily refresh tries again',
-        };
-    }
-    return {
-        kind: 'writer_failed',
-        why: 'the writer is failing',
-        fix: "read the magazine daily refresh's last error in cron_health_log (magazine-daily-refresh) and fix what it names",
     };
 }
 
@@ -335,7 +288,7 @@ export async function checkReleaseReadiness(sb, { now = new Date() } = {}, deps 
         return { window, period, status: row.status, passed: true, alreadyPublished: true, reasons: [], blocking: [] };
     }
     const daily = await readJobRow(sb, DAILY_JOB);
-    const writerError = daily?.last_status === 'error' ? String(daily?.error_message || '') : '';
+    const writerError = String(daily?.metadata?.writer_error || (daily?.last_status === 'error' ? daily?.error_message : '') || '');
     if (!row || !row.manifest_json || typeof row.manifest_json !== 'object') {
         const blocking = [{ pageNumber: 0, code: 'no_draft', message: 'No draft exists for this month.' }];
         return { window, period, status: row?.status || null, passed: false, reasons: explainBlocking(blocking, { writerError }), blocking };

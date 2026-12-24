@@ -26,14 +26,13 @@
  * Optional: OFFERY_ENABLED=0 hides a configured partner. RapidoReach stays off.
  */
 
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hideCompletedOneTimeOffers } from '../activity.mjs';
+import { filterOffersByQuality } from '../qualityGate.mjs';
 import { md5Hex, safeEqual } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
   normalizeMilestones,
@@ -48,7 +47,6 @@ const SCREENOUT_SHARE = 0.5;
 const MIN_RATING = 4;
 const PAYMENT_REQUIRED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|link\s+your\s+bank\s+account|insurance|(?:auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+|paid\s*trials?|free\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|gambling|casino|sportsbook|sweepstakes?|real[\s-]?money|win\s+real\s+(?:cash|money))\b/i;
 const SCREENOUT_STATUS = /^(screen[\s_-]?out|screened[\s_-]?out|disqualif(?:y|ied)|quota[\s_-]?full|3)$/i;
-const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 
 function envValue(env, name) {
   return String(env?.[name] || '').trim();
@@ -224,13 +222,7 @@ export function mapOfferyAdapterOffer(row, { env, userId, share = 1 } = {}) {
       ? body.events
       : [];
   const milestones = normalizeMilestones(rawEvents, env, 'offery');
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes({ ...body, ...row });
   const mapped = {
     id,
     provider: 'offery',
@@ -263,20 +255,8 @@ function offerRows(payload) {
   return [];
 }
 
-async function optionalModule(fileName) {
-  const abs = join(LIB_DIR, '..', fileName);
-  if (!existsSync(abs)) return null;
-  try {
-    return await import(pathToFileURL(abs).href);
-  } catch {
-    return null;
-  }
-}
-
-async function applyQualityGate(offers) {
-  const gate = await optionalModule('qualityGate.mjs');
-  if (!gate || typeof gate.filterOffersByQuality !== 'function') return offers;
-  return gate.filterOffersByQuality(offers, { provider: 'offery' });
+function applyQualityGate(offers) {
+  return filterOffersByQuality(offers, { provider: 'offery' });
 }
 
 function completedIdsFromCtx(ctx) {
@@ -292,10 +272,9 @@ function completedIdsFromCtx(ctx) {
 }
 
 async function hideCompletedOffers(offers, ctx) {
-  const activity = await optionalModule('activity.mjs');
   const rows = ctx?.activityRows || ctx?.activity;
-  if (activity && typeof activity.hideCompletedOneTimeOffers === 'function' && Array.isArray(rows)) {
-    return activity.hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
+  if (Array.isArray(rows)) {
+    return hideCompletedOneTimeOffers(offers, rows, ctx?.userId);
   }
   const completed = completedIdsFromCtx(ctx);
   if (completed.size === 0) return offers;
