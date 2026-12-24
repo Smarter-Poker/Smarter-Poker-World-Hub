@@ -102,3 +102,38 @@ test('an old hand from the table history loses its log and nothing else, and onl
   assert.deepEqual(recent, rows[1]);
   for (const open of [{ state: 'vip' }, { state: 'trial' }, { state: 'pass' }, null]) assert.deepEqual(await ask(open), rows);
 });
+
+test('no note colour is drawn yellow, amber or gold, and drawing one never changes what is saved', async () => {
+  const { NOTE_COLORS, noteColor } = await import('../src/lib/poker/noteColors.mjs');
+  const hue = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const max = Math.max(r, g, b); const d = max - Math.min(r, g, b);
+    if (d < 40) return null; // a grey has no hue
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  assert.ok(hue('#F39C12') > 20 && hue('#F39C12') < 75, 'the check knows amber when it sees it');
+  for (const { ink, label } of NOTE_COLORS) {
+    const h = hue(ink);
+    assert.ok(h === null || h <= 20 || h >= 75, `${label} is drawn ${ink}`);
+  }
+  assert.equal(new Set(NOTE_COLORS.map((c) => c.ink)).size, NOTE_COLORS.length, 'two tags would look the same');
+  // The route turns exactly these values into the labels the table accepts.
+  const route = read('pages/api/poker/player-notes.js');
+  for (const { stored } of NOTE_COLORS) assert.ok(route.includes(`'${stored}'`), `${stored} is not a value the route knows`);
+  assert.equal(noteColor('#f39c12').stored, '#F39C12');
+  const screen = read('src/components/poker/PlayerNotes.js');
+  assert.match(screen, /onClick=\{\(\) => setColorTag\(stored\)\}/);
+});
+
+test('the notes card and the saved hands page wear the steel kit, never the old flat boxes', () => {
+  for (const rel of ['src/components/poker/PlayerNotes.js', 'pages/hub/hand-history.js']) {
+    const source = read(rel);
+    assert.match(source, /HandsAndNotes\.module\.css/, rel);
+    assert.doesNotMatch(source, /borderRadius|background:|#FFD700|⭐/i, `${rel} paints its own box again`);
+  }
+  const css = read('src/components/poker/HandsAndNotes.module.css');
+  assert.match(css, /\.panel \{\s*composes: kit frame from '\.\.\/vip\/VipKit\.module\.css';/);
+  // A failed read is told apart from an empty note, which could be written over.
+  assert.match(read('src/components/poker/PlayerNotes.js'), /loadFailed \? \(/);
+});
