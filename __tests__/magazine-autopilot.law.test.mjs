@@ -431,3 +431,53 @@ test('AUTO 10: the 1st retells the closing month itself before it compiles, and 
     assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/);
     assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=23,\s*minute=40\)\)/, 'a same-day second try after the evening refresh');
 });
+
+test('AUTO 11: a backup writer takes over when the main one turns work away, for every desk', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const noCredit = { ok: false, status: 400, text: async () => JSON.stringify({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }) };
+    const main = (body) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: body }] }) });
+    const backup = (body) => ({ ok: true, json: async () => ({ choices: [{ message: { content: body } }] }) });
+    const run = async (answers, extra = {}) => {
+        const calls = [];
+        const fetchImpl = async (url, init) => {
+            calls.push({ host: new URL(url).host, body: JSON.parse(init.body), headers: init.headers });
+            const next = answers[calls.length - 1];
+            if (next instanceof Error) throw next;
+            return next;
+        };
+        const out = await W.callWriter({ system: 'rules', user: 'text', apiKey: 'main-key', backupKey: 'backup-key', fetchImpl, ...extra }).then((text) => ({ text }), (error) => ({ error: error.message }));
+        return { ...out, calls };
+    };
+
+    const healthy = await run([main('A')]);
+    assert.equal(healthy.text, 'A');
+    assert.equal(healthy.calls.length, 1, 'a healthy main writer never spends on the backup');
+
+    const covered = await run([noCredit, backup('B')]);
+    assert.equal(covered.text, 'B');
+    assert.deepEqual(covered.calls.map((c) => c.host), ['api.anthropic.com', 'api.x.ai']);
+    assert.deepEqual(covered.calls[1].body.messages, [{ role: 'system', content: 'rules' }, { role: 'user', content: 'text' }], 'the backup gets the same rules');
+    assert.equal(covered.calls[1].headers.Authorization, 'Bearer backup-key');
+    assert.doesNotMatch(JSON.stringify(covered.calls[1]), /main-key/, 'one provider never sees the other key');
+
+    const { writerProblem, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const both = await run([noCredit, { ok: false, status: 403, text: async () => 'no xai-secret1' }]);
+    assert.match(both.error, /answered 400 .*credit balance is too low.*; backup: .*answered 403/);
+    assert.doesNotMatch(both.error, /xai-secret1/);
+    assert.equal(writerProblem(both.error).kind, 'writer_credit', 'the alert still names the main account');
+    assert.ok(writerRefusal({ ownWords: { errors: [`writer: ${both.error}`] } }));
+
+    const empty = await run([noCredit, backup('')]);
+    assert.match(empty.error, /backup: .*returned no text/);
+    const none = await run([noCredit], { backupKey: '' });
+    assert.equal(none.calls.length, 1);
+    const slow = await run([new Error('The operation was aborted due to timeout')]);
+    assert.equal(slow.calls.length, 1, 'a timeout is not doubled');
+
+    // No desk calls a provider by itself, so none can miss the backup.
+    for (const f of ['ownWords.mjs', 'strategyDesk.mjs']) {
+        const src = read(`src/lib/magazine/${f}`);
+        assert.match(src, /writer = callWriter/);
+        assert.doesNotMatch(src, /api\.anthropic\.com|api\.x\.ai/);
+    }
+});
