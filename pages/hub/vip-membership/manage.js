@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
@@ -16,6 +15,7 @@ import {
 } from '../../../src/components/vip/VipKit';
 import { VipRenewalDetails } from '../../../src/components/vip/VipRenewalDetails';
 import { withVerifiedBilling } from '../../../src/lib/store/vipMemberTools.mjs';
+import { VipCancelBody } from '../../../src/components/vip/VipCancelBody';
 import { VipMemberHistory, vipHelpLink } from '../../../src/components/vip/VipMemberHistory';
 import m from '../../../src/components/vip/VipManage.module.css';
 import { authedFetch, ensureAuthReady, getAuthUser } from '../../../src/lib/authUtils';
@@ -140,7 +140,6 @@ export default function VipManagePage() {
   const portalControllerRef = useRef(null);
   const dialogTitleRef = useRef(null);
   const dialogRef = useRef(null);
-  const cancelTriggerRef = useRef(null);
   const dialogReturnFocusRef = useRef(null);
   const activeAccountIdRef = useRef(committedAccountId);
   const actionBusyRef = useRef(false);
@@ -623,6 +622,8 @@ export default function VipManagePage() {
   );
 
   const membership = accountView.membership;
+  const busyPortal = accountPortal.status === 'busy' || accountPortal.status === 'leaving';
+  const controlsBusy = busyPortal || accountAction.status === 'busy';
   const billingProblem = membership.renewalFailed || membership.paymentDue || membership.billingPending;
   const stateLabel =
     accountView.status === 'loading'
@@ -634,6 +635,12 @@ export default function VipManagePage() {
             ? 'Nonrenewing VIP'
             : 'VIP Active'
           : 'No Active VIP';
+  /* Cancelling is two taps from the first screen: this button, then Cancel VIP
+     on the screen it opens. It is drawn at the top of the page and again with
+     the other billing controls. */
+  const cancelControl = accountView.status === 'ready' && membership.canCancel ? (
+    <VipGhost disabled={controlsBusy} onClick={() => setConfirmOpen(true)}>Cancel VIP</VipGhost>
+  ) : null;
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -642,8 +649,6 @@ export default function VipManagePage() {
     url: `https://smarter.poker${canonical}`,
   };
 
-  const busyPortal = accountPortal.status === 'busy' || accountPortal.status === 'leaving';
-  const controlsBusy = busyPortal || accountAction.status === 'busy';
   const renewalLabel = membership.cancelAtPeriodEnd
     ? 'Card Term Ends'
     : membership.recurring
@@ -678,13 +683,18 @@ export default function VipManagePage() {
               <>
                 <VipGhost href="/hub/vip-membership">VIP Storefront</VipGhost>
                 <VipGhost href="/hub/vip-membership/compare">Compare Plans</VipGhost>
+                {cancelControl}
               </>
             }
           >
             <span className={m.stateChip} data-state={membership.isVip ? 'on' : 'off'}>
               {stateLabel}
             </span>{' '}
-            Your Renewal, Plan And Card, Read From Your Verified Account.
+            {accountView.status === 'ready' && membership.cancelAtPeriodEnd
+              ? billingProblem
+                ? 'Your Card Subscription Is Canceled And Will Not Renew.'
+                : `VIP Is Canceled. It Stays On Until ${accessEndLabel} And Your Card Will Not Be Charged Again.`
+              : 'Your Renewal, Plan And Card, Read From Your Verified Account.'}
           </VipLead>
         </div>
       }
@@ -925,11 +935,7 @@ export default function VipManagePage() {
                     {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
                   </VipGhost>
                 )}
-                {membership.canCancel && (
-                  <VipGhost disabled={controlsBusy} ref={cancelTriggerRef} onClick={() => setConfirmOpen(true)}>
-                    {billingProblem ? 'Schedule End Of Card Subscription' : 'Schedule End Of Membership'}
-                  </VipGhost>
-                )}
+                {cancelControl}
               </div>
             )}
             {membership.recurring && (
@@ -1004,96 +1010,39 @@ export default function VipManagePage() {
                   ref={dialogTitleRef}
                   tabIndex={-1}
                 >
-                  {pendingPlan === 'resume' ? 'Restore Automatic Renewal?' : pendingPlan ? 'Confirm Plan Switch' : 'Confirm End Of Membership'}
+                  {pendingPlan === 'resume' ? 'Restore Automatic Renewal?' : pendingPlan ? 'Confirm Plan Switch' : 'Cancel VIP'}
                 </h2>
               </div>
             </div>
-            <div className={`${k.dialogBody} ${m.dialogBody}`}>
-              <p id="vip-action-copy" className={k.dialogLead}>
-                {pendingPlan === 'resume'
-                  ? `Keep Your Current Plan And Restore Automatic Renewal On ${formatDate(membership.currentPeriodEnd)} At ${membership.tier === 'yearly' ? '$200/Year' : '$20/Month'} Until You Cancel?`
-                  : pendingPlan
-                  ? `Switch To ${pendingPlan === 'yearly' ? '$200/Year' : '$20/Month'}? Your Card May Be Charged Immediately And Your Renewal Date May Change. Stripe Credits Eligible Unused Time. This Plan Renews Until You Cancel.`
-                  : billingProblem
-                  ? 'Stop Future Card Renewals At The End Of This Billing Period?'
-                  : marketplaceCopy(
-                      'Your card will not renew. VIP access stays active until the current paid period ends.'
-                    )}
-              </p>
-              {confirmOpen && (
-                <>
-                  <ul className={k.checks}>
-                    {membership.isVip && (
-                      <li>Every VIP Benefit Stays On Through {accessEndLabel}.</li>
-                    )}
-                    <li>{billingProblem ? 'Existing Invoices May Still Be Collected.' : 'Your Card Is Not Charged Again.'}</li>
-                    <li>
-                      {membership.tier === 'monthly'
-                        ? 'You Will Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500 Diamonds.'
-                        : 'Future Renewal Rewards Stop. You Keep Rewards Already Posted.'}
-                    </li>
-                    <li>
-                      The $1 First Month Is One Time Per Account. Returning Offers Depend On Eligibility.
-                    </li>
-                  </ul>
-                  <p className={m.dialogNote}>
-                    {membership.tier === 'monthly'
-                      ? 'Staying Costs Less On Yearly: $200/Year Is Two Months Free Versus Monthly. After Your First Renewal You Can Switch To Yearly. A Diamond VIP Pass Is Another Way Back, And It Never Renews A Card.'
-                      : 'A Diamond VIP Pass Is Another Way Back Later, And It Never Renews A Card.'}{' '}
-                    <Link href="/hub/vip-membership/compare">See Every VIP Benefit</Link>
-                  </p>
-                  <label className={m.label} htmlFor="cancel-reason">
-                    Why Are You Leaving? (Optional)
-                  </label>
-                  <select
-                    id="cancel-reason"
-                    className={m.field}
-                    value={cancelReason}
-                    onChange={(event) => setCancelReason(event.target.value)}
-                  >
-                    <option value="unspecified">Prefer Not To Say</option>
-                    <option value="not_using">Not Using It Enough</option>
-                    <option value="too_expensive">Price</option>
-                    <option value="missing_features">Missing Features</option>
-                    <option value="found_alternative">Found Something Else</option>
-                    <option value="technical_issues">Technical Issues</option>
-                    <option value="other">Other</option>
-                  </select>
-                  {cancelReason === 'technical_issues' && (
-                    <a className={m.helpLink} href={vipHelpLink(membership.history?.reference)}>Get Technical Support</a>
-                  )}
-                  {cancelReason === 'not_using' && (
-                    <p className={m.dialogNote}>VIP Includes Training And Table Tools Like Rabbit Hunt And Player HUD.</p>
-                  )}
-                  <label className={m.label} htmlFor="cancel-details">
-                    Anything We Should Know? (Optional)
-                  </label>
-                  <textarea
-                    id="cancel-details"
-                    className={m.field}
-                    value={cancelDetails}
-                    maxLength={CANCEL_DETAILS_MAX_LENGTH}
-                    rows={3}
-                    onChange={(event) => setCancelDetails(event.target.value)}
-                  />
-                </>
-              )}
-              {accountAction.status === 'error' && (
-                <p className={`${m.notice} ${m.noticeError}`} role="alert">
-                  {marketplaceCopy(accountAction.message)}
+            {confirmOpen ? (
+              <VipCancelBody
+                membership={membership}
+                reason={cancelReason}
+                details={cancelDetails}
+                detailsMaxLength={CANCEL_DETAILS_MAX_LENGTH}
+                busy={accountAction.status === 'busy'}
+                error={accountAction.status === 'error' && !accountAction.rewardCheck ? marketplaceCopy(accountAction.message) : null}
+                onReason={setCancelReason}
+                onDetails={setCancelDetails}
+                onKeep={() => setConfirmOpen(false)}
+                onCancel={scheduleCancellation}
+              />
+            ) : (
+              <div className={`${k.dialogBody} ${m.dialogBody}`}>
+                <p id="vip-action-copy" className={k.dialogLead}>
+                  {pendingPlan === 'resume'
+                    ? `Keep Your Current Plan And Restore Automatic Renewal On ${formatDate(membership.currentPeriodEnd)} At ${membership.tier === 'yearly' ? '$200/Year' : '$20/Month'} Until You Cancel?`
+                    : `Switch To ${pendingPlan === 'yearly' ? '$200/Year' : '$20/Month'}? Your Card May Be Charged Immediately And Your Renewal Date May Change. Stripe Credits Eligible Unused Time. This Plan Renews Until You Cancel.`}
                 </p>
-              )}
-              <div className={k.dialogPair}>
-                <VipCta
-                  disabled={accountAction.status === 'busy'}
-                  onClick={() => {
-                    setConfirmOpen(false);
-                    setPendingPlan(null);
-                  }}
-                >
-                  {pendingPlan === 'resume' ? 'Keep Cancellation' : pendingPlan ? 'Keep Current Plan' : 'Keep Membership'}
-                </VipCta>
-                {pendingPlan ? (
+                {accountAction.status === 'error' && (
+                  <p className={`${m.notice} ${m.noticeError}`} role="alert">
+                    {marketplaceCopy(accountAction.message)}
+                  </p>
+                )}
+                <div className={k.dialogPair}>
+                  <VipCta disabled={accountAction.status === 'busy'} onClick={() => setPendingPlan(null)}>
+                    {pendingPlan === 'resume' ? 'Keep Cancellation' : 'Keep Current Plan'}
+                  </VipCta>
                   <VipGhost
                     disabled={accountAction.status === 'busy'}
                     onClick={() => switchPlan(pendingPlan)}
@@ -1102,16 +1051,9 @@ export default function VipManagePage() {
                       ? 'Switching…'
                       : pendingPlan === 'resume' ? 'Confirm Automatic Renewal' : `Confirm ${marketplaceCopy(pendingPlan)} Plan`}
                   </VipGhost>
-                ) : (
-                  <VipGhost
-                    disabled={accountAction.status === 'busy'}
-                    onClick={scheduleCancellation}
-                  >
-                    {accountAction.status === 'busy' ? 'Scheduling…' : 'Confirm End At Renewal'}
-                  </VipGhost>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </section>
         </div>
       )}
