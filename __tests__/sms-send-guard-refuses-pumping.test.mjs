@@ -37,7 +37,7 @@ test('legitimate: low-risk developed markets can verify (owner direction 2026-12
     // Czechia is the number that was refused before the list was widened.
     assert.equal(checkSmsDestination('+420601123456').ok, true);
     for (const cc of ['CZ', 'PL', 'JP', 'SG', 'IS']) assert.ok(SMS_ALLOWED_COUNTRIES.includes(cc), cc);
-    for (const cc of ['JM', 'NG', 'IN', 'BR', 'RU', 'PK']) assert.ok(!SMS_ALLOWED_COUNTRIES.includes(cc), cc);
+    for (const cc of ['JM', 'NG', 'IN', 'BR', 'RU', 'PK', 'IL']) assert.ok(!SMS_ALLOWED_COUNTRIES.includes(cc), cc);
 });
 
 test('restricted: pumping destinations are refused before anything is counted or sent', () => {
