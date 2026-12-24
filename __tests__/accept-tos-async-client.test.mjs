@@ -107,6 +107,16 @@ test('compiled acceptance acknowledges only the stored current revision after au
     await t.test('database newer-revision refusal demands refresh', async () => {
       state({rpcError:{code:'22023'}});const res=await call();assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);
     });
+    // 2026-12-24: Club Arena's next client sent a revision this route had never
+    // heard of. The database is asked about every well-formed revision.
+    await t.test('a revision newer than this deployment is the database\'s decision', async () => {
+      const newer='2099-01-01-0123456789abcdef';
+      let s=state({rpcData:{termsRevision:newer,acceptedAt}});let res=await call(request({termsRevision:newer}));
+      assert.equal(res.statusCode,200);assert.equal(res.body.termsRevision,newer);
+      assert.deepEqual(s.rpcCalls[0].args,{p_user_id:'authenticated-user',p_terms_revision:newer});
+      s=state({rpcData:null,rpcError:{code:'22023'}});res=await call(request({termsRevision:newer}));
+      assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);
+    });
     await t.test('missing profile is a conflict', async () => {
       state({rpcError:{code:'P0002'}});assert.equal((await call()).statusCode,409);
     });
