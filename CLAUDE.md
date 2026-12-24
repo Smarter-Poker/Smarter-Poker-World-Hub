@@ -176,7 +176,7 @@ shared-clone local-build script and its skip flags are not the active route.
 - CHECK 1: No `.single()` calls (must use `.maybeSingle()`)
 - CHECK 2: No unused React hook imports
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
-- CHECK 4: No merge conflict markers in source files
+- CHECK 4: moved 2026-12-24 to the required `No Conflict Markers`, its only home
 - CHECK 5: TypeScript compilation (advisory, does not block)
 - CHECK 15: Commit author resolves to a GitHub user (RULE 3). Vercel will not
   build a commit it cannot attribute — the deployment goes to **BLOCKED** with
