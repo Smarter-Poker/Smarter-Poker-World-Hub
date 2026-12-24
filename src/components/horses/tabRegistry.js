@@ -73,6 +73,9 @@ export const TABS = [
   { id: 'merch', label: 'Merch Catalog', permission: 'console.read' },
   { id: 'promo', label: 'Promo Codes', permission: 'console.read' },
   { id: 'economy', label: 'Economy', permission: 'money.read' },
+  // Free week, $1 offer, $20 renewal and diamond checkouts by week of first
+  // seat. Counts only; it reads one service_role function and writes nothing.
+  { id: 'vip-funnel', label: 'VIP Funnel', permission: 'money.read' },
   { id: 'mint', label: 'The Mint', permission: 'money.read' },
   // Anti-Abuse and Bug Reports are both player records read side by side.
   { id: 'antiabuse', label: 'Anti-Abuse', permission: 'players.read' },

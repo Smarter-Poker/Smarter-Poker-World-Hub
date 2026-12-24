@@ -20,7 +20,8 @@
 import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances.js';
 import { VIP_SIGNUP_PROMO } from '../lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
-import { DAY_PASS_DIAMONDS, TRIVIA_ENTRY_DIAMONDS } from '../content/product/passes.mjs';
+import { PLAYER_NOTES_FREE } from '../lib/poker/playerNotesLimit.mjs';
+import { DAY_ALL_ACCESS, DAY_PASS_DIAMONDS, PRINTED_PASSES, TRIVIA_ENTRY_DIAMONDS, WEEK_ALL_ACCESS, passLength } from '../content/product/passes.mjs';
 
 /**
  * What a player WITHOUT the card pays for one use: feature_pricing's
@@ -34,6 +35,7 @@ export const VIP_WALL_PRICES = Object.freeze({
   time_bank_seconds: 15,
   throwable: 2,
   throwable_free: 10,
+  all_in_squeeze: 10,
 });
 
 /**
@@ -44,6 +46,9 @@ export const VIP_WALL_PRICES = Object.freeze({
 export const VIP_WALL_PASS_KEYS = Object.freeze(
   ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training', 'custom_avatar']
 );
+
+/** The passes that open every feature at once. The route sends their prices too. */
+export const VIP_WALL_ALL_ACCESS_KEYS = Object.freeze([DAY_ALL_ACCESS, WEEK_ALL_ACCESS]);
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const diamonds = (n) => `${count(n)} ${Number(n) === 1 ? 'Diamond' : 'Diamonds'}`;
@@ -108,7 +113,7 @@ const ROWS = [
     without: (p) => `${diamonds(p.time_bank_seconds)} Each` },
   { id: 'squeeze', group: 'table', live: true,
     label: 'Card Squeeze', detail: 'Included On Your All-Ins',
-    without: () => NOT_SOLD },
+    without: (p) => `${diamonds(p.all_in_squeeze)} A Session` },
   { id: 'throwables', group: 'table', live: true, meter: 'throwables',
     label: 'Throwables',
     detail: `${count(VIP_MONTHLY_ALLOWANCES.throwables)} A Month`, lifetime: 'Unlimited',
@@ -124,15 +129,12 @@ const ROWS = [
   { id: 'session-recap', group: 'edge', live: false,
     label: 'Session Recap', detail: 'After Every Session', without: () => 'Pass Only',
     waitingOn: 'No VIP gate exists; the recap is not a card perk yet.' },
-  { id: 'hand-history', group: 'edge', live: false,
-    label: 'Hand History And Replayer', detail: 'Full History, Export And Video Share', without: () => 'Last 7 Days',
-    waitingOn: 'Free for everyone today; no 7-day limit is enforced.' },
-  { id: 'player-notes', group: 'edge', live: false,
-    label: 'Player Notes', detail: 'Unlimited, With The Notes Library', without: () => 'A Starter Set Free',
-    waitingOn: 'Unlimited for everyone today; no free limit is enforced.' },
-  { id: 'advanced-stats', group: 'edge', live: false,
-    label: 'Advanced Stats', detail: 'Every Mode And Filter', without: () => 'Headline Only',
-    waitingOn: 'Free for everyone today; no gate exists.' },
+  { id: 'hand-history', group: 'edge', live: true,
+    label: 'Hand History And Replayer', detail: 'Every Hand In Full', without: () => 'Last 7 Days In Full, Then Results' },
+  { id: 'player-notes', group: 'edge', live: true,
+    label: 'Player Notes', detail: 'Unlimited', without: () => `${PLAYER_NOTES_FREE} Free` },
+  { id: 'advanced-stats', group: 'edge', live: true,
+    label: 'Advanced Stats', detail: 'Positions, 3-Bet, C-Bet And Aggression', without: () => 'Headline Stats And Results' },
 
   // ── Training ──
   { id: 'gto-training', group: 'training', live: true,
@@ -163,9 +165,8 @@ const ROWS = [
   { id: 'daily-diamonds', group: 'rewards', live: true,
     label: 'Double Daily Diamonds', detail: `Up To ${count(DAILY_WEEK.vip)} A Week`,
     without: () => `Up To ${count(DAILY_WEEK.free)} A Week` },
-  { id: 'streak-protection', group: 'rewards', live: false,
-    label: 'Streak Protection', detail: 'One Missed Day And One Trivia Freeze A Week', without: () => 'Bought With Diamonds',
-    waitingOn: 'No free weekly freeze exists for VIP.' },
+  { id: 'streak-protection', group: 'rewards', live: true,
+    label: 'Streak Protection', detail: 'One Missed Day In Seven Forgiven', without: () => 'Bought With Diamonds' },
   { id: 'vip-freeroll', group: 'rewards', live: false,
     label: 'Weekly VIP Freeroll', detail: 'Free Seat', without: () => 'Diamond Entry',
     waitingOn: 'No VIP-only event has been created.' },
@@ -185,9 +186,8 @@ const ROWS = [
   { id: 'custom-avatar', group: 'status', live: true,
     label: 'Custom Avatars', detail: 'Avatar Builder, 5 Slots And Every VIP Avatar',
     gate: 'custom_avatar', without: dayPass('custom_avatar') },
-  { id: 'monthly-exclusive', group: 'status', live: false,
-    label: 'Monthly Exclusive And Loyalty Frames', detail: 'Kept Forever', without: () => NOT_SOLD,
-    waitingOn: 'Nothing issues them.' },
+  { id: 'monthly-cosmetic', group: 'status', live: true, card: true,
+    label: 'Frames And Auras To Keep', detail: 'One Each Paid Month, And A Loyalty Frame At 3, 6 And 12', without: () => NOT_SOLD },
 
   // ── Service ──
   { id: 'no-adverts', group: 'service', live: false,
@@ -239,6 +239,16 @@ export function visibleVipWall(options) {
   return VIP_WALL_GROUPS
     .map((group) => ({ ...group, rows: rows.filter((row) => row.group === group.id) }))
     .filter((group) => group.rows.length > 0);
+}
+
+/**
+ * The All-Access passes on sale, for a player without the card. Only what the
+ * server priced: a pass its catalog does not hold is absent.
+ */
+export function vipWallAllAccess(serverPrices) {
+  return VIP_WALL_ALL_ACCESS_KEYS
+    .filter((key) => Number.isSafeInteger(serverPrices?.[key]) && serverPrices[key] > 0)
+    .map((key) => ({ id: key, label: `All Access, ${passLength(PRINTED_PASSES[key].hours)}`, price: diamonds(serverPrices[key]) }));
 }
 
 /** Named rows for a prompt, in the order asked; an id that is not live is dropped. */
