@@ -78,6 +78,7 @@ export const SORT_OPTIONS = Object.freeze([
   { id: 'rating_desc', label: 'Highest Rated' },
   { id: 'rate', label: 'Best Diamonds Per Minute' },
   { id: 'success', label: 'Highest Likelihood' },
+  { id: 'for_you', label: 'For You' },
   { id: 'recommended', label: 'Matched For You' },
   { id: 'newest', label: 'Newest' },
 ]);
@@ -96,6 +97,8 @@ const SORT_ALIASES = Object.freeze({
   rate: 'rate',
   success: 'success',
   recommended: 'recommended',
+  for_you: 'for_you',
+  foryou: 'for_you',
   newest: 'newest',
 });
 
@@ -390,6 +393,11 @@ export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
         || diamondsOf(right) - diamondsOf(left)
         || compareIds(left, right);
     }
+    if (mode === 'for_you') {
+      return (Number(right?.forYouScore) || 0) - (Number(left?.forYouScore) || 0)
+        || diamondsOf(right) - diamondsOf(left)
+        || compareIds(left, right);
+    }
     if (mode === 'recommended') {
       const recDelta = Number(Boolean(right?.recommended)) - Number(Boolean(left?.recommended));
       if (recDelta !== 0) return recDelta;
@@ -504,6 +512,10 @@ export function normalizeOfferRow(input, providers = []) {
     inProgress: Boolean(input.inProgress || input.in_progress),
     featured: Boolean(input.featured),
     recommended: Boolean(input.recommended),
+    payoutBoosted: Boolean(input.payoutBoosted),
+    endingSoon: Boolean(input.endingSoon),
+    previouslyInstalled: Boolean(input.previouslyInstalled),
+    forYouScore: finiteNumber(input.forYouScore) ?? 0,
     matchReason: String(input.matchReason || '').trim(),
     rating,
     ratingCount,
@@ -653,6 +665,18 @@ export function readFeedPayload(payload) {
     providers,
     cached: Boolean(source.cached),
     generatedAt: String(source.generatedAt || ''),
+  };
+}
+
+/** Live counts shown inside the quick filter pills, under the active filters. */
+export function quickFilterCounts(offers, { favoriteIds = [] } = {}) {
+  const favSet = new Set(Array.isArray(favoriteIds) ? favoriteIds : []);
+  const rows = Array.isArray(offers) ? offers : [];
+  return {
+    quick_wins: rows.filter((offer) => isQuickWin(offer)).length,
+    high_reward: rows.filter((offer) => diamondsOf(offer) >= 1000).length,
+    top_rated: rows.filter((offer) => (Number(offer?.rating) || 0) >= 4.5).length,
+    saved: rows.filter((offer) => favSet.has(offer.id)).length,
   };
 }
 
