@@ -30,6 +30,7 @@ import {
   runSuitesParallel,
 } from '../scripts/ci/run-pg17-suites-parallel.mjs';
 import { pinned, pinnedSource } from './pinned-actions.mjs';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -226,7 +227,7 @@ test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact
     'Required branch-protection job name "Pre-Deploy Safety Checks" must never change',
   );
 
-  const steps = parsedWorkflow.jobs['safety-checks'].steps;
+  const { steps } = requiredGate(workflowText);
   const parallelStep = steps.find((s) => s.name === 'Run PostgreSQL 17 Qualification Suites In Parallel');
   assert.ok(parallelStep, 'Pre-Deploy Safety Checks must invoke the parallel PG17 runner step');
   assert.equal(parallelStep.id, 'owner_notification_postgres');
