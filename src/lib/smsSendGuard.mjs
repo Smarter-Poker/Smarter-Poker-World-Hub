@@ -8,8 +8,7 @@
  * alone does not stop it, because the attack walks thousands of numbers.
  *
  * The guard therefore refuses, before any money is spent:
- *   1. a destination with no country (non-geographic ranges such as
- *      satellite and international premium codes), see below;
+ *   1. a destination outside SMS_ALLOWED_COUNTRIES (see below);
  *   2. a number libphonenumber-js does not call valid, or whose type is not a
  *      personal line (premium rate, shared cost, toll free, UAN, pager,
  *      voicemail, personal-number redirect, unknown);
@@ -20,18 +19,29 @@
  *      Club Commander;
  *   4. and when a counter cannot be read it refuses (503), never passes.
  *
- * ALLOWED COUNTRIES. Owner direction 2026-12-24: phone verification is open
- * to every country (a Czech player could not verify under the earlier
- * 24-country list). SMS_ALLOWED_COUNTRIES is therefore every region
- * libphonenumber knows. A number that resolves to no country at all
- * (+800, +808, +870, +881, +882, +883, +979 and similar non-geographic
- * ranges) is still refused. Pumping protection now rests on the line-type
- * check and the durable counters, including the platform-wide ceiling. The
- * Twilio account's SMS and Voice geo permissions are the provider-side match.
+ * ALLOWED COUNTRIES. Owner direction 2026-12-24: open verification to the
+ * low-risk developed markets (a Czech player could not verify under the
+ * earlier 24-country list), and keep every high-risk or developing market
+ * off. The list is the US and Canada, the EU, EEA and UK with Switzerland
+ * and the European microstates, and the developed Asia-Pacific markets. It
+ * is matched by the Twilio account's SMS geo permissions. NANP: the guard
+ * reads the region, not the dial code, so a Caribbean +1 number (a classic
+ * pumping range) is refused while US and Canadian numbers pass.
  */
-import { parsePhoneNumberFromString, getCountries } from 'libphonenumber-js/max';
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
-export const SMS_ALLOWED_COUNTRIES = Object.freeze([...getCountries()]);
+export const SMS_ALLOWED_COUNTRIES = Object.freeze([
+    // North America (US and Canada only; other +1 regions stay off).
+    'US', 'CA',
+    // European Union.
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    // Rest of Western Europe. GB numbers include the Crown Dependencies' +44
+    // ranges (GG, JE, IM).
+    'GB', 'GG', 'JE', 'IM', 'CH', 'NO', 'IS', 'LI', 'AD', 'MC', 'SM',
+    // Developed Asia-Pacific and Israel.
+    'AU', 'NZ', 'JP', 'KR', 'SG', 'HK', 'TW', 'IL',
+]);
 
 /** Line types a person can receive a code on. Everything else is refused. */
 export const SMS_ALLOWED_LINE_TYPES = Object.freeze([
