@@ -29,6 +29,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { watchTextChannel, TEXT_CHANNEL_RULE } from '../../../src/lib/ops/textChannel.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
+import { watchCommanderSaves } from '../../../src/lib/ops/commanderSaveWatch.mjs';
 import { watchMagazine } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { runTriviaFailover } from '../../../src/lib/ops/triviaFailoverDriver.mjs';
 import { dispatchBackupPage } from '../../../src/lib/ops/backupPageChannel.mjs';
@@ -164,10 +165,13 @@ async function handler(req, res) {
     let jobs;
     try { jobs = await watchScheduledJobs(sb); } catch (err) { jobs = { error: err?.message || String(err) }; }
 
+    let commanderSaves;
+    try { commanderSaves = await watchCommanderSaves(sb); } catch (err) { commanderSaves = { error: err?.message || String(err) }; }
+
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
-    const ok = !hetzner.error && !texts.error && !jobs.error && !magazine.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, ownerPhoneRefused, jobs, magazine, triviaFailover });
+    const ok = !hetzner.error && !texts.error && !jobs.error && !commanderSaves.error && !magazine.error && results.every((r) => r.errors.length === 0);
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, ownerPhoneRefused, jobs, commanderSaves, magazine, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);
