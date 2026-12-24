@@ -329,6 +329,20 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.equal(h.state.ledger, null);
 });
 
+/* 2026-12-23 06:12Z: a declined first card answered Stripe 500 ("initial invoice
+   is not paid yet") on every delivery until the member paid. */
+test('a first month whose card was declined waits for payment instead of failing', async () => {
+  const unpaid = { status: 'open', paid: false, amount_paid: 0, charge: null };
+  for (const offer of ['intro', 'comeback']) {
+    const h = harness({ offer, subscriptionStatus: 'incomplete', invoiceOverrides: unpaid });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, [], 'not admitted');
+    assert.deepEqual(h.mutations, [], 'not refunded, cancelled or recorded');
+  }
+  const running = harness({ subscriptionStatus: 'past_due', invoiceOverrides: unpaid });
+  await assert.rejects(running.run(), /not paid yet/);
+});
+
 test('a charge that cannot be fetched throws so Stripe retries; nothing is admitted or denied', async () => {
   const h = harness({ chargeFails: true });
   await assert.rejects(h.run(), /Stripe API connection error/);

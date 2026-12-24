@@ -12,11 +12,14 @@
  *
  * HOW. Each run records itself in cron_health_log (recordMagazineRun). The
  * critical pager, which runs on Vercel every five minutes and so keeps working
- * when Hetzner is down, calls watchMagazine. It pages the owner by email and
- * text through sp_critical_pages, one row per step of a problem, and keeps one
- * operational alert open per problem until it clears:
+ * when Hetzner is down, calls watchMagazine. It pages the owner
+ * through sp_critical_pages, one row per step of a problem, and keeps one
+ * operational alert open per problem until it clears (the owner's page is an
+ * email and a Messenger message since 2026-12-24):
  *   - the daily refresh has not finished cleanly for 13.5 hours (it runs every
  *     12), or its last run failed;
+ *   - the writer (Anthropic) is refusing work, so new write-ups wait. The issue
+ *     still rebuilds, so this is its own alert and never a stale magazine;
  *   - after 10 AM Central on the 1st (16:00 UTC), the month just ended is not
  *     published, through the 7th.
  */
@@ -55,19 +58,96 @@ function periodLabel(period) {
 /**
  * Why a daily refresh result counts as failed, or '' when it did its work. A
  * refresh that left a month alone because it is in review, published or
- * finished by hand did its work. Pure.
+ * finished by hand did its work. So did one that rebuilt the issue while the
+ * writer was turning work away: that is writerRefusal, reported on its own. Pure.
  */
 export function dailyRefreshFailure(result) {
-    const wireErrors = Array.isArray(result?.featureWire?.errors) ? result.featureWire.errors.filter(Boolean) : [];
     const reason = String(result?.liveDraft?.reason || '');
-    const deskErrors = Array.isArray(result?.ownWords?.errors) ? result.ownWords.errors.filter(Boolean) : [];
-    const strategyErrors = Array.isArray(result?.strategy?.errors) ? result.strategy.errors.filter(Boolean) : [];
     const parts = [];
-    if (wireErrors.length) parts.push(`feature wire: ${wireErrors.slice(0, 3).join('; ')}`);
-    if (deskErrors.length) parts.push(`own words: ${deskErrors.slice(0, 2).join('; ')}`);
-    if (strategyErrors.length) parts.push(`strategy desk: ${strategyErrors.slice(0, 2).join('; ')}`);
+    for (const [desk, errors, shown] of deskErrorLists(result)) {
+        const ours = errors.filter((e) => !WRITER_REFUSED.test(e));
+        if (ours.length) parts.push(`${desk}: ${ours.slice(0, shown).join('; ')}`);
+    }
     if (/^rebuild failed/i.test(reason)) parts.push(reason);
     return parts.join(' | ').slice(0, 480);
+}
+
+/**
+ * Why the writer is failing, in plain words, from the daily refresh's last
+ * recorded error, or null when the text names no writer failure. Pure.
+ */
+export function writerProblem(errorText) {
+    const t = String(errorText || '');
+    if (!/writer/i.test(t)) return null;
+    if (/credit balance is too low|purchase credits|billing/i.test(t)) {
+        return {
+            kind: 'writer_credit',
+            why: 'the writer is refused because the Anthropic credit balance is too low',
+            fix: 'add credit to the Anthropic API account; the next daily refresh (5:20 AM or 5:20 PM Central) retells the stories by itself',
+        };
+    }
+    if (/writer key missing/i.test(t)) {
+        return {
+            kind: 'writer_key_missing',
+            why: "the writer's API key is not set on Vercel",
+            fix: "set the writer's Anthropic API key on the hub-vanguard Vercel project; the next daily refresh retells the stories",
+        };
+    }
+    if (/answered 40[13]\b|invalid x-api-key|authentication_error|permission_error/i.test(t)) {
+        return {
+            kind: 'writer_key_refused',
+            why: "the writer's API key is refused",
+            fix: "replace the writer's Anthropic API key on the hub-vanguard Vercel project; the next daily refresh retells the stories",
+        };
+    }
+    if (/answered 429\b|rate_limit/i.test(t)) {
+        return {
+            kind: 'writer_rate_limited',
+            why: 'the writer is rate limited',
+            fix: 'nothing to change if it clears; the next daily refresh tries again. If it repeats, raise the Anthropic rate limit',
+        };
+    }
+    if (/answered 5\d\d\b|overloaded|timed? ?out|abort/i.test(t)) {
+        return {
+            kind: 'writer_down',
+            why: 'the writer service is down or overloaded',
+            fix: 'nothing to change if it clears; the next daily refresh tries again',
+        };
+    }
+    return {
+        kind: 'writer_failed',
+        why: 'the writer is failing',
+        fix: "read the magazine daily refresh's last error in cron_health_log (magazine-daily-refresh) and fix what it names",
+    };
+}
+
+/**
+ * The writer turning work away (no credit, a refused key, an overload), as
+ * opposed to a fault of our own. Pure.
+ */
+const WRITER_REFUSED = /writer answered \d|writer key missing/i;
+
+/** The desks' errors, each with the desk it came from. */
+function deskErrorLists(result) {
+    const list = (v) => (Array.isArray(v?.errors) ? v.errors.filter(Boolean).map(String) : []);
+    return [
+        ['feature wire', list(result?.featureWire), 3],
+        ['own words', list(result?.ownWords), 2],
+        ['strategy desk', list(result?.strategy), 2],
+    ];
+}
+
+/**
+ * The writer's own refusal text when it turned any desk away, or ''. The issue
+ * is still rebuilt without the waiting write-ups (2026-12-24: two rebuilds had
+ * gone through while the alert said the Live Edition was going stale). Pure.
+ */
+export function writerRefusal(result) {
+    for (const [, errors] of deskErrorLists(result)) {
+        const hit = errors.find((e) => WRITER_REFUSED.test(e));
+        if (hit) return hit.slice(0, 300);
+    }
+    return '';
 }
 
 /** Why a monthly release did not put the issue online, or '' when it is online. Pure. */
@@ -85,13 +165,21 @@ export function monthlyReleaseFailure(result) {
 /**
  * Records one run in cron_health_log, keeping the time of the last clean run in
  * metadata.last_success_at so the watch can tell a stale job from a busy one.
+ * `writerError` (daily refresh only) keeps the moment the writer first turned
+ * work away in metadata.writer_down_since until a run it did not refuse.
  * Fail-open: telemetry never breaks the job.
  */
-export async function recordMagazineRun(sb, job, { failure = '', startedMs = Date.now(), nowMs = Date.now(), meta: extra = {} } = {}) {
+export async function recordMagazineRun(sb, job, { failure = '', startedMs = Date.now(), nowMs = Date.now(), meta: extra = {}, writerError } = {}) {
     try {
         const { data: previous } = await sb.from('cron_health_log').select('metadata').eq('cron_name', job).maybeSingle();
-        const meta = previous?.metadata && typeof previous.metadata === 'object' ? previous.metadata : {};
+        const meta = previous?.metadata && typeof previous.metadata === 'object' ? { ...previous.metadata } : {};
         const at = new Date(nowMs).toISOString();
+        if (writerError !== undefined) {
+            // A job that has never had a clean run was refused from its first one.
+            const began = meta.writer_down_since || (meta.last_success_at ? at : MAGAZINE_WATCH_FROM);
+            meta.writer_down_since = writerError ? began : null;
+            meta.writer_error = writerError || null;
+        }
         const { error } = await sb.from('cron_health_log').upsert(
             {
                 cron_name: job,
@@ -145,6 +233,25 @@ export function magazineWatchConditions({ daily, release, releasedIssue, nowMs }
         }
     }
 
+    const downMs = Date.parse(daily?.metadata?.writer_down_since || '');
+    if (nowMs >= watchFromMs && Number.isFinite(downMs)) {
+        const problem = writerProblem(daily?.metadata?.writer_error) || writerProblem('writer');
+        const downMinutes = Math.floor((nowMs - downMs) / MINUTE);
+        // Credit and keys never fix themselves. Anything else gets one more run first.
+        const needsPerson = /^writer_(credit|key_)/.test(problem.kind);
+        if (needsPerson || downMinutes >= DAILY_STALE_MINUTES) {
+            const since = new Date(downMs).toISOString();
+            out.push({
+                subject: 'writer-refused',
+                severity: 'warning',
+                dedupe_key: `magazine_writer_refused:${since}:${Math.floor(downMinutes / (7 * 24 * 60))}`, // once, then weekly
+                rule: 'magazine_writer_refused',
+                title: `New magazine write-ups have been waiting since ${centralLabel(downMs)} Central: ${problem.why}. The magazine itself still updates. To fix it, ${problem.fix}`,
+                detail: { writer_down_since: since, kind: problem.kind, last_error: daily?.metadata?.writer_error || null },
+            });
+        }
+    }
+
     const now = new Date(nowMs);
     const day = now.getUTCDate();
     const due = day > 1 || now.getUTCHours() >= RELEASE_DUE_UTC_HOUR;
@@ -167,10 +274,23 @@ export function magazineWatchConditions({ daily, release, releasedIssue, nowMs }
     return out;
 }
 
-/** One firing event per new condition, one resolved event per open alert that has cleared. Pure. */
+/**
+ * The problem an alert is about. "Failed" and "stale" are two steps of one
+ * problem: the daily refresh is not finishing. Only a clean refresh ends it.
+ */
+function problemOf(subject) {
+    return String(subject || '').startsWith('daily-refresh-') ? 'daily-refresh' : subject;
+}
+
+/**
+ * One firing event per new condition, one resolved event per open alert whose
+ * problem has cleared. A refresh that goes from failed to stale has not
+ * recovered, so its first alert stays open (alert 462783, 2026-12-23: it was
+ * closed as "back on schedule" in the same second the stale alert opened). Pure.
+ */
 export function magazineWatchEvents(conditions, openRows, nowMs) {
     const open = new Set(openRows.map((r) => r.payload?.subject));
-    const now = new Set(conditions.map((c) => c.subject));
+    const now = new Set(conditions.map((c) => problemOf(c.subject)));
     const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const firing = conditions
         .filter((c) => !open.has(c.subject))
@@ -179,11 +299,11 @@ export function magazineWatchEvents(conditions, openRows, nowMs) {
             event_key: `MagazineUpdateMissed:${c.subject}:${day}`,
             alertname: 'MagazineUpdateMissed',
             status: 'firing',
-            severity: 'critical',
+            severity: c.severity || 'critical',
             payload: { subject: c.subject, summary: c.title, detail: c.detail },
         }));
     const ended = openRows
-        .filter((r) => !now.has(r.payload?.subject))
+        .filter((r) => !now.has(problemOf(r.payload?.subject)))
         .map((r) => ({
             source: MAGAZINE_WATCH_SOURCE,
             event_key: `MagazineUpdateMissed:resolved:${r.id}`,
@@ -221,7 +341,7 @@ export async function watchMagazine(sb, { nowMs = Date.now(), record = recordOpe
         releasedIssue: (issueRows || [])[0] || null,
         nowMs,
     });
-    // The page rows go in first: the owner's email and text must not wait on the alert inbox.
+    // The page rows go in first: the owner's email and message must not wait on the alert inbox.
     for (const c of conditions) {
         const { error: pageError } = await sb
             .from('sp_critical_pages')

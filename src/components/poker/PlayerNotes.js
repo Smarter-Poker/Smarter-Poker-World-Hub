@@ -197,7 +197,7 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
             ) : note ? (
                 <div className={styles.body}>
                     <div className={styles.note} style={{ '--led': savedTag.ink }}>
-                        <p>{note.note_content}</p>
+                        <p data-user-content="true">{note.note_content}</p>
                         <footer>
                             <span>{savedTag.label}</span>
                             <span>Last Updated {new Date(note.updated_at).toLocaleDateString()}</span>

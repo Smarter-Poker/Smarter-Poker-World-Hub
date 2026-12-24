@@ -57,9 +57,11 @@ test('SAFE 1: a refresh that did not do its work is a failure, and GitHub failur
     const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
     assert.equal(W.dailyRefreshFailure({ featureWire: { errors: [] }, liveDraft: { reason: '' } }), '');
     assert.equal(W.dailyRefreshFailure({ featureWire: { errors: [] }, liveDraft: { reason: 'left alone: review' } }), '', 'a month in review is left alone on purpose');
-    assert.match(W.dailyRefreshFailure({ featureWire: { errors: ['writer key missing'] }, liveDraft: {} }), /writer key missing/);
+    assert.match(W.dailyRefreshFailure({ featureWire: { errors: ['github o/r: http 401'] }, liveDraft: {} }), /http 401/);
+    assert.equal(W.dailyRefreshFailure({ featureWire: { errors: ['writer key missing'] }, liveDraft: {} }), '', 'the writer has its own alert (SAFE 5)');
+    assert.equal(W.writerRefusal({ featureWire: { errors: ['writer key missing'] } }), 'writer key missing');
     assert.match(W.dailyRefreshFailure({ featureWire: { errors: [] }, liveDraft: { reason: 'rebuild failed: boom' } }), /rebuild failed/);
-    assert.match(W.dailyRefreshFailure({ featureWire: { errors: [] }, ownWords: { errors: ['writer key missing'] }, liveDraft: {} }), /own words: writer key missing/, 'a stalled own-words desk is a failed refresh');
+    assert.match(W.dailyRefreshFailure({ featureWire: { errors: [] }, ownWords: { errors: ['read stories: boom'] }, liveDraft: {} }), /own words: read stories: boom/, 'a stalled own-words desk is a failed refresh');
     assert.equal(W.monthlyReleaseFailure({ published: true }), '');
     assert.match(W.monthlyReleaseFailure({ blockedByQualityGate: true, qualityGate: { passed: false, blocking: [{ code: 'cover_art', message: 'Cover has no photo' }] } }), /quality gate \(1 blocking: Cover has no photo\)/);
     assert.match(W.monthlyReleaseFailure({ editorialLocked: true }), /locked/);
@@ -76,7 +78,7 @@ test('SAFE 1: a refresh that did not do its work is a failure, and GitHub failur
 
     const api = read('pages/api/news/magazine.js');
     assert.match(api, /res\.status\(failure \? 500 : 200\)\.json\(\{ success: !failure, action: 'daily_refresh'/);
-    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, startedMs(?:, meta: wireClean \? \{ feature_wire_ok_at: new Date\(\)\.toISOString\(\) \} : \{\})? \}\)/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs(?:, meta: wireClean \? \{ feature_wire_ok_at: new Date\(\)\.toISOString\(\) \} : \{\})? \}\)/);
     assert.match(api, /recordMagazineRun\(sb, RELEASE_JOB, \{ failure: monthlyReleaseFailure\(released\), startedMs \}\)/);
     assert.equal((api.match(/recordMagazineRun\(sb, (DAILY|RELEASE)_JOB, \{ failure: `threw:/g) || []).length, 2, 'a thrown run is recorded too');
 });
@@ -110,6 +112,28 @@ test('SAFE 2: the daily refresh going stale or failing pages the owner once per 
     recorded = [];
     await W.watchMagazine(db3, { nowMs: from + 30 * 60 * MIN, record: async (ev) => { recorded = ev; } });
     assert.deepEqual(recorded.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [9]]]);
+});
+
+test('SAFE 2: a failed refresh that goes stale is not a recovery; one clean refresh closes both alerts', async () => {
+    const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const from = Date.parse(W.MAGAZINE_WATCH_FROM);
+    // Alert 462783, 2026-12-23: the runs at 0 and 12 hours failed, then the watch crossed 13.5 hours.
+    const failed = { cron_name: W.DAILY_JOB, last_run_at: new Date(from + 12 * 60 * MIN).toISOString(), last_status: 'error', error_message: 'writer answered 400', metadata: {} };
+    const firstOpen = [{ id: 9, payload: { subject: 'daily-refresh-failed' } }];
+    let recorded = [];
+    const record = async (ev) => { recorded = ev; };
+    await W.watchMagazine(fakeDb({ health: [failed], open: firstOpen }), { nowMs: from + 811 * MIN, record });
+    assert.deepEqual(recorded.map((e) => [e.payload.subject, e.status]), [['daily-refresh-stale', 'firing']], 'nothing is reported as back on schedule');
+
+    const bothOpen = [...firstOpen, { id: 10, payload: { subject: 'daily-refresh-stale' } }];
+    recorded = [];
+    await W.watchMagazine(fakeDb({ health: [failed], open: bothOpen }), { nowMs: from + 816 * MIN, record });
+    assert.deepEqual(recorded, [], 'both stay open while the refresh keeps failing');
+
+    const at = new Date(from + 24 * 60 * MIN).toISOString();
+    const ok = { cron_name: W.DAILY_JOB, last_run_at: at, last_status: 'success', metadata: { last_success_at: at } };
+    await W.watchMagazine(fakeDb({ health: [ok], open: bothOpen }), { nowMs: from + 25 * 60 * MIN, record });
+    assert.deepEqual(recorded.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [9]], ['resolved', [10]]]);
 });
 
 test('SAFE 2: the month just ended must be online after 10 AM Central on the 1st', async () => {
@@ -203,4 +227,67 @@ test('SAFE 4: a write-up names only a page players can see, changed by its own p
     assert.equal(summary.notLive, 1, 'a page that does not answer on the live site is held back');
     assert.deepEqual(banked.map((r) => r.metadata_json.path), ['/hub/trivia']);
     assert.deepEqual(checked, ['https://smarter.poker/hub/trivia', 'https://smarter.poker/hub/trivia/arena']);
+});
+
+// SAFE 5 (2026-12-24): the writer ran out of credit on Dec 22. The issue went on
+// rebuilding twice a day, and the owner was paged that the daily refresh had not
+// finished and the Live Edition was going stale. Both were untrue; the write-ups
+// were waiting, which nothing said.
+const CREDIT = 'feature wire writer answered 400 (invalid_request_error: Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing)';
+const refused = { featureWire: { errors: [CREDIT] }, ownWords: { errors: [`writer: ${CREDIT}`] }, strategy: { errors: [`writer: ${CREDIT}`] }, liveDraft: { rebuilt: true, reason: '' } };
+
+function runLog(row = null) {
+    const db = { row, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.row }) }) }), upsert: async (r) => { db.row = r; return { error: null }; } }) };
+    return db;
+}
+
+test('SAFE 5: a refused writer is its own weekly alert, and the magazine is not called stale', async () => {
+    const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    assert.equal(W.dailyRefreshFailure(refused), '');
+    const first = Date.parse('2026-12-24T23:20:00Z');
+    const db = runLog({ last_status: 'error', metadata: {} });
+    await W.recordMagazineRun(db, W.DAILY_JOB, { failure: '', writerError: W.writerRefusal(refused), nowMs: first });
+    assert.equal(db.row.last_status, 'success');
+    assert.equal(db.row.metadata.writer_down_since, W.MAGAZINE_WATCH_FROM, 'a job with no clean run was refused from its first');
+    const seen = W.magazineWatchConditions({ daily: db.row, nowMs: first + 5 * MIN });
+    assert.deepEqual(seen.map((c) => [c.rule, c.severity]), [['magazine_writer_refused', 'warning']]);
+    assert.match(seen[0].title, /waiting since Dec 22, 5:20\sPM Central: .*credit balance is too low\. The magazine itself still updates\. To fix it, add credit/);
+    // The next refused run keeps the start, so it is the same page; a week later it is a second one.
+    await W.recordMagazineRun(db, W.DAILY_JOB, { writerError: CREDIT, nowMs: first + 12 * 60 * MIN });
+    const keys = [5, 12 * 60 + 5, 6 * 24 * 60].map((m) => W.magazineWatchConditions({ daily: { ...db.row, metadata: { ...db.row.metadata, last_success_at: new Date(first + m * MIN).toISOString() } }, nowMs: first + m * MIN })[0].dedupe_key);
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[0], keys[2]);
+    // Credit is back: the alert closes itself.
+    await W.recordMagazineRun(db, W.DAILY_JOB, { writerError: '', nowMs: first + 24 * 60 * MIN });
+    assert.equal(db.row.metadata.writer_down_since, null);
+    assert.deepEqual(W.magazineWatchConditions({ daily: db.row, nowMs: first + 24 * 60 * MIN }), []);
+});
+
+test('SAFE 5: a fault of our own is still a failed refresh, and a passing overload waits one run', async () => {
+    const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const mixed = { ...refused, featureWire: { errors: ['github o/r: http 401', CREDIT] }, liveDraft: { reason: 'rebuild failed: boom' } };
+    assert.equal(W.dailyRefreshFailure(mixed), 'feature wire: github o/r: http 401 | rebuild failed: boom');
+    const at = Date.parse('2026-12-26T11:20:00Z');
+    const daily = { last_status: 'success', metadata: { last_success_at: new Date(at).toISOString(), writer_down_since: new Date(at).toISOString(), writer_error: 'feature wire writer answered 529 (overloaded_error)' } };
+    assert.deepEqual(W.magazineWatchConditions({ daily, nowMs: at + 60 * MIN }), []);
+    const later = { ...daily, metadata: { ...daily.metadata, last_success_at: new Date(at + 13 * 60 * MIN).toISOString() } };
+    assert.deepEqual(W.magazineWatchConditions({ daily: later, nowMs: at + 14 * 60 * MIN }).map((c) => c.rule), ['magazine_writer_refused']);
+});
+
+test('SAFE 5: features shipped while the writer was away are read when it returns', async () => {
+    const api = await import('../pages/api/news/magazine.js').catch(() => null);
+    const F = await import('../src/lib/magazine/featureWire.mjs');
+    const now = new Date('2026-12-27T23:20:00Z');
+    // A refresh that worked must not move the reading start past the outage.
+    assert.equal(F.featureWireSinceDay({ lastCleanAt: '2026-12-22T23:20:00Z', now }), '2026-12-21');
+    assert.match(read('pages/api/news/magazine.js'), /feature_wire_ok_at \|\| meta\?\.writer_down_since \|\| meta\?\.last_success_at/);
+    if (api?.runDailyMagazineRefresh) {
+        let since = '';
+        await api.runDailyMagazineRefresh({ from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: [{ id: 1, status: 'review' }] }) }) }) }) }, { now }, {
+            readDailyRunMeta: async () => ({ writer_down_since: '2026-12-22T23:20:00Z', last_success_at: '2026-12-27T11:20:00Z' }),
+            runFeatureWire: async (_sb, o) => { since = o.sinceDay; return { errors: [] }; },
+            runOwnWordsDesk: async () => ({ errors: [] }), runStrategyDesk: async () => ({ errors: [] }),
+        });
+        assert.equal(since, '2026-12-21');
+    }
 });

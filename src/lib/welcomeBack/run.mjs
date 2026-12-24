@@ -24,9 +24,11 @@ const PLAY_URL = 'https://smarter.poker/hub/club-arena/';
 /** The chips links land in Club Arena with ?welcome=chips, which announces the welcome_chips push-nudge moment. */
 const WELCOME_URL = `${PLAY_URL}?welcome=chips`;
 const fmtChips = (v) => Number(v || WELCOME_BACK_AMOUNT).toLocaleString('en-US', { maximumFractionDigits: 2 });
+import { POSTAL_ADDRESS, optedOutOfEmail } from '../email/marketingFooter.mjs';
+
 const unsubscribeHeaders = () => ({ 'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>` });
-const unsubscribeFootHtml = () => `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you signed up at Smarter.Poker. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.</div>`;
-const unsubscribeFootText = () => `Manage or turn off these emails: ${UNSUBSCRIBE_URL}`;
+const unsubscribeFootHtml = () => `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you signed up at Smarter.Poker. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.<br>${POSTAL_ADDRESS}</div>`;
+const unsubscribeFootText = () => `Manage or turn off these emails: ${UNSUBSCRIBE_URL}\n${POSTAL_ADDRESS}`;
 /** Player-facing sender; the digest's alerts@ address is for the owner's ops mail. */
 export const WELCOME_BACK_FROM = 'Smarter.Poker <noreply@smarter.poker>';
 const UNDIALABLE = 'phone number cannot be dialed';
@@ -400,6 +402,23 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
     }
 
     await loadMuted([...new Set(nudgeTodo.map((t) => t.user_id))].filter((id) => !todo.has(id)));
+    // An unsubscribe link in any promotional email stops these reminders too.
+    // An unreadable list sends no email this run; the next hour asks again.
+    let emailOff = new Set();
+    const wantEmail = nudgeTodo.filter((t) => t.needEmail && t.email);
+    if (wantEmail.length) {
+        try {
+            emailOff = await optedOutOfEmail(sb, wantEmail.map((t) => t.user_id));
+        } catch (e) {
+            summary.errors.push(e.message);
+            for (const t of wantEmail) t.needEmail = false;
+        }
+    }
+    for (const t of wantEmail) {
+        if (!t.needEmail || !emailOff.has(t.user_id)) continue;
+        t.needEmail = false;
+        await mark(t.user_id, `${t.kind}_nudge_email`, false, MUTED);
+    }
     for (const t of nudgeTodo) {
         if (outOfTime()) { summary.deferred++; continue; }
         if (t.kind === 'club' && !t.club_code) {

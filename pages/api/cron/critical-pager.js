@@ -136,6 +136,7 @@ async function handler(req, res) {
         triviaFailover = await runTriviaFailover(sb, {
             hetznerSilent: hetzner?.silent === true,
             notifyAccepted: notifyTriviaChallengeAccepted,
+            report: true,
         });
     } catch (err) {
         triviaFailover = {

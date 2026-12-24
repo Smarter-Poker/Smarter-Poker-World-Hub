@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  evaluateSilentFunnelHealth, runTicketQueueReconcileAndAlerts,
+  TERMS_REFUSAL_MESSAGE, evaluateSilentFunnelHealth, runTicketQueueReconcileAndAlerts,
 } from '../src/lib/acquisition/ticketQueueReconcile.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -54,6 +54,18 @@ test('a funnel problem is recorded once in the store and never sent to a person'
   assert.equal(sb.writes.includes('notifications'), false);
 });
 
+test('players who cannot accept the terms are a critical alert, one old tab is not', async () => {
+  const codes = async (ids) => (await evaluateSilentFunnelHealth(db({
+    tables: { client_error_events: { data: ids.map((user_id) => ({ user_id })), error: null } },
+  }), { env: ENV, nowMs: NIGHT })).issues.filter((i) => i.code === 'club_arena_terms_refused');
+  assert.deepEqual(await codes(['a', 'a', 'a', null]), []);
+  const [issue] = await codes(['a', 'b', 'b', 'c']);
+  assert.equal(issue.severity, 'critical');
+  assert.match(issue.message, /^3 players/);
+  // The check looks for the words the route really answers with.
+  assert.ok(read('pages/api/club-arena/accept-tos.js').includes(`error: '${TERMS_REFUSAL_MESSAGE}'`));
+});
+
 test('an open problem is not recorded again, and closes when it ends', async () => {
   const { funnelHealthEvents } = await load();
   const openRows = [{ id: 7, payload: { subject: 'oauth_error_spike' } }];
@@ -73,10 +85,11 @@ test('a problem that could not be checked is never reported as ended', async () 
     tables: {
       meta_conversion_receipts: refused, meta_lead_ads_intake: refused, club_invite_funnel_events: refused,
       club_invite_chip_offers: refused, client_crash_log: refused,
+      client_error_events: refused,
     },
   }), { env: ENV, nowMs: NOON });
   const codes = ['meta_capi_zero_delivery', 'meta_capi_partial_failures', 'meta_lead_followups_stalled',
-    'oauth_error_spike', 'chip_offers_zero_claims', 'client_auth_errors_spike', 'signup_silence_6h',
+    'oauth_error_spike', 'chip_offers_zero_claims', 'client_auth_errors_spike', 'club_arena_terms_refused', 'signup_silence_6h',
     'provider_drop_facebook', 'provider_drop_google'];
   assert.deepEqual([...health.unreadCodes].sort(), [...codes].sort());
   const openRows = codes.map((subject, id) => ({ id: id + 1, payload: { subject } }));

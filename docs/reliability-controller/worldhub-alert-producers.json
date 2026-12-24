@@ -105,7 +105,11 @@
     "worldhub.magazine-watch": {
       "kind": "in-function",
       "resolver": "src/lib/magazine/magazineWatchdog.mjs watchMagazine (run by pages/api/cron/critical-pager.js every five minutes)",
-      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that subject: the daily refresh has a success within 810 minutes and its last run did not fail, or the month's issue is published"
+      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that problem: the daily refresh has a success within 810 minutes and its last run did not fail (failed and stale are one problem and close together), or the month's issue is published"
+    },
+    "worldhub.trivia-failover": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/triviaFailoverDriver.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the failover check succeeds again"
     },
     "worldhub.trivia-money-watch": {
       "kind": "twin-event",

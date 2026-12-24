@@ -23,6 +23,8 @@
 
    Every dependency is injected; nothing here throws to the caller.  */
 
+import { detectInAppBrowser } from '../auth/inAppBrowser.mjs';
+
 export const CSP_ADDRESS_CAP = Object.freeze({ max: 60, windowSeconds: 600 });
 export const CSP_SOURCE = 'worldhub.csp-report';
 export const CSP_ALERTNAME = 'CspViolationSpike';
@@ -49,6 +51,30 @@ export function blockedName(blocked) {
     return value.slice(0, 120) || 'none';
 }
 
+/**
+ * The kind of browser that sent the report, as `Facebook/Android`. An app that
+ * injects a script into our page is refused under a name that is not ours
+ * (`about`, `properties`), and only the browser says which app it was. One of a
+ * fixed list of names: never the user agent, its version or a device model.
+ */
+export function browserFamily(userAgent) {
+    const ua = typeof userAgent === 'string' ? userAgent.slice(0, 1024) : '';
+    if (!ua.trim()) return 'not reported';
+    const app = detectInAppBrowser(ua).appName;
+    const names = [
+        ['Headless', /HeadlessChrome/i], ['Bot', /bot\b|crawler|spider/i], ['Edge', /\bEdg(A|iOS)?\//],
+        ['Samsung', /SamsungBrowser/], ['Opera', /\bOP(R|T)\//], ['Firefox', /Firefox|FxiOS/],
+        ['Chrome', /Chrome|CriOS/], ['Safari', /Safari/],
+    ];
+    const systems = [
+        ['Android', /Android/i], ['iOS', /iPhone|iPad|iPod/], ['Windows', /Windows/],
+        ['macOS', /Macintosh/], ['ChromeOS', /CrOS/], ['Linux', /Linux/],
+    ];
+    const first = (list) => list.find(([, re]) => re.test(ua))?.[0] || 'other';
+    const name = app === 'this in-app browser' ? 'WebView' : app || first(names);
+    return `${name}/${first(systems)}`;
+}
+
 export function compactReport(r) {
     return {
         disposition: r.disposition === 'enforce' ? 'enforce' : 'report',
@@ -71,7 +97,7 @@ export function spikeSource(alert, reports) {
     return match ? String(match.source).slice(0, 200) : 'not reported';
 }
 
-export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
+export function spikeAlertEvent(alert, alertEventKey, source = 'not reported', browser = 'not reported') {
     const pages = Array.isArray(alert.pages) ? alert.pages.slice(0, 5) : [];
     const summary = `${alert.new_source ? 'New blocked source' : 'Blocked source'} ${alert.blocked} (${alert.directive}) refused for ${alert.reporter_count} visitors on ${alert.page_count} pages in the last hour`;
     return {
@@ -85,6 +111,7 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
             directive: alert.directive,
             blocked: alert.blocked,
             script: source,
+            browser,
             pages,
             page_count: alert.page_count,
             reporter_count: alert.reporter_count,
@@ -97,7 +124,7 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
 }
 
 /**
- * deps: { db, reporter, recordAlerts(events), alertEventKey }
+ * deps: { db, reporter, recordAlerts(events), alertEventKey, browser }
  * Returns { stored, alerts, skipped } for the log and the tests.
  */
 export async function recordCspReports(reports, deps) {
@@ -120,7 +147,7 @@ export async function recordCspReports(reports, deps) {
         const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
         if (alerts.length && typeof deps.recordAlerts === 'function') {
             try {
-                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey, spikeSource(a, reports.slice(0, 5)))));
+                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey, spikeSource(a, reports.slice(0, 5)), deps.browser)));
             } catch (alertError) {
                 console.warn('[csp-report] spike alert could not be recorded:', String(alertError?.message || alertError).slice(0, 160));
             }

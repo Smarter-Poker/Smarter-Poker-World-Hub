@@ -2965,6 +2965,12 @@
       "sha256": "7c261b74afafc353800b0f69e212dc37a10fa37a21b748a9d23d5824d6763e2b",
       "installedVersion": "20261224160508",
       "installedName": "the_ticket_queue_link_says_admin"
+    },
+    {
+      "path": "supabase/migrations/20261224200749_offerwall_settle_names_a_payout_below_one_diamond.sql",
+      "sha256": "6d47cab55dedeafe82528dedd63741a8eddca2d9e7cf10b5bd41fb4e9b930d5b",
+      "installedVersion": "20261224210456",
+      "installedName": "offerwall_settle_names_a_payout_below_one_diamond"
     }
   ]
 }
