@@ -25,6 +25,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { getHubSectionBackFallback } from '../../src/orbs/manifest/hubCardSections';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
+import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import { getAuthUser } from '../../src/lib/authUtils';
@@ -317,6 +318,7 @@ export default function HubPage() {
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
                     phoneUnverified={phonePromptEligible === true}
+                    decemberChips={isDecemberSignup(user?.created_at)}
                     unclubbedKingsClub={unclubbedKingsClubNudge === true}
                     step2Pending={
                         (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
