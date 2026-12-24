@@ -145,7 +145,7 @@ test('every maintained full-build caller supplies the same pinned scalar-test ru
   assert.match(source,/python-version: '3\.14\.2'/);
   assert.match(source,/only-binary=:all: -r scripts\/horse-solver-v31\/requirements-public215-tests\.txt/);
   assert.match(source,/V31_NUMERIC_PYTHON=.*v31-public215-contracts\/bin\/python/);
-  assert.ok(source.indexOf('Install locked V31 test numerical dependencies')<source.indexOf('run: npm run build -- --webpack'));
+  assert.ok(source.indexOf('Install locked V31 test numerical dependencies')<source.search(/run: (npm run build -- --webpack|node scripts\/ci\/run-build-half\.mjs contracts)/));
  }
 });
 

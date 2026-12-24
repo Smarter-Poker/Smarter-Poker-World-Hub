@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+/**
+ * Can this pull request change anything a browser would show? (2026-12-24)
+ *
+ * Prints app=true or app=false for $GITHUB_OUTPUT. Only a change made ENTIRELY
+ * of files on the list below answers false. Anything else, an empty list, or a
+ * diff that cannot be read answers true: "could not tell" runs every browser
+ * gate. The list names what a page cannot read, never what it can.
+ */
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const CANNOT_REACH_A_PAGE = [
+    /^docs\//,
+    /^\.agent\//,
+    /^[^/]+\.md$/,
+    /^supabase\/migrations\//,
+    /^__tests__\//,
+    /^\.github\/ISSUE_TEMPLATE\//,
+    /^\.github\/scripts\//,
+    // This workflow is excepted: a change to the browser gates runs them.
+    /^\.github\/workflows\/(?!global-footer-e2e\.yml$)[^/]+$/,
+];
+
+export function changesTheApp(files) {
+    if (!Array.isArray(files) || files.length === 0) return true;
+    return files.some((file) => !CANNOT_REACH_A_PAGE.some((rule) => rule.test(file)));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+    let files = [];
+    try {
+        // The checkout is the pull request merged into main; its first parent is main.
+        files = execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', 'HEAD^1', 'HEAD'], { encoding: 'utf8' })
+            .split('\0')
+            .filter(Boolean);
+    } catch (error) {
+        console.log(`could not read the change (${error.message.split('\n')[0]}); running every browser gate`);
+    }
+    const app = process.env.GITHUB_EVENT_NAME !== 'pull_request' || changesTheApp(files);
+    console.log(`${files.length} changed file(s); browser gates ${app ? 'run' : 'are not needed: nothing here reaches a page'}`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `app=${app}\n`);
+}

@@ -1,103 +1,172 @@
-// LAW (2026-11-28): the most important browser gates block a merge, and the
-// check that carries them always reports.
+// LAW (2026-11-28, rebuilt 2026-12-24): the browser gates block a merge, the
+// check that carries them always reports, and the app is built once for all of
+// them.
 //
-// "Chromium and WebKit footer contract" took about 34 minutes and was not a
-// required check, so other workstreams' merges broke it three times in one day
-// and nobody saw it until an unrelated PR went red. The footer position
-// contract, the Bankroll and Toke #SmarterDesign headers, the Video Library
-// one-frame rule and the mobile performance budget now run in their own job,
-// "Required browser gates", which gates main through the "main: no rewinds"
-// ruleset. These assertions keep that job honest:
-//   - it exists under that exact name (the ruleset matches the name),
-//   - it can never be skipped by a paths filter (a required check that never
-//     reports blocks every pull request),
-//   - it does not wait on the slow job,
-//   - the footer spec is partitioned, not duplicated or dropped: the required
-//     job runs the position contract with --grep and the slow job runs the
-//     rest with --grep-invert of the same expression,
-//   - the gates it carries really run in it, and not twice.
+// Why it broke. "Chromium and WebKit footer contract" was not required, so
+// merges broke it three times in one day unnoticed. The most important gates
+// moved to "Required browser gates" on 2026-11-28, which then built the app a
+// second time, and a third job built it a third time: 21 to 28 minutes on every
+// pull request, a docs-only one included. The owner made the full footer suite
+// required on 2026-12-22; its name was written here and in the scripts, but
+// never added to main's ruleset, and nothing compared the two.
+//
+// Now one job builds, every gate runs in a part beside the others, and the one
+// name main requires adds them up. These assertions keep that honest.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { browserGates } from './helpers/browser-gates.mjs';
+import { changesTheApp } from '../scripts/ci/browser-gates-scope.mjs';
+import { buildHalves } from '../scripts/ci/run-build-half.mjs';
 
-const { load } = createRequire(import.meta.url)('js-yaml');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
-const WF = '.github/workflows/global-footer-e2e.yml';
-const NAME = 'Required browser gates';
+const { workflow: wf, required, parts, steps } = browserGates();
+const partKeys = Object.keys(wf.jobs).filter((key) => key.startsWith('browser-'));
+const ALWAYS = ['browser-contracts', 'browser-build'];
+const gated = partKeys.filter((key) => !ALWAYS.includes(key));
+const runners = Object.entries(wf.jobs).filter(([, job]) => job.needs === 'browser-build').map(([key]) => key);
 
-const wf = load(read(WF));
-const jobs = Object.values(wf.jobs);
-const fast = jobs.find((j) => j.name === NAME);
-const slow = wf.jobs.footer;
-const runs = (job) => job.steps.map((s) => s.run || '').join('\n');
+const verdict = (app, results) => spawnSync('bash', ['-c', required.steps[0].run], {
+    encoding: 'utf8',
+    env: { ...process.env, PARTS: JSON.stringify(Object.fromEntries(Object.entries(results).map(([key, result]) => [key, { result, outputs: key === 'browser-build' && app !== undefined ? { app } : {} }]))) },
+}).status;
+const all = (result) => Object.fromEntries(partKeys.map((key) => [key, ALWAYS.includes(key) ? 'success' : result]));
 
-test('the required job exists under the name the ruleset matches', () => {
-  assert.ok(fast, `${WF} has no job named "${NAME}"`);
-  assert.ok(slow, `${WF} lost its slow footer job`);
-  assert.equal(fast.strategy, undefined, 'a matrix would rename the check run and the ruleset would never see it');
-  assert.equal(fast.needs, undefined, 'the required job must not wait on, or be skipped by, another job');
+test('the required name only adds up its parts, and names every part', () => {
+    assert.equal(required.name, 'Required browser gates', 'the ruleset matches this exact name');
+    assert.equal(required.steps.length, 1, 'a gate goes in a part, never in the job that adds them up');
+    assert.deepEqual([...required.needs].sort(), [...partKeys].sort(), 'a part missing from `needs` can fail without blocking a merge');
+    assert.match(required.if, /always\(\) && /, 'a failed part would otherwise skip this job, and a skipped required check counts as passed');
+    assert.match(required.if, /github\.event_name != 'workflow_dispatch'/);
+    assert.match(read('scripts/check-branch-protection.mjs'), /REQUIRED_CHECKS\s*=[\s\S]{0,1200}?'Required browser gates'/);
 });
 
-test('the full Chromium and WebKit suite is required too, under a name and shape that always report', () => {
-  // Owner approved 2026-12-22. It had caught a lost-draft defect in Safari that
-  // merged anyway, because a failing check that blocks nothing is not read.
-  assert.equal(slow.name, 'Chromium and WebKit footer contract');
-  assert.equal(slow.strategy, undefined);
-  assert.equal(slow.needs, undefined);
-  assert.equal(slow['continue-on-error'], undefined);
-  assert.equal(slow.if, fast.if, 'it runs whenever the other required job runs');
-  assert.match(read('scripts/check-branch-protection.mjs'), /REQUIRED_CHECKS\s*=[\s\S]{0,1200}?'Chromium and WebKit footer contract'/);
+test('it can never be skipped by a paths filter', () => {
+    const on = wf.on ?? wf[true];
+    assert.ok(on && 'pull_request' in on, 'the workflow must run on pull requests');
+    assert.equal(on.pull_request?.paths, undefined);
+    assert.equal(on.pull_request?.['paths-ignore'], undefined);
 });
 
-test('the required job can never be skipped on a pull request', () => {
-  const on = wf.on ?? wf[true];
-  assert.ok(on && 'pull_request' in on, 'the workflow must run on pull requests');
-  const pr = on.pull_request || {};
-  assert.equal(pr.paths, undefined, 'a paths filter makes a required check that never reports');
-  assert.equal(pr['paths-ignore'], undefined, 'a paths-ignore filter makes a required check that never reports');
-  // Its `if` may only exclude the manual live-verification dispatches.
-  assert.match(fast.if, /github\.event_name != 'workflow_dispatch'/);
+test('it passes only when every gate passed, or when none was needed', () => {
+    assert.equal(verdict('true', all('success')), 0);
+    assert.equal(verdict('false', all('skipped')), 0);
+    for (const key of partKeys) {
+        for (const result of ['failure', 'cancelled', 'skipped']) {
+            assert.notEqual(verdict('true', { ...all('success'), [key]: result }), 0, `${key} ${result} must fail`);
+        }
+    }
+    for (const key of gated) assert.notEqual(verdict('false', { ...all('skipped'), [key]: 'failure' }), 0, key);
+    for (const key of ALWAYS) assert.notEqual(verdict('false', { ...all('skipped'), [key]: 'failure' }), 0, key);
+    for (const app of [undefined, '', 'yes']) assert.notEqual(verdict(app, all('skipped')), 0, `app=${app} is not an answer`);
+    assert.notEqual(verdict('true', all('skipped')), 0, 'skipped gates pass only when none was needed');
+    assert.notEqual(verdict('true', {}), 0);
 });
 
-test('the footer spec is partitioned between the two jobs, never duplicated or dropped', () => {
-  const fastStep = fast.steps.find((s) => /global-footer-visual\.spec\.ts/.test(s.run || ''));
-  const slowStep = slow.steps.find((s) => /global-footer-visual\.spec\.ts/.test(s.run || ''));
-  assert.ok(fastStep && slowStep, 'both jobs must run part of the footer spec');
-  assert.match(fastStep.run, /--project=footer-chromium --project=footer-webkit/);
-  assert.match(fastStep.run, /--grep "\$FOOTER_POSITION_CONTRACT"/);
-  assert.match(slowStep.run, /--grep-invert "\$FOOTER_POSITION_CONTRACT"/);
-  const expr = fastStep.env.FOOTER_POSITION_CONTRACT;
-  assert.ok(expr && expr.length > 0, 'the position contract expression is empty');
-  assert.equal(slowStep.env.FOOTER_POSITION_CONTRACT, expr, 'the two jobs must split on the same expression');
-  // Every alternative must still name a test in the spec, or the required job
-  // quietly runs nothing for it.
-  const spec = read('e2e/global-footer-visual.spec.ts');
-  const parts = expr.split('|');
-  assert.ok(parts.length >= 3, 'the expression lost its alternatives');
-  for (const part of parts) {
-    assert.ok(spec.includes(part), `no test in the footer spec matches "${part}"`);
-  }
+test('only a change that cannot reach a page skips the browsers', () => {
+    for (const files of [['docs/x.md'], ['CLAUDE.md', '.agent/audits/a.md'], ['supabase/migrations/1_a.sql', '__tests__/a.test.mjs'], ['.github/workflows/stale.yml']]) {
+        assert.equal(changesTheApp(files), false, files.join());
+    }
+    for (const file of ['pages/index.js', 'src/a.css', 'public/a.svg', 'data/a.json', 'next.config.js', 'middleware.ts', 'package.json', 'package-lock.json',
+        'playwright.config.ts', 'e2e/a.spec.ts', 'scripts/copy-reader-assets.mjs', 'vendor/commander-shared/a.js', '.github/workflows/global-footer-e2e.yml',
+        'content/a.md', 'src/docs/a.md', 'pages/docs/a.md', 'a-new-folder/a.txt']) {
+        assert.equal(changesTheApp(['docs/x.md', file]), true, `${file} must run the browser gates`);
+    }
+    for (const unreadable of [[], undefined, null]) assert.equal(changesTheApp(unreadable), true, 'could not tell runs everything');
 });
 
-test('each required gate runs in the required job and only there', () => {
-  const gates = [
-    'e2e/029-bankroll-toke-smarterdesign.spec.ts',
-    'scripts/qualification/videoLibraryOneFrameBrowser.mjs',
-    'e2e/mobile-budget.spec.ts',
-  ];
-  for (const gate of gates) {
-    assert.ok(runs(fast).includes(gate), `${gate} is not in the required job`);
-    assert.ok(!runs(slow).includes(gate), `${gate} runs twice; drop it from the slow job`);
-  }
-  // No blanket retries: each spec keeps its own playwright.config.ts policy.
-  assert.doesNotMatch(runs(fast), /--retries/);
+test('the app is built once, and every browser job uses that build', () => {
+    const builders = Object.entries(wf.jobs).filter(([, job]) => job.steps.some((s) => /npm run build|next build|run-build-half\.mjs app/.test(s.run ?? ''))).map(([key]) => key);
+    assert.deepEqual(builders, ['browser-build'], 'a second build is five more minutes on every pull request');
+    assert.deepEqual(runners.sort(), [...gated, 'pnm-trivia-marketplace'].sort());
+    for (const key of runners) {
+        const job = wf.jobs[key];
+        assert.match(job.if, /needs\.browser-build\.outputs\.app == 'true' && /, key);
+        const restore = job.steps.find((s) => s.id === 'production_build');
+        assert.match(restore.run, /browser-build-archive\.mjs restore[\s\S]*node scripts\/patch-next\.js/, key);
+    }
+    for (const key of gated) assert.ok(!parts[key].strategy && !parts[key]['continue-on-error'], key);
 });
 
-test('the required job is named where main\'s gate is recorded', () => {
-  const mjs = read('scripts/check-branch-protection.mjs');
-  assert.match(mjs, new RegExp(`REQUIRED_CHECKS\\s*=[\\s\\S]{0,1200}?'${NAME}'`));
+test('the two halves are exactly the one build command, with nothing lost', () => {
+    const { scripts } = JSON.parse(read('package.json'));
+    const { contracts, app } = buildHalves(scripts);
+    const flat = (list) => list.flatMap((c) => c.split(' && '));
+    assert.deepEqual(new Set([...flat(contracts), ...flat(app)]), new Set(flat([scripts.prebuild, scripts.build, scripts.postbuild])));
+    assert.ok(!flat(contracts).some((c) => /next build/.test(c)) && flat(app).some((c) => /next build/.test(c)));
+    assert.throws(() => buildHalves({ ...scripts, build: 'next build' }), /exactly one/);
+    assert.throws(() => buildHalves({ ...scripts, prebuild: 'true' }), /prebuild must run/);
+    const contractsJob = wf.jobs['browser-contracts'];
+    assert.equal(contractsJob.needs, undefined, 'the tests never wait for the build');
+    assert.ok(contractsJob.steps.some((s) => s.run === 'node scripts/ci/run-build-half.mjs contracts' && !s.if), 'these tests run whatever the change');
+});
+
+test('a build that holds a private value is never shared, and another commit is never restored', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-build-'));
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir });
+    const run = (mode, secret) => spawnSync('node', [path.join(REPO, 'scripts/ci/browser-build-archive.mjs'), mode, path.join(dir, 'out')], { cwd: dir, encoding: 'utf8', env: { ...process.env, SUPABASE_SERVICE_ROLE_KEY: secret } });
+    try {
+        git('init', '-q');
+        fs.writeFileSync(path.join(dir, '.gitignore'), '.next\n.env*\nout\npublic/sw.js\nnode_modules\n');
+        git('add', '-A');
+        git('commit', '-qm', 'a');
+        assert.notEqual(run('pack', '').status, 0, 'no build, nothing to share');
+        for (const d of ['.next/server', '.next/cache', 'public', 'node_modules']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+        const put = (file, text) => fs.writeFileSync(path.join(dir, file), text);
+        put('.next/BUILD_ID', 'x'); put('.next/server/page.js', 'fine'); put('.next/cache/big', 'cache'); put('public/sw.js', 'sw'); put('node_modules/m', 'm'); put('.env.local', 'KEY=1');
+        const secret = 'not-a-real-key-only-a-test-value';
+        const packed = run('pack', secret);
+        assert.equal(packed.status, 0, packed.stderr);
+        const listed = execFileSync('tar', ['-tf', path.join(dir, 'out/build.tar')], { encoding: 'utf8' });
+        assert.match(listed, /\.next\/server\/page\.js/);
+        assert.match(listed, /public\/sw\.js/);
+        assert.doesNotMatch(listed, /node_modules|\.env|\.next\/cache\/big/);
+        fs.rmSync(path.join(dir, '.next'), { recursive: true });
+        assert.equal(run('restore').status, 0);
+        assert.equal(fs.readFileSync(path.join(dir, '.next/server/page.js'), 'utf8'), 'fine');
+        put('.next/server/page.js', `x${secret}x`);
+        const refused = run('pack', secret);
+        assert.notEqual(refused.status, 0);
+        assert.match(refused.stderr, /must not be shared/);
+        assert.ok(!refused.stderr.includes(secret), 'the refusal never prints the value');
+        git('commit', '-q', '--allow-empty', '-m', 'b');
+        assert.match(run('restore').stderr, /this build is from/);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+    const pack = wf.jobs['browser-build'].steps.find((s) => /archive\.mjs pack/.test(s.run ?? ''));
+    assert.equal(pack.env.SUPABASE_SERVICE_ROLE_KEY, '${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}', 'the packer needs the value to look for it');
+});
+
+test('every gate the owner made required runs once, in a required part', () => {
+    const gates = [
+        /029-bankroll-toke-smarterdesign\.spec\.ts/, /videoLibraryOneFrameBrowser\.mjs/, /e2e\/mobile-budget\.spec\.ts/, /worldHubLayoutBrowser\.mjs/,
+        /038-hub-routes-zero-pageerror-canary/, /zap-gate\.mjs/, /personalAssistantBrowser\.mjs/, /videoLibraryOwnerToolsBrowser\.mjs/, /videoLibraryLearningBrowser\.mjs/,
+        /videoLibraryChannelsBrowser\.mjs/, /videoLibraryPersonalBrowser\.mjs/, /025-horses-console-phase9/, /036-preflop-charts/, /032-image-header-help/,
+        /024-world-menu-mobile-phase3/, /test e2e\/022-world-menu-visual\.spec\.ts e2e\/023/,
+    ];
+    for (const gate of gates) assert.equal(steps.filter((s) => gate.test(s.run ?? '')).length, 1, `${gate} must run exactly once in the required parts`);
+    assert.doesNotMatch(steps.map((s) => s.run ?? '').join('\n'), /--retries/, 'each spec keeps its own playwright.config.ts policy');
+    const budget = parts[steps.find((s) => /mobile-budget\.spec/.test(s.run ?? '')).part];
+    assert.equal(budget.steps.filter((s) => /playwright test/.test(s.run ?? '')).length, 1, 'a load budget must not be measured beside another gate');
+});
+
+test('the footer spec is partitioned, never duplicated or dropped', () => {
+    const footer = steps.filter((s) => /global-footer-visual\.spec\.ts/.test(s.run ?? ''));
+    assert.equal(footer.length, 2);
+    const [position, rest] = footer;
+    assert.match(position.run, /--project=footer-chromium --project=footer-webkit/);
+    assert.match(position.run, /--grep "\$FOOTER_POSITION_CONTRACT"/);
+    assert.match(rest.run, /--grep-invert "\$FOOTER_POSITION_CONTRACT"/);
+    const expr = position.env.FOOTER_POSITION_CONTRACT;
+    assert.equal(rest.env.FOOTER_POSITION_CONTRACT, expr);
+    const spec = read('e2e/global-footer-visual.spec.ts');
+    const named = expr.split('|');
+    assert.ok(named.length >= 3);
+    for (const part of named) assert.ok(spec.includes(part), `no test in the footer spec matches "${part}"`);
 });
