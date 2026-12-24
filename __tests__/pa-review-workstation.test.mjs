@@ -451,6 +451,7 @@ test('Review keeps incomplete totals unknown and loads the first older filtered 
     setLoadingMore: () => {}, setLoadError: () => {}, setLoadStatus: () => {}, setMissingRequestedId: () => {},
     setHands: (value) => { state.hands = typeof value === 'function' ? value(state.hands) : value; },
     setNextCursor: (value) => { state.cursor = value; },
+    setOlderHandsLocked: () => {},
     setSelectedHandId: (value) => { state.selected = value; selectedHandIdRef.current = value; },
     setTotalCount: (value) => { state.total = value; },
     setUnreviewedCount: (value) => { state.unreviewed = value; },
