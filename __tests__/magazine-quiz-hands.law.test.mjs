@@ -51,7 +51,7 @@ import handsHandler from '../pages/api/news/magazine-hands.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
-const MIGRATION = read('supabase/migrations/20261223150000_magazine_quiz_scores_and_reader_hands.sql');
+const MIGRATION = read('supabase/migrations/20261224143338_magazine_quiz_scores_and_reader_hands.sql');
 
 const ISSUE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PLAYER = '11111111-1111-4111-8111-111111111111';

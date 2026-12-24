@@ -2935,6 +2935,12 @@
       "sha256": "d071537ff5cc3f88cbb4636fcebc4020b15c9c59a0b5b3800d502c9aa66dfde5",
       "installedVersion": "20261224041920",
       "installedName": "product_reviews_server_role_least_privilege"
+    },
+    {
+      "path": "supabase/migrations/20261224143338_magazine_quiz_scores_and_reader_hands.sql",
+      "sha256": "b5d541fa48cad5fa60d3f26575256ad53b24e5a2d760394f91fd6a3f8d44fcf9",
+      "installedVersion": "20261224143338",
+      "installedName": "magazine_quiz_scores_and_reader_hands"
     }
   ]
 }
