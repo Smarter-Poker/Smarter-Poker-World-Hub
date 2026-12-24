@@ -4,6 +4,7 @@ import BankrollHeaderAdd from './BankrollHeaderAdd';
  * Track opponents with photos, bios, and gameplay notes
  */
 
+import { isNotesLimit, NOTES_LIMIT_MESSAGE } from '../../lib/poker/playerNotesLimit.mjs';
 import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { usePendingDeletes, scheduleDelete } from './usePendingDeletes';
@@ -333,7 +334,7 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
             return;
         } catch (err) {
             console.warn('[PlayerModal] Save error:', err);
-            setSaveError('Could Not Save This Player. Your Notes Are Still Here. Try Again.');
+            setSaveError(isNotesLimit(err) ? NOTES_LIMIT_MESSAGE : 'Could Not Save This Player. Your Notes Are Still Here. Try Again.');
         }
         setIsSaving(false);
     }

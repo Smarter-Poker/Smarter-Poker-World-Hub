@@ -1,27 +1,17 @@
 /**
  * PlayerNotes — Keep notes on opponents
  * ═══════════════════════════════════════════════════════════════════════════
- * Renders a note-taking UI overlaid on player profiles or the HUD.
+ * The notes card on a player's profile, on #SMARTERDESIGN.
  * Uses /api/poker/player-notes for CRUD operations.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAvatar } from '../../contexts/AvatarContext';
-import useVIPGate from '../../hooks/useVIPGate';
-import FeatureGatePopup from '../gates/FeatureGatePopup';
 import { sendKeptWrite } from '../../lib/refusedRequest.mjs';
-
-const T = {
-    bg: '#0a0a0a',
-    card: '#18191a',
-    border: '#3E4042',
-    text: '#E4E6EB',
-    textSec: '#B0B3B8',
-    star: '#FFD700',
-    accent: '#4facfe',
-    danger: '#E74C3C',
-};
+import { DEFAULT_NOTE_COLOR, NOTE_COLORS, noteColor } from '../../lib/poker/noteColors.mjs';
+import { VipCrest, VipCta, VipGhost } from '../vip/VipKit';
+import styles from './HandsAndNotes.module.css';
 
 function getAccessToken() {
     if (typeof window === 'undefined') return null;
@@ -30,30 +20,23 @@ function getAccessToken() {
     } catch { return null; }
 }
 
-const COLOR_TAGS = [
-    { color: '#B0B3B8', label: 'Neutral' },
-    { color: '#E74C3C', label: 'Aggressive' },
-    { color: '#2ECC71', label: 'Passive/Calling Station' },
-    { color: '#F39C12', label: 'Unpredictable' },
-    { color: '#9B59B6', label: 'Shark/Pro' },
-    { color: '#3498DB', label: 'Tight/Nit' },
-];
-
 export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
     const { user } = useAvatar();
-    // Wrap access with VIP hook (Bankroll Pro feature)
-    const { allowed, loading: gateLoading, showUpgradeModal, upgradePopup } = useVIPGate('bankroll-manager');
     const [note, setNote] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    
+    const [saveError, setSaveError] = useState(null);
+    const [atLimit, setAtLimit] = useState(false); // the server refused a note past the free allowance
+    const [loadFailed, setLoadFailed] = useState(false);
+
     // Editable state
     const [content, setContent] = useState('');
-    const [colorTag, setColorTag] = useState('#B0B3B8');
+    const [colorTag, setColorTag] = useState(DEFAULT_NOTE_COLOR);
     const [isEditing, setIsEditing] = useState(false);
     
     const fetchNote = useCallback(async () => {
         if (!targetPlayerId || !user?.id) return;
+        setLoadFailed(false);
         try {
             const token = getAccessToken();
             const res = await fetch(`/api/poker/player-notes?targetPlayerId=${targetPlayerId}`, {
@@ -64,14 +47,18 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
                 if (data.note) {
                     setNote(data.note);
                     setContent(data.note.note_content || '');
-                    setColorTag(data.note.color_tag || '#B0B3B8');
+                    setColorTag(data.note.color_tag || DEFAULT_NOTE_COLOR);
                 } else {
                     setNote(null);
                     setContent('');
-                    setColorTag('#B0B3B8');
+                    setColorTag(DEFAULT_NOTE_COLOR);
                 }
+            } else {
+                // A failed read is not an empty note: writing over it would lose it.
+                setLoadFailed(true);
             }
         } catch (e) {
+            setLoadFailed(true);
             console.warn('[PlayerNotes] Failed to fetch:', e);
         } finally {
             setLoading(false);
@@ -79,13 +66,9 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
     }, [targetPlayerId, user?.id]);
 
     useEffect(() => {
-        // Only fetch if gate allowed
-        if (allowed && user?.id) {
-            fetchNote();
-        } else if (!gateLoading) {
-            setLoading(false);
-        }
-    }, [fetchNote, allowed, gateLoading, user?.id]);
+        if (user?.id) fetchNote();
+        else setLoading(false);
+    }, [fetchNote, user?.id]);
 
     const handleSave = async () => {
         if (!content.trim() && !note) {
@@ -94,6 +77,8 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
         }
 
         setSaving(true);
+        setSaveError(null);
+        setAtLimit(false);
         try {
             const token = getAccessToken();
             const res = await sendKeptWrite('/api/poker/player-notes', { // REFUSED-WRITES-ARE-KEPT-AND-SENT-1
@@ -114,144 +99,117 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
                 const data = await res.json();
                 setNote(data.note);
                 setIsEditing(false);
+            } else {
+                // The draft stays on screen; the server's own words say why.
+                const data = await res.json().catch(() => null);
+                setAtLimit(data?.code === 'PLAYER_NOTES_LIMIT');
+                setSaveError(data?.error || 'Could Not Save This Note. Try Again.');
             }
         } catch (e) {
             console.warn('[PlayerNotes] Failed to save:', e);
+            setSaveError('Could Not Save This Note. Try Again.');
         } finally {
             setSaving(false);
         }
     };
 
-    if (gateLoading || loading) return <div style={{ color: T.textSec, fontSize: 12 }}>Loading Notes...</div>;
+    const cancel = () => {
+        setIsEditing(false);
+        setSaveError(null);
+        setAtLimit(false);
+        setContent(note?.note_content || '');
+        setColorTag(note?.color_tag || DEFAULT_NOTE_COLOR);
+    };
 
-    // Gated Experience
-    if (!allowed) {
-        return (
-            <div style={{
-                background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: `1px solid ${T.border}`, padding: 16,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center'
-            }}>
-                <div style={{ fontSize: 24, marginBottom: 8 }}></div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 4 }}>Player Notes</div>
-                <div style={{ fontSize: 13, color: T.textSec, marginBottom: 12 }}>
-                    Keep Private Strategic Notes On {targetPlayerName || 'this opponent'} To Gain An Edge.
-                </div>
-                <button
-                    onClick={showUpgradeModal}
-                    style={{
-                        padding: '8px 16px', borderRadius: 8, background: 'rgba(255,215,0,0.1)',
-                        border: `1px solid ${T.gold}44`, color: T.gold, fontSize: 13, fontWeight: 700, cursor: 'pointer'
-                    }}
-                >
-                    Unlock With Bankroll Pro
-                </button>
-                {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
-            </div>
-        );
-    }
+    const retry = () => {
+        setLoading(true);
+        fetchNote();
+    };
 
-    const hasNote = !!note;
-    const isEditingMode = isEditing || (!hasNote && isEditing);
+    const tag = noteColor(colorTag);
+    const savedTag = noteColor(note?.color_tag);
 
     return (
-        <div style={{
-            background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: `1px solid ${T.border}`, padding: 16
-        }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ fontSize: 16 }}></div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>
-                        Notes On {targetPlayerName || 'Opponent'}
-                    </div>
-                </div>
-                {!isEditingMode && (
-                    <button
-                        onClick={() => setIsEditing(true)}
-                        style={{
-                            background: 'none', border: 'none', color: T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer'
-                        }}
-                    >
-                        {hasNote ? 'Edit' : '+ Add Note'}
-                    </button>
+        <section className={styles.panel} aria-label="Player Notes" aria-busy={loading || undefined}>
+            <div className={styles.bar}>
+                <h3>Notes On {targetPlayerName || 'Opponent'}</h3>
+                {!loading && !loadFailed && !isEditing && (
+                    <VipGhost className={styles.fit} onClick={() => setIsEditing(true)}>{note ? 'Edit' : 'Add Note'}</VipGhost>
                 )}
             </div>
 
-            {isEditingMode ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {/* Color Tag Picker */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {COLOR_TAGS.map(tag => (
-                            <div
-                                key={tag.color}
-                                onClick={() => setColorTag(tag.color)}
-                                title={tag.label}
-                                style={{
-                                    width: 24, height: 24, borderRadius: '50%', background: tag.color, cursor: 'pointer',
-                                    border: colorTag === tag.color ? '2px solid #fff' : '2px solid transparent',
-                                    boxShadow: colorTag === tag.color ? `0 0 10px ${tag.color}88` : 'none',
-                                    opacity: colorTag === tag.color ? 1 : 0.6,
-                                    transition: 'all 0.2s'
-                                }}
-                            />
+            {loading ? (
+                <div className={styles.state} role="status">
+                    <span className={styles.scan} aria-hidden="true" />
+                    <p>Loading Notes...</p>
+                </div>
+            ) : loadFailed ? (
+                <div className={styles.state} role="alert">
+                    <strong>Your Note Could Not Be Read</strong>
+                    <p>Nothing Has Changed. Try Again In A Moment.</p>
+                    <VipGhost className={styles.fit} onClick={retry}>Try Again</VipGhost>
+                </div>
+            ) : isEditing ? (
+                <div className={styles.body}>
+                    <div className={styles.tags} role="group" aria-label="Note Color">
+                        {NOTE_COLORS.map(({ stored, ink, label }) => (
+                            <button
+                                key={stored}
+                                type="button"
+                                className={styles.tag}
+                                style={{ '--led': ink }}
+                                onClick={() => setColorTag(stored)}
+                                title={label}
+                                aria-label={label}
+                                aria-pressed={tag.stored === stored}
+                            >
+                                <i />
+                            </button>
                         ))}
+                        <span className={styles.tagName}>{tag.label}</span>
                     </div>
-                    
+
                     <textarea
+                        className={styles.field}
+                        aria-label={`Your Note On ${targetPlayerName || 'Opponent'}`}
                         value={content}
                         onChange={e => setContent(e.target.value)}
-                        placeholder="e.g. Always 3-bets light from the SB..."
+                        placeholder="Always 3-Bets Light From The Small Blind"
                         rows={4}
-                        style={{
-                            width: '100%', padding: 12, borderRadius: 8, background: 'rgba(0,0,0,0.3)',
-                            border: `1px solid ${T.border}`, color: T.text, fontSize: 13, resize: 'vertical',
-                            outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit'
-                        }}
                     />
-                    
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                        <button
-                            onClick={() => {
-                                setIsEditing(false);
-                                setContent(note?.note_content || '');
-                                setColorTag(note?.color_tag || '#B0B3B8');
-                            }}
-                            style={{
-                                padding: '8px 16px', borderRadius: 8, background: 'none', border: 'none',
-                                color: T.textSec, fontSize: 13, cursor: 'pointer'
-                            }}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleSave}
-                            disabled={saving}
-                            style={{
-                                padding: '8px 16px', borderRadius: 8, background: 'rgba(79,172,254,0.1)', border: `1px solid ${T.accent}44`,
-                                color: T.accent, fontSize: 13, fontWeight: 700, cursor: saving ? 'wait' : 'pointer'
-                            }}
-                        >
-                            {saving ? 'Saving...' : 'Save Note'}
-                        </button>
+
+                    {saveError && (atLimit ? (
+                        <div className={styles.vipInset} role="alert" data-notes-limit="">
+                            <VipCrest className={styles.crest} />
+                            <div className={styles.vipCopy}><p>{saveError}</p></div>
+                            {/* A new tab, so the note that was typed stays on this screen. */}
+                            <VipCta className={styles.fit} href="/hub/vip-membership" target="_blank" rel="noopener" aria-label="Go VIP, Opens In A New Tab">Go VIP</VipCta>
+                        </div>
+                    ) : (
+                        <p className={styles.error} role="alert">{saveError}</p>
+                    ))}
+
+                    <div className={styles.pair}>
+                        <VipGhost className={styles.fit} onClick={cancel}>Cancel</VipGhost>
+                        <VipCta className={styles.fit} onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save Note'}</VipCta>
+                    </div>
+                </div>
+            ) : note ? (
+                <div className={styles.body}>
+                    <div className={styles.note} style={{ '--led': savedTag.ink }}>
+                        <p>{note.note_content}</p>
+                        <footer>
+                            <span>{savedTag.label}</span>
+                            <span>Last Updated {new Date(note.updated_at).toLocaleDateString()}</span>
+                        </footer>
                     </div>
                 </div>
             ) : (
-                hasNote ? (
-                    <div style={{
-                        borderLeft: `4px solid ${note.color_tag}`, paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 8
-                    }}>
-                        <div style={{ fontSize: 14, color: '#fff', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                            {note.note_content}
-                        </div>
-                        <div style={{ fontSize: 11, color: T.textSec }}>
-                            Last Updated {new Date(note.updated_at).toLocaleDateString()}
-                        </div>
-                    </div>
-                ) : (
-                    <div style={{ fontSize: 13, color: T.textSec, fontStyle: 'italic' }}>
-                        No Notes Yet. Click "+ Add Note" To Record Reads On This Player.
-                    </div>
-                )
+                <div className={styles.state}>
+                    <strong>No Notes Yet</strong>
+                    <p>Add A Note To Record Your Reads On This Player.</p>
+                </div>
             )}
-        </div>
+        </section>
     );
 }

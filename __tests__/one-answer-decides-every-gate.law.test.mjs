@@ -64,7 +64,6 @@ const GATED = {
     'pages/api/gto/generate-scenario.js': 'gto_training',
     'pages/api/jarvis/bankroll-analysis.js': 'bankroll_pro',
     'pages/api/poker/ai-hand-reader.js': 'hand_history',
-    'pages/api/poker/player-notes.js': 'bankroll_pro',
     'pages/api/poker/venue-activity.js': 'poker_near_me',
 };
 
