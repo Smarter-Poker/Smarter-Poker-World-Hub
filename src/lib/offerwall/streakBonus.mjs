@@ -12,6 +12,7 @@ export const STREAK_BONUSES = Object.freeze([
 ]);
 
 const HISTORY_DAYS = 45;
+const HISTORY_ROWS = 1000;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export function chicagoDay(ms) {
@@ -68,9 +69,13 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
     .eq('status', 'credited')
     .gte('created_at', new Date(now - HISTORY_DAYS * 86_400_000).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1000);
+    .limit(HISTORY_ROWS);
   if (error) throw new Error(`streak history unreadable: ${error.message}`);
   const streak = computeStreak(data, now);
+  // A streak that reaches the edge of what was read began earlier than its first
+  // visible day, so that day is not its name. Its bonuses were paid long ago.
+  const edgeDay = chicagoDay(now - (HISTORY_DAYS - 1) * 86_400_000);
+  if (streak.startDay <= edgeDay || data.length >= HISTORY_ROWS) return [];
   const paid = [];
   for (const bonus of STREAK_BONUSES) {
     if (streak.currentDays < bonus.days) continue;

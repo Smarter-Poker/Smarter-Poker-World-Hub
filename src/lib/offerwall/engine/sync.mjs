@@ -400,6 +400,7 @@ export async function runMicroTaskSync({
       estimated_minutes: summary?.medianMinutes || offer.estimatedMinutes,
       claimed_minutes: offer.estimatedMinutes,
       requirements: offer.requirements || '',
+      milestones: Array.isArray(offer.milestones) && offer.milestones.length > 0 ? offer.milestones : null,
       tracking_url: offer.trackingUrl || offer.clickUrl,
       hero_image: microTaskArtSrc({ ...offer, id: key.id }),
       rating: offer.rating,

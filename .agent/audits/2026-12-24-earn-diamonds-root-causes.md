@@ -17,6 +17,12 @@ and `__tests__/an-offer-credit-needs-a-proven-sender.law.test.mjs`.
 | Payout Boosted never showed | It compared with the player's own earlier click only | The sync stores the payout a rise came from for 72 hours | Law |
 | Claims never hid a bad offer | The threshold constant had no caller, and the next sync would have shown the offer again | Five different players claiming, and nobody ever paid, hides it until the partner pays someone | Law |
 | Feed took about 460 ms | A network token check ran before anything else, and shared rows were read again on each request | Token checked locally, session checked beside the player's rows, shared rows kept 60 seconds | Law on the order; `Server-Timing` on every answer |
+| The credit toast never appeared | It waited for a Realtime event on `diamond_transactions` and `offerwall_ledger`. Neither table is published, so none was ever sent. The old law only checked that the code named the tables | The page reads the player's own new payments on opening, on return and every 30 seconds | Law on the reader; the signed-in live check shows a payment and waits for the toast |
+| The Resume banner never appeared, and one milestone payment closed a multi-step offer | The sync dropped milestones when it stored an offer, and any credit marked the offer completed | Milestones are stored. An offer stays open until its last paying milestone is paid | Law; the live check opens the banner |
+| A streak past 45 days would have paid every day (caught before release) | The first visible day named the streak, and that day moves once the streak is longer than the history read | A streak at the edge of the history is never paid | Law |
+
+The signed-in checks run in `hub-live-check.yml` every four hours
+(`e2e/earn-diamonds-live.spec.ts`) as the isolated player, on a phone and a desktop.
 
 Known limits: no partner sends an expiry date, so Ending Soon has nothing true
 to show and stays hidden. A quiet server still starts cold, and memory caches

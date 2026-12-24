@@ -260,6 +260,21 @@ export function extractPaidMilestonesByOffer(ledgerRows = []) {
   return map;
 }
 
+function isMilestonePaid(milestone, paidTokens) {
+  const id = String(milestone?.id || '').trim().toLowerCase();
+  const title = String(milestone?.title || '').trim().toLowerCase();
+  return Boolean(paidTokens && ((id && paidTokens.has(id)) || (title && paidTokens.has(title))));
+}
+
+function countPaidMilestones(milestones, paidTokens) {
+  return milestones.filter((milestone) => isMilestonePaid(milestone, paidTokens)).length;
+}
+
+/** The milestones that pay something. A step worth nothing never keeps an offer open. */
+function payingMilestones(milestones) {
+  return (Array.isArray(milestones) ? milestones : []).filter((milestone) => Number(milestone?.payoutDiamonds) > 0);
+}
+
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
 const cache = new Map();
@@ -554,6 +569,32 @@ export function buildUserOfferHistory({
     }
   }
 
+  // A multi-step offer pays per milestone. It is finished when the last paying
+  // milestone is, not at the first payment.
+  const paidMilestones = extractPaidMilestonesByOffer(ledgerRows);
+  for (const [key, catRow] of catalogByKey) {
+    if (!completedOfferIds.has(key)) continue;
+    const paying = payingMilestones(catRow.milestones);
+    const paidCount = countPaidMilestones(paying, paidMilestones.get(key.toLowerCase()));
+    if (paidCount === 0 || paidCount >= paying.length) continue;
+    const paidRow = completedMap.get(key);
+    completedOfferIds.delete(key);
+    completedMap.delete(key);
+    if (!startedMap.has(key)) {
+      startedMap.set(key, {
+        id: key,
+        offerId: key.slice(key.indexOf(':') + 1),
+        provider: key.slice(0, key.indexOf(':')),
+        title: String(catRow.title || paidRow?.title || 'Micro Task').trim(),
+        category: String(catRow.category || 'other').trim(),
+        payoutDiamonds: Math.max(0, Math.floor(Number(catRow.payout_diamonds) || 0)),
+        estimatedMinutes: Number(catRow.estimated_minutes || catRow.claimed_minutes || 0),
+        startedAt: paidRow?.completedAt || '',
+        repeatable: false,
+      });
+    }
+  }
+
   const completed = [...completedMap.values()].sort(
     (a, b) => (Date.parse(b.completedAt || '') || 0) - (Date.parse(a.completedAt || '') || 0),
   );
@@ -658,6 +699,7 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       estimatedMinutes: row.estimated_minutes ?? row.claimed_minutes,
       devices: Array.isArray(row.devices) ? row.devices : [],
       repeatable: false,
+      milestones: Array.isArray(row.milestones) ? row.milestones : [],
       clickUrl,
       rating: row.rating,
       conversion: row.conversion,
@@ -757,7 +799,7 @@ export async function buildOfferFeed({
     now,
   });
 
-  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -868,9 +910,7 @@ export async function buildOfferFeed({
         let paidMilestonesCount = 0;
         if (Array.isArray(milestones) && milestones.length > 0) {
           milestones = milestones.map((m) => {
-            const idTok = String(m?.id || '').trim().toLowerCase();
-            const titleTok = String(m?.title || '').trim().toLowerCase();
-            const isPaid = Boolean(paidTokens && ((idTok && paidTokens.has(idTok)) || (titleTok && paidTokens.has(titleTok))));
+            const isPaid = isMilestonePaid(m, paidTokens);
             if (isPaid) paidMilestonesCount += 1;
             return { ...m, paid: isPaid };
           });
