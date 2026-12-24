@@ -9,8 +9,8 @@
  * Why it broke: the staff console was published at /horses from the day it was
  * built, the database function that writes the Help Ticket message
  * (fn_route_bug_report_to_owner) carried that address, and Messenger printed
- * every web address in full. The function is changed by a Club Arena migration
- * (the shared database installs schema changes from that repository only).
+ * every web address in full. The function was changed by migration
+ * 20261224160508_the_ticket_queue_link_says_admin.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,6 +51,16 @@ test('no page, component or library links to a /horses page', () => {
     const offenders = [...sourceFiles('pages'), ...sourceFiles('src')]
         .filter((file) => !allowed.has(file) && link.test(read(file)));
     assert.deepEqual(offenders, []);
+});
+
+test('the newest definition of the Help Ticket message points at /admin', () => {
+    const dir = 'supabase/migrations';
+    const defining = fs.readdirSync(path.join(ROOT, dir)).sort()
+        .filter((name) => /^\d{14}_.*\.sql$/.test(name))
+        .filter((name) => /Open Ticket Queue: https:\/\/smarter\.poker\//.test(read(path.join(dir, name))));
+    assert.ok(defining.length > 0, 'a migration must define the ticket queue link');
+    const newest = read(path.join(dir, defining.at(-1)));
+    assert.match(newest, /c_new CONSTANT text := 'Open Ticket Queue: https:\/\/smarter\.poker\/admin\?tab=players'/);
 });
 
 test('a message link is shown short and still opens the full address', () => {
