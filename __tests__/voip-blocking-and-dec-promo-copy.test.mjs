@@ -133,3 +133,11 @@ test('a referral milestone or agent request no device showed falls back to a tex
     assert.ok(Object.hasOwn(RULES, 'referral_agent_goal_reached'));
     assert.ok(Object.hasOwn(RULES, 'agent_upgrade_request'));
 });
+
+test('the hub reminder promises the 25 chips only to an account made Dec 23 to 31', () => {
+    const nudge = readFileSync(new URL('../src/components/hub/WelcomePackageNudge.jsx', import.meta.url), 'utf8');
+    const hub = readFileSync(new URL('../pages/hub/index.js', import.meta.url), 'utf8');
+    assert.match(hub, /decemberChips=\{isDecemberSignup\(user\?\.created_at\)\}/);
+    assert.match(nudge, /const oneStep = decemberChips === true && phoneUnverified === true && !isVip;/);
+    assert.match(nudge, /1 Step Left: 25 Free Chips/);
+});
