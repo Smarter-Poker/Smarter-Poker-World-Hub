@@ -101,7 +101,9 @@ export function socialProfileValues(data, today = new Date()) {
         country: outsideUs ? data.country : US_COUNTRY,
         birth_year: Number(data.birthYear),
         social_profile_completed: true,
-        ...(cleanAvatarUrl ? { avatar_url: cleanAvatarUrl, arena_avatar_url: cleanAvatarUrl } : {}),
+        // The Poker Avatar only. avatar_url is the social profile photo and keeps
+        // the player's own sign-in picture; picking table art never replaces it.
+        ...(cleanAvatarUrl ? { arena_avatar_url: cleanAvatarUrl } : {}),
     };
     return {
         profile,

@@ -52,6 +52,15 @@
     "pages/api/admin/meta-lookalike-seed.js": {
       "LIMITS.read": "Sized for one staff member on /admin/signup-health exporting a hashed Meta Lookalike Customer List CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-canary.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health running the partner postback canary by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-claim-resolve.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health resolving a Missing Diamonds claim by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-sync.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/notification-health-data.js": {
       "{ max: 30, windowMs: 60_000, scope: 'notification-health-data' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 30, windowMs: 60_000, scope: 'notification-health-data' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -129,6 +138,9 @@
     },
     "pages/api/admin/vip-operations.js": {
       "{ max: 10, windowMs: 60000, scope: 'vip-operations' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-operations' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/admin/vip-settle-invoice.js": {
+      "{ max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }": "Sized for one staff member on an admin page settling a stuck paid VIP invoice by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/ai/daily-tournaments.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -489,6 +501,9 @@
     },
     "pages/api/gates/feature-access.js": {
       "LIMITS.read": "Sized for one signed-in person, counted by account, whose open page asks once for each gated feature it shows (at most four on the Bankroll page), up to three tries each and four spaced re-asks (4, 8, 15, 30 seconds) only while the server cannot answer: under 30 calls in the worst minute; generic LIMITS.read 120 a minute"
+    },
+    "pages/api/gates/purchase-pass.js": {
+      "LIMITS.write": "Sized for one signed-in person, counted by account, tapping a purchase button by hand; a purchase locks its button until it is answered or 20 seconds pass; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/geeves/analytics.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
@@ -872,8 +887,20 @@
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/launch.js": {
+      "LIMITS.read": "Sized for one signed-in player launching an Earn Diamonds offer by hand to inspect store redirect or iframe headers; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/missing-claim.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting a missing-Diamonds claim by hand on a 24h+ started offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/mylead.js": {
+      "LIMITS.write": "Sized for the MyLead partner postback server delivering signed conversion callbacks, counted by address; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/profile.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the optional Earn Diamonds Suggested For You profile by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/rate.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting or updating a 1-5 star rating on an Earn Diamonds micro task by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/offerwall/start.js": {
       "LIMITS.write": "Sized for one signed-in player recording a start or click when opening an Earn Diamonds offer by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -1225,6 +1252,10 @@
     },
     "pages/api/reels/saved.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: 100 saved reels per page, MAX_SAVED_REELS_PAGES (100) pages at most (worst 100 a minute)"
+    },
+    "pages/api/reviews/index.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening product pages or saving one review by hand; generic 120 reads and 30 writes a minute; no timer or keystroke caller",
+      "{ key: `product-review:day:${userId}`, max: REVIEWS_PER_DAY, windowSeconds: 86400 }": "Sized for one signed-in member (counted by account in the database) writing a review of each of the 16 products in a day, with four corrections"
     },
     "pages/api/rewards/birthday-reward.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

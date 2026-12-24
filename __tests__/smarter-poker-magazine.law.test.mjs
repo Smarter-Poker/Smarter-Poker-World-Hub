@@ -2796,6 +2796,13 @@ test('MAG LAW 29: the magazine carries the real Smarter.Poker wordmark and never
         assert.ok(!renderer.includes(banned), `Renderer must not reference ${banned}`);
         assert.ok(!css.includes(banned), `Print CSS must not reference ${banned}`);
     }
+    // The web newsstand, the Live Edition page and its newsstand box carry the
+    // same wordmark (Dan, 2026-12-23: "USE THE ACTUAL LOGO, NOT THE BRAIN").
+    for (const file of ['pages/hub/magazine/index.js', 'pages/hub/magazine/live.js', 'src/components/magazine/MagazineLiveEditionStrip.js']) {
+        const src = read(file);
+        assert.ok(!/brain-mark|brain-icon|brain-only/.test(src), `${file} must not show the brain icon`);
+        assert.ok(src.includes('/images/magazine/smarter-poker-wordmark.webp'), `${file} carries the real Smarter.Poker wordmark`);
+    }
     const { MAGAZINE_BRAND_ART } = await import('../src/lib/magazine/magazineArtDirection.mjs');
     const art = Object.values(MAGAZINE_BRAND_ART).flat().filter(Boolean);
     for (const brainArt of ['/circuit-brain-bg.webp', '/images/training/coach-mode/strategy-chamber-hero.webp', '/images/training/training-orb-hero.webp']) {

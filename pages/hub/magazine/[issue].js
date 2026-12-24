@@ -3194,6 +3194,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 >
                     <NewsletterCaptureBar
                         variant="inline"
+                        finish="smarterdesign"
                         alwaysVisible
                         pathname={`/hub/magazine/${issue?.slug || ''}`}
                         source="capture:magazine_issue"
@@ -3203,6 +3204,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     <SmarterAccountUnlockGate
                         variant="editorial-wire"
                         context="magazine-issue"
+                        finish="smarterdesign"
                         redirectPath={`/hub/magazine/${issue?.slug || ''}`}
                     />
                 </div>

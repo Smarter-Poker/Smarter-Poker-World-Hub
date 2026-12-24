@@ -31,16 +31,17 @@ import { ipAllowed, safeEqual, sha256Hex } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
+  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
+  normalizeMilestones,
 } from './contract.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REQUEST_MS = 8000;
-const OFFER_LIMIT = 80;
+export const OFFER_LIMIT = 1500;
 const MIN_RATING = 4;
-const MIN_CONVERSION = 0.8;
 const FEED_CACHE_MS = 60 * 1000;
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT = 5;
@@ -208,8 +209,6 @@ export function gemiadPassesLocalQuality(row) {
   if (gemiadRequiresPayment(row)) return false;
   const rating = readRating(row);
   if (rating !== null && rating < MIN_RATING) return false;
-  const conversion = readConversion(row);
-  if (conversion !== null && conversion < MIN_CONVERSION) return false;
   return true;
 }
 
@@ -231,16 +230,28 @@ export function mapGemiadAdapterOffer(row, { env, userId, share = 1, sub1, sub2 
   if (!clickUrl) return null;
   const description = String(body.description || body.requirements || '').trim();
   const offerType = String(row?.offer_type || body.offer_type || body.category || body.type || '').trim();
+  const category = mapOfferCategory(offerType || `${title} ${description}`);
+  const rawEvents = Array.isArray(row?.events) ? row.events : Array.isArray(body.events) ? body.events : [];
+  const milestones = normalizeMilestones(rawEvents, env, 'gemiad');
+  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
+  const estimatedMinutes = estimateOfferMinutes({
+    ...body,
+    ...row,
+    category,
+    estimatedMinutes: explicitMinutes,
+    payoutDiamonds,
+    milestones,
+  });
   const mapped = {
     id,
     provider: 'gemiad',
     title,
     description,
     image: httpsImage(body.image || body.icon || body.iconUrl || body.creative),
-    category: mapOfferCategory(offerType || `${title} ${description}`),
+    category,
     payoutDiamonds,
     payoutUsd,
-    estimatedMinutes: readMinutes(row) ?? readMinutes(body),
+    estimatedMinutes,
     devices: normalizeDevices(row?.devices || body.devices || body.os || body.platform),
     repeatable: Boolean(body.repeatable || body.multipleConversions || /^(ptc|shortlink)$/i.test(offerType)),
     clickUrl,
@@ -248,7 +259,8 @@ export function mapGemiadAdapterOffer(row, { env, userId, share = 1, sub1, sub2 
     rating: readRating(row) ?? readRating(body),
     conversion: readConversion(row) ?? readConversion(body),
     requirements: String(body.requirements || '').trim(),
-    events: Array.isArray(row?.events) ? row.events : Array.isArray(body.events) ? body.events : [],
+    events: rawEvents,
+    milestones,
     offer_type: offerType,
   };
   if (!gemiadPassesLocalQuality(mapped)) return null;
@@ -566,6 +578,7 @@ const gemiadAdapter = {
       conversion: offer.conversion,
       requirements: offer.requirements,
       events: offer.events,
+      ...(Array.isArray(offer.milestones) && offer.milestones.length > 0 ? { milestones: offer.milestones } : {}),
       payoutUsd: offer.payoutUsd,
     }));
   },

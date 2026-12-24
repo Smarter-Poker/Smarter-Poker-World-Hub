@@ -18,6 +18,7 @@
 import { formatPeriodLabel, stripMagazineDashes } from './magazineSchema.mjs';
 import { mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
+import { rankFeaturesByReaderInterest, readStoredReaderStats, usableReaderStats } from './readerFavorites.mjs';
 
 export const WEEK_BOARD_TIME_ZONE = 'America/Chicago';
 const DAY_MS = 86_400_000;
@@ -121,7 +122,7 @@ function seriesUrl(url) {
  * periods weekBoardPeriods() names; `releaseNotes` are RELEASE_NOTES-shaped
  * entries (registry plus banked notes).
  */
-export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new Date() } = {}) {
+export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new Date(), readerStats = null } = {}) {
     const today = centralDay(now);
     const thisStart = addDays(today, -6);
     const nextStart = addDays(today, 1);
@@ -176,7 +177,12 @@ export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new D
         .sort((a, b) => str(b.shippedOn).localeCompare(str(a.shippedOn)));
     const notesThisWeek = notes.filter((n) => n.shippedOn >= thisStart && n.shippedOn <= today);
     const featuresFallback = notesThisWeek.length === 0;
-    const features = (featuresFallback ? notes.filter((n) => n.shippedOn.slice(0, 7) === period && n.shippedOn <= today) : notesThisWeek)
+    const featureCandidates = featuresFallback ? notes.filter((n) => n.shippedOn.slice(0, 7) === period && n.shippedOn <= today) : notesThisWeek;
+    // Reader favorites (Dan, 2026-12-23): the features readers try most lead.
+    // Only reorders the candidates above, so nothing unpublished can appear;
+    // with too little data it is the newest-first order unchanged.
+    const featuresRankedByReaders = usableReaderStats(readerStats, now);
+    const features = rankFeaturesByReaderInterest(featureCandidates, readerStats, { now })
         .slice(0, 6)
         .map((n) => ({
             id: str(n.id),
@@ -248,6 +254,7 @@ export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new D
             results,
             features,
             featuresFallback,
+            featuresRankedByReaders,
             videos,
         },
         nextWeek: {
@@ -263,7 +270,7 @@ export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new D
  * Server loader shared by the API and the Live Edition page: reads the vault
  * rows the board needs and builds it.
  */
-export async function loadWeekBoard(sb, { now = new Date(), registry = RELEASE_NOTES } = {}) {
+export async function loadWeekBoard(sb, { now = new Date(), registry = RELEASE_NOTES, readerStats } = {}) {
     const periods = weekBoardPeriods(now);
     let vaultItems = [];
     try {
@@ -280,5 +287,7 @@ export async function loadWeekBoard(sb, { now = new Date(), registry = RELEASE_N
         vaultItems = [];
     }
     const releaseNotes = mergeReleaseNotes(registry, releaseNotesFromVault(vaultItems));
-    return buildWeekBoard({ vaultItems, releaseNotes, now });
+    // The cached reader numbers: one small row the daily refresh writes, never a live analytics query.
+    const stats = readerStats === undefined ? await readStoredReaderStats(sb) : readerStats;
+    return buildWeekBoard({ vaultItems, releaseNotes, now, readerStats: stats });
 }
