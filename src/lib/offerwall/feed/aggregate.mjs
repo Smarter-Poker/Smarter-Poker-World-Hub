@@ -665,7 +665,9 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       createdAt: row.first_seen_at || row.updated_at || '',
       successRate: row.measured_success_rate,
     }, env);
-    if (normalized) out.push(normalized);
+    if (!normalized) continue;
+    const previousPayout = Math.floor(Number(row.previous_payout_diamonds) || 0);
+    out.push(previousPayout > 0 ? { ...normalized, previousPayoutDiamonds: previousPayout } : normalized);
   }
   return out;
 }

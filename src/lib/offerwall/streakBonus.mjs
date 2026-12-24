@@ -1,15 +1,17 @@
 /**
  * Micro Task streak: the one place that says what a streak is and what it pays.
- * The feed shows these numbers, so a player is never promised a bonus that does
- * not exist.
+ * The feed shows these numbers and the postback route pays them, so a player is
+ * never promised a bonus that does not exist.
  *
  * A streak day is an America/Chicago day with at least one partner-paid credit.
  * A screen-out consolation is house money and does not extend a streak.
  */
-// Empty until award_diamonds_v2 has catalog rows to pay them from. The header
-// names a bonus only when one is listed here.
-export const STREAK_BONUSES = Object.freeze([]);
+export const STREAK_BONUSES = Object.freeze([
+  Object.freeze({ days: 3, diamonds: 50, actionKey: 'micro_task_streak_3' }),
+  Object.freeze({ days: 7, diamonds: 150, actionKey: 'micro_task_streak_7' }),
+]);
 
+const HISTORY_DAYS = 45;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export function chicagoDay(ms) {
@@ -48,4 +50,42 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
     nextMilestoneDays: next ? next.days : null,
     nextBonusDiamonds: next ? next.diamonds : 0,
   };
+}
+
+/**
+ * Pay every bonus the player's streak has reached. award_diamonds_v2 pays a
+ * reference once, and the reference names the day the streak began, so a repeat
+ * call pays nothing and a new streak can earn again. Call it after any credit
+ * the partner reports, including a repeat of one, so a failed award is paid by
+ * the next postback.
+ */
+export async function payStreakBonuses(supabase, { userId, now = Date.now() } = {}) {
+  const { data, error } = await supabase
+    .from('offerwall_ledger')
+    .select('status, created_at')
+    .eq('user_id', userId)
+    .eq('kind', 'credit')
+    .eq('status', 'credited')
+    .gte('created_at', new Date(now - HISTORY_DAYS * 86_400_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1000);
+  if (error) throw new Error(`streak history unreadable: ${error.message}`);
+  const streak = computeStreak(data, now);
+  const paid = [];
+  for (const bonus of STREAK_BONUSES) {
+    if (streak.currentDays < bonus.days) continue;
+    const { data: award, error: awardError } = await supabase.rpc('award_diamonds_v2', {
+      p_user_id: userId,
+      p_action_key: bonus.actionKey,
+      p_reference_id: `${bonus.actionKey}:${userId}:${streak.startDay}`,
+      p_target_id: null,
+      p_metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: streak.startDay },
+    });
+    if (awardError) throw new Error(`${bonus.actionKey} not paid: ${awardError.message}`);
+    if (award?.success) paid.push({ actionKey: bonus.actionKey, diamonds: award.awarded });
+    else if (award?.reason !== 'duplicate' && award?.reason !== 'action_limit') {
+      throw new Error(`${bonus.actionKey} refused: ${award?.reason || 'no answer'}`);
+    }
+  }
+  return paid;
 }

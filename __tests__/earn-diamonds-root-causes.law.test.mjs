@@ -5,14 +5,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { REWARDS } from '../src/config/diamondRewards.js';
 import { BUNDLED_ADAPTERS, OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import { buildOfferFeed, clearOfferFeedCache } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { payoutBoostColumns } from '../src/lib/offerwall/feedIntelligence.mjs';
 import { quarantineUnpaidOffer } from '../src/lib/offerwall/missingClaim.mjs';
 import { CANARY_PARTNERS, evaluateProviderCanary, runLivePostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
 import { getProvider } from '../src/lib/offerwall/providers.mjs';
 import { MICRO_TASK_PROVIDERS, getMicroTaskProvider } from '../src/lib/offerwall/engine/registry.mjs';
 import { detectPartnerAnomalies } from '../src/lib/offerwall/engine/sync.mjs';
-import { STREAK_BONUSES, computeStreak } from '../src/lib/offerwall/streakBonus.mjs';
+import { STREAK_BONUSES, computeStreak, payStreakBonuses } from '../src/lib/offerwall/streakBonus.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -91,17 +93,56 @@ test('a streak counts Chicago days with a partner-paid credit', () => {
   const streak = computeStreak(credits('2026-12-24T05:30:00Z', '2026-12-22T18:00:00Z', '2026-12-21T18:00:00Z'), now);
   assert.equal(streak.currentDays, 3);
   assert.equal(streak.startDay, '2026-12-21');
+  assert.equal(streak.nextMilestoneDays, 7);
   const screened = [...credits('2026-12-24T12:00:00Z'), { status: 'screened_out', created_at: '2026-12-23T18:00:00Z' }];
   assert.equal(computeStreak(screened, now).currentDays, 1);
   // Daylight saving ends on 2026-11-01.
   assert.equal(computeStreak(credits('2026-11-02T18:00:00Z', '2026-11-01T18:00:00Z', '2026-10-31T18:00:00Z'), Date.parse('2026-11-02T20:00:00Z')).currentDays, 3);
 });
 
-test('the header promises only a bonus that is listed in one place', () => {
-  assert.equal(computeStreak(credits('2026-12-24T18:00:00Z'), Date.parse('2026-12-24T18:00:00Z')).nextBonusDiamonds, STREAK_BONUSES[0]?.diamonds ?? 0);
+function ledgerDb(rows, award) {
+  const calls = [];
+  const chain = { select: () => chain, eq: () => chain, gte: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
+  return { calls, from: () => chain, rpc: async (name, args) => { calls.push({ name, args }); return award(args); } };
+}
+
+test('what the header promises is what the postback pays, once per streak', async () => {
+  const now = Date.parse('2026-12-24T18:00:00Z');
+  const rows = credits(...[18, 19, 20, 21, 22, 23, 24].map((day) => `2026-12-${day}T18:00:00Z`));
+  const db = ledgerDb(rows, () => ({ data: { success: true, awarded: 1 }, error: null }));
+  await payStreakBonuses(db, { userId: USER, now });
+  assert.deepEqual(db.calls.map((call) => call.args.p_reference_id), [
+    `micro_task_streak_3:${USER}:2026-12-18`, `micro_task_streak_7:${USER}:2026-12-18`,
+  ]);
+  const short = ledgerDb(credits('2026-12-24T18:00:00Z'), () => { throw new Error('must not be called'); });
+  assert.deepEqual(await payStreakBonuses(short, { userId: USER, now }), []);
+  const repeat = ledgerDb(rows, () => ({ data: { success: false, reason: 'duplicate' }, error: null }));
+  assert.deepEqual(await payStreakBonuses(repeat, { userId: USER, now }), []);
+  const refused = ledgerDb(rows, () => ({ data: { success: false, reason: 'unknown_action' }, error: null }));
+  await assert.rejects(payStreakBonuses(refused, { userId: USER, now }), /unknown_action/);
+
+  assert.deepEqual(STREAK_BONUSES.map(({ days, diamonds }) => [days, diamonds]), [[3, 50], [7, 150]]);
+  const migration = read('supabase/migrations/20261224143000_micro_task_streak_bonuses_and_payout_boost.sql');
+  for (const bonus of STREAK_BONUSES) {
+    assert.equal(REWARDS[bonus.actionKey].diamonds, bonus.diamonds);
+    assert.ok(migration.includes(`('${bonus.actionKey}', ${bonus.diamonds}, 1, false, false, 'daily', true)`));
+    assert.equal(computeStreak(credits(...Array.from({ length: bonus.days - 1 }, (_, i) => new Date(now - i * 86_400_000).toISOString())), now).nextBonusDiamonds, bonus.diamonds);
+  }
+  assert.match(read('pages/api/offerwall/[provider].js'), /await payStreakBonuses\(supabase, \{ userId: activityUserId \}\)/);
   for (const file of ['src/components/diamond-store/UnifiedEarnFeed.jsx', 'src/lib/offerwall/unifiedEarnFeed.mjs', 'src/lib/offerwall/feed/aggregate.mjs']) {
     assert.doesNotMatch(read(file), /nextBonusDiamonds:\s*[1-9]|bonusDiamonds:\s*\d/, `${file} holds its own bonus amount`);
   }
+});
+
+test('a payout rise is stored, kept for 72 hours, and dropped when it is no longer true', () => {
+  const now = Date.parse('2026-12-24T10:00:00Z');
+  const risen = payoutBoostColumns({ payout_diamonds: 100 }, 150, now);
+  assert.equal(risen.previous_payout_diamonds, 100);
+  const row = { payout_diamonds: 150, ...risen };
+  assert.equal(payoutBoostColumns(row, 150, now + 24 * 3_600_000).previous_payout_diamonds, 100);
+  assert.equal(payoutBoostColumns(row, 150, now + 73 * 3_600_000).previous_payout_diamonds, null);
+  assert.equal(payoutBoostColumns(row, 90, now + 1).previous_payout_diamonds, null);
+  assert.equal(payoutBoostColumns(null, 150, now).previous_payout_diamonds, null);
 });
 
 function claimsDb(rows, error = null) {

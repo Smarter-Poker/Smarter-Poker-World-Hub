@@ -928,6 +928,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
 
     // Streak & referralProgress populated.
     assert.equal(feed.streak.currentDays, 2);
+    assert.equal(feed.streak.nextMilestoneDays, 3);
     assert.equal(feed.streak.earnedTodayCount, 1);
     assert.equal(feed.referralProgress.chipsPaid, 20);
 
@@ -995,6 +996,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
     { status: 'credited', created_at: '2026-12-21T08:00:00Z' },
   ], Date.parse('2026-12-23T12:00:00Z'));
   assert.equal(streak.currentDays, 3);
+  assert.equal(streak.nextMilestoneDays, 7);
 
   const anomalies = detectPartnerAnomalies({
     providers: [{ id: 'admantum', enabled: true }, { id: 'offerwallgg', enabled: true }],
