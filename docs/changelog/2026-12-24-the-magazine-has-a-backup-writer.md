@@ -12,3 +12,12 @@ writes through `callWriter`, so the backup lives there.
   names the account to fix.
 
 Guard: `__tests__/magazine-autopilot.law.test.mjs`, AUTO 11.
+
+## The first live run timed out (same day)
+
+Run at 5:54 PM Central, the backup accepted the work and every desk ran out of
+time: the model chosen always reasons first. The backup is now a model that can
+answer without that step, with 60 seconds a call. The own-words desk runs three
+batches side by side and starts none after 50 seconds, so the slowest refresh
+still ends inside its five minutes; the rest waits for the next run.
+Guard: AUTO 12.
