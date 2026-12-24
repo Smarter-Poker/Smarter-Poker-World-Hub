@@ -12,7 +12,7 @@ import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { buildPlayerRatingSignalsMap, computeMicroTaskRating } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
-import { UNPAID_CLAIMS_REASON, normalizeGeoList } from '../feedIntelligence.mjs';
+import { UNPAID_CLAIMS_REASON, normalizeGeoList, payoutBoostColumns } from '../feedIntelligence.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
@@ -344,7 +344,7 @@ export async function runMicroTaskSync({
 
   const { data: existingRows } = await supabase
     .from('micro_task_offers')
-    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,title');
+    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,previous_payout_diamonds,payout_boosted_at,title');
   const existingById = new Map((existingRows || []).map((row) => [row.id, row]));
 
   const keptIds = new Set();
@@ -396,9 +396,11 @@ export async function runMicroTaskSync({
       geo: normalizeGeoList(offer.geo),
       payout_usd: offer.payoutUsd || (offer.payoutDiamonds / 100),
       payout_diamonds: offer.payoutDiamonds,
+      ...payoutBoostColumns(existing, offer.payoutDiamonds, now.getTime()),
       estimated_minutes: summary?.medianMinutes || offer.estimatedMinutes,
       claimed_minutes: offer.estimatedMinutes,
       requirements: offer.requirements || '',
+      milestones: Array.isArray(offer.milestones) && offer.milestones.length > 0 ? offer.milestones : null,
       tracking_url: offer.trackingUrl || offer.clickUrl,
       hero_image: microTaskArtSrc({ ...offer, id: key.id }),
       rating: offer.rating,
@@ -547,6 +549,7 @@ export async function runMicroTaskSync({
     anomalies,
     featured: [...featuredIds],
     dropped: gateDropped.length,
+    payoutBoosts: upserts.filter((row) => row.payout_boosted_at === now.toISOString()).length,
     referralSweep,
   };
 }

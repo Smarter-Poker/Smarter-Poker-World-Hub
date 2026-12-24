@@ -695,6 +695,38 @@ export const REWARDS = {
     verifyNote: 'Awarded by /api/offerwall/profile after a consented profile save. Reference offerwall_profile_bonus:<user>. Never claimable from the browser.',
   },
 
+  // Installed in diamond_reward_catalog by the micro_task_streak_bonuses
+  // migration. The amounts are pinned to src/lib/offerwall/streakBonus.mjs.
+  micro_task_streak_3: {
+    key: 'micro_task_streak_3',
+    label: '3 Day Micro Task Streak',
+    description: 'Complete a paid Micro Task three days in a row. Diamonds have no cash value.',
+    diamonds: 50,
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
+  },
+
+  micro_task_streak_7: {
+    key: 'micro_task_streak_7',
+    label: '7 Day Micro Task Streak',
+    description: 'Complete a paid Micro Task seven days in a row. Diamonds have no cash value.',
+    diamonds: 150,
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
+  },
+
   player_profile_survey: {
     key: 'player_profile_survey',
     label: 'Smarter.poker Player Survey',
