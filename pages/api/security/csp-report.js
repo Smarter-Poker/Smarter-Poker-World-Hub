@@ -44,6 +44,8 @@
      invite code. Only the origin, and the path for our own pages, are kept.
      The script a browser blames (`source-file`) follows the same rule, and
      goes to the log line and the spike alert, not to the table.
+     The browser is kept there too, as one of a fixed list of names (never the
+     user agent): a script an app injects into our page has no other name.
 
    FLOOD CONTROL. One misconfigured directive can generate a report per image
    per page view. Reports are deduplicated per instance on
@@ -53,6 +55,8 @@
    Read the collected violations with the Vercel runtime logs, filtering on the
    `[csp-report]` prefix. Every line is one unique violation shape, which is the
    list that has to reach zero before the staged policy can be enforced.  */
+
+import { browserFamily } from '../../../src/lib/security/cspReports.mjs';
 
 export const config = {
     // The two content types browsers use here are not application/json, so the
@@ -86,7 +90,7 @@ const PERSIST_BUDGET_MS = 2500;
  * file stays importable on its own (the tests drive the handler directly);
  * every failure here is swallowed, because the answer is 204 regardless.
  */
-async function persist(req, reports, now) {
+async function persist(req, reports, now, browser) {
     try {
         const [{ durableCallerKey }, { recordCspReports }, alerts, admin] = await Promise.all([
             import('../../../src/lib/apiRateLimit'),
@@ -115,6 +119,7 @@ async function persist(req, reports, now) {
             reporter,
             recordAlerts: alerts.recordOperationalAlerts,
             alertEventKey: alerts.alertEventKey,
+            browser,
         });
         await Promise.race([work, new Promise((resolve) => setTimeout(resolve, PERSIST_BUDGET_MS))]);
     } catch {
@@ -239,6 +244,7 @@ export default async function handler(req, res) {
     }
 
     const now = Date.now();
+    const browser = browserFamily(req.headers?.['user-agent']);
     // Whatever a single body claims, it cannot write more than a handful of
     // lines. The per-shape window below handles repeats; this handles a caller
     // sending fifty distinct shapes at once.
@@ -268,9 +274,9 @@ export default async function handler(req, res) {
         // reach zero before the staged policy can move to enforcement.
         written += 1;
         console.warn(
-            `[csp-report] ${r.disposition} ${r.directive} blocked=${r.blocked || 'none'} doc=${r.document || 'none'} src=${r.source || 'none'} seen=${count}`,
+            `[csp-report] ${r.disposition} ${r.directive} blocked=${r.blocked || 'none'} doc=${r.document || 'none'} src=${r.source || 'none'} browser=${browser} seen=${count}`,
         );
     }
-    if (reports.length) await persist(req, reports, now);
+    if (reports.length) await persist(req, reports, now, browser);
     return done();
 }

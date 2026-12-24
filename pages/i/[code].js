@@ -8,7 +8,8 @@
  *     logo, members and players playing) instead of a bare URL;
  *   - sets the first-party attribution cookie on the response (30 days, first
  *     link wins) and mirrors it to localStorage on the client;
- *   - opens the new signup form directly with the resolved, locked invite;
+ *   - opens the new signup form directly with the resolved, locked invite, or
+ *     Sign In when the link was sent to an existing account (?member=1);
  *   - sends a player who is already signed in straight to the club's join page.
  *
  * Preview crawlers are not counted as opens.
@@ -171,11 +172,19 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     }
     res.setHeader('Cache-Control', 'private, no-store');
 
+    const signupHref = signupHrefForBinding(referral);
+    const loginHref = signupHref?.replace('/auth/signup?', '/auth/login?') || null;
+    // A link sent to someone who already has an account carries member=1: signed
+    // out, they go to Sign In with the club kept, never to Create Account.
+    const forMember = [].concat(query?.member)[0] === '1';
+
     return {
         props: {
             code,
             preview: bot,
-            signupHref: signupHrefForBinding(referral),
+            signupHref,
+            loginHref,
+            entryHref: forMember ? loginHref : signupHref,
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
@@ -196,7 +205,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     };
 }
 
-export default function ClubInviteLanding({ invite, code, preview, signupHref, signupClubCode }) {
+export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref, signupClubCode }) {
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 
@@ -210,11 +219,11 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
             window.location.replace(invite.joinPath);
             return;
         }
-        if (signupHref) {
+        if (entryHref) {
             if (signupClubCode) rememberInvite(signupClubCode);
-            window.location.replace(signupHref);
+            window.location.replace(entryHref);
         }
-    }, [invite, preview, signupHref, signupClubCode]);
+    }, [invite, preview, entryHref, signupClubCode]);
 
     if (!invite) {
         return (
@@ -238,7 +247,6 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
     }
 
     const { club, inviter } = invite;
-    const loginHref = signupHref?.replace('/auth/signup?', '/auth/login?');
     const pageUrl = `${ORIGIN}/i/${code}`;
     const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}`;
     const forwarding = !preview && Boolean(signupHref);
@@ -268,7 +276,7 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 
-            {forwarding ? <BridgeInviteHandoff title="Club Invitation" signupHref={signupHref} /> : (
+            {forwarding ? <BridgeInviteHandoff title="Club Invitation" signupHref={entryHref} label={entryHref === loginHref ? 'Continue To Sign In' : undefined} /> : (
                 <main className={styles.page}>
                     <article className={styles.ticket}>
                         <header className={styles.mast}>

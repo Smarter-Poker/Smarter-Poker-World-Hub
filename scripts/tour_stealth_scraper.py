@@ -307,7 +307,7 @@ def seminole_schedule_title(page_html: str) -> str | None:
         r'<h1\b[^>]*>(.*?)</h1>', page_html or '', re.I | re.S,
     )]
     return next((value for value in titles if re.fullmatch(
-        r'20\d{2}\s+.+\s+Poker\s+(?:Open|Showdown|Championship)\s+Schedule', value, re.I,
+        r'20\d{2}\s+(?:.+\s+)?Poker\s+(?:Open|Showdown|Championship)\s+Schedule', value, re.I,
     )), None)
 
 
@@ -581,6 +581,85 @@ def schedule_pdf_text(url: str, asset_host: str = "assets.contentstack.io") -> s
     return result.stdout.decode("utf-8", "ignore") if result.returncode == 0 else ""
 
 
+def schedule_image_text(url: str, asset_host: str) -> str:
+    """OCR text of a schedule the source publishes only as a picture.
+
+    Returns '' when the link is not an https JPEG/PNG on the source's own host,
+    the download fails or tesseract is unavailable. The text is never trusted by
+    itself: ocr_certified_span accepts it only when its weekdays prove its dates.
+    """
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return ""
+    if (parsed.scheme != "https" or parsed.hostname != asset_host
+            or not re.search(r"\.(?:jpe?g|png)$", parsed.path, re.I)):
+        return ""
+    exe = shutil.which("tesseract") or next(
+        (path for path in ("/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract")
+         if os.path.exists(path)), None)
+    if not exe:
+        log("    [OCR] tesseract is unavailable; the schedule picture cannot be read")
+        return ""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as response:
+            data = response.read(PDF_TEXT_MAX_BYTES + 1)
+    except Exception as e:
+        log(f"    [OCR] download failed: {str(e)[:100]}")
+        return ""
+    if len(data) > PDF_TEXT_MAX_BYTES or not data.startswith((b"\xff\xd8", b"\x89PNG")):
+        return ""
+    with tempfile.NamedTemporaryFile(suffix=".img") as handle:
+        handle.write(data)
+        handle.flush()
+        try:
+            result = subprocess.run([exe, handle.name, "-", "--psm", "11"],
+                                    capture_output=True, timeout=120, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    return result.stdout.decode("utf-8", "ignore") if result.returncode == 0 else ""
+
+
+OCR_DAY_TOKEN = re.compile(
+    r"\b(?:(?P<wd>mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+    r"|(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?[ \t]*(?P<d>\d{1,2}))\b", re.I)
+
+
+def ocr_certified_span(text: str, today: date = None):
+    """(start, end) of a picture's schedule, or None.
+
+    Each row prints a weekday beside its date. At least three such pairs must
+    each be true in one nearby year, the days they name must run without a gap
+    of more than three days, and every other date in the picture must fall
+    inside them. A misread digit or weekday therefore yields nothing, not a
+    wrong date.
+    """
+    days, loose, weekday = set(), [], None
+    for token in OCR_DAY_TOKEN.finditer(text or ""):
+        if token["wd"]:
+            weekday = token["wd"]
+            continue
+        if weekday is None:
+            loose.append((token["m"], int(token["d"])))
+            continue
+        year = weekday_certified_year(token["m"], int(token["d"]), weekday, today)
+        weekday = None
+        if not year:
+            return None
+        days.add(date(year, MONTHS[token["m"][:3].lower()], int(token["d"])))
+    ordered = sorted(days)
+    if len(ordered) < 3 or any((b - a).days > 3 for a, b in zip(ordered, ordered[1:])):
+        return None
+    start, end = ordered[0], ordered[-1]
+    for month, day in loose:
+        inside = {_iso(month, day, year) for year in {start.year, end.year}}
+        if not any(value and start.isoformat() <= value <= end.isoformat() for value in inside):
+            return None
+    return start, end
+
+
 WYNN_POKER_PAGE = 'https://www.wynnlasvegas.com/casino/poker'
 WYNN_CHAMPIONSHIPS = {
     'WPT': 'WPT World Championship',
@@ -807,6 +886,87 @@ def wsop_series_cards(page_html: str) -> list[dict]:
             'location': normalize_stop_name(location_m[1]) if location_m else '',
         })
     return cards
+
+
+# A schedule the source has published and this collector could not read. A tour
+# with one is never "between seasons".
+UNREAD_SCHEDULE = 'published schedule not read'
+
+
+def season_page_links(html: str, base_url: str) -> list:
+    """Schedule pages a tour's own site links beside the stored one, newest season first.
+
+    Seminole publishes every series on a page of its own
+    (/2027-poker-showdown-schedule/), so one stored address is always the page
+    of a season that ends. The site's menu names the others.
+    """
+    here = urllib.parse.urlsplit(base_url)
+    own = re.search(r'/(20\d{2})-', here.path)
+    links = {}
+    for href in re.findall(r'<a\b[^>]*href=["\']([^"\']+)["\']', html or '', re.I):
+        try:
+            link = urllib.parse.urlsplit(urllib.parse.urljoin(base_url, html_lib.unescape(href)))
+        except ValueError:
+            continue
+        season = re.fullmatch(r'/(20\d{2})-[a-z0-9-]*poker[a-z0-9-]*-schedule', link.path.rstrip('/').lower())
+        if (link.scheme != 'https' or link.hostname != here.hostname or not season
+                or link.path.rstrip('/').lower() == here.path.rstrip('/').lower()
+                or (own and int(season[1]) < int(own[1]))):
+            continue
+        links[f'https://{link.hostname}{link.path}'] = int(season[1])
+    return sorted(links, key=lambda url: (-links[url], url))[:SEASON_PAGE_LIMIT]
+
+
+# Tours whose parser reads every season page of their own site.
+SEASON_PAGE_CODES = {'SEMINOLE', 'SHRPO'}
+SEASON_PAGE_LIMIT = 8
+
+
+def next_season_links(html: str, base_url: str, page_stops: list) -> list:
+    """Links on a finished season's page to a later season's schedule (2026-12-24).
+
+    "Between seasons" was decided from the stored page alone. Seminole's 2027
+    Showdown schedule was linked from that page from December 5 while the tour
+    was recorded as waiting for dates. A later year in a schedule link means the
+    dates are published and unread, which is an error, not a pause.
+    """
+    host = urllib.parse.urlsplit(base_url).hostname
+    last = max((int(str(stop.get('end'))[:4]) for stop in page_stops or []), default=None)
+    found = []
+    for href, label in re.findall(r'<a\b[^>]*href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', html or '', re.I | re.S):
+        try:
+            url = urllib.parse.urljoin(base_url, html_lib.unescape(href))
+            link = urllib.parse.urlsplit(url)
+        except ValueError:
+            continue
+        words = f'{link.path} {normalize_stop_name(label)}'
+        years = [int(year) for year in re.findall(r'(?<!\d)(20\d{2})(?!\d)', words)]
+        if (last and link.hostname == host and re.search(r'schedule', words, re.I)
+                and years and max(years) > last and url not in found):
+            found.append(url)
+    return found
+
+
+# Tours whose stops name a venue but no city: the city and state are taken from
+# our own venue record when exactly one listed venue has that name.
+VENUE_RECORD_CODES = {'AUPT', 'SEMINOLE', 'SHRPO'}
+
+
+def add_venue_record_locations(code: str, stops: list) -> None:
+    for stop in stops:
+        venue = normalize_stop_name(stop.get('venue'))
+        if code not in VENUE_RECORD_CODES or not venue or stop.get('city'):
+            continue
+        rows = sb_get('poker_venues', '?select=name,city,state&is_active=eq.true&is_suppressed=eq.false'
+                      f'&is_sandbox=eq.false&name=ilike.{urllib.parse.quote(venue)}')
+        places = {(row.get('city'), row.get('state')) for row in rows or []
+                  if normalize_stop_name(row.get('name')).lower() == venue.lower()}
+        if len(places) == 1 and all(next(iter(places))):
+            stop['city'], stop['state'] = next(iter(places))
+            stop['location_from_venue_record'] = True
+        else:
+            log(f"    {stop['stop_name']}: no single listed venue is named {venue!r}; "
+                "stored without a city")
 
 
 def extract_stops(html: str, base_url: str, today: date = None, tour_code: str = None,
@@ -1106,9 +1266,32 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         # when it names one season, supplies the year for the generic pairing.
         visible = normalize_stop_name(re.sub(r'<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', html, flags=re.I | re.S))
         seasons = set(re.findall(r'\bThe (20\d{2}) Ante Up Poker Tour\b', visible))
-        if len(seasons) != 1:
-            return []
-        return extract_stops(html, base_url, today, default_year=int(seasons.pop()))
+        stops = (extract_stops(html, base_url, today, default_year=int(seasons.pop()))
+                 if len(seasons) == 1 else [])
+        # Since December 2026 the season finale and the next season's opener are
+        # published as schedule pictures: the prose names the stop, the picture
+        # carries the dates, each beside its weekday.
+        position = 0
+        for picture in re.finditer(r'<a\b[^>]*href=["\']([^"\']+\.(?:jpe?g|png))["\'][^>]*>\s*<img\b', html, re.I):
+            prose, position = normalize_stop_name(html[position:picture.start()]), picture.end()
+            if not re.search(r'\bschedule\b', prose, re.I):
+                continue
+            finale = re.search(r'\bclose out the 20\d{2} season with the (Ante Up Poker Championship) at the '
+                               r'(?:beautiful )?([A-Z][A-Za-z&\' ]{3,60}?)\s*\.', prose)
+            opener = re.search(r'\bstarting things off at ([A-Za-z][A-Za-z&\' ]{3,60}?)\s*\.', prose)
+            named = (finale[1], finale[2]) if finale else (f'Ante Up Poker Tour {opener[1]}', opener[1]) if opener else None
+            picture_url = urllib.parse.urljoin(base_url, html_lib.unescape(picture[1]))
+            span = ocr_certified_span(schedule_image_text(picture_url, host), today) if named else None
+            if not named or not span:
+                if diagnostics is not None:
+                    diagnostics.append(f'{UNREAD_SCHEDULE}: {named[0] if named else "unnamed stop"}: '
+                                       f'{"dates not certified by the picture" if named else "no stop named beside the picture"}'
+                                       f' ({picture_url[:140]})')
+                continue
+            if span[1] >= cutoff_day:
+                stops.append({'stop_name': named[0], 'start': span[0].isoformat(), 'end': span[1].isoformat(),
+                              'venue': named[1], 'source_scope': 'weekday-certified schedule picture'})
+        return stops
     if code == 'BPO' and host and (host == 'barpokeropen.com' or host.endswith('.barpokeropen.com')):
         # The championship site's title names the season and the hero prints
         # "ATLANTIC CITY<br>NEW JERSEY" over "November 13-16, 2026".
@@ -1335,7 +1518,9 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         if title:
             for table in re.findall(r'<table\b[^>]*>(.*?)</table>', html, re.I | re.S):
                 headings = [normalize_stop_name(cell).lower() for cell in re.findall(r'<th\b[^>]*>(.*?)</th>', table, re.I | re.S)]
-                if headings != ['event', 'date', 'time', 'buy-in', 'tournament description', 'details']:
+                # The money, description and link columns are renamed from one
+                # series to the next; the numbered, dated rows are not.
+                if len(headings) != 6 or headings[:3] != ['event', 'date', 'time'] or 'buy-in' not in headings[3]:
                     continue
                 for row in re.findall(r'<tr\b[^>]*>(.*?)</tr>', table, re.I | re.S):
                     cells = [normalize_stop_name(cell) for cell in re.findall(r'<td\b[^>]*>(.*?)</td>', row, re.I | re.S)]
@@ -1347,7 +1532,11 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                         if iso:
                             dates.append(iso)
         if dates and date.fromisoformat(max(dates)) >= (today or datetime.now(timezone.utc).date()) - timedelta(days=14):
-            return [{'stop_name': title.removesuffix(' Schedule'), 'start': min(dates), 'end': max(dates), 'source_scope': 'dated schedule envelope'}]
+            stop = {'stop_name': title.removesuffix(' Schedule'), 'start': min(dates), 'end': max(dates), 'source_scope': 'dated schedule envelope'}
+            site = re.search(r'<h1\b[^>]*class=["\'][^"\']*\bsite-title\b[^"\']*["\'][^>]*>(.*?)</h1>', html, re.I | re.S)
+            if site and normalize_stop_name(site[1]).endswith(' Poker'):
+                stop['venue'] = normalize_stop_name(site[1]).removesuffix(' Poker')
+            return [stop]
         return []
     if (str(tour_code or '').upper() == 'PGT'
             and urllib.parse.urlparse(base_url).hostname in {'www.pgt.com', 'pgt.com'}):
@@ -1547,6 +1736,9 @@ def build_stop_row(code: str, stop: dict, source_url: str,
     if stop.get('source_scope') in ('weekday-certified listing', 'weekday-certified schedule'):
         row['notes'] = (f"Source-owned listing at {source_url} on {scraped_at[:10]}; the source prints no year, "
                         "the year is the one its printed weekday allows; not an individual tournament or priced event.")
+    if stop.get('source_scope') == 'weekday-certified schedule picture':
+        row['notes'] = (f"Source-owned schedule picture on {source_url} read on {scraped_at[:10]}; every date is "
+                        "certified by the weekday printed beside it; not an individual tournament or priced event.")
     if stop.get('source_scope') == 'source-stated series year':
         row['notes'] = (f"Source-owned series card at {source_url} on {scraped_at[:10]}; year as the source states it "
                         "for this series; not an individual tournament or priced event.")
@@ -1555,6 +1747,8 @@ def build_stop_row(code: str, stop: dict, source_url: str,
                        else 'individual schedule unpublished' if stop.get('schedule_published') is False
                        else 'individual schedule publication unknown')
         row['notes'] = f"Source-owned announced festival span from {source_url} on {scraped_at[:10]}; {publication}; source-reported venue labels, address/city unverified; not an individual tournament or priced event."
+    if stop.get('location_from_venue_record'):
+        row['notes'] += " City and state from our venue record of the same name."
     return row
 
 
@@ -1812,9 +2006,12 @@ def select_schedule_url(code: str, url: str) -> str:
     # run of a release with those moves (a508a1ca, 2026-12-24 14:57Z) Seminole
     # and World Tavern went from "between seasons" to errors and RunGood stayed
     # one. The stored addresses stay; a finished season on them is recognised by
-    # season_ended_on_known_page. RunGood's next season is published on
-    # /pages/events in a different layout (a table per month: Dates, Venue,
-    # Series / Schedule, no location column); reading it needs its own parser.
+    # season_ended_on_known_page, and a season page linked from it is read by
+    # season_page_links. RunGood's next season is published on /pages/events in
+    # a different layout (a table per month: Dates, Venue, Series / Schedule, no
+    # location column). On 2026-12-24 that site answered a plain read of it with
+    # a connection check, so no parser has been proven on the real page and the
+    # address stays where it is.
     return url
 
 
@@ -2036,6 +2233,106 @@ def update_tour_registry(code: str, checked_at: str, status: str,
     return False
 
 
+def persist_tour_stops(code: str, stops: list, source_url: str, hhash: str,
+                       now_iso: str) -> tuple:
+    """Write one source page's stops: (attempted, written, rejected, source_errors, write_errors)."""
+    attempted = written = rejected = source_errors = write_errors = 0
+    existing_rows = sb_get(
+        "tour_stop_events",
+        f"?select=id,stop_name,stop_start_date,stop_end_date,start_date,"
+        f"data_quality,scrape_script,source_url,scrape_timestamp,"
+        f"scrape_html_hash,event_number,notes,event_name,stop_venue,"
+        f"stop_city,stop_state&tour_code=eq."
+        f"{urllib.parse.quote(code)}",
+    )
+    if existing_rows is None:
+        attempted = len(stops)
+        rejected = len(stops)
+        source_errors += 1
+        write_errors += 1
+        log("    identity read failed; refusing duplicate-prone writes")
+    else:
+        effective_source_url = source_url
+        existing = {tour_stop_identity(row) for row in existing_rows}
+        fresh = [s for s in stops if tour_stop_identity({
+            "stop_name": s["stop_name"], "stop_start_date": s["start"],
+        }) not in existing]
+        reactivations = reactivatable_stop_matches(
+            existing_rows, stops, effective_source_url,
+        )
+        refreshes = refreshable_stop_matches(
+            existing_rows, stops, effective_source_url,
+        )
+        servable = {tour_stop_identity(row) for row in existing_rows
+                    if row.get('data_quality') in {
+                        'scraped_verified', 'scraped_inferred', 'manual_research',
+                    }}
+        restoring = {tour_stop_identity(row) for row, _stop in reactivations}
+        blocked = sum(1 for stop in stops
+                      if (identity := tour_stop_identity({
+                          'stop_name': stop['stop_name'],
+                          'stop_start_date': stop['start'],
+                      })) in existing and identity not in servable
+                      and identity not in restoring)
+        if blocked:
+            log(f"    {blocked} source identities have only unowned/unservable "
+                "history; preserving those records and failing closed")
+        # A curated (manual_research) row with the same dates is the
+        # same stop under an editorial name; an inferred copy would
+        # only show the stop twice.
+        curated_spans = curated_stop_spans(existing_rows)
+        corroborated = [s for s in fresh if (s['start'], s['end']) in curated_spans]
+        if corroborated:
+            fresh = [s for s in fresh if (s['start'], s['end']) not in curated_spans]
+            log(f"    {len(corroborated)} stop(s) already curated under the same dates; "
+                "not duplicated")
+        rows = [
+            build_stop_row(code, s, effective_source_url, hhash, now_iso)
+            for s in fresh
+        ]
+        attempted = len(rows) + len(reactivations) + len(refreshes) + blocked
+        written = sb_insert("tour_stop_events", rows)
+        for stale_row, current_stop in reactivations:
+            if reactivate_stop_from_preimage(
+                code, stale_row, current_stop,
+                effective_source_url, hhash, now_iso,
+            ):
+                written += 1
+        for observed_row, current_stop in refreshes:
+            if refresh_stop_provenance(
+                code, observed_row, current_stop,
+                effective_source_url, hhash, now_iso,
+            ):
+                written += 1
+        rejected = attempted - written
+        log(f"    {written}/{attempted} new, reactivated or refreshed row(s) confirmed "
+            f"({len(stops) - len(fresh) - len(reactivations) - len(refreshes)} other exact "
+            "name/date identities already present)")
+        if rejected:
+            source_errors += 1
+            write_errors += 1
+        else:
+            retire_ids = retirable_stop_ids(
+                existing_rows, stops, source_url,
+            )
+            if retire_ids:
+                retire_set = set(retire_ids)
+                retired = sum(cas_stop_patch(code, row, {"data_quality": "stale"})
+                              for row in existing_rows
+                              if str(row.get("id")) in retire_set)
+                if retired == len(retire_ids):
+                    log(
+                        f"    retired {len(retire_ids)} inferred stop(s) "
+                        "no longer present on the complete source page"
+                    )
+                else:
+                    log(f"    {retired}/{len(retire_ids)} retirements confirmed; "
+                        "changed owners preserved, no blind retry")
+                    source_errors += 1
+                    write_errors += 1
+    return attempted, written, rejected, source_errors, write_errors
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     global CURRENT_SESSION
@@ -2104,10 +2401,27 @@ def main():
                 )
                 if venue_stops:
                     stops, final_url, hhash = venue_stops, pdf_url, schedule_hash
+        batches = [(stops, final_url or url, hhash)] if stops else []
+        if valid_page and code in SEASON_PAGE_CODES:
+            for season_url in season_page_links(html, final_url or url):
+                time.sleep(2)
+                season_html, season_hash, session, season_final = fetch_page(session, season_url)
+                same_tour, _reason = tour_page_identity(code, name, season_url, season_final, season_html)
+                season_stops = (extract_stops(season_html, season_final, tour_code=code)
+                                if same_tour and verify_html(season_html) else [])
+                log(f"    season page {season_url}: {len(season_stops)} current stop(s)")
+                if season_stops:
+                    batches.append((season_stops, season_final, season_hash))
+            stops = [stop for batch, _page, _hash in batches for stop in batch]
+        if stops and not args.dry_run:
+            add_venue_record_locations(code, stops)
         if valid_page or stops:
             found = len(stops)
             total_stops += found
             log(f"    {found} stop candidate(s)")
+            for note in parser_notes:
+                if note.startswith(UNREAD_SCHEDULE):
+                    log(f"    {note}")
             for stop in stops:
                 log(
                     f"      candidate: {stop['stop_name']} | "
@@ -2133,6 +2447,12 @@ def main():
                     page_stops, stored_rows, final_url or url, today_utc,
                     code, parser_notes,
                 )
+                unread = ([note for note in parser_notes if note.startswith(UNREAD_SCHEDULE)]
+                          + [f'{UNREAD_SCHEDULE}: {link}' for link in next_season_links(
+                              html, final_url or url, page_stops)])
+                if dates_pending and unread:
+                    dates_pending = False
+                    parser_notes[:] = unread
                 if dates_pending:
                     log("    every stop on the source page has ended and is already held; "
                         "between seasons, next dates not yet published")
@@ -2150,99 +2470,13 @@ def main():
                     "this as an unresolved source, not a successful empty schedule"
                 )
             elif not args.dry_run:
-                existing_rows = sb_get(
-                    "tour_stop_events",
-                    f"?select=id,stop_name,stop_start_date,stop_end_date,start_date,"
-                    f"data_quality,scrape_script,source_url,scrape_timestamp,"
-                    f"scrape_html_hash,event_number,notes,event_name,stop_venue,"
-                    f"stop_city,stop_state&tour_code=eq."
-                    f"{urllib.parse.quote(code)}",
-                )
-                if existing_rows is None:
-                    attempted = len(stops)
-                    rejected = len(stops)
-                    source_errors += 1
-                    write_errors += 1
-                    log("    identity read failed; refusing duplicate-prone writes")
-                else:
-                    effective_source_url = final_url or url
-                    existing = {tour_stop_identity(row) for row in existing_rows}
-                    fresh = [s for s in stops if tour_stop_identity({
-                        "stop_name": s["stop_name"], "stop_start_date": s["start"],
-                    }) not in existing]
-                    reactivations = reactivatable_stop_matches(
-                        existing_rows, stops, effective_source_url,
-                    )
-                    refreshes = refreshable_stop_matches(
-                        existing_rows, stops, effective_source_url,
-                    )
-                    servable = {tour_stop_identity(row) for row in existing_rows
-                                if row.get('data_quality') in {
-                                    'scraped_verified', 'scraped_inferred', 'manual_research',
-                                }}
-                    restoring = {tour_stop_identity(row) for row, _stop in reactivations}
-                    blocked = sum(1 for stop in stops
-                                  if (identity := tour_stop_identity({
-                                      'stop_name': stop['stop_name'],
-                                      'stop_start_date': stop['start'],
-                                  })) in existing and identity not in servable
-                                  and identity not in restoring)
-                    if blocked:
-                        log(f"    {blocked} source identities have only unowned/unservable "
-                            "history; preserving those records and failing closed")
-                    # A curated (manual_research) row with the same dates is the
-                    # same stop under an editorial name; an inferred copy would
-                    # only show the stop twice.
-                    curated_spans = curated_stop_spans(existing_rows)
-                    corroborated = [s for s in fresh if (s['start'], s['end']) in curated_spans]
-                    if corroborated:
-                        fresh = [s for s in fresh if (s['start'], s['end']) not in curated_spans]
-                        log(f"    {len(corroborated)} stop(s) already curated under the same dates; "
-                            "not duplicated")
-                    rows = [
-                        build_stop_row(code, s, effective_source_url, hhash, now_iso)
-                        for s in fresh
-                    ]
-                    attempted = len(rows) + len(reactivations) + len(refreshes) + blocked
-                    written = sb_insert("tour_stop_events", rows)
-                    for stale_row, current_stop in reactivations:
-                        if reactivate_stop_from_preimage(
-                            code, stale_row, current_stop,
-                            effective_source_url, hhash, now_iso,
-                        ):
-                            written += 1
-                    for observed_row, current_stop in refreshes:
-                        if refresh_stop_provenance(
-                            code, observed_row, current_stop,
-                            effective_source_url, hhash, now_iso,
-                        ):
-                            written += 1
-                    rejected = attempted - written
-                    log(f"    {written}/{attempted} new, reactivated or refreshed row(s) confirmed "
-                        f"({len(stops) - len(fresh) - len(reactivations) - len(refreshes)} other exact "
-                        "name/date identities already present)")
-                    if rejected:
-                        source_errors += 1
-                        write_errors += 1
-                    else:
-                        retire_ids = retirable_stop_ids(
-                            existing_rows, stops, final_url or url,
-                        )
-                        if retire_ids:
-                            retire_set = set(retire_ids)
-                            retired = sum(cas_stop_patch(code, row, {"data_quality": "stale"})
-                                          for row in existing_rows
-                                          if str(row.get("id")) in retire_set)
-                            if retired == len(retire_ids):
-                                log(
-                                    f"    retired {len(retire_ids)} inferred stop(s) "
-                                    "no longer present on the complete source page"
-                                )
-                            else:
-                                log(f"    {retired}/{len(retire_ids)} retirements confirmed; "
-                                    "changed owners preserved, no blind retry")
-                                source_errors += 1
-                                write_errors += 1
+                for page_stops_now, page_url, page_hash in batches:
+                    outcome = persist_tour_stops(code, page_stops_now, page_url, page_hash, now_iso)
+                    attempted += outcome[0]
+                    written += outcome[1]
+                    rejected += outcome[2]
+                    source_errors += outcome[3]
+                    write_errors += outcome[4]
             total_attempted += attempted
             total_written += written
             total_rejected += rejected

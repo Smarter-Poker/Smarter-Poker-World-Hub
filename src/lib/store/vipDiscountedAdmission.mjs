@@ -178,6 +178,8 @@ async function recordOnce(table, row, conflictColumn, keyColumn, keyValue, colum
 /**
  * { admit: true } or { admit: false, reason } for a subscription the webhook
  * is about to admit for the first time. Throws when the answer is unknown.
+ * { admit: false, awaitingPayment: true } while Stripe itself holds the
+ * subscription incomplete with an open first invoice: neither admit nor deny.
  * A subscription that is neither offer is admitted with no read and no write.
  */
 export async function vipDiscountedAdmissionDecision({
@@ -207,6 +209,10 @@ export async function vipDiscountedAdmissionDecision({
   /* Only a PAID first invoice is recorded: an unpaid attempt must not use up
      the account's comeback month or claim a card. Stripe sends the payment
      events, and the retry reads the paid invoice. */
+  if (subscription.status === 'incomplete'
+      && paymentContext.invoice.paid === false && paymentContext.invoice.status === 'open') {
+    return { admit: false, awaitingPayment: true };
+  }
   if (paymentContext.invoice.paid !== true || paymentContext.invoice.status !== 'paid') {
     throw new Error('VIP first-month initial invoice is not paid yet; Stripe will retry');
   }

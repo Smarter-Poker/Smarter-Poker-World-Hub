@@ -90,8 +90,9 @@ test('the /i/ page preserves the sharing preview and forwards a guest to the sig
     assert.ok(page.includes('>Sign Up</a>'));
     assert.ok(page.includes('>Sign In</a>'));
     assert.match(page, /const loginHref = signupHref\?\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
-    assert.match(page, /window\.location\.replace\(signupHref\)/);
-    assert.match(page, /signupHref: signupHrefForBinding\(referral\)/);
+    assert.match(page, /window\.location\.replace\(entryHref\)/);
+    assert.match(page, /entryHref: forMember \? loginHref : signupHref/);
+    assert.match(page, /const signupHref = signupHrefForBinding\(referral\);/);
 });
 
 test('signup carries the invite into the account metadata', () => {

@@ -25,7 +25,7 @@ import {
     TWILIO_VERIFY_MARKER,
     recentCodeSend,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend, checkSmsDestination } from '../../../src/lib/smsSendGuard.mjs';
+import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -231,6 +231,17 @@ export default async function handler(req, res) {
                   success: false,
                   error: verdict.error,
                   ...(verdict.retryAfter ? { retryAfter: verdict.retryAfter } : {}),
+              });
+          }
+
+          // ── Guard: block virtual/app VoIP numbers via cached Twilio Lookup v2 ──
+          const voipVerdict = await checkTwilioVoipLineType(supabase, cleanPhone, { creds: twilio });
+          if (!voipVerdict.ok) {
+              await logSendAttempt(supabase, 'voip_blocked');
+              return res.status(voipVerdict.status || 400).json({
+                  success: false,
+                  reason: voipVerdict.reason,
+                  error: voipVerdict.error,
               });
           }
 
