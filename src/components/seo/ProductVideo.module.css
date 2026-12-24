@@ -1,0 +1,95 @@
+/* #SmarterDesign: one steel edge, ink navy, ice-blue links. Colours are literal
+   because the feature and comparison pages do not load styles/smarterdesign.css. */
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 32px;
+  padding: 18px;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  border: 1px solid #6b7889;
+  box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.4), 0 10px 26px rgba(0, 0, 0, 0.45);
+  color: #bdd0e2;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  scroll-margin-top: 120px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-family: var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  font-size: clamp(22px, 3.4vw, 28px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f2f7ff;
+}
+
+.text {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.player {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #02060d;
+  border: 1px solid #2b4663;
+}
+
+.meta {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #9fbacc;
+}
+
+.meta a {
+  color: #86daff;
+}
+
+.transcript {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.transcript summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: #86daff;
+  cursor: pointer;
+}
+
+.transcript summary::before {
+  content: '+';
+  width: 20px;
+  font-size: 18px;
+}
+
+.transcript[open] summary::before {
+  content: '\2212';
+}
+
+.transcript summary::-webkit-details-marker {
+  display: none;
+}
+
+.transcript summary:focus-visible,
+.player:focus-visible {
+  outline: 2px solid #74dfff;
+  outline-offset: 2px;
+}
+
+.transcript p {
+  margin: 0 0 8px;
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: 14px 12px;
+  }
+}

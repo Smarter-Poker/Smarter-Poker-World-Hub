@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/poker-equity-calculators.mjs';
 import comparison from '../../src/content/compare/tables/poker-equity-calculators.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -80,6 +81,7 @@ function PokerEquityCalculatorsPage() {
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-equity-calculators.md"
       markdownUrl="https://smarter.poker/features/poker-equity-calculators.md"
+      video={<ProductVideo slug="plo5-plo6-odds-calculator" />}
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}
