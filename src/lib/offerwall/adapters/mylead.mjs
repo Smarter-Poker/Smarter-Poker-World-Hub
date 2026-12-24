@@ -31,7 +31,6 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
 import { isScreenoutSignal, readListedDiamonds } from '../screenout.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -293,15 +292,7 @@ export function mapMyleadAdapterOffer(row, { userId, share = 1 } = {}) {
         ? body.goals
         : [];
   const milestones = normalizeMilestones(rawEvents, { OFFERWALL_USER_SHARE: String(share) }, 'mylead');
-  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    estimatedMinutes: explicitMinutes,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = readMinutes(row) ?? readMinutes(body);
   const mapped = {
     id,
     provider: 'mylead',

@@ -37,7 +37,7 @@ import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../mon
  * @property {string} image Absolute https URL, or empty.
  * @property {OfferCategoryId} category
  * @property {number} payoutDiamonds Whole Diamonds the player would receive. Must be > 0.
- * @property {number|null} estimatedMinutes
+ * @property {number|null} estimatedMinutes Stated by the partner. Null when it stated none.
  * @property {OfferDevice[]} devices
  * @property {boolean} repeatable
  * @property {string} clickUrl Must carry our stable user subid so the postback can credit.
@@ -112,17 +112,6 @@ const CATEGORY_RULES = [
   ['app-installs', /\binstall|cpi|\bapp\b/i],
 ];
 
-const DEFAULT_MINUTES = Object.freeze({
-  surveys: 8,
-  games: 12,
-  'app-installs': 3,
-  videos: 2,
-  signups: 5,
-  shopping: 10,
-  quizzes: 4,
-  other: 5,
-});
-
 const DEVICE_ALIASES = Object.freeze({
   ios: 'ios',
   iphone: 'ios',
@@ -192,14 +181,13 @@ export function normalizeMilestones(raw, env = process.env, provider = '') {
 }
 
 /**
- * Deterministic positive estimatedMinutes for every normalized offer.
- * Defaults when partner omits LOI:
- *   videos: 2, app-installs: 3, quizzes: 4, signups: 5, surveys: 8,
- *   single-step games: 12, multi-step games: scaled 15-60 by milestone count and payout.
+ * Minutes the partner stated for this offer, or null when it stated none.
+ * Nothing is guessed from the category or the payout: a player reads this
+ * number as a fact about the task, so an unknown time stays unknown.
  */
-export function estimateOfferMinutes(offer = {}) {
-  if (!offer || typeof offer !== 'object') return DEFAULT_MINUTES.other;
-  const explicitCandidates = [
+export function statedOfferMinutes(offer) {
+  if (!offer || typeof offer !== 'object') return null;
+  const candidates = [
     offer.estimatedMinutes,
     offer.estimated_minutes,
     offer.lengthMinutes,
@@ -211,40 +199,12 @@ export function estimateOfferMinutes(offer = {}) {
     offer.timeToComplete,
     offer.time_to_complete,
   ];
-  for (const candidate of explicitCandidates) {
+  for (const candidate of candidates) {
     if (candidate === undefined || candidate === null || candidate === '') continue;
     const n = Number(candidate);
     if (Number.isFinite(n) && n > 0) return Math.max(1, Math.round(n));
   }
-
-  const category = mapOfferCategory(
-    offer.category || offer.categoryText || `${offer.title || offer.name || ''} ${offer.description || ''}`,
-  );
-  if (category === 'games') {
-    const milestoneCount = Array.isArray(offer.milestones) && offer.milestones.length > 0
-      ? offer.milestones.length
-      : Array.isArray(offer.events) && offer.events.length > 0
-        ? offer.events.length
-        : Array.isArray(offer.offer_events) && offer.offer_events.length > 0
-          ? offer.offer_events.length
-          : 0;
-    const payout = Math.max(0, Number(offer.payoutDiamonds ?? offer.diamonds) || 0);
-    if (milestoneCount >= 2) {
-      const scaled = 10 + milestoneCount * 5 + Math.floor(Math.min(25, payout / 1000));
-      return Math.min(60, Math.max(15, scaled));
-    }
-    return 12;
-  }
-  return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
-}
-
-export function estimateMinutes(category, explicit, offer = null) {
-  const minutes = Number(explicit);
-  if (Number.isFinite(minutes) && minutes > 0) return Math.max(1, Math.round(minutes));
-  if (offer && typeof offer === 'object') {
-    return estimateOfferMinutes({ ...offer, category: category || offer.category });
-  }
-  return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
+  return null;
 }
 
 export function categoryLabel(id) {
@@ -314,12 +274,7 @@ export function normalizeOffer(input, env = process.env) {
     env,
     provider,
   );
-  const estimatedMinutes = estimateOfferMinutes({
-    ...input,
-    category,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes(input);
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
   const normalized = {

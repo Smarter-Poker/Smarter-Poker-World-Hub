@@ -44,12 +44,20 @@ export function offerIdFromPostback(providerId, query = {}, body = {}, fallback 
   return '';
 }
 
+/** The player finished the task in each of these, whatever it paid. */
+const FINISHED_CREDIT_STATUSES = new Set(['credited', 'daily_cap', 'below_one_diamond', 'duplicate']);
+
+/** What the settlement credited. A repeat credits nothing new and keeps the amount of the call. */
+export function activityDiamonds(event, result) {
+  return Math.trunc(Number(result?.status === 'duplicate' ? event?.diamonds : result?.diamonds) || 0);
+}
+
 export function activityEventFromSettle(event, result) {
   if (!event || event.test || event.kind === 'pending' || event.kind === 'test') return '';
   const status = String(result?.status || '');
   if (event.kind === 'screenout' || status === 'screened_out') return 'screened_out';
   if (event.kind === 'reversal' && (status === 'reversed' || status === 'duplicate')) return 'reversal';
-  if (event.kind === 'credit' && (status === 'credited' || status === 'daily_cap' || status === 'duplicate')) {
+  if (event.kind === 'credit' && FINISHED_CREDIT_STATUSES.has(status)) {
     return 'credit';
   }
   return '';

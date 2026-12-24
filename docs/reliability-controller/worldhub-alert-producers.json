@@ -88,7 +88,7 @@
     },
     "worldhub.offerwall-settlement": {
       "kind": "twin-event",
-      "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles"
+      "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
     },
     "worldhub.signup-funnel-health": {
       "kind": "twin-event",

@@ -61,6 +61,7 @@ async function call({ ip, query = {}, opened = true, env = {} }) {
         },
         '../../../src/lib/offerwall/streakBonus.mjs': { payStreakBonuses: async () => [] },
         '../../../src/lib/offerwall/activity.mjs': {
+          activityDiamonds: (_event, result) => result?.diamonds || 0,
           activityEventFromSettle: (event) => (event.kind === 'credit' ? 'credit' : ''),
           offerIdFromPostback: () => '44',
           recordOfferwallActivity: async (_db, row) => { activity.push(row); },

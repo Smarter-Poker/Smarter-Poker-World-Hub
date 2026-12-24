@@ -4,6 +4,7 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { SURVEY_ANSWER_LIMIT } from '../../../src/lib/playerSurvey/requestBudget.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
+import { answerIssue } from '../../../src/lib/playerSurvey/quality.mjs';
 import { QUESTION_BY_ID } from '../../../src/lib/playerSurvey/questions.mjs';
 
 function getDb() {
@@ -77,9 +78,8 @@ export default async function handler(req, res) {
     if (!attempt || attempt.completed_at) return res.status(409).json({ error: 'No survey is in progress.' });
 
     const value = sanitizeValue(question, req.body?.value);
-    if (question.required !== false && (value == null || value === '' || (Array.isArray(value) && value.length === 0))) {
-      return res.status(400).json({ error: 'Please answer this question.' });
-    }
+    const issue = answerIssue(question, value, attempt.answers || {});
+    if (issue) return res.status(400).json({ error: issue, questionId });
 
     const now = Date.now();
     const shownAt = attempt.shown_at && typeof attempt.shown_at === 'object' ? { ...attempt.shown_at } : {};
