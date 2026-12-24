@@ -84,8 +84,8 @@ function copyOf(l) {
 
 // ─── The corpus ─────────────────────────────────────────────────────────────
 
-test('forty lessons plus six guides, each with a unique, stable slug and a known category', () => {
-  assert.equal(LESSONS.length, 46, 'forty lessons plus six guides');
+test('forty lessons plus five guides, each with a unique, stable slug and a known category', () => {
+  assert.equal(LESSONS.length, 45, 'forty lessons plus five guides');
   assert.equal(bySlug.size, LESSONS.length, 'no two lessons share a slug');
   for (const l of LESSONS) {
     assert.match(l.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${l.slug} is a clean URL segment`);
@@ -98,7 +98,7 @@ test('forty lessons plus six guides, each with a unique, stable slug and a known
 
 test('a guide with faq answers three or more questions inside the long form budget', () => {
   const withFaq = LESSONS.filter((l) => l.faq?.length);
-  assert.ok(withFaq.length >= 6, 'the six guides carry faq');
+  assert.ok(withFaq.length >= 6, 'the five guides and the pot odds lesson carry faq');
   for (const l of withFaq) {
     assert.ok(l.faq.length >= 3, `${l.slug} has ${l.faq.length} questions`);
     const prose = [l.summary, ...l.sections.flatMap((s) => s.paragraphs || [])].join(' ');

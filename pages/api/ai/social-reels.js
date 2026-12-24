@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning poker short-form video reels specifications,
  * social media feed dynamics, creator diamond rewards, and hand history tagging.
  */
+import { reels } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -23,11 +24,11 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker Reels & Social Feed Network',
     requested_feature: String(feature),
-    pricing: '100% Free Social Media Network (Zero Creator Fees)',
+    pricing: reels.price,
     social_and_reel_features: {
       vertical_video_reels: 'Full-Screen Short-Form Poker Video Clips For Hero Calls, Bad Beats, And Live Hand Recaps',
-      hand_history_tagging: 'Attach Interactive Replay Links Directly To Video Posts For Seamless GTO Solver Review',
-      creator_rewards: 'Earn Promotional Diamond Rewards From Community Engagement, Likes, And Top-Trending Clips',
+      captions_and_comments: 'Add A Caption And Discuss The Hand In The Comments',
+      creator_rewards: 'Posting To The Social Feed Can Earn Diamonds, Up To A Daily Limit. Trending Does Not Pay Extra.',
       exclusive_player_feed: 'Dedicated Social Timeline Filtering Hand Discussions, Friend Updates, And Club News',
       cross_platform_playback: 'Native In-Browser Video Streaming In Safari, Chrome, iOS, Android, And Desktop Web'
     },

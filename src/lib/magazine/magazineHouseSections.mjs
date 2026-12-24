@@ -23,6 +23,7 @@
  */
 import { SITUATIONAL_HANDS } from './situationalHandsCatalog.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
+import { rankFeaturesByReaderInterest } from './readerFavorites.mjs';
 
 export const FEATURE_SPOTLIGHT_KIND = 'feature_spotlight';
 export const HAND_OF_THE_MONTH_KIND = 'hand_of_the_month';
@@ -280,12 +281,16 @@ export function readHouseSectionSlugs(manifest) {
  * The release notes that shipped in an issue month (YYYY-MM), at most
  * `limit`, newest first, no more than NEW_ON_MAX_PER_AREA from one area.
  */
-export function selectReleaseNotesForPeriod(period, { notes = RELEASE_NOTES, limit = NEW_ON_PER_PAGE * 2 } = {}) {
+export function selectReleaseNotesForPeriod(period, { notes = RELEASE_NOTES, limit = NEW_ON_PER_PAGE * 2, readerStats = null, now = new Date() } = {}) {
     const month = str(period).slice(0, 7);
-    const inMonth = (Array.isArray(notes) ? notes : [])
+    const newestFirst = (Array.isArray(notes) ? notes : [])
         .filter((n) => n && str(n.shippedOn).slice(0, 7) === month && str(n.title).trim() && Array.isArray(n.prs) && n.prs.length > 0)
         .slice()
         .sort((a, b) => (str(a.shippedOn) < str(b.shippedOn) ? 1 : str(a.shippedOn) > str(b.shippedOn) ? -1 : 0));
+    // Reader favorites (Dan, 2026-12-23): the month's features readers tried
+    // most lead. Reorders only the shipped notes above; with too little data
+    // the newest-first order stands.
+    const inMonth = rankFeaturesByReaderInterest(newestFirst, readerStats, { now });
     const perArea = new Map();
     const out = [];
     for (const n of inMonth) {
@@ -427,8 +432,8 @@ export function buildHandOfTheMonthPages({ hand, siteOrigin, startPage = 38 }) {
 }
 
 /** Pages 40-41: what shipped on Smarter.Poker in the issue month. */
-export function buildNewOnSmarterPokerPages({ period, monthName = '', siteOrigin, notes, startPage = 40 }) {
-    const picked = selectReleaseNotesForPeriod(period, notes ? { notes } : {});
+export function buildNewOnSmarterPokerPages({ period, monthName = '', siteOrigin, notes, startPage = 40, readerStats = null, now = new Date() }) {
+    const picked = selectReleaseNotesForPeriod(period, notes ? { notes, readerStats, now } : { readerStats, now });
     const rows = picked.map((n) => ({
         title: n.title,
         headline: n.title,

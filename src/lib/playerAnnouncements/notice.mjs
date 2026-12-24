@@ -115,7 +115,7 @@ export async function runPlayerAnnouncements(sb, { sendEmail, sendSms, log = () 
             else if (textedPhones.has(phoneKey)) { summary.texts_duplicate_phone = (summary.texts_duplicate_phone || 0) + 1; await mark(r, 'sms', false, 'duplicate_phone'); }
             else {
                 textedPhones.add(phoneKey);
-                const res = await sendSms(announcementSms(r), { to });
+                const res = await sendSms(announcementSms(r), { to, sb });
                 const timedOut = /timeout|timed out|aborted/i.test(String(res?.error || ''));
                 if (res?.ok) summary.texts_sent++; else summary.texts_failed++;
                 await mark(r, 'sms', !!res?.ok, res?.ok ? (res?.id || null) : (timedOut ? 'timeout' : String(res?.error || 'unknown')));

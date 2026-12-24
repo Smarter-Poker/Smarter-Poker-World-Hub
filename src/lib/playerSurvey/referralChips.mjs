@@ -106,3 +106,52 @@ export async function settleSurveyReferralChips(db, refereeId) {
   }
   return { ok: true, reason: 'paid', chips: REFERRAL_CHIP_AMOUNT };
 }
+
+export async function settlePendingSurveyReferrals(db, { limit = 100 } = {}) {
+  const maxRows = Math.max(1, Math.min(200, Math.trunc(Number(limit) || 100)));
+
+  const { data: rewardedSurveys, error: surveyErr } = await db
+    .from('player_profile_survey')
+    .select('user_id')
+    .not('rewarded_at', 'is', null)
+    .order('rewarded_at', { ascending: false })
+    .limit(maxRows);
+  if (surveyErr) return { ok: false, reason: surveyErr.message, checked: 0, paid: 0, results: [] };
+
+  const referrerIds = [...new Set((rewardedSurveys || []).map((row) => row?.user_id).filter(Boolean))].slice(0, maxRows);
+  if (referrerIds.length === 0) return { ok: true, checked: 0, paid: 0, results: [] };
+
+  const { data: referrals, error: refErr } = await db
+    .from('referrals')
+    .select('referrer_id, referee_id')
+    // in-list: bounded by maxRows (<= 200)
+    .in('referrer_id', referrerIds)
+    .limit(maxRows * 2);
+  if (refErr) return { ok: false, reason: refErr.message, checked: 0, paid: 0, results: [] };
+
+  const candidateReferees = [...new Set(
+    (referrals || [])
+      .filter((row) => row?.referee_id && row.referee_id !== row.referrer_id)
+      .map((row) => row.referee_id),
+  )].slice(0, maxRows);
+  if (candidateReferees.length === 0) return { ok: true, checked: 0, paid: 0, results: [] };
+
+  const { data: awards, error: awardErr } = await db
+    .from('player_survey_referral_chip_awards')
+    .select('referee_id')
+    // in-list: bounded by maxRows (<= 200)
+    .in('referee_id', candidateReferees);
+  if (awardErr) return { ok: false, reason: awardErr.message, checked: 0, paid: 0, results: [] };
+
+  const alreadyAwarded = new Set((awards || []).map((row) => row?.referee_id).filter(Boolean));
+  const pendingReferees = candidateReferees.filter((id) => !alreadyAwarded.has(id)).slice(0, maxRows);
+
+  const results = [];
+  let paid = 0;
+  for (const refereeId of pendingReferees) {
+    const res = await settleSurveyReferralChips(db, refereeId);
+    if (res?.reason === 'paid') paid += 1;
+    results.push({ refereeId, ...res });
+  }
+  return { ok: true, checked: pendingReferees.length, paid, results };
+}

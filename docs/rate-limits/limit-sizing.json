@@ -52,6 +52,9 @@
     "pages/api/admin/meta-lookalike-seed.js": {
       "LIMITS.read": "Sized for one staff member on /admin/signup-health exporting a hashed Meta Lookalike Customer List CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-sync.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/notification-health-data.js": {
       "{ max: 30, windowMs: 60_000, scope: 'notification-health-data' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 30, windowMs: 60_000, scope: 'notification-health-data' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -129,6 +132,9 @@
     },
     "pages/api/admin/vip-operations.js": {
       "{ max: 10, windowMs: 60000, scope: 'vip-operations' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-operations' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/admin/vip-settle-invoice.js": {
+      "{ max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }": "Sized for one staff member on an admin page settling a stuck paid VIP invoice by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/ai/daily-tournaments.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -489,6 +495,9 @@
     },
     "pages/api/gates/feature-access.js": {
       "LIMITS.read": "Sized for one signed-in person, counted by account, whose open page asks once for each gated feature it shows (at most four on the Bankroll page), up to three tries each and four spaced re-asks (4, 8, 15, 30 seconds) only while the server cannot answer: under 30 calls in the worst minute; generic LIMITS.read 120 a minute"
+    },
+    "pages/api/gates/purchase-pass.js": {
+      "LIMITS.write": "Sized for one signed-in person, counted by account, tapping a purchase button by hand; a purchase locks its button until it is answered or 20 seconds pass; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/geeves/analytics.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
@@ -866,8 +875,17 @@
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/launch.js": {
+      "LIMITS.read": "Sized for one signed-in player launching an Earn Diamonds offer by hand to inspect store redirect or iframe headers; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/missing-claim.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting a missing-Diamonds claim by hand on a 24h+ started offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/profile.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the optional Earn Diamonds Suggested For You profile by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/rate.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting or updating a 1-5 star rating on an Earn Diamonds micro task by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/offerwall/start.js": {
       "LIMITS.write": "Sized for one signed-in player recording a start or click when opening an Earn Diamonds offer by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -895,12 +913,6 @@
     },
     "pages/api/onboarding/events.js": {
       "{ max: 40, windowMs: 60000, scope: 'onboarding-clicks' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 40, windowMs: 60000, scope: 'onboarding-clicks' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker-brain/calibration.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/poker-brain/decide.js": {
-      "{ max: 120, windowMs: 60_000, scope: 'poker-brain-decide' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 120, windowMs: 60_000, scope: 'poker-brain-decide' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan). Code says: Each call runs the full decision engine on the server. Two a second is far above what one player acting at one table produces."
     },
     "pages/api/poker/activity.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

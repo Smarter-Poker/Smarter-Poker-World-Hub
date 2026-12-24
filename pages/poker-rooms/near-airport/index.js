@@ -3,6 +3,8 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import CarriedComparison from '../../../src/components/seo/CarriedComparison';
+import { carriedComparisonFor, carriedComparisonMarkdown } from '../../../src/lib/seo/carriedComparison.mjs';
 
 const AIRPORT_HUBS = [
   { code: 'las', iata: 'LAS', city: 'Las Vegas', stateCode: 'NV', airportName: 'Harry Reid International Airport', heading: 'Closest Poker Rooms To Las Vegas Airport (LAS)' },
@@ -25,6 +27,7 @@ const PAGE_DESC =
   'Find Live Poker Rooms, Cardrooms, And Daily Tournaments Minutes From 12 Major U.S. Airports Including LAS, LAX, DFW, AUS, IAH, MIA, FLL, TPA, PHX, ORD, DTW, And PHL.';
 
 export async function getServerSideProps({ req, res, query }) {
+  const carried = carriedComparisonFor('/poker-rooms/near-airport');
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
@@ -41,6 +44,7 @@ export async function getServerSideProps({ req, res, query }) {
       ...AIRPORT_HUBS.map(
         (a) => `- **${a.iata} (${a.city}, ${a.stateCode})**: https://smarter.poker/poker-rooms/near-airport/${a.code} - ${a.airportName}`
       ),
+      ...carriedComparisonMarkdown(carried),
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -54,10 +58,10 @@ export async function getServerSideProps({ req, res, query }) {
     res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   }
-  return { props: {} };
+  return { props: { carried } };
 }
 
-export default function AirportPokerIndexPage() {
+export default function AirportPokerIndexPage({ carried = null }) {
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -138,6 +142,7 @@ export default function AirportPokerIndexPage() {
           ))}
         </div>
         <div style={{ marginTop: 28 }}>
+          <CarriedComparison comparison={carried} />
           <SmarterAccountUnlockGate surface="poker-rooms-near-airport" />
         </div>
       </main>

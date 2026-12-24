@@ -875,7 +875,7 @@ export default function StartingHandDetailPage({ hand }) {
           variant="solver-matrix"
           context={`learn-hand-${hand.slug}`}
           title="See Full Multi-Position Solver Frequencies (UTG Through BB) & Drill Free"
-          subtitle={`Unlock Complete 6-Max & 9-Max Solver Splits, 3-Bet/4-Bet Responses, And Unlimited Interactive GTO Drills For ${hand.name} (${hand.code}) With A Free Account.`}
+          subtitle={`Save Your Notes And Practice Opening Spots With Levels 1 To 3 Of Every GTO Drill Free For ${hand.name} (${hand.code}) With A Free Account.`}
           ctaLabel={`Unlock Full ${hand.code} Solver Matrix Free`}
           redirectPath={path}
         />
@@ -916,7 +916,7 @@ export default function StartingHandDetailPage({ hand }) {
 
         <SmarterConversionCta
           eyebrow="Free GTO Preflop & Postflop Training"
-          title={`Drill ${hand.name} (${hand.code}) In 107 Free GTO Games`}
+          title={`Drill ${hand.name} (${hand.code}) In 107 GTO Games`}
           description={`Lock In ${hand.code} Opening Frequencies, 3-Bet Responses, And Postflop C-Bet Lines With Interactive Solver Drills.`}
           primaryLabel={`Drill ${hand.code} Free In GTO Training`}
           primaryHref={`/auth/signup?redirect=/hub/training&src=hand-${encodeURIComponent(hand.slug)}`}

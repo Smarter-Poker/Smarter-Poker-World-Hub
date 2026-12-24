@@ -5,25 +5,42 @@
  * The player receives OFFERWALL_USER_SHARE of the publisher payout. The default
  * is 1: $1.00 received is 100 diamonds. Amounts are floored so a credit and its
  * reversal use the same magnitude.
+ *
+ * Partner-paid completions have no daily earning ceiling by default (null), so
+ * multi-milestone games and high-value offers pay 100% of earned Diamonds.
+ * Out-of-pocket ($0-revenue) survey screen-out consolations enforce a separate
+ * daily ceiling (DEFAULT_SCREENOUT_CONSOLATION_CAP = 500 Diamonds/day).
  */
 
 export const DIAMONDS_PER_USD = 100;
 export const DEFAULT_USER_SHARE = 1;
+export const DEFAULT_SCREENOUT_CONSOLATION_CAP = 500;
 
-export function readShare(env, providerId) {
-  const specific = env[`OFFERWALL_${providerId.toUpperCase().replace(/-/g, '_')}_USER_SHARE`];
-  const fallback = env.OFFERWALL_USER_SHARE;
+export function readShare(env = {}, providerId = '') {
+  const key = `OFFERWALL_${String(providerId).toUpperCase().replace(/-/g, '_')}_USER_SHARE`;
+  const specific = env?.[key];
+  const fallback = env?.OFFERWALL_USER_SHARE;
   const raw = specific !== undefined && specific !== '' ? specific : fallback;
   const share = raw === undefined || raw === '' ? DEFAULT_USER_SHARE : Number(raw);
   if (!Number.isFinite(share) || share <= 0 || share > 1) return DEFAULT_USER_SHARE;
   return share;
 }
 
-export function readDailyCap(env) {
-  const raw = env.OFFERWALL_DAILY_DIAMOND_CAP;
-  if (raw === undefined || raw === '') return 5000;
+export function readDailyCap(env = {}) {
+  const raw = env?.OFFERWALL_DAILY_DIAMOND_CAP;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
   const cap = Number(raw);
-  if (!Number.isFinite(cap) || cap < 0) return 5000;
+  if (!Number.isFinite(cap) || cap <= 0) return null;
+  return Math.floor(cap);
+}
+
+export function readScreenoutConsolationCap(env = {}) {
+  const raw = env?.OFFERWALL_SCREENOUT_CONSOLATION_DAILY_CAP;
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return DEFAULT_SCREENOUT_CONSOLATION_CAP;
+  }
+  const cap = Number(raw);
+  if (!Number.isFinite(cap) || cap < 0) return DEFAULT_SCREENOUT_CONSOLATION_CAP;
   return Math.floor(cap);
 }
 

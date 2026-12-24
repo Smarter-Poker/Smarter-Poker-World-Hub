@@ -38,21 +38,16 @@ test('Phase 69A Law 2: SmarterGeoNearYouStrip fetches edge geo client-side and i
   assert.match(rooms, /<SmarterGeoNearYouStrip\s+mode="poker-rooms"\s*\/>/);
 });
 
-test('Phase 69A Law 3: SmarterReturningVisitorBar enforces 2nd-visit threshold, 7-day dismiss cooldown, 1-tap signup & KINGS CLUB link', () => {
-  const bar = read('src/components/seo/SmarterReturningVisitorBar.jsx');
-  assert.match(bar, /visitCount >= 2/);
-  assert.match(bar, /7 \* 24 \* 60 \* 60 \* 1000/);
-  assert.match(bar, /sp:open-quick-signup/);
-  assert.match(bar, /\/auth\/signup\?redirect=%2Fhub%2Fclub-arena&src=returning-visitor-kings-club/);
-
+test('Phase 69A Law 3: the second-visit bar stays retired (2026-12-23: one signup offer per page)', () => {
+  // It was a second signup offer under the guest bar on these three pages.
+  // Returning guests get the saved-spots row of that bar instead.
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/components/seo/SmarterReturningVisitorBar.jsx')), false);
   for (const page of [
     'pages/daily-tournaments/index.js',
     'pages/poker-rooms/index.js',
     'pages/poker-series/2027/index.js',
   ]) {
-    const src = read(page);
-    assert.match(src, /import SmarterReturningVisitorBar from/, `${page} must import SmarterReturningVisitorBar`);
-    assert.match(src, /<SmarterReturningVisitorBar\b/, `${page} must render SmarterReturningVisitorBar`);
+    assert.doesNotMatch(read(page), /SmarterReturningVisitorBar/, page);
   }
 });
 
@@ -80,7 +75,6 @@ test('Phase 69A Law 5: Weekly striking-distance organic CRO auditor passes clean
 test('Phase 69A Law 6: Zero em-dashes or en-dashes in new Phase 69A user-facing components', () => {
   for (const rel of [
     'src/components/seo/SmarterGeoNearYouStrip.jsx',
-    'src/components/seo/SmarterReturningVisitorBar.jsx',
   ]) {
     const src = read(rel);
     assert.equal(src.includes('—'), false, `${rel} must not contain em-dash`);

@@ -42,7 +42,7 @@ import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
-import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
+import { SIGNUP_AVATAR_OPTIONS } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
 import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
@@ -509,7 +509,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       : '',
     promoCode: '',
   });
-  const [oauthAvatarUrl, setOauthAvatarUrl] = useState('');
   const [locationExpanded, setLocationExpanded] = useState(
     () => !(
       initialGeo && (
@@ -915,17 +914,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       }
       if (current) {
         const meta = account.user_metadata || {};
-        const safeOauthPhoto = typeof sanitizeSignupAvatarUrl === 'function'
-          ? sanitizeSignupAvatarUrl(meta.avatar_url || meta.picture || '')
-          : null;
-        if (safeOauthPhoto) setOauthAvatarUrl(safeOauthPhoto);
         const fullMetaName = String(meta.full_name || meta.name || '').trim();
         const nameParts = fullMetaName ? fullMetaName.split(/\s+/) : [];
         const metaFirst = String(meta.given_name || meta.first_name || nameParts[0] || '').trim();
         const metaLast = String(meta.family_name || meta.last_name || nameParts.slice(1).join(' ') || '').trim();
-        const defaultAvatar = safeOauthPhoto
-          || (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url)
-          || '';
+        // The Poker Avatar is always library art, never the sign-in picture.
+        const defaultAvatar = (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url) || '';
         const seedName = metaFirst || 'Player';
         const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
         setFormData((prev) => ({
@@ -2341,19 +2335,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
         <legend>Choose Your Poker Avatar</legend>
         <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
-          {oauthAvatarUrl && (
-            <button
-              type="button"
-              role="radio"
-              aria-checked={formData.avatarUrl === oauthAvatarUrl}
-              className={`signup-avatar-btn${formData.avatarUrl === oauthAvatarUrl ? ' is-selected' : ''}`}
-              data-testid="signup-avatar-oauth"
-              onClick={() => { setError(''); setFormData((prev) => ({ ...prev, avatarUrl: oauthAvatarUrl })); }}
-            >
-              <img src={oauthAvatarUrl} alt="Use My Photo" className="signup-avatar-img" />
-              <span>My Photo</span>
-            </button>
-          )}
           {avatarOptions.map((opt) => {
             const selected = formData.avatarUrl === opt.url;
             return (
@@ -2532,7 +2513,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             if (!key) return null;
             let badge = 'Free Smarter.Poker Account';
             let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
-            let subline = '100% Free Forever. Instant Access To Live Venues, 107 GTO Games & KINGS CLUB.';
+            let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
             if (key.includes('kings-club')) {
               badge = 'KINGS CLUB Access';
               headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
@@ -2548,7 +2529,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             } else if (key.includes('tool') || key.includes('calc') || key.includes('solver') || key.includes('spot')) {
               badge = 'GTO & Poker Tools';
               headline = 'Save Your Poker Odds, ICM & Daily GTO Spots Free';
-              subline = 'Unlock Unlimited Saved Hands, 107 GTO Games & 500 Free Diamonds.';
+              subline = 'Save Your Hands, Play The Free Training Levels & Claim 500 Free Diamonds.';
             } else if (key.includes('freeroll')) {
               badge = 'Free Poker Access';
               headline = 'Unlock Free Poker Freerolls & 500 Free Diamonds';

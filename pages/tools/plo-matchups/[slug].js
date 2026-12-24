@@ -288,6 +288,9 @@ export default function PloMatchupSpotPage({
               </Link>
             ))}
           </div>
+          <div className="sd-tool-links">
+            <Link href="/research/plo5-plo6-starting-hand-equity" className="sd-button sd-primary">PLO5 And PLO6 Starting Hand Equity Tables</Link>
+          </div>
           <div className={r2.chips}>
             {allSiblingSpots.map((item) => (
               <Link

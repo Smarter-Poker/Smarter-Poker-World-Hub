@@ -74,6 +74,10 @@ async function page({ host = true, live = false, cameras = 1, touch = true, quer
   const button = (label) => tree.root.findAll((n) => n.type === 'button' && text(n) === label)[0];
   return {
     state, button,
+    view: () => tree.root.findByType('main').props['data-camera-view'],
+    // Hidden by the page's own class, so an element that is in the tree can still be out of sight.
+    shown: (label) => { let n = button(label); if (!n) return false; for (; n; n = n.parent) if (/(^| )hidden( |$)/.test(n.props?.className || '')) return false; return true; },
+    video: () => tree.root.findAllByType('video')[0].props.className,
     control: (label) => tree.root.findAll((n) => n.type === 'select' && n.props['aria-label'] === label)[0],
     status: () => text(tree.root.findAll((n) => n.type === 'p' && n.props['aria-live'])[0]),
     press: (label) => act(async () => { button(label).props.onClick(); await new Promise((done) => setTimeout(done, 5)); }),
@@ -111,6 +115,29 @@ test('the broadcast settings can be set during the preview, and Camera Setup ret
   assert.equal(ui.state.opened, 1, 'and was not opened a second time');
   assert.ok(ui.control('Camera Orientation') && ui.button('Preview Camera'));
   await ui.close();
+});
+
+// Dan, 2026-12-23: "it needs to open in 'full screen mode' it only open up partially."
+test('the camera opens in full screen, uncropped, with Go Live on the picture', async () => {
+  const ui = await page();
+  assert.equal(ui.view(), 'full');
+  assert.match(ui.video(), /h-full w-full object-contain/, 'fitted, never cropped: the host sees all that viewers will');
+  assert.ok(ui.shown('Go Live') && ui.shown('Stop Now') && ui.shown('Options'));
+  assert.equal(ui.shown('Camera Setup'), false, 'settings wait behind Options');
+  await ui.press('Options');
+  assert.ok(ui.shown('Camera Setup') && ui.shown('Stop Now'));
+  await ui.press('Exit Full Screen');
+  assert.equal(ui.view(), 'page');
+  assert.ok(ui.shown('Go Live') && ui.shown('Camera Setup'));
+  assert.equal(ui.state.opened, 1, 'changing the view never restarts the camera');
+  await ui.press('Full Screen');
+  assert.equal(ui.view(), 'full');
+  await ui.press('Stop Now');
+  assert.equal(ui.view(), 'page', 'a stopped camera returns to the page');
+  await ui.close();
+  const viewer = await page({ host: false });
+  assert.equal(viewer.view(), 'page', 'nothing to fill the screen with');
+  await viewer.close();
 });
 
 test('the camera is never opened for a viewer, a live room, a device without one, or an unanswered question', async () => {

@@ -16,6 +16,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { guestOfferForPath } from '../src/lib/seo/guestOffers.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -51,7 +52,10 @@ test('Phase 68A: poker-tools dispatches sp:seo-tool-engaged, One-Tap survives di
   for (const prefix of ['/research', '/freerolls', '/guides', '/club-commander']) {
     assert.ok(mobileCta.includes(`'${prefix}'`), `SmarterMobileStickyCta missing ${prefix}`);
   }
-  assert.ok(mobileCta.includes('getContextualMobileCtaLabel'), 'SmarterMobileStickyCta must render vertical-specific copy');
+  // The words moved to the one offer list every signup surface reads (2026-12-23).
+  assert.ok(mobileCta.includes('guestOfferForPath'), 'SmarterMobileStickyCta must render vertical-specific copy');
+  const ctas = ['/daily-tournaments', '/poker-rooms', '/tools/icm-calculator', '/club-commander', '/freerolls'].map((p) => guestOfferForPath(p).cta);
+  assert.equal(new Set(ctas).size, ctas.length, 'each vertical has its own words');
 });
 
 test('Phase 68A: PostHog organic funnel attribution bridge and IndexNow Wave 1-3 coverage are wired', () => {
