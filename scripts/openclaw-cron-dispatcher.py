@@ -146,6 +146,7 @@ JOB_TIMEOUTS = {
     '/api/news/magazine?action=monthly_draft':   300,   # manual: drafts only
     '/api/news/magazine?action=monthly_release': 300,   # the 1st: publishes online only when the quality gate passes; never emails
     '/api/news/magazine?action=daily_refresh':   300,   # feature wire + live edition rebuild
+    '/api/news/magazine?action=release_preflight': 120, # last days of the month: release check, admins belled; read-only
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1144,6 +1145,14 @@ ALL_CRONS = [
     # is the same gated, never-emailing release, and an issue already online is
     # left as it is.
     ('/api/news/magazine?action=monthly_release', dict(day=1, hour=23, minute=40)),
+    # Release early warning (Dan, 2026-12-23): once a day in a month's last
+    # six days, the release's own quality gate runs on the month's draft and
+    # the admins are belled (in-app only) with what would hold it on the 1st.
+    # It never publishes, emails or changes the issue. APScheduler cannot say
+    # "the last six days", so it fires on the 23rd to the 31st and the action
+    # itself does nothing outside the window (26th to 31st in a 31-day month,
+    # 23rd to 28th in February). 14:38 UTC is 8:38 AM Central, a quiet minute.
+    ('/api/news/magazine?action=release_preflight', dict(day='23-31', hour=14, minute=38)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash

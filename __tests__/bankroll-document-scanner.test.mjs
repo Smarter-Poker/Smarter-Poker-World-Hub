@@ -738,10 +738,9 @@ test('the OCR route checks entitlement server-side, not with the browser gate', 
     assert.match(route, /checkServerFeatureAccess\(getSupabase\(\)/, 'it must use the service-role client');
 
     const gate = read(SERVER_GATE);
-    assert.match(gate, /is_vip/, 'VIP is the first question');
-    assert.match(gate, /daily_unlock_all/, 'then the universal day pass');
+    assert.match(gate, /rpc\('fn_vip_entitlement_report'/, 'the one entitlement answer is the first question');
     assert.match(gate, /premium_feature_access/, 'then a pass for this feature');
-    assert.match(gate, /return deny\('profile-unavailable'\)/, 'a database error must deny, not grant');
+    assert.match(gate, /return deny\('entitlement-unavailable'\)/, 'a database error must deny, not grant');
 });
 
 test('OCR runs alongside the upload so its result survives a retry', () => {

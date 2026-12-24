@@ -1,0 +1,283 @@
+/* The magazine newsstand (/hub/magazine) in #SMARTERDESIGN (Dan, 2026-12-23:
+   "KEEP GOING ON THE MAGAZINE ... 100% COMPLETED"; the rest of the page was the
+   old flat style). Same rules as the Live Edition (MagazineLive.module.css,
+   docs/SMARTERDESIGN.md): ink-navy canvas, one chrome rim per section (the
+   shared .sd-panel), cobalt for the one primary action, white titles, silver
+   supporting text, ice blue emphasis. Items inside a panel are separated by
+   rules and spacing, never framed again. No yellow, gold, amber, purple or
+   pink anywhere. */
+
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 12px clamp(10px, 3vw, 24px) 120px;
+  background:
+    radial-gradient(1200px 520px at 50% -180px, #153b64 0%, transparent 62%),
+    var(--sd-ink, #040d18);
+  color: var(--sd-white-ink, #f2f7ff);
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.headerLine {
+  margin: 0;
+  max-width: 720px;
+  color: var(--sd-silver, #bdd0e2);
+  font-size: clamp(0.8rem, 1.4vw, 0.95rem);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.quickRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rssDot {
+  color: var(--sd-ice-strong, #74dfff);
+  margin-right: 6px;
+}
+
+.panel {
+  box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.14), 0 14px 34px rgba(0, 0, 0, 0.5);
+  min-width: 0;
+}
+
+/* Current issue: the cover on a lit stage beside its story. */
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+  gap: clamp(18px, 4vw, 36px);
+  align-items: center;
+}
+.coverStage {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0;
+  background: radial-gradient(260px 300px at 50% 55%, rgba(25, 129, 236, 0.28), transparent 70%);
+}
+.cover {
+  width: 100%;
+  max-width: 330px;
+  transform: perspective(1200px) rotateY(-6deg);
+  box-shadow:
+    -14px 18px 38px rgba(0, 0, 0, 0.72),
+    -3px 0 0 #2a4560,
+    0 0 0 1px rgba(134, 218, 255, 0.28);
+  overflow: hidden;
+}
+.showcaseBody {
+  min-width: 0;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.badgeStrong {
+  color: var(--sd-ice-strong, #74dfff);
+}
+.showcaseTitle {
+  margin: 0 0 10px;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-family: var(--sd-type, sans-serif);
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-weight: 800;
+  line-height: 1.18;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+.deck {
+  margin: 0 0 14px;
+  color: var(--sd-silver, #bdd0e2);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.coverLines {
+  margin: 0 0 18px;
+  padding: 0 0 0 18px;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.coverLines li::marker {
+  color: var(--sd-ice, #86daff);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.center {
+  justify-content: center;
+}
+
+.capture {
+  min-width: 0;
+}
+
+/* The back-issue rack. */
+.rackHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a4560;
+}
+.kicker {
+  margin: 0 0 4px;
+  color: var(--sd-ice, #86daff);
+  font-family: var(--sd-type, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.rackTitle {
+  margin: 0;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-family: var(--sd-type, sans-serif);
+  font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+  font-weight: 800;
+}
+.searchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.search {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 11px 16px;
+  border: 1px solid #2a4560;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #06111f, #0a1a2c);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(242, 247, 255, 0.08);
+  color: var(--sd-white-ink, #f2f7ff);
+  font-size: 16px;
+  outline: none;
+}
+.search::placeholder {
+  color: var(--sd-silver-dim, #9fbacc);
+}
+.search:focus-visible {
+  border-color: #74dfff;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(116, 223, 255, 0.28);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.filter {
+  font-size: 0.82rem;
+}
+.filterOn {
+  box-shadow: 0 0 14px rgba(25, 129, 236, 0.45);
+}
+
+.rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 22px;
+}
+.issueCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #2a4560;
+}
+.issueCover {
+  display: block;
+  background: #02060c;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(134, 218, 255, 0.22);
+}
+.issueCover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8.375 / 10.875;
+  object-fit: cover;
+}
+.issueBody {
+  padding: 12px 0 0;
+}
+.issueMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--sd-ice, #86daff);
+  font-family: var(--sd-type, sans-serif);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.issuePeriod {
+  color: var(--sd-silver-dim, #9fbacc);
+}
+.issueTitle {
+  margin: 0 0 6px;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.issueDeck {
+  margin: 0;
+  color: var(--sd-silver, #bdd0e2);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.issueActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.issueLinks {
+  display: flex;
+  gap: 8px;
+}
+
+.empty {
+  padding: 18px 8px;
+  text-align: center;
+}
+.emptyTitle {
+  margin: 0 0 8px;
+  color: var(--sd-white-ink, #f2f7ff);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.unlock {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .showcase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cover {
+    max-width: 260px;
+    transform: none;
+  }
+}

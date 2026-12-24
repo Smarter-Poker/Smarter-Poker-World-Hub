@@ -472,7 +472,7 @@ export async function runKingsClubInviteOffers(
       if (phone) {
         try {
           const body = buildKingsClubInviteSms({ name: displayName, amount, inviteUrl });
-          const res = await sendSms(body, { to: phone });
+          const res = await sendSms(body, { to: phone, sb });
           const nextNote = isRecoverySmsAttempt
             ? `${String(offer.note || '').trim()} ${SMS_RETRIED_TAG}`.trim()
             : offer.note;
