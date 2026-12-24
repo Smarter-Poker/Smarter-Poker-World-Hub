@@ -29,7 +29,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXCLUSIONS_FILE, sharedRunExclusions, sharedRunTestFiles } from './helpers/shared-run.mjs';
+import { EXCLUSIONS_FILE, SHARED_RUN_PART_FILES, sharedRunExclusions, sharedRunPart, sharedRunParts, sharedRunTestFiles } from './helpers/shared-run.mjs';
+import { runSharedPart, sharedRunSpecifiers } from './helpers/shared-run-loader.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Club shop rules suite, executed HERE on purpose.
@@ -44,15 +45,7 @@ import { EXCLUSIONS_FILE, sharedRunExclusions, sharedRunTestFiles } from './help
 // If CHECK 16 is ever added to the workflow, this import becomes redundant
 // (the cases would simply run twice) and can be dropped.
 // See .agent/handoffs/2026-08-19-ci-check16-shop-rules.md
-const OUTSIDE_TESTS_DIR = [
-    '../tests/shop-item-rules.test.mjs',
-    '../tests/unchecked-money-rpc.test.mjs',
-    '../tests/club-ledger-rpc-envelope.test.mjs',
-    '../tests/spin-500x-retired.test.mjs',
-    '../tests/no-stray-club-arena-build.test.mjs',
-    '../tests/one-build-command.test.mjs',
-    '../tests/spin-reserve-fund-contract.test.mjs',
-];
+// The list is OUTSIDE_TESTS_DIR in helpers/shared-run-loader.mjs.
 
 // ─────────────────────────────────────────────────────────────────────────
 // EVERY TEST IN __tests__ IS IMPORTED BY DISCOVERY (2026-12-21).
@@ -71,25 +64,10 @@ const OUTSIDE_TESTS_DIR = [
 // (tests-do-not-leak-process-state.law.test.mjs).
 // ─────────────────────────────────────────────────────────────────────────
 //
-// Every file is imported BEFORE any test runs, as with the old static imports:
-// the first test below holds the run until the last import has finished, so
-// no test body runs while a later file is still being evaluated. A file that
-// fails to import fails that first test by name instead of stopping the run.
-const loadingEverySuite = (async () => {
-    for (const specifier of [...OUTSIDE_TESTS_DIR, ...sharedRunTestFiles().map((file) => `./${file}`)]) {
-        await import(specifier);
-        // Runs right after this file's own cases. A fake browser left on
-        // globalThis makes a later server-render test believe it is in a
-        // browser, and which test that breaks depends only on file order
-        // (2026-12-22). Named here, then removed so one leak is one failure.
-        test(`${specifier} leaves no browser window behind`, () => {
-            const leaked = typeof globalThis.window;
-            delete globalThis.window;
-            assert.equal(leaked, 'undefined', `${specifier} set globalThis.window and did not remove it; restore it with t.after()`);
-        });
-    }
-})();
-test('the shared run imports every discovered test file before any test runs', () => loadingEverySuite);
+// CHECK 8 splits this run across four processes (SHARED_RUN_PARTS, 2026-12-24).
+// This file is part 1; helpers/shared-run.mjs says why. Run alone, without that
+// variable, it still runs every file.
+runSharedPart(1);
 
 const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -320,3 +298,27 @@ test('every shared-run exclusion names a file that exists and a reason that is s
     assert.deepEqual(problems, [], `Fix __tests__/${EXCLUSIONS_FILE}. A file whose own step or script is gone belongs in the shared run: delete its line.`);
 });
 
+test('the parts of the shared run are every file, once, and CHECK 8 starts all of them', () => {
+    const all = sharedRunSpecifiers();
+    const parts = SHARED_RUN_PART_FILES.length;
+    const dealt = SHARED_RUN_PART_FILES.flatMap((_, i) => sharedRunPart(all, i + 1, parts));
+    assert.equal(dealt.length, all.length);
+    assert.deepEqual([...dealt].sort(), [...all].sort());
+    assert.equal(sharedRunParts(''), 1);
+    assert.equal(sharedRunParts(String(parts)), parts);
+    assert.throws(() => sharedRunParts('3'), /must be 4/);
+
+    // The variable makes part 1 skip the other parts' files, so whatever sets it
+    // must also run those parts, in the same command.
+    const gate = fs.readFileSync(path.join(REPO, '.github', 'workflows', 'build-safety-gate.yml'), 'utf8');
+    const step = gate.slice(gate.indexOf('- name: "CHECK 8: Auth-critical files exist"')).split(/\n      - name: /)[0];
+    assert.match(step, new RegExp(`SHARED_RUN_PARTS: '${parts}'`));
+    for (const file of SHARED_RUN_PART_FILES) {
+        assert.ok(step.includes(`            ${file} \\\n`), `CHECK 8 does not run ${file}`);
+        assert.ok(fs.existsSync(path.join(REPO, file)), `${file} is missing`);
+    }
+    assert.equal(gate.split('SHARED_RUN_PARTS').length, 2, 'only CHECK 8 sets SHARED_RUN_PARTS');
+    SHARED_RUN_PART_FILES.slice(1).forEach((file, i) => {
+        assert.ok(fs.readFileSync(path.join(REPO, file), 'utf8').includes(`runSharedPart(${i + 2});`), `${file} runs another part`);
+    });
+});
