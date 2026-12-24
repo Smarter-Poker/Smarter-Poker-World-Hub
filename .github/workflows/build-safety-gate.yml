@@ -2086,6 +2086,7 @@ jobs:
             __tests__/offerwall-postbacks.test.mjs \
             __tests__/offerwall-settle-uncap-and-journal.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
+            __tests__/the-server-reads-the-ledger-it-checks.law.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \

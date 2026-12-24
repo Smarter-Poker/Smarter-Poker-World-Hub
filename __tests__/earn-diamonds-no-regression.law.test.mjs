@@ -501,6 +501,9 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
           applyRateLimit: () => true,
           LIMITS: { read: {} },
         },
+        '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
+          reportLedgerUnreadable: async () => {},
+        },
         '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
       },
       real: [
