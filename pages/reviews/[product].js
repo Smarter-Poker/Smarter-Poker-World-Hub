@@ -61,7 +61,7 @@ export default function ProductReviewsPage({ productId, reviews, summary, unread
               <ReviewList reviews={reviews} />
             </section>
           )}
-          <section id="write" aria-labelledby="write-title" className="sd-panel sd-tool-panel">
+          <section id="write" aria-labelledby="write-title" className="sd-panel sd-tool-panel" style={{ scrollMarginTop: 72 }}>
             <h2 id="write-title" className="sd-section-title">Write A Review</h2>
             <ReviewForm product={product.id} />
           </section>
