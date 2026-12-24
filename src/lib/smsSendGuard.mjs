@@ -39,8 +39,8 @@ export const SMS_ALLOWED_COUNTRIES = Object.freeze([
     // Rest of Western Europe. GB numbers include the Crown Dependencies' +44
     // ranges (GG, JE, IM).
     'GB', 'GG', 'JE', 'IM', 'CH', 'NO', 'IS', 'LI', 'AD', 'MC', 'SM',
-    // Developed Asia-Pacific and Israel.
-    'AU', 'NZ', 'JP', 'KR', 'SG', 'HK', 'TW', 'IL',
+    // Developed Asia-Pacific. Israel stays off: Twilio rates +972 high risk.
+    'AU', 'NZ', 'JP', 'KR', 'SG', 'HK', 'TW',
 ]);
 
 /** Line types a person can receive a code on. Everything else is refused. */
