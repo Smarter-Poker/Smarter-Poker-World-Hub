@@ -490,6 +490,10 @@
 .dialogPair .ghost {
   font-size: 15px;
 }
+/* A third choice sits under the pair, across both columns. */
+.dialogPair .ghost:nth-child(3) {
+  grid-column: 1 / -1;
+}
 
 /* ── Crest, plan panels, facts, lead ─────────────────────────────── */
 .crest {

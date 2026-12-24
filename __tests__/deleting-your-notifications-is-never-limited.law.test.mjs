@@ -93,7 +93,10 @@ law('a signed-in player deletes 500 notifications one at a time in a minute and 
 law('a caller whose sign-in is not proven is still counted', async () => {
     const f = await route(list(100));
     const answers = [];
-    for (let i = 1; i <= 31; i++) answers.push((await f.post({ id: uuid(i) }, signed('another-secret-another-secret-00'))).statusCode);
+    // One caller is one token. Signed inside the loop, its expiry changed when a
+    // second ticked over, and the 31 calls were counted as two callers.
+    const bearer = signed('another-secret-another-secret-00');
+    for (let i = 1; i <= 31; i++) answers.push((await f.post({ id: uuid(i) }, bearer)).statusCode);
     assert.equal(answers.at(-1), 429);
 });
 

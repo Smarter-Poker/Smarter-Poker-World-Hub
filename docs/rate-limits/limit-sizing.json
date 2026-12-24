@@ -1528,6 +1528,9 @@
     "pages/api/store/vip-wall.js": {
       "LIMITS.read": "Sized for one person (counted by address) opening the VIP page by hand: one read on arrival and one after a verified payment; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/store/vip-week-offer.js": {
+      "LIMITS.read": "Sized for one signed-in member (counted by address) opening Hub pages: one ask a page load and at most one an hour while a page stays open; generic LIMITS.read 120 a minute; the only caller is src/components/vip/VipWeekOffer.jsx"
+    },
     "pages/api/store/vip/confirm-checkout.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

@@ -38,6 +38,7 @@ import {
 } from '../../src/lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../src/lib/store/checkoutAuthorization';
 import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
+import { useVipOfferSeen } from '../../src/lib/store/vipOfferSeen';
 import { VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_VERSION } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_COMEBACK_OFFER } from '../../src/lib/store/vipComebackOffer.mjs';
@@ -909,6 +910,8 @@ export default function DiamondStorePage({
     : null;
   const vipIntro = useVipIntroOffer(committedStoreAccountId, { sync: activeTab === 'vip' });
   const vipWall = useVipWall(committedStoreAccountId, { enabled: activeTab === 'vip' });
+  // The Monthly VIP page prints the $1 in its own heading; the plan list's card records itself.
+  useVipOfferSeen(vipProduct?.plan === 'monthly' && !vipProduct.gift && vipIntro.display);
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
      itself in `entry`; it is kept for this tab so the completed checkout can
      be tied back to it in the first-party funnel. A paid VIP term still

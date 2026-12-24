@@ -43,6 +43,7 @@ async function page(entitlement, membership, { usage = [], throws = 0, errors = 
       { feature: 'rabbit_hunt', diamond_cost: 5, diamond_cost_without_vip: 10, monthly_free_without_vip: null },
       { feature: 'time_bank_seconds', diamond_cost: 5, diamond_cost_without_vip: 15, monthly_free_without_vip: null },
       { feature: 'throwable', diamond_cost: 1, diamond_cost_without_vip: 2, monthly_free_without_vip: 10 },
+      { feature: 'all_in_squeeze', diamond_cost: 0, diamond_cost_without_vip: 10, monthly_free_without_vip: null },
     ],
     vip_feature_usage_monthly: usage.map((row) => ({ user_id: ME, ...row })),
     throw_usage: Array.from({ length: throws }, (_, id) => ({ id, user_id: ME, paid_diamonds: false })),
@@ -105,6 +106,7 @@ test('the Without VIP column is what a player without VIP is charged, not the me
   const without = Object.fromEntries(body.groups.flatMap((group) => group.rows).map((row) => [row.id, row.without]));
   assert.equal(without['rabbit-hunt'], '10 Diamonds Each');
   assert.equal(without['time-bank'], '15 Diamonds Each');
+  assert.equal(without.squeeze, '10 Diamonds A Session');
   assert.equal(without.throwables, '10 Free A Month, Then 2 Diamonds Each');
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { visibleVipWall } from '../../data/vipWall';
+import { visibleVipWall, vipWallAllAccess } from '../../data/vipWall';
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 import { VIP_MANAGE_PATH } from '../../lib/store/vipMenuOffer.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
@@ -99,7 +99,7 @@ function Offer({ offer, busy, blocked, onJoin }) {
   );
 }
 
-function PaidToday() {
+export function PaidToday() {
   return (
     <div className={styles.readouts}>
       <Readout value={VIP_SIGNUP_PROMO.chips} label="Promo Chips With Your First Month" />
@@ -231,7 +231,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   );
 }
 
-function Recap({ recap, label }) {
+export function Recap({ recap, label }) {
   const figures = [
     ['rabbitHunts', 'Rabbit Hunts Used'],
     ['timeBanks', 'Time Banks Used'],
@@ -299,6 +299,30 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
   );
 }
 
+/** The passes that open every feature for a while, under the card's own list. */
+export function VipWallPasses({ prices }) {
+  const passes = vipWallAllAccess(prices);
+  if (passes.length === 0) return null;
+  return (
+    <section className={cx(styles.panel, styles.group, styles.passes)} aria-labelledby="vip-wall-passes-title" data-vip-wall-passes="">
+      <div className={cx(styles.groupHead, styles.passesHead)}>
+        <h3 id="vip-wall-passes-title">Not Ready For The Card?</h3>
+      </div>
+      <ul>
+        {passes.map((pass) => (
+          <li key={pass.id} data-vip-wall-pass={pass.id}>
+            <div className={styles.perk}><strong>{pass.label}</strong></div>
+            <span className={styles.without}>{pass.price}</span>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.passesNote}>Buy A Pass From Any Locked Feature. Passes Open Features. Promo Chips, Monthly Diamonds And Status Come With The Card.</p>
+    </section>
+  );
+}
+
+const WITHOUT_THE_CARD = new Set(['visitor', 'non_member', 'trial_expired']);
+
 /**
  * The whole wall. `answers` is useVipWall's result; `offer` is the price this
  * account pays, decided by the store from the same answers checkout uses.
@@ -322,6 +346,7 @@ export default function VipWall({ accountId, answers, offer, offerOpen, busy, bl
         onJoin={onJoin} onRetry={answers.refresh} now={clock} />
       {children}
       <VipWallList lifetime={view.lifetime === true} prices={answers.wall?.prices} off={view.state === 'payment_failed'} />
+      {WITHOUT_THE_CARD.has(view.state) && <VipWallPasses prices={answers.wall?.prices} />}
     </>
   );
 }
