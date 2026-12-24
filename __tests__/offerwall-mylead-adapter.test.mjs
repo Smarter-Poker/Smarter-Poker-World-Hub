@@ -103,12 +103,12 @@ test('MyLead click URL carries user UUID in ml_sub1 and never exposes secrets', 
   );
 });
 
-test('MyLead quality gate enforces 4+ stars, 80%+ conversion, $1 = 100 Diamonds, and ROE-8 blocks', async () => {
+test('MyLead quality gate enforces 4+ stars, $1 = 100 Diamonds, ROE-8 blocks, and allows cold-click conversion', async () => {
   clearMyleadFeedCache();
   const rows = [
     campaignRow({ id: 'good', payout_decimal: '3.50', rating: 4.6, conversion: 0.91 }),
     campaignRow({ id: 'low-stars', rating: 3.8, conversion: 0.95 }),
-    campaignRow({ id: 'low-cvr', rating: 4.9, conversion: 0.65 }),
+    campaignRow({ id: 'cold-cvr', payout_decimal: '1.20', rating: 4.9, conversion: 0.35 }),
     campaignRow({ id: 'casino', name: 'Royal Casino Slots', description: 'Make a $10 deposit' }),
     campaignRow({ id: 'cps', name: 'Cashback Shopping', model: 'CPS' }),
     campaignRow({ id: 'card', name: 'Gold Credit Card Trial', description: 'Paid trial signup' }),
@@ -117,7 +117,7 @@ test('MyLead quality gate enforces 4+ stars, 80%+ conversion, $1 = 100 Diamonds,
   assert.equal(myleadRequiresBannedAction(rows[3]), true);
   assert.equal(myleadRequiresBannedAction(rows[4]), true);
   assert.equal(myleadPassesLocalQuality(rows[1]), false);
-  assert.equal(myleadPassesLocalQuality(rows[2]), false);
+  assert.equal(myleadPassesLocalQuality(rows[2]), true);
 
   let seenAuth = '';
   const offers = await myleadAdapter.fetchOffers({
@@ -138,9 +138,11 @@ test('MyLead quality gate enforces 4+ stars, 80%+ conversion, $1 = 100 Diamonds,
   });
 
   assert.equal(seenAuth, `Bearer ${TOKEN}`);
-  assert.equal(offers.length, 1);
+  assert.equal(offers.length, 2);
   assert.equal(offers[0].id, 'good');
   assert.equal(offers[0].payoutDiamonds, 350);
+  assert.equal(offers[1].id, 'cold-cvr');
+  assert.equal(offers[1].payoutDiamonds, 120);
   const normalized = normalizeOffer(offers[0], ENV);
   assert.equal(normalized?.id, 'mylead:good');
   assert.equal(normalized?.payoutDiamonds, 350);

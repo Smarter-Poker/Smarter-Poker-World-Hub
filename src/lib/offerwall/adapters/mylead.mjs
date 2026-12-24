@@ -32,17 +32,18 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
 import { isScreenoutSignal, readListedDiamonds } from '../screenout.mjs';
 import {
   clickUrlCarriesUserId,
+  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
+  normalizeMilestones,
 } from './contract.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const COMPACT_RE = /^[0-9a-f]{32}$/i;
 const REQUEST_MS = 8000;
-const OFFER_LIMIT = 80;
+export const OFFER_LIMIT = 1500;
 const MIN_RATING = 4;
-const MIN_CONVERSION = 0.8;
 const FEED_CACHE_MS = 60 * 1000;
 export const MYLEAD_DEFAULT_ENDPOINT = 'https://api.mylead.global/api/external/v1/campaigns';
 
@@ -262,8 +263,6 @@ export function myleadPassesLocalQuality(row) {
   if (myleadRequiresBannedAction(row)) return false;
   const rating = readRating(row);
   if (rating !== null && rating < MIN_RATING) return false;
-  const conversion = readConversion(row);
-  if (conversion !== null && conversion < MIN_CONVERSION) return false;
   return true;
 }
 
@@ -287,16 +286,34 @@ export function mapMyleadAdapterOffer(row, { userId, share = 1 } = {}) {
   const categoryHint = Array.isArray(body.categories)
     ? body.categories.map((c) => (typeof c === 'object' ? c?.name || '' : c)).join(' ')
     : String(body.category || body.conversion_type || body.model || '');
+  const category = mapOfferCategory(categoryHint || `${title} ${description}`);
+  const rawEvents = Array.isArray(row?.events)
+    ? row.events
+    : Array.isArray(body.events)
+      ? body.events
+      : Array.isArray(body.goals)
+        ? body.goals
+        : [];
+  const milestones = normalizeMilestones(rawEvents, { OFFERWALL_USER_SHARE: String(share) }, 'mylead');
+  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
+  const estimatedMinutes = estimateOfferMinutes({
+    ...body,
+    ...row,
+    category,
+    estimatedMinutes: explicitMinutes,
+    payoutDiamonds,
+    milestones,
+  });
   const mapped = {
     id,
     provider: 'mylead',
     title,
     description,
     image: httpsImage(body.image || body.logo || body.icon || body.banner || body.preview_url),
-    category: mapOfferCategory(categoryHint || `${title} ${description}`),
+    category,
     payoutDiamonds,
     payoutUsd,
-    estimatedMinutes: readMinutes(row) ?? readMinutes(body),
+    estimatedMinutes,
     devices: normalizeDevices(row?.devices || body.devices || body.device || body.os || body.platform),
     repeatable: Boolean(body.repeatable || body.multiple_conversions),
     clickUrl,
@@ -305,6 +322,8 @@ export function mapMyleadAdapterOffer(row, { userId, share = 1 } = {}) {
     conversion: readConversion(row) ?? readConversion(body),
     epc: asNumber(row?.epc ?? body.epc),
     requirements: String(body.requirements || '').trim(),
+    events: rawEvents,
+    milestones,
     model: body.model || body.conversion_type || '',
   };
   if (!myleadPassesLocalQuality(mapped)) return null;
@@ -595,6 +614,7 @@ const myleadAdapter = {
       conversion: offer.conversion,
       epc: offer.epc,
       requirements: offer.requirements,
+      ...(Array.isArray(offer.milestones) && offer.milestones.length > 0 ? { milestones: offer.milestones } : {}),
       payoutUsd: offer.payoutUsd,
     }));
   },

@@ -2895,6 +2895,12 @@
       "installedName": "micro_task_engine"
     },
     {
+      "path": "supabase/migrations/20261223140423_magazine_release_push_claims.sql",
+      "sha256": "889767e3d035713147abc6dd5609715ebbead4f003a814cd81b07089a410a941",
+      "installedVersion": "20261223140423",
+      "installedName": "magazine_release_push_claims"
+    },
+    {
       "path": "supabase/migrations/20261223143500_offerwall_activity_listed_diamonds_and_missing_claim.sql",
       "sha256": "7ea03bd3d1a672c9edc8b68a826de8f2ec393964e5fbffa34fee73c34191f75d",
       "installedVersion": "20261223144639",
@@ -2905,6 +2911,12 @@
       "sha256": "eaf004cae9a1ff29803638091a135b7ffd1905ac41ce312f8fe7178c313c9b58",
       "installedVersion": "20261223144737",
       "installedName": "offerwall_settle_journal_first_uncap_and_screenout_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261223183000_micro_task_player_ratings.sql",
+      "sha256": "9adbee4564b745d86d81e5e1aed3c8d76fa8961a3bbafc4f62a20094e6d8480d",
+      "installedVersion": "20261223182207",
+      "installedName": "micro_task_player_ratings"
     }
   ]
 }
