@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHtml, buildSubject, buildText, esc, trendBars, priorAverage, sectionRows, shortTitle, SECTION_DEFS, horseRosterRows, allowedNumbers, playerTotalsRows, fmtSigned, fmtMinutes, signupsRows, welcomeBackRows, agentScoreboardRows } from '../src/lib/dailyDigest/render.mjs';
-import { signViewToken, verifyViewToken, ownerPhone, digestRecipients, adminRecipients } from '../src/lib/dailyDigest/delivery.mjs';
+import { signViewToken, verifyViewToken, digestRecipients, adminRecipients } from '../src/lib/dailyDigest/delivery.mjs';
 import { loadAlertFixes } from '../src/lib/dailyDigest/assemble.mjs';
 
 function alertProofFixture() {
@@ -289,9 +289,6 @@ test('recipient and phone defaults', () => {
     assert.deepEqual(digestRecipients(), [], 'no literal fallback recipient');
     process.env.DAILY_DIGEST_TO = 'owner@example.test, second@example.test';
     assert.deepEqual(digestRecipients(), ['owner@example.test', 'second@example.test']);
-    process.env.MY_PHONE_NUMBER = '(708) 555-0101\n';
-    delete process.env.DIGEST_ALERT_PHONE;
-    assert.equal(ownerPhone(), '+17085550101');
 });
 
 test('long grouped attention titles end at a complete item', () => {
