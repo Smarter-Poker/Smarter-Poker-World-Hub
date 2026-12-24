@@ -25,10 +25,15 @@ export function marketingFooter(userId, env = process.env) {
 export async function optedOutOfEmail(supabase, userIds) {
     const ids = [...new Set((userIds || []).filter(Boolean))];
     if (!ids.length) return new Set();
-    const { data, error } = await supabase
-        .from('email_preferences')
-        .select('user_id, unsubscribed_at')
-        .in('user_id', ids);
-    if (error) throw new Error(`email_preferences: ${error.message}`);
-    return new Set((data || []).filter((r) => r.unsubscribed_at).map((r) => r.user_id));
+    const out = new Set();
+    // 100 at a time: a long list in one request is refused by its length.
+    for (let start = 0; start < ids.length; start += 100) {
+        const { data, error } = await supabase
+            .from('email_preferences')
+            .select('user_id, unsubscribed_at')
+            .in('user_id', ids.slice(start, start + 100));
+        if (error) throw new Error(`email_preferences: ${error.message}`);
+        for (const row of data || []) if (row.unsubscribed_at) out.add(row.user_id);
+    }
+    return out;
 }

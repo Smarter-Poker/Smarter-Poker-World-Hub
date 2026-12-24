@@ -37,3 +37,11 @@ test('the signup chips email carries the mailing address', () => {
     const mail = welcomeBackEmail({ username: 'Ace', club: 'KINGS CLUB' });
     assert.ok(mail.text.includes(POSTAL_ADDRESS) && mail.html.includes(POSTAL_ADDRESS));
 });
+
+test('a long list is asked for in pieces, and nobody in it is missed', async () => {
+    const asked = [];
+    const db = { from: () => ({ select: () => ({ in: async (_c, ids) => { asked.push(ids.length); return { data: ids.map((id) => ({ user_id: id, unsubscribed_at: id === 'p249' ? '2026-12-24' : null })) }; } }) }) };
+    const out = await optedOutOfEmail(db, Array.from({ length: 250 }, (_, i) => `p${i}`));
+    assert.deepEqual(asked, [100, 100, 50]);
+    assert.deepEqual([...out], ['p249']);
+});
