@@ -58,7 +58,7 @@ CREATE TABLE public.low_chip_notices (
 );
 CREATE INDEX low_chip_notices_user_created ON public.low_chip_notices (user_id, created_at DESC);
 ALTER TABLE public.low_chip_notices ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.low_chip_notices FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.low_chip_notices FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON public.low_chip_notices TO service_role;
 
 CREATE FUNCTION public.fn_low_chips_candidates(p_user uuid DEFAULT NULL)
