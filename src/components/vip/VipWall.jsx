@@ -3,6 +3,7 @@ import { visibleVipWall } from '../../data/vipWall';
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 import { VIP_MANAGE_PATH } from '../../lib/store/vipMenuOffer.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+import { vipCents } from '../../lib/store/vipCancelTerms.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { VIP_TERMS } from '../../lib/store/vipStructuredData.mjs';
 import {
@@ -10,7 +11,9 @@ import {
   trialDaysLeft,
   vipSavings,
   vipUsageMeters,
+  vipUsageNudge,
 } from '../../lib/store/vipWallState.mjs';
+import { VIP_PAYMENT_FAILED_COPY } from '../../lib/store/vipPaymentFailedCopy.mjs';
 import { VipCrest, VipCta, VipGhost, VipPricePlate } from './VipKit';
 import styles from './VipWall.module.css';
 
@@ -25,9 +28,13 @@ const cx = (...names) => names.filter(Boolean).join(' ');
 const count = (n) => Number(n).toLocaleString('en-US');
 const longDate = (iso) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
-/* Allowances reset on the UTC month, so the date is read in UTC. */
-const resetDate = (iso) =>
-  new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+/* Allowances reset at midnight UTC on the first, which is the evening before in
+   Central time. The moment is told in the zone every billing date here uses. */
+const resetMoment = (iso) => {
+  const at = new Date(iso);
+  const zone = { timeZone: 'America/Chicago' };
+  return `${at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...zone })} At ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...zone })} Central`;
+};
 /* The free week ends at a minute, so it is told in the viewer's own time. */
 const weekEnd = (iso) => {
   const end = new Date(iso);
@@ -69,7 +76,7 @@ function Meters({ usage, lifetime }) {
           <p>{meter.limit === null ? `${count(meter.used)} Used This Month` : `${count(meter.used)} Of ${count(meter.limit)} Used`}</p>
         </div>
       ))}
-      {usage?.resetsAt && !lifetime && <p className={styles.reset}>Allowances Reset {resetDate(usage.resetsAt)}</p>}
+      {usage?.resetsAt && !lifetime && <p className={styles.reset}>Allowances Reset {resetMoment(usage.resetsAt)}</p>}
     </div>
   );
 }
@@ -109,12 +116,13 @@ function DayTrack({ total, left }) {
   );
 }
 
-function memberLine(view) {
+function memberLine(view, charge) {
   if (view.lifetime) return 'Your Access Never Expires. Nothing Renews.';
   if (!view.until) return 'Your VIP Benefits Are Active.';
   if (view.recurring && !view.ending) {
-    const yearly = view.tier === 'yearly';
-    return `Renews ${longDate(view.until)}${yearly ? '' : ` For ${RENEWAL_PRICE}`}. Cancel Anytime.`;
+    const amount = vipCents(charge?.cents);
+    if (!amount) return `Renews ${longDate(charge?.at || view.until)}. Cancel Anytime.`;
+    return `Your ${charge.first ? 'First' : 'Next'} ${amount} Charge Is On ${longDate(charge.at)}. Cancel Anytime.`;
   }
   return `Runs Until ${longDate(view.until)}. ${view.ending ? 'It Will Not Renew.' : 'No Automatic Renewal.'}`;
 }
@@ -166,15 +174,21 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
     );
   } else if (state === 'member') {
     const saved = vipSavings(wall?.usage, wall?.prices);
+    const nudge = vipUsageNudge(wall?.usage, { lifetime: view.lifetime, now, accessEnds: view.recurring && !view.ending ? null : view.until });
     title = view.lifetime ? 'Your Lifetime VIP Is Active' : 'Your VIP Is Active';
-    line = memberLine(view);
+    line = memberLine(view, wall?.nextCharge);
     body = (
       <>
-        {saved > 0 && <div className={styles.readouts}><Readout wide value={count(saved)} label="Diamonds VIP Saved You This Month" /></div>}
+        {saved > 0 && <div className={styles.readouts}><Readout wide value={count(saved)} label="Diamonds Your Use This Month Would Have Cost Without VIP" /></div>}
         <Meters usage={wall?.usage} lifetime={view.lifetime} />
-        {view.recurring && !view.ending && view.tier !== 'yearly' && (
+        {nudge && (
+          <p className={styles.reset} data-vip-usage-nudge="">
+            You Have {count(nudge.left)} {nudge.label} Left Until {resetMoment(nudge.until)}.
+          </p>
+        )}
+        {view.recurring && !view.ending && (
           <p className={styles.total}>
-            Your Next {RENEWAL_PRICE} Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
+            Each Charge Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
             <strong>{plural(VIP_SIGNUP_PROMO.renewalDiamonds, 'Diamond')}</strong> Back To You.
           </p>
         )}
@@ -184,10 +198,10 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
       </>
     );
   } else if (state === 'payment_failed') {
-    title = 'Your Last Payment Did Not Go Through';
-    line = 'VIP Is Off Until Your Card Is Updated. Everything You Bought Or Earned Is Still Yours.';
+    title = VIP_PAYMENT_FAILED_COPY.title;
+    line = `${VIP_PAYMENT_FAILED_COPY.accessOff} ${VIP_PAYMENT_FAILED_COPY.kept}`;
     body = (
-      <div className={styles.actions}><VipCta className={styles.join} href={VIP_MANAGE_PATH} data-vip-wall-update-card="">Update Card</VipCta></div>
+      <div className={styles.actions}><VipCta className={styles.join} href={VIP_MANAGE_PATH} data-vip-wall-update-card="">{VIP_PAYMENT_FAILED_COPY.cta}</VipCta></div>
     );
   } else if (state === 'settling') {
     title = 'Your Payment Is Still Settling';
@@ -255,7 +269,7 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
   return (
     <section id="vip-wall" className={styles.wall} aria-labelledby={titleId} data-vip-wall-off={off || undefined}>
       <div className={styles.wallHead}>
-        <h2 id={titleId}>{off ? 'Switched Off Until You Update Your Card' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
+        <h2 id={titleId}>{off ? 'Switched Off Until The Charge Clears' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
       </div>
       <div className={styles.groups}>
         {wallColumns(groups).map((column) => <div key={column[0].id} className={styles.column}>{column.map((group) => (

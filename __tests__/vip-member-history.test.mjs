@@ -1,6 +1,7 @@
 import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { vipCancelTerms } from '../src/lib/store/vipCancelTerms.mjs';
 import { readFileSync } from 'node:fs';
 import { readVipMemberHistory } from '../src/lib/store/vipMemberHistory.mjs';
 import {
@@ -303,8 +304,7 @@ paymentTest('failed or settling Card terms can be canceled without claiming paid
   assert.equal(withVerifiedBilling({ recurring: true, history: { billing: terminal } }).canCancel, false);
   const page = readFileSync(new URL('../pages/hub/vip-membership/manage.js', import.meta.url), 'utf8');
   assert.ok(page.includes('membership.recurring || (billingProblem && membership.canCancel)'));
-  assert.match(page, /billingProblem \? 'Schedule End Of Card Subscription' : 'Schedule End Of Membership'/);
-  assert.match(page, /Existing Invoices May Still Be Collected/);
+  assert.match(vipCancelTerms({ paymentDue: true, currentPeriodEnd: '2027-02-11T21:30:37Z' }).note, /Already Open May Still Be Charged/);
   const history = readFileSync('src/components/vip/VipMemberHistory.jsx', 'utf8');
   assert.ok(history.includes('const invoicesAvailable = Array.isArray(billing?.invoices)'));
   assert.match(history, /invoicesAvailable && \(\s+<details/);

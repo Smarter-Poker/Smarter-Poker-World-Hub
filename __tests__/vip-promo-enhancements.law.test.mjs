@@ -1,6 +1,7 @@
 import test from 'node:test';
 import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
+import { vipCancelTerms } from '../src/lib/store/vipCancelTerms.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,11 +42,12 @@ test('WelcomePackageNudge prompts paid VIP subscribers to claim pending 25 signu
     assert.match(hub, /<WelcomePackageNudge[^>]*isVip=\{/);
 });
 
-test('VIP Manage displays Next Renewal Reward and cancel dialog warns about losing it', () => {
+test('VIP Manage displays Next Renewal Reward and the cancel screen names it plainly', () => {
     const src = read('pages/hub/vip-membership/manage.js');
     assert.match(src, /Next Renewal Reward/);
     assert.match(src, /\+20 Promo Chips &amp; \+500 Diamonds/);
-    assert.match(src, /Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500/);
+    const { stop } = vipCancelTerms({ isVip: true, tier: 'monthly', currentPeriodEnd: '2027-01-11T21:30:37Z' });
+    assert.ok(stop.includes('20 Promo Chips And 500 Diamonds With Each Monthly Charge'));
 });
 
 test('diamond-store FAQ uses plural Diamonds and mentions 20 Promo Chips on renewal', () => {

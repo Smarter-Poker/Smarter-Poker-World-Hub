@@ -717,11 +717,11 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     expect(requestedPlan).toBe('yearly');
     expect(planIdempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
 
-    await page.getByRole('button', { name: 'Schedule End Of Membership' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Confirm End Of Membership' });
+    await page.getByRole('button', { name: 'Cancel VIP' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Cancel VIP' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Why are you leaving?').selectOption('missing_features');
-    await dialog.getByRole('button', { name: 'Confirm End At Renewal' }).click();
+    await dialog.getByRole('button', { name: 'Cancel VIP' }).click();
     await expect(page.getByText('Cancellation scheduled at renewal.')).toBeVisible();
     expect(cancellationReason).toBe('missing_features');
     expect(cancellationIdempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
