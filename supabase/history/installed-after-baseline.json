@@ -2935,6 +2935,12 @@
       "sha256": "d071537ff5cc3f88cbb4636fcebc4020b15c9c59a0b5b3800d502c9aa66dfde5",
       "installedVersion": "20261224041920",
       "installedName": "product_reviews_server_role_least_privilege"
+    },
+    {
+      "path": "supabase/migrations/20261223003425_offerwall_user_activity.sql",
+      "sha256": "f9d3f9d2ee58f61bb951d275fe519b7f3cc1ca77403226db5ef983313c61e7f2",
+      "installedVersion": "20261223003425",
+      "installedName": "offerwall_user_activity"
     }
   ]
 }
