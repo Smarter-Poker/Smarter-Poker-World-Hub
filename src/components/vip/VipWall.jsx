@@ -3,6 +3,7 @@ import { visibleVipWall } from '../../data/vipWall';
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 import { VIP_MANAGE_PATH } from '../../lib/store/vipMenuOffer.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+import { vipCents } from '../../lib/store/vipCancelTerms.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { VIP_TERMS } from '../../lib/store/vipStructuredData.mjs';
 import {
@@ -26,9 +27,13 @@ const cx = (...names) => names.filter(Boolean).join(' ');
 const count = (n) => Number(n).toLocaleString('en-US');
 const longDate = (iso) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
-/* Allowances reset on the UTC month, so the date is read in UTC. */
-const resetDate = (iso) =>
-  new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+/* Allowances reset at midnight UTC on the first, which is the evening before in
+   Central time. The moment is told in the zone every billing date here uses. */
+const resetMoment = (iso) => {
+  const at = new Date(iso);
+  const zone = { timeZone: 'America/Chicago' };
+  return `${at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...zone })} At ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...zone })} Central`;
+};
 /* The free week ends at a minute, so it is told in the viewer's own time. */
 const weekEnd = (iso) => {
   const end = new Date(iso);
@@ -70,7 +75,7 @@ function Meters({ usage, lifetime }) {
           <p>{meter.limit === null ? `${count(meter.used)} Used This Month` : `${count(meter.used)} Of ${count(meter.limit)} Used`}</p>
         </div>
       ))}
-      {usage?.resetsAt && !lifetime && <p className={styles.reset}>Allowances Reset {resetDate(usage.resetsAt)}</p>}
+      {usage?.resetsAt && !lifetime && <p className={styles.reset}>Allowances Reset {resetMoment(usage.resetsAt)}</p>}
     </div>
   );
 }
@@ -110,12 +115,13 @@ function DayTrack({ total, left }) {
   );
 }
 
-function memberLine(view) {
+function memberLine(view, charge) {
   if (view.lifetime) return 'Your Access Never Expires. Nothing Renews.';
   if (!view.until) return 'Your VIP Benefits Are Active.';
   if (view.recurring && !view.ending) {
-    const yearly = view.tier === 'yearly';
-    return `Renews ${longDate(view.until)}${yearly ? '' : ` For ${RENEWAL_PRICE}`}. Cancel Anytime.`;
+    const amount = vipCents(charge?.cents);
+    if (!amount) return `Renews ${longDate(charge?.at || view.until)}. Cancel Anytime.`;
+    return `Your ${charge.first ? 'First' : 'Next'} ${amount} Charge Is On ${longDate(charge.at)}. Cancel Anytime.`;
   }
   return `Runs Until ${longDate(view.until)}. ${view.ending ? 'It Will Not Renew.' : 'No Automatic Renewal.'}`;
 }
@@ -168,14 +174,14 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   } else if (state === 'member') {
     const saved = vipSavings(wall?.usage, wall?.prices);
     title = view.lifetime ? 'Your Lifetime VIP Is Active' : 'Your VIP Is Active';
-    line = memberLine(view);
+    line = memberLine(view, wall?.nextCharge);
     body = (
       <>
-        {saved > 0 && <div className={styles.readouts}><Readout wide value={count(saved)} label="Diamonds VIP Saved You This Month" /></div>}
+        {saved > 0 && <div className={styles.readouts}><Readout wide value={count(saved)} label="Diamonds Your Use This Month Would Have Cost Without VIP" /></div>}
         <Meters usage={wall?.usage} lifetime={view.lifetime} />
-        {view.recurring && !view.ending && view.tier !== 'yearly' && (
+        {view.recurring && !view.ending && (
           <p className={styles.total}>
-            Your Next {RENEWAL_PRICE} Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
+            That Charge Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
             <strong>{plural(VIP_SIGNUP_PROMO.renewalDiamonds, 'Diamond')}</strong> Back To You.
           </p>
         )}

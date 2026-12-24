@@ -21,7 +21,7 @@
  * trial state can appear.
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
-import { FREE_THROWS_WITHOUT_VIP, vipWallPrices } from '../../data/vipWall.js';
+import { FREE_THROWS_WITHOUT_VIP, VIP_WALL_PRICES } from '../../data/vipWall.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After this the expired screen stops and the ordinary offer returns. */
@@ -33,23 +33,26 @@ const time = (value) => {
   return Number.isFinite(at) ? at : null;
 };
 
-/** This month's use of each metered perk, or null when it was not sent whole. */
+/** This month's use of each metered perk. A figure that was not sent is null; null when none was. */
 export function parseVipUsage(usage) {
   const rabbitHunts = whole(usage?.rabbitHunts);
   const timeBanks = whole(usage?.timeBanks);
   const throwables = whole(usage?.throwables);
-  if (rabbitHunts === null || timeBanks === null || throwables === null) return null;
+  if (rabbitHunts === null && timeBanks === null && throwables === null) return null;
   return { rabbitHunts, timeBanks, throwables, resetsAt: time(usage.resetsAt) ? usage.resetsAt : null };
 }
 
 /**
  * What the metered perks used this month would have cost without VIP, at the
  * prices the server charges. The free throws everyone gets are not a saving.
+ * Null unless every use and every price was read: part of a total is not a total,
+ * and the printed fallback prices are not what the server said.
  */
 export function vipSavings(usage, serverPrices) {
   const used = parseVipUsage(usage);
-  if (!used) return null;
-  const prices = vipWallPrices(serverPrices);
+  const prices = serverPrices || {};
+  if (!used || METERS.some(({ id }) => used[id] === null)
+    || Object.keys(VIP_WALL_PRICES).some((key) => whole(prices[key]) === null)) return null;
   return (
     used.rabbitHunts * prices.rabbit_hunt +
     used.timeBanks * prices.time_bank_seconds +
@@ -67,7 +70,7 @@ const METERS = [
 export function vipUsageMeters(usage, { lifetime = false } = {}) {
   const used = parseVipUsage(usage);
   if (!used) return null;
-  return METERS.map(({ id, label }) => {
+  return METERS.filter(({ id }) => used[id] !== null).map(({ id, label }) => {
     const limit = lifetime ? null : VIP_MONTHLY_ALLOWANCES[id];
     const value = limit === null ? used[id] : Math.min(used[id], limit);
     return {
