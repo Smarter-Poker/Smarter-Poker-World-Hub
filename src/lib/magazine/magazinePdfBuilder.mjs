@@ -27,6 +27,7 @@ import {
     formatChipsOnly,
     formatPeriodLabel,
     magazinePlayerStoriesForPage,
+    magazineReaderHandForPage,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
@@ -1782,11 +1783,16 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     } else {
         doc.setFont('times', 'normal');
         setTextRgb(doc, isDarkSpread ? RGB.white : RGB.slateInk);
-        const reserve = (page?.pullQuote ? 0.96 : 0) + (stats.length > 0 ? 0.7 : 0);
+        // The Reader Hand Of The Month (p. 33 only, picked by an admin with the
+        // player's permission) takes the pull quote's place, whole or not at all.
+        const readerHand = magazineReaderHandForPage(page, issueMeta?.readerHand);
+        const reserve = (readerHand ? 1.95 : page?.pullQuote ? 0.96 : 0) + (stats.length > 0 ? 0.7 : 0);
         const body = drawBodyParagraphsToFit(doc, paragraphs, y, reserve);
         y = body.y;
 
-        if (page?.pullQuote && body.complete && y < PAGE_H - 2.35) {
+        if (readerHand) y = drawPlayerStoryPdfBox(doc, readerHand, y + 0.08);
+
+        if (!readerHand && page?.pullQuote && body.complete && y < PAGE_H - 2.35) {
             setFill(doc, isDarkSpread ? RGB.navyCard : RGB.paperSubtle);
             setStroke(doc, isDarkSpread ? RGB.teal : RGB.blueInk);
             doc.setLineWidth(0.014);
