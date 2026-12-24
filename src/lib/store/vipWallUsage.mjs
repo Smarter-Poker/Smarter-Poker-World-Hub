@@ -8,6 +8,7 @@
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
 import { VIP_WALL_PRICES } from '../../data/vipWall.js';
+import { vipSavings } from './vipWallState.mjs';
 
 export function usageMonth(now = new Date()) {
   const year = now.getUTCFullYear();
@@ -52,6 +53,52 @@ export async function readVipWallUsage(db, userId, now = new Date()) {
     timeBanks: Math.ceil(used('time_bank_seconds') / VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse),
     throwables: thrown.count,
     resetsAt: month.resetsAt,
+  };
+}
+
+/** fn_vip_entitlement counts the free week under this key, not under a month. */
+const TRIAL_METER = 'trial';
+
+/** What was used inside the free week, or null when it could not be read or was nothing. */
+async function readTrialUse(db, userId, trial) {
+  const [metered, thrown] = await Promise.all([
+    db.from('vip_feature_usage_monthly')
+      .select('feature, usage_count')
+      .eq('user_id', userId)
+      .eq('month', TRIAL_METER)
+      .in('feature', ['rabbit_hunt', 'time_bank_seconds']),
+    db.from('throw_usage')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('paid_diamonds', false)
+      .gte('created_at', trial.startedAt)
+      .lt('created_at', trial.endsAt),
+  ]);
+  if (metered.error || !Array.isArray(metered.data) || thrown.error || !Number.isSafeInteger(thrown.count)) return null;
+  const used = (feature) =>
+    metered.data.filter((row) => row.feature === feature).reduce((sum, row) => sum + Number(row.usage_count || 0), 0);
+  const use = {
+    rabbitHunts: used('rabbit_hunt'),
+    timeBanks: Math.ceil(used('time_bank_seconds') / VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse),
+    throwables: thrown.count,
+  };
+  return Object.values(use).some((n) => n > 0) ? use : null;
+}
+
+/**
+ * The free week for the wall, from the entitlement the server just read. A member
+ * is never sent one: whoever pays sees the member view, whatever their week says.
+ * The dates are the database's own; figures that could not be read are left out.
+ */
+export async function readVipWallTrial(db, userId, entitlement, prices) {
+  if (!entitlement?.trial || entitlement.isVip) return null;
+  const { status, startedAt, endsAt } = entitlement.trial;
+  const use = await readTrialUse(db, userId, entitlement.trial);
+  return {
+    startedAt,
+    endsAt,
+    // What it would have cost is the closing word of the week, not a running bill.
+    recap: use && { ...use, diamondCost: status === 'ended' ? vipSavings(use, prices) : null },
   };
 }
 

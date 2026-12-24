@@ -10,8 +10,14 @@
 
 import { useState, useCallback } from 'react';
 import { VIP_FEATURE_MATRIX } from '../config/vip-feature-matrix';
-import { FEATURE_CONFIG } from '../lib/gates/premiumFeatureGate';
 import useServerFeatureAccess, { GATE_STATUS } from './useServerFeatureAccess';
+
+/**
+ * The pass that opens a feature, where it is not the feature's own name. The
+ * Bankroll tools are sold as Bankroll Manager Pro, and the routes behind them ask
+ * for that key: asking for 'bankroll_manager' refused a player who had paid.
+ */
+const PASS_KEY = Object.freeze({ 'bankroll-manager': 'bankroll_pro' });
 
 /**
  * @param {string} featureKey - Key from VIP_FEATURE_MATRIX (e.g., 'gto-training', 'bankroll-manager')
@@ -23,8 +29,7 @@ import useServerFeatureAccess, { GATE_STATUS } from './useServerFeatureAccess';
  *   loading: boolean,
  *   featureConfig: object|null,
  *   showUpgradeModal: function,
- *   hideUpgradeModal: function,
- *   upgradeModalVisible: boolean,
+ *   upgradePopup: object|null, props for FeatureGatePopup while it should be open
  * }}
  */
 export default function useVIPGate(featureKey) {
@@ -39,13 +44,13 @@ export default function useVIPGate(featureKey) {
     // proof when the VIP request failed) and treated a failed pass read as
     // "no access", which showed a paying member the upgrade screen. Both
     // answers now come from one server call; see useServerFeatureAccess.
-    const dayPassKey = String(featureKey || '').replace(/-/g, '_');
+    const dayPassKey = PASS_KEY[featureKey] || String(featureKey || '').replace(/-/g, '_');
     const access = useServerFeatureAccess(dayPassKey, { enabled: !isFree });
 
     const isVip = !isFree && access.isVip === true;
-    // A pass counts only for features that sell one. For the rest the server's
-    // VIP answer is the whole question, exactly as before.
-    const hasDayPass = !isFree && !isVip && access.isTrial !== true && Boolean(FEATURE_CONFIG[dayPassKey]) && access.status === GATE_STATUS.GRANTED;
+    // The server grants on a pass for this feature or on the All-Access pass,
+    // which opens every Hub feature, including one that sells no pass of its own.
+    const hasDayPass = !isFree && !isVip && access.isTrial !== true && access.status === GATE_STATUS.GRANTED;
     // The free first week opens every VIP feature, whether or not a pass is sold for it.
     const isTrial = !isFree && access.isTrial === true && access.status === GATE_STATUS.GRANTED;
     const allowed = isFree || isVip || isTrial || hasDayPass;
@@ -56,7 +61,7 @@ export default function useVIPGate(featureKey) {
     const unverified = !isFree && access.status === GATE_STATUS.UNKNOWN;
     const loading = !isFree && (access.status === GATE_STATUS.LOADING || unverified);
 
-    const { status, recheck } = access;
+    const { status, recheck, userId, diamonds, passes } = access;
     const showUpgradeModal = useCallback(() => {
         if (isFree) return;
         // The upgrade prompt opens only on the server's "no".
@@ -74,6 +79,12 @@ export default function useVIPGate(featureKey) {
         setUpgradeModalVisible(false);
     }, []);
 
+    // A purchase is a reason to ask the server again, not an answer.
+    const onAccessGranted = useCallback(() => {
+        setUpgradeModalVisible(false);
+        recheck();
+    }, [recheck]);
+
     return {
         allowed,
         gateType,
@@ -85,8 +96,9 @@ export default function useVIPGate(featureKey) {
         unverified,
         retry: recheck,
         featureConfig,
-        upgradeModalVisible,
         showUpgradeModal,
-        hideUpgradeModal,
+        upgradePopup: upgradeModalVisible && !allowed
+            ? { userId, featureKey: dayPassKey, diamonds, passes, onClose: hideUpgradeModal, onAccessGranted }
+            : null,
     };
 }

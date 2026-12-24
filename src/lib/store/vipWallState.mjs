@@ -16,9 +16,9 @@
  *   payment_failed  a renewal failed and VIP is off until it is paid
  *   settling        a card payment is still settling
  *
- * THE FREE FIRST WEEK IS NOT BUILT (December 23, 2026). The route answers
- * `trial: null`, so neither trial state can appear in production until the
- * entitlement ships and fills it in the shape parseVipTrial reads.
+ * The free first week comes from the server's entitlement answer in the shape
+ * parseVipTrial reads. While its switch is off the route sends null, and neither
+ * trial state can appear.
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
 import { FREE_THROWS_WITHOUT_VIP, vipWallPrices } from '../../data/vipWall.js';

@@ -63,12 +63,22 @@ const REASON_BY_STATE = Object.freeze({
     none: 'not-entitled',
 });
 
+/** The free first week, running or over; null when there is none to speak of. */
+function readTrial(trial) {
+    if (trial?.status !== 'started' && trial?.status !== 'ended') return null;
+    if (!Number.isFinite(Date.parse(trial.started_at)) || !Number.isFinite(Date.parse(trial.ends_at))) return null;
+    return { status: trial.status, startedAt: trial.started_at, endsAt: trial.ends_at };
+}
+
 /**
  * Membership as the database answers it. For a decision that belongs to members
  * only (Diamond charges waived for a VIP), read `isVip`: the free week and a pass
  * open features and never carry it.
  *
- * @returns {Promise<{state:string,isVip:boolean,endsAt:string|null,trialEndsAt:string|null}|null>}
+ * `trial` is the free week's own record. It outlives the week, so it can be set
+ * while `state` is 'none' (the week is over) or 'vip' (the player joined).
+ *
+ * @returns {Promise<{state:string,isVip:boolean,endsAt:string|null,trialEndsAt:string|null,trial:object|null}|null>}
  *   null when the database did not answer or its answer could not be read
  */
 export async function readVipEntitlement(supabase, userId) {
@@ -82,7 +92,7 @@ export async function readVipEntitlement(supabase, userId) {
         return null;
     }
     // A player the database does not know is nobody's member.
-    if (report === null) return { state: 'none', isVip: false, endsAt: null, trialEndsAt: null };
+    if (report === null) return { state: 'none', isVip: false, endsAt: null, trialEndsAt: null, trial: null };
     if (!Object.prototype.hasOwnProperty.call(REASON_BY_STATE, report?.state)) {
         console.warn('[serverFeatureGate] unreadable entitlement state:', report?.state);
         return null;
@@ -92,6 +102,7 @@ export async function readVipEntitlement(supabase, userId) {
         isVip: report.state === 'lifetime' || report.state === 'vip',
         endsAt: report.ends_at || null,
         trialEndsAt: report.state === 'trial' ? report.ends_at || null : null,
+        trial: readTrial(report.trial),
     };
 }
 

@@ -28,6 +28,12 @@ const longDate = (iso) =>
 /* Allowances reset on the UTC month, so the date is read in UTC. */
 const resetDate = (iso) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+/* The free week ends at a minute, so it is told in the viewer's own time. */
+const weekEnd = (iso) => {
+  const end = new Date(iso);
+  const day = end.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  return `${day}, At ${end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+};
 const plural = (n, one, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 const RENEWAL_PRICE = `$${formatStoreUsd(VIP_INTRO_OFFER.regularCents / 100)}`;
 
@@ -139,18 +145,18 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   } else if (state === 'trial') {
     const left = trialDaysLeft(view.trial, now);
     title = `${plural(left, 'Day')} Left In Your VIP Week`;
-    line = `Your Free Week Ends ${longDate(view.trial.endsAt)}. Nothing Is Charged When It Ends.`;
+    line = `Your Free Week Ends ${weekEnd(view.trial.endsAt)}. Nothing Is Charged When It Ends.`;
     body = (
       <>
         <DayTrack total={view.trial.totalDays} left={left} />
         {view.trial.recap && <Recap recap={view.trial.recap} label="Your Week So Far" />}
-        {offerBlock}
+        {/* Joining early does not add the days that are left to the paid month. */}
+        <Offer offer={{ ...offer, notice: offer.notice || 'Your Paid Month Starts The Day You Join.' }} busy={busy} blocked={blocked} onJoin={onJoin} />
       </>
     );
   } else if (state === 'trial_expired') {
     title = 'Your VIP Week Has Ended';
-    line = 'Here Is What You Used. Keep All Of It For $1.';
-    if (offer.kind !== 'intro') line = 'Here Is What You Used.';
+    line = `${view.trial.recap ? 'Here Is What You Used.' : 'Nothing Was Charged.'}${offer.kind === 'intro' ? ' Keep All Of It For $1.' : ''}`;
     body = (
       <>
         {view.trial.recap && <Recap recap={view.trial.recap} label="Your Week With VIP" />}
@@ -287,17 +293,19 @@ export default function VipWall({ accountId, answers, offer, offerOpen, busy, bl
   // The clock is read after mount so the server and first client render agree.
   const [now, setNow] = useState(null);
   useEffect(() => { setNow(Date.now()); }, [answers.wall]);
+  // The server's clock when it sent one: a wrong phone clock must not end a week.
+  const clock = Date.parse(answers.wall?.asOf) || (now ?? 0);
   const view = resolveVipWallState({
     signedIn: Boolean(accountId),
     statusLoaded: answers.statusLoaded && now !== null,
     status: answers.status,
     wall: answers.wall,
-    now: now ?? 0,
+    now: clock,
   });
   return (
     <>
       <VipWallStatus view={view} wall={answers.wall} offer={offer} offerOpen={offerOpen} busy={busy} blocked={blocked}
-        onJoin={onJoin} onRetry={answers.refresh} now={now ?? 0} />
+        onJoin={onJoin} onRetry={answers.refresh} now={clock} />
       {children}
       <VipWallList lifetime={view.lifetime === true} prices={answers.wall?.prices} off={view.state === 'payment_failed'} />
     </>
