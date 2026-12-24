@@ -389,7 +389,7 @@ test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-do
     const run = api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue('));
     assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.writer_down_since \|\| meta\?\.last_success_at/);
     assert.match(run, /wire\(sb, \{ now, sinceDay, registry: RELEASE_NOTES, siteUrl \}\)/);
-    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs, meta: \{ \.\.\.\(wireClean \? \{ feature_wire_ok_at:/);
     const watchdog = read('src/lib/magazine/magazineWatchdog.mjs');
     assert.match(watchdog, /metadata: \{ \.\.\.meta, \.\.\.\(extra && typeof extra === 'object' \? extra : \{\}\), \.\.\.\(failure \? \{\} : \{ last_success_at: at \}\) \}/);
 
@@ -480,4 +480,36 @@ test('AUTO 11: a backup writer takes over when the main one turns work away, for
         assert.match(src, /writer = callWriter/);
         assert.doesNotMatch(src, /api\.anthropic\.com|api\.x\.ai/);
     }
+});
+
+// Dan, 2026-12-24 ("FIX AND FINISH EVERYTHING THAT IS STILL NEEDED WITH THE
+// MAGAZINE"): the backup must also cover a missing main key, every desk must
+// run when only the backup has a key, and the daily record must say when the
+// backup carried the work, so an empty main account is never hidden.
+test('AUTO 12: the backup covers a missing main key, and the run record names it', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    W.takeBackupWriterUses();
+    const calls = [];
+    const fetchImpl = async (url) => {
+        calls.push(new URL(url).host);
+        return { ok: true, json: async () => ({ choices: [{ message: { content: 'B' } }] }) };
+    };
+    const text = await W.callWriter({ system: 's', user: 'u', apiKey: '', backupKey: 'backup-key', fetchImpl });
+    assert.equal(text, 'B');
+    assert.deepEqual(calls, ['api.x.ai'], 'no request goes to the main writer without a key');
+    const used = W.takeBackupWriterUses();
+    assert.equal(used.uses, 1);
+    assert.match(used.reason, /main writer key missing/);
+    assert.equal(W.takeBackupWriterUses().uses, 0, 'the count starts again each run');
+
+    assert.equal(W.hasWriterKey('', { XAI_API_KEY: 'x' }), true);
+    assert.equal(W.hasWriterKey('', {}), false);
+    for (const f of ['featureWire.mjs', 'ownWords.mjs', 'strategyDesk.mjs']) {
+        const src = read(`src/lib/magazine/${f}`);
+        assert.doesNotMatch(src, /if \(!apiKey\) \{\s*summary\.errors\.push\('writer key missing'\)/, `${f} runs when only the backup has a key`);
+        assert.match(src, /hasWriterKey\(apiKey\)/);
+    }
+    const route = read('pages/api/news/magazine.js');
+    assert.match(route, /const backup = takeBackupWriterUses\(\);/);
+    assert.match(route, /writer_backup: writerBackup/, 'the daily record names the backup when it carried the work');
 });

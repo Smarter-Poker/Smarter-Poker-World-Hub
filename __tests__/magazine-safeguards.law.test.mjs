@@ -78,7 +78,7 @@ test('SAFE 1: a refresh that did not do its work is a failure, and GitHub failur
 
     const api = read('pages/api/news/magazine.js');
     assert.match(api, /res\.status\(failure \? 500 : 200\)\.json\(\{ success: !failure, action: 'daily_refresh'/);
-    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs(?:, meta: wireClean \? \{ feature_wire_ok_at: new Date\(\)\.toISOString\(\) \} : \{\})? \}\)/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs(?:, meta: wireClean \? \{ feature_wire_ok_at: new Date\(\)\.toISOString\(\) \} : \{\}|, meta: \{ \.\.\.\(wireClean \? \{ feature_wire_ok_at: new Date\(\)\.toISOString\(\) \} : \{\}\), writer_backup: writerBackup \})? \}\)/);
     assert.match(api, /recordMagazineRun\(sb, RELEASE_JOB, \{ failure: monthlyReleaseFailure\(released\), startedMs \}\)/);
     assert.equal((api.match(/recordMagazineRun\(sb, (DAILY|RELEASE)_JOB, \{ failure: `threw:/g) || []).length, 2, 'a thrown run is recorded too');
 });

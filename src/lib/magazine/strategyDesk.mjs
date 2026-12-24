@@ -21,7 +21,7 @@
  * chart a Nash one. Lengths fit the page budgets the quality gate enforces.
  */
 import { stripMagazineDashes } from './magazineSchema.mjs';
-import { callWriter, FEATURE_WIRE_MODEL } from './featureWire.mjs';
+import { callWriter, FEATURE_WIRE_MODEL, hasWriterKey } from './featureWire.mjs';
 import { copiedRunFrom, wordRuns } from './ownWords.mjs';
 import { MAGAZINE_HEADLINE_MAX, MAGAZINE_PAGE_BUDGETS } from './magazineQualityGate.mjs';
 import { buildStrategySpotVaultRow, numbersIn, strategySpotsForPeriod } from './strategySpotCatalog.mjs';
@@ -251,7 +251,7 @@ export async function runStrategyDesk(
     const queue = picks.filter((spot) => !currentStrategyWriteup(rowFor(spot.slug), spot));
     summary.queued = queue.length;
     if (!queue.length) return summary;
-    if (!apiKey) {
+    if (!hasWriterKey(apiKey)) {
         summary.errors.push('writer key missing');
         return summary;
     }
