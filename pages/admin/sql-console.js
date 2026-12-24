@@ -12,7 +12,7 @@ function redirectedQuery(query, tab) {
 export async function getServerSideProps({ query }) {
     return {
         redirect: {
-            destination: `/horses?${redirectedQuery(query, 'sql-console')}`,
+            destination: `/admin?${redirectedQuery(query, 'sql-console')}`,
             permanent: false,
         },
     };

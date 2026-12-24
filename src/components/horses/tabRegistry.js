@@ -1,5 +1,5 @@
 /**
- * TABS - the one list of tabs in the /horses console.
+ * TABS - the one list of tabs in the /admin console.
  *
  * The nav has always been data-driven so a tab cannot be added to the bar and
  * forgotten in the body. Moving the list here adds two things:
@@ -57,7 +57,7 @@ export const TABS = [
   // answers "what is the fleet doing" now. Two panels reporting seated horses
   // from two different tables is how a console starts disagreeing with itself.
   //
-  // `aliases` keeps every /horses?tab=grinder bookmark working (see
+  // `aliases` keeps every /admin?tab=grinder bookmark working (see
   // resolveTabFromQuery below). The id changed because the tab is not the
   // grinder roster any more, and a bookmark is not a reason to keep a name
   // that has stopped being true.
@@ -206,7 +206,7 @@ export function findTabByAlias(id, tabs = TABS) {
  * THE ALIAS STEP IS PHASE 3 (2026-09-03). `grinder` became `fleet`, and an
  * operator's bookmark is not a thing this console is allowed to break: an
  * unknown id resolves to the DEFAULT tab, so without this step every
- * /horses?tab=grinder link would have quietly landed on Social Horses - the
+ * /admin?tab=grinder link would have quietly landed on Social Horses - the
  * same silent relocation the Phase 1 deep-link blocker was about, arriving by
  * a rename instead of by a permission. A retired id resolves to the tab that
  * took it over; only an id nobody claims falls through to the default.

@@ -22,7 +22,7 @@ import { pagerModel } from './pagerModel';
 import { hasPermission } from './operatorPermissions';
 import Modal from './Modal';
 import ConfirmDialog from './ConfirmDialog';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 const TABS = ['Reports', 'Appeals', 'Onboarding', 'GDPR Scrub'];
 

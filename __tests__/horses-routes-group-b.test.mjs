@@ -1,5 +1,5 @@
 /**
- * Phase 1, route group B of the /horses operator console.
+ * Phase 1, route group B of the /admin operator console.
  *
  * Two kinds of test here:
  *
@@ -41,7 +41,7 @@ import { PERMISSIONS } from '../src/lib/horses/permissions.js';
 const ROOT = new URL('../', import.meta.url);
 const read = (p) => readFile(new URL(p, ROOT), 'utf8');
 
-/** The /horses routes this agent owns, plus the club-arena fleet route. */
+/** The /admin routes this agent owns, plus the club-arena fleet route. */
 const WRAPPED_ROUTES = [
   'pages/api/horses/admin-reviews.js',
   'pages/api/horses/generate-avatars.js',
@@ -57,7 +57,7 @@ const WRAPPED_ROUTES = [
 /** Every route above except the one that only ever answers 501. */
 const MUTATING_ROUTES = WRAPPED_ROUTES.filter((p) => !p.endsWith('trigger-pipeline.js'));
 
-/** Reachable from the console, outside /horses, previously audited in three
+/** Reachable from the console, outside /admin, previously audited in three
  *  different shapes or not at all. */
 const OUTSIDE_ROUTES = [
   'pages/api/club-arena/approve-cashout.js',
@@ -115,7 +115,7 @@ test('every mutating assigned route writes an audit row through the shared helpe
   }
 });
 
-test('the five routes outside /horses now audit through the shared helper', async () => {
+test('the five routes outside /admin now audit through the shared helper', async () => {
   for (const path of OUTSIDE_ROUTES) {
     const src = await read(path);
     assert.match(src, /auditOperatorAction/, `${path} must audit its mutations`);

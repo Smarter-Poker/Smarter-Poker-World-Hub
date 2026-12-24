@@ -2,7 +2,7 @@
  * Re-verification fixes of 2026-09-03 (docs/horses/reverify-2026-09-03/server-db.md),
  * the server half that lives in routes and the two small libs:
  *
- *   M-3  operatorGate: the five routes outside /horses decide "platform staff"
+ *   M-3  operatorGate: the five routes outside /admin decide "platform staff"
  *        by the resolved permission set, not a literal list of legacy roles.
  *   M-4  mint and approve-cashout read markApprovalExecuted's answer and put
  *        it in the audit row and the response.

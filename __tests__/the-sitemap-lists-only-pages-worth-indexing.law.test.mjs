@@ -69,7 +69,7 @@ const ABOUT_THE_VIEWER = {
   // Not about the viewer, about the staff: an email and password form, a
   // roster table and an SQL console, gated on profiles.is_admin. A public
   // sitemap is the wrong place to advertise an admin login.
-  '/horses': 'the staff admin console, behind a login form',
+  '/admin': 'the staff admin console, behind a login form',
 };
 
 test('no page that is about the viewer is offered to a crawler', () => {
@@ -153,9 +153,9 @@ test('no admin console is advertised in the public sitemap', () => {
   const robots = read('public/robots.txt');
   const groups = (robots.match(/^User-agent:/gm) || []).length;
   assert.equal(
-    (robots.match(/^Disallow: \/horses$/gm) || []).length,
+    (robots.match(/^Disallow: \/admin$/gm) || []).length,
     groups,
-    `every one of the ${groups} crawler groups disallows /horses`,
+    `every one of the ${groups} crawler groups disallows /admin`,
   );
 });
 

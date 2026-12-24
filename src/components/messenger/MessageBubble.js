@@ -14,7 +14,7 @@ import InvoiceReminderCard from './InvoiceReminderCard';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
 import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmentSrc';
-import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
+import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl, shortLinkLabel } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
 import { RELIABILITY_PLATFORM_SENDER_ID, reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
@@ -395,8 +395,10 @@ export function MessageContent({ content, isOwn = false, theme = defaultTheme })
                         <a
                             key={i}
                             href={part}
+                            title={part}
                             target="_blank"
                             rel="noopener noreferrer"
+                            data-short-link="true"
                             style={{
                                 color: '#58a6ff',
                                 textDecoration: 'underline',
@@ -404,7 +406,7 @@ export function MessageContent({ content, isOwn = false, theme = defaultTheme })
                             }}
                             onClick={e => e.stopPropagation()}
                         >
-                            {part}
+                            {shortLinkLabel(part)}
                         </a>
                     );
                 }

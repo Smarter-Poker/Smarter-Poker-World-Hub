@@ -299,7 +299,7 @@ const NewsletterCaptureBar = dynamic(
   { ssr: false, loading: () => null }
 );
 
-// Operator chrome is substantial and belongs only to /horses and admin routes.
+// Operator chrome is substantial and belongs only to admin routes.
 // Keep its custom vector and machined-frame stylesheet out of the public shell.
 const OperatorConsoleShell = dynamic(() => import('../src/components/admin/OperatorConsoleShell'));
 
@@ -1069,7 +1069,7 @@ export default function App({ Component, pageProps }) {
 
   // Determine if this route requires global capitalization per User specification
   const path = router.asPath.split(/[?#]/, 1)[0];
-  const automaticPlayerWrites = path !== '/horses' && !path.startsWith('/horses/');
+  const automaticPlayerWrites = path !== '/admin' && !path.startsWith('/admin/');
   const isTrainingRoute = path === '/hub/poker-academy' || path === '/hub/training' || path.startsWith('/hub/training/');
   const trainingPathLeaf = path.split('/').filter(Boolean).at(-1);
   const candidateTrainingArtId =
@@ -1126,7 +1126,7 @@ export default function App({ Component, pageProps }) {
   // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
   // Other routes are rebuilt by a real navigation to another URL and kept through
   // a shallow one: usePageInstanceKey, which is why no new page belongs in this list.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/admin' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   const pageInstanceKey = usePageInstanceKey(pageErrorBoundaryKey, router.asPath);

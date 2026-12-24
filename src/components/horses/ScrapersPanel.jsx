@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { T, num } from '../../lib/horsesAdminTokens';
 import { parseScraperStatusReason } from '../../lib/poker-near-me/scraperMetrics';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import panelStyles from './legacyPanels.module.css';
 
 const styles = { ...pageStyles, ...panelStyles };

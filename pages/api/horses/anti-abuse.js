@@ -1,7 +1,7 @@
 /**
  * ANTI-ABUSE ADMIN API
  * GET /api/horses/anti-abuse - Returns abuse log, audit log, alerts, and economy data
- * Used by the /horses Anti-Abuse dashboard tab
+ * Used by the /admin Anti-Abuse dashboard tab
  *
  * PHASE 1 NOTE (2026-09-02). Rebuilt onto src/lib/horses/operatorRoute.js:
  * players.read, one service-role client with no anon fallback, the shared

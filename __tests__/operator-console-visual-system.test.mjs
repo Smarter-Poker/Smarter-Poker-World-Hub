@@ -11,10 +11,10 @@ const readCodeTree = relative => fs.readdirSync(path.join(ROOT, relative), { rec
   .map(file => read(path.join(relative, file)))
   .join('\n');
 const operatorRoutes = [
-  'pages/horses/index.js',
-  'pages/horses/hand-reviews.js',
-  'pages/horses/hg-moderation.js',
-  'pages/horses/sql-console.js',
+  'pages/admin/index.js',
+  'pages/admin/hand-reviews.js',
+  'pages/admin/hg-moderation.js',
+  'pages/admin/sql-console.js',
   'pages/admin/index.js',
   'pages/admin/auth-health.js',
   'pages/admin/newsletter.js',
@@ -39,15 +39,18 @@ test('every operator route family is wrapped by the Club Arena console shell', (
 
   assert.match(app, /isOperatorConsoleRoute\(resolvedPath\)/);
   assert.match(app, /<OperatorConsoleShell>/);
-  assert.match(routes, /pathname === '\/horses'/);
-  assert.match(routes, /pathname\.startsWith\('\/horses\/'\)/);
+  assert.match(routes, /pathname === '\/admin'/);
+  assert.match(routes, /pathname\.startsWith\('\/admin\/'\)/);
   assert.match(routes, /pathname\.startsWith\('\/admin\/'\)/);
   assert.match(routes, /pathname\.startsWith\('\/hub\/admin\/'\)/);
   for (const route of operatorRoutes) assert.equal(fs.existsSync(path.join(ROOT, route)), true, `${route} must exist`);
 });
 
 test('operator route roots resolve to maintained command surfaces', () => {
-  assert.match(read('pages/admin/index.js'), /destination:\s*'\/admin\/auth-health'/);
+  // /admin is the Stable Admin console itself (it was /horses until 2026-12-24).
+  assert.match(read('pages/admin/index.js'), /export default function HorsesAdmin|OperatorErrorBoundary|tabRegistry/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'pages/horses')), false, 'no page may be published under /horses');
+  assert.match(read('next.config.js'), /source: '\/horses\/:path\*', destination: '\/admin\/:path\*', permanent: true/);
   assert.match(read('pages/hub/admin/index.js'), /destination:\s*'\/hub\/admin\/video-operations'/);
 });
 
@@ -149,7 +152,6 @@ test('admin surfaces use the custom operator glyph system instead of stock icon 
   const sources = [
     readCodeTree('pages/admin'),
     readCodeTree('pages/hub/admin'),
-    readCodeTree('pages/horses'),
     readCodeTree('src/components/admin'),
     readCodeTree('src/components/horses'),
   ].join('\n');
@@ -160,7 +162,7 @@ test('admin surfaces use the custom operator glyph system instead of stock icon 
 });
 
 test('Stable Admin cards and shared primitives use machined frames rather than flat cards', () => {
-  const pageCss = read('pages/horses/horses.module.css');
+  const pageCss = read('pages/admin/horses.module.css');
   const sharedCss = read('src/components/horses/shared.module.css');
 
   for (const selector of ['.loginCard', '.statBox', '.personaCard', '.settingCard', '.statCardLarge', '.tableWrapper', '.kpi']) {

@@ -235,7 +235,7 @@ test('house rules: no em dash, no emoji, no bots, and only CSS module classes on
   assert.doesNotMatch(panel, /className="/, 'CSS modules only: every class comes from styles.*');
   // The classes the Posting Modes card introduced exist in the module, and the
   // mode switch is the same .toggleSwitch the master switch uses.
-  const css = await read('pages/horses/horses.module.css');
+  const css = await read('pages/admin/horses.module.css');
   for (const cls of ['settingNote', 'modeList', 'modeRow', 'modeText', 'modeMeta', 'toggleSwitch', 'slider', 'controlItem']) {
     assert.ok(panel.includes(`styles.${cls}`), `the panel no longer uses styles.${cls}`);
     assert.ok(new RegExp(`\\.${cls}\\b`).test(css), `styles.${cls} is used on the panel but horses.module.css has no .${cls}`);

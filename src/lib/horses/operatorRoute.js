@@ -1,5 +1,5 @@
 /**
- * The one wrapper every /horses API route is built on.
+ * The one wrapper every /admin API route is built on.
  *
  *   export default withOperatorRoute(
  *     {

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const ROOT = new URL('../../', import.meta.url);
 
 export const HORSES_CONSOLE_SOURCES = Object.freeze([
-  'pages/horses/index.js',
+  'pages/admin/index.js',
   'src/components/horses/dynamicPanels.js',
   'src/components/horses/tabRegistry.js',
   'src/components/horses/StablePanel.jsx',
