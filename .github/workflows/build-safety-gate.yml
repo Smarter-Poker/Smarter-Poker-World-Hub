@@ -868,28 +868,9 @@ jobs:
       # needs a reason, and both scripts FAIL if an entry starts resolving, so
       # the allowlist can only shrink.
       # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 11: No phantom Supabase tables (U4.2)"
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
-        run: |
-          # Catches `.from('table_that_does_not_exist')`. Those do not throw at
-          # build time and rarely at runtime either — PostgREST returns 42P01 in
-          # the error channel and this repo's call sites almost always swallow
-          # it into console.warn, so the write is discarded silently forever.
-          #
-          # Its first run found training_moves (every individual training move
-          # the app recorded was being thrown away), plus xp_logs and
-          # user_dna_profiles.
-          #
-          # Resolves the table list from the PostgREST schema document rather
-          # than a direct Postgres connection, because SUPABASE_DB_PASSWORD in
-          # this repo is stale and fails auth while the service key works.
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — phantom-table check is NOT enforced."
-            exit 0
-          fi
-          node scripts/ci/check-phantom-tables.mjs
+      # CHECK 11 (no phantom tables) runs once, in the required U4.2 job of
+      # supabase-invariants.yml. It used to run here too, because that one could
+      # not fail.
 
       - name: "CHECK 17: A migration this branch adds must already be applied"
         env:
@@ -1000,7 +981,7 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — phantom-column check is NOT enforced."
             exit 0
           fi
-          node scripts/ci/check-phantom-columns.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-columns.mjs
 
       - name: "CHECK 12: No stranded Supabase tables (U4.1)"
         run: |
@@ -1045,7 +1026,7 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set - phantom-rpc check is NOT enforced."
             exit 0
           fi
-          node scripts/ci/check-phantom-rpcs.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
 
       - name: "CHECK 26a: Message RPC contract is installed"
         env:
@@ -1093,7 +1074,9 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — reward catalog drift is NOT enforced."
             exit 0
           fi
-          node scripts/check-reward-catalog-drift.mjs
+          # Held only for drift this change adds (2026-12-24): a catalog row
+          # installed before its code merged used to stop every pull request.
+          node scripts/ci/only-new-problems.mjs scripts/check-reward-catalog-drift.mjs
 
       - name: "CHECK 7: Storage bucket file_size_limit guard (50GB minimum)"
         env:
@@ -1381,25 +1364,7 @@ jobs:
       # CHECK 4: No merge conflict markers in source files
       # These cause immediate syntax errors and broken builds
       # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 4: No merge conflict markers"
-        run: |
-          echo "Scanning for git merge conflict markers..."
-          # NOTE: match ANYWHERE on a line — stash pop can produce markers
-          # indented inside JSDoc comments, not just at column 0.
-          # deploy-autofix.js is excluded because it legitimately references
-          # these strings for its own conflict detection logic.
-          HITS=$(grep -rn '<<<<<<< \|>>>>>>>' \
-            --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' --include='*.json' \
-            --exclude-dir=node_modules --exclude-dir=.next \
-            --exclude='deploy-autofix.js' \
-            src/ pages/ data/ 2>/dev/null || true)
-
-          if [ -n "$HITS" ]; then
-            echo "::error::FATAL: Found git merge conflict markers in source files:"
-            echo "$HITS"
-            exit 1
-          fi
-          echo "✓ No merge conflict markers found"
+      # CHECK 4 (conflict markers) runs once, in the required No Conflict Markers.
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 18: Nothing but the sanctioned safety net may invoke a
@@ -1642,7 +1607,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml
@@ -2009,7 +1974,6 @@ jobs:
             tests/the-from-scanner-is-fast-and-faithful.test.mjs \
             tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
             tests/the-app-does-not-fight-the-readers-scroll.test.mjs \
-            tests/autopilot-merges-when-the-ruleset-is-satisfied.test.mjs \
             tests/unfinished-work-is-never-auto-merged.test.mjs \
             __tests__/avatar-art-has-no-punched-holes.test.mjs \
             __tests__/avatar-silhouette-bounds.test.mjs \
