@@ -7,7 +7,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
-import { DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS } from '../../src/content/product/passes.mjs';
+import { DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS, allAccessSentence } from '../../src/content/product/passes.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
@@ -17,7 +17,7 @@ const FEATURES_FAQS = [
   {
     question: 'Are Smarter.Poker Calculators And Training Tools Free To Use?',
     answer:
-      `The 52 Calculators, Preflop Opening Charts, Session Logging And Room Directory Are Free, And So Are Levels 1 To ${TRAINING_FREE_LEVELS} Of Every Training Game. Higher Training Levels And Bankroll Pro Tools Need VIP Or A ${PASS_HOURS}-Hour Pass For ${DAY_PASS_DIAMONDS.bankroll_pro} Diamonds.`,
+      `The 52 Calculators, Preflop Opening Charts, Session Logging And Room Directory Are Free, And So Are Levels 1 To ${TRAINING_FREE_LEVELS} Of Every Training Game. Higher Training Levels And Bankroll Pro Tools Need VIP Or A ${PASS_HOURS}-Hour Pass For ${DAY_PASS_DIAMONDS.bankroll_pro} Diamonds. ${allAccessSentence()}.`,
   },
   {
     question: 'How Does Smarter.Poker Replace Paid Poker Apps?',

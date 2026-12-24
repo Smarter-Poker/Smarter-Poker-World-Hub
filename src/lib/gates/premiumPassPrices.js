@@ -7,6 +7,7 @@
  */
 
 const ALL_ACCESS = 'daily_unlock_all';
+const ALL_ACCESS_WEEK = 'weekly_unlock_all';
 
 function toPass(rows, key) {
     const row = rows.find((r) => r?.feature_key === key);
@@ -17,7 +18,8 @@ function toPass(rows, key) {
 /**
  * @param {object} supabase service-role client
  * @param {string} featureKey the pass this screen sells
- * @returns {Promise<{feature: object|null, allAccess: object|null}|null>} null when the prices could not be read
+ * @returns {Promise<{feature: object|null, allAccess: object|null, allAccessWeek: object|null}|null>}
+ *   null when the prices could not be read; a pass is null when the catalog does not sell it
  */
 export async function readPassPrices(supabase, featureKey) {
     try {
@@ -26,7 +28,7 @@ export async function readPassPrices(supabase, featureKey) {
             console.warn('[premiumPassPrices] read failed:', error?.message || 'no rows');
             return null;
         }
-        return { feature: toPass(data, featureKey), allAccess: toPass(data, ALL_ACCESS) };
+        return { feature: toPass(data, featureKey), allAccess: toPass(data, ALL_ACCESS), allAccessWeek: toPass(data, ALL_ACCESS_WEEK) };
     } catch (e) {
         console.warn('[premiumPassPrices] read failed:', e?.message || e);
         return null;

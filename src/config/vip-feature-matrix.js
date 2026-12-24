@@ -304,8 +304,8 @@ export const VIP_FEATURE_MATRIX = {
     page: '/hub/diamond-store',
     gate: 'DIAMOND',
     free: [],
-    vip: ['24h access to ALL pay-as-you-go features'],
-    currentState: 'ACTIVE - 24h universal unlock; the price is in fn_premium_pass_catalog',
+    vip: ['24h or 7 day access to ALL pay-as-you-go features'],
+    currentState: 'ACTIVE - 24h and 7 day universal unlock; prices and lengths are in fn_premium_pass_catalog',
   },
 };
 

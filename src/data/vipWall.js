@@ -20,7 +20,7 @@
 import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances.js';
 import { VIP_SIGNUP_PROMO } from '../lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
-import { DAY_PASS_DIAMONDS, TRIVIA_ENTRY_DIAMONDS } from '../content/product/passes.mjs';
+import { DAY_ALL_ACCESS, DAY_PASS_DIAMONDS, PRINTED_PASSES, TRIVIA_ENTRY_DIAMONDS, WEEK_ALL_ACCESS, passLength } from '../content/product/passes.mjs';
 
 /** feature_pricing.diamond_cost in production, read December 23, 2026. */
 export const VIP_WALL_PRICES = Object.freeze({
@@ -37,6 +37,9 @@ export const VIP_WALL_PRICES = Object.freeze({
 export const VIP_WALL_PASS_KEYS = Object.freeze(
   ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training', 'custom_avatar']
 );
+
+/** The passes that open every feature at once. The route sends their prices too. */
+export const VIP_WALL_ALL_ACCESS_KEYS = Object.freeze([DAY_ALL_ACCESS, WEEK_ALL_ACCESS]);
 
 /** fn_use_throwable_v2: free throws a month without VIP. */
 export const FREE_THROWS_WITHOUT_VIP = 30;
@@ -236,6 +239,16 @@ export function visibleVipWall(options) {
   return VIP_WALL_GROUPS
     .map((group) => ({ ...group, rows: rows.filter((row) => row.group === group.id) }))
     .filter((group) => group.rows.length > 0);
+}
+
+/**
+ * The All-Access passes on sale, for a player without the card. Only what the
+ * server priced: a pass its catalog does not hold is absent.
+ */
+export function vipWallAllAccess(serverPrices) {
+  return VIP_WALL_ALL_ACCESS_KEYS
+    .filter((key) => Number.isSafeInteger(serverPrices?.[key]) && serverPrices[key] > 0)
+    .map((key) => ({ id: key, label: `All Access, ${passLength(PRINTED_PASSES[key].hours)}`, price: diamonds(serverPrices[key]) }));
 }
 
 /** Named rows for a prompt, in the order asked; an id that is not live is dropped. */
