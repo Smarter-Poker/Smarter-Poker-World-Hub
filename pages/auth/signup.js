@@ -2056,7 +2056,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, verificationCode, verifying]);
 
-  const promoPlayThroughTerms = 'Promo Winnings Require Qualifying Fees Equal To Twice The Original Promo Grant Before Cashout Or Agent Claim-Back. The Remaining Original Promo Chips Require Four Times The Original Grant. The Same Fees Count Toward Both Milestones. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
+  const promoPlayThroughTerms =
+    'Qualifying Fees Equal To Four Times All Promo Chips Received Are Required Before Cashing Out Any Promo Chips Or Promo Profits. Beyond That 4x Threshold, Promo Profits Require Twice Their Amount In Additional Qualifying Fees To Cash Out. Cashouts Are Locked Until 100% Of Requirements Are Met And At Least 14 Days Have Elapsed Since Signup. Promo-Only Players Who Have Never Deposited Are Limited To Stakes Up To 0.25/0.50 While Locked, Are Capped At 10x Total Promo Chips Granted, And Collect Approved Cashouts On The 15th Of Every Month. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
 
 
   const accountMissing = [];

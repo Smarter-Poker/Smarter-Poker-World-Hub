@@ -5,10 +5,14 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 
 // The database independently checks its current revision, so a stale server
 // cannot acknowledge an older document after a newer revision is installed.
-const TERMS_REVISION = '2026-12-23-18f2aacce0a36ac0';
+// Two revisions are taken: the one the published Club Arena client sends and
+// the one before it, so a tab loaded before a terms change is not locked out
+// while either side is published. Anything older is told to refresh.
+const TERMS_REVISION = '2026-12-24-8dec828dc0465029';
+const PREVIOUS_TERMS_REVISION = '2026-12-23-18f2aacce0a36ac0';
 const ACCEPTED_TERMS_REVISIONS = new Set([
   TERMS_REVISION,
-  '2026-11-16-87a8e57589a09136',
+  PREVIOUS_TERMS_REVISION,
 ]);
 let _supabase = null;
 function getSupabase() {
