@@ -185,6 +185,26 @@ export function computeOfferSignals(offer, { priorPayouts = new Map(), now = Dat
   return { payoutBoosted, endingSoon, previousPayoutDiamonds: payoutBoosted ? previous : null };
 }
 
+export const BOOST_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * What the catalog stores about a payout change. A rise is remembered with the
+ * payout it rose from, and is dropped after 72 hours or once the rise is gone.
+ */
+export function payoutBoostColumns(existing, payoutDiamonds, now = Date.now()) {
+  const none = { previous_payout_diamonds: null, payout_boosted_at: null };
+  const before = Number(existing?.payout_diamonds);
+  const next = Number(payoutDiamonds);
+  if (!(before > 0) || !(next > 0)) return none;
+  if (next > before) return { previous_payout_diamonds: before, payout_boosted_at: new Date(now).toISOString() };
+  const from = Number(existing.previous_payout_diamonds);
+  const at = Date.parse(existing.payout_boosted_at || '');
+  if (from > 0 && next > from && now - at < BOOST_WINDOW_MS) {
+    return { previous_payout_diamonds: from, payout_boosted_at: existing.payout_boosted_at };
+  }
+  return none;
+}
+
 // ---------------------------------------------------------------------------
 // Cross-partner duplicate install guard
 // ---------------------------------------------------------------------------

@@ -403,7 +403,7 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
   assert.match(uiSource, /Unlimited Daily Earnings/);
   assert.match(uiSource, /In Progress \(/);
   assert.match(uiSource, /Completed \(/);
-  assert.match(uiSource, /diamond_transactions/);
+  assert.match(uiSource, /readNewCredits\(supabase/);
 });
 
 test('LAW 7: TournamentStyleOfferCard wires @600.webp 600w srcSet and responsive phone sizes', () => {
@@ -928,6 +928,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
 
     // Streak & referralProgress populated.
     assert.equal(feed.streak.currentDays, 2);
+    assert.equal(feed.streak.nextMilestoneDays, 3);
     assert.equal(feed.streak.earnedTodayCount, 1);
     assert.equal(feed.referralProgress.chipsPaid, 20);
 
@@ -995,6 +996,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
     { status: 'credited', created_at: '2026-12-21T08:00:00Z' },
   ], Date.parse('2026-12-23T12:00:00Z'));
   assert.equal(streak.currentDays, 3);
+  assert.equal(streak.nextMilestoneDays, 7);
 
   const anomalies = detectPartnerAnomalies({
     providers: [{ id: 'admantum', enabled: true }, { id: 'offerwallgg', enabled: true }],
@@ -1242,7 +1244,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   assert.match(feedUi, /First-Time Install/);
   assert.match(feedUi, /Device Match/);
   assert.match(feedUi, /event\.key === 'Escape'/);
-  assert.match(feedUi, /table: 'offerwall_ledger'/);
+  assert.match(feedUi, /readNewCredits\(supabase/);
   const card = read('src/components/diamond-store/TournamentStyleOfferCard.jsx');
   for (const label of ['Payout Boosted', 'Ending Soon', 'Previously Installed', 'Milestones Paid']) {
     assert.ok(card.includes(label), label);
