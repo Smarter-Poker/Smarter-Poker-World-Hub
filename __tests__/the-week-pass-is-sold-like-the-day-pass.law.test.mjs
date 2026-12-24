@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { REWARDS } from '../src/config/diamondRewards.js';
@@ -48,104 +48,106 @@ const STUBS = {
 };
 
 let React; let create; let act; let popup; let mounted;
-before(async () => {
-  const require = createRequire(import.meta.url);
-  Object.assign(globalThis, { window: { dispatchEvent() {} }, IS_REACT_ACT_ENVIRONMENT: true, __toasts: [], __spent: [] });
-  const out = await build({
-    stdin: { resolveDir: root, loader: 'js', contents: "export { default as Popup, ActivePassCountdown } from './src/components/gates/FeatureGatePopup.jsx';" },
-    bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
-    plugins: [{ name: 'stubs', setup(b) {
-      b.onResolve({ filter: /.*/ }, (args) => {
-        const key = Object.keys(STUBS).find((k) => args.path.endsWith(k));
-        if (key && args.kind !== 'entry-point') return { path: key, namespace: 'stub' };
-        if (args.path.startsWith('@smarter-poker/commander-shared/')) {
-          return { path: join(root, 'vendor/commander-shared/src', `${args.path.slice('@smarter-poker/commander-shared/'.length)}.js`) };
-        }
-        return undefined;
-      });
-      b.onLoad({ filter: /.*/, namespace: 'stub' }, (args) => ({ contents: STUBS[args.path], loader: 'js', resolveDir: root }));
-    } }],
+describe('the popup a player buys the week in', () => {
+  before(async () => {
+    const require = createRequire(import.meta.url);
+    Object.assign(globalThis, { window: { dispatchEvent() {} }, IS_REACT_ACT_ENVIRONMENT: true, __toasts: [], __spent: [] });
+    const out = await build({
+      stdin: { resolveDir: root, loader: 'js', contents: "export { default as Popup, ActivePassCountdown } from './src/components/gates/FeatureGatePopup.jsx';" },
+      bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
+      plugins: [{ name: 'stubs', setup(b) {
+        b.onResolve({ filter: /.*/ }, (args) => {
+          const key = Object.keys(STUBS).find((k) => args.path.endsWith(k));
+          if (key && args.kind !== 'entry-point') return { path: key, namespace: 'stub' };
+          if (args.path.startsWith('@smarter-poker/commander-shared/')) {
+            return { path: join(root, 'vendor/commander-shared/src', `${args.path.slice('@smarter-poker/commander-shared/'.length)}.js`) };
+          }
+          return undefined;
+        });
+        b.onLoad({ filter: /.*/, namespace: 'stub' }, (args) => ({ contents: STUBS[args.path], loader: 'js', resolveDir: root }));
+      } }],
+    });
+    const module = { exports: {} };
+    new Function('module', 'exports', 'require', out.outputFiles[0].text)(module, module.exports, require);
+    popup = module.exports;
+    React = require('react');
+    ({ act, create } = require('react-test-renderer'));
   });
-  const module = { exports: {} };
-  new Function('module', 'exports', 'require', out.outputFiles[0].text)(module, module.exports, require);
-  popup = module.exports;
-  React = require('react');
-  ({ act, create } = require('react-test-renderer'));
-});
-after(async () => {
-  await act(async () => mounted?.unmount());
-  delete globalThis.window;
-});
+  after(async () => {
+    await act(async () => mounted?.unmount());
+    delete globalThis.window;
+  });
 
-async function show(element) {
-  if (mounted) await act(async () => mounted.unmount());
-  await act(async () => { mounted = create(element); });
-}
-const textOf = (node) => (typeof node === 'string' ? node : (node?.children || []).map(textOf).join(''));
-const page = () => [mounted.toJSON()].flat().map(textOf).join('');
-const found = () => mounted.root.findAll((node) => node.type === 'button');
-const buttons = () => found().map(textOf);
-const press = (text) => act(async () => { await found().find((node) => textOf(node).includes(text)).props.onClick(); });
+  async function show(element) {
+    if (mounted) await act(async () => mounted.unmount());
+    await act(async () => { mounted = create(element); });
+  }
+  const textOf = (node) => (typeof node === 'string' ? node : (node?.children || []).map(textOf).join(''));
+  const page = () => [mounted.toJSON()].flat().map(textOf).join('');
+  const found = () => mounted.root.findAll((node) => node.type === 'button');
+  const buttons = () => found().map(textOf);
+  const press = (text) => act(async () => { await found().find((node) => textOf(node).includes(text)).props.onClick(); });
 
-/** The gate says no with these passes; a purchase gets the next answer in the list. */
-function serve(passes, answers = []) {
-  const bought = [];
-  globalThis.fetch = async (url, init) => {
-    if (init?.method === 'POST') { bought.push(JSON.parse(init.body)); return answers.shift()(); }
-    return { ok: true, status: 200, json: async () => ({ status: 'denied', hasAccess: false, diamonds: 900, passes }) };
-  };
-  return bought;
-}
-const open = (passes) => show(React.createElement(popup.Popup, { userId: USER, featureKey: 'bankroll_pro', passes, onClose() {}, onAccessGranted() {} }));
-const answer = (status, body) => () => ({ status, ok: status < 300, json: async () => body });
+  /** The gate says no with these passes; a purchase gets the next answer in the list. */
+  function serve(passes, answers = []) {
+    const bought = [];
+    globalThis.fetch = async (url, init) => {
+      if (init?.method === 'POST') { bought.push(JSON.parse(init.body)); return answers.shift()(); }
+      return { ok: true, status: 200, json: async () => ({ status: 'denied', hasAccess: false, diamonds: 900, passes }) };
+    };
+    return bought;
+  }
+  const open = (passes) => show(React.createElement(popup.Popup, { userId: USER, featureKey: 'bankroll_pro', passes, onClose() {}, onAccessGranted() {} }));
+  const answer = (status, body) => () => ({ status, ok: status < 300, json: async () => body });
 
-test('without a week in the server\'s catalog the popup is what it was', async () => {
-  serve(DAY);
-  await open(DAY);
-  assert.deepEqual(buttons(), ['VIP', '25 DiamondsThis Feature, 24 Hours', '150 DiamondsEvery Hub Feature, 24 Hours']);
-});
+  test('without a week in the server\'s catalog the popup is what it was', async () => {
+    serve(DAY);
+    await open(DAY);
+    assert.deepEqual(buttons(), ['VIP', '25 DiamondsThis Feature, 24 Hours', '150 DiamondsEvery Hub Feature, 24 Hours']);
+  });
 
-test('with one, the week is offered last, at the server\'s price and length', async () => {
-  serve(WITH_WEEK);
-  await open(WITH_WEEK);
-  assert.deepEqual(buttons(), [
-    'VIP', '25 DiamondsThis Feature, 24 Hours', '150 DiamondsEvery Hub Feature, 24 Hours', '613 DiamondsAll Access, 6 Days',
-  ]);
-});
+  test('with one, the week is offered last, at the server\'s price and length', async () => {
+    serve(WITH_WEEK);
+    await open(WITH_WEEK);
+    assert.deepEqual(buttons(), [
+      'VIP', '25 DiamondsThis Feature, 24 Hours', '150 DiamondsEvery Hub Feature, 24 Hours', '613 DiamondsAll Access, 6 Days',
+    ]);
+  });
 
-test('a lost reply is retried as the same purchase, and the success text states the real length', async () => {
-  const bought = serve(WITH_WEEK, [
-    () => { throw new Error('reply lost'); },
-    answer(200, { success: true, featureKey: 'weekly_unlock_all', cost: 613, durationHours: 168, expiresAt: '2027-01-01T00:00:00Z', balance: 287 }),
-  ]);
-  await open(WITH_WEEK);
-  await press('All Access');
-  assert.match(page(), /You Will Not Be Charged Twice/);
-  await press('All Access');
-  assert.equal(bought.length, 2);
-  assert.deepEqual(Object.keys(bought[0]).sort(), ['featureKey', 'requestId']);
-  assert.deepEqual(bought[0], bought[1], 'the retry names the same request');
-  assert.equal(bought[0].featureKey, 'weekly_unlock_all');
-  assert.match(page(), /Your 7-Day Pass Is Active\./);
-  assert.deepEqual(globalThis.__spent, [[613, 'weekly_unlock_all 7-Day Pass']]);
-  await act(async () => new Promise((done) => setTimeout(done, 1300)));
-  assert.match(globalThis.__toasts.at(-1), /Unlocked For 7 Days/);
-});
+  test('a lost reply is retried as the same purchase, and the success text states the real length', async () => {
+    const bought = serve(WITH_WEEK, [
+      () => { throw new Error('reply lost'); },
+      answer(200, { success: true, featureKey: 'weekly_unlock_all', cost: 613, durationHours: 168, expiresAt: '2027-01-01T00:00:00Z', balance: 287 }),
+    ]);
+    await open(WITH_WEEK);
+    await press('All Access');
+    assert.match(page(), /You Will Not Be Charged Twice/);
+    await press('All Access');
+    assert.equal(bought.length, 2);
+    assert.deepEqual(Object.keys(bought[0]).sort(), ['featureKey', 'requestId']);
+    assert.deepEqual(bought[0], bought[1], 'the retry names the same request');
+    assert.equal(bought[0].featureKey, 'weekly_unlock_all');
+    assert.match(page(), /Your 7-Day Pass Is Active\./);
+    assert.deepEqual(globalThis.__spent, [[613, 'weekly_unlock_all 7-Day Pass']]);
+    await act(async () => new Promise((done) => setTimeout(done, 1300)));
+    assert.match(globalThis.__toasts.at(-1), /Unlocked For 7 Days/);
+  });
 
-test('the day pass still says 24 hours', async () => {
-  const bought = serve(WITH_WEEK, [answer(200, { success: true, cost: 150, durationHours: 24, balance: 0 })]);
-  await open(WITH_WEEK);
-  await press('Every Hub Feature');
-  assert.equal(bought[0].featureKey, 'daily_unlock_all');
-  assert.match(page(), /Your 24-Hour Pass Is Active\./);
-});
+  test('the day pass still says 24 hours', async () => {
+    const bought = serve(WITH_WEEK, [answer(200, { success: true, cost: 150, durationHours: 24, balance: 0 })]);
+    await open(WITH_WEEK);
+    await press('Every Hub Feature');
+    assert.equal(bought[0].featureKey, 'daily_unlock_all');
+    assert.match(page(), /Your 24-Hour Pass Is Active\./);
+  });
 
-test('the countdown of a week reads in days and hours, and the last day to the second', async () => {
-  const at = (hours) => new Date(Date.now() + hours * 3_600_000 + 30_000).toISOString();
-  await show(React.createElement(popup.ActivePassCountdown, { expiresAt: at(167) }));
-  assert.match(page(), /ACTIVE: 6d 23h 00m$/);
-  await show(React.createElement(popup.ActivePassCountdown, { expiresAt: at(23) }));
-  assert.match(page(), /ACTIVE: 23h 00m \d\ds$/);
+  test('the countdown of a week reads in days and hours, and the last day to the second', async () => {
+    const at = (hours) => new Date(Date.now() + hours * 3_600_000 + 30_000).toISOString();
+    await show(React.createElement(popup.ActivePassCountdown, { expiresAt: at(167) }));
+    assert.match(page(), /ACTIVE: 6d 23h 00m$/);
+    await show(React.createElement(popup.ActivePassCountdown, { expiresAt: at(23) }));
+    assert.match(page(), /ACTIVE: 23h 00m \d\ds$/);
+  });
 });
 
 test('no screen types the week\'s price or length', () => {
