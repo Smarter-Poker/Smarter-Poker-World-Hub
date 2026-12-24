@@ -8,8 +8,8 @@
  * alone does not stop it, because the attack walks thousands of numbers.
  *
  * The guard therefore refuses, before any money is spent:
- *   1. a destination outside SMS_ALLOWED_COUNTRIES (decided from where
- *      verified players actually are, see below);
+ *   1. a destination with no country (non-geographic ranges such as
+ *      satellite and international premium codes), see below;
  *   2. a number libphonenumber-js does not call valid, or whose type is not a
  *      personal line (premium rate, shared cost, toll free, UAN, pager,
  *      voicemail, personal-number redirect, unknown);
@@ -20,31 +20,18 @@
  *      Club Commander;
  *   4. and when a counter cannot be read it refuses (503), never passes.
  *
- * ALLOWED COUNTRIES. Measured 2026-12-11 (read-only aggregate over
- * profiles.phone where phone_verified): 97 verified numbers in US/Canada,
- * one each in Greece, Italy and South Korea, nothing else. The send log's
- * busiest hour ever was 13 codes and its busiest day 20. The list below is
- * those countries plus the low-fraud-risk Western European and English
- * speaking markets the verify page offers. Countries the page lists that are
- * common SMS-pumping destinations stay off until a real player needs one:
- * adding a country is one line here and one in Commander's copy
- * (src/lib/commander/smsSendGuard.js), and should be matched by the Twilio
- * account's SMS and Voice geo permissions.
- *
- * NANP: +1 covers 25 countries. The guard reads the region, not the dial
- * code, so a Caribbean +1 number (a classic pumping range) is refused while
- * US and Canadian numbers pass.
+ * ALLOWED COUNTRIES. Owner direction 2026-12-24: phone verification is open
+ * to every country (a Czech player could not verify under the earlier
+ * 24-country list). SMS_ALLOWED_COUNTRIES is therefore every region
+ * libphonenumber knows. A number that resolves to no country at all
+ * (+800, +808, +870, +881, +882, +883, +979 and similar non-geographic
+ * ranges) is still refused. Pumping protection now rests on the line-type
+ * check and the durable counters, including the platform-wide ceiling. The
+ * Twilio account's SMS and Voice geo permissions are the provider-side match.
  */
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { parsePhoneNumberFromString, getCountries } from 'libphonenumber-js/max';
 
-export const SMS_ALLOWED_COUNTRIES = Object.freeze([
-    // Where verified players are (2026-12-11 measurement).
-    'US', 'CA', 'GR', 'IT', 'KR',
-    // Low-risk markets offered on /hub/verify-phone.
-    // GB numbers include the Crown Dependencies' +44 ranges (GG, JE, IM).
-    'GB', 'GG', 'JE', 'IM', 'IE', 'AU', 'NZ', 'DE', 'FR', 'ES', 'NL', 'BE', 'AT', 'CH',
-    'PT', 'SE', 'NO', 'DK', 'FI',
-]);
+export const SMS_ALLOWED_COUNTRIES = Object.freeze([...getCountries()]);
 
 /** Line types a person can receive a code on. Everything else is refused. */
 export const SMS_ALLOWED_LINE_TYPES = Object.freeze([
