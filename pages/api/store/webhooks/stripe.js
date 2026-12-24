@@ -1430,12 +1430,23 @@ async function refundDeniedVipSubscription(subscriptionId, paymentContext, {
 }
 
 async function cancelDeniedVipSubscription(subscriptionId) {
-    const canceled = await stripe.subscriptions.cancel(subscriptionId, {
-        invoice_now: false,
-        prorate: false,
-    }, {
-        idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
-    });
+    let canceled;
+    try {
+        canceled = await stripe.subscriptions.cancel(subscriptionId, {
+            invoice_now: false,
+            prorate: false,
+        }, {
+            idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
+        });
+    } catch (error) {
+        // Stripe delivers several events for one purchase at once, so several
+        // handlers refund and cancel together. Stripe answers all but the first
+        // "No such subscription". Only a fresh read that shows this exact
+        // subscription canceled turns that refusal into success.
+        if (error?.code !== 'resource_missing' && error?.raw?.code !== 'resource_missing') throw error;
+        canceled = await stripe.subscriptions.retrieve(subscriptionId);
+        if (canceled?.id !== subscriptionId || canceled?.status !== 'canceled') throw error;
+    }
     if (canceled?.id !== subscriptionId || canceled?.status !== 'canceled') {
         throw new Error('Stripe did not confirm exact VIP subscription cancellation');
     }
@@ -1763,6 +1774,27 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         && storedClaimSessionMatches;
 
     if (!storedClaimSessionMatches) {
+        // The player was refunded, then opened another checkout, which took the
+        // claim over. The refunded one is finished: nothing is owed and the new
+        // claim is not ours to touch. Anything not proved refunded still throws.
+        const refundedInvoiceId = stripeObjectId(triggerInvoice)
+            || stripeObjectId(checkoutSession?.invoice)
+            || stripeObjectId(subscription.latest_invoice);
+        if (!existingSubscription
+            && status === 'canceled'
+            && refundedInvoiceId
+            && typeof isVipInvoiceAlreadyCompensated === 'function'
+            && await isVipInvoiceAlreadyCompensated(stripe, refundedInvoiceId)) {
+            if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                await resolvePaidVipWebhookAlerts({
+                    invoiceId: refundedInvoiceId,
+                    eventId,
+                    resolution: 'compensated',
+                });
+            }
+            console.info(`[stripe-webhook] refunded VIP subscription ${subscriptionId} ignored beside a newer checkout`);
+            return;
+        }
         throw new Error(
             `Stripe VIP subscription ${subscriptionId} conflicts with its claimed Checkout Session`
         );
