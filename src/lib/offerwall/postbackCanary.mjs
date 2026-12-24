@@ -11,8 +11,10 @@
  */
 import {
   admantumHash,
+  cpxPostbackHash,
   ipAllowed,
   offerwallGgSignature,
+  primeUrlHash,
   ogadsAffSub4,
   rapidoreachOfferHash,
   rapidoreachTxnHash,
@@ -22,12 +24,14 @@ import {
 import { GEMIAD_POSTBACK_IP, gemiadPostbackHash } from './adapters/gemiad.mjs';
 import { offerySignature } from './adapters/offery.mjs';
 import { OGADS_POSTBACK_IPS } from './ogads.mjs';
+import { PRIME_POSTBACK_IPS } from './providers.mjs';
 
 export const CANARY_USER = 'a0000000-0000-4000-8000-00000000ca01';
 const COMPACT_USER = CANARY_USER.replace(/-/g, '');
 const STRANGER_IP = '203.0.113.250';
 const TX = 'canary-signed';
 const REQUEST_MS = 5000;
+const CANARY_URL = 'https://smarter.poker/api/offerwall/canary';
 
 /** Each rule returns a signed call and the field a forger would change. */
 const SIGNED_CALLS = {
@@ -85,14 +89,24 @@ const SIGNED_CALLS = {
     ip: String(env.MYLEAD_POSTBACK_IPS || '').split(',')[0].trim() || STRANGER_IP,
     tamper: { secret: 'forged' },
   }),
+  cpx: (env) => ({
+    query: { user_id: CANARY_USER, trans_id: TX, status: '1', amount_local: '100', amount_usd: '1.00', hash: cpxPostbackHash(TX, env.CPX_SECURE_HASH) },
+    tamper: { trans_id: 'forged' },
+  }),
+  primesurveys: (env) => {
+    const query = { user: CANARY_USER, tx_id: TX, type: '7', status: 'COMPLETED', reward: '100', payout: '1.00' };
+    const url = (fields) => `${CANARY_URL}?${new URLSearchParams(fields)}`;
+    query.hash = primeUrlHash(url(query), env.PRIME_SURVEYS_POSTBACK_SECRET);
+    return { query, url, ip: PRIME_POSTBACK_IPS[0], tamper: { reward: '99999' } };
+  },
 };
 
 export const CANARY_PARTNERS = Object.freeze(Object.keys(SIGNED_CALLS));
 
-function credits(provider, { query, ip, env }) {
+function credits(provider, { query, ip, env, url }) {
   let event;
   try {
-    event = provider.parse({ query, body: null, rawBody: '', headers: {}, env, requestUrl: 'https://smarter.poker/api/offerwall/canary', ip });
+    event = provider.parse({ query, body: null, rawBody: '', headers: {}, env, requestUrl: url ? url(query) : CANARY_URL, ip });
   } catch {
     return false;
   }
@@ -113,8 +127,8 @@ export function evaluateProviderCanary(provider, env = {}) {
   if (!build) return { ...row, error: 'no_signing_rule' };
   const call = build(env);
   const forgedIp = Object.keys(call.tamper).length ? (call.ip || STRANGER_IP) : STRANGER_IP;
-  row.tampered = !credits(provider, { query: { ...call.query, ...call.tamper }, ip: forgedIp, env });
-  row.signed = credits(provider, { query: call.query, ip: call.ip || STRANGER_IP, env });
+  row.tampered = !credits(provider, { query: { ...call.query, ...call.tamper }, ip: forgedIp, env, url: call.url });
+  row.signed = credits(provider, { query: call.query, ip: call.ip || STRANGER_IP, env, url: call.url });
   row.ok = row.refusal && row.tampered && row.signed;
   return row;
 }

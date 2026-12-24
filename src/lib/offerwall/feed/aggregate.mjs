@@ -275,7 +275,8 @@ function payingMilestones(milestones) {
   return (Array.isArray(milestones) ? milestones : []).filter((milestone) => Number(milestone?.payoutDiamonds) > 0);
 }
 
-export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
+// CPX allows a survey list to be kept 120 seconds at most.
+export const OFFER_FEED_CACHE_MS = 2 * 60 * 1000;
 
 const cache = new Map();
 
