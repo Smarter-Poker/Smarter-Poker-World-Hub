@@ -33,6 +33,10 @@ export function normalizeVerifiedDiamondPackages(raw) {
       typeof item.popular !== 'boolean' ||
       typeof item.hasDiscount !== 'boolean' ||
       item.hasDiscount !== item.bonus > 0 ||
+      (item.bonusLabel !== undefined &&
+        (typeof item.bonusLabel !== 'string' ||
+          !item.bonusLabel.trim() ||
+          item.bonusLabel.length > 40)) ||
       item.cardCheckoutReady !== true ||
       item.diamondCheckoutReady !== false
     )
@@ -48,6 +52,7 @@ export function normalizeVerifiedDiamondPackages(raw) {
         priceCents: item.priceCents,
         popular: item.popular,
         hasDiscount: item.hasDiscount,
+        ...(item.bonusLabel ? { bonusLabel: item.bonusLabel } : {}),
       })
     );
   }

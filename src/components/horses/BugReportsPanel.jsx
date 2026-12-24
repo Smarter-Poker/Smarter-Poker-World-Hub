@@ -5,7 +5,7 @@ import DataTable from './DataTable';
 import Pager from './Pager';
 import StatusPill from './StatusPill';
 import usePagedList from './usePagedList';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 const PAGE = 50;
 export default function BugReportsPanel({ authFetch, showNotification, permissions }) {

@@ -99,7 +99,7 @@ test('isRecordable remembers every real page, the Hub included (Dan 2026-10-24)'
         '/', '/auth/login', '/AUTH/login', '/admin', '/ADMIN/signup-health',
         '/admin/signup-health', '/admin/signup-health#kings-club-tickets',
         '/hub/admin', '/hub//admin/video-operations', '/hub/admin/video-operations',
-        '/horses', '/horses/sql-console', '/HORSES',
+        '/admin', '/admin/sql-console', '/HORSES',
         '/404', '/hub/x?authError=no_session', '//evil.example/hub', '/\\evil.example/hub', null,
     ]) {
         assert.equal(isRecordable(p), false, `${String(p)} must not be recordable`);
@@ -270,8 +270,8 @@ test('LAST_ROUTE_RESTORE_SCRIPT refuses and clears trapped /admin routes on stan
         '/admin',
         '/hub/admin/video-operations',
         '/hub//admin/video-operations',
-        '/horses',
-        '/horses/sql-console',
+        '/admin',
+        '/admin/sql-console',
     ]) {
         const out = runRestore(trapped);
         assert.equal(out.replacedWith, null, `${trapped} must not hijack /hub launch`);

@@ -23,6 +23,7 @@ async function call({ method = 'GET', headers = {}, query = {}, user = null, use
         readVipWallPrices: async () => usePrices,
         readVipWallUsage: async (_db, id) => { asked.push(id); return { rabbitHunts: 1 }; },
         readCoveredSpend: async (_db, id) => { asked.push(id); return 10; },
+        readVipNextCharge: async (_db, id) => { asked.push(id); return null; },
       },
     },
   });
@@ -50,7 +51,7 @@ test('a token that does not verify is refused, not treated as a visitor', async 
 test('the figures are the verified account\'s, whatever id the request names', async () => {
   const { code, asked } = await call({ headers: { authorization: 'Bearer good' }, query: { userId: 'someone-else' }, user: { id: 'me' } });
   assert.equal(code, 200);
-  assert.deepEqual(asked, ['me', 'me', 'me']);
+  assert.deepEqual(asked, ['me', 'me', 'me', 'me']);
 });
 
 test('only GET is answered', async () => {

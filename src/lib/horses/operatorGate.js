@@ -1,5 +1,5 @@
 /**
- * The platform-staff gate for routes that live OUTSIDE /horses.
+ * The platform-staff gate for routes that live OUTSIDE /admin.
  *
  *   const gate = await operatorHoldsPermission(db, { userId, profileRole }, PERMISSIONS.CASHIER_WRITE);
  *   const isPlatformAdmin = gate.ok;

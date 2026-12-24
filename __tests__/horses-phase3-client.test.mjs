@@ -1,5 +1,5 @@
 /**
- * /horses console - Phase 3 client contract tests (Fleet Command).
+ * /admin console - Phase 3 client contract tests (Fleet Command).
  *
  * Same split as Phase 1 and Phase 2, for the same reason: a test that only
  * asserts a string appears in a file passes happily while the function that
@@ -1386,7 +1386,7 @@ test('a real id always beats somebody else\'s alias', () => {
 });
 
 test('the alias does not fight the URL write effect', () => {
-  // /horses?tab=grinder resolves to fleet, and urlMatchesState compares through
+  // /admin?tab=grinder resolves to fleet, and urlMatchesState compares through
   // the same resolver - so the console does NOT rewrite the query string under
   // the operator on load. That rewrite is the Phase 1 destroyed-deep-link
   // blocker, and a rename must not reintroduce it.

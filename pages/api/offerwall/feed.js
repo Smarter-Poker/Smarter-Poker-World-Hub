@@ -7,13 +7,15 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
-import { requireAuth } from '../../../src/lib/rewards/auth';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAccess.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import {
   applyForYouRanking,
   baseCatalogCache,
+  createBaseCatalogCache,
   computeOfferSignals,
   filterOffersByGeo,
   geoBucketOf,
@@ -91,6 +93,13 @@ async function loadCatalogRowsUncached(supabase) {
     return [];
   }
 }
+
+/**
+ * Rows every player shares. Kept 60 seconds beside the catalog, so a warm
+ * request reads only the signed-in player's own rows.
+ */
+const ratingRowsCache = createBaseCatalogCache();
+const outcomeRowsCache = createBaseCatalogCache();
 
 /** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync. */
 function loadCatalogRows(supabase) {
@@ -199,21 +208,33 @@ export default async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const userId = await requireAuth(req, res, supabase);
-  if (!userId) return;
+  // The token is verified here without a network call. Whether its session is
+  // still alive is asked at the same time as the player's rows, and nothing is
+  // answered until that says alive.
+  const started = Date.now();
+  let token = '';
+  const { user } = await getServerUserWithFallback(req, supabase, {
+    verifySession: async (_user, bearer) => { token = bearer; return 'alive'; },
+  });
+  if (!user) return res.status(401).json({ error: 'Invalid token' });
+  const verified = Date.now();
 
-  const stableId = stableOfferwallUserId(userId);
+  const stableId = stableOfferwallUserId(user.id);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
-  const [surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
+  const [session, surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
+    playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
     loadLedgerRows(supabase, stableId),
     loadActivityRows(supabase, stableId),
     loadCatalogRows(supabase),
-    loadPlayerRatingRows(supabase),
-    loadGlobalOutcomeRows(supabase),
+    ratingRowsCache.get(() => loadPlayerRatingRows(supabase)),
+    outcomeRowsCache.get(() => loadGlobalOutcomeRows(supabase)),
     loadReferralProgress(supabase, stableId),
   ]);
+  if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
+  if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
+  const loaded = Date.now();
 
   const surveyCompleted = Boolean(
     surveyRow?.rewarded_at
@@ -241,6 +262,7 @@ export default async function handler(req, res) {
   const overlaid = applyUserOverlay(feed.offers, { geoBucket, sort, surveyRow, activityRows });
 
   res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Server-Timing', `auth;dur=${verified - started}, load;dur=${loaded - verified}, build;dur=${Date.now() - loaded}`);
   return res.status(200).json({
     geo: geoBucket,
     userId: stableId,

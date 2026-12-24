@@ -8,6 +8,7 @@
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
 import { VIP_WALL_PRICES } from '../../data/vipWall.js';
+import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 import { vipSavings } from './vipWallState.mjs';
 
 export function usageMonth(now = new Date()) {
@@ -45,14 +46,49 @@ export async function readVipWallUsage(db, userId, now = new Date()) {
       .eq('paid_diamonds', false)
       .gte('created_at', month.startsAt),
   ]);
-  if (metered.error || !Array.isArray(metered.data) || thrown.error || !Number.isSafeInteger(thrown.count)) return null;
+  // One table can fail without the other: its figures are null, the rest stand.
+  const meters = metered.error || !Array.isArray(metered.data) ? null : metered.data;
+  const throwables = thrown.error || !Number.isSafeInteger(thrown.count) ? null : thrown.count;
+  if (!meters && throwables === null) return null;
   const used = (feature) =>
-    metered.data.filter((row) => row.feature === feature).reduce((sum, row) => sum + Number(row.usage_count || 0), 0);
+    meters.filter((row) => row.feature === feature).reduce((sum, row) => sum + Number(row.usage_count || 0), 0);
   return {
-    rabbitHunts: used('rabbit_hunt'),
-    timeBanks: Math.ceil(used('time_bank_seconds') / VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse),
-    throwables: thrown.count,
+    rabbitHunts: meters && used('rabbit_hunt'),
+    timeBanks: meters && Math.ceil(used('time_bank_seconds') / VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse),
+    throwables,
     resetsAt: month.resetsAt,
+  };
+}
+
+/**
+ * The next card charge, from the member's own subscription record: the price
+ * Stripe has them on and the end of the period they paid for. Null when nothing
+ * will be charged or the record could not be read whole. `first` is true while
+ * the $1 month is the only charge this subscription has had.
+ */
+export async function readVipNextCharge(db, userId, now = new Date()) {
+  const [subscription, signup, renewal] = await Promise.all([
+    db.from('vip_subscriptions')
+      .select('stripe_subscription_id, status, price_usd, current_period_end, cancel_at_period_end')
+      .eq('user_id', userId).eq('status', 'active').limit(1).maybeSingle(),
+    db.from('vip_signup_promo_awards')
+      .select('stripe_subscription_id, amount_paid_cents').eq('user_id', userId).limit(1).maybeSingle(),
+    db.from('vip_renewal_promo_awards')
+      .select('stripe_subscription_id').eq('user_id', userId).limit(100),
+  ]);
+  const row = subscription.data;
+  if (subscription.error || !String(row?.stripe_subscription_id || '').startsWith('sub_') || row.cancel_at_period_end !== false) return null;
+  const at = Date.parse(row.current_period_end);
+  if (!Number.isFinite(at) || at <= now.getTime()) return null;
+  const cents = Math.round(Number(row.price_usd) * 100);
+  const known = !signup.error && !renewal.error && Array.isArray(renewal.data);
+  return {
+    at: new Date(at).toISOString(),
+    cents: Number.isSafeInteger(cents) && cents > 0 ? cents : null,
+    first: known
+      && signup.data?.stripe_subscription_id === row.stripe_subscription_id
+      && signup.data.amount_paid_cents === VIP_INTRO_OFFER.firstPeriodCents
+      && !renewal.data.some((paid) => paid.stripe_subscription_id === row.stripe_subscription_id),
   };
 }
 

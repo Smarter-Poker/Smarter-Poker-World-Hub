@@ -16,7 +16,7 @@ import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommer
 import { readVipEntitlement } from '../../../src/lib/gates/serverFeatureGate';
 import { readPassCosts } from '../../../src/lib/gates/premiumPassPrices';
 import { VIP_WALL_PASS_KEYS, visibleVipWall } from '../../../src/data/vipWall';
-import { readCoveredSpend, readVipWallPrices, readVipWallTrial, readVipWallUsage } from '../../../src/lib/store/vipWallUsage.mjs';
+import { readCoveredSpend, readVipNextCharge, readVipWallPrices, readVipWallTrial, readVipWallUsage } from '../../../src/lib/store/vipWallUsage.mjs';
 
 export default async function handler(req, res) {
   setPrivateCommerceResponse(res);
@@ -33,12 +33,13 @@ export default async function handler(req, res) {
       if (error || !user?.id) return res.status(401).json({ success: false, error: 'Sign in again' });
       userId = user.id;
     }
-    const [usePrices, passCosts, usage, coveredSpend, entitlement] = await Promise.all([
+    const [usePrices, passCosts, usage, coveredSpend, entitlement, nextCharge] = await Promise.all([
       readVipWallPrices(db),
       readPassCosts(db, VIP_WALL_PASS_KEYS),
       userId ? readVipWallUsage(db, userId) : null,
       userId ? readCoveredSpend(db, userId) : null,
       userId ? readVipEntitlement(db, userId) : null,
+      userId ? readVipNextCharge(db, userId) : null,
     ]);
     // Either read can fail without the other; what was not read is left out.
     const prices = usePrices || passCosts ? { ...usePrices, ...passCosts } : null;
@@ -49,6 +50,7 @@ export default async function handler(req, res) {
       prices,
       usage,
       coveredSpend,
+      nextCharge,
       /* The free first week, running or just over. Null while its switch is off,
          for a member, and when the entitlement could not be read. */
       trial,

@@ -141,7 +141,7 @@ test('FL A1: an entry points at a player page on smarter.poker, or at nothing', 
     for (const outside of ['https://example.com/hub', 'http://smarter.poker/hub', '//evil.example/hub', 'javascript:alert(1)', 'https://smarter.poker.evil.com/hub', '', null]) {
         assert.equal(p({ url: outside }), '', `outside or unsafe: ${outside}`);
     }
-    for (const staff of ['/admin', '/hub/admin/magazine', '/horses', '/api/news/magazine', '/hub/godmode', '/auth/login']) {
+    for (const staff of ['/admin', '/hub/admin/magazine', '/admin', '/api/news/magazine', '/hub/godmode', '/auth/login']) {
         assert.equal(p({ path: staff }), '', `staff page: ${staff}`);
     }
 });

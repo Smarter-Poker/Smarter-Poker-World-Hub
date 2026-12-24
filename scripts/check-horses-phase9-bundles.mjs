@@ -15,8 +15,8 @@ if (uniqueModules.length < 30) {
 
 const buildManifest = JSON.parse(readFileSync(resolve(root, '.next/build-manifest.json'), 'utf8'));
 const loadableManifest = JSON.parse(readFileSync(resolve(root, '.next/react-loadable-manifest.json'), 'utf8'));
-const initialFiles = new Set(buildManifest.pages?.['/horses'] || []);
-if (initialFiles.size === 0) throw new Error('The production build has no /horses page entry');
+const initialFiles = new Set(buildManifest.pages?.['/admin'] || []);
+if (initialFiles.size === 0) throw new Error('The production build has no /admin page entry');
 
 const missing = [];
 const eager = [];
@@ -32,12 +32,12 @@ for (const moduleName of uniqueModules) {
   }
 }
 if (missing.length) throw new Error(`Dynamic panel manifest mismatch:\n${missing.join('\n')}`);
-if (eager.length) throw new Error(`Panel chunks leaked into the initial /horses payload:\n${eager.join('\n')}`);
+if (eager.length) throw new Error(`Panel chunks leaked into the initial /admin payload:\n${eager.join('\n')}`);
 
 const initialJavaScriptFiles = [...initialFiles].filter((file) => file.endsWith('.js'));
-const routeJavaScriptFiles = initialJavaScriptFiles.filter((file) => /static\/chunks\/pages\/horses-[^/]+\.js$/.test(file));
+const routeJavaScriptFiles = initialJavaScriptFiles.filter((file) => /static\/chunks\/pages\/admin-[^/]+\.js$/.test(file));
 if (routeJavaScriptFiles.length !== 1) {
-  throw new Error(`Expected one route-specific /horses JavaScript chunk, found ${routeJavaScriptFiles.length}`);
+  throw new Error(`Expected one route-specific /admin JavaScript chunk, found ${routeJavaScriptFiles.length}`);
 }
 
 const pageBytes = routeJavaScriptFiles.reduce((sum, file) => sum + statSync(resolve(root, '.next', file)).size, 0);
@@ -55,11 +55,11 @@ const totalInitialGzipBytes = initialJavaScriptFiles.reduce((sum, file) => {
 }, 0);
 const baselinePageBytes = 227686;
 if (pageBytes > baselinePageBytes) {
-  throw new Error(`Initial /horses JavaScript grew from ${baselinePageBytes} to ${pageBytes} bytes`);
+  throw new Error(`Initial /admin JavaScript grew from ${baselinePageBytes} to ${pageBytes} bytes`);
 }
 
 console.log(JSON.stringify({
-  route: '/horses',
+  route: '/admin',
   explicitPanelChunks: uniqueModules.length,
   initialJavaScriptBytes: pageBytes,
   initialJavaScriptGzipBytes: pageGzipBytes,

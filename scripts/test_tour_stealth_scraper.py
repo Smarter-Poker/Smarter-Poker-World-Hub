@@ -1266,7 +1266,6 @@ class ASeasonReadLateIsStillKnownToHaveEndedTests(unittest.TestCase):
     TODAY = date(2026, 12, 21)
     OLD = ('https://www.rungood.com/blogs/tour-news-1/'
            'rungood-poker-series-announces-2026-fall-season-golden-expedition')
-    NEW = 'https://www.rungood.com/pages/schedule'
     PAGE = '''<h2>2026 RunGood Poker Series Fall Schedule</h2><table><thead><tr><th>Dates</th><th>Venue</th><th>Location</th></tr></thead><tbody>
       <tr><td>August 18 to 23</td><td>Caesars Southern Indiana</td><td>Elizabeth, Indiana</td></tr>
       <tr><td>September 15 to 20</td><td>Downstream Casino</td><td>Joplin, Missouri</td></tr>
@@ -1297,10 +1296,32 @@ class ASeasonReadLateIsStillKnownToHaveEndedTests(unittest.TestCase):
         self.assertEqual(scraper.extract_stops(self.PAGE, self.OLD, self.TODAY, 'RGPS'), [])
         self.assertTrue(self.ended(self.held()))
 
-    def test_rows_recorded_under_the_retired_address_still_belong_to_the_source(self):
-        self.assertTrue(self.ended(self.held(), url=self.NEW))
+    def test_rows_belong_to_the_address_they_were_read_from(self):
+        self.assertTrue(self.ended(self.held(), url=self.OLD))
         self.assertFalse(self.ended(
-            [dict(r, source_url='https://other.test/x') for r in self.held()], url=self.NEW))
+            [dict(r, source_url='https://other.test/x') for r in self.held()], url=self.OLD))
+
+    def test_a_stored_address_is_not_moved_to_a_page_nobody_has_read(self):
+        """2026-12-24: the first run of the release that moved these three
+        addresses fetched a 404 for RunGood and two home pages with no schedule
+        rows, and turned two "between seasons" sources into errors."""
+        stored = {
+            'RGPS': self.OLD,
+            'SEMINOLE': 'https://www.seminolehardrockpokeropen.com/2026-rock-n-roll-poker-open-schedule/',
+            'SHRPO': 'https://www.seminolehardrockpokeropen.com/2026-rock-n-roll-poker-open-schedule/',
+            'WTP': 'https://www.worldtavernpoker.info/open-2026',
+        }
+        for code, url in stored.items():
+            with self.subTest(tour_code=code):
+                self.assertEqual(scraper.select_schedule_url(code, url), url)
+        with mock.patch.object(scraper, 'sb_get', return_value=[
+                {'tour_code': code, 'schedule_url': url} for code, url in stored.items()]):
+            self.assertEqual({code: url for code, _name, url in scraper.load_tours()
+                              if code in stored}, stored)
+        # The address that was never read is nowhere in the collector.
+        with open(scraper.__file__, encoding='utf-8') as handle:
+            source = handle.read()
+        self.assertNotIn('rungood.com/pages/schedule', source)
 
     def test_an_unknown_or_uncurated_stop_keeps_the_error_and_is_named(self):
         notes = []

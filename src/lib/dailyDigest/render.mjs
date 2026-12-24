@@ -746,6 +746,10 @@ function revenueBreakdownSub(sales, stripeSummary = null) {
     if (stripeSummary && !stripeSummary.error && (Number(stripeSummary.fees_usd) > 0 || Number(stripeSummary.gross_usd) > 0)) {
         parts.push(`Stripe fees ${fmtUsd(stripeSummary.fees_usd)}, net settled ${fmtUsd(stripeSummary.net_usd)}`);
     }
+    const refusedCount = Number(stripeSummary?.compensated_count) || 0;
+    if (stripeSummary && !stripeSummary.error && refusedCount > 0) {
+        parts.push(`${refusedCount} VIP payment${refusedCount === 1 ? '' : 's'} refused and refunded in full (${fmtUsd(stripeSummary.compensated_usd)}, not revenue)`);
+    }
     return parts.join(', ');
 }
 

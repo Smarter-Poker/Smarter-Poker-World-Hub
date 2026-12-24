@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { T, toCsv, downloadCsv, stampedName } from '../../lib/horsesAdminTokens';
 import { withRequestTimeout } from './useOperatorFetch';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 /* COLOUR. Every value is a token from T, resolved by the custom properties
    horses.module.css declares on `.tokenScope` - which is on this panel root,

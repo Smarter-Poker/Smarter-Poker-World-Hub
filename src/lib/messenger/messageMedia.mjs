@@ -344,3 +344,7 @@ export function isThumbnailUrl(url) {
 export function mediaPreviewLabel(kind) {
     return LABEL_BY_KIND[kind] || 'Attachment';
 }
+
+// The words a web address is shown as inside a message. Re-exported here so
+// MessageBubble keeps one messenger text module.
+export { shortLinkLabel } from './shortLinkLabel.mjs';

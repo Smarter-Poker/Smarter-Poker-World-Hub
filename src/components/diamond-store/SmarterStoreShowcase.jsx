@@ -161,7 +161,7 @@ export default function SmarterStoreShowcase({
             </div>
             <div className={styles.sectionMeta}>
               <span className={styles.exchangeRate}>100 Diamonds = $1</span>
-              <span className={styles.bonusNote}>5% More Diamonds On Purchases Of $100 Or More</span>
+              <span className={styles.bonusNote}>5% More Diamonds From $25, 10% From $50</span>
               <span role="status" aria-live="polite">
                 {catalogState === 'database'
                   ? 'Current Pricing Verified'
@@ -197,7 +197,7 @@ export default function SmarterStoreShowcase({
                     {Number(pkg.diamonds || 0).toLocaleString('en-US')} Diamonds
                   </strong>
                   <small data-package-bonus>
-                    Bonus:{' '}
+                    {pkg.bonusLabel || 'Bonus'}:{' '}
                     {pkg.bonus > 0
                       ? `+${Number(pkg.bonus).toLocaleString('en-US')} Diamonds`
                       : 'No Bonus'}
@@ -273,7 +273,7 @@ export default function SmarterStoreShowcase({
                       <dd>{Number(pkg.diamonds || 0).toLocaleString('en-US')}</dd>
                     </div>
                     <div>
-                      <dt>Bonus</dt>
+                      <dt>{pkg.bonusLabel || 'Bonus'}</dt>
                       <dd>
                         {pkg.bonus > 0
                           ? `+${Number(pkg.bonus).toLocaleString('en-US')}`

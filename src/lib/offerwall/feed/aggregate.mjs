@@ -17,6 +17,7 @@ import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
+import { computeStreak } from '../streakBonus.mjs';
 import {
   buildPlayerRatingSignalsMap,
   cleanMicroTaskTitle,
@@ -44,12 +45,6 @@ import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engin
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = 24;
 export const FAST_CREDIT_MAX_MINUTES = 15;
-const STREAK_MILESTONES = Object.freeze([
-  { days: 3, bonusDiamonds: 150 },
-  { days: 7, bonusDiamonds: 500 },
-  { days: 14, bonusDiamonds: 1200 },
-  { days: 30, bonusDiamonds: 3000 },
-]);
 
 export function buildSurveyTargetingParams(surveyRow, country = '') {
   const params = {};
@@ -263,44 +258,6 @@ export function extractPaidMilestonesByOffer(ledgerRows = []) {
     map.set(key, set);
   }
   return map;
-}
-
-export function computeDailyMicroTaskStreak(ledgerRows = [], now = Date.now()) {
-  const toUtcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const todayDay = toUtcDay(now);
-  const yesterdayDay = toUtcDay(now - 86_400_000);
-  const activeDays = new Set();
-  let earnedTodayCount = 0;
-
-  for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    const status = String(row?.status || '').trim().toLowerCase();
-    if (status === 'reversed') continue;
-    if (status && status !== 'credited' && status !== 'screened_out') continue;
-    const ts = Date.parse(row?.created_at || '');
-    if (!Number.isFinite(ts)) continue;
-    const day = toUtcDay(ts);
-    activeDays.add(day);
-    if (day === todayDay) earnedTodayCount += 1;
-  }
-
-  let currentDays = 0;
-  let cursorMs = activeDays.has(todayDay) ? now : (activeDays.has(yesterdayDay) ? now - 86_400_000 : null);
-  while (cursorMs !== null) {
-    const day = toUtcDay(cursorMs);
-    if (!activeDays.has(day)) break;
-    currentDays += 1;
-    cursorMs -= 86_400_000;
-  }
-
-  const nextMilestone = STREAK_MILESTONES.find((m) => m.days > currentDays)
-    || { days: currentDays + 7, bonusDiamonds: 3000 };
-
-  return {
-    currentDays,
-    nextMilestoneDays: nextMilestone.days,
-    nextBonusDiamonds: nextMilestone.bonusDiamonds,
-    earnedTodayCount,
-  };
 }
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
@@ -813,7 +770,11 @@ export async function buildOfferFeed({
     return { ...cached, cached: true };
   }
 
-  const catalogNormalized = normalizeCatalogOfferRows(catalogRows, { userId, env });
+  // The catalog is synced from a United States address, so it holds offers that
+  // track for United States players. Everyone else gets offers the partners
+  // return for their own address and country.
+  const catalogServesPlayer = !country || country === 'US';
+  const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
@@ -971,7 +932,7 @@ export async function buildOfferFeed({
     ledgerRows,
     now,
   });
-  const streak = computeDailyMicroTaskStreak(ledgerRows, now);
+  const streak = computeStreak(ledgerRows, now);
   const normalizedReferralProgress = referralProgress && typeof referralProgress === 'object'
     ? {
       totalInvited: Math.max(0, Math.floor(Number(referralProgress.totalInvited) || 0)),

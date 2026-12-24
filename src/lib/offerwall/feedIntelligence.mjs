@@ -119,17 +119,6 @@ export function normalizeGeoList(list) {
   return out;
 }
 
-/** Buckets covered by a sync env value such as "US,CA,GB". Default US only. */
-export function resolveSyncGeoBuckets(env = {}) {
-  const raw = String(env?.MICRO_TASK_SYNC_GEOS || '').split(',');
-  const buckets = [];
-  for (const item of raw) {
-    const bucket = normalizeGeoBucket(item);
-    if (bucket && !buckets.includes(bucket)) buckets.push(bucket);
-  }
-  return buckets.length ? buckets : [DEFAULT_GEO_BUCKET];
-}
-
 /** An offer with no geo list is treated as unrestricted. */
 export function offerMatchesGeoBucket(offer, bucket = DEFAULT_GEO_BUCKET) {
   const wanted = normalizeGeoBucket(bucket) || DEFAULT_GEO_BUCKET;
@@ -194,20 +183,6 @@ export function computeOfferSignals(offer, { priorPayouts = new Map(), now = Dat
   const expiry = expiryMsOf(offer);
   const endingSoon = expiry !== null && expiry > now && expiry - now <= ENDING_SOON_WINDOW_MS;
   return { payoutBoosted, endingSoon, previousPayoutDiamonds: payoutBoosted ? previous : null };
-}
-
-/** Compare stored catalog payouts with a fresh sync to find real boosts. */
-export function diffPayoutBoosts(existingRows = [], upserts = []) {
-  const before = new Map((Array.isArray(existingRows) ? existingRows : []).map((row) => [row?.id, Number(row?.payout_diamonds)]));
-  const boosted = [];
-  for (const row of Array.isArray(upserts) ? upserts : []) {
-    const prev = before.get(row?.id);
-    const next = Number(row?.payout_diamonds);
-    if (Number.isFinite(prev) && prev > 0 && Number.isFinite(next) && next > prev) {
-      boosted.push({ id: row.id, from: prev, to: next });
-    }
-  }
-  return boosted;
 }
 
 // ---------------------------------------------------------------------------
@@ -321,6 +296,7 @@ export function applyForYouRanking(offers, context = {}) {
 // ---------------------------------------------------------------------------
 
 export const LAUNCH_FAILED_REASON = 'launch_failed';
+export const UNPAID_CLAIMS_REASON = 'unpaid_claims';
 export const MISSING_CLAIM_QUARANTINE_THRESHOLD = 5;
 
 export function isDeadLaunchStatus(status) {
@@ -439,46 +415,6 @@ export const baseCatalogCache = createBaseCatalogCache();
 
 export function clearBaseCatalogCache() {
   baseCatalogCache.clear();
-}
-
-// ---------------------------------------------------------------------------
-// Streak milestone bonus
-// ---------------------------------------------------------------------------
-
-export const STREAK_MILESTONES = Object.freeze([
-  Object.freeze({ days: 3, diamonds: 50, key: 'streak_3' }),
-  Object.freeze({ days: 7, diamonds: 150, key: 'streak_7' }),
-]);
-
-export function dueStreakMilestones(streakDays) {
-  const days = Math.max(0, Math.floor(Number(streakDays) || 0));
-  return STREAK_MILESTONES.filter((milestone) => days >= milestone.days);
-}
-
-/**
- * Idempotent: the reference id is fixed per user, milestone and streak start,
- * so award_diamonds_v2 pays each milestone once per streak.
- */
-export async function awardStreakMilestones(supabase, { userId, streakDays, streakStartKey = '' } = {}) {
-  const uid = String(userId || '').trim();
-  if (!supabase || typeof supabase.rpc !== 'function' || !uid) return [];
-  const results = [];
-  for (const milestone of dueStreakMilestones(streakDays)) {
-    const referenceId = `micro_task_${milestone.key}:${uid}:${streakStartKey || 'current'}`;
-    try {
-      const { data, error } = await supabase.rpc('award_diamonds_v2', {
-        p_user_id: uid,
-        p_action_key: 'micro_task_streak_bonus',
-        p_reference_id: referenceId,
-        p_target_id: null,
-        p_metadata: { source: 'earn_diamonds_streak', milestone: milestone.key, diamonds: milestone.diamonds },
-      });
-      results.push({ key: milestone.key, diamonds: milestone.diamonds, ok: !error && data?.success !== false, error: error?.message || null, data: data || null });
-    } catch (error) {
-      results.push({ key: milestone.key, diamonds: milestone.diamonds, ok: false, error: error?.message || 'award_failed' });
-    }
-  }
-  return results;
 }
 
 // ---------------------------------------------------------------------------

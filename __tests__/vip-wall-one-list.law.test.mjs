@@ -140,10 +140,10 @@ test('each account lands on its own state', () => {
 
 test('no figure is invented: a missing number is missing', () => {
   assert.equal(vipUsageMeters(null), null);
-  assert.equal(vipUsageMeters({ rabbitHunts: 3 }), null);
+  assert.deepEqual(vipUsageMeters({ rabbitHunts: 3 }).map((meter) => meter.id), ['rabbitHunts'], 'an unread meter is left out');
   assert.equal(vipSavings(null), null);
   // 10 hunts and 4 time banks at 5, and 5 throws past the 30 free ones at 1.
-  assert.equal(vipSavings({ rabbitHunts: 10, timeBanks: 4, throwables: 35 }), 75);
+  assert.equal(vipSavings({ rabbitHunts: 10, timeBanks: 4, throwables: 35 }, { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1 }), 75);
   assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 })[0].left, VIP_MONTHLY_ALLOWANCES.rabbitHunts - 1);
   assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 }, { lifetime: true })[0].limit, null);
   for (const path of ['src/components/vip/VipWall.jsx', 'src/lib/store/useVipWall.js']) assert.doesNotMatch(read(path), /fixture|mock/i, path);
@@ -166,8 +166,10 @@ test('usage is this account and this UTC month, and a failed read is null, not z
   assert.deepEqual(await readVipWallUsage(db(rows, { count: 9, error: null }), 'me', now),
     { rabbitHunts: 7, timeBanks: 3, throwables: 9, resetsAt: '2027-01-01T00:00:00.000Z' });
   assert.equal(calls.filter(([name, column, value]) => name === 'eq' && column === 'user_id' && value === 'me').length, 2);
-  assert.equal(await readVipWallUsage(db({ data: null, error: {} }, { count: 9 }), 'me', now), null);
-  assert.equal(await readVipWallUsage(db(rows, { count: null, error: {} }), 'me', now), null);
+  const half = await readVipWallUsage(db({ data: null, error: {} }, { count: 9 }), 'me', now);
+  assert.deepEqual([half.rabbitHunts, half.timeBanks, half.throwables], [null, null, 9], 'one failed read hides only its own figures');
+  assert.equal((await readVipWallUsage(db(rows, { count: null, error: {} }), 'me', now)).throwables, null);
+  assert.equal(await readVipWallUsage(db({ data: null, error: {} }, { count: null, error: {} }), 'me', now), null);
 
   const spend = [
     { amount: -5, transaction_type: 'feature_purchase', description: 'Rabbit Hunt' },

@@ -16,7 +16,7 @@ import {
   rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
-import { reportSettlement } from '../../../src/lib/offerwall/settlementAlert.mjs';
+import { reportHeldConversion, reportSettlement } from '../../../src/lib/offerwall/settlementAlert.mjs';
 import {
   activityEventFromSettle,
   offerIdFromPostback,
@@ -104,12 +104,32 @@ export default async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
+  // A held conversion is recorded once per player and offer, and only for an
+  // offer that player really opened. It never credits.
+  if (event.held) {
+    const heldUserId = stableOfferwallUserId(event.userId);
+    const { data: opened, error: openedError } = await supabase
+      .from('offerwall_user_activity')
+      .select('id')
+      .eq('user_id', heldUserId)
+      .eq('provider', provider.id)
+      .eq('offer_id', String(event.offerId || ''))
+      .in('event', ['start', 'click'])
+      .limit(1);
+    if (openedError) return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
+    if (!opened?.length) return sendProviderResult(res, provider, 403, provider.failureBody || 'Forbidden');
+    event = { ...event, transactionId: `held:${event.offerId}:${heldUserId}` };
+  }
+
   const result = await settleWithDatabase(supabase, {
     ...event,
     provider: provider.id,
     raw: { query, body, ip, listedDiamonds: event.listedDiamonds },
   }, process.env);
   await reportSettlement({ ...event, provider: provider.id }, result);
+  if (event.held && result?.ok && !result.duplicate) {
+    await reportHeldConversion({ ...event, provider: provider.id });
+  }
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');

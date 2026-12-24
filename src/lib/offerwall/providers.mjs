@@ -31,7 +31,7 @@ import {
   toroxPostbackHash,
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
-import { ogadsTransactionId } from './ogads.mjs';
+import { ogadsSenderProven, ogadsTransactionId } from './ogads.mjs';
 import { parseOfferyPostback } from './adapters/offery.mjs';
 import { parseGemiadPostback } from './adapters/gemiad.mjs';
 import { parseMyleadPostback } from './adapters/mylead.mjs';
@@ -839,7 +839,7 @@ export const OFFERWALL_PROVIDERS = [
     buildWallUrl() {
       return '';
     },
-    parse({ query, env }) {
+    parse({ query, env, ip }) {
       const userId = ogadsAffSub4Valid(q(query, 'user_id', 'aff_sub4'), env.OGADS_API_KEY);
       const offerId = q(query, 'offer_id');
       const ran = q(query, 'ran');
@@ -848,15 +848,21 @@ export const OFFERWALL_PROVIDERS = [
       const share = readShare(env, 'ogads');
       const diamonds = diamondsFromUsd(payout, share);
       const affiliateOk = q(query, 'aff_id') === '50752' && String(env.OGADS_AFFILIATE_ID || '').trim() === '50752';
+      // The player's signed subid is visible in their own offer link, so it says
+      // who a conversion is for and never that it happened. Only a proven sender
+      // moves Diamonds. Anything else is held for an operator.
+      const proven = ogadsSenderProven({ ip, secret: q(query, 'secret'), env });
       return {
         userId,
+        offerId,
+        ...(proven ? {} : { held: 'sender_not_proven' }),
         transactionId: ogadsTransactionId({ offerId, userId, ran, ts }),
         referenceId: ogadsTransactionId({ offerId, userId, ran, ts }),
-        kind: Number(payout) < 0 ? 'reversal' : 'credit',
-        diamonds: Number(payout) < 0 ? -Math.abs(diamonds) : diamonds,
+        kind: !proven ? 'pending' : Number(payout) < 0 ? 'reversal' : 'credit',
+        diamonds: !proven ? 0 : Number(payout) < 0 ? -Math.abs(diamonds) : diamonds,
         payoutUsd: num(payout),
         test: false,
-        fraudFlags: [],
+        fraudFlags: proven ? [] : ['sender_not_proven'],
         verified: Boolean(userId) && affiliateOk,
       };
     },
