@@ -840,7 +840,7 @@
       "{max:read?120:30,windowMs:60000,scope:'notification-center'}": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap {max:read?120:30,windowMs:60000,scope:'notification-center'}; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/notifications/delete.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+      "{ ...LIMITS.write, signedInUncapped: true }": "Sized for a caller whose sign-in is not proven, deleting by hand. Not a cap on people: a proven sign-in is never refused here (signedInUncapped; Dan 2026-12-24, no limit on deleting your own notifications). The generic 30 a minute counts only a caller whose sign-in is not proven"
     },
     "pages/api/notifications/dispatch-join.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
