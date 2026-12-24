@@ -172,15 +172,22 @@ test('lengths are worded in one place', () => {
 });
 
 /** The required check itself, run against a catalog. */
-async function drift(change) {
+async function drift(change, reprice = (rows) => rows) {
   const rewards = Object.entries(REWARDS).map(([action_key, cfg]) => ({
     action_key, active: true, category: cfg.category, diamonds: cfg.diamonds ?? 0, max_per_day: cfg.maxPerDay ?? null,
     counts_toward_daily_cap: cfg.countsTowardDailyCap === true, lifetime: cfg.lifetime === true,
   }));
   const passes = Object.entries(PRINTED_PASSES).map(([feature_key, p]) => ({ feature_key, diamond_cost: p.diamonds, duration_hours: p.hours }));
+  // What production's four rows hold: the member's price beside the one without VIP.
+  const uses = [
+    { feature: 'rabbit_hunt', diamond_cost: 5, diamond_cost_without_vip: 10, monthly_free_without_vip: null },
+    { feature: 'time_bank_seconds', diamond_cost: 5, diamond_cost_without_vip: 15, monthly_free_without_vip: null },
+    { feature: 'throwable', diamond_cost: 1, diamond_cost_without_vip: 2, monthly_free_without_vip: 10 },
+    { feature: 'all_in_squeeze', diamond_cost: 0, diamond_cost_without_vip: 10, monthly_free_without_vip: null },
+  ];
   const server = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(req.url.includes('fn_premium_pass_catalog') ? change(passes) : rewards));
+    res.end(JSON.stringify(req.url.includes('fn_premium_pass_catalog') ? change(passes) : req.url.includes('/feature_pricing') ? reprice(uses) : rewards));
   });
   await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
   try {
@@ -205,4 +212,12 @@ test('the drift check compares each pass with its own length', async () => {
   const missing = await drift((passes) => passes.filter((p) => p.feature_key !== 'weekly_unlock_all'));
   assert.equal(missing.code, 1);
   assert.match(missing.output, /pass weekly_unlock_all: sold=null/);
+});
+
+test('the drift check compares the wall with what a player without VIP is charged', async () => {
+  const moved = await drift((passes) => passes, (rows) => rows.map((row) => (row.feature === 'rabbit_hunt' ? { ...row, diamond_cost_without_vip: 12 } : row)));
+  assert.equal(moved.code, 1);
+  assert.match(moved.output, /one use of rabbit_hunt without VIP: charged=12 printed=10/);
+  const free = await drift((passes) => passes, (rows) => rows.map((row) => ({ ...row, monthly_free_without_vip: 30 })));
+  assert.match(free.output, /throwable_free without VIP: charged=30 printed=10/);
 });
