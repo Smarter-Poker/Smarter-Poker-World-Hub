@@ -47,6 +47,9 @@ CREATE FUNCTION fn_ca_is_cert_account(uuid) RETURNS boolean LANGUAGE sql STABLE 
 CREATE FUNCTION fn_ca_is_fixture_account(uuid) RETURNS boolean LANGUAGE sql STABLE AS 'SELECT false';
 CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(u uuid, c uuid, k text) RETURNS text LANGUAGE sql STABLE AS $$SELECT u::text || '@mail.com'$$;
 CREATE TABLE smarter_private.promo_campaigns(id uuid, kind text, status text, match_percent numeric, max_bonus numeric, club_id uuid, union_id uuid, created_at timestamptz DEFAULT now());
+CREATE TABLE ca_promo_play_through_grants(id uuid primary key default gen_random_uuid(), club_id uuid, user_id uuid, cycle_started_at timestamptz, granted_at timestamptz, closed_at timestamptz);
+CREATE TABLE summary(user_id uuid primary key, s jsonb);
+CREATE FUNCTION fn_ca_promo_play_through_summary(p_club_id uuid, p_user_id uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT s FROM public.summary WHERE user_id=p_user_id$$;
 CREATE TABLE hostphone(phone text, is_on boolean);
 CREATE FUNCTION smarter_private.promo_deposit_host(c uuid, m numeric, u uuid, k uuid, r text) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('on',COALESCE((SELECT is_on FROM public.hostphone),false),'phone',(SELECT phone FROM public.hostphone))$$;
 CREATE FUNCTION smarter_private.promo_campaign_verdict(c smarter_private.promo_campaigns, u uuid, k uuid) RETURNS jsonb LANGUAGE sql STABLE AS
@@ -149,6 +152,47 @@ try {
         assert.equal(one(1).host_kind, 'club');
         sql(`SELECT player('${id(98)}',500,'25 hours','agent'); UPDATE club_members SET agent_id='${id(98)}' WHERE user_id='${id(1)}'`);
         assert.equal(one(1).host_kind, 'agent');
+    });
+
+    const NEW = { locked: 25, expired_locked: 0, next_unlock_fees: 25, next_unlock_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, next_expiry_at: '2099-01-03T00:00:00Z' };
+    const promo = (n, chips, ago, s = NEW) => sql(`SELECT player('${id(n)}',${chips},'${ago}'); INSERT INTO summary VALUES('${id(n)}','${JSON.stringify(s)}');
+        INSERT INTO ca_promo_play_through_grants(club_id,user_id,cycle_started_at,granted_at) VALUES('${CLUB}','${id(n)}','2026-12-01','2026-12-01')`);
+    check('a promo unplayed for 7 days is listed with the wallet figures', () => {
+        promo(50, 25, '8 days');
+        const r = one(50);
+        assert.deepEqual([r.stage, r.blocked, r.bonus_percent, r.host_kind], ['promo', null, null, null]);
+        assert.deepEqual(r.promo, { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2099-01-03T00:00:00Z' });
+    });
+    check('no reminder: played this week, out, low, expired, closed, or a summary without the new fields', () => {
+        promo(51, 25, '6 days'); assert.equal(one(51), null);
+        promo(52, 0, '8 days'); assert.equal(one(52), null);
+        promo(53, 4, '8 days'); assert.equal(one(53), null);
+        promo(54, 25, '8 days', { ...NEW, next_expiry_at: '2020-01-01T00:00:00Z' }); assert.equal(one(54), null);
+        promo(55, 25, '8 days', { ...NEW, expired_locked: 25 }); assert.equal(one(55), null);
+        const { next_unlock_fees: _f, ...oldShape } = NEW;
+        promo(56, 25, '8 days', oldShape); assert.equal(one(56), null);
+        promo(57, 25, '8 days'); sql(`UPDATE ca_promo_play_through_grants SET closed_at=now() WHERE user_id='${id(57)}'`); assert.equal(one(57), null);
+        promo(58, 25, '8 days'); sql(`INSERT INTO table_seats VALUES('${id(58)}',10,null)`); assert.equal(one(58), null);
+        promo(59, 25, '6 days'); sql(`UPDATE club_members SET chip_balance=4 WHERE user_id='${id(59)}'`); assert.equal(one(59).stage, 'low', 'the low notice wins');
+    });
+    check('the reminder keeps every skip', () => {
+        promo(60, 25, '8 days'); sql(`INSERT INTO responsible_gaming_limits(user_id,daily_loss_limit) VALUES('${id(60)}',100)`);
+        assert.equal(one(60).blocked, 'own_limit');
+        promo(61, 25, '8 days'); sql(`INSERT INTO notification_preferences VALUES('${id(61)}',true,true,true,null)`);
+        assert.equal(one(61).blocked, 'muted');
+    });
+    check('one reminder per promo spell, and the caps are shared with out and low', () => {
+        assert.equal(claim(50).ok, true);
+        assert.equal(claim(50).reason, 'capped');
+        sql(`UPDATE low_chip_notices SET created_at=now()-interval '40 days' WHERE user_id='${id(50)}'`);
+        assert.equal(claim(50).reason, 'capped', 'the same spell, months later');
+        sql(`UPDATE ca_promo_play_through_grants SET closed_at=now() WHERE user_id='${id(50)}';
+             INSERT INTO ca_promo_play_through_grants(club_id,user_id,cycle_started_at,granted_at) VALUES('${CLUB}','${id(50)}','2026-12-20','2026-12-20')`);
+        assert.equal(one(50).blocked, null, 'a new spell');
+        sql(`UPDATE club_members SET chip_balance=0 WHERE user_id='${id(50)}'; UPDATE chip_ledger SET created_at=now()-interval '2 hours' WHERE from_entity_id='${id(50)}'`);
+        assert.equal(claim(50).ok, true, 'now out of chips');
+        sql(`UPDATE club_members SET chip_balance=25 WHERE user_id='${id(50)}'; UPDATE chip_ledger SET created_at=now()-interval '8 days' WHERE from_entity_id='${id(50)}'`);
+        assert.deepEqual(claim(50), { ok: false, reason: 'capped' }, 'an out notice this week holds the reminder');
     });
 
     // twenty claims at once: one wins

@@ -30,9 +30,15 @@
 --   Both need the last thing the player did with their chips to be PLAYING
 --   them. Someone who cashed out is not out of chips by accident.
 --
+--   PROMO (approved the same day) = holds locked promo chips and has not played
+--   for 7 days. Never someone who is out or low, never an expired promo, once
+--   per promo spell. It is listed here so that every skip and cap below is
+--   shared: nobody gets two kinds in one week.
+--
 --   One row per notice. UNIQUE (user_id, stage, bust_key) plus the claim's
 --   per-player lock make a retry or two overlapping runs send once. bust_key is
---   the last wallet-to-game ledger row, so a new spell needs new chips played.
+--   the last wallet-to-game ledger row, so a new spell needs new chips played;
+--   for a promo it names the club and the start of the promo cycle.
 --
 --   Each notice has a short code, smarter.poker/go/c/<code>, so no text carries
 --   a raw id. It opens a message to the agent or owner who published a number
@@ -67,7 +73,7 @@ CREATE TABLE public.low_chip_notices (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     uuid NOT NULL,
   club_id     uuid NOT NULL,
-  stage       text NOT NULL CHECK (stage IN ('out', 'low')),
+  stage       text NOT NULL CHECK (stage IN ('out', 'low', 'promo')),
   bust_key    uuid NOT NULL,
   -- 48 random bits: short enough for a text, far too many to guess.
   code        text NOT NULL UNIQUE DEFAULT left(replace(gen_random_uuid()::text, '-', ''), 12),
@@ -154,7 +160,7 @@ CREATE FUNCTION public.fn_low_chips_candidates(p_user uuid DEFAULT NULL)
 RETURNS TABLE (
   user_id uuid, club_id uuid, club_name text, username text, stage text, chips numeric,
   bust_key uuid, email text, phone text, sms_consent boolean, marketing_off boolean,
-  timezone text, bonus_percent numeric, bonus_max numeric, host_kind text, reload_pushed boolean, blocked text
+  timezone text, bonus_percent numeric, bonus_max numeric, host_kind text, reload_pushed boolean, promo jsonb, blocked text
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public'
@@ -181,9 +187,23 @@ AS $function$
            AND c.created_at > now() - interval '7 days'
          ORDER BY c.created_at DESC, c.id LIMIT 1) l
      WHERE l.to_type IN ('table_stack', 'prize_liability') AND l.club_id IS NOT NULL
-  ), staged AS MATERIALIZED (
+  ), promo AS MATERIALIZED (
+    -- One row per club where the player still holds an open promo.
+    SELECT h.user_id, h.total, h.seated, g.club_id,
+           md5(g.club_id::text || min(g.cycle_started_at)::text)::uuid AS spell, min(g.granted_at) AS granted_at,
+           (SELECT max(c.created_at) FROM public.chip_ledger c WHERE c.from_entity_id = h.user_id
+              AND c.from_type = 'player_wallet' AND c.to_type IN ('table_stack', 'prize_liability')) AS last_play
+      FROM held h
+      JOIN public.ca_promo_play_through_grants g ON g.user_id = h.user_id AND g.closed_at IS NULL
+     WHERE h.total >= 5 AND NOT h.seated
+     GROUP BY h.user_id, h.total, h.seated, g.club_id
+  ), base AS (
+    SELECT p.user_id, p.total, p.seated, p.club_id, p.play_id AS spell, p.play_at AS at, false AS promo FROM played p
+    UNION ALL
+    SELECT p.user_id, p.total, p.seated, p.club_id, p.spell, COALESCE(p.last_play, p.granted_at), true FROM promo p
+  ), levelled AS MATERIALIZED (
     SELECT p.*,
-           GREATEST(p.play_at,
+           GREATEST(p.at,
              (SELECT max(t.left_at) FROM public.table_seats t WHERE t.user_id = p.user_id),
              (SELECT max(t.eliminated_at) FROM public.tournament_players t WHERE t.user_id = p.user_id)) AS last_touch,
            CASE WHEN p.total < 0.01 THEN 'out'
@@ -194,8 +214,29 @@ AS $function$
                      AND COALESCE(t.metadata ->> 'destination', 'player_wallet') = 'player_wallet'
                      AND t.from_user_id IS DISTINCT FROM p.user_id
                      AND t.is_reversed IS NOT TRUE AND t.clawed_back IS NOT TRUE
-                   ORDER BY t.created_at DESC LIMIT 1) THEN 'low' END AS stage
-      FROM played p
+                   ORDER BY t.created_at DESC LIMIT 1) THEN 'low' END AS level
+      FROM base p
+  ), idle AS MATERIALIZED (
+    -- PROMO: locked promo chips, nothing played for 7 days, and not out or low,
+    -- which has its own notice. The figures are the wallet's own summary; until
+    -- it names the next quarter (Club Arena #14337) nobody is listed.
+    SELECT DISTINCT ON (l.user_id) l.*, f.s
+      FROM (SELECT * FROM levelled x WHERE x.promo AND x.level IS NULL AND x.last_touch <= now() - interval '7 days') l
+      CROSS JOIN LATERAL (SELECT public.fn_ca_promo_play_through_summary(l.club_id, l.user_id) AS s) f
+     WHERE (f.s ->> 'next_unlock_fees')::numeric > 0 AND (f.s ->> 'next_unlock_chips')::numeric > 0
+       AND (f.s ->> 'locked')::numeric > COALESCE((f.s ->> 'expired_locked')::numeric, 0)
+       AND COALESCE((f.s ->> 'next_expiry_at')::timestamptz > now(), true)
+     ORDER BY l.user_id, (f.s ->> 'locked')::numeric DESC, l.club_id
+  ), staged AS (
+    SELECT l.user_id, l.total, l.seated, l.club_id, l.spell, l.last_touch, l.level AS stage, NULL::jsonb AS promo
+      FROM levelled l WHERE NOT l.promo AND l.level IS NOT NULL
+    UNION ALL
+    SELECT i.user_id, i.total, i.seated, i.club_id, i.spell, i.last_touch, 'promo', jsonb_build_object(
+             'locked', (i.s ->> 'locked')::numeric - COALESCE((i.s ->> 'expired_locked')::numeric, 0),
+             'next_fees', i.s -> 'next_unlock_fees', 'next_chips', i.s -> 'next_unlock_chips',
+             'fee_target', i.s -> 'fee_target', 'fee_progress', i.s -> 'fee_progress',
+             'open_grants', i.s -> 'open_grants', 'expires_at', i.s -> 'next_expiry_at')
+      FROM idle i
   ), judged AS MATERIALIZED (
     SELECT s.*, c.name AS club_name, pr.username, pr.phone, pr.phone_verified,
            n.quiet_hours_tz,
@@ -222,7 +263,7 @@ AS $function$
              WHEN s.stage = 'low' AND (s.seated OR s.last_touch > now() - interval '24 hours') THEN 'still_playing'
              WHEN s.stage = 'out' AND s.last_touch > now() - interval '1 hour' THEN 'still_playing'
              WHEN EXISTS (SELECT 1 FROM public.low_chip_notices x WHERE x.user_id = s.user_id
-                AND ((x.stage = s.stage AND x.bust_key = s.play_id) OR x.created_at > now() - interval '7 days'))
+                AND ((x.stage = s.stage AND x.bust_key = s.spell) OR x.created_at > now() - interval '7 days'))
                OR (SELECT count(*) FROM public.low_chip_notices x WHERE x.user_id = s.user_id
                     AND x.created_at > now() - interval '30 days') >= 2 THEN 'capped'
            END AS blocked
@@ -230,18 +271,17 @@ AS $function$
       JOIN public.clubs c ON c.id = s.club_id
       JOIN public.profiles pr ON pr.id = s.user_id
       LEFT JOIN public.notification_preferences n ON n.user_id = s.user_id
-     WHERE s.stage IS NOT NULL
   )
-  SELECT j.user_id, j.club_id, j.club_name, j.username, j.stage, round(j.total, 2), j.play_id,
+  SELECT j.user_id, j.club_id, j.club_name, j.username, j.stage, round(j.total, 2), j.spell,
          smarter_private.weekly_rakeback_email_destination(j.user_id, j.club_id, 'player'),
          CASE WHEN j.phone_verified IS TRUE THEN j.phone END,
          (public.fn_player_text_choice(j.user_id, 'low_chips') ->> 'opted_in')::boolean,
          j.marketing_off, j.quiet_hours_tz, b.match_percent, b.cap,
-         CASE WHEN j.blocked IS NULL THEN public.fn_low_chips_host(j.user_id, j.club_id) ->> 'kind' END,
+         CASE WHEN j.blocked IS NULL AND j.stage <> 'promo' THEN public.fn_low_chips_host(j.user_id, j.club_id) ->> 'kind' END,
          -- The Kings Club reload push says the same thing; never ring twice for it.
          EXISTS (SELECT 1 FROM public.notifications r WHERE r.user_id = j.user_id
                   AND r.type = 'kings_club_reload_ready' AND r.created_at > now() - interval '7 days'),
-         j.blocked
+         j.promo, j.blocked
     FROM judged j
     LEFT JOIN LATERAL (
       -- 'deposit' is the bonus's own answer for: live, funded, switched on by
@@ -250,7 +290,7 @@ AS $function$
         FROM smarter_private.promo_campaigns c
         CROSS JOIN LATERAL (SELECT smarter_private.promo_campaign_verdict(c, j.user_id, j.club_id) AS verdict) v
        WHERE c.kind = 'deposit_match' AND c.status = 'live' AND v.verdict ->> 'state' = 'deposit'
-       ORDER BY c.match_percent DESC LIMIT 1) b ON j.blocked IS NULL
+       ORDER BY c.match_percent DESC LIMIT 1) b ON j.blocked IS NULL AND j.stage <> 'promo'
    ORDER BY j.last_touch DESC, j.user_id
 $function$;
 

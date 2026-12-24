@@ -2056,8 +2056,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, verificationCode, verifying]);
 
+  // Word for word PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena (src/components/legal/promoPlayThroughTerms.ts).
   const promoPlayThroughTerms =
-    'Qualifying Fees Equal To Four Times All Promo Chips Received Are Required Before Cashing Out Any Promo Chips Or Promo Profits. Beyond That 4x Threshold, Promo Profits Require Twice Their Amount In Additional Qualifying Fees To Cash Out. Cashouts Are Locked Until 100% Of Requirements Are Met And At Least 14 Days Have Elapsed Since Signup. Promo-Only Players Who Have Never Deposited Are Limited To Stakes Up To 0.25/0.50 While Locked, Are Capped At 10x Total Promo Chips Granted, And Collect Approved Cashouts On The 15th Of Every Month. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
+    'Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock.';
 
 
   const accountMissing = [];

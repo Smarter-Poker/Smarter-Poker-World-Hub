@@ -16,13 +16,14 @@ export const BUTTONS = Object.freeze({
     club: { file: 'btn-text-my-club-owner.png', label: 'Text My Club Owner', skin: 'blue' },
     bonus: { file: 'btn-first-deposit-bonus.png', label: 'See My First Deposit Bonus', skin: 'blue' },
     walletMain: { file: 'btn-open-wallet-blue.png', label: 'Open My Club Wallet', skin: 'blue' },
+    play: { file: 'btn-play-now.png', label: 'Play Now', skin: 'blue' },
     wallet: { file: 'btn-open-wallet-chrome.png', label: 'Open My Club Wallet', skin: 'chrome' },
 });
 
 /** Shown in the admin preview, the test send and any render without a player. */
 export const LOW_CHIPS_SAMPLE = Object.freeze({
     stage: 'out', chips: 0, clubId: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', clubName: 'KINGS CLUB',
-    bonusPercent: 0, bonusMax: 0, hostKind: null, code: null,
+    bonusPercent: 0, bonusMax: 0, hostKind: null, code: null, promo: null, timezone: null,
 });
 
 /** 3.4 reads 3.40; 250 stays 250. */
@@ -40,12 +41,46 @@ export function smsSegments(text) {
     return text.length <= one ? 1 : Math.ceil(text.length / joined);
 }
 
+const PROMO_SAMPLE = { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: null };
+
+/** The date a promo ends, on the player's own calendar. */
+export function expiryDate(iso, timezone, month = 'long') {
+    if (!iso) return null;
+    const as = (timeZone) => new Intl.DateTimeFormat('en-US', { month, day: 'numeric', ...(month === 'long' ? { year: 'numeric' } : {}), timeZone }).format(new Date(iso));
+    try { return as(timezone || 'America/Chicago'); } catch { return as('America/Chicago'); }
+}
+
+/** Locked promo chips and no play for a week. Every figure is the wallet's own. */
+function promoCopy(c, club, site) {
+    const p = { ...PROMO_SAMPLE, ...c.promo };
+    const n = (k) => Number(p[k]) || 0;
+    const fees = chipsText(n('next_fees'));
+    const chips = chipsText(n('next_chips'));
+    // "Every" is true only while no quarter has been started and there is one promo.
+    const even = n('open_grants') === 1 && n('fee_progress') === 0 && Math.abs(n('next_fees') * 4 - n('fee_target')) < 0.01 && Math.abs(n('next_chips') * 4 - n('locked')) < 0.05;
+    const until = expiryDate(p.expires_at, c.timezone);
+    const several = n('open_grants') > 1;
+    const headline = `You Have ${chipsText(p.locked)} Free Chip${n('locked') === 1 ? '' : 's'} Waiting`;
+    const offer = even ? `Every ${fees} You Pay In Fees Unlocks ${chips}.` : `Pay ${fees} More In Fees To Unlock ${chips}.`;
+    const how = until ? `${several ? 'The First Of Them Expire' : 'They Expire'} ${until}.` : 'Take A Seat And Put Them To Work.';
+    const short = c.code ? `/go/c/${encodeURIComponent(c.code)}` : null;
+    const lobby = `/hub/club-arena/clubs/${encodeURIComponent(c.clubId)}`;
+    const when = expiryDate(p.expires_at, c.timezone, 'short');
+    return {
+        club, headline, offer, how, path: short || lobby, wallet: `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`,
+        main: BUTTONS.play, second: null, mainPath: lobby,
+        body: `${club}: ${offer} ${how}`,
+        sms: `Smarter.Poker: ${headline}. ${fees} In Fees Unlocks ${chips}.${when ? ` Expires ${when}.` : ''} Play Now: ${site}${short || '/hub/club-arena/'} Reply STOP To Opt Out`,
+    };
+}
+
 /** Every word the notice uses, for the email, the text and the push. */
 export function buildLowChipsCopy(lowChips, siteUrl = 'https://smarter.poker') {
     const c = { ...LOW_CHIPS_SAMPLE, ...lowChips };
     const site = String(siteUrl).replace(/\/+$/, '');
     const out = c.stage === 'out';
     const club = String(c.clubName || 'Your Club').slice(0, 40);
+    if (c.stage === 'promo') return promoCopy(c, club, site);
     const bonus = c.bonusPercent > 0;
     const host = c.code && c.hostKind ? (c.hostKind === 'agent' ? 'Agent' : 'Club Owner') : null;
     const headline = out ? 'You Are Out Of Chips' : `You Are Down To ${chipsText(c.chips)} Chip${Number(c.chips) === 1 ? '' : 's'}`;
@@ -97,7 +132,9 @@ export function renderLowChipsEmail({ lowChips = null, username = '', siteUrl = 
     const copy = buildLowChipsCopy(c, site);
     const out = c.stage === 'out';
     const name = username && !/^Player[0-9a-f]{8,}$/i.test(username) ? username : 'There';
-    const lead = out ? `Hi ${name}, Your Chips In ${copy.club} Are All Gone.` : `Hi ${name}, Your Chips In ${copy.club} Are Running Low.`;
+    const promo = c.stage === 'promo';
+    const lead = promo ? `Hi ${name}, Your Free Chips In ${copy.club} Are Still Here.` : out ? `Hi ${name}, Your Chips In ${copy.club} Are All Gone.` : `Hi ${name}, Your Chips In ${copy.club} Are Running Low.`;
+    const readout = promo ? { ...PROMO_SAMPLE, ...c.promo }.locked : c.chips;
     const help = `Questions? For The Fastest Response, Text Our Customer Service Number At ${SUPPORT_TEXT_LINE} Or Just Reply To This Email.`;
     const why = 'You Are Receiving This Because You Have A Smarter.Poker Account.';
     const subject = `${subjectPrefix ? `${subjectPrefix} ` : ''}${copy.headline} In ${copy.club}`;
@@ -105,7 +142,7 @@ export function renderLowChipsEmail({ lowChips = null, username = '', siteUrl = 
     const walletUrl = link(site + copy.wallet);
     const unsub = unsubscribeUrl || `${site}/api/news/subscribe?unsubscribe=preview`;
     const prefs = preferencesUrl || `${site}/hub/email-preferences`;
-    const hero = c.bonusPercent > 0 ? 'first-deposit-hero.jpg' : 'low-chips-hero.jpg';
+    const hero = promo || c.bonusPercent > 0 ? 'first-deposit-hero.jpg' : 'low-chips-hero.jpg';
 
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,8 +160,8 @@ export function renderLowChipsEmail({ lowChips = null, username = '', siteUrl = 
 <tr><td style="padding:0 22px 20px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1017" style="background:#0b1017;background-image:linear-gradient(180deg,#05080c 0%,#0f1620 60%,#1a2431 100%);border:1px solid #2c3949;border-top:1px solid #04060a;border-bottom:1px solid #7c8ea3;border-radius:14px;">
 <tr><td align="center" style="padding:16px 14px 0;${F}font-size:12px;line-height:16px;letter-spacing:2px;font-weight:bold;color:#8cc8ff;">${esc(copy.club)}</td></tr>
-<tr><td align="center" style="padding:4px 14px 0;${F}font-size:44px;line-height:50px;font-weight:bold;color:#ffffff;">${chipsText(c.chips)}</td></tr>
-<tr><td align="center" style="padding:0 14px 16px;${F}font-size:13px;line-height:18px;letter-spacing:1px;color:#9fb0c4;">${Number(c.chips) === 1 ? 'Chip' : 'Chips'} Left</td></tr>
+<tr><td align="center" style="padding:4px 14px 0;${F}font-size:44px;line-height:50px;font-weight:bold;color:#ffffff;">${chipsText(readout)}</td></tr>
+<tr><td align="center" style="padding:0 14px 16px;${F}font-size:13px;line-height:18px;letter-spacing:1px;color:#9fb0c4;">${Number(readout) === 1 ? 'Chip' : 'Chips'} ${promo ? 'Waiting' : 'Left'}</td></tr>
 </table></td></tr>
 <tr><td align="center" style="padding:0 30px 6px;${F}font-size:18px;line-height:26px;font-weight:bold;color:#ffffff;">${esc(copy.offer)}</td></tr>
 <tr><td align="center" style="padding:0 30px 18px;${F}font-size:15px;line-height:23px;color:#b4c0ce;">${esc(copy.how)}</td></tr>

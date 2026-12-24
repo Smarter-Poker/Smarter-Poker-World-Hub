@@ -1,4 +1,5 @@
 /* Low chips: the text choice in Notification Settings and the /go/c/<code> page. */
+.page, .card { font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .page { box-sizing: border-box; min-height: 100svh; padding: 24px 16px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 20%, #15395a, #091625 54%, #030811); }
 .card {
     box-sizing: border-box; width: 100%; max-width: 672px; margin-top: 32px; padding: 22px; border: 2px solid transparent; border-radius: 18px; color: #f2f7ff;

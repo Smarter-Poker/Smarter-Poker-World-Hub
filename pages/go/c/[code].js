@@ -4,7 +4,8 @@
  * With an agent or club owner who published a number for deposits, it opens
  * the player's own messages app with the request already written, exactly as
  * the promotions page does. Mail apps drop sms: links, so the hop is here.
- * Without one it goes straight to the club wallet or the bonus page. The
+ * Without one it goes straight to the club wallet or the bonus page, and a
+ * promo reminder goes to the club lobby. The
  * number is read now, not when the notice was sent, and is never shown to a
  * link-preview crawler.
  */
@@ -29,6 +30,7 @@ export async function getServerSideProps({ params, req, res }) {
     } catch { /* an unreadable notice still opens Club Arena */ }
     if (!notice?.club_id) return go(HOME);
     const bonusPercent = Number(notice.bonus_percent) || 0;
+    if (notice.stage === 'promo') return go(`/hub/club-arena/clubs/${notice.club_id}`);
     const wallet = `/hub/club-arena/wallet?club=${notice.club_id}`;
     const phone = notice.host?.phone;
     if (!/^\+[1-9][0-9]{7,14}$/.test(String(phone))) return go(bonusPercent > 0 ? `/hub/club-arena/clubs/${notice.club_id}/promotions` : wallet);

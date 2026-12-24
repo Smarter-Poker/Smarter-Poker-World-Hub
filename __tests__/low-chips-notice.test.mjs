@@ -79,7 +79,7 @@ test('the low stage says how many chips are left', async () => {
 test('a dry run counts and sends and claims nothing', async () => {
     const w = world({ rows: [row({ bonus_percent: 25, bonus_max: 250 }), row({ user_id: 'b', stage: 'low', sms_consent: false }), row({ user_id: 'c', blocked: 'capped' })] });
     const out = await w.run({ dryRun: true });
-    assert.deepEqual(out.due, { out: 1, low: 1 });
+    assert.deepEqual(out.due, { out: 1, low: 1, promo: 0 });
     assert.deepEqual([out.withEmail, out.withText, out.withBonus], [2, 1, 1]);
     assert.deepEqual(out.skipped, { capped: 1 });
     assert.deepEqual([w.claims, w.emails.length, w.texts.length, w.pushes.length], [0, 0, 0, 0]);
@@ -164,7 +164,8 @@ test('a player the Kings Club reload push just reached is not rung a second time
     assert.deepEqual([out.emailed, out.texted, out.pushed], [1, 1, 0]);
 });
 
-const CASES = [{ stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
+const PROMO = { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2027-01-04T03:00:00Z' };
+const CASES = [{ stage: 'promo', promo: PROMO }, { stage: 'promo', promo: { ...PROMO, locked: 1234.56, next_fees: 1204.44, next_chips: 301.11, open_grants: 3 } }, { stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
     .flatMap((c) => [null, 'agent', 'club'].map((hostKind) => ({ clubId: CLUB, clubName: 'KINGS CLUB', code: 'abcdef012345', hostKind, ...c })));
 
 test('the main button texts the agent or owner who published a number; otherwise it opens the bonus or the wallet', () => {
@@ -176,6 +177,23 @@ test('the main button texts the agent or owner who published a number; otherwise
     assert.deepEqual(of({ bonusPercent: 25 }), ['See My First Deposit Bonus', `/hub/club-arena/clubs/${CLUB}/promotions`, 'Open My Club Wallet']);
     assert.equal(hostMessage({ stage: 'out', bonusPercent: 25, playerNumber: '777' }), 'Hi, I Would Like To Make My First Deposit And Get The 25% First Deposit Bonus. I Am Player 777 On Smarter.Poker.');
     assert.equal(hostMessage({ stage: 'low' }), 'Hi, I Am Low On Chips And Would Like To Re-Up.');
+});
+
+test('the promo reminder uses the wallet figures and the real date, and opens the lobby', async () => {
+    const w = world({ rows: [row({ stage: 'promo', chips: 25, host_kind: null, promo: PROMO, reload_pushed: true })] });
+    const out = await w.run();
+    assert.deepEqual([out.due.promo, out.emailed, out.texted, out.pushed], [1, 1, 1, 1]);
+    const { html, subject } = w.emails[0];
+    assert.equal(subject, 'You Have 25 Free Chips Waiting In KINGS CLUB');
+    assert.match(html, /Every 25 You Pay In Fees Unlocks 6\.25\./);
+    assert.match(html, /They Expire January 3, 2027\./, 'the player calendar, not UTC');
+    assert.match(html, new RegExp(`<a href="https://smarter\\.poker/hub/club-arena/clubs/${CLUB}[?"][^>]*><img [^>]*alt="Play Now"`));
+    assert.equal(w.pushes[0].title, 'You Have 25 Free Chips Waiting');
+
+    const started = buildLowChipsCopy({ stage: 'promo', clubId: CLUB, clubName: 'KINGS CLUB', promo: { ...PROMO, locked: 18.75, next_fees: 10.5, fee_progress: 39.5, expires_at: null } });
+    assert.equal(started.offer, 'Pay 10.50 More In Fees To Unlock 6.25.', '"Every" would be false once a quarter is started');
+    assert.doesNotMatch(started.how, /Expire/, 'no date is made up');
+    assert.equal(buildLowChipsCopy({ stage: 'promo', clubId: CLUB, promo: { ...PROMO, open_grants: 2 } }).how, 'The First Of Them Expire January 3, 2027.');
 });
 
 test('chips read with two decimals unless they are whole', () => {
@@ -214,10 +232,16 @@ test('the look and the words: official logo, his address, a real link behind eve
 
 test('the text choice says what the law asks for and is never made for the player', () => {
     assert.equal(LOW_CHIP_TEXTS_LABEL, 'Text Me When I Am Low On Chips');
-    for (const must of [/Up To 2 Texts A Month/, /Message And Data Rates May Apply/, /Reply STOP/, /HELP/, /Not A Condition/, /Automated Promotional Texts/]) assert.match(LOW_CHIP_TEXTS_TERMS, must);
+    for (const must of [/Up To 2 Texts A Month/, /Message And Data Rates May Apply/, /Reply STOP/, /HELP/, /Not A Condition/, /Automated Promotional Texts/, /Free Chips Waiting/]) assert.match(LOW_CHIP_TEXTS_TERMS, must);
     const card = readFileSync(new URL('../src/components/notifications/LowChipTextsCard.jsx', import.meta.url), 'utf8');
     assert.match(card, /\[checked, setChecked\] = useState\(false\)/);
     assert.match(readFileSync(new URL('../pages/hub/settings/notifications.js', import.meta.url), 'utf8'), /<LowChipTextsCard /);
+});
+
+test('signup states the quarter unlock rule in the words Club Arena uses', () => {
+    const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
+    assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock.'));
+    assert.doesNotMatch(signup, /Qualifying Fees Equal To Four Times All Promo Chips Received/);
 });
 
 test('it rides the hourly route, outside the once-a-day hour, with no new cron', () => {

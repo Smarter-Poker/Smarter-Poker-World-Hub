@@ -185,7 +185,8 @@ export default function NotificationSettingsPage() {
                 <meta name="robots" content="noindex" />
             </Head>
 
-            <div className="min-h-screen bg-[#0B1120] px-4 py-8 text-white">
+            {/* The inherited site font reads a variable <html> does not have, which falls back to Times. */}
+            <div className="min-h-screen bg-[#0B1120] px-4 py-8 text-white" style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
                 <div className="mx-auto w-full max-w-2xl">
                     <button
                         type="button"

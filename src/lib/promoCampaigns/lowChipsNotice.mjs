@@ -2,7 +2,10 @@
  * `low_chips` lifecycle trigger (Dan, 2026-12-24: "send an email and text if
  * they are out of chips, or very low to re up and or deposit").
  *
- * The database decides who is OUT or LOW, who may not be contacted and whether
+ * Also the promo reminder approved the same day: locked promo chips and no play
+ * for 7 days. It is one more stage of the same list, so skips and caps are shared.
+ *
+ * The database decides who is OUT, LOW or holding a PROMO, who may not be contacted and whether
  * the First Deposit Bonus is theirs (fn_low_chips_candidates), and hands out
  * each notice once (fn_low_chips_claim: one per spell, one per 7 days, two per
  * 30 days, all channels together). This module sends it.
@@ -81,7 +84,7 @@ export function decideLowChips(row, suppressed, now = new Date()) {
     const off = row.marketing_off === true ? 'marketing_off' : listed ? 'unsubscribed' : null;
     if (off && !phone) return { skip: off };
     if (!inSendHours(row.timezone, now)) return { skip: 'quiet_hours' };
-    return { email: off ? null : email, phone, push: !off && row.reload_pushed !== true };
+    return { email: off ? null : email, phone, push: !off && (row.stage === 'promo' || row.reload_pushed !== true) };
 }
 
 const bump = (map, key) => { map[key] = (map[key] || 0) + 1; };
@@ -98,7 +101,7 @@ export async function runLowChipsNotices(sb, {
 } = {}) {
     const rows = await loadCandidates(sb);
     const suppressed = rows.length ? await loadSuppressions(sb, now.getTime()) : null;
-    const out = { dryRun, due: { out: 0, low: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
+    const out = { dryRun, due: { out: 0, low: 0, promo: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
 
     const due = [];
     for (const row of rows) {
@@ -125,6 +128,7 @@ export async function runLowChipsNotices(sb, {
             stage: row.stage, chips: Number(row.chips), clubId: row.club_id, clubName: row.club_name,
             bonusPercent: Number(row.bonus_percent) || 0, bonusMax: Number(row.bonus_max) || 0,
             hostKind: row.host_kind || null, code: claim.code || null,
+            promo: row.promo || null, timezone: row.timezone || null,
         };
         const copy = buildLowChipsCopy(lowChips, site);
         const channels = {};

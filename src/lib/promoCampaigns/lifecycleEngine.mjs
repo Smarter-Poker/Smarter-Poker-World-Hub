@@ -22,7 +22,8 @@
  *      OR who hold `diamonds >= 500` and have been inactive `14..20` days.
  *
  *   4. `low_chips` (Once Per Spell, Max One Per 7 Days, Two Per 30 Days):
- *      Players out of chips, or very low. Runs hourly from its own module
+ *      Players out of chips, very low, or holding locked promo chips unplayed for
+ *      a week. Runs hourly from its own module
  *      (`lowChipsNotice.mjs`) with its own receipts; copy in `lowChipsEmail.mjs`.
  *
  * Palette Law: Vanguard teal (#4fc1b3), blue (#60a5fa), white (#ffffff), and
