@@ -777,6 +777,21 @@
     margin-top: 0.6cqw;
 }
 
+/* The reader's quiz score under the last quiz page (screen only). */
+.spm-quiz-score {
+    margin-top: 1.2cqw;
+    padding: 0.9cqw 1.4cqw;
+    border-left: 0.6cqw solid var(--spm-teal);
+    background: var(--spm-paper-tint);
+    color: var(--spm-ink);
+}
+
+.spm-quiz-score__link {
+    color: var(--spm-teal);
+    font-weight: 800;
+    text-decoration: underline;
+}
+
 /* ── QR block (only on pages where a scan goes somewhere specific) ──────── */
 
 .spm-qr {

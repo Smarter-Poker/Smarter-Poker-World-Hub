@@ -3,13 +3,21 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAvatar } from "../../../src/contexts/AvatarContext";
 import UniversalHeader from "../../../src/components/ui/UniversalHeader";
-import { requestPassport } from "../../../src/lib/rewards/passportClient";
+import {
+  announceAnswer,
+  answerStreakChoice,
+  requestPassport,
+} from "../../../src/lib/rewards/passportClient";
 import { selectedAlbumCover } from "../../../src/lib/rewards/profileCosmetics.mjs";
 import PassportStudy from "../../../src/components/rewards/PassportStudy";
 import {
   checkInLine,
+  dateCopy,
   diamondsCopy,
+  protectCopy,
+  protectionLine,
   recognitionDay,
+  streakChoice,
 } from "../../../src/lib/rewards/passportMember.mjs";
 import styles from "../../../src/components/rewards/Passport.module.css";
 
@@ -211,6 +219,30 @@ export default function DailyPassport() {
     }
   }
 
+  async function answer(protect) {
+    if (busy || !userId) return;
+    setBusy(true);
+    setIssue("");
+    const idAtClick = userId;
+    try {
+      const state = await answerStreakChoice(
+        idAtClick,
+        protect,
+        Boolean(missed),
+      );
+      announceAnswer(state, protect);
+      if (activeId.current === idAtClick) {
+        sequence.current += 1;
+        setRecord({ userId: idAtClick, state });
+      }
+    } catch (error) {
+      if (activeId.current === idAtClick) setIssue(error.message);
+    } finally {
+      if (activeId.current === idAtClick) setBusy(false);
+    }
+  }
+
+  const missed = streakChoice(account);
   const enrolled = account?.program === "daily_v1";
   const day = Math.max(0, Number(account?.day) || 0);
   const slot = Math.max(1, Number(account?.slot) || ((day - 1 + 28) % 28) + 1);
@@ -331,8 +363,42 @@ export default function DailyPassport() {
                   ? "Your Qualifying Visits Build One Collection Across World Hub."
                   : "Collect A Stamp For Each Qualifying Visit And Choose A Permanent Reward Every Seven Visits."}
               </p>
-              {enrolled && checkInLine(account) && (
+              {enrolled && !missed && checkInLine(account) && (
                 <p role="status">{checkInLine(account)}</p>
+              )}
+              {enrolled && missed && (
+                <p role="status">
+                  <strong>You Missed A Day.</strong> Protect {dateCopy(missed)}{" "}
+                  And Keep Your Streak, Or Start Again At Day 1.
+                </p>
+              )}
+              {enrolled && !missed && account.protection?.dates?.[0] && (
+                <p>{dateCopy(account.protection.dates[0].date)} · Protected</p>
+              )}
+              {enrolled && !missed && protectionLine(account) && (
+                <p>{protectionLine(account)}</p>
+              )}
+              {enrolled && account.protection?.canBuy && (
+                <div className={styles.protect}>
+                  <button
+                    type="button"
+                    className={missed ? styles.primary : styles.secondary}
+                    disabled={busy}
+                    onClick={() => answer(true)}
+                  >
+                    {busy ? "Checking…" : protectCopy(account)}
+                  </button>
+                  {missed && (
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      disabled={busy}
+                      onClick={() => answer(false)}
+                    >
+                      Start Again
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <button
@@ -522,6 +588,12 @@ export default function DailyPassport() {
               )}
               <section className={styles.panel}>
                 <h2>Visit History</h2>
+                {(account.protection?.dates || []).map((row) => (
+                  <p key={row.date}>
+                    <b>{dateCopy(row.date)} · Protected</b> By{" "}
+                    {row.source === "vip" ? "VIP" : "Your Streak Shield"}
+                  </p>
+                ))}
                 {receipts.length === 0 ? (
                   <p>Your Stamped Visits Will Appear Here.</p>
                 ) : (

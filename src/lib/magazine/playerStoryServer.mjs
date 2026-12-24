@@ -14,6 +14,7 @@ import {
     pickHandOfMonthPlayer,
     selectPrintablePlayerStories,
 } from './playerStories.mjs';
+import { keepStillPickedReaderHand } from './readerHandServer.mjs';
 
 /**
  * The issue month as a UTC window, the same window vaultHarvester's
@@ -193,6 +194,12 @@ export async function loadPrintablePlayerStories(client, period) {
  * Returns the same manifest object when nothing had to change.
  */
 export async function keepStillGrantedPlayerStories(client, manifest) {
+    // The same read-time check covers the Reader Hand Of The Month: a hand an
+    // admin unpicked or declined since the compile is taken out too.
+    return keepStillPickedReaderHand(client, await keepOnlyGrantedStories(client, manifest));
+}
+
+async function keepOnlyGrantedStories(client, manifest) {
     const stories = Array.isArray(manifest?.playerStories) ? manifest.playerStories : [];
     if (!stories.length) return manifest;
     const strip = (kept) => ({
