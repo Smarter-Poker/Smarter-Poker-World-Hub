@@ -66,6 +66,7 @@ import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../../content/auth
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../../content/guides/corridors.js';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
 import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
+import { buildMagazineStorySitemapEntries } from '../magazine/magazineStoryPages.mjs';
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
 import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
 
@@ -732,6 +733,14 @@ export async function buildWireEditionUrls(wireCampaignRows) {
   });
 }
 
+/**
+ * What a sitemap reads of each published issue: the row, plus the two parts of
+ * its manifest that name its stories (the contents and the frozen story slugs),
+ * never the whole 160 KB manifest.
+ */
+export const MAGAZINE_SITEMAP_ISSUE_COLUMNS =
+  'slug, issue_period, issue_number, status, published_at, updated_at, page_count, toc:manifest_json->toc, story_slugs:manifest_json->meta->storySlugs';
+
 export async function buildMagazineIssueUrls(issueRows) {
   let rows = Array.isArray(issueRows) ? issueRows : null;
   if (!rows) {
@@ -740,7 +749,7 @@ export async function buildMagazineIssueUrls(issueRows) {
       try {
         const { data, error } = await sb
           .from('magazine_issues')
-          .select('slug, issue_period, issue_number, status, published_at, updated_at')
+          .select(MAGAZINE_SITEMAP_ISSUE_COLUMNS)
           .eq('status', 'published')
           .order('issue_number', { ascending: false })
           .limit(120);
@@ -772,6 +781,8 @@ export async function buildMagazineIssueUrls(issueRows) {
       entry.lastmod = day;
     }
     out.push(entry);
+    // Every story of a published issue has its own address (magazineStoryPages.mjs).
+    out.push(...buildMagazineStorySitemapEntries([{ ...row, slug: rawSlug, status: 'published' }]));
   }
 
   return out;

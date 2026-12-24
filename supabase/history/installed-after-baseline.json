@@ -2895,6 +2895,12 @@
       "installedName": "micro_task_engine"
     },
     {
+      "path": "supabase/migrations/20261223140423_magazine_release_push_claims.sql",
+      "sha256": "889767e3d035713147abc6dd5609715ebbead4f003a814cd81b07089a410a941",
+      "installedVersion": "20261223140423",
+      "installedName": "magazine_release_push_claims"
+    },
+    {
       "path": "supabase/migrations/20261223143500_offerwall_activity_listed_diamonds_and_missing_claim.sql",
       "sha256": "7ea03bd3d1a672c9edc8b68a826de8f2ec393964e5fbffa34fee73c34191f75d",
       "installedVersion": "20261223144639",
