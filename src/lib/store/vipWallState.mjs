@@ -21,7 +21,7 @@
  * trial state can appear.
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
-import { FREE_THROWS_WITHOUT_VIP, VIP_WALL_PRICES } from '../../data/vipWall.js';
+import { VIP_WALL_PRICES } from '../../data/vipWall.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After this the expired screen stops and the ordinary offer returns. */
@@ -56,7 +56,7 @@ export function vipSavings(usage, serverPrices) {
   return (
     used.rabbitHunts * prices.rabbit_hunt +
     used.timeBanks * prices.time_bank_seconds +
-    Math.max(0, used.throwables - FREE_THROWS_WITHOUT_VIP) * prices.throwable
+    Math.max(0, used.throwables - prices.throwable_free) * prices.throwable
   );
 }
 

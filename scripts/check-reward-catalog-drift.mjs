@@ -40,6 +40,7 @@
 // config with no imports of its own, so it loads standalone.
 import { REWARDS } from '../src/config/diamondRewards.js';
 import { DAY_PASS_DIAMONDS, PASS_HOURS } from '../src/content/product/passes.mjs';
+import { VIP_WALL_PRICES } from '../src/data/vipWall.js';
 import { resilientFetch } from './ci/lib/resilient-fetch.mjs';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -143,6 +144,21 @@ for (const [pass, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) {
     if (sold[pass]?.diamond_cost !== diamonds || sold[pass]?.duration_hours !== PASS_HOURS) {
         problems.push(`pass ${pass}: sold=${JSON.stringify(sold[pass] ?? null)} printed=${diamonds} for ${PASS_HOURS} hours (src/content/product/passes.mjs)`);
     }
+}
+
+// WHAT ONE USE COSTS WITHOUT VIP (2026-12-24). The wall went live printing the
+// member's price: 5 where the server charged 10. Its fallback is compared with the
+// two columns fn_feature_price charges a player without VIP from.
+const uses = await resilientFetch('feature-pricing', `${url.replace(/\/+$/, '')}/rest/v1/feature_pricing?feature=in.(rabbit_hunt,time_bank_seconds,throwable)&select=feature,diamond_cost,diamond_cost_without_vip,monthly_free_without_vip`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+});
+const charged = {};
+for (const row of Array.isArray(uses) ? uses : []) {
+    charged[row.feature] = row.diamond_cost_without_vip ?? row.diamond_cost;
+    if (row.feature === 'throwable') charged.throwable_free = row.monthly_free_without_vip ?? 0;
+}
+for (const [use, printed] of Object.entries(VIP_WALL_PRICES)) {
+    if (charged[use] !== printed) problems.push(`one use of ${use} without VIP: charged=${JSON.stringify(charged[use] ?? null)} printed=${printed} (src/data/vipWall.js)`);
 }
 
 if (problems.length) {

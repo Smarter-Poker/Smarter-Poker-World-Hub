@@ -91,9 +91,9 @@ test('allowances come from the one copy and prices from the server', () => {
     assert.doesNotMatch(code(path), /['"`>]\s*(?:500|200|4,?000)\s+(?:A Month|Rabbit|Time Bank|Throwable|Left|Used)/i, path);
   }
   // A re-price in the database changes the wall with no release.
-  const repriced = visibleVipWallRows({ prices: { rabbit_hunt: 10, throwable: 2 } });
-  assert.equal(repriced.find((row) => row.id === 'rabbit-hunt').without, '10 Diamonds Each');
-  assert.match(repriced.find((row) => row.id === 'throwables').without, /Then 2 Diamonds Each$/);
+  const repriced = visibleVipWallRows({ prices: { rabbit_hunt: 12, throwable: 3, throwable_free: 4 } });
+  assert.equal(repriced.find((row) => row.id === 'rabbit-hunt').without, '12 Diamonds Each');
+  assert.equal(repriced.find((row) => row.id === 'throwables').without, '4 Free A Month, Then 3 Diamonds Each');
   assert.deepEqual(vipWallPrices({ rabbit_hunt: -1, throwable: 'x' }), vipWallPrices(null));
 });
 
@@ -142,8 +142,8 @@ test('no figure is invented: a missing number is missing', () => {
   assert.equal(vipUsageMeters(null), null);
   assert.deepEqual(vipUsageMeters({ rabbitHunts: 3 }).map((meter) => meter.id), ['rabbitHunts'], 'an unread meter is left out');
   assert.equal(vipSavings(null), null);
-  // 10 hunts and 4 time banks at 5, and 5 throws past the 30 free ones at 1.
-  assert.equal(vipSavings({ rabbitHunts: 10, timeBanks: 4, throwables: 35 }, { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1 }), 75);
+  // 10 hunts at 10, 4 time banks at 15, and 25 throws past the 10 free ones at 2.
+  assert.equal(vipSavings({ rabbitHunts: 10, timeBanks: 4, throwables: 35 }, { rabbit_hunt: 10, time_bank_seconds: 15, throwable: 2, throwable_free: 10 }), 210);
   assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 })[0].left, VIP_MONTHLY_ALLOWANCES.rabbitHunts - 1);
   assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 }, { lifetime: true })[0].limit, null);
   for (const path of ['src/components/vip/VipWall.jsx', 'src/lib/store/useVipWall.js']) assert.doesNotMatch(read(path), /fixture|mock/i, path);
