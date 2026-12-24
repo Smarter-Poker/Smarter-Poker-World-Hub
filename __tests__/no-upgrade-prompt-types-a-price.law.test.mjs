@@ -70,7 +70,9 @@ test('no upgrade prompt types a price', () => {
 test('the old modal is gone and every gate opens the popup that sells at the server\'s price', () => {
   assert.equal(existsSync(join(root, 'src/components/ui/VIPGateModal.js')), false);
   const gated = [...walk('src'), ...walk('pages')].filter((path) => /\buseVIPGate\('/.test(read(path)));
-  assert.equal(gated.length, 6, gated.join(', '));
+  // A player's own notes are never behind a gate: only a 26th new note is refused, by the database.
+  assert.ok(!gated.some((path) => path.endsWith('PlayerNotes.js')), 'player notes are gated again');
+  assert.equal(gated.length, 5, gated.join(', '));
   for (const path of gated) {
     assert.doesNotMatch(read(path), /VIPGateModal/, path);
     assert.match(read(path), /\{upgradePopup && <FeatureGatePopup \{\.\.\.upgradePopup\}/, path);
