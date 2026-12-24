@@ -18,7 +18,7 @@ const PUBLISHER_ORG = Object.freeze({
   url: CANONICAL_ORIGIN,
   logo: {
     '@type': 'ImageObject',
-    url: 'https://smarter.poker/images/smarter-poker-logo.png',
+    url: 'https://smarter.poker/smarter-poker-logo.png',
   },
 });
 
