@@ -183,3 +183,72 @@ test("the Passport line shows the server's numbers and none of its own", async (
   const art = await readFile(new URL("../public/rewards/daily-v2/catalog.json", import.meta.url), "utf8");
   assert.doesNotMatch(art, /4 Diamonds|4 \/ 12 \/ 48/);
 });
+
+test("a missed date is asked about before the check-in pays, with the server's price", async () => {
+  const { streakChoice, protectionLine, protectCopy, dateCopy } = await import(
+    "../src/lib/rewards/passportMember.mjs"
+  );
+  const offer = { automatic: false, held: false, dates: [], canBuy: true, covers: "2026-12-22", price: 30 };
+  const waiting = { program: "daily_v1", waitsForChoice: true, protection: offer };
+  assert.equal(streakChoice(waiting), "2026-12-22");
+  assert.equal(streakChoice({ ...waiting, waitsForChoice: false }), null);
+  assert.equal(streakChoice({ program: "daily_v1", protection: offer }), null, "an older database never asks");
+  assert.equal(streakChoice({ ...waiting, program: "legacy" }), null);
+  assert.equal(streakChoice(null), null);
+  assert.equal(dateCopy("2026-12-22"), "December 22");
+  assert.equal(protectCopy(waiting), "Protect My Streak, 30 Diamonds");
+  assert.equal(protectionLine({}), "", "terms without protection say nothing");
+  assert.equal(protectionLine({ protection: { automatic: true } }), "VIP Forgives One Missed Date In Any 7");
+  assert.equal(protectionLine({ protection: { held: true } }), "Streak Shield Ready For Your Next Missed Date");
+  assert.equal(passportAction("POST", { action: "protect" }), "protect");
+  assert.equal(passportAction("GET", { action: "protect" }), "status");
+
+  const { readFile } = await import("node:fs/promises");
+  const read = (file) => readFile(new URL(file, import.meta.url), "utf8");
+  const route = await read("../pages/api/rewards/daily-login.js");
+  assert.match(route, /action === 'visit' && req\.body\?\.canAsk === true \? \{ p_answer: 'can_ask' \}/);
+  assert.match(route, /member\.rpc\('fn_protect_my_streak', \{\s*p_request_id: requestId, p_lane: 'hub'/);
+  assert.match(await read("../src/components/rewards/PassportVisit.jsx"), /requestPassport\("visit", \{ canAsk: true \}\)/);
+});
+
+test("the answer buys once, settles once, and survives a lost reply", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const member = await import("../src/lib/rewards/passportMember.mjs");
+  const source = (await readFile(new URL("../src/lib/rewards/passportClient.js", import.meta.url), "utf8"))
+    .replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  const calls = [];
+  let replies = [];
+  const fetch = async (url, options) => {
+    calls.push(JSON.parse(options.body));
+    const reply = replies.shift();
+    if (reply === "lost") throw new Error("offline");
+    return { ok: reply.status === 200, status: reply.status, json: async () => reply.body };
+  };
+  const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) } };
+  const answer = new Function("supabase", "fetch", "chicagoRewardDate", "streakChoice",
+    source + "; return answerStreakChoice;")(supabase, fetch, member.chicagoRewardDate, member.streakChoice);
+  const ok = (body) => ({ status: 200, body: { success: true, program: "daily_v1", ...body } });
+  const refused = (error) => ({ status: 409, body: { success: false, program: "daily_v1", error } });
+  const run = async (list, ...args) => { calls.length = 0; replies = list; return answer(...args); };
+  const actions = () => calls.map((c) => c.action + (c.canAsk ? "?" : ""));
+
+  await run([ok({ settled: 1 })], "u", false);
+  assert.deepEqual(actions(), ["visit"], "Start Again spends nothing");
+
+  await assert.rejects(run(["lost"], "u", true));
+  const first = calls[0].requestId;
+  await assert.rejects(run([ok({}), "lost"], "u", true));
+  assert.equal(calls[0].requestId, first, "the same purchase is asked about again");
+  assert.equal((await run([ok({ settled: 2 })], "u", true)).settled, 2);
+  assert.deepEqual(actions(), ["visit"], "a bought shield is not bought twice");
+
+  assert.equal((await run([ok({ ahead: true })], "u", true, false)).ahead, true);
+  assert.deepEqual(actions(), ["protect"], "a shield bought ahead never stamps a visit");
+  assert.notEqual(calls[0].requestId, first);
+
+  await run([refused("already_protected"), ok({ waitsForChoice: false })], "u", true);
+  assert.deepEqual(actions(), ["protect", "visit?"], "answered in another tab");
+  const open = { waitsForChoice: true, protection: { covers: "2026-12-22" } };
+  await assert.rejects(run([refused("insufficient_diamonds"), ok(open)], "u", true), /Not Have Enough Diamonds/);
+  assert.deepEqual(actions(), ["protect", "visit?"], "a refusal never settles at day 1 by itself");
+});
