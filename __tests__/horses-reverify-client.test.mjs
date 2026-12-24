@@ -1,5 +1,5 @@
 /**
- * /horses console - re-verification pass, client side (index.js and the pure
+ * /admin console - re-verification pass, client side (index.js and the pure
  * helpers under src/components/horses that it grew for it).
  *
  * Each block names the finding it closes from
@@ -34,7 +34,7 @@ const ROOT = new URL('../', import.meta.url);
 const read = (path) => path === INDEX
   ? readHorsesConsoleSource()
   : readFile(new URL(path, ROOT), 'utf8');
-const INDEX = 'pages/horses/index.js';
+const INDEX = 'pages/admin/index.js';
 
 /** Source with block and line comments removed, for "no X remains" checks. */
 function codeOnly(src) {
@@ -333,7 +333,7 @@ test('L-1: urlNeedsNormalising is true for a bare URL and for an unknown tab tha
   const stable = { activeTab: 'stable', caSection: 'overview' };
   assert.equal(urlMatchesState(stable, { tab: 'bogus' }), true, 'the resolver maps bogus to the default');
   assert.equal(urlNeedsNormalising(stable, { tab: 'bogus' }), true, 'so the bar must be rewritten');
-  assert.equal(urlNeedsNormalising(stable, {}), true, 'a bare /horses gets ?tab= stamped in');
+  assert.equal(urlNeedsNormalising(stable, {}), true, 'a bare /admin gets ?tab= stamped in');
   assert.equal(urlNeedsNormalising(stable, { tab: 'stable' }), false, 'a correct URL is left alone');
   assert.equal(urlNeedsNormalising(stable, { tab: ['stable', 'mint'] }), false);
   assert.equal(urlNeedsNormalising(stable, null), true);

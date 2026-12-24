@@ -101,7 +101,7 @@ function getPageChips(path) {
         { label: 'Pot odds', q: 'How are pot odds calculated?' },
         { label: 'Equity', q: 'What is equity realization?' },
     ];
-    if (p.includes('horses')) return [
+    if (p === '/admin' || p.includes('horses')) return [
         { label: 'Add a Horse persona', q: 'How do I add a new Horse persona to the Horses admin?' },
         { label: 'Content pipeline', q: 'What does the Horses content pipeline do and how do I trigger it?' },
         { label: 'View missed questions', q: 'How do I see what questions Geeves could not answer?' },

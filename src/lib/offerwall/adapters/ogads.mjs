@@ -242,6 +242,7 @@ const ogadsAdapter = {
       body: ctx?.body,
       env,
       requestUrl: ctx?.requestUrl,
+      ip: ctx?.ip,
     });
     const userId = String(event?.userId || '');
     const transactionId = String(event?.transactionId || ogadsTransactionId({

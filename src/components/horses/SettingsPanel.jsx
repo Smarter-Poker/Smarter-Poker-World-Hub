@@ -7,7 +7,7 @@ import {
   useStableAdminStore,
 } from '../../stores/stableAdminStore';
 import { hasPermission } from './operatorPermissions';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 const SYNC_CHANNEL = 'horses-admin-sync';
 

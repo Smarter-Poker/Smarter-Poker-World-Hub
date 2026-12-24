@@ -6,7 +6,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import admantumAdapter, {
   admantumClickUrl,
   admantumDevice,
@@ -38,11 +38,11 @@ function sampleApiOffer(overrides = {}) {
   };
 }
 
-test('AdMantum adapter matches the shared offer contract and stays unregistered here', () => {
+test('AdMantum adapter matches the shared offer contract and ships in the bundle', () => {
   assert.equal(isOfferwallAdapter(admantumAdapter), true);
   assert.equal(admantumAdapter.id, 'admantum');
   assert.deepEqual(admantumAdapter.requiredEnv, ['ADMANTUM_APP_ID', 'ADMANTUM_SECRET_KEY']);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'admantum'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(admantumAdapter), true);
 });
 
 test('offers API URL carries app id, user subid, ip and omits single-device choke by default unless strictDevice is true', () => {

@@ -1,0 +1,165 @@
+/**
+ * LAW: the causes behind the Earn Diamonds faults found on 2026-12-24.
+ * Why each one broke: .agent/audits/2026-12-24-earn-diamonds-root-causes.md
+ */
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+import { BUNDLED_ADAPTERS, OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { buildOfferFeed, clearOfferFeedCache } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { quarantineUnpaidOffer } from '../src/lib/offerwall/missingClaim.mjs';
+import { CANARY_PARTNERS, evaluateProviderCanary, runLivePostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
+import { getProvider } from '../src/lib/offerwall/providers.mjs';
+import { MICRO_TASK_PROVIDERS, getMicroTaskProvider } from '../src/lib/offerwall/engine/registry.mjs';
+import { detectPartnerAnomalies } from '../src/lib/offerwall/engine/sync.mjs';
+import { STREAK_BONUSES, computeStreak } from '../src/lib/offerwall/streakBonus.mjs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const ENV = {
+  OFFERWALLGG_PUBLIC_KEY: 'p', OFFERWALLGG_SECRET_KEY: 'gg', OFFERWALLGG_PLACEMENT_ID: '1',
+  ADMANTUM_APP_ID: '1', ADMANTUM_SECRET_KEY: 'ad',
+  REWARDTYM_PARTNER_ID: '1', REWARDTYM_WEBHOOK_SECRET: 'rt',
+  OFFERY_API_KEY: 'o', OFFERY_SECRET_KEY: 'os',
+  GEMIAD_SECRET_KEY: 'gs',
+  RAPIDOREACH_APP_ID: 'ra', RAPIDOREACH_APP_KEY: 'rk', RAPIDOREACH_SECRET: 'rs',
+  OGADS_API_KEY: 'og', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
+  MYLEAD_POSTBACK_SECRET: 'ml',
+};
+
+test('every adapter file is bundled, and nothing looks a module up on disk', () => {
+  const files = readdirSync(new URL('../src/lib/offerwall/adapters/', import.meta.url))
+    .filter((name) => name.endsWith('.mjs') && !['index.mjs', 'contract.mjs'].includes(name))
+    .map((name) => name.replace('.mjs', '')).sort();
+  assert.deepEqual(BUNDLED_ADAPTERS.map((adapter) => adapter.id).sort(), files);
+  const folder = new URL('../src/lib/offerwall/', import.meta.url);
+  for (const name of readdirSync(folder, { recursive: true }).map(String).filter((item) => item.endsWith('.mjs'))) {
+    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /await import\(|existsSync|readdirSync|pathToFileURL/, `${name} loads code at runtime`);
+  }
+});
+
+test('every partner adapter is in the daily sync list', () => {
+  for (const adapter of BUNDLED_ADAPTERS) {
+    if (adapter.id === 'smarterpoker') continue;
+    assert.ok(getMicroTaskProvider(adapter.id), `${adapter.id} would never stock the catalog`);
+  }
+});
+
+test('the canary signs a real call for every partner that can be switched on', () => {
+  for (const { id } of MICRO_TASK_PROVIDERS) {
+    if (!BUNDLED_ADAPTERS.some((adapter) => adapter.id === id)) continue;
+    assert.ok(CANARY_PARTNERS.includes(id), `${id} has no canary`);
+    const row = evaluateProviderCanary(getProvider(id), ENV);
+    assert.deepEqual({ refusal: row.refusal, tampered: row.tampered, signed: row.signed }, { refusal: true, tampered: true, signed: true }, id);
+  }
+});
+
+test('the canary fails when a partner accepts a forgery, refuses a good call, or its route does not refuse', async () => {
+  const gg = getProvider('offerwallgg');
+  const open = { ...gg, parse: (input) => ({ ...gg.parse(input), verified: true, transactionId: 't' }) };
+  assert.equal(evaluateProviderCanary(open, ENV).ok, false);
+  const shut = { ...gg, parse: (input) => ({ ...gg.parse(input), verified: false }) };
+  assert.equal(evaluateProviderCanary(shut, ENV).ok, false);
+  const answer = (status, body) => async () => ({ status, text: async () => body });
+  assert.equal((await runLivePostbackCanary([gg], ENV, { fetchImpl: answer(403, 'Invalid signature') })).ok, true);
+  assert.equal((await runLivePostbackCanary([gg], ENV, { fetchImpl: answer(403, '<html>blocked</html>') })).ok, false);
+  assert.equal((await runLivePostbackCanary([gg], ENV, { fetchImpl: answer(503, 'Provider is not configured') })).ok, false);
+  assert.equal((await runLivePostbackCanary([gg], ENV, { fetchImpl: async () => { throw new Error('down'); } })).ok, false);
+});
+
+test('the canary runs with the daily sync and its result is kept', () => {
+  const cron = read('pages/api/cron/micro-task-sync.js');
+  assert.match(cron, /await runLivePostbackCanary\(enabledProviders\(process\.env\), process\.env\)/);
+  assert.match(cron, /runMicroTaskSync\(\{ supabase, env: process\.env, canary \}\)/);
+  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /report\.canary = proof/);
+});
+
+test('a wall-only partner is never reported as a broken feed, and any other empty partner is', () => {
+  const recentSyncs = ['2026-12-23', '2026-12-24'].map((day) => ({
+    started_at: `${day}T10:00:00Z`,
+    provider_counts: ['rewardtym', 'admantum'].map((id) => ({ id, enabled: true, rawCount: 0, gatedCount: 0 })),
+  }));
+  const found = detectPartnerAnomalies({ providers: [{ id: 'rewardtym', enabled: true }, { id: 'admantum', enabled: true }], recentSyncs });
+  assert.deepEqual(found.map((item) => item.provider), ['admantum']);
+});
+
+const credits = (...stamps) => stamps.map((created_at) => ({ status: 'credited', created_at }));
+
+test('a streak counts Chicago days with a partner-paid credit', () => {
+  const now = Date.parse('2026-12-24T18:00:00Z');
+  // 05:30 UTC on the 24th is 23:30 on the 23rd in Chicago.
+  const streak = computeStreak(credits('2026-12-24T05:30:00Z', '2026-12-22T18:00:00Z', '2026-12-21T18:00:00Z'), now);
+  assert.equal(streak.currentDays, 3);
+  assert.equal(streak.startDay, '2026-12-21');
+  const screened = [...credits('2026-12-24T12:00:00Z'), { status: 'screened_out', created_at: '2026-12-23T18:00:00Z' }];
+  assert.equal(computeStreak(screened, now).currentDays, 1);
+  // Daylight saving ends on 2026-11-01.
+  assert.equal(computeStreak(credits('2026-11-02T18:00:00Z', '2026-11-01T18:00:00Z', '2026-10-31T18:00:00Z'), Date.parse('2026-11-02T20:00:00Z')).currentDays, 3);
+});
+
+test('the header promises only a bonus that is listed in one place', () => {
+  assert.equal(computeStreak(credits('2026-12-24T18:00:00Z'), Date.parse('2026-12-24T18:00:00Z')).nextBonusDiamonds, STREAK_BONUSES[0]?.diamonds ?? 0);
+  for (const file of ['src/components/diamond-store/UnifiedEarnFeed.jsx', 'src/lib/offerwall/unifiedEarnFeed.mjs', 'src/lib/offerwall/feed/aggregate.mjs']) {
+    assert.doesNotMatch(read(file), /nextBonusDiamonds:\s*[1-9]|bonusDiamonds:\s*\d/, `${file} holds its own bonus amount`);
+  }
+});
+
+function claimsDb(rows, error = null) {
+  const hidden = [];
+  const chain = { select: () => chain, eq: () => chain, in: () => chain, limit: async () => ({ data: rows, error }) };
+  return { hidden, from: (table) => (table === 'micro_task_offers'
+    ? { update: (patch) => ({ eq: () => ({ is: async () => { hidden.push(patch.hidden_reason); return { error: null }; } }) }) }
+    : chain) };
+}
+
+test('five different players claiming an offer that never paid hides it', async () => {
+  const offer = { provider: 'ogads', offerId: '9' };
+  const claims = (count) => Array.from({ length: count }, (_, i) => ({ user_id: `u${i}`, event: 'missing_claim' }));
+  const hides = async (rows, error) => { const db = claimsDb(rows, error); await quarantineUnpaidOffer(db, offer); return db.hidden; };
+  assert.deepEqual(await hides(claims(5)), ['unpaid_claims']);
+  assert.deepEqual(await hides(claims(4)), []);
+  assert.deepEqual(await hides(claims(9).map((row) => ({ ...row, user_id: 'one-player' }))), []);
+  assert.deepEqual(await hides([...claims(9), { user_id: 'x', event: 'credit' }]), []);
+  assert.deepEqual(await hides(null, { message: 'down' }), []);
+  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /existing\?\.hidden_reason === UNPAID_CLAIMS_REASON/);
+});
+
+test('a player outside the United States gets partner offers for their own country, not the US catalog', async () => {
+  await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} } });
+  const saved = OFFERWALL_ADAPTERS.slice();
+  const asked = [];
+  const position = OFFERWALL_ADAPTERS.findIndex((adapter) => adapter.id === 'admantum');
+  OFFERWALL_ADAPTERS[position] = {
+    ...saved[position],
+    fetchOffers: async ({ country, userId }) => {
+      asked.push(country);
+      return [{ id: `live-${country}`, provider: 'admantum', title: `Puzzle ${country}`, category: 'games', payoutDiamonds: 100, clickUrl: `https://admantum.com/c?uid=${userId}` }];
+    },
+  };
+  try {
+    const catalogRows = [{ provider: 'admantum', offer_id: 'us-1', title: 'US Puzzle', category: 'games', payout_diamonds: 90, status: 'live', tracking_url: 'https://admantum.com/c?uid=[USER_ID]' }];
+    const env = { ADMANTUM_APP_ID: '1', ADMANTUM_SECRET_KEY: 's' };
+    const ids = async (country) => {
+      clearOfferFeedCache();
+      const feed = await buildOfferFeed({ userId: USER, env, catalogRows, req: { headers: country ? { 'x-vercel-ip-country': country } : {} } });
+      return feed.offers.filter((offer) => offer.provider === 'admantum').map((offer) => offer.id);
+    };
+    assert.deepEqual(await ids('US'), ['admantum:us-1']);
+    assert.deepEqual(await ids(''), ['admantum:us-1']);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(await ids('GB'), ['admantum:live-GB']);
+  } finally {
+    OFFERWALL_ADAPTERS.splice(0, OFFERWALL_ADAPTERS.length, ...saved);
+    clearOfferFeedCache();
+  }
+});
+
+test('the feed verifies the token locally and checks the session beside the player rows', () => {
+  const route = read('pages/api/offerwall/feed.js');
+  assert.doesNotMatch(route, /requireAuth|auth\.getUser/);
+  assert.match(route, /await Promise\.all\(\[\s*playerSessionVerdict\(/);
+  assert.match(route, /session === 'revoked'\) return res\.status\(401\)/);
+  assert.match(route, /session !== 'alive'\) return res\.status\(503\)/);
+  assert.ok(route.indexOf("session !== 'alive'") < route.indexOf('buildOfferFeed({'));
+  assert.match(route, /Server-Timing/);
+});

@@ -1,7 +1,7 @@
 /**
- * useOperatorFetch - the one authorized fetch for the /horses console.
+ * useOperatorFetch - the one authorized fetch for the /admin console.
  *
- * Wraps the pattern pages/horses/index.js has always used (bearer token from
+ * Wraps the pattern pages/admin/index.js has always used (bearer token from
  * getFreshAccessToken, JSON in and out, never call res.json() blind on an HTML
  * error page) and adds the two things it was missing:
  *
@@ -10,7 +10,7 @@
  *      in this console: switching tabs mid-flight landed a response into a panel
  *      that no longer existed, and a hung read left a panel spinning for ever
  *      with no error and no retry. See withRequestTimeout below.
- *   2. The operator envelope surfaced. Every /horses route now answers
+ *   2. The operator envelope surfaced. Every /admin route now answers
  *      { success, error, code, requestId } (docs/horses/PHASE1-CONTRACTS.md),
  *      so a thrown Error carries `.code` and `.requestId` and the operator can
  *      quote the request id when something is wrong.

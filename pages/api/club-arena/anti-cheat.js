@@ -146,7 +146,7 @@ try {
         }
       }
 
-      // Platform staff operating from /horses are not members of every club
+      // Platform staff operating from /admin are not members of every club
       // they moderate. Without this branch they were 403'd on every club they
       // did not personally belong to, which is all of them.
       const { data: callerProfile } = await getSupabase()

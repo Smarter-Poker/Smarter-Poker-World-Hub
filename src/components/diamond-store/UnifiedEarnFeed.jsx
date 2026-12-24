@@ -791,7 +791,7 @@ export default function UnifiedEarnFeed() {
   const selectedInProgress = selected
     ? inProgressItems.find((item) => item.id === selected.id) || null
     : null;
-  const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 3, nextBonusDiamonds: 150, earnedTodayCount: 0 };
+  const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 0, nextBonusDiamonds: 0, earnedTodayCount: 0 };
   const referralProgress = feed?.referralProgress || { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
   const nextBestTask = offers.find((item) => item && !isFeaturedPlayerSurvey(item)) || offers[0] || null;
   const latestCreditedOffer = completedRows[0] || null;
@@ -859,13 +859,13 @@ export default function UnifiedEarnFeed() {
             <span
               className={styles.streakPill}
               role="img"
-              aria-label={`Daily Micro Task Streak: ${streak.currentDays} Days. Next Bonus: +${streak.nextBonusDiamonds} Diamonds At ${streak.nextMilestoneDays} Days`}
+              aria-label={`Daily Micro Task Streak: ${streak.currentDays} Days.${streak.nextBonusDiamonds > 0 ? ` Next Bonus: +${streak.nextBonusDiamonds} Diamonds At ${streak.nextMilestoneDays} Days` : ''}`}
             >
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
                 <path fill="currentColor" d="M13.5 2.5c.4 3.2-1.2 5.3-3 7.1-1.6 1.6-2.5 3.1-2.5 5.1 0 2.7 2.1 4.8 4.8 4.8 2.9 0 5.2-2.3 5.2-5.3 0-3.3-2.1-6.5-4.5-11.7Z" />
               </svg>
               <span>
-                {streak.currentDays} Day Streak · Next +{streak.nextBonusDiamonds.toLocaleString()} Diamonds At {streak.nextMilestoneDays}d
+                {streak.currentDays} Day Streak{streak.nextBonusDiamonds > 0 ? ` · Next +${streak.nextBonusDiamonds.toLocaleString()} Diamonds At ${streak.nextMilestoneDays}d` : ''}
               </span>
             </span>
             <span className={styles.guaranteeBadge}>

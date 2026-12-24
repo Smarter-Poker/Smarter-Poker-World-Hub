@@ -1,5 +1,5 @@
 /**
- * /horses console - Phase 1 contract tests.
+ * /admin console - Phase 1 contract tests.
  *
  * TWO KINDS OF ASSERTION, and the split is deliberate.
  *
@@ -40,7 +40,7 @@ const read = (path) => path === INDEX
   ? readHorsesConsoleSource()
   : readFile(new URL(path, ROOT), 'utf8');
 
-const INDEX = 'pages/horses/index.js';
+const INDEX = 'pages/admin/index.js';
 const COMPONENT_DIR = 'src/components/horses/';
 
 const EM_DASH = '—';
@@ -94,7 +94,7 @@ test('an unknown, empty or missing tab falls back to the registry default', () =
   assert.equal(resolveInitialSection({ section: 'ledger' }), 'ledger');
 });
 
-test('urlMatchesState treats a bare /horses as the default view', () => {
+test('urlMatchesState treats a bare /admin as the default view', () => {
   // This is what stops the write effect fighting the read effect on a URL
   // that says the same thing in fewer characters.
   assert.equal(urlMatchesState({ activeTab: 'stable', caSection: 'overview' }, {}), true);
@@ -105,7 +105,7 @@ test('urlMatchesState treats a bare /horses as the default view', () => {
   assert.equal(urlMatchesState({ activeTab: 'mint', caSection: 'overview' }, {}), false);
 });
 
-test('THE DEEP-LINK REGRESSION: /horses?tab=mint is never rewritten to ?tab=stable', () => {
+test('THE DEEP-LINK REGRESSION: /admin?tab=mint is never rewritten to ?tab=stable', () => {
   const query = { tab: 'mint' };
   // What the read effect seeds.
   const seeded = { activeTab: resolveInitialTab(query), caSection: resolveInitialSection(query) };
@@ -646,7 +646,7 @@ test('the tab and the Club Arena section are mirrored into the URL', async () =>
   assert.match(src, /queuedUrlStateRef\.current = pending\.activeTab === state\.activeTab[\s\S]*?\? null[\s\S]*?: state;/);
   assert.match(src, /Promise\.resolve\(navigation\)[\s\S]*?finishWrite\(completed === false\)[\s\S]*?finishWrite\(true\)/);
   assert.match(src, /event\.currentTarget\.dataset\.tabid/);
-  assert.match(app, /resolvedPath === '\/hub\/reels' \|\| resolvedPath === '\/horses'[\s\S]*?\? resolvedPath[\s\S]*?: router\.asPath/);
+  assert.match(app, /resolvedPath === '\/hub\/reels' \|\| resolvedPath === '\/admin'[\s\S]*?\? resolvedPath[\s\S]*?: router\.asPath/);
   assert.ok(!src.includes('urlWriteEpoch'), 'URL writes must not depend on a render-driven retry counter');
   assert.match(src, /if \(!urlSyncedRef\.current\) return;/);
   // The registry owns the default section.

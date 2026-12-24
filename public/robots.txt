@@ -27,7 +27,7 @@
 # The site is not behind Cloudflare; the line states the policy machine-readably
 # for any crawler that honours it.
 #
-# /horses IS THE STAFF ADMIN CONSOLE (AEO phase 3, 2026-09-17). An email and
+# /admin IS THE STAFF ADMIN CONSOLE (AEO phase 3, 2026-09-17). An email and
 # password form, a roster table and an SQL console, gated on profiles.is_admin.
 # It sat in the sitemap at priority 0.7 and returned 11 words and no title to a
 # crawler. It left the sitemap; disallowing it here stops a crawler spending
@@ -48,7 +48,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -78,7 +78,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -106,7 +106,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -134,7 +134,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -162,7 +162,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -190,7 +190,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -218,7 +218,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -246,7 +246,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -274,7 +274,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -304,7 +304,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -332,7 +332,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -360,7 +360,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -388,7 +388,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -418,7 +418,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -446,7 +446,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -474,7 +474,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -502,7 +502,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -530,7 +530,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth
@@ -558,7 +558,7 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
-Disallow: /horses
+Disallow: /admin
 Disallow: /auth/
 Disallow: /clear-cache
 Disallow: /hub/reset-auth

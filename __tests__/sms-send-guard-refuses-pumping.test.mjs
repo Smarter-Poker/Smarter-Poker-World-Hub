@@ -33,12 +33,20 @@ test('legitimate: US, Canadian and allowed overseas mobiles pass', () => {
     for (const cc of ['US', 'CA']) assert.ok(SMS_ALLOWED_COUNTRIES.includes(cc));
 });
 
+test('legitimate: low-risk developed markets can verify (owner direction 2026-12-24)', () => {
+    // Czechia is the number that was refused before the list was widened.
+    assert.equal(checkSmsDestination('+420601123456').ok, true);
+    for (const cc of ['CZ', 'PL', 'JP', 'SG', 'IS']) assert.ok(SMS_ALLOWED_COUNTRIES.includes(cc), cc);
+    for (const cc of ['JM', 'NG', 'IN', 'BR', 'RU', 'PK']) assert.ok(!SMS_ALLOWED_COUNTRIES.includes(cc), cc);
+});
+
 test('restricted: pumping destinations are refused before anything is counted or sent', () => {
     const cases = [
         ['+18765551234', 'country'],   // Jamaica, a +1 number outside the US and Canada
         ['+12684641234', 'country'],   // Antigua
         ['+2348012345678', 'country'], // Nigeria
-        ['+919812345678', 'country'],  // India (not on the allowlist yet)
+        ['+919812345678', 'country'],  // India (not on the allowlist)
+        ['+80012345678', 'country'],   // international freephone, no country
         ['+19005551234', 'line_type'], // US premium rate
         ['+18005551234', 'line_type'], // US toll free
         ['+447000000000', 'line_type'], // UK personal-number redirect
@@ -148,7 +156,7 @@ const routeDb = () => fakeSupabase({
     tables: { sms_otp_codes: [], sms_otp_send_log: [] },
 });
 
-test('restricted: send-otp refuses a Caribbean +1 number: no code row, no text, no call (FAILS before the fix)', async () => {
+test('restricted: send-otp refuses a Caribbean +1 number: no code row, no text, no call', async () => {
     const db = routeDb();
     const { post, texts } = await sendRoute(db);
     for (const channel of ['sms', 'call']) {
@@ -157,6 +165,15 @@ test('restricted: send-otp refuses a Caribbean +1 number: no code row, no text, 
     }
     assert.equal(texts.length, 0);
     assert.equal(db.tables.sms_otp_codes.length, 0);
+});
+
+test('legitimate: send-otp sends a Czech code (+420) through Twilio Verify', async () => {
+    const db = routeDb();
+    const { post, texts } = await sendRoute(db);
+    const res = await post({ phone: '601123456', countryCode: '+420' });
+    assert.equal(res.statusCode, 200);
+    assert.equal(texts.length, 1);
+    assert.equal(texts[0].to, '+420601123456');
 });
 
 test('legitimate: send-otp sends a US code through Twilio Verify', async () => {

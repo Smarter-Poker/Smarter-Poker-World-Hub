@@ -525,8 +525,8 @@ const staticPages = [
   // The host guide (2026-12-18): static, linked from host setup and every home-games page.
   { path: '/hub/home-games/host-guide', priority: '0.6', changefreq: 'monthly' },
 
-  // /horses IS THE STAFF ADMIN CONSOLE, NOT A PRODUCT (AEO phase 3,
-  // 2026-09-17). pages/horses/index.js is HorsesAdmin: an email and password
+  // /admin IS THE STAFF ADMIN CONSOLE, NOT A PRODUCT (AEO phase 3,
+  // 2026-09-17). pages/admin/index.js is HorsesAdmin: an email and password
   // form, a roster table and an SQL console, gated on profiles.is_admin. It
   // sat here at priority 0.7. Measured on production as OAI-SearchBot it
   // returned 11 words and no <title> at all, because its head sits below the

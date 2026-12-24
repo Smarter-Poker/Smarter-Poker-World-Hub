@@ -20,7 +20,7 @@ export default {
 };
 ```
 
-2. Leave `index.mjs` alone. The registry loads `src/lib/offerwall/adapters/<id>.mjs` when that file exists. A missing file is skipped and no offers are invented.
+2. Import it in `index.mjs` and add it to `BUNDLED_ADAPTERS`, add the partner to `MICRO_TASK_PROVIDERS` in `../engine/registry.mjs` (set `wallOnly` when it has no per-offer API), and add its signing rule to `../postbackCanary.mjs`. The law `__tests__/earn-diamonds-root-causes.law.test.mjs` fails until all three exist. Never look an adapter up on disk: that works in tests and fails in production.
 3. Set the env keys on Vercel project hub-vanguard. Optional `PARTNER_ENABLED=0` keeps a configured partner out of the feed.
 
 `fetchOffers` returns rows that `normalizeOffer` can read. `payoutDiamonds` is whole Diamonds. A missing or zero payout is dropped. `clickUrl` must carry our stable user subid (the Supabase auth UUID) so the existing postback can credit. If `fetchOffers` returns nothing, `getFallbackTile` may return one repeatable wall tile for a survey router with no per-offer API.

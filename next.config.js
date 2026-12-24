@@ -800,9 +800,6 @@ const nextConfig = {
     // include makes sure the folder ships with the route. Pinned by PRINT 4 in
     // __tests__/magazine-print.law.test.mjs.
     'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
-    // Adapter PRs add .mjs files under this folder. The feed route discovers
-    // those modules at runtime. README.md and other non-adapter files stay out.
-    'pages/api/offerwall/feed': ['src/lib/offerwall/adapters/*.mjs'],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.
@@ -1179,7 +1176,7 @@ const nextConfig = {
       // falls back to its default-src. Without this line the REPORT-ONLY
       // policy judged every script by default-src 'self' and reported each
       // hashed inline script and every listed host on every page load (four
-      // POSTs to /api/security/csp-report per /horses load, which failed
+      // POSTs to /api/security/csp-report per /admin load, which failed
       // e2e/025-horses-console-phase9.spec.ts "no automatic production
       // mutations" on 2026-12-11). Both policies must agree on scripts, so
       // they share one constant. script-src-attr is not repeated: here it
@@ -2107,6 +2104,10 @@ const nextConfig = {
     return [
       // Standard RSS alias -> canonical syndication feed
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
+      // The Stable Admin console moved from /horses to /admin on 2026-12-24 (owner:
+      // no smarter.poker address may say horses). Old bookmarks and links already
+      // sent in messages keep working; the query string is carried over.
+      { source: '/horses/:path*', destination: '/admin/:path*', permanent: true },
       // Pages merged into a page that answers the same search, and their .md twins
       ...buildMergedPageRedirects(),
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;

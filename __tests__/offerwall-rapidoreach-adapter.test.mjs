@@ -7,7 +7,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import adapter, {
   RAPIDOREACH_SURVEYS_URL,
   rapidoreachCountryLanguageCode,
@@ -53,7 +53,7 @@ test('RapidoReach adapter matches the shared offerwall contract', () => {
     'RAPIDOREACH_APP_KEY',
     'RAPIDOREACH_SECRET',
   ]);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'rapidoreach'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(adapter), true);
 });
 
 test('RapidoReach stays off unless RAPIDOREACH_ENABLED is on', async () => {
