@@ -16,7 +16,6 @@ import {
   enabledOfferwallAdapters,
   loadRegisteredOffers,
   registerOfferwallAdapter,
-  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 
 function snapshotAdapters() {
@@ -26,7 +25,6 @@ function snapshotAdapters() {
 function restoreAdapters(saved) {
   OFFERWALL_ADAPTERS.length = 0;
   OFFERWALL_ADAPTERS.push(...saved);
-  resetOfferwallAdapterLoadForTests();
 }
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -128,7 +126,6 @@ test('optional PROVIDER_ENABLED hides a configured partner', () => {
 test('stub registry starts empty and can load a later adapter', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   assert.equal(OFFERWALL_ADAPTERS.length, 0);
   assert.deepEqual(enabledOfferwallAdapters({ PARTNER_API_KEY: 'k' }), []);
 
@@ -170,7 +167,6 @@ test('stub registry starts empty and can load a later adapter', async () => {
 test('a failed provider is isolated from the rest of the feed', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   const failed = await isolateProvider('broken', async () => {
     throw new Error('upstream_down');
   });
@@ -215,7 +211,6 @@ test('a failed provider is isolated from the rest of the feed', async () => {
 test('empty fetchOffers uses the fallback wall tile', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   const adapter = {
     id: 'survey-fixture',
     name: 'Surveys',

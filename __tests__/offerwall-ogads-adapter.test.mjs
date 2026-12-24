@@ -11,7 +11,7 @@ import {
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
 import { filterOffersByQuality } from '../src/lib/offerwall/qualityGate.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const API_KEY = 'ogads-adapter-fixture-key';
@@ -34,7 +34,7 @@ function paidOffer(overrides = {}) {
   };
 }
 
-test('OGAds adapter matches the shared contract and stays unregistered', () => {
+test('OGAds adapter matches the shared contract and ships in the bundle', () => {
   assert.equal(isOfferwallAdapter(ogadsAdapter), true);
   assert.equal(ogadsAdapter.id, 'ogads');
   assert.deepEqual(ogadsAdapter.requiredEnv, [
@@ -42,7 +42,7 @@ test('OGAds adapter matches the shared contract and stays unregistered', () => {
     'OGADS_AFFILIATE_ID',
     'OGADS_API_ENDPOINT',
   ]);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'ogads'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(ogadsAdapter), true);
 });
 
 test('click URLs carry the signed user subid', () => {

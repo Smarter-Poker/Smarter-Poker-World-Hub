@@ -12,7 +12,6 @@ import offerwallGgAdapter from '../src/lib/offerwall/adapters/offerwallgg.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
 import {
   OFFERWALL_ADAPTERS,
-  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 
 test('registry lists every current partner and keeps RapidoReach off by default', () => {
@@ -128,7 +127,6 @@ test('Chicago 4 AM window matches CST and CDT UTC hours', () => {
 test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAdaptersLoaded', async () => {
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   try {
     const loaded = await loadRegisteredAdapters();
     const byId = new Map(loaded.map((row) => [row.provider.id, row.adapter]));
@@ -140,7 +138,6 @@ test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAd
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
-    resetOfferwallAdapterLoadForTests();
   }
 });
 
@@ -195,7 +192,6 @@ test('fetchProviderCatalog omits synthetic 8.8.8.8 IP and bot UA for Offerwall.G
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
-    resetOfferwallAdapterLoadForTests();
   }
 });
 

@@ -11,6 +11,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { isChicagoDailySyncWindow } from '../../../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
+import { enabledProviders } from '../../../src/lib/offerwall/providers.mjs';
+import { runLivePostbackCanary } from '../../../src/lib/offerwall/postbackCanary.mjs';
 import { recordOperationalAlerts, alertEventKey } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 60 };
@@ -46,7 +48,22 @@ async function handler(req, res) {
   }
 
   try {
-    const result = await runMicroTaskSync({ supabase, env: process.env });
+    const canary = await runLivePostbackCanary(enabledProviders(process.env), process.env);
+    if (!canary.ok) {
+      try {
+        await recordOperationalAlerts(canary.results.filter((row) => !row.ok).map((row) => ({
+          source: 'micro-task-engine',
+          event_key: alertEventKey({ canary: row.id, day: new Date().toISOString().slice(0, 10) }),
+          alertname: 'MicroTaskPostbackCanaryFailed',
+          status: 'firing',
+          severity: 'error',
+          payload: { provider: row.id, ...row, summary: `The ${row.id} postback failed its daily check` },
+        })));
+      } catch (_) {
+        // The result is still stored with the sync and shown to operators.
+      }
+    }
+    const result = await runMicroTaskSync({ supabase, env: process.env, canary });
     const failed = (result.providers || []).filter((item) => item.ok === false);
     if (failed.length) {
       try {
