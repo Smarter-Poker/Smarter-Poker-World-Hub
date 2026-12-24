@@ -7,12 +7,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { REWARDS } from '../src/config/diamondRewards.js';
 import { BUNDLED_ADAPTERS, OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
-import { buildOfferFeed, buildUserOfferHistory, clearOfferFeedCache, normalizeCatalogOfferRows } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { buildOfferFeed, buildUserOfferHistory, clearOfferFeedCache, normalizeCatalogOfferRows, OFFER_FEED_CACHE_MS } from '../src/lib/offerwall/feed/aggregate.mjs';
 import { readNewCredits } from '../src/lib/offerwall/creditWatch.mjs';
 import { payoutBoostColumns } from '../src/lib/offerwall/feedIntelligence.mjs';
 import { quarantineUnpaidOffer } from '../src/lib/offerwall/missingClaim.mjs';
 import { CANARY_PARTNERS, evaluateProviderCanary, runLivePostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
-import { getProvider } from '../src/lib/offerwall/providers.mjs';
+import cpxAdapter from '../src/lib/offerwall/adapters/cpx.mjs';
+import { primeUrlHash } from '../src/lib/offerwall/crypto.mjs';
+import { isAllowedPartnerClickHost } from '../src/lib/offerwall/launchInspect.mjs';
+import { PRIME_POSTBACK_IPS, getProvider } from '../src/lib/offerwall/providers.mjs';
 import { MICRO_TASK_PROVIDERS, getMicroTaskProvider } from '../src/lib/offerwall/engine/registry.mjs';
 import { detectPartnerAnomalies } from '../src/lib/offerwall/engine/sync.mjs';
 import { STREAK_BONUSES, computeStreak, payStreakBonuses } from '../src/lib/offerwall/streakBonus.mjs';
@@ -28,6 +31,8 @@ const ENV = {
   RAPIDOREACH_APP_ID: 'ra', RAPIDOREACH_APP_KEY: 'rk', RAPIDOREACH_SECRET: 'rs',
   OGADS_API_KEY: 'og', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
   MYLEAD_POSTBACK_SECRET: 'ml',
+  CPX_APP_ID: '7', CPX_SECURE_HASH: 'cx',
+  PRIME_SURVEYS_APP_KEY: 'pk', PRIME_SURVEYS_POSTBACK_SECRET: 'ps',
 };
 
 test('every adapter file is bundled, and nothing looks a module up on disk', () => {
@@ -266,4 +271,49 @@ test('the credit toast reads payments, and waits for no database event', async (
   assert.ok(db.seen.some((call) => call[0] === 'eq' && call[2] === USER) && db.seen.some((call) => call[0] === 'gt' && call[2] === 'T1'));
   assert.equal((await readNewCredits(creditDb({ data: [row(25, 'offerwall_screenout', 'T4')] }), { userId: USER, since: 'T3' })).isScreenout, true);
   assert.equal(await readNewCredits(creditDb({ data: null, error: { message: 'down' } }), { userId: USER, since: 'T3' }), null);
+});
+
+test('CPX surveys are asked for one player and never enter the shared catalog', async () => {
+  assert.equal(getMicroTaskProvider('cpx').perPlayer, true);
+  assert.doesNotMatch(read('src/lib/offerwall/engine/fetchCatalog.mjs'), /cpx/i);
+  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /if \(provider\.perPlayer\) \{/);
+  assert.ok(OFFER_FEED_CACHE_MS <= 120_000, 'CPX allows 120 seconds');
+  let asked;
+  const link = (id) => `https://click.cpx-research.com/?k=${id}&subid_1=${USER}`;
+  const fetchImpl = async (url) => {
+    asked = new URL(url);
+    return { ok: true, json: async () => ({ status: 'success', surveys: [
+      { id: '1', loi: '6', payout: 40, payout_publisher_usd: '0.81', href: link('1'), statistics_rating_count: 9, statistics_rating_avg: 4.4 },
+      { id: '2', loi: '6', payout_publisher_usd: '0.50', href: 'https://click.cpx-research.com/?k=2' },
+      { id: '3', loi: '6', payout_publisher_usd: '0.50', href: `https://evil.example/?subid_1=${USER}` },
+      { id: '4', loi: '6', payout_publisher_usd: '0', href: link('4') },
+    ] }) };
+  };
+  const offers = await cpxAdapter.fetchOffers({ env: ENV, userId: USER, ip: '24.1.1.1', userAgent: 'x', fetchImpl });
+  assert.deepEqual(offers.map((offer) => [offer.id, offer.payoutDiamonds, offer.rating]), [['1', 81, 4.4]]);
+  assert.equal(asked.searchParams.get('ext_user_id'), USER);
+  assert.equal(asked.searchParams.get('subid_1'), USER);
+  assert.equal(asked.searchParams.get('ip_user'), '24.1.1.1');
+  assert.ok(isAllowedPartnerClickHost(new URL(offers[0].clickUrl).hostname), 'the launch route opens the link');
+  assert.deepEqual(await cpxAdapter.fetchOffers({ env: {}, userId: USER, ip: '24.1.1.1', fetchImpl: () => { throw new Error('asked without keys'); } }), []);
+});
+
+test('Prime payments follow their published postback', () => {
+  const prime = getProvider('primesurveys');
+  const call = (fields, { ip = PRIME_POSTBACK_IPS[0], salt = 'ps' } = {}) => {
+    const url = `https://smarter.poker/api/offerwall/primesurveys?${new URLSearchParams({ user: USER, tx_id: 't1', payout: '250', reward: '250', ...fields })}`;
+    const hash = primeUrlHash(url, salt);
+    return prime.parse({ query: { ...Object.fromEntries(new URL(url).searchParams), hash }, env: ENV, ip, requestUrl: `${url}&hash=${hash}` });
+  };
+  const paid = call({ type: '1' });
+  assert.deepEqual([paid.verified, paid.kind, paid.diamonds, paid.userId, paid.transactionId], [true, 'credit', 250, USER, 't1'], 'the reward is paid, never the unclear payout');
+  assert.equal(call({ type: '7', status: 'COMPLETED' }).kind, 'credit');
+  assert.equal(call({ type: '2' }).kind, 'screenout');
+  for (const [type, status] of [['11', 'PENDING'], ['18', 'IN_PROGRESS'], ['7', 'PENDING'], ['99', '']]) {
+    assert.deepEqual([call({ type, status }).kind, call({ type, status }).diamonds], ['pending', 0], `${type} ${status}`);
+  }
+  const back = call({ type: '9', status: 'RECONCILED', tx_id: 'R-t1', reward: '-250' });
+  assert.deepEqual([back.kind, back.diamonds, back.transactionId], ['reversal', -250, 't1'], 'a take-back names the payment it takes back');
+  assert.equal(call({ type: '1' }, { salt: 'wrong' }).verified, false);
+  assert.equal(call({ type: '1' }, { ip: '203.0.113.9' }).verified, false);
 });

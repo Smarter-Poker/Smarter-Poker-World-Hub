@@ -35,7 +35,7 @@ The optional Suggested For You profile is stored in `offerwall_player_profile`. 
 | Monlix | `https://smarter.poker/api/offerwall/monlix?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&virtual_currency_reward={virtual_currency_reward}&status={status}&secret={secretKey}` |
 | inBrain.ai | `https://smarter.poker/api/offerwall/inbrain` |
 | TimeWall | `https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}` |
-| Prime Surveys | `https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}` |
+| Prime (surveys and games) | `https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&status={status}&reward={reward}&payout={payout}&offer_id={offer_hash}&offer_name={offer_name}&event_id={task_uuid}&event_name={task_name}` (Prime adds `hash`; set the dashboard to 100 Diamonds per dollar) |
 | TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
 | RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
 | RewardTym | `https://smarter.poker/api/offerwall/rewardtym` |
@@ -56,7 +56,7 @@ Providers:
 
 - BitLabs: `BITLABS_API_TOKEN`, `BITLABS_APP_SECRET`
 - ayeT-Studios: `AYET_ADSLOT_ID`, `AYET_API_KEY`
-- CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`
+- CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`. Surveys are asked for per player and never stored in the shared catalog
 - TheoremReach: `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET`
 - AdGem: `ADGEM_APP_ID`, `ADGEM_POSTBACK_KEY`, optional `ADGEM_POSTBACK_IPS`
 - Lootably: `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_POSTBACK_SECRET`
@@ -67,7 +67,7 @@ Providers:
 - Monlix: `MONLIX_APP_KEY`, `MONLIX_APP_ZONE_ID`, `MONLIX_SECRET_KEY`
 - inBrain.ai: `INBRAIN_WALL_URL` (include `{userId}`), `INBRAIN_CALLBACK_SECRET`
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
-- Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
+- Prime: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET` (the dashboard security hash salt). No offer feed yet: their docs do not show the link format, and our launch route opens only links that carry the player id
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
 - RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. The Earn Diamonds tab stays hidden until `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
