@@ -4,25 +4,22 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 
 const root = resolve(import.meta.dirname, '..');
-const page = readFileSync(resolve(root, 'pages/hub/diamond-store.js'), 'utf8');
-const styles = readFileSync(
-  resolve(root, 'src/components/store/VipMembershipPage.module.css'),
-  'utf8'
-);
+const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const page = read('pages/hub/diamond-store.js');
+const wall = read('src/components/vip/VipWall.jsx');
 
-test('VIP benefits have same-page jump links and collapsible category groups', () => {
-  assert.match(page, /aria-label="VIP Page Sections"/);
-  assert.match(page, /href="#vip-benefits-platform"/);
-  assert.match(page, /href="#vip-benefits-arena"/);
-  assert.match(page, /href="#vip-faq"/);
-  assert.match(page, /className=\{vipStyles\.benefitGroup\}/);
-  assert.match(page, /<details[\s\S]*?id=\{group\.id\}[\s\S]*?open/);
+test('the VIP page keeps its same-page targets: the wall and the questions', () => {
+  assert.match(wall, /id="vip-wall"/);
+  assert.match(read('src/components/vip/VipKit.jsx'), /href="\/hub\/vip-membership#vip-wall"/);
+  assert.match(page, /helpHref="#vip-faq"/);
   assert.match(page, /id="vip-faq"/);
 });
 
-test('VIP category navigation retains touch targets and visible keyboard focus', () => {
+test('VIP controls retain touch targets, visible keyboard focus and clear scroll targets', () => {
+  const styles = read('src/components/store/VipMembershipPage.module.css');
   assert.match(styles, /\.action, \.heroAction[\s\S]*?min-height: 50px/);
-  assert.match(readFileSync(resolve(root, 'src/components/diamond-store/DiamondStoreShell.module.css'), 'utf8'), /:focus-visible/);
-  assert.match(styles, /\.benefitGroup summary/);
+  assert.match(read('src/components/diamond-store/DiamondStoreShell.module.css'), /:focus-visible/);
+  assert.match(styles, /\.faq summary:focus-visible/);
   assert.match(styles, /scroll-margin-top: 120px/);
+  assert.match(read('src/components/vip/VipWall.module.css'), /\.wall \{[^}]*scroll-margin-top/);
 });

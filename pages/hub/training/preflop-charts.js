@@ -30,7 +30,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import useVIPGate from '../../../src/hooks/useVIPGate';
 
 const BottomSheet = dynamic(() => import('../../../src/components/ui/BottomSheet'), { ssr: false });
-const VIPGateModal = dynamic(() => import('../../../src/components/ui/VIPGateModal'), { ssr: false });
+const FeatureGatePopup = dynamic(() => import('../../../src/components/gates/FeatureGatePopup'), { ssr: false });
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import at from '../../../src/styles/training/analysis-tools.module.css';
@@ -144,7 +144,7 @@ export default function PreflopCharts() {
   useTrainingBus('preflop-charts');
   
   // Filters
-  const { allowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal } = useVIPGate('gto-training');
+  const { allowed, showUpgradeModal, upgradePopup } = useVIPGate('gto-training');
   const [scenario, setScenario] = useState('rfi');
   const [position, setPosition] = useState('BTN');
   const [selectedStackKey, setSelectedStackKey] = useState('cash_6max_100');
@@ -977,11 +977,7 @@ export default function PreflopCharts() {
           </section>
         </div>
       </div>
-      <VIPGateModal
-        visible={upgradeModalVisible}
-        onClose={hideUpgradeModal}
-        featureName="Advanced Preflop Charts"
-      />
+      {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
       <ConnectionToast />
       <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
         <SmarterAccountUnlockGate

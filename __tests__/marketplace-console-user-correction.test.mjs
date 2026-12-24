@@ -218,7 +218,8 @@ test('VIP choices use silver crown details with live text and selected plan sema
 
   assert.match(vipSource, /className=\{styles\.vipCardCrown\} aria-hidden="true"/);
   assert.match(vipSource, /className=\{styles\.vipPlanName\}/);
-  assert.match(vipSource, /className=\{styles\.vipDiamondPrice\}/);
+  // VIP is bought with money only (2026-12-22): the card prints no Diamond price.
+  assert.doesNotMatch(vipSource, /vipDiamondPrice|Or [\s\S]{0,60}Diamonds/);
   assert.match(vipSource, /onClick=\{\(\) => onSelect\(plan\.id\)\}/);
   assert.match(vipSource, /aria-pressed=\{isSelected\}/);
   assert.doesNotMatch(vipSource, /MarketplaceConsoleVipPlanCard|<Gem|<Crown/);
@@ -445,7 +446,7 @@ test('Diamond package cards expose a readable commerce hierarchy without ornamen
   }
   assert.match(showcase, /className=\{styles\.packageBreakdown\}[\s\S]{0,80}?data-package-bonus/);
   assert.match(showcase, /<dt>Base Amount<\/dt>/);
-  assert.match(showcase, /<dt>Bonus<\/dt>/);
+  assert.match(showcase, /<dt>\{pkg\.bonusLabel \|\| 'Bonus'\}<\/dt>/);
   assert.match(showcase, /<span>Price<\/span>[\s\S]*?\$\{formatStoreUsd\(pkg\.price/);
   assert.match(showcase, /catalogState === 'database'\s*\?\s*'Buy Package'/);
   assert.match(showcase, /catalogState === 'loading'[\s\S]*?'Verifying\.\.\.'/);
