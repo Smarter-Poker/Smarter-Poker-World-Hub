@@ -112,15 +112,6 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey, from 
     return { ok: false, error: lastError };
 }
 
-export function ownerPhone() {
-    const raw = trim(process.env.DIGEST_ALERT_PHONE) || trim(process.env.MY_PHONE_NUMBER);
-    if (!raw) return null;
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return `+1${digits}`;
-    if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-    return digits ? `+${digits}` : null;
-}
-
 /**
  * Where Twilio reports each text's final carrier result (delivered /
  * undelivered + error code). Dan, 2026-11-05: a 200 from Twilio only means
@@ -189,15 +180,18 @@ export async function filterSuppressedPhones(sb, candidatePhones, { chunkSize = 
     return suppressed;
 }
 
-/** Texts the owner by default; pass `to` (E.164) to text someone else. */
-export async function sendSms(body, { fetchImpl = fetch, to: toOverride = null, sb = null, suppressionCheck = smsNumberSuppressed } = {}) {
+/**
+ * Texts `to` (E.164). There is no default number: until 2026-12-24 a call
+ * without one texted the owner and skipped the carrier-refused list. The owner
+ * is messaged instead (src/lib/ops/ownerMessenger.mjs).
+ */
+export async function sendSms(body, { fetchImpl = fetch, to = null, sb = null, suppressionCheck = smsNumberSuppressed } = {}) {
     const sid = trim(process.env.TWILIO_ACCOUNT_SID);
     const token = trim(process.env.TWILIO_AUTH_TOKEN);
     const from = trim(process.env.TWILIO_PHONE_NUMBER);
-    const to = toOverride || ownerPhone();
     if (!sid || !token || !from) return { ok: false, error: 'Twilio not configured' };
-    if (!to) return { ok: false, error: toOverride === null ? 'No owner phone configured' : 'No phone number' };
-    if (toOverride && await suppressionCheck(to, { sb })) {
+    if (!to) return { ok: false, error: 'No phone number' };
+    if (await suppressionCheck(to, { sb })) {
         return { ok: false, suppressed: true, error: 'number refused by the carrier (suppressed)' };
     }
     try {
