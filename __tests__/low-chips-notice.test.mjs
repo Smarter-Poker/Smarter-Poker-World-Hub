@@ -7,8 +7,6 @@ import { readFileSync } from 'node:fs';
 import { decideLowChips, inSendHours, runLowChipsNotices } from '../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { LIFECYCLE_TRIGGERS, buildLowChipsCopy, renderLifecycleEmail } from '../src/lib/promoCampaigns/lifecycleEngine.mjs';
 
-process.env.NEWS_UNSUBSCRIBE_SECRET ||= 'test-only-secret';
-process.env.CRON_SECRET ||= 'test-only-secret';
 const NOON = new Date('2026-12-24T18:00:00Z'); // noon in Chicago
 const CLUB = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 const row = (over = {}) => ({
