@@ -65,6 +65,7 @@ import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMont
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
 import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';
 import { strategySpotsForPeriod } from './strategySpotCatalog.mjs';
+import { withFrozenStorySlugs } from './magazineStoryPages.mjs';
 import { KEY_TAKEAWAY_PREFIX, currentStrategyWriteup } from './strategyDesk.mjs';
 import { buildCleanNonEchoingDeck, stripScraperBylinePrefix } from './vaultHarvester.mjs';
 
@@ -2338,7 +2339,7 @@ export async function compileMonthlyMagazineIssue(
         });
         // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the
         // page, and the verdict travels with the issue at meta.qualityGate.
-        const { manifest, report: qualityGate } = runMagazineQualityGate(builtManifest, {
+        const { manifest: gatedManifest, report: qualityGate } = runMagazineQualityGate(builtManifest, {
             vaultItems,
             now: new Date(nowMs),
         });
@@ -2358,6 +2359,13 @@ export async function compileMonthlyMagazineIssue(
             : existingIssue?.status === 'published'
               ? 'published'
               : 'review';
+
+        // A public issue's story addresses never move (magazineStoryPages.mjs): every write of a
+        // published issue freezes its story slugs, seeded from the manifest that was live.
+        const manifest =
+            nextStatus === 'published'
+                ? withFrozenStorySlugs(gatedManifest, existingIssue?.status === 'published' ? existingIssue.manifest_json : null)
+                : gatedManifest;
 
         const nowIso = new Date().toISOString();
         const clampedTitle = (manifest.title || `${MAGAZINE_MASTHEAD} - ${period}`).slice(0, 240);
