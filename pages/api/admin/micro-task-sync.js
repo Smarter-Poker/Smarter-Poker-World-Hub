@@ -9,6 +9,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
 import { clearOfferFeedCache } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { clearBaseCatalogCache } from '../../../src/lib/offerwall/feedIntelligence.mjs';
 
 async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,6 +31,7 @@ async function handler(req, res) {
       env: process.env,
     });
     clearOfferFeedCache();
+    clearBaseCatalogCache();
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({
       ok: Boolean(result?.ok),

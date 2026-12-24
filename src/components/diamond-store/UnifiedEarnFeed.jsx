@@ -26,6 +26,9 @@ import {
   SURVEY_DISCLOSURE,
   buildEarnDiamondsDeepLink,
   categoryLabel,
+  filterOffers,
+  hideCompletedOffers,
+  quickFilterCounts,
   formatRemainingClaimCountdown,
   isFeaturedPlayerSurvey,
   isHostedWallOffer,
@@ -60,6 +63,34 @@ function frameOfferUrl(raw) {
   } catch {
     return '';
   }
+}
+
+const QUICK_PILL_NAMES = Object.freeze({
+  quick_wins: 'Quick Wins',
+  high_reward: '1,000+ Diamonds',
+  top_rated: 'Top Rated',
+  saved: 'Saved',
+});
+
+function clientDeviceId() {
+  if (typeof navigator === 'undefined') return '';
+  const ua = String(navigator.userAgent || '').toLowerCase();
+  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+  if (/android/.test(ua)) return 'android';
+  return 'desktop';
+}
+
+/** Pre-launch eligibility pills derived only from what the offer itself says. */
+function eligibilityChecklist(offer) {
+  const text = `${offer?.requirements || ''} ${offer?.description || ''}`.toLowerCase();
+  const devices = Array.isArray(offer?.devices) ? offer.devices.map((d) => String(d).toLowerCase()) : [];
+  const mine = clientDeviceId();
+  const isInstall = offer?.category === 'app-installs' || offer?.category === 'games' || /\binstall\b/.test(text);
+  return [
+    { id: 'new_users', label: 'New Users Only', ok: /new (users|players|customers|accounts)|first[- ]time (user|player)/.test(text) },
+    { id: 'first_install', label: 'First-Time Install', ok: isInstall && !offer?.previouslyInstalled },
+    { id: 'device_match', label: 'Device Match', ok: devices.length === 0 || !mine || devices.includes(mine) },
+  ];
 }
 
 function rawOfferIdOf(offer) {
@@ -100,6 +131,8 @@ export default function UnifiedEarnFeed() {
   const [ratingNotice, setRatingNotice] = useState('');
   const [creditToast, setCreditToast] = useState(null);
   const sentinelRef = useRef(null);
+  const sheetRef = useRef(null);
+  const triggerRef = useRef(null);
   const deepLinkHandledRef = useRef(false);
   const urlFiltersHydratedRef = useRef(false);
 
@@ -190,7 +223,7 @@ export default function UnifiedEarnFeed() {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(FEED_PATH, {
+        const response = await fetch(`${FEED_PATH}?sort=for_you`, {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
@@ -284,6 +317,89 @@ export default function UnifiedEarnFeed() {
     };
   }, [state.feed?.userId]);
 
+  // Live settle toast: offerwall_ledger INSERT for the signed-in player (guarded, optional).
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const authUser = getAuthUser();
+    const uid = String(authUser?.id || state.feed?.userId || '').trim();
+    if (!uid) return undefined;
+    let toastTimer = null;
+    let realtimeSub = null;
+    try {
+      realtimeSub = subscribeResilientRealtimeChannel({
+        supabase,
+        isPrivate: true,
+        onReconnect: () => {},
+        createChannel: (instanceSuffix) =>
+          supabase
+            .channel(`earn-diamonds-ledger-${uid}-${instanceSuffix}`)
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'offerwall_ledger', filter: `user_id=eq.${uid}` },
+              (payload) => {
+                const row = payload?.new;
+                const settled = String(row?.status || '').toLowerCase();
+                const amount = Number(row?.diamonds || 0);
+                if (!row || amount <= 0 || (settled !== 'credited' && settled !== 'screened_out')) return;
+                setCreditToast({ amount: Math.floor(amount), isScreenout: settled === 'screened_out' });
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => setCreditToast(null), 7000);
+                setReloadKey((k) => k + 1);
+              },
+            ),
+      });
+    } catch {
+      realtimeSub = null;
+    }
+    return () => {
+      if (toastTimer) clearTimeout(toastTimer);
+      if (realtimeSub && typeof realtimeSub.dispose === 'function') realtimeSub.dispose();
+    };
+  }, [state.feed?.userId]);
+
+  // Offer sheet: remember the trigger, close on Escape, trap Tab, restore focus on close.
+  useEffect(() => {
+    if (!selected || typeof document === 'undefined') return undefined;
+    if (!triggerRef.current) triggerRef.current = document.activeElement;
+    const node = sheetRef.current;
+    if (node && typeof node.focus === 'function') node.focus();
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSelected(null);
+        return;
+      }
+      if (event.key !== 'Tab' || !sheetRef.current) return;
+      const focusable = sheetRef.current.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === sheetRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selected]);
+
+  useEffect(() => {
+    if (selected || !triggerRef.current) return;
+    const trigger = triggerRef.current;
+    triggerRef.current = null;
+    if (trigger && typeof trigger.focus === 'function' && document.contains(trigger)) trigger.focus();
+  }, [selected]);
+
   const feed = state.feed;
 
   // Deep-link support: /hub/smarter-rewards?offer=<id>
@@ -347,6 +463,21 @@ export default function UnifiedEarnFeed() {
     ));
   }, [feed, started, claimedIds]);
 
+  const quickCounts = useMemo(() => {
+    const base = hideCompletedOffers(feed?.offers, feed?.completed);
+    return quickFilterCounts(
+      filterOffers(base, { category, device, duration, provider, query }),
+      { favoriteIds },
+    );
+  }, [feed, category, device, duration, provider, query, favoriteIds]);
+  const bestInProgress = useMemo(() => {
+    const rows = inProgressItems.filter((item) => Array.isArray(item.milestones) && item.milestones.length >= 2);
+    if (rows.length === 0) return null;
+    return [...rows].sort((a, b) => {
+      const ratio = (item) => (Number(item.paidMilestonesCount) || 0) / item.milestones.length;
+      return ratio(b) - ratio(a) || (Number(b.payoutDiamonds) || 0) - (Number(a.payoutDiamonds) || 0);
+    })[0];
+  }, [inProgressItems]);
   const shown = offers.slice(0, visibleCount);
   const hasFeedSurvey = Boolean(feed?.featured)
     || (feed?.offers || []).some((offer) => isFeaturedPlayerSurvey(offer));
@@ -800,9 +931,7 @@ export default function UnifiedEarnFeed() {
           <div className={styles.quickPresets} role="group" aria-label="Quick Filter Presets">
             {QUICK_FILTER_PRESETS.map((preset) => {
               const active = quick === preset.id;
-              const label = preset.id === 'saved'
-                ? `Saved (${favoriteIds.length})`
-                : preset.label;
+              const label = `${QUICK_PILL_NAMES[preset.id] || preset.label} (${(quickCounts[preset.id] || 0).toLocaleString()})`;
               return (
                 <button
                   key={preset.id}
@@ -925,8 +1054,38 @@ export default function UnifiedEarnFeed() {
             ) : null}
           </p>
 
+          {bestInProgress ? (
+            <div className={styles.resumeBanner}>
+              <button
+                type="button"
+                className={styles.chip}
+                onClick={() => {
+                  const match = (feed?.offers || []).find((item) => item.id === bestInProgress.id);
+                  setLaunchNotice('');
+                  setSelected(match || bestInProgress);
+                }}
+              >
+                Resume Your Best In-Progress Task
+              </button>
+              <span className={styles.muted}>
+                {bestInProgress.title} · {Number(bestInProgress.paidMilestonesCount) || 0} / {bestInProgress.milestones.length} Milestones Paid
+              </span>
+            </div>
+          ) : null}
+
           {shown.length === 0 ? (
-            <p className={styles.muted}>No Matching Micro Tasks Or Surveys Found. Try Clearing A Filter.</p>
+            <div className={styles.emptyRecovery}>
+              <p className={styles.muted}>No Matching Micro Tasks Or Surveys Found. Try Clearing A Filter.</p>
+              <button
+                type="button"
+                className={styles.button}
+                onClick={() => (device && !category && !duration && !provider && !query && !quick
+                  ? patchPrefs({ device: '' })
+                  : patchPrefs({ category: '', device: '', duration: '', provider: '', query: '', quick: '' }))}
+              >
+                {device && !category && !duration && !provider && !query && !quick ? 'Show All Devices' : 'Reset Filters'}
+              </button>
+            </div>
           ) : (
             <div className={styles.list}>
               {shown.map(renderCard)}
@@ -1036,6 +1195,8 @@ export default function UnifiedEarnFeed() {
             onClick={() => setSelected(null)}
           />
           <div
+            ref={sheetRef}
+            tabIndex={-1}
             className={styles.sheet}
             role="dialog"
             aria-modal="true"
@@ -1070,6 +1231,16 @@ export default function UnifiedEarnFeed() {
               <p className={styles.disclosure}>{selected.matchReason}</p>
             ) : null}
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
+            <ul className={styles.eligibility} role="list" aria-label="Eligibility Checklist">
+              {eligibilityChecklist(selected).map((item) => (
+                <li
+                  key={item.id}
+                  className={item.ok ? `${styles.eligibilityPill} ${styles.eligibilityOk}` : styles.eligibilityPill}
+                >
+                  {item.label}
+                </li>
+              ))}
+            </ul>
             <div className={styles.ratingRow}>
               <span className={styles.ratingSummary}>
                 Rated {Number(selected.rating || 4.5).toFixed(1)} / 5 ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
