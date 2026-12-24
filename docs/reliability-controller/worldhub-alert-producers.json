@@ -37,6 +37,10 @@
       "kind": "twin-event",
       "via": "pages/api/cron/meta-oauth-canary.js posts :resolved twin naming open firing MetaOAuthCanaryFailed rows when report.ok && report.warnings.length === 0"
     },
+    "micro-task-engine": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/engine/syncAlerts.mjs (called daily by pages/api/cron/micro-task-sync.js) posts a resolved event naming every open firing row once that provider's catalog sync succeeds, or once a sync finishes after one that stopped, or once a partner whose postback check failed passes it again"
+    },
     "openclaw": {
       "kind": "twin-event",
       "via": "src/lib/training/driftAuditCron.mjs (resolveOpenDriftAuditAlerts) posts :resolved twins when training cache drift audit completes healthy"
