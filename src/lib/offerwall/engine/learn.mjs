@@ -99,11 +99,18 @@ export function pickFeaturedOffers(offers, summariesByKey, { surveyCompleted = f
   ));
   if (survey && !surveyCompleted) featured.push(survey.id);
 
-  const ranked = (Array.isArray(offers) ? offers : [])
+  const candidates = (Array.isArray(offers) ? offers : [])
     .filter((offer) => offer && offer.status !== 'hidden' && offer.status !== 'expired' && offer.id !== survey?.id)
     .map((offer) => {
       const summary = summariesByKey.get(offer.id) || summariesByKey.get(`${offer.provider}:${offer.offerId || offer.offer_id}`);
-      const minutes = summary?.medianMinutes || offer.estimatedMinutes || offer.estimated_minutes || 1;
+      return { offer, summary, minutes: summary?.medianMinutes || offer.estimatedMinutes || offer.estimated_minutes || null };
+    });
+  // An offer with no known time is ranked as if it took the typical known time,
+  // so not knowing neither lifts nor buries it. The number is not stored.
+  const typicalMinutes = median(candidates.map((row) => Number(row.minutes))) || 1;
+  const ranked = candidates
+    .map(({ offer, summary, minutes: known }) => {
+      const minutes = known || typicalMinutes;
       const diamonds = Number(offer.payoutDiamonds ?? offer.payout_diamonds) || 0;
       const rate = summary?.successRate ?? 0.8;
       return { id: offer.id, score: (diamonds / Math.max(minutes, 1)) * rate };

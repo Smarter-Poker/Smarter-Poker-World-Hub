@@ -18,6 +18,7 @@ import {
 } from '../../../src/lib/offerwall/settle.mjs';
 import { reportHeldConversion, reportSettlement, reportStreakBonusFailure } from '../../../src/lib/offerwall/settlementAlert.mjs';
 import {
+  activityDiamonds,
   activityEventFromSettle,
   offerIdFromPostback,
   recordOfferwallActivity,
@@ -146,7 +147,7 @@ export default async function handler(req, res) {
       offerId: offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
       event: activityEvent,
       transactionId: event.transactionId,
-      diamonds: result.diamonds || event.diamonds || 0,
+      diamonds: activityDiamonds(event, result),
       title: query.offer_name || query.of_name || query.campaign_name || '',
     });
   }

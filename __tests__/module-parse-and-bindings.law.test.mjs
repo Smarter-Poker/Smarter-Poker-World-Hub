@@ -31,6 +31,7 @@ import {
   validateWorkingTree,
 } from '../scripts/ci/check-module-parse-and-bindings.mjs';
 import { pinned, pinnedSource } from './pinned-actions.mjs';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -404,12 +405,13 @@ test('strict:false race closure: agent-autopilot.yml validates read-only merge-t
   assert.match(autopilotYml, /NPM_TOKEN:\s*\$\{\{\s*secrets\.NPM_AUTH_TOKEN\s*\}\}/);
 
   // Pre-Deploy Safety Checks must re-fetch origin/$BASE_BRANCH and re-run --merge-only right before finishing.
-  const safetyStart = ciYml.indexOf('\n  safety-checks:');
-  const notifyStart = ciYml.indexOf('\n  notify-failure:', safetyStart);
-  const safetyJob = ciYml.slice(safetyStart, notifyStart);
-  const check28bIdx = safetyJob.indexOf('CHECK 28b: Final pre-merge simulated merge-tree parity');
-  const pg17Idx = safetyJob.indexOf('Run PostgreSQL 17 Qualification Suites In Parallel');
-  assert.ok(check28bIdx > pg17Idx && pg17Idx > 0, 'CHECK 28b must run at the end of Pre-Deploy Safety Checks after PG17 suites');
-  assert.match(safetyJob.slice(check28bIdx), /git fetch --no-tags origin/);
-  assert.match(safetyJob.slice(check28bIdx), /--merge-only/);
+  // It is the last check of the part that reads the merge (the only step after
+  // it reports the duration), so nothing slow runs between it and the verdict.
+  const { steps } = requiredGate(ciYml);
+  const last = steps.find((step) => step.name?.startsWith('CHECK 28b: Final pre-merge simulated merge-tree parity'));
+  assert.ok(last, 'CHECK 28b left the required gate');
+  const part = steps.filter((step) => step.part === last.part);
+  assert.deepEqual(part.slice(part.indexOf(last) + 1).map((step) => step.name), ['Report Check Duration'], 'CHECK 28b must run at the end of its part');
+  assert.match(last.run, /git fetch --no-tags origin/);
+  assert.match(last.run, /--merge-only/);
 });

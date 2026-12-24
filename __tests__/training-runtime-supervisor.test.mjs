@@ -11,6 +11,7 @@ import {
   parseSupervisorMaxAttempts,
   runTrainingRuntimeAuditSupervisor,
 } from '../scripts/lib/training-runtime-supervisor.mjs';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -295,10 +296,13 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
       < safetyGate.indexOf('CHECK 24: Training server-authority contracts'),
     'the clean required runner must install authority-test dependencies before CHECK 24',
   );
-  const authorityInstallBlock = safetyGate.slice(
-    safetyGate.indexOf('Install Dependencies For Training Authority'),
-    safetyGate.indexOf('CHECK 24: Training server-authority contracts'),
-  );
+  // Every step that runs before CHECK 24 in its own part of the gate.
+  const { steps: gateSteps } = requiredGate(safetyGate);
+  const authority = gateSteps.find((step) => step.name?.startsWith('CHECK 24: Training server-authority contracts'));
+  const authorityPart = gateSteps.filter((step) => step.part === authority.part);
+  const beforeAuthority = authorityPart.slice(0, authorityPart.indexOf(authority));
+  assert.ok(beforeAuthority.some((step) => step.run === 'npm ci --ignore-scripts'), 'its part installs the locked tree first');
+  const authorityInstallBlock = beforeAuthority.map((step) => step.run ?? '').join('\n');
   assert.doesNotMatch(
     authorityInstallBlock,
     /npm install/,

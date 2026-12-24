@@ -32,7 +32,7 @@ import { md5Hex, safeEqual } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
   normalizeMilestones,
@@ -222,13 +222,7 @@ export function mapOfferyAdapterOffer(row, { env, userId, share = 1 } = {}) {
       ? body.events
       : [];
   const milestones = normalizeMilestones(rawEvents, env, 'offery');
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes({ ...body, ...row });
   const mapped = {
     id,
     provider: 'offery',

@@ -1,6 +1,7 @@
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import React from 'react';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import styles from './VipMembershipCard.module.css';
 
 /* PackageCard and MerchCard used to live here. Neither was imported
@@ -25,6 +26,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
      caller decides whether it applies to this viewer; the card only words it. */
   const intro = introOffer === true && plan.interval === 'month';
   const comeback = !intro && comebackOffer === true && plan.interval === 'month';
+  useVipOfferSeen(intro);
   const regularPrice = `$${formatStoreUsd(Number(plan.price) || 0)}`;
   return (
     <button

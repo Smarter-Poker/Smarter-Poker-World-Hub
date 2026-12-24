@@ -96,6 +96,18 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
         run: npm ci --ignore-scripts
 
+  # ONE REQUIRED NAME, FIVE PARALLEL PARTS (2026-12-24).
+  #
+  # Every check below used to run one after another in this one job, and each new
+  # check was appended to it: 7 minutes in November, 22 to 28 in December, while
+  # the runners beside it stood idle (median wait for a runner: 2 seconds). The
+  # steps now run in five parts at once, and this job is the one main requires.
+  # It passes only when every part passed: a skipped, cancelled or missing part
+  # is a failure, never a pass. __tests__/the-gate-runs-in-parallel.law.test.mjs
+  # keeps every part in `needs` and keeps this job from growing steps again.
+  #
+  # ADDING A CHECK: put its step in the part it belongs to (source, tests,
+  # training, postgres or scrapers), never here.
   safety-checks:
     name: Pre-Deploy Safety Checks
     # PULL REQUEST ONLY (2026-09-04). This ran again on every push to main -
@@ -105,9 +117,31 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
+    # always(): without it a failed part would SKIP this job, and GitHub counts
+    # a skipped required check as passed.
+    needs: [safety-source, safety-tests, safety-training, safety-postgres, safety-scrapers]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+
+    steps:
+      - name: Every part of the gate passed
+        env:
+          PARTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$PARTS" | jq -e 'length == 5 and all(.[]; .result == "success")' >/dev/null || {
+            echo "::error::A part of the safety gate did not pass. Open the part named above; this job only adds them up."
+            exit 1
+          }
+
+  # Reads the source, the merge with main and the live contracts. The only part
+  # that needs git history.
+  safety-source:
+    name: "Safety: source and live contracts"
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -128,7 +162,8 @@ jobs:
       # intentionally disabled. Several authority tests parse and transform
       # source through Babel, so a clean checkout must restore the lockfile-
       # exact dependency tree before this check runs.
-      - name: Setup Node.js For Training Authority
+      - &setup-node
+        name: Setup Node.js For Training Authority
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
@@ -207,14 +242,16 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
-      - name: Restore node_modules For Training Authority
+      - &restore-node-modules
+        name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Install Dependencies For Training Authority
+      - &install-node-modules
+        name: Install Dependencies For Training Authority
         if: steps.training-authority-nm-cache.outputs.cache-hit != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
@@ -230,14 +267,6 @@ jobs:
           node scripts/ci/check-module-parse-and-bindings.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node scripts/ci/check-vercelignore-parity.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node --test __tests__/module-parse-and-bindings.law.test.mjs
-
-      # CHECK 28B (Dec 14 /auth/login React #321 & Dec 15 /hub/messenger removeChild):
-      # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
-      # and verify Messenger DOM reconciliation safety invariants.
-      - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
-        run: |
-          node scripts/ci/check-react-hooks-rules.mjs
-          node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
 
       # CHECK 29 (incident 86bcafc1 / VercelDeploymentFailed): Every pre-build
       # test executed by Vercel (`scripts["build:vercel"]`) must also gate PRs
@@ -267,21 +296,6 @@ jobs:
 
       - name: Queued Open Claw Publications Keep Protected Source Identity
         run: node --test __tests__/openclaw-queued-publication.test.mjs __tests__/openclaw*.test.mjs
-
-      - name: Local Scraper Runtime Integrity And Delivery
-        run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
-
-      - name: Setup Python For PokerAtlas Session Contracts
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.13'
-
-      - name: PokerAtlas Persistence And Real Session Teardown Contracts
-        run: |
-          python -m venv "$RUNNER_TEMP/pnm-session-contracts"
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_persistence.py
-          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_history_truth.py
 
       - name: Poker Near Me Tour Calendar Truth
         run: node --test __tests__/poker-near-me-tour-calendar-truth.test.mjs __tests__/poker-near-me-tour-db-schedule.test.mjs __tests__/poker-near-me-tour-stop-scope.test.mjs __tests__/poker-near-me-data-truth.test.mjs __tests__/poker-near-me-coordinate-repair.test.mjs __tests__/poker-near-me-schedule-artifact-truth.test.mjs
@@ -564,88 +578,6 @@ jobs:
           __tests__/push-enrollment-nudge.test.mjs
           __tests__/message-notification-sender.test.mjs
 
-      - name: "CHECK 24: Training server-authority contracts"
-        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
-
-      - name: Training Featured Lobby Interactions And Catalog
-        run: >-
-          node --experimental-vm-modules --test
-          __tests__/training-approved-lobby-interactions.test.mjs
-          __tests__/training-approved-art.test.mjs
-          __tests__/training-casino-realism-catalog.test.mjs
-          __tests__/training-pio-v31-serving.test.mjs
-
-      - name: Training Phase 6 Public Certificate Safety
-        run: node --test __tests__/training-phase6-public-certificate.test.mjs
-
-      - name: Training Phase 6 Atomic Management SQL Safety
-        run: node --test __tests__/training-phase6-atomic-management-sql.test.mjs
-
-      # The behavioral migration verifiers exercise disposable PostgreSQL 17
-      # clusters. Ubuntu 24.04 ships PostgreSQL 16, which cannot model the PG17
-      # MAINTAIN privilege enforced in production. Both GitHub-hosted and the
-      # estate-linux self-hosted runners therefore install the exact official
-      # PGDG package. apt is idempotent, and the next step independently rejects
-      # a missing/wrong major or production-incompatible locale.
-      - name: Install PostgreSQL 17 For Training Authority On Linux Runners
-        if: runner.os == 'Linux'
-        run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl --fail --show-error --silent \
-            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
-            https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          . /etc/os-release
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update
-          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
-          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
-          sudo locale-gen en_US.UTF-8
-
-      - name: Resolve Exact PostgreSQL 17 Training Test Binaries
-        shell: bash
-        run: |
-          postgres_bin=''
-          candidates=(
-            "${PHASE6_POSTGRES_BIN:-}"
-            /usr/lib/postgresql/17/bin
-            /opt/homebrew/opt/postgresql@17/bin
-            /usr/local/opt/postgresql@17/bin
-            /usr/local/pgsql/bin
-          )
-          if command -v pg_config >/dev/null 2>&1; then
-            candidates+=("$(pg_config --bindir)")
-          fi
-          for candidate in "${candidates[@]}"; do
-            [ -n "$candidate" ] || continue
-            [ -x "$candidate/postgres" ] || continue
-            [ -x "$candidate/initdb" ] || continue
-            [ -x "$candidate/pg_ctl" ] || continue
-            [ -x "$candidate/psql" ] || continue
-            version="$($candidate/postgres --version)"
-            [[ "$version" == *" 17."* ]] || continue
-            postgres_bin="$candidate"
-            break
-          done
-          if [ -z "$postgres_bin" ]; then
-            echo "::error::CHECK 24C requires exact PostgreSQL 17 server binaries. Provision the self-hosted runner or repair the hosted PGDG install."
-            exit 1
-          fi
-          if ! locale -a | grep -Eiq '^en_US\.(UTF-8|utf8)$'; then
-            echo "::error::CHECK 24C requires en_US.UTF-8 so disposable PG17 clusters match production collation. Provision this locale on the runner."
-            exit 1
-          fi
-          echo "PHASE6_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
-          echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
-          "$postgres_bin/postgres" --version
-
-      - name: Verify Unlimited Arena Player Invites
-        run: node --test __tests__/arena-invites-postgres.test.mjs
-
-      - name: A Trivia Review Queue Alarm Waits For The Queue
-        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
-        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
-
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -661,267 +593,6 @@ jobs:
 
       - name: Social Articles And Immersive Reel Playback
         run: node --test __tests__/social-feed-normal-ui.test.mjs __tests__/social-feed-normal-live-safety.test.mjs __tests__/reels-carousel-console.test.mjs __tests__/reels-embedded-console-visual.test.mjs __tests__/reels-immersive-playback.test.mjs __tests__/reels-native-visibility.test.mjs __tests__/reels-prefetch-boundary.test.mjs __tests__/reel-mutation-guard.test.mjs __tests__/reel-comment-attempts.test.mjs __tests__/reel-comment-handlers.test.mjs __tests__/reel-comments-reader.test.mjs __tests__/reel-comment-deletion.test.mjs __tests__/reel-comment-edit.test.mjs __tests__/reels-enhancements-live-safety.test.mjs __tests__/reels-enhancement-delivery-workflows.test.mjs __tests__/openclaw-component-diff.test.mjs __tests__/native-reels-worker-authority.test.mjs __tests__/reel-reaction-mutation.test.mjs __tests__/reels-atomic-viewer-interactions.test.mjs __tests__/reels-hydration-order.test.mjs __tests__/reels-enhancement-state.test.mjs __tests__/reels-enhancements-hook.test.mjs __tests__/reels-viewer-relevance.test.mjs __tests__/reels-owner-private-detail.test.mjs __tests__/reels-measured-delivery-events.test.mjs __tests__/reels-youtube-captions.test.mjs __tests__/reels-native-captions.test.mjs __tests__/reels-native-captions-api.test.mjs __tests__/reels-native-caption-control.test.mjs __tests__/reels-interaction-live-safety.test.mjs __tests__/reels-qa-fixture-setup.test.mjs __tests__/native-reels-worker-check.test.mjs
-
-      # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
-      # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
-      # instead of ~8m45s sequentially. Every suite keeps its own isolated
-      # scratch dir, full stdout/stderr capture, and non-zero failure propagation.
-      # Heaviest suites are listed first to minimize parallel tail latency.
-      - name: Run PostgreSQL 17 Qualification Suites In Parallel
-        id: owner_notification_postgres
-        run: |
-          node scripts/ci/run-pg17-suites-parallel.mjs --concurrency 4 <<'PG17_SUITES'
-          - name: "CHECK 24C: Training PostgreSQL 17 Behavioral Authority"
-            run: npm run audit:training:phase6-db
-
-          - name: Reels Native Queue Captions Reactions And Measurements PostgreSQL Authority
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              REELS_METRICS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_CAPTIONS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_STORY_ISOLATION_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-              REELS_REWARD_RETURN_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
-            run: |
-              mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
-              node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
-
-          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
-            env:
-              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: bash scripts/trivia/pvp-runback-replica/run.sh
-
-          - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
-            run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
-
-          - name: Stable Admin Restrictions And Private Exports Native PostgreSQL 17
-            env:
-              PLAYER_CONTROL_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: |
-              node --test scripts/qualification/playerControlLockPreflight.test.mjs
-              node scripts/qualify-player-control-pg17.mjs
-              node scripts/qualify-operator-export-artifacts-pg17.mjs
-
-          - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/reward-integrity-postgres.test.mjs
-
-          - name: Academy Milestones Grant One Shield Atomically
-            run: node scripts/ci/test-academy-milestone-postgres.mjs
-
-          - name: Messenger Saved Statements And Received Payments PostgreSQL
-            run: node scripts/ci/test-messenger-accounting-postgres.mjs
-
-          - name: Agent Weekly Statement And Monday Delivery PostgreSQL
-            run: node scripts/ci/test-agent-statement-postgres.mjs
-
-          - name: Atomic actual-own-hand publication qualification
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node scripts/ci/test-grounded-hand-publication.mjs
-
-          - name: Signup Player Number And Downstream PostgreSQL Regression
-            run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
-
-          - name: VIP Gift Friendship Payment And Redemption PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIP_GIFT_POSTGRES_ROOT: ${{ runner.temp }}/vip-gifts
-            run: |
-              mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
-              node --test __tests__/vip-gifts-postgres.test.mjs
-
-          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs
-
-          - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
-            run: python3 scripts/ci/test-notice-cashout-postgres.py
-
-          - name: Club Notice Board Native Authorization And Pagination
-            run: node --test __tests__/club-notice-board-postgres.test.mjs
-
-          - name: Private Schema Manifest PostgreSQL Contract
-            run: python3 scripts/ci/test-schema-manifest-postgres.py
-
-          - name: Weekly Club Statement Certified Details PostgreSQL
-            run: python3 scripts/ci/test-weekly-club-details-postgres.py
-
-          - name: Training Favorite Ownership And Constraints
-            run: node --test __tests__/training-game-favorites-postgres.test.mjs
-
-          - name: Notification Delivery Policy And Database Guards
-            env:
-              NOTIFICATION_POLICY_POSTGRES_ROOT: ${{ runner.temp }}
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: |
-              node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
-              node --test __tests__/confirmed-club-join-postgres.test.mjs __tests__/club-join-channels-postgres.test.mjs __tests__/join-feed-history.test.mjs __tests__/notification-center-postgres.test.mjs __tests__/notification-lifecycle-postgres.test.mjs
-
-          - name: Video Library Channel Follows PostgreSQL 17
-            env:
-              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIDEO_CHANNEL_PG_WORK_PARENT: ${{ runner.temp }}/video-channel-pg
-              VIDEO_CHANNEL_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-channel-evidence
-            run: node scripts/qualification/videoLibraryChannelFollows.mjs
-
-          - name: Video Library Playlist Ordering PostgreSQL 17
-            env:
-              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              VIDEO_PLAYLIST_PG_WORK_PARENT: ${{ runner.temp }}/video-playlist-pg
-              VIDEO_PLAYLIST_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-playlist-evidence
-            run: node scripts/qualification/videoLibraryPlaylistReorder.mjs
-
-          - name: Messenger Dock Publication PostgreSQL 17
-            env:
-              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: python3 scripts/ci/test-messenger-dock-publication.py
-
-          - name: Caption Model Budget PostgreSQL 17 Contracts
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              CAPTION_BUDGET_POSTGRES_ROOT: ${{ runner.temp }}/caption-model-budget
-            run: |
-              mkdir -p "$CAPTION_BUDGET_POSTGRES_ROOT"
-              node --test __tests__/caption-model-budget-migration.test.mjs
-
-          - name: Public Profile RPC Privacy PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              PUBLIC_PROFILE_POSTGRES_ROOT: ${{ runner.temp }}/public-profile-rpc
-            run: |
-              mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
-              node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
-
-          - name: Home Games Address Visibility PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HOME_GAMES_ADDRESS_POSTGRES_ROOT: ${{ runner.temp }}/home-games-address
-            run: |
-              mkdir -p "$HOME_GAMES_ADDRESS_POSTGRES_ROOT"
-              node --test __tests__/home-games-address-visibility-postgres.test.mjs
-
-          - name: Home Games Owner Consistency PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HOME_GAMES_OWNER_POSTGRES_ROOT: ${{ runner.temp }}/home-games-owner
-            run: |
-              mkdir -p "$HOME_GAMES_OWNER_POSTGRES_ROOT"
-              node --test __tests__/home-games-owner-consistency-postgres.test.mjs
-              node --test __tests__/home-game-event-seats-postgres.test.mjs
-              node --test __tests__/home-game-alerts-postgres.test.mjs
-              node --test __tests__/home-game-planner-postgres.test.mjs
-              node --test __tests__/home-game-trust-postgres.test.mjs
-              node --test __tests__/home-game-reliability-postgres.test.mjs
-              node --test __tests__/home-game-my-invitations-postgres.test.mjs
-              node --test __tests__/home-game-operations-postgres.test.mjs
-              node --test __tests__/home-game-setup-drafts-postgres.test.mjs
-              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
-              node --test __tests__/home-game-round3-postgres.test.mjs
-              node --test __tests__/home-game-report-inbox-postgres.test.mjs
-              node --test __tests__/home-game-feature-switches-postgres.test.mjs
-              node --test __tests__/home-game-saved-searches-postgres.test.mjs
-              node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
-              node --test __tests__/home-game-review-stars-postgres.test.mjs
-              node --test __tests__/home-game-evening-dates-postgres.test.mjs
-
-          - name: Poker Near Me Contributions PostgreSQL 17 Contract
-            env:
-              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-contributions-postgres.test.mjs
-
-          - name: Poker Near Me Player Planning PostgreSQL 17 Contract
-            env:
-              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs
-
-          - name: Social Horse Real Name PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HORSE_NAME_POSTGRES_ROOT: ${{ runner.temp }}/social-horse-names
-            run: |
-              mkdir -p "$HORSE_NAME_POSTGRES_ROOT"
-              node --test __tests__/social-horse-real-name-postgres.test.mjs
-
-          - name: Horse News Atomic Publisher PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              HORSE_NEWS_POSTGRES_ROOT: ${{ runner.temp }}/horse-news-atomic
-            run: |
-              mkdir -p "$HORSE_NEWS_POSTGRES_ROOT"
-              node --test __tests__/horse-news-atomic-publisher-postgres.test.mjs
-
-          - name: Native Video Source Revocation PostgreSQL 17 Contract
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-              NATIVE_REVOCATION_POSTGRES_ROOT: ${{ runner.temp }}/native-video-revocation
-            run: |
-              mkdir -p "$NATIVE_REVOCATION_POSTGRES_ROOT"
-              node --test __tests__/native-video-source-revocation-postgres.test.mjs
-
-          - name: "Trivia Phase 11 Payout Control PostgreSQL 17 Authority"
-            run: bash scripts/trivia/p11-payout-control-replica-tests/run.sh
-
-          - name: "Trivia Phase 9 Solo Authority PostgreSQL 17 Cutover"
-            run: bash scripts/trivia/phase9-solo-authority-replica-tests/run.sh
-
-          - name: Training Phase 6 Atomic Management PostgreSQL Rollback Authority
-            run: node scripts/qualify-phase6-atomic-management-pg17.mjs
-
-          - name: "Trivia Phase 11 Alert And Kill-Switch PostgreSQL 17 Drills"
-            env:
-              P11_ALERT_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
-              P11_ALERT_TMP_PARENT: ${{ runner.temp }}
-            run: bash scripts/trivia/p11-alert-killswitch-replica-tests/run.sh
-
-          - name: Engine Alert Receipt PostgreSQL Contracts
-            run: node --test __tests__/engine-alert-receipts-postgres.test.mjs
-
-          - name: Historical User Reels Rights PostgreSQL Contracts
-            run: npm run audit:video-reels:post-rights-db
-
-          - name: One Reaction Invokes One Notification Handler
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-reaction-notification-postgres.py
-
-          - name: Messenger Sends Preserve Request Identity
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-send-postgres.py
-
-          - name: Messenger Account Continuity And History Navigation
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-continuity-postgres.py
-
-          - name: Messenger Deletion Persists Per Account
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-deletion-postgres.py
-
-          - name: Messenger Reads Stop At The Displayed Message
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-bounded-read-postgres.py
-
-          - name: Club Messenger Welcomes Follow The Committed Downline
-            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-club-messenger-welcome-postgres.py
-
-          - name: Owner Operational Notification PostgreSQL Contracts
-            run: |
-              python3 -m unittest discover -s scripts/ci -p test_owner_operational_notification_postgres.py
-              PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-owner-operational-notification-postgres.py
-          PG17_SUITES
-
-      - name: Retain Owner Notification PostgreSQL Evidence
-        if: always() && steps.owner_notification_postgres.outcome != 'skipped'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: owner-notification-postgres-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/owner-operational-notification/
-          retention-days: 7
-          if-no-files-found: warn
-
-
-      - name: "CHECK 24B: Lint inventory deletion contract"
-        run: node --test __tests__/lint-inventory-deletion-contract.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 15: Commit author identity (Vercel BLOCKED-deploy guard)
@@ -1142,12 +813,14 @@ jobs:
       # GROWS, so the trap cannot be re-laid quietly.
       - name: "CHECK 19: An inline width on .sp-icon-btn is not silently discarded"
         run: node scripts/ci/check-icon-button-sizing.mjs
+
       # A PostgREST .in() list travels in the URL; past ~25KB the gateway
       # answers a plain 400. That broke Messenger read receipts for a
       # 673-thread inbox (2026-11-06, #2684). Baseline ratchet: a file's count
       # of not-visibly-bounded .in() lists may only go down.
       - name: "CHECK 27: No new unbatched .in() lists"
         run: node scripts/ci/check-unbatched-in-lists.mjs
+
       # Poker Near Me #SmarterDesign (2026-11-28): no text-transform uppercase,
       # no gold/amber/orange/yellow or violet/purple/pink/magenta colour
       # literal outside a short reasoned exemption list, and no new reference
@@ -1160,6 +833,7 @@ jobs:
           node scripts/ci/check-pnm-smarterdesign-css.mjs --self-test
           node scripts/ci/check-pnm-smarterdesign-css.mjs
           node --test __tests__/pnm-image-weight-budget.test.mjs
+
       - name: "CHECK 10: Diamond economy invariants"
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1784,6 +1458,331 @@ jobs:
           fi
           node scripts/ci/check-title-case.mjs
 
+      # Phase 9-12 Trivia contracts stay focused and run once in the existing
+      # required source gate. Browser budgets/PWA behavior remain in the
+      # production-build Global Footer job below rather than rebuilding here.
+      - name: "Trivia Phases 9-12 focused contracts"
+        run: >-
+          node --test
+          __tests__/trivia-console-contract.test.mjs
+          __tests__/trivia-phase-9-challenge-knowledge.test.mjs
+          __tests__/trivia-phase-10-art-provenance.test.mjs
+          __tests__/trivia-phase-10-progress-account.test.mjs
+          __tests__/trivia-ledger-phase-2.test.mjs
+          __tests__/trivia-achievement-authority.test.mjs
+          __tests__/page-preferences-merge-before-save.test.mjs
+          __tests__/trivia-preferences-atomic-cas.test.mjs
+          __tests__/trivia-phase-11-12-operations.test.mjs
+          __tests__/trivia-phase-11-operations-authority.test.mjs
+          __tests__/trivia-phase-12-historical-reconciliation.test.mjs
+          __tests__/trivia-phase-12-cutover-readiness.test.mjs
+          __tests__/trivia-pvp-engine-v2.test.mjs
+          __tests__/trivia-pvp-blind-planner.test.mjs
+          __tests__/trivia-pvp-runback.test.mjs
+          __tests__/trivia-verified-math-questions.test.mjs
+          __tests__/trivia-tournament-containment.test.mjs
+          __tests__/trivia-nightly-streak.test.mjs
+          __tests__/trivia-nightly-production-dto-rehearsal.test.mjs
+          __tests__/trivia-phase-11-ci-hardening.test.mjs
+          __tests__/trivia-pwa-rollback.test.mjs
+          __tests__/trivia-narration-watchdog.test.mjs
+          __tests__/trivia-links-settings-and-late-reads.law.test.mjs
+
+      # ═══════════════════════════════════════════════════════════════
+      # CHECK 6: Cron governance — enforce CLAUDE.md section 11
+      # All new scheduled jobs must go to Open Claw on Hetzner, not Vercel.
+      # Allowed baselines (caps at the numbers captured 2026-04-24):
+      #   - vercel.json crons array  ≤ 16
+      #   - pages/api/cron/ file count ≤ 45
+      #   - GitHub Actions schedule: triggers only on the allowlist below
+      # Shrinking these is fine (job retirement). Growing them is blocked.
+      # ═══════════════════════════════════════════════════════════════
+      # CHECK 16: Swallowed-error ratchet (money paths)
+      # A logged-and-ignored Supabase error in a chip path is how settle-period
+      # returned success:true while losing a full week of agent commissions and
+      # the union rake hold (audit 2026-08-19). Hundreds predate this rule, so
+      # this is a RATCHET, not a ban: it fails only when the count GOES UP.
+      # Paying debt down means lowering BASELINE in the same commit.
+      - name: "CHECK 16: No new swallowed errors in money paths"
+        run: |
+          set -o pipefail
+          echo "## Swallowed-Error Ratchet" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if node scripts/check-swallowed-money-errors.mjs 2>&1 | tee /tmp/swallow.log; then
+            tail -2 /tmp/swallow.log >> $GITHUB_STEP_SUMMARY
+          else
+            echo "New swallowed error(s) added in a chip path — handle the error" >> $GITHUB_STEP_SUMMARY
+            echo "(return 4xx/5xx or roll back) instead of logging past it." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      # CHECK 21: public/ budget (2026-09-05)
+      # Everything under public/ is cloned, traced, deployed and cached by
+      # Vercel on EVERY build whether or not it changed. It had reached 632 MB
+      # across 2,357 files, and an audit could not find a serving reference to
+      # 244 MB of it - a one-off importer's dump, GTO panels the runtime reads
+      # from Supabase Storage instead, Commander images commander.smarter.poker
+      # already serves, 33 *-review.html dev artifacts reachable on the
+      # production domain, and thirteen orphaned intro videos. None of it
+      # arrived deliberately; it arrived one commit at a time because nothing
+      # ever said no.
+      # A RATCHET, like CHECK 16: the number only goes DOWN. Adding a needed
+      # asset is fine - adding one without noticing is not.
+      - name: "CHECK 21: public/ stays inside its budget"
+        run: |
+          echo "## public/ budget" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if node scripts/ci/check-public-budget.mjs 2>&1 | tee /tmp/pubbudget.log; then
+            head -3 /tmp/pubbudget.log >> $GITHUB_STEP_SUMMARY
+          else
+            head -3 /tmp/pubbudget.log >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Try a .webp/.avif, or serve the file from Supabase Storage /" >> $GITHUB_STEP_SUMMARY
+            echo "commander.smarter.poker / ca-static instead of from this build." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      # CHECK 22: pinned Python requirements resolve (2026-09-06)
+      # scripts/requirements.txt pinned `supabase-py==2.15.0`. No such package:
+      # supabase-py is the GitHub REPO name, the PyPI project is `supabase`, and
+      # 2.15.0 is a real release of it - so the version was right and the name
+      # never existed. pip answers that with "from versions: none", which reads
+      # like a yanked release, buried under 700 lines of browser-download
+      # progress bars.
+      # It broke Charity Scraper V5 and Daily Poker Series Auto-Pilot at their
+      # Install Dependencies step for 17 hours. Neither is a required check, so
+      # nothing was blocked and nobody looked.
+      # Fails OPEN when PyPI is unreachable: a gate that reddens on somebody
+      # else's outage gets ignored.
+      - name: "CHECK 22: every pinned Python requirement exists on PyPI"
+        run: |
+          echo "## Python requirement pins" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if node scripts/ci/check-python-requirements-resolve.mjs scripts/requirements.txt 2>&1 | tee /tmp/pyreq.log; then
+            tail -2 /tmp/pyreq.log >> $GITHUB_STEP_SUMMARY
+          else
+            tail -6 /tmp/pyreq.log >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      # CHECK 23: data_audit_log writes name real columns (2026-09-06)
+      # 27 scripts write that table. It has table_name, record_id, action,
+      # old_data, new_data, scrape_proof, batch_id, agent_id, created_at - and
+      # the scripts were sending `notes`, `records_affected`, `records_count`
+      # and `tour_code`, while omitting record_id, which is NOT NULL.
+      # PostgREST answers PGRST204 and TEN of the scripts catch it with a bare
+      # `except: pass`, so the audit trail reported itself working while never
+      # writing a row: of 1,092,446 rows, every one came from the trigger_auto
+      # DB trigger or three one-off March agents. Not one from a scraper.
+      # It only surfaced because one caller checks the row count and exits 1 -
+      # Daily Poker Series Auto-Pilot, red after a fully successful scrape.
+      # A RATCHET over the nine not yet migrated; the fix is always the same,
+      # move what is not a column into new_data (jsonb).
+      - name: "CHECK 23: data_audit_log writes use real columns"
+        run: |
+          echo "## data_audit_log column check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if node scripts/ci/check-audit-log-columns.mjs 2>&1 | tee /tmp/auditcols.log; then
+            tail -2 /tmp/auditcols.log >> $GITHUB_STEP_SUMMARY
+          else
+            tail -8 /tmp/auditcols.log >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      - name: "CHECK 6: Cron governance (Open Claw migration)"
+        run: |
+          echo "Enforcing cron governance rules from CLAUDE.md section 11..."
+          FAIL=0
+
+          # 6a — vercel.json crons array size
+          VERCEL_CRONS=$(node -e "const d=require('./vercel.json');console.log((d.crons||[]).length)")
+          # 16 as of 2026-09-03 (vip-stipend left for Open Claw, which already scheduled it).
+          MAX_VERCEL_CRONS=16
+          echo "vercel.json crons count: $VERCEL_CRONS (max: $MAX_VERCEL_CRONS)"
+          if [ "$VERCEL_CRONS" -gt "$MAX_VERCEL_CRONS" ]; then
+            echo "::error::FATAL: vercel.json crons grew from $MAX_VERCEL_CRONS to $VERCEL_CRONS."
+            echo "All new scheduled jobs must go to Open Claw (Hetzner), not Vercel."
+            echo "Add the schedule to scripts/openclaw-cron-dispatcher.py and run bash scripts/deploy-openclaw.sh."
+            echo "See CLAUDE.md section 11.2 for the full procedure."
+            FAIL=1
+          else
+            echo "✓ vercel.json crons within cap"
+          fi
+
+          # 6b — pages/api/cron/ file count
+          CRON_FILES=$(find pages/api/cron -maxdepth 1 -type f \( -name '*.js' -o -name '*.ts' \) 2>/dev/null | wc -l | tr -d ' ')
+          MAX_CRON_FILES=45
+          echo "pages/api/cron/ file count: $CRON_FILES (max: $MAX_CRON_FILES)"
+          if [ "$CRON_FILES" -gt "$MAX_CRON_FILES" ]; then
+            echo "::error::FATAL: pages/api/cron/ grew from $MAX_CRON_FILES to $CRON_FILES new files."
+            echo "Until Phase 2B stands up the workers repo, no net-new cron handlers in the monolith."
+            echo "If you must add one, shrink the baseline in the same PR (retire an existing cron)."
+            FAIL=1
+          else
+            echo "✓ pages/api/cron/ within cap"
+          fi
+
+          # 6c — GitHub Actions schedule: triggers allowlist
+          #
+          # news-digest was a TIME-BOXED exception (CLAUDE.md §11.4) on the
+          # grounds that its Open Claw replacement "cannot deploy (SSH failures
+          # since 2026-05-17)".
+          #
+          # 2026-08-16 — that root cause is found and fixed. deploy-openclaw.sh
+          # was hardcoded to $HOME/.ssh/openclaw_ed25519, a key that was never
+          # created, so the script aborted at its own prereq check on every
+          # invocation and no deploy had ever succeeded. The dispatcher then
+          # crashed on start with ConflictingIdError, because
+          # one path was registered three times and job ids were
+          # derived from the path alone. Both fixed; dispatcher deployed with
+          # 85 jobs and 0 errors, and it now registers
+          #   /api/news/digest?days=7  [tue 14:00 UTC]
+          #
+          # The schedule: block is therefore removed from news-digest.yml and
+          # this allowlist entry retires with it, exactly as §11.4 required.
+          # Do not re-add either: Open Claw owns the digest now, and a second
+          # scheduler at the same instant mails the subscriber list twice.
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
+          SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
+            if grep -qE '^\s*-?\s*cron:' "$wf"; then
+              basename "$wf" .yml
+            fi
+          done)
+
+          for wf in $SCHEDULED_WORKFLOWS; do
+            if ! echo " $ALLOWLIST " | grep -q " $wf "; then
+              echo "::error::FATAL: Workflow '.github/workflows/${wf}.yml' has a schedule: trigger"
+              echo "but is not on the CLAUDE.md section 11.4 allowlist."
+              echo "Move the logic to pages/api/cron/ + Open Claw, OR add the workflow to the allowlist"
+              echo "in BOTH CLAUDE.md §11.4 AND build-safety-gate.yml CHECK 6c in the same PR."
+              FAIL=1
+            fi
+          done
+          if [ "$FAIL" -eq 0 ]; then
+            echo "✓ All scheduled workflows are on the allowlist"
+          fi
+
+          [ "$FAIL" -eq 0 ] || exit 1
+          echo "✓ Cron governance check passed"
+
+      # CHECK 28b (strict:false parallel-PR race guard): Re-fetch the latest
+      # base branch at the very end of Pre-Deploy Safety Checks (milliseconds
+      # before required-check completion can trigger auto-merge) and re-verify
+      # `git merge-tree --write-tree` against the PR head SHA so a concurrent
+      # merge to main during CI execution cannot combine into a SyntaxError.
+      - name: "CHECK 28b: Final pre-merge simulated merge-tree parity"
+        env:
+          BASE_BRANCH: ${{ github.base_ref || 'main' }}
+          # In the merge queue there is no pull_request payload: the head is the
+          # queue's combined commit, which already contains main plus this PR.
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid PR_HEAD_SHA: $PR_HEAD_SHA"
+            exit 1
+          fi
+          git fetch --no-tags origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" "$PR_HEAD_SHA"
+          # Name the PR head by its sha. With two refspecs, FETCH_HEAD resolves
+          # to its FIRST line, which is the base branch, so "--head FETCH_HEAD"
+          # merged main onto main and never looked at the PR at all.
+          node scripts/ci/check-module-parse-and-bindings.mjs \
+            --merge-only \
+            --merge-against "origin/${BASE_BRANCH}" \
+            --head "$PR_HEAD_SHA"
+          node scripts/ci/check-vercelignore-parity.mjs \
+            --merge-only \
+            --merge-against "origin/${BASE_BRANCH}" \
+            --head "$PR_HEAD_SHA"
+
+      - name: Report Check Duration
+        if: always()
+        run: |
+          END=$(date +%s)
+          ELAPSED=$(( END - ${{ steps.timer.outputs.start }} ))
+          echo "## ⏱️ Safety Gate Duration: ${ELAPSED}s" >> $GITHUB_STEP_SUMMARY
+
+  # CHECK 8 and the test files around it. Node deals the files out by
+  # --test-shard, so a new file needs no line here beyond the CHECK 8 list.
+  safety-tests:
+    name: "Safety: tests ${{ matrix.shard }}/2"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      # The behavioral migration verifiers exercise disposable PostgreSQL 17
+      # clusters. Ubuntu 24.04 ships PostgreSQL 16, which cannot model the PG17
+      # MAINTAIN privilege enforced in production. Both GitHub-hosted and the
+      # estate-linux self-hosted runners therefore install the exact official
+      # PGDG package. apt is idempotent, and the next step independently rejects
+      # a missing/wrong major or production-incompatible locale.
+      - &install-postgres-17
+        name: Install PostgreSQL 17 For Training Authority On Linux Runners
+        if: runner.os == 'Linux'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --show-error --silent \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
+          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
+          sudo locale-gen en_US.UTF-8
+
+      - &resolve-postgres-17
+        name: Resolve Exact PostgreSQL 17 Training Test Binaries
+        shell: bash
+        run: |
+          postgres_bin=''
+          candidates=(
+            "${PHASE6_POSTGRES_BIN:-}"
+            /usr/lib/postgresql/17/bin
+            /opt/homebrew/opt/postgresql@17/bin
+            /usr/local/opt/postgresql@17/bin
+            /usr/local/pgsql/bin
+          )
+          if command -v pg_config >/dev/null 2>&1; then
+            candidates+=("$(pg_config --bindir)")
+          fi
+          for candidate in "${candidates[@]}"; do
+            [ -n "$candidate" ] || continue
+            [ -x "$candidate/postgres" ] || continue
+            [ -x "$candidate/initdb" ] || continue
+            [ -x "$candidate/pg_ctl" ] || continue
+            [ -x "$candidate/psql" ] || continue
+            version="$($candidate/postgres --version)"
+            [[ "$version" == *" 17."* ]] || continue
+            postgres_bin="$candidate"
+            break
+          done
+          if [ -z "$postgres_bin" ]; then
+            echo "::error::CHECK 24C requires exact PostgreSQL 17 server binaries. Provision the self-hosted runner or repair the hosted PGDG install."
+            exit 1
+          fi
+          if ! locale -a | grep -Eiq '^en_US\.(UTF-8|utf8)$'; then
+            echo "::error::CHECK 24C requires en_US.UTF-8 so disposable PG17 clusters match production collation. Provision this locale on the runner."
+            exit 1
+          fi
+          echo "PHASE6_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
+          echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
+          "$postgres_bin/postgres" --version
+
       # ═══════════════════════════════════════════════════════════════
       # CHECK 8: Auth-critical files exist on disk
       # Single source of truth: __tests__/auth-routes-exist.test.mjs
@@ -1827,11 +1826,13 @@ jobs:
       # red at midnight. The tests that have done that are run 400 days ahead.
       - name: Tests do not depend on the date
         run: node scripts/ci/check-tests-under-shifted-clock.mjs
+        if: matrix.shard == 1
 
       # 2026-12-21: the magazine runs itself (Live Edition, feature wire, gated
       # 1st-of-month release, press PDF). Its laws run here so a break is seen.
       - name: Magazine Autopilot Laws
         run: node --test __tests__/magazine-autopilot.law.test.mjs __tests__/magazine-safeguards.law.test.mjs __tests__/magazine-print.law.test.mjs __tests__/magazine-growth-web.law.test.mjs __tests__/magazine-rooms-players.law.test.mjs __tests__/magazine-sponsors.law.test.mjs __tests__/magazine-feature-links.law.test.mjs __tests__/magazine-strategy.law.test.mjs
+        if: matrix.shard == 1
 
       - name: "CHECK 8: Auth-critical files exist"
         env:
@@ -1852,6 +1853,7 @@ jobs:
           # Node leaves one processor idle, which on a two-processor runner meant
           # one file at a time: 12 minutes for this step alone (2026-12-22).
           node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
+            --test-shard="${{ matrix.shard }}/2" \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/shared-run/part-2.mjs \
             __tests__/shared-run/part-3.mjs \
@@ -2086,6 +2088,8 @@ jobs:
             __tests__/offerwall-postbacks.test.mjs \
             __tests__/offerwall-settle-uncap-and-journal.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
+            __tests__/micro-tasks-tell-the-truth.law.test.mjs \
+            __tests__/player-survey-quality.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
@@ -2118,250 +2122,355 @@ jobs:
             __tests__/cwv-performance-hardening.test.mjs \
             tests/club-arena-public-routes-are-prerendered.test.mjs
 
-      # Phase 9-12 Trivia contracts stay focused and run once in the existing
-      # required source gate. Browser budgets/PWA behavior remain in the
-      # production-build Global Footer job below rather than rebuilding here.
-      - name: "Trivia Phases 9-12 focused contracts"
+  safety-training:
+    name: "Safety: training authority and React rules"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      # CHECK 28B (Dec 14 /auth/login React #321 & Dec 15 /hub/messenger removeChild):
+      # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
+      # and verify Messenger DOM reconciliation safety invariants.
+      - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
+        run: |
+          node scripts/ci/check-react-hooks-rules.mjs
+          node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
+
+      - name: "CHECK 24: Training server-authority contracts"
+        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
+
+      - name: Training Featured Lobby Interactions And Catalog
         run: >-
-          node --test
-          __tests__/trivia-console-contract.test.mjs
-          __tests__/trivia-phase-9-challenge-knowledge.test.mjs
-          __tests__/trivia-phase-10-art-provenance.test.mjs
-          __tests__/trivia-phase-10-progress-account.test.mjs
-          __tests__/trivia-ledger-phase-2.test.mjs
-          __tests__/trivia-achievement-authority.test.mjs
-          __tests__/page-preferences-merge-before-save.test.mjs
-          __tests__/trivia-preferences-atomic-cas.test.mjs
-          __tests__/trivia-phase-11-12-operations.test.mjs
-          __tests__/trivia-phase-11-operations-authority.test.mjs
-          __tests__/trivia-phase-12-historical-reconciliation.test.mjs
-          __tests__/trivia-phase-12-cutover-readiness.test.mjs
-          __tests__/trivia-pvp-engine-v2.test.mjs
-          __tests__/trivia-pvp-blind-planner.test.mjs
-          __tests__/trivia-pvp-runback.test.mjs
-          __tests__/trivia-verified-math-questions.test.mjs
-          __tests__/trivia-tournament-containment.test.mjs
-          __tests__/trivia-nightly-streak.test.mjs
-          __tests__/trivia-nightly-production-dto-rehearsal.test.mjs
-          __tests__/trivia-phase-11-ci-hardening.test.mjs
-          __tests__/trivia-pwa-rollback.test.mjs
-          __tests__/trivia-narration-watchdog.test.mjs
-          __tests__/trivia-links-settings-and-late-reads.law.test.mjs
+          node --experimental-vm-modules --test
+          __tests__/training-approved-lobby-interactions.test.mjs
+          __tests__/training-approved-art.test.mjs
+          __tests__/training-casino-realism-catalog.test.mjs
+          __tests__/training-pio-v31-serving.test.mjs
 
-      # ═══════════════════════════════════════════════════════════════
-      # CHECK 6: Cron governance — enforce CLAUDE.md section 11
-      # All new scheduled jobs must go to Open Claw on Hetzner, not Vercel.
-      # Allowed baselines (caps at the numbers captured 2026-04-24):
-      #   - vercel.json crons array  ≤ 16
-      #   - pages/api/cron/ file count ≤ 45
-      #   - GitHub Actions schedule: triggers only on the allowlist below
-      # Shrinking these is fine (job retirement). Growing them is blocked.
-      # ═══════════════════════════════════════════════════════════════
-      # CHECK 16: Swallowed-error ratchet (money paths)
-      # A logged-and-ignored Supabase error in a chip path is how settle-period
-      # returned success:true while losing a full week of agent commissions and
-      # the union rake hold (audit 2026-08-19). Hundreds predate this rule, so
-      # this is a RATCHET, not a ban: it fails only when the count GOES UP.
-      # Paying debt down means lowering BASELINE in the same commit.
-      - name: "CHECK 16: No new swallowed errors in money paths"
+      - name: Training Phase 6 Public Certificate Safety
+        run: node --test __tests__/training-phase6-public-certificate.test.mjs
+
+      - name: Training Phase 6 Atomic Management SQL Safety
+        run: node --test __tests__/training-phase6-atomic-management-sql.test.mjs
+
+      - name: "CHECK 24B: Lint inventory deletion contract"
+        run: node --test __tests__/lint-inventory-deletion-contract.test.mjs
+
+  safety-postgres:
+    name: "Safety: PostgreSQL 17"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *install-postgres-17
+
+      - *resolve-postgres-17
+
+      - name: Verify Unlimited Arena Player Invites
+        run: node --test __tests__/arena-invites-postgres.test.mjs
+
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
+
+      # Run all 39 isolated disposable PostgreSQL 17 suites with bounded
+      # concurrency (4 workers) so Pre-Deploy Safety Checks finishes in ~2-3m
+      # instead of ~8m45s sequentially. Every suite keeps its own isolated
+      # scratch dir, full stdout/stderr capture, and non-zero failure propagation.
+      # Heaviest suites are listed first to minimize parallel tail latency.
+      - name: Run PostgreSQL 17 Qualification Suites In Parallel
+        id: owner_notification_postgres
         run: |
-          set -o pipefail
-          echo "## Swallowed-Error Ratchet" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if node scripts/check-swallowed-money-errors.mjs 2>&1 | tee /tmp/swallow.log; then
-            tail -2 /tmp/swallow.log >> $GITHUB_STEP_SUMMARY
-          else
-            echo "New swallowed error(s) added in a chip path — handle the error" >> $GITHUB_STEP_SUMMARY
-            echo "(return 4xx/5xx or roll back) instead of logging past it." >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
+          node scripts/ci/run-pg17-suites-parallel.mjs --concurrency 4 <<'PG17_SUITES'
+          - name: "CHECK 24C: Training PostgreSQL 17 Behavioral Authority"
+            run: npm run audit:training:phase6-db
 
-      # CHECK 21: public/ budget (2026-09-05)
-      # Everything under public/ is cloned, traced, deployed and cached by
-      # Vercel on EVERY build whether or not it changed. It had reached 632 MB
-      # across 2,357 files, and an audit could not find a serving reference to
-      # 244 MB of it - a one-off importer's dump, GTO panels the runtime reads
-      # from Supabase Storage instead, Commander images commander.smarter.poker
-      # already serves, 33 *-review.html dev artifacts reachable on the
-      # production domain, and thirteen orphaned intro videos. None of it
-      # arrived deliberately; it arrived one commit at a time because nothing
-      # ever said no.
-      # A RATCHET, like CHECK 16: the number only goes DOWN. Adding a needed
-      # asset is fine - adding one without noticing is not.
-      - name: "CHECK 21: public/ stays inside its budget"
+          - name: Reels Native Queue Captions Reactions And Measurements PostgreSQL Authority
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              REELS_METRICS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_CAPTIONS_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_STORY_ISOLATION_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+              REELS_REWARD_RETURN_POSTGRES_ROOT: ${{ runner.temp }}/reels-enhancements
+            run: |
+              mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
+              node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
+
+          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
+            env:
+              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: bash scripts/trivia/pvp-runback-replica/run.sh
+
+          - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
+            run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
+
+          - name: Stable Admin Restrictions And Private Exports Native PostgreSQL 17
+            env:
+              PLAYER_CONTROL_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: |
+              node --test scripts/qualification/playerControlLockPreflight.test.mjs
+              node scripts/qualify-player-control-pg17.mjs
+              node scripts/qualify-operator-export-artifacts-pg17.mjs
+
+          - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/reward-integrity-postgres.test.mjs
+
+          - name: Academy Milestones Grant One Shield Atomically
+            run: node scripts/ci/test-academy-milestone-postgres.mjs
+
+          - name: Messenger Saved Statements And Received Payments PostgreSQL
+            run: node scripts/ci/test-messenger-accounting-postgres.mjs
+
+          - name: Agent Weekly Statement And Monday Delivery PostgreSQL
+            run: node scripts/ci/test-agent-statement-postgres.mjs
+
+          - name: Atomic actual-own-hand publication qualification
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node scripts/ci/test-grounded-hand-publication.mjs
+
+          - name: Signup Player Number And Downstream PostgreSQL Regression
+            run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
+
+          - name: VIP Gift Friendship Payment And Redemption PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIP_GIFT_POSTGRES_ROOT: ${{ runner.temp }}/vip-gifts
+            run: |
+              mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
+              node --test __tests__/vip-gifts-postgres.test.mjs
+
+          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs __tests__/vip-funnel-postgres.test.mjs
+
+          - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
+            run: python3 scripts/ci/test-notice-cashout-postgres.py
+
+          - name: Club Notice Board Native Authorization And Pagination
+            run: node --test __tests__/club-notice-board-postgres.test.mjs
+
+          - name: Private Schema Manifest PostgreSQL Contract
+            run: python3 scripts/ci/test-schema-manifest-postgres.py
+
+          - name: Weekly Club Statement Certified Details PostgreSQL
+            run: python3 scripts/ci/test-weekly-club-details-postgres.py
+
+          - name: Training Favorite Ownership And Constraints
+            run: node --test __tests__/training-game-favorites-postgres.test.mjs
+
+          - name: Notification Delivery Policy And Database Guards
+            env:
+              NOTIFICATION_POLICY_POSTGRES_ROOT: ${{ runner.temp }}
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: |
+              node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
+              node --test __tests__/confirmed-club-join-postgres.test.mjs __tests__/club-join-channels-postgres.test.mjs __tests__/join-feed-history.test.mjs __tests__/notification-center-postgres.test.mjs __tests__/notification-lifecycle-postgres.test.mjs
+
+          - name: Video Library Channel Follows PostgreSQL 17
+            env:
+              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIDEO_CHANNEL_PG_WORK_PARENT: ${{ runner.temp }}/video-channel-pg
+              VIDEO_CHANNEL_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-channel-evidence
+            run: node scripts/qualification/videoLibraryChannelFollows.mjs
+
+          - name: Video Library Playlist Ordering PostgreSQL 17
+            env:
+              PHASE6_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              VIDEO_PLAYLIST_PG_WORK_PARENT: ${{ runner.temp }}/video-playlist-pg
+              VIDEO_PLAYLIST_PG_EVIDENCE_DIR: ${{ runner.temp }}/video-playlist-evidence
+            run: node scripts/qualification/videoLibraryPlaylistReorder.mjs
+
+          - name: Messenger Dock Publication PostgreSQL 17
+            env:
+              PG_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: python3 scripts/ci/test-messenger-dock-publication.py
+
+          - name: Caption Model Budget PostgreSQL 17 Contracts
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              CAPTION_BUDGET_POSTGRES_ROOT: ${{ runner.temp }}/caption-model-budget
+            run: |
+              mkdir -p "$CAPTION_BUDGET_POSTGRES_ROOT"
+              node --test __tests__/caption-model-budget-migration.test.mjs
+
+          - name: Public Profile RPC Privacy PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              PUBLIC_PROFILE_POSTGRES_ROOT: ${{ runner.temp }}/public-profile-rpc
+            run: |
+              mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
+              node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
+
+          - name: Home Games Address Visibility PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HOME_GAMES_ADDRESS_POSTGRES_ROOT: ${{ runner.temp }}/home-games-address
+            run: |
+              mkdir -p "$HOME_GAMES_ADDRESS_POSTGRES_ROOT"
+              node --test __tests__/home-games-address-visibility-postgres.test.mjs
+
+          - name: Home Games Owner Consistency PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HOME_GAMES_OWNER_POSTGRES_ROOT: ${{ runner.temp }}/home-games-owner
+            run: |
+              mkdir -p "$HOME_GAMES_OWNER_POSTGRES_ROOT"
+              node --test __tests__/home-games-owner-consistency-postgres.test.mjs
+              node --test __tests__/home-game-event-seats-postgres.test.mjs
+              node --test __tests__/home-game-alerts-postgres.test.mjs
+              node --test __tests__/home-game-planner-postgres.test.mjs
+              node --test __tests__/home-game-trust-postgres.test.mjs
+              node --test __tests__/home-game-reliability-postgres.test.mjs
+              node --test __tests__/home-game-my-invitations-postgres.test.mjs
+              node --test __tests__/home-game-operations-postgres.test.mjs
+              node --test __tests__/home-game-setup-drafts-postgres.test.mjs
+              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
+              node --test __tests__/home-game-round3-postgres.test.mjs
+              node --test __tests__/home-game-report-inbox-postgres.test.mjs
+              node --test __tests__/home-game-feature-switches-postgres.test.mjs
+              node --test __tests__/home-game-saved-searches-postgres.test.mjs
+              node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
+              node --test __tests__/home-game-review-stars-postgres.test.mjs
+              node --test __tests__/home-game-evening-dates-postgres.test.mjs
+
+          - name: Poker Near Me Contributions PostgreSQL 17 Contract
+            env:
+              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node --test __tests__/pnm-contributions-postgres.test.mjs
+
+          - name: Poker Near Me Player Planning PostgreSQL 17 Contract
+            env:
+              PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs
+
+          - name: Social Horse Real Name PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HORSE_NAME_POSTGRES_ROOT: ${{ runner.temp }}/social-horse-names
+            run: |
+              mkdir -p "$HORSE_NAME_POSTGRES_ROOT"
+              node --test __tests__/social-horse-real-name-postgres.test.mjs
+
+          - name: Horse News Atomic Publisher PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              HORSE_NEWS_POSTGRES_ROOT: ${{ runner.temp }}/horse-news-atomic
+            run: |
+              mkdir -p "$HORSE_NEWS_POSTGRES_ROOT"
+              node --test __tests__/horse-news-atomic-publisher-postgres.test.mjs
+
+          - name: Native Video Source Revocation PostgreSQL 17 Contract
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              NATIVE_REVOCATION_POSTGRES_ROOT: ${{ runner.temp }}/native-video-revocation
+            run: |
+              mkdir -p "$NATIVE_REVOCATION_POSTGRES_ROOT"
+              node --test __tests__/native-video-source-revocation-postgres.test.mjs
+
+          - name: "Trivia Phase 11 Payout Control PostgreSQL 17 Authority"
+            run: bash scripts/trivia/p11-payout-control-replica-tests/run.sh
+
+          - name: "Trivia Phase 9 Solo Authority PostgreSQL 17 Cutover"
+            run: bash scripts/trivia/phase9-solo-authority-replica-tests/run.sh
+
+          - name: Training Phase 6 Atomic Management PostgreSQL Rollback Authority
+            run: node scripts/qualify-phase6-atomic-management-pg17.mjs
+
+          - name: "Trivia Phase 11 Alert And Kill-Switch PostgreSQL 17 Drills"
+            env:
+              P11_ALERT_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              P11_ALERT_TMP_PARENT: ${{ runner.temp }}
+            run: bash scripts/trivia/p11-alert-killswitch-replica-tests/run.sh
+
+          - name: Engine Alert Receipt PostgreSQL Contracts
+            run: node --test __tests__/engine-alert-receipts-postgres.test.mjs
+
+          - name: Historical User Reels Rights PostgreSQL Contracts
+            run: npm run audit:video-reels:post-rights-db
+
+          - name: One Reaction Invokes One Notification Handler
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-reaction-notification-postgres.py
+
+          - name: Messenger Sends Preserve Request Identity
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-send-postgres.py
+
+          - name: Messenger Account Continuity And History Navigation
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-continuity-postgres.py
+
+          - name: Messenger Deletion Persists Per Account
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-deletion-postgres.py
+
+          - name: Messenger Reads Stop At The Displayed Message
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-messenger-bounded-read-postgres.py
+
+          - name: Club Messenger Welcomes Follow The Committed Downline
+            run: PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-club-messenger-welcome-postgres.py
+
+          - name: Owner Operational Notification PostgreSQL Contracts
+            run: |
+              python3 -m unittest discover -s scripts/ci -p test_owner_operational_notification_postgres.py
+              PG_BIN="$PHASE6_POSTGRES_BIN" python3 scripts/ci/test-owner-operational-notification-postgres.py
+          PG17_SUITES
+
+      - name: Retain Owner Notification PostgreSQL Evidence
+        if: always() && steps.owner_notification_postgres.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-notification-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/owner-operational-notification/
+          retention-days: 7
+          if-no-files-found: warn
+
+  safety-scrapers:
+    name: "Safety: PokerAtlas and scraper runtime"
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Local Scraper Runtime Integrity And Delivery
+        run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
+
+      - name: Setup Python For PokerAtlas Session Contracts
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+
+      - name: PokerAtlas Persistence And Real Session Teardown Contracts
         run: |
-          echo "## public/ budget" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if node scripts/ci/check-public-budget.mjs 2>&1 | tee /tmp/pubbudget.log; then
-            head -3 /tmp/pubbudget.log >> $GITHUB_STEP_SUMMARY
-          else
-            head -3 /tmp/pubbudget.log >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Try a .webp/.avif, or serve the file from Supabase Storage /" >> $GITHUB_STEP_SUMMARY
-            echo "commander.smarter.poker / ca-static instead of from this build." >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-      # CHECK 22: pinned Python requirements resolve (2026-09-06)
-      # scripts/requirements.txt pinned `supabase-py==2.15.0`. No such package:
-      # supabase-py is the GitHub REPO name, the PyPI project is `supabase`, and
-      # 2.15.0 is a real release of it - so the version was right and the name
-      # never existed. pip answers that with "from versions: none", which reads
-      # like a yanked release, buried under 700 lines of browser-download
-      # progress bars.
-      # It broke Charity Scraper V5 and Daily Poker Series Auto-Pilot at their
-      # Install Dependencies step for 17 hours. Neither is a required check, so
-      # nothing was blocked and nobody looked.
-      # Fails OPEN when PyPI is unreachable: a gate that reddens on somebody
-      # else's outage gets ignored.
-      - name: "CHECK 22: every pinned Python requirement exists on PyPI"
-        run: |
-          echo "## Python requirement pins" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if node scripts/ci/check-python-requirements-resolve.mjs scripts/requirements.txt 2>&1 | tee /tmp/pyreq.log; then
-            tail -2 /tmp/pyreq.log >> $GITHUB_STEP_SUMMARY
-          else
-            tail -6 /tmp/pyreq.log >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-      # CHECK 23: data_audit_log writes name real columns (2026-09-06)
-      # 27 scripts write that table. It has table_name, record_id, action,
-      # old_data, new_data, scrape_proof, batch_id, agent_id, created_at - and
-      # the scripts were sending `notes`, `records_affected`, `records_count`
-      # and `tour_code`, while omitting record_id, which is NOT NULL.
-      # PostgREST answers PGRST204 and TEN of the scripts catch it with a bare
-      # `except: pass`, so the audit trail reported itself working while never
-      # writing a row: of 1,092,446 rows, every one came from the trigger_auto
-      # DB trigger or three one-off March agents. Not one from a scraper.
-      # It only surfaced because one caller checks the row count and exits 1 -
-      # Daily Poker Series Auto-Pilot, red after a fully successful scrape.
-      # A RATCHET over the nine not yet migrated; the fix is always the same,
-      # move what is not a column into new_data (jsonb).
-      - name: "CHECK 23: data_audit_log writes use real columns"
-        run: |
-          echo "## data_audit_log column check" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if node scripts/ci/check-audit-log-columns.mjs 2>&1 | tee /tmp/auditcols.log; then
-            tail -2 /tmp/auditcols.log >> $GITHUB_STEP_SUMMARY
-          else
-            tail -8 /tmp/auditcols.log >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-      - name: "CHECK 6: Cron governance (Open Claw migration)"
-        run: |
-          echo "Enforcing cron governance rules from CLAUDE.md section 11..."
-          FAIL=0
-
-          # 6a — vercel.json crons array size
-          VERCEL_CRONS=$(node -e "const d=require('./vercel.json');console.log((d.crons||[]).length)")
-          # 16 as of 2026-09-03 (vip-stipend left for Open Claw, which already scheduled it).
-          MAX_VERCEL_CRONS=16
-          echo "vercel.json crons count: $VERCEL_CRONS (max: $MAX_VERCEL_CRONS)"
-          if [ "$VERCEL_CRONS" -gt "$MAX_VERCEL_CRONS" ]; then
-            echo "::error::FATAL: vercel.json crons grew from $MAX_VERCEL_CRONS to $VERCEL_CRONS."
-            echo "All new scheduled jobs must go to Open Claw (Hetzner), not Vercel."
-            echo "Add the schedule to scripts/openclaw-cron-dispatcher.py and run bash scripts/deploy-openclaw.sh."
-            echo "See CLAUDE.md section 11.2 for the full procedure."
-            FAIL=1
-          else
-            echo "✓ vercel.json crons within cap"
-          fi
-
-          # 6b — pages/api/cron/ file count
-          CRON_FILES=$(find pages/api/cron -maxdepth 1 -type f \( -name '*.js' -o -name '*.ts' \) 2>/dev/null | wc -l | tr -d ' ')
-          MAX_CRON_FILES=45
-          echo "pages/api/cron/ file count: $CRON_FILES (max: $MAX_CRON_FILES)"
-          if [ "$CRON_FILES" -gt "$MAX_CRON_FILES" ]; then
-            echo "::error::FATAL: pages/api/cron/ grew from $MAX_CRON_FILES to $CRON_FILES new files."
-            echo "Until Phase 2B stands up the workers repo, no net-new cron handlers in the monolith."
-            echo "If you must add one, shrink the baseline in the same PR (retire an existing cron)."
-            FAIL=1
-          else
-            echo "✓ pages/api/cron/ within cap"
-          fi
-
-          # 6c — GitHub Actions schedule: triggers allowlist
-          #
-          # news-digest was a TIME-BOXED exception (CLAUDE.md §11.4) on the
-          # grounds that its Open Claw replacement "cannot deploy (SSH failures
-          # since 2026-05-17)".
-          #
-          # 2026-08-16 — that root cause is found and fixed. deploy-openclaw.sh
-          # was hardcoded to $HOME/.ssh/openclaw_ed25519, a key that was never
-          # created, so the script aborted at its own prereq check on every
-          # invocation and no deploy had ever succeeded. The dispatcher then
-          # crashed on start with ConflictingIdError, because
-          # one path was registered three times and job ids were
-          # derived from the path alone. Both fixed; dispatcher deployed with
-          # 85 jobs and 0 errors, and it now registers
-          #   /api/news/digest?days=7  [tue 14:00 UTC]
-          #
-          # The schedule: block is therefore removed from news-digest.yml and
-          # this allowlist entry retires with it, exactly as §11.4 required.
-          # Do not re-add either: Open Claw owns the digest now, and a second
-          # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check hub-live-check home-games-live-check"
-          SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
-            if grep -qE '^\s*-?\s*cron:' "$wf"; then
-              basename "$wf" .yml
-            fi
-          done)
-
-          for wf in $SCHEDULED_WORKFLOWS; do
-            if ! echo " $ALLOWLIST " | grep -q " $wf "; then
-              echo "::error::FATAL: Workflow '.github/workflows/${wf}.yml' has a schedule: trigger"
-              echo "but is not on the CLAUDE.md section 11.4 allowlist."
-              echo "Move the logic to pages/api/cron/ + Open Claw, OR add the workflow to the allowlist"
-              echo "in BOTH CLAUDE.md §11.4 AND build-safety-gate.yml CHECK 6c in the same PR."
-              FAIL=1
-            fi
-          done
-          if [ "$FAIL" -eq 0 ]; then
-            echo "✓ All scheduled workflows are on the allowlist"
-          fi
-
-          [ "$FAIL" -eq 0 ] || exit 1
-          echo "✓ Cron governance check passed"
-
-
-      # CHECK 28b (strict:false parallel-PR race guard): Re-fetch the latest
-      # base branch at the very end of Pre-Deploy Safety Checks (milliseconds
-      # before required-check completion can trigger auto-merge) and re-verify
-      # `git merge-tree --write-tree` against the PR head SHA so a concurrent
-      # merge to main during CI execution cannot combine into a SyntaxError.
-      - name: "CHECK 28b: Final pre-merge simulated merge-tree parity"
-        env:
-          BASE_BRANCH: ${{ github.base_ref || 'main' }}
-          # In the merge queue there is no pull_request payload: the head is the
-          # queue's combined commit, which already contains main plus this PR.
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid PR_HEAD_SHA: $PR_HEAD_SHA"
-            exit 1
-          fi
-          git fetch --no-tags origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" "$PR_HEAD_SHA"
-          # Name the PR head by its sha. With two refspecs, FETCH_HEAD resolves
-          # to its FIRST line, which is the base branch, so "--head FETCH_HEAD"
-          # merged main onto main and never looked at the PR at all.
-          node scripts/ci/check-module-parse-and-bindings.mjs \
-            --merge-only \
-            --merge-against "origin/${BASE_BRANCH}" \
-            --head "$PR_HEAD_SHA"
-          node scripts/ci/check-vercelignore-parity.mjs \
-            --merge-only \
-            --merge-against "origin/${BASE_BRANCH}" \
-            --head "$PR_HEAD_SHA"
-
-      - name: Report Check Duration
-        if: always()
-        run: |
-          END=$(date +%s)
-          ELAPSED=$(( END - ${{ steps.timer.outputs.start }} ))
-          echo "## ⏱️ Safety Gate Duration: ${ELAPSED}s" >> $GITHUB_STEP_SUMMARY
+          python -m venv "$RUNNER_TEMP/pnm-session-contracts"
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_persistence.py
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_history_truth.py
 
   # ═══════════════════════════════════════════════════════════════════
   # FAILURE NOTIFICATION — Auto-create GitHub Issue on pipeline failure

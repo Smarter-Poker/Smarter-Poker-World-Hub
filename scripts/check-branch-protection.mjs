@@ -18,6 +18,8 @@
  *   - required_status_checks.contexts: ["Audit-marker registry vs. tree",
  *                                        "Top bars own their safe-area inset",
  *                                        "Required browser gates"]
+ *   (since 2026-12-24 that name also carries the full Chromium and WebKit
+ *   footer suite, which the owner made required on 2026-12-22)
  *   - required_pull_request_reviews: null  (no review requirement)
  *   - enforce_admins: false  (admins can push directly when checks pass)
  *   - allow_force_pushes: false
@@ -59,7 +61,6 @@ const REQUIRED_CHECKS = [
   'Audit-marker registry vs. tree',
   'Top bars own their safe-area inset',
   'Required browser gates',
-  'Chromium and WebKit footer contract',
 ];
 
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;

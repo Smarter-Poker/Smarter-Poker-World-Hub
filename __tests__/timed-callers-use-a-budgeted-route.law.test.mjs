@@ -70,6 +70,7 @@ const ALLOWED = {
     'pages/api/social/my-active-waitlist.js': { cap: READ, worst: 2, how: 'pill every 30 s' },
     'pages/api/social/pages/index.js': { cap: WRITE, worst: 1, how: 'identity refresh every 5 min; it is a GET, which this route does not limit, but the method is passed in a variable the reader cannot follow' },
     'pages/api/store/order-ledger.js': { cap: READ, worst: 1, how: 'orders page every 60 s' },
+    'pages/api/store/vip-week-offer.js': { cap: READ, worst: 2, how: 'the 4 s timer only looks for a quiet page: one request when it finds one, then none for an hour (ASK_AGAIN_MS), so 1 from an open Hub page and 1 from an open Club Arena lobby' },
     'pages/api/training/streak.js': { cap: READ, worst: 2, how: 'refresh every 30 s' },
     'pages/api/training/study-groups/[groupId].js': { cap: READ, worst: 12, how: 'room every 5 s' },
     'pages/api/training/study-groups/[groupId]/messages.js': { cap: READ, worst: 12, how: 'messages every 5 s' },
