@@ -225,6 +225,7 @@ async function callHandler({
   supabase,
   ip = null,
   checkAccess = undefined,
+  checkFeature = async () => ({ hasAccess: true, reason: 'vip' }),
   probeStore = new Map(),
   probeWindowMs = undefined,
   probeBlockThreshold = undefined,
@@ -257,6 +258,7 @@ async function callHandler({
     getUser: async () => (userId ? { user: { id: userId }, error: null, status: 200 } : { user: null, error: 'Unauthorized', status: 401 }),
     probeStore,
     probeLogger,
+    checkFeature,
   };
   if (checkAccess !== undefined) options.checkAccess = checkAccess;
   if (probeWindowMs !== undefined) options.probeWindowMs = probeWindowMs;
@@ -1578,4 +1580,66 @@ test('list and export response byte budgets retain continuation and reject an ov
   assert.equal(tooLarge.statusCode, 413);
   assert.equal(tooLarge.body.success, false);
   assert.equal(tooLarge.headers['content-disposition'], undefined);
+});
+
+// ─── How far back the list goes is the server's decision (2026-12-23) ────────
+const refused = async () => ({ hasAccess: false, reason: 'not-entitled' });
+async function listAll(options) {
+  const ids = [];
+  let cursor = '';
+  let last;
+  do {
+    last = await callHandler({ ...options, query: { limit: '100', ...options.query, ...(cursor ? { cursor } : {}) } });
+    if (last.statusCode !== 200) return { ids, last };
+    ids.push(...last.body.hands.map((row) => row.id));
+    cursor = last.body.nextCursor;
+  } while (cursor);
+  return { ids, last };
+}
+
+test('without a membership the list is the newest 50 saved hands, whatever the caller asks for', async () => {
+  const rows = largeSavedQueue().slice(-120);
+  const newest = rows.map((row) => row.id).reverse().slice(0, 50);
+  const sb = createFakeSupabase({ savedRows: rows });
+  const { ids, last } = await listAll({ supabase: sb, checkFeature: refused });
+  assert.deepEqual(ids, newest);
+  assert.equal(last.body.olderHandsLocked, true);
+  assert.equal(last.body.freeHands, 50);
+  // A cursor made by hand reaches no further, and neither does a filter.
+  const deep = await callHandler({ supabase: sb, checkFeature: refused, query: { limit: '100', cursor: savedHandsLib.encodeSavedHandsCursor({ createdAt: rows[10].started_at, id: rows[10].id }) } });
+  assert.deepEqual(deep.body.hands, []);
+  assert.equal(deep.body.nextCursor, null);
+});
+
+test('a member, or a pass for Hand History or the Personal Assistant, lists every hand', async () => {
+  const rows = largeSavedQueue().slice(-120);
+  const sb = createFakeSupabase({ savedRows: rows });
+  for (const key of ['hand_history', 'personal_assistant']) {
+    const checkFeature = async (_db, _user, asked) => (asked === key ? { hasAccess: true, reason: 'feature-pass' } : refused());
+    const { ids, last } = await listAll({ supabase: sb, checkFeature });
+    assert.equal(ids.length, 120, key);
+    assert.equal(last.body.olderHandsLocked, undefined);
+  }
+});
+
+test('a player with 50 hands or fewer is never asked about, and a failed answer is Try Again', async () => {
+  let asked = 0;
+  const unknown = async () => { asked += 1; return { hasAccess: false, reason: 'entitlement-unavailable' }; };
+  const few = await callHandler({ supabase: createFakeSupabase({ savedRows: largeSavedQueue().slice(-50) }), checkFeature: unknown, query: { limit: '100' } });
+  assert.equal(few.body.hands.length, 50);
+  assert.equal(asked, 0);
+  const many = await callHandler({ supabase: createFakeSupabase({ savedRows: largeSavedQueue().slice(-51) }), checkFeature: unknown, query: {} });
+  assert.equal(many.statusCode, 503);
+  assert.equal(many.body.code, 'ACCESS_UNKNOWN');
+});
+
+test('an older saved hand still opens by its id and is still in the export', async () => {
+  const rows = largeSavedQueue().slice(-60);
+  const sb = createFakeSupabase({ savedRows: rows });
+  const one = await callHandler({ supabase: sb, checkFeature: refused, query: { id: rows[0].id } });
+  assert.equal(one.statusCode, 200);
+  assert.equal(one.body.hand.id, rows[0].id);
+  const all = await callHandler({ supabase: sb, checkFeature: refused, query: { export: 'json' } });
+  assert.equal(all.statusCode, 200);
+  assert.match(JSON.stringify(all.body ?? all.text), new RegExp(rows[0].id));
 });
