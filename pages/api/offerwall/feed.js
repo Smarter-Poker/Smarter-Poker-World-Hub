@@ -82,7 +82,7 @@ async function loadCatalogRowsUncached(supabase) {
   try {
     const query = supabase
       .from('micro_task_offers')
-      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, estimated_minutes, claimed_minutes, requirements, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
+      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
     if (typeof query?.in !== 'function') return [];
     const filtered = query.in('status', ['live', 'featured', 'probation']);
     const limited = typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
