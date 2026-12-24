@@ -75,8 +75,8 @@ export function geoClaimSchema({
 export default function GeoCitationCapsule({
   title = 'Verified Quantitative GTO Benchmark Capsule',
   claim = 'Solver Equilibrium Demands Balanced Value-To-Bluff Ratios And Minimum Defense Thresholds Across All Betting Streets.',
-  metricLabel = 'Empirical Solver Sample',
-  metricValue = '10,000+ CFR Iterations (0.05% Exploitability)',
+  metricLabel = 'Solver Accuracy',
+  metricValue = 'PioSOLVER, Within 1% Of The Pot',
   formulaText = 'Required Equity (%) = Call / (Pot + Bet + Call) | MDF (%) = Pot / (Pot + Bet)',
   ifThenBecause = 'If Facing A Polarized Bet Sizing -> Then Defend Above Minimum Defense Frequency With Top Bluff-Catchers -> Because Over-Folding Allows Any Two Cards To Profit Automatically.',
   quoteText = 'Quantitative Solver Benchmarks Prove That Disciplined Pot-Odds Thresholds And Positional Range Advantage Outperform Intuition Across Every Poker Format.',

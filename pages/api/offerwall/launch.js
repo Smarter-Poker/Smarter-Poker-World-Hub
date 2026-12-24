@@ -1,0 +1,305 @@
+/**
+ * GET /api/offerwall/launch?provider=<id>&offerId=<id>&u=<encodedClickUrl>[&mode=json]
+ *
+ * First-party Earn Diamonds launch & store-install handoff endpoint:
+ *   1. Authenticates the player (Bearer JWT, Supabase session cookie, or
+ *      verified user UUID embedded in `u` on an allowed partner click host).
+ *   2. Checks `offerwall_ledger` for chargeback abuse (`>= 3` confirmed
+ *      `reversed` rows) while keeping honest players 100% uncapped.
+ *   3. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
+ *      3.5s budget, forwarding client `User-Agent` and `X-Forwarded-For` for
+ *      partner MMP attribution):
+ *        - If any hop lands on an allowed App Store / Google Play URL,
+ *          returns `{ mode: 'store', storeUrl }` (JSON mode) or 302 redirects
+ *          to the store URL.
+ *        - If the final hop is a web URL, inspects `X-Frame-Options` /
+ *          `Content-Security-Policy` (`frame-ancestors`) and returns
+ *          `{ mode: 'frame', frameUrl, frameBlocked }` in JSON mode.
+ */
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { clientIp } from '../../../src/lib/offerwall/crypto.mjs';
+import { clickUrlCarriesUserId } from '../../../src/lib/offerwall/adapters/contract.mjs';
+import { offeryRestoreUserId } from '../../../src/lib/offerwall/adapters/offery.mjs';
+import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
+import {
+  allowedStoreUrl,
+  inspectOfferLaunch,
+  isAllowedPartnerClickHost,
+  isSafePublicHttpUrl,
+} from '../../../src/lib/offerwall/launchInspect.mjs';
+
+export const CHARGEBACK_REVERSAL_LIMIT = 3;
+
+function firstParam(value) {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
+function wantsJsonResponse(req) {
+  const mode = firstParam(req?.query?.mode).toLowerCase();
+  if (mode === 'json') return true;
+  const accept = String(req?.headers?.accept || '').toLowerCase();
+  return accept.includes('application/json');
+}
+
+function extractAccessTokenFromCookieHeader(cookieHeader) {
+  const raw = String(cookieHeader || '').trim();
+  if (!raw) return '';
+  const pairs = raw.split(';');
+  for (const pair of pairs) {
+    const eq = pair.indexOf('=');
+    if (eq < 1) continue;
+    const name = pair.slice(0, eq).trim();
+    if (
+      name !== 'smarter-poker-auth'
+      && !(name.startsWith('sb-') && name.includes('-auth-token'))
+    ) {
+      continue;
+    }
+    let val = pair.slice(eq + 1).trim();
+    try {
+      val = decodeURIComponent(val);
+    } catch {
+      // Keep raw value if percent decoding fails.
+    }
+    if (val.startsWith('base64-')) {
+      try {
+        val = Buffer.from(val.slice(7), 'base64').toString('utf8');
+      } catch {
+        continue;
+      }
+    }
+    try {
+      const parsed = JSON.parse(val);
+      if (parsed && typeof parsed.access_token === 'string' && parsed.access_token.length >= 20) {
+        return parsed.access_token;
+      }
+      if (Array.isArray(parsed) && typeof parsed[0] === 'string' && parsed[0].length >= 20) {
+        return parsed[0];
+      }
+    } catch {
+      if (val.split('.').length === 3 && val.length >= 40) return val;
+    }
+  }
+  return '';
+}
+
+export function extractAttributedUserUuidFromPartnerUrl(rawUrl, extraHosts = []) {
+  const text = String(rawUrl || '').trim();
+  if (!text) return '';
+  let parsed;
+  try {
+    parsed = new URL(text);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'https:' || !isAllowedPartnerClickHost(parsed.hostname, extraHosts)) {
+    return '';
+  }
+
+  const paramKeys = ['userId', 'user_id', 'user', 'uid', 'aff_sub4', 'ml_sub1', 'ext_user_id', 'sid'];
+  for (const key of paramKeys) {
+    const val = String(parsed.searchParams.get(key) || '').trim();
+    if (!val) continue;
+    const head = val.split('.')[0];
+    const direct = stableOfferwallUserId(head);
+    if (direct) return direct;
+    const restored = stableOfferwallUserId(offeryRestoreUserId(head));
+    if (restored) return restored;
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    const seg = segments[i];
+    const direct = stableOfferwallUserId(seg);
+    if (direct) return direct;
+    const restored = stableOfferwallUserId(offeryRestoreUserId(seg));
+    if (restored) return restored;
+  }
+  return '';
+}
+
+async function resolveExtraCatalogClickHosts(supabase, provider, offerId) {
+  if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return [];
+  const cleanOfferId = offerId.replace(new RegExp(`^${provider}:`, 'i'), '');
+  const catalogId = `${provider}:${cleanOfferId}`;
+  try {
+    const { data, error } = await supabase
+      .from('micro_task_offers')
+      .select('tracking_url, status')
+      .eq('id', catalogId)
+      .maybeSingle();
+    if (error || !data?.tracking_url) return [];
+    const status = String(data.status || '').toLowerCase();
+    if (status && !['live', 'featured', 'probation'].includes(status)) return [];
+    const sampleUrl = String(data.tracking_url).replace(/\[[A-Z0-9_]+\]|\{[A-Za-z0-9_]+\}/g, 'sample');
+    if (!isSafePublicHttpUrl(sampleUrl)) return [];
+    const parsed = new URL(sampleUrl);
+    if (parsed.protocol !== 'https:') return [];
+    return [parsed.hostname.toLowerCase()];
+  } catch {
+    return [];
+  }
+}
+
+async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []) {
+  const authHeader = String(req?.headers?.authorization || '').trim();
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (!token) return { userId: '', source: 'bearer_empty' };
+    const { data, error } = await supabase.auth.getUser(token);
+    const id = !error && data?.user?.id ? stableOfferwallUserId(data.user.id) : '';
+    return { userId: id, source: 'bearer' };
+  }
+
+  const cookieToken = extractAccessTokenFromCookieHeader(req?.headers?.cookie);
+  if (cookieToken) {
+    const { data, error } = await supabase.auth.getUser(cookieToken);
+    const id = !error && data?.user?.id ? stableOfferwallUserId(data.user.id) : '';
+    if (id) return { userId: id, source: 'cookie' };
+  }
+
+  const embeddedUid = extractAttributedUserUuidFromPartnerUrl(clickUrl, extraHosts);
+  if (embeddedUid && typeof supabase?.from === 'function') {
+    const { data: profile, error: profileErr } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', embeddedUid)
+      .maybeSingle();
+    if (!profileErr && profile?.id && stableOfferwallUserId(profile.id) === embeddedUid) {
+      return { userId: embeddedUid, source: 'attributed_url' };
+    }
+  }
+
+  return { userId: '', source: 'none' };
+}
+
+async function countConfirmedReversals(supabase, userId) {
+  if (!supabase || typeof supabase.from !== 'function') return 0;
+  const { data, error } = await supabase
+    .from('offerwall_ledger')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('status', 'reversed')
+    .limit(CHARGEBACK_REVERSAL_LIMIT);
+  if (error || !Array.isArray(data)) return 0;
+  return data.length;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
+
+  const provider = firstParam(req.query?.provider).toLowerCase();
+  const offerId = firstParam(req.query?.offerId || req.query?.offer_id);
+  const clickUrl = firstParam(req.query?.u);
+  const jsonMode = wantsJsonResponse(req);
+
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+
+  if (!clickUrl) {
+    return res.status(400).json({ error: 'Missing Launch Target URL' });
+  }
+
+  let parsedClickUrl = null;
+  const directStore = allowedStoreUrl(clickUrl);
+  if (!directStore) {
+    try {
+      parsedClickUrl = new URL(clickUrl);
+    } catch {
+      return res.status(400).json({ error: 'Invalid Launch Target URL' });
+    }
+    if (parsedClickUrl.protocol !== 'https:') {
+      return res.status(403).json({ error: 'Unapproved Partner Click Host' });
+    }
+  }
+
+  let supabase;
+  try {
+    supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      requireServiceRoleKey('offerwall/launch'),
+    );
+  } catch (error) {
+    return sendServiceKeyMissing(res, error);
+  }
+
+  let extraHosts = [];
+  if (!directStore && parsedClickUrl) {
+    if (!isAllowedPartnerClickHost(parsedClickUrl.hostname)) {
+      extraHosts = await resolveExtraCatalogClickHosts(supabase, provider, offerId);
+      if (!isAllowedPartnerClickHost(parsedClickUrl.hostname, extraHosts)) {
+        return res.status(403).json({ error: 'Unapproved Partner Click Host' });
+      }
+    }
+  }
+
+  const auth = await authenticateLaunchCaller(req, supabase, clickUrl, extraHosts);
+  if (!auth.userId) {
+    return res.status(401).json({ error: 'Auth required' });
+  }
+
+  if (!directStore && !clickUrlCarriesUserId(clickUrl, auth.userId)) {
+    return res.status(403).json({ error: 'Click URL Does Not Match Signed-In Account' });
+  }
+
+  const reversals = await countConfirmedReversals(supabase, auth.userId);
+  if (reversals >= CHARGEBACK_REVERSAL_LIMIT) {
+    return res.status(403).json({
+      error: 'Offer Launch Restricted Due To Multiple Chargeback Reversals.',
+      code: 'chargeback_restricted',
+      reversals,
+    });
+  }
+
+  const inspected = await inspectOfferLaunch({
+    clickUrl,
+    clientIpAddr: clientIp(req),
+    clientUserAgent: String(req.headers?.['user-agent'] || '').trim(),
+    budgetMs: 3500,
+    maxHops: 5,
+  });
+
+  if (inspected.mode === 'invalid') {
+    return res.status(400).json({ error: inspected.error || 'Invalid Launch Target URL' });
+  }
+
+  if (inspected.mode === 'store' && inspected.storeUrl) {
+    if (jsonMode) {
+      return res.status(200).json({
+        ok: true,
+        mode: 'store',
+        storeUrl: inspected.storeUrl,
+        outboundPath: `/api/offerwall/out?u=${encodeURIComponent(inspected.storeUrl)}`,
+        hops: inspected.hops || 0,
+      });
+    }
+    res.writeHead(302, { Location: inspected.storeUrl });
+    return res.end();
+  }
+
+  if (jsonMode) {
+    return res.status(200).json({
+      ok: true,
+      mode: 'frame',
+      frameUrl: clickUrl,
+      frameBlocked: Boolean(inspected.frameBlocked),
+      hops: inspected.hops || 0,
+    });
+  }
+
+  const offerRef = provider && offerId
+    ? `${provider}:${offerId.replace(new RegExp(`^${provider}:`), '')}`
+    : offerId;
+  const fallbackLocation = offerRef
+    ? `/hub/smarter-rewards?offer=${encodeURIComponent(offerRef)}`
+    : '/hub/smarter-rewards';
+  res.writeHead(302, { Location: fallbackLocation });
+  return res.end();
+}

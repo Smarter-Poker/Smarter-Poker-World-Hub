@@ -80,12 +80,11 @@ test('Phase 3: Call signalling, MessengerDock, and useUnreadCount isolate per-in
     assert.match(unreadSrc, /unread-notifications:\$\{userId\}:\$\{notifSuffix\}/, 'useUnreadCount must use per-instance channel suffix');
 });
 
-test('Phase 4: All 6 keyboard shortcut listeners guard typeof key === "string" and optional target.tagName', () => {
+test('Phase 4: All 5 keyboard shortcut listeners guard typeof key === "string" and optional target.tagName', () => {
     const adminSrc = readRepoFile('src/hooks/useAdminShortcuts.js');
     const proSrc = readRepoFile('src/hooks/useProControls.tsx');
     const liveTableSrc = readRepoFile('src/components/poker/LivePokerTable.jsx');
     const gpcSrc = readRepoFile('src/components/training/GamePhaseController.tsx');
-    const hudSrc = readRepoFile('src/components/poker-brain/HUD.jsx');
     const memSrc = readRepoFile('pages/hub/memory-games.js');
 
     assert.match(adminSrc, /typeof e\.key\s*===\s*'string'/, 'useAdminShortcuts must guard typeof e.key');
@@ -94,8 +93,6 @@ test('Phase 4: All 6 keyboard shortcut listeners guard typeof key === "string" a
     assert.match(liveTableSrc, /typeof e\.key\s*!==\s*'string'/, 'LivePokerTable must guard typeof e.key');
     assert.match(liveTableSrc, /e\.target\?\.tagName\?\.toUpperCase\(\)/, 'LivePokerTable must optional-chain e.target?.tagName');
     assert.match(gpcSrc, /typeof e\.key\s*===\s*'string'\s*&&\s*e\.key\.toLowerCase\(\)\s*===\s*'r'/, 'GamePhaseController must guard typeof e.key');
-    assert.match(hudSrc, /typeof e\.key\s*!==\s*'string'/, 'PokerBrain HUD must guard typeof e.key');
-    assert.match(hudSrc, /e\.target\?\.tagName\?\.toUpperCase\(\)/, 'PokerBrain HUD must optional-chain e.target?.tagName');
     assert.match(memSrc, /typeof e\.key\s*!==\s*'string'/, 'memory-games must guard typeof e.key');
 });
 

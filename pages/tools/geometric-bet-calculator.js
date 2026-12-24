@@ -359,7 +359,7 @@ export default function GeometricBetCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Geometric Bet Trees & Drill Turn & River GTO Free"
-          description="Bookmark 2e And 3e Overbet Sizing Plans And Practice Multi-Street Sizing In 107 Free GTO Games."
+          description="Bookmark 2e And 3e Overbet Sizing Plans And Practice Multi-Street Sizing In 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/geometric-bet-calculator&src=geo-bet"
           secondaryLabel="Sign In"

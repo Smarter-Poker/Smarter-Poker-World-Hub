@@ -2136,7 +2136,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           source: 'venue-follow-button',
           redirectPath: venuePath,
           benefits: [
-            '100% Free Forever - Zero Credit Card Required',
+            'Free Account, No Card Needed',
             'Sync Followed Poker Rooms & Live Tournament Schedules',
             '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
           ],
@@ -2257,7 +2257,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         source: 'venue-stake-alert-button',
         redirectPath: venuePath,
         benefits: [
-          '100% Free Forever - Zero Credit Card Required',
+          'Free Account, No Card Needed',
           'Instant Alerts When Live Stakes & Waitlists Open',
           '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
         ],
@@ -3375,7 +3375,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
                 secondaryLabel="Sign In"
                 secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
-                highlights={['100% Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
+                highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
               />
             </div>
 

@@ -26,6 +26,8 @@ import ogadsAdapter from './ogads.mjs';
 import rapidoreachAdapter from './rapidoreach.mjs';
 import offeryAdapter from './offery.mjs';
 import smarterpokerAdapter from './smarterpoker.mjs';
+import gemiadAdapter, { registerGemiadWithMicroTaskEngine } from './gemiad.mjs';
+import myleadAdapter from './mylead.mjs';
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
@@ -56,6 +58,8 @@ const BUNDLED_ADAPTERS = Object.freeze([
   rapidoreachAdapter,
   offeryAdapter,
   smarterpokerAdapter,
+  gemiadAdapter,
+  myleadAdapter,
 ]);
 
 /**
@@ -70,6 +74,8 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'ogads.mjs',
   'rapidoreach.mjs',
   'offery.mjs',
+  'gemiad.mjs',
+  'mylead.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
@@ -172,6 +178,11 @@ async function loadAdapterFiles() {
     const adapter = adapterFromModule(mod);
     if (adapter) registerOfferwallAdapter(adapter);
   }
+  try {
+    await registerGemiadWithMicroTaskEngine();
+  } catch {
+    // Engine registry is optional until the Micro Task Engine lands on main.
+  }
   if (OFFERWALL_ADAPTERS.length === 0) {
     console.warn('[offerwall] no adapters registered');
   }
@@ -218,7 +229,10 @@ export function getOfferwallAdapter(id) {
 export async function loadRegisteredOffers(ctx) {
   await ensureOfferwallAdaptersLoaded();
   const env = ctx?.env || process.env;
-  const adapters = enabledOfferwallAdapters(env);
+  const skipSet = ctx?.skipProviders instanceof Set
+    ? ctx.skipProviders
+    : new Set(Array.isArray(ctx?.skipProviders) ? ctx.skipProviders : []);
+  const adapters = enabledOfferwallAdapters(env).filter((adapter) => !skipSet.has(adapter.id));
   const failures = [];
   const offers = [];
 
@@ -230,10 +244,12 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    // Offerwall.GG, GemiAd, and MyLead have per-offer APIs. Never substitute a hosted wall.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'gemiad'
+      && adapter.id !== 'mylead'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });

@@ -45,7 +45,7 @@ test('AdMantum adapter matches the shared offer contract and stays unregistered 
   assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'admantum'), false);
 });
 
-test('offers API URL carries app id, user subid, ip and one device', () => {
+test('offers API URL carries app id, user subid, ip and omits single-device choke by default unless strictDevice is true', () => {
   assert.equal(admantumDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'), 'iphone');
   assert.equal(admantumDevice('Mozilla/5.0 (Linux; Android 14)'), 'android');
   assert.equal(admantumDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), 'desktop');
@@ -60,8 +60,16 @@ test('offers API URL carries app id, user subid, ip and one device', () => {
   assert.equal(parsed.searchParams.get('appid'), APP_ID);
   assert.equal(parsed.searchParams.get('uid'), USER);
   assert.equal(parsed.searchParams.get('ip'), '203.0.113.10');
-  assert.equal(parsed.searchParams.get('device'), 'iphone');
+  assert.equal(parsed.searchParams.has('device'), false);
   assert.equal(parsed.searchParams.has('secret'), false);
+  const strictUrl = admantumOffersUrl({
+    env: ENV,
+    userId: USER,
+    ip: '203.0.113.10',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    strictDevice: true,
+  });
+  assert.equal(new URL(strictUrl).searchParams.get('device'), 'iphone');
   assert.equal(admantumOffersUrl({ env: { ADMANTUM_APP_ID: '0' }, userId: USER }), '');
 });
 
@@ -124,7 +132,7 @@ test('fetchOffers reads the documented API payload and skips unpaid rows', async
   });
   assert.equal(calls.length, 1);
   assert.equal(new URL(calls[0]).searchParams.get('uid'), USER);
-  assert.equal(new URL(calls[0]).searchParams.get('device'), 'android');
+  assert.equal(new URL(calls[0]).searchParams.has('device'), false);
   assert.equal(offers.length, 2);
   assert.equal(offers[0].payoutDiamonds, 35);
   assert.equal(offers[1].id, '1163931');

@@ -199,3 +199,30 @@ test('MFA SMS codes check carrier suppression and the send guard before sending'
     assert.ok(src.indexOf('await guardSmsSend(') < src.indexOf('await sendTwilioCodeText('));
     assert.doesNotMatch(src, /from 'twilio'|messages\.create\(/);
 });
+
+test('every player-targeted sendSms caller passes sb explicitly so carrier suppression always runs on the service client', () => {
+    const callers = [
+        '../src/lib/acquisition/kingsClubAdOfferPayout.mjs',
+        '../src/lib/acquisition/kingsClubInviteOffers.mjs',
+        '../src/lib/playerAnnouncements/notice.mjs',
+        '../src/lib/promoCampaigns/dispatch.mjs',
+        '../src/lib/push/sms-backup.mjs',
+        '../src/lib/tournamentRelaunch/notice.mjs',
+        '../src/lib/welcomeBack/run.mjs',
+    ];
+    for (const rel of callers) {
+        const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{([^}]*)\}\)/g)];
+        assert.ok(matches.length > 0, `${rel} should call sendSms with an options object`);
+        for (const m of matches) {
+            assert.match(m[1], /\bsb\b/, `${rel} sendSms call must pass sb explicitly: ${m[0]}`);
+        }
+    }
+});
+
+test('critical-pager surfaces carrier refusal of the configured owner alert phone in email warnings', () => {
+    const src = readFileSync(new URL('../pages/api/cron/critical-pager.js', import.meta.url), 'utf8');
+    assert.match(src, /smsNumberSuppressed\(to,\s*\{\s*sb\s*\}\)/);
+    assert.match(src, /ownerPhoneRefused/);
+    assert.match(src, /DIGEST_ALERT_PHONE \/ MY_PHONE_NUMBER/);
+});

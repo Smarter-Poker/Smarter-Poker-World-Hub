@@ -31,7 +31,19 @@ export default function BankrollImageHeader({
   // Opt-in: the page's actions (Add +) sit on the title's own row, at its
   // end, level with the seal (Dan, 2026-11-28, Bankroll Manager).
   actionsInline = false,
+  // Opt-in: the title opens with the real Smarter.Poker wordmark artwork in
+  // place of a round seal (Dan, 2026-12-23, magazine: "USE THE ACTUAL LOGO,
+  // NOT THE BRAIN"). { src, suffix } renders the wordmark, then the suffix
+  // as text; the title string stays for alt text and the help panel.
+  titleWordmark = null,
 }) {
+  const showSeal = seal && !titleWordmark;
+  const titleContent = titleWordmark ? (
+    <>
+      <img className={styles.wordmark} src={titleWordmark.src} alt="Smarter.Poker" width="1179" height="177" decoding="async" />
+      {titleWordmark.suffix ? <span className={styles.wordmarkSuffix}>{titleWordmark.suffix}</span> : null}
+    </>
+  ) : title;
   const asset = '/images/smarterdesign/headers/' + art;
   const sceneSrc = artwork?.scene || asset + '-scene.webp';
   // A return link never sits inside the image header (Dan, 2026-11-27): when a
@@ -39,7 +51,7 @@ export default function BankrollImageHeader({
   // class moves to the pair so the header keeps its place in the layout.
   const header = (
     <header
-      className={'sd-masthead ' + styles.header + (seal ? '' : ' ' + styles.noSeal) + (parentBelow ? ' ' + styles.titleFirst : '') + (actionsInline ? ' ' + styles.actionsInline : '') + (back ? '' : ' ' + className)}
+      className={'sd-masthead ' + styles.header + (showSeal ? '' : ' ' + styles.noSeal) + (titleWordmark ? ' ' + styles.wordmarkTitle : '') + (parentBelow ? ' ' + styles.titleFirst : '') + (actionsInline ? ' ' + styles.actionsInline : '') + (back ? '' : ' ' + className)}
       data-header-art={art}
     >
       {/* The scene fills about 57% of the header: about 220 CSS px on a phone.
@@ -55,7 +67,7 @@ export default function BankrollImageHeader({
         fetchpriority="high"
         decoding="async"
       />
-      {seal && (
+      {showSeal && (
         <span className={styles.seal}>
           <img src={artwork?.seal || asset + '-seal.webp'} alt={title ? `${title} Seal` : 'Smarter.Poker Seal'} width="176" height="176" />
         </span>
@@ -65,13 +77,13 @@ export default function BankrollImageHeader({
         {actionsInline ? (
           <div className={styles.titleRow} data-header-title-row="">
             <Heading id={titleId} className={styles.title}>
-              {title}
+              {titleContent}
             </Heading>
             {children}
           </div>
         ) : (
           <Heading id={titleId} className={styles.title}>
-            {title}
+            {titleContent}
           </Heading>
         )}
         {parent && parentBelow && <div className={styles.parent}>{parent}</div>}

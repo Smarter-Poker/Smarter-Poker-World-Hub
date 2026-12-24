@@ -16,6 +16,7 @@ import {
   rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
+import { reportSettlement } from '../../../src/lib/offerwall/settlementAlert.mjs';
 import {
   activityEventFromSettle,
   offerIdFromPostback,
@@ -108,6 +109,7 @@ export default async function handler(req, res) {
     provider: provider.id,
     raw: { query, body, ip, listedDiamonds: event.listedDiamonds },
   }, process.env);
+  await reportSettlement({ ...event, provider: provider.id }, result);
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');

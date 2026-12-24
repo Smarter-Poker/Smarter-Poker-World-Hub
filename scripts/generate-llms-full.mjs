@@ -64,7 +64,7 @@ export function buildCatalogAppendix() {
     '  - [12 Short-Stack (5BB-20BB) Push/Fold Charts By Seat](https://smarter.poker/tools/push-fold/10bb-btn-push-fold)',
     ...COMPARE_PAGES.map((p) => `  - [${p.title}](https://smarter.poker/compare/${p.slug}) ([Markdown](https://smarter.poker/compare/${p.slug}.md))`),
     '  - AI Comparisons API: `https://smarter.poker/api/ai/comparisons`',
-    '- **Flagship GTO Training Suite (107 Free Games, PioSOLVER 3.8.0 V31, PLO4/PLO5/PLO6/PLO8, PKO ICM & Personal Assistant)**:',
+    '- **Flagship GTO Training Suite (107 Games, First 3 Levels Free, PioSOLVER 3.8.0 V31, PLO4/PLO5/PLO6/PLO8, PKO ICM & Personal Assistant)**:',
     '  - Free GTO Training Hub (107 Interactive Games): https://smarter.poker/hub/training',
     '  - Pro Spot Lab (Pro Spot & Range Lab - 52-Card Runout Shift Matrix & Node-Lock Exploit Diffs): https://smarter.poker/hub/training/spot-lab',
     '  - GTO Diagnostic & BB/100 Leak Index: https://smarter.poker/hub/training/diagnostic',

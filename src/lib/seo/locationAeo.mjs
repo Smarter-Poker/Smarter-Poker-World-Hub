@@ -4,14 +4,24 @@
  * Provides extractive factual summaries, People Also Ask (PAA) conversational Q&A,
  * and Schema.org FAQPage structured data for State and Metro/City poker directories.
  *
+ * Answers are read from the rooms on the page. They used to be fixed sentences:
+ * every city "typically spread" Omaha and mixed games, every state hosted
+ * tournaments, and every room had real-time table counts, which the directory
+ * has never had (.agent/workflows/live-cash-games-policy.md). A question with no
+ * data behind it is left out.
+ *
  * Strict Title Case compliance is maintained across all questions and answers.
  */
 
 import { getStatePokerLegality } from '../poker-near-me/stateLegality.mjs';
+import { roomFactLines, roomGames } from '../poker-near-me/roomFacts.mjs';
 
 function clean(str) {
   return String(str || '').trim();
 }
+
+const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} And ${items[items.length - 1]}`);
+const roomsWord = (n) => `${n} ${n === 1 ? 'Room' : 'Rooms'}`;
 
 /**
  * Builds conversational PAA questions and answers for a state or city poker directory.
@@ -29,21 +39,29 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
     questions.push({
       question: `Are There Poker Rooms In ${loc}?`,
       answer: count > 0
-        ? `Yes, there ${count === 1 ? 'is 1 listed poker room' : `are ${count} listed poker rooms`} operating in ${loc}, including ${sampleList}. View complete addresses, live game limits, and daily tournament schedules on Smarter.Poker.`
-        : `Poker rooms and card clubs in ${loc} are cataloged on Smarter.Poker with directions, phone contacts, and operating schedules.`,
+        ? `Yes. Smarter.Poker Has ${count} Listed Poker ${count === 1 ? 'Room' : 'Rooms'} In ${loc}${venuesSample.length ? `: ${list(venuesSample)}${count > venuesSample.length ? ', Among Others' : ''}` : ''}.`
+        : `Smarter.Poker Has No Listed Poker Room In ${loc} Today.`,
     });
 
-    questions.push({
-      question: `Where Can I Play Poker In ${clean(city)}?`,
-      answer: count > 0
-        ? `You can play poker in ${clean(city)} at established venues such as ${sampleList}. Smarter.Poker provides real-time table counts, cash game stakes, and tournament calendars.`
-        : `Explore nearby cardrooms and licensed gaming facilities serving ${clean(city)} on Smarter.Poker.`,
-    });
+    const described = topVenues
+      .map((v) => ({ name: clean(v?.name), facts: roomFactLines(v) }))
+      .filter((v) => v.name && v.facts.length)
+      .slice(0, 3);
+    if (described.length) {
+      questions.push({
+        question: `Where Can I Play Poker In ${clean(city)}?`,
+        answer: `${described.map((v) => `${v.name}: ${v.facts.join('; ')}.`).join(' ')} Call The Room Before You Travel.`,
+      });
+    }
 
-    questions.push({
-      question: `What Poker Games Are Offered In ${clean(city)}?`,
-      answer: `Venues in ${clean(city)} typically spread No-Limit Texas Hold'em (NLH), Pot-Limit Omaha (PLO), and mixed rotation games. Check individual room profiles for active stakes and waitlists.`,
-    });
+    const games = new Map();
+    for (const venue of topVenues) for (const game of roomGames(venue)) games.set(game, (games.get(game) || 0) + 1);
+    if (games.size) {
+      questions.push({
+        question: `What Poker Games Are Offered In ${clean(city)}?`,
+        answer: `Games On File: ${list([...games].sort((x, y) => y[1] - x[1]).map(([game, n]) => `${game} At ${roomsWord(n)}`))}.`,
+      });
+    }
   } else if (stateName || stateCode) {
     const sName = clean(stateName || stateCode);
     const legality = getStatePokerLegality(stateCode);
@@ -56,7 +74,7 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
     questions.push({
       question: `How Many Poker Rooms Are In ${sName}?`,
       answer: count > 0
-        ? `There ${count === 1 ? 'is 1 listed poker venue' : `are ${count} listed poker venues`} operating across ${sName}, including popular rooms like ${sampleList}. Browse complete directories by city on Smarter.Poker.`
+        ? `There ${count === 1 ? 'is 1 listed poker venue' : `are ${count} listed poker venues`} in ${sName}${venuesSample.length ? `, including ${sampleList}` : ''}. Browse complete directories by city on Smarter.Poker.`
         : `Licensed poker rooms, charity poker halls, and commercial casinos across ${sName} are tracked in the Smarter.Poker venue directory.`,
     });
 
@@ -65,15 +83,23 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
       answer: `${legality.socialHomeGames}. Consult local county and municipal statutes for additional recreational home game guidelines.`,
     });
 
-    questions.push({
-      question: `What Cities Have Poker Rooms In ${sName}?`,
-      answer: `Poker action in ${sName} is concentrated across major metropolitan areas and gaming regions. Browse city-by-city listings on Smarter.Poker for driving directions and room profiles.`,
-    });
+    const cities = new Map();
+    for (const venue of topVenues) if (clean(venue?.city)) cities.set(clean(venue.city), (cities.get(clean(venue.city)) || 0) + 1);
+    if (cities.size) {
+      const most = [...cities].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, 5);
+      questions.push({
+        question: `What Cities Have Poker Rooms In ${sName}?`,
+        answer: `${cities.size} ${cities.size === 1 ? 'City Has' : 'Cities Have'} A Listed Room${cities.size > 5 ? '. The Most Are In' : ':'} ${list(most.map(([name, n]) => `${name} (${n})`))}.`,
+      });
+    }
 
-    questions.push({
-      question: `Are Poker Tournaments Hosted In ${sName}?`,
-      answer: `Yes, cardrooms and casinos throughout ${sName} host daily tournaments, weekly deepstacks, and regional tournament series. See complete event calendars and buy-in details on Smarter.Poker.`,
-    });
+    const withTournaments = topVenues.filter((v) => v?.has_tournaments).map((v) => clean(v.name)).filter(Boolean);
+    if (withTournaments.length) {
+      questions.push({
+        question: `Are Poker Tournaments Hosted In ${sName}?`,
+        answer: `Yes. ${roomsWord(withTournaments.length)} In ${sName} ${withTournaments.length === 1 ? 'Is' : 'Are'} Listed With Tournaments, Including ${list(withTournaments.slice(0, 3))}.`,
+      });
+    }
   } else {
     // National directory
     questions.push({
@@ -82,7 +108,7 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
     });
     questions.push({
       question: 'What Types Of Poker Venues Are Listed On Smarter.Poker?',
-      answer: 'The directory catalogs commercial casinos, licensed cardrooms, charity poker halls, and social poker clubs with verified table counts and operating hours.',
+      answer: 'The directory catalogs commercial casinos, licensed cardrooms, charity poker halls, and social poker clubs, with the games, stakes and hours on file for each.',
     });
   }
 

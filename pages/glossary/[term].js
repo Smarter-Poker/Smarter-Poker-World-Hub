@@ -419,7 +419,7 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
             <SmarterConversionCta
               eyebrow="Free Poker Training & Tools"
               title={`Practice ${term.term} Concepts Free On Smarter.Poker`}
-              description="Turn Poker Vocabulary Into Winning Table Decisions With 107 Free GTO Training Games, 13x13 Preflop Ranges, And Live Room Discovery."
+              description="Turn Poker Vocabulary Into Winning Table Decisions With 107 GTO Training Games, 13x13 Preflop Ranges, And Live Room Discovery."
               primaryLabel="Create Free Account"
               primaryHref={`/auth/signup?redirect=/hub/training&src=glossary-${encodeURIComponent(term.slug)}`}
               secondaryLabel="Explore Strategy Lessons"

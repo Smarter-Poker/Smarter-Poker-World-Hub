@@ -34,7 +34,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { guardBankrollRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { parseReceiptText } from '../../../src/lib/bankroll/receiptParser.mjs';
 
 export const config = {
@@ -84,6 +84,7 @@ export default async function handler(req, res) {
       // Node cannot resolve. Every path failed here, so this route answered
       // 403 to everyone, including a VIP account with 494,455 diamonds.
       const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
+      if (sendGateUnavailable(res, access)) return;
       if (!access.hasAccess) {
           return res.status(403).json({
               success: false,

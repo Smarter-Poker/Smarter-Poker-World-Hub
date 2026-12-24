@@ -130,7 +130,7 @@ export default function PokerRoadmapsIndexPage() {
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-roadmaps-index"
-          title="Save Your Poker Progression Track & Unlock 107 Free GTO Games"
+          title="Save Your Poker Progression Track & Try 107 GTO Games"
           redirectPath={ROADMAPS_BASE_PATH}
         />
 

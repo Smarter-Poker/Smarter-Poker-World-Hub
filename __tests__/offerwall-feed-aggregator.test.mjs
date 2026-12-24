@@ -543,8 +543,11 @@ test('feed route identity comes from the session JWT, never query.userId', async
     assert.equal(res.body.userId, USER);
     assert.equal(partnerOffers(res.body).length, 1);
     assert.equal(partnerOffers(res.body)[0].provider, 'jwt-feed');
-    assert.equal(typeof res.body.dailyCap, 'number');
+    assert.equal(res.body.dailyCap, null);
+    assert.equal(res.body.unlimited, true);
     assert.equal(Array.isArray(res.body.categories), true);
+    assert.equal(Array.isArray(res.body.completed), true);
+    assert.equal(Array.isArray(res.body.inProgress), true);
     assert.equal(Array.isArray(res.body.failures), true);
     assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), true);
   } finally {
@@ -607,6 +610,54 @@ test('completed player surveys disappear from the feed and do not collide in the
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), false);
     assert.equal(res.body.featured, null);
+  } finally {
+    restoreAdapters(saved);
+  }
+});
+
+test('buildOfferFeed stamps CSP-safe first-party WebP hero art onto third-party partner offer images', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+  try {
+    const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+    registerOfferwallAdapter(adapter({
+      id: 'csp-partner',
+      envName: 'CSP_PARTNER_KEY',
+      offers: [
+        sampleOffer({
+          id: 'ext-img',
+          provider: 'csp-partner',
+          title: 'JustPlay',
+          category: 'app-installs',
+          image: 'https://cdn.admantum.com/icons/justplay.png',
+          payoutDiamonds: 120,
+          clickUrl: `https://csp.example/?u=${USER}`,
+        }),
+        sampleOffer({
+          id: 'own-img',
+          provider: 'csp-partner',
+          title: 'Own Art Game',
+          category: 'games',
+          image: 'https://smarter.poker/images/micro-tasks/diamond-tiered-podium.webp',
+          payoutDiamonds: 80,
+          clickUrl: `https://csp.example/?u=${USER}`,
+        }),
+      ],
+    }));
+
+    const feed = await buildOfferFeed({
+      userId: USER,
+      env: { CSP_PARTNER_KEY: '1' },
+      req: { headers: {} },
+      surveyCompleted: true,
+    });
+    const ext = feed.offers.find((row) => row.id === 'csp-partner:ext-img');
+    const own = feed.offers.find((row) => row.id === 'csp-partner:own-img');
+    assert.equal(ext?.partnerImage, 'https://cdn.admantum.com/icons/justplay.png');
+    assert.match(ext?.image || '', /^https:\/\/smarter\.poker\/images\/micro-tasks\/.+\.webp$/);
+    assert.equal(own?.image, 'https://smarter.poker/images/micro-tasks/diamond-tiered-podium.webp');
   } finally {
     restoreAdapters(saved);
   }

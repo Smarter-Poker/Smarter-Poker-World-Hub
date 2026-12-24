@@ -11,7 +11,7 @@
  * (default 5000).
  */
 
-import { diamondsFromUsd, readShare } from '../money.mjs';
+import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../money.mjs';
 
 /** @typedef {'surveys'|'games'|'app-installs'|'videos'|'signups'|'shopping'|'quizzes'|'other'} OfferCategoryId */
 
@@ -105,22 +105,22 @@ const CATEGORY_SET = new Set(OFFER_CATEGORY_IDS);
 const CATEGORY_RULES = [
   ['surveys', /\bsurvey|questionnaire|poll\b/i],
   ['quizzes', /\bquiz|trivia\b/i],
-  ['videos', /\bvideo|watch|ptc|paid.?to.?click\b/i],
+  ['videos', /\bvideo\b(?!\s*(?:poker|game|slot))|watch|ptc|paid.?to.?click/i],
   ['shopping', /\bshop|cashback|purchase|buy|order|checkout|coupon\b/i],
   ['signups', /\bsign.?up|signup|trial|register|registration|subscribe|lead\b/i],
-  ['games', /\bgame|cpe|level|casino|puzzle\b/i],
+  ['games', /\bgame|cpe|level|casino|puzzle|poker\b/i],
   ['app-installs', /\binstall|cpi|\bapp\b/i],
 ];
 
 const DEFAULT_MINUTES = Object.freeze({
   surveys: 8,
-  games: 20,
+  games: 12,
   'app-installs': 3,
   videos: 2,
-  signups: 4,
+  signups: 5,
   shopping: 10,
   quizzes: 4,
-  other: 6,
+  other: 5,
 });
 
 const DEVICE_ALIASES = Object.freeze({
@@ -148,9 +148,102 @@ export function mapOfferCategory(raw) {
   return 'other';
 }
 
-export function estimateMinutes(category, explicit) {
+/**
+ * Normalize multi-step events / goals / milestones onto [{ id, title, payoutDiamonds }].
+ */
+export function normalizeMilestones(raw, env = process.env, provider = '') {
+  const list = Array.isArray(raw) ? raw : [];
+  if (!list.length) return [];
+  const share = readShare(env, String(provider || ''));
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+    if (!item || typeof item !== 'object') continue;
+    const title = String(
+      item.title ?? item.name ?? item.event_name ?? item.eventName ?? item.goal ?? item.requirement ?? item.description ?? '',
+    ).trim();
+    if (!title) continue;
+    let payoutDiamonds = 0;
+    const directDiamonds = Number(item.payoutDiamonds ?? item.diamonds);
+    if (Number.isFinite(directDiamonds) && directDiamonds > 0) {
+      payoutDiamonds = Math.floor(directDiamonds);
+    } else {
+      const usdRaw = item.payoutUsd ?? item.payout_usd ?? item.payout ?? item.usd ?? item.amount_usd ?? item.revenue;
+      const usdNum = usdRaw !== undefined && usdRaw !== null && usdRaw !== ''
+        ? Number(String(usdRaw).replace(/[$,\s]/g, ''))
+        : NaN;
+      if (Number.isFinite(usdNum) && usdNum > 0) {
+        payoutDiamonds = diamondsFromUsd(usdNum, share);
+      } else {
+        const currRaw = item.reward ?? item.points ?? item.currencyAmount ?? item.virtual_currency;
+        if (currRaw !== undefined && currRaw !== null && currRaw !== '') {
+          payoutDiamonds = diamondsFromProviderCurrency(currRaw, share);
+        }
+      }
+    }
+    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? `${i + 1}`).trim();
+    out.push({
+      ...(rawId ? { id: rawId } : {}),
+      title,
+      payoutDiamonds: Math.max(0, payoutDiamonds),
+    });
+  }
+  return out;
+}
+
+/**
+ * Deterministic positive estimatedMinutes for every normalized offer.
+ * Defaults when partner omits LOI:
+ *   videos: 2, app-installs: 3, quizzes: 4, signups: 5, surveys: 8,
+ *   single-step games: 12, multi-step games: scaled 15-60 by milestone count and payout.
+ */
+export function estimateOfferMinutes(offer = {}) {
+  if (!offer || typeof offer !== 'object') return DEFAULT_MINUTES.other;
+  const explicitCandidates = [
+    offer.estimatedMinutes,
+    offer.estimated_minutes,
+    offer.lengthMinutes,
+    offer.length_minutes,
+    offer.loi,
+    offer.LOI,
+    offer.minutes,
+    offer.duration,
+    offer.timeToComplete,
+    offer.time_to_complete,
+  ];
+  for (const candidate of explicitCandidates) {
+    if (candidate === undefined || candidate === null || candidate === '') continue;
+    const n = Number(candidate);
+    if (Number.isFinite(n) && n > 0) return Math.max(1, Math.round(n));
+  }
+
+  const category = mapOfferCategory(
+    offer.category || offer.categoryText || `${offer.title || offer.name || ''} ${offer.description || ''}`,
+  );
+  if (category === 'games') {
+    const milestoneCount = Array.isArray(offer.milestones) && offer.milestones.length > 0
+      ? offer.milestones.length
+      : Array.isArray(offer.events) && offer.events.length > 0
+        ? offer.events.length
+        : Array.isArray(offer.offer_events) && offer.offer_events.length > 0
+          ? offer.offer_events.length
+          : 0;
+    const payout = Math.max(0, Number(offer.payoutDiamonds ?? offer.diamonds) || 0);
+    if (milestoneCount >= 2) {
+      const scaled = 10 + milestoneCount * 5 + Math.floor(Math.min(25, payout / 1000));
+      return Math.min(60, Math.max(15, scaled));
+    }
+    return 12;
+  }
+  return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
+}
+
+export function estimateMinutes(category, explicit, offer = null) {
   const minutes = Number(explicit);
   if (Number.isFinite(minutes) && minutes > 0) return Math.max(1, Math.round(minutes));
+  if (offer && typeof offer === 'object') {
+    return estimateOfferMinutes({ ...offer, category: category || offer.category });
+  }
   return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
 }
 
@@ -216,7 +309,17 @@ export function normalizeOffer(input, env = process.env) {
   if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
 
   const category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
-  const estimatedMinutes = estimateMinutes(category, input.estimatedMinutes);
+  const milestones = normalizeMilestones(
+    input.milestones || input.events || input.offer_events || input.goals,
+    env,
+    provider,
+  );
+  const estimatedMinutes = estimateOfferMinutes({
+    ...input,
+    category,
+    payoutDiamonds,
+    milestones,
+  });
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
   const normalized = {
@@ -233,7 +336,11 @@ export function normalizeOffer(input, env = process.env) {
     clickUrl,
     kind: input.kind === 'wall' ? 'wall' : 'offer',
   };
+  if (milestones.length > 0) normalized.milestones = milestones;
+  if (input.partnerImage) normalized.partnerImage = String(input.partnerImage).trim();
   if (input.featured === true) normalized.featured = true;
+  if (input.recommended === true) normalized.recommended = true;
+  if (input.matchReason) normalized.matchReason = String(input.matchReason).trim();
   if (input.rating !== undefined && input.rating !== null) normalized.rating = input.rating;
   if (input.conversion !== undefined && input.conversion !== null) normalized.conversion = input.conversion;
   if (input.epc !== undefined && input.epc !== null) normalized.epc = input.epc;
@@ -241,6 +348,8 @@ export function normalizeOffer(input, env = process.env) {
   if (input.requirements) normalized.requirements = String(input.requirements).trim();
   if (Array.isArray(input.events) && input.events.length > 0) normalized.events = input.events;
   if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
+  if (input.createdAt || input.created_at) normalized.createdAt = String(input.createdAt || input.created_at);
+  if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;
   return normalized;
 }
 
@@ -274,7 +383,17 @@ export function dedupeOffersByHighestPayout(offers) {
   const best = new Map();
   for (const offer of Array.isArray(offers) ? offers : []) {
     if (!offer) continue;
-    const key = offer.kind === 'wall' ? offer.id : (dedupeKey(offer.title) || offer.id);
+    let key = '';
+    if (offer.kind === 'wall') {
+      key = offer.id;
+    } else if (offer.category === 'surveys' && offer.provider !== 'smarterpoker' && offer.provider !== 'smarter') {
+      key = offer.id || dedupeKey(offer.title);
+    } else {
+      const baseTitle = dedupeKey(offer.title) || offer.id;
+      const devices = Array.isArray(offer.devices) ? offer.devices : [];
+      const osKey = devices.length === 1 ? `:${String(devices[0]).toLowerCase()}` : '';
+      key = baseTitle ? `${baseTitle}${osKey}` : '';
+    }
     if (!key) continue;
     const current = best.get(key);
     if (!current || offer.payoutDiamonds > current.payoutDiamonds) best.set(key, offer);
@@ -300,7 +419,8 @@ export function providerEnabledFlagName(providerId) {
  * A provider is registered for the feed when its adapter exists and every
  * required env key is present. Optional `<PROVIDER>_ENABLED` hides a
  * configured partner when set to an off value. RapidoReach stays off unless
- * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule.
+ * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule. GemiAd
+ * stays off unless GEMIAD_ENABLED is on.
  *
  * @param {OfferwallAdapter} adapter
  * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
@@ -310,7 +430,7 @@ export function adapterEnabled(adapter, env = process.env) {
   if (!envReady(env, adapter.requiredEnv)) return false;
   const flagName = providerEnabledFlagName(adapter.id);
   const flag = env?.[flagName];
-  if (adapter.id === 'rapidoreach') return flagOn(flag);
+  if (adapter.id === 'rapidoreach' || adapter.id === 'gemiad') return flagOn(flag);
   if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
   return true;
 }

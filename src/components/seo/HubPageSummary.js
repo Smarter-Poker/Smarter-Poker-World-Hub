@@ -438,7 +438,7 @@ export const HUB_PAGE_SUMMARIES = {
   lives: {
     heading: 'About Lives',
     lead:
-      'Lives Lists The Poker Streams Running Right Now, The Ones Scheduled Next And Recent Recordings, From Players Streaming Their Own Sessions To Tournament Coverage. Open One And It Plays Here. Watching Is Free; Likes, Chat And Sharing Need VIP Or A Diamond Day Pass, And Nothing On The Page Is A Wager.',
+      'Lives Lists The Poker Streams Running Right Now, The Ones Scheduled Next And Recent Recordings, From Players Streaming Their Own Sessions To Tournament Coverage. Open One And It Plays Here. Watching, Liking And Sharing Are Free; Going Live And Live Chat Need VIP Or A Diamond Day Pass, And Nothing On The Page Is A Wager.',
     links: [
       { name: 'Reels', href: '/hub/reels', text: 'Short Clips When There Is Nothing Live.' },
       { name: 'Video Library', href: '/hub/video-library', text: 'Recorded Strategy Content And Coverage.' },
@@ -1760,7 +1760,7 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <SmarterConversionCta
         compact
         eyebrow="Free Smarter.Poker Account"
-        title="Save Progress, Track Sessions & Unlock 107 Free GTO Games"
+        title="Save Progress, Track Sessions & Try 107 GTO Games"
         description="Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards."
         primaryLabel="Create Free Account"
         primaryHref={`/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}&src=hub-summary`}

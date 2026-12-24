@@ -458,7 +458,7 @@ const AUTHORITY_HUB_ITEMS = [
   },
   {
     category: 'GTO Lessons',
-    title: 'Complete Poker Math Formulas, Equations & Solver Proofs Hub',
+    title: 'Poker Math Explained With Worked Examples And A Live Calculator',
     href: '/learn/poker-math',
     badge: '12 Core Equations',
     summary: 'Master Reference For Pot Odds, EV, MDF, Alpha, Geometric Bet Sizing, SPR, ICM, Risk Of Ruin, And Hypergeometric Draws.',
