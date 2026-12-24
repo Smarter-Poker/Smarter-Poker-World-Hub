@@ -531,6 +531,10 @@ export default function UnifiedEarnFeed() {
         setLaunchNotice(data.error || 'Offer Launch Restricted Due To Multiple Chargeback Reversals.');
         return;
       }
+      if (response.status === 503 && data?.code === 'ledger_unreadable') {
+        setLaunchNotice(data.error || 'We Could Not Check Your Offer History. Please Try Again In A Moment.');
+        return;
+      }
       if (response.ok && data?.mode === 'store' && data?.storeUrl) {
         const storeOutbound = offerwallOutboundPath(data.storeUrl)
           || `/api/offerwall/out?u=${encodeURIComponent(data.storeUrl)}`;

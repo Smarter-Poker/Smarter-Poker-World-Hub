@@ -5,7 +5,8 @@
  *   1. Authenticates the player (Bearer JWT, Supabase session cookie, or
  *      verified user UUID embedded in `u` on an allowed partner click host).
  *   2. Checks `offerwall_ledger` for chargeback abuse (`>= 3` confirmed
- *      `reversed` rows) while keeping honest players 100% uncapped.
+ *      `reversed` rows) while keeping honest players 100% uncapped. A ledger
+ *      that cannot be read answers 503 `ledger_unreadable`, never "zero".
  *   3. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
  *      3.5s budget, forwarding client `User-Agent` and `X-Forwarded-For` for
  *      partner MMP attribution):
@@ -39,6 +40,7 @@ import {
   isAllowedPartnerClickHost,
   isSafePublicHttpUrl,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
+import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
 
@@ -186,15 +188,22 @@ async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []
   return { userId: '', source: 'none' };
 }
 
+// null means the ledger could not be read, which is not the same as zero.
 async function countConfirmedReversals(supabase, userId) {
-  if (!supabase || typeof supabase.from !== 'function') return 0;
   const { data, error } = await supabase
     .from('offerwall_ledger')
     .select('id')
     .eq('user_id', userId)
     .eq('status', 'reversed')
     .limit(CHARGEBACK_REVERSAL_LIMIT);
-  if (error || !Array.isArray(data)) return 0;
+  if (error || !Array.isArray(data)) {
+    try {
+      await reportLedgerUnreadable(error, 'offerwall/launch');
+    } catch (alertError) {
+      console.error('[offerwall/launch] ledger alert was not recorded:', alertError?.message || alertError);
+    }
+    return null;
+  }
   return data.length;
 }
 
@@ -260,6 +269,12 @@ export default async function handler(req, res) {
   }
 
   const reversals = await countConfirmedReversals(supabase, auth.userId);
+  if (reversals === null) {
+    return res.status(503).json({
+      error: 'We Could Not Check Your Offer History. Please Try Again In A Moment.',
+      code: 'ledger_unreadable',
+    });
+  }
   if (reversals >= CHARGEBACK_REVERSAL_LIMIT) {
     return res.status(403).json({
       error: 'Offer Launch Restricted Due To Multiple Chargeback Reversals.',
