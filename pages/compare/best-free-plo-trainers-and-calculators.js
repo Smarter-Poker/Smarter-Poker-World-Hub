@@ -15,6 +15,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import rivals from '../../src/content/compare/hubs/best-free-plo-trainers-and-calculators.mjs';
 import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
@@ -124,6 +125,8 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
         />
 
         <CompareMiniTryout mode="plo" />
+
+        <ProductVideo slug="plo5-plo6-odds-calculator" />
 
         <section aria-labelledby="plo-list" style={{ marginBottom: 28 }}>
           <h2 id="plo-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top PLO Trainers &amp; Calculators Compared</h2>

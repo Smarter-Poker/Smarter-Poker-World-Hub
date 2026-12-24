@@ -28,6 +28,7 @@ import TOOL_GUIDES from '../../content/field-guides/tool-guides.json';
 // calculator can ship without them. Law:
 // __tests__/tool-pages-state-their-method.law.test.mjs
 import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
+import { reviewerForPath } from '../../content/reviewers.mjs';
 import { correctionsFor, errorReportHref } from '../../content/corrections.mjs';
 
 const TOOL_PAGE_PATTERN = /^(?:https:\/\/smarter\.poker)?\/tools\/[a-z0-9-]+/;
@@ -82,6 +83,7 @@ export default function CitationBacklinkBox({
   }, []);
 
   const editorialDesk = resolveEditorialDeskByPath(canonicalUrl);
+  const reviewed = reviewerForPath(canonicalUrl);
 
   const solvedSpotKey = slug || badgeType;
   useEffect(() => {
@@ -324,10 +326,17 @@ export default function CitationBacklinkBox({
       </div>
       <div data-testid="citation-editorial-desk-bar" className="sd-cite-desk">
         <span>
-          Audited By{' '}
+          Maintained By{' '}
           <Link href={editorialDesk.href}>
             {editorialDesk.name}
           </Link>
+          {reviewed && (
+            <>
+              . Reviewed By{' '}
+              <Link href={`/authors#${reviewed.reviewer.slug}`}>{reviewed.reviewer.name}, {reviewed.reviewer.title}</Link>{' '}
+              On <time dateTime={reviewed.on}>{reviewed.on}</time>
+            </>
+          )}
         </span>
         <span className="sd-cite-desk-links">
           <Link href="/compare/decision-matrix">

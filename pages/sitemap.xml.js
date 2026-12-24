@@ -183,6 +183,7 @@ const staticPages = [
   // The entity anchor an AI engine reads to answer "what is Smarter Poker"
   // and "who makes Club Commander" (AEO phase 2, 2026-09-17).
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
+  { path: '/reviews', priority: '0.6', changefreq: 'weekly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
   { path: '/corrections', priority: '0.6', changefreq: 'monthly' },
