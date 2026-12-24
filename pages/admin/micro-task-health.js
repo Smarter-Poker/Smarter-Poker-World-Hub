@@ -196,6 +196,7 @@ export default function MicroTaskHealthPage() {
               )}
             </section>
 
+            {!pnl && <p>Partner P&amp;L Could Not Be Read. The Offer Ledger Did Not Answer.</p>}
             {pnl && (
               <section>
                 <h2>Partner Revenue And Consolation P&amp;L Scorecard</h2>
