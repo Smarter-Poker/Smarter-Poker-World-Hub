@@ -7,8 +7,8 @@
  * because only a refused text could show it, and the pages that would have sent
  * one are rare. The same account carries players' texts (floor calls, backups).
  *
- * One alert while it lasts, and one email a week: the email page is the only
- * owner route left when texts are down. The pager never texts that page.
+ * One alert while it lasts, and one page a week. The owner is paged by email and
+ * Messenger (2026-12-24), so a closed text account no longer costs a page.
  */
 import { openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 
@@ -51,10 +51,10 @@ export async function watchTextChannel(sb, {
     }
     return { working: true, resolved: open.length };
   }
-  const title = 'Texts are not working, for you or for players. Reactivate the Twilio account';
+  const title = 'Texts to players are not working. Reactivate the Twilio account';
   const { error } = await sb.from('sp_critical_pages').upsert({
     dedupe_key: `${TEXT_CHANNEL_RULE}:${Math.floor(nowMs / WEEK)}`, rule: TEXT_CHANNEL_RULE, title,
-    detail: { reason: account.reason, sent_by: 'email only, once a week until it is fixed' },
+    detail: { reason: account.reason, sent_by: 'email and Messenger, once a week until it is fixed' },
   }, { onConflict: 'dedupe_key', ignoreDuplicates: true });
   if (error) throw new Error(`page write: ${error.message}`);
   if (!open.length) {

@@ -92,7 +92,11 @@
     },
     "worldhub.offerwall-settlement": {
       "kind": "twin-event",
-      "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles"
+      "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
+    },
+    "worldhub.offerwall-ledger": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/ledgerReadAlert.mjs (checkLedgerReadable, called daily by pages/api/cron/micro-task-sync.js) posts a resolved event naming every open firing row once the server reads offerwall_ledger again"
     },
     "worldhub.signup-funnel-health": {
       "kind": "twin-event",
@@ -109,7 +113,11 @@
     "worldhub.magazine-watch": {
       "kind": "in-function",
       "resolver": "src/lib/magazine/magazineWatchdog.mjs watchMagazine (run by pages/api/cron/critical-pager.js every five minutes)",
-      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that subject: the daily refresh has a success within 810 minutes and its last run did not fail, or the month's issue is published"
+      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that problem: the daily refresh has a success within 810 minutes and its last run did not fail (failed and stale are one problem and close together), or the month's issue is published"
+    },
+    "worldhub.trivia-failover": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/triviaFailoverDriver.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the failover check succeeds again"
     },
     "worldhub.trivia-money-watch": {
       "kind": "twin-event",

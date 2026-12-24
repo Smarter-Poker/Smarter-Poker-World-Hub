@@ -387,9 +387,9 @@ test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-do
     // The refresh reads the last clean run and passes the catch-up day to the wire.
     const api = read('pages/api/news/magazine.js');
     const run = api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue('));
-    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.last_success_at/);
+    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.writer_down_since \|\| meta\?\.last_success_at/);
     assert.match(run, /wire\(sb, \{ now, sinceDay, registry: RELEASE_NOTES, siteUrl \}\)/);
-    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
     const watchdog = read('src/lib/magazine/magazineWatchdog.mjs');
     assert.match(watchdog, /metadata: \{ \.\.\.meta, \.\.\.\(extra && typeof extra === 'object' \? extra : \{\}\), \.\.\.\(failure \? \{\} : \{ last_success_at: at \}\) \}/);
 

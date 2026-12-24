@@ -19,17 +19,17 @@ import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import { computeStreak } from '../streakBonus.mjs';
 import {
-  buildPlayerRatingSignalsMap,
+  buildPlayerRatings,
   cleanMicroTaskTitle,
-  computeMicroTaskRating,
   describeMicroTask,
+  playerRatingOf,
+  ratingKeyOf,
 } from '../ratings.mjs';
 import {
   OFFER_CATEGORIES,
   clickUrlCarriesUserId,
   dedupeKey,
   dropUnpaidOffers,
-  estimateOfferMinutes,
   normalizeOffer,
 } from '../adapters/contract.mjs';
 import {
@@ -179,23 +179,24 @@ export function computeCreditLatencyStats({
   };
 }
 
-export function effectiveYieldScore(offer, ratingSignalsMap = null) {
+// Used only to pick between two partners' copies of one task. Never shown.
+const UNRATED_QUALITY = 4;
+
+export function effectiveYieldScore(offer, playerRatings = null) {
   const payout = Math.max(0, Number(offer?.payoutDiamonds) || 0);
   if (payout <= 0) return 0;
   const rawSuccess = Number(offer?.successRate ?? offer?.measured_success_rate);
   const successFactor = Number.isFinite(rawSuccess) && rawSuccess > 0
     ? Math.min(1, Math.max(0.1, rawSuccess > 1 ? rawSuccess / 100 : rawSuccess))
     : 0.8;
-  const key = String(offer?.id || '').trim().toLowerCase();
-  const explicitRating = Number(offer?.rating);
-  const ratingVal = Number.isFinite(explicitRating) && explicitRating >= 1 && explicitRating <= 5
-    ? explicitRating
-    : computeMicroTaskRating(offer, ratingSignalsMap?.get?.(key) || null).rating;
+  const partnerScore = Number(offer?.rating);
+  const ratingVal = playerRatingOf(playerRatings?.get?.(ratingKeyOf(offer))).rating
+    ?? (partnerScore >= 1 && partnerScore <= 5 ? partnerScore : UNRATED_QUALITY);
   const ratingFactor = Math.min(1, Math.max(0.2, ratingVal / 5));
   return payout * successFactor * ratingFactor;
 }
 
-export function dedupeOffersByEffectiveYield(offers, ratingSignalsMap = null) {
+export function dedupeOffersByEffectiveYield(offers, playerRatings = null) {
   const best = new Map();
   for (const offer of Array.isArray(offers) ? offers : []) {
     if (!offer) continue;
@@ -216,8 +217,8 @@ export function dedupeOffersByEffectiveYield(offers, ratingSignalsMap = null) {
       best.set(key, offer);
       continue;
     }
-    const nextScore = effectiveYieldScore(offer, ratingSignalsMap);
-    const currScore = effectiveYieldScore(current, ratingSignalsMap);
+    const nextScore = effectiveYieldScore(offer, playerRatings);
+    const currScore = effectiveYieldScore(current, playerRatings);
     if (nextScore > currScore || (nextScore === currScore && (offer.payoutDiamonds || 0) > (current.payoutDiamonds || 0))) {
       best.set(key, offer);
     }
@@ -439,6 +440,11 @@ function extractOfferIdFromPayload(rawPayload) {
   return '';
 }
 
+/** Measured or partner-stated minutes stored for a catalog row, or null. */
+function catalogMinutes(row) {
+  return Number(row?.estimated_minutes || row?.claimed_minutes) || null;
+}
+
 export function buildUserOfferHistory({
   surveyRow = null,
   surveyCompleted = false,
@@ -465,6 +471,9 @@ export function buildUserOfferHistory({
   if (surveyCompleted) {
     completedOfferIds.add('smarterpoker:player-survey');
     completedOfferIds.add('smarter:player_profile_survey');
+  }
+  // A survey that failed its quality check is over but paid nothing.
+  if (surveyCompleted && (!surveyRow || surveyRow.rewarded_at)) {
     completedMap.set('smarterpoker:player-survey', {
       id: 'smarterpoker:player-survey',
       provider: 'smarterpoker',
@@ -507,10 +516,7 @@ export function buildUserOfferHistory({
           0,
           Math.floor(Number(row?.diamonds || prev?.payoutDiamonds || catRow?.payout_diamonds || 0) || 0),
         ),
-        estimatedMinutes: Number(catRow?.estimated_minutes || catRow?.claimed_minutes || 0) || estimateOfferMinutes({
-          category: row?.category || catRow?.category || 'other',
-          title: row?.title || catRow?.title || '',
-        }),
+        estimatedMinutes: catalogMinutes(catRow),
         startedAt: prev?.startedAt || row?.created_at || '',
         repeatable,
       });
@@ -538,7 +544,7 @@ export function buildUserOfferHistory({
         id: key,
         provider: prov,
         title: String(row?.title || catRow?.title || `${prov} Offer`).trim(),
-        diamonds: Math.max(0, Math.floor(Number(row?.diamonds || catRow?.payout_diamonds || 0) || 0)),
+        diamonds: Math.max(0, Math.floor(Number(row?.diamonds ?? catRow?.payout_diamonds) || 0)),
         completedAt: row?.created_at || '',
         status: event === 'screened_out' ? 'screened_out' : 'credited',
       });
@@ -589,7 +595,7 @@ export function buildUserOfferHistory({
         title: String(catRow.title || paidRow?.title || 'Micro Task').trim(),
         category: String(catRow.category || 'other').trim(),
         payoutDiamonds: Math.max(0, Math.floor(Number(catRow.payout_diamonds) || 0)),
-        estimatedMinutes: Number(catRow.estimated_minutes || catRow.claimed_minutes || 0),
+        estimatedMinutes: catalogMinutes(catRow),
         startedAt: paidRow?.completedAt || '',
         repeatable: false,
       });
@@ -862,10 +868,7 @@ export async function buildOfferFeed({
     return true;
   });
 
-  const ratingSignalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: playerRatingRows,
-    outcomeRows: globalOutcomeRows,
-  });
+  const playerRatings = buildPlayerRatings(playerRatingRows);
   const latencyStats = computeCreditLatencyStats({
     activityRows,
     ledgerRows,
@@ -874,7 +877,7 @@ export async function buildOfferFeed({
   const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
 
   const unpaidDropped = dropHiddenHostedWalls(
-    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), ratingSignalsMap),
+    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), playerRatings),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(
@@ -897,10 +900,9 @@ export async function buildOfferFeed({
     sortByHighestPayout([...featuredKept, ...gated])
       .map((offer) => {
         const withArt = withFirstPartyHeroImage(offer);
-        const offerKeyLower = String(withArt.id || '').trim().toLowerCase();
-        const signals = ratingSignalsMap.get(offerKeyLower) || null;
-        const ratingInfo = computeMicroTaskRating(withArt, signals);
-        if (!isFeaturedPlayerSurvey(withArt) && shouldAutoHidePoorPlayerRating(ratingInfo, signals)) {
+        const offerKeyLower = ratingKeyOf(withArt);
+        const ratingInfo = playerRatingOf(playerRatings.get(offerKeyLower));
+        if (!isFeaturedPlayerSurvey(withArt) && shouldAutoHidePoorPlayerRating(ratingInfo)) {
           return null;
         }
         const userRating = userRatingsByKey.get(offerKeyLower) ?? null;
@@ -920,6 +922,7 @@ export async function buildOfferFeed({
           ...withArt,
           title: cleanMicroTaskTitle(withArt.title),
           description: describeMicroTask(withArt),
+          // Replaces the partner's own score, which is not a player rating.
           rating: ratingInfo.rating,
           ratingCount: ratingInfo.ratingCount,
           playerRatingsCount: ratingInfo.playerRatingsCount,

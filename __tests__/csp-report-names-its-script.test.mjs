@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { normalize, sourceName } = await import('../pages/api/security/csp-report.js');
-const { recordCspReports } = await import('../src/lib/security/cspReports.mjs');
+const { default: handler, normalize, sourceName } = await import('../pages/api/security/csp-report.js');
+const { browserFamily, recordCspReports } = await import('../src/lib/security/cspReports.mjs');
 
 const evalReport = (extra) => ({
     'csp-report': {
@@ -56,4 +56,47 @@ test('the spike alert carries the script, and the database is sent no new field'
     };
     assert.equal((await run(evalReport({ 'source-file': 'https://us-assets.i.posthog.com/static/array.js' }))).script, 'https://us-assets.i.posthog.com');
     assert.equal((await run(evalReport({}))).script, 'not reported', 'a missing answer is said, not left out');
+});
+
+const FB_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918U Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.1;]';
+
+/* Alert 463319: an inline script refused with the source `about`. Chromium says
+   that only of a script itself named about:blank, which is none of ours. */
+test('the browser is one of a fixed list of names, never the user agent', () => {
+    const cases = [
+        [FB_ANDROID, 'Facebook/Android'],
+        ['Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36', 'WebView/Android'],
+        ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1', 'Safari/iOS'],
+        ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', 'Edge/Windows'],
+        ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', 'Chrome/macOS'],
+        ['x\n[csp-report] FORGED', 'other/other'],
+        ['', 'not reported'],
+        [undefined, 'not reported'],
+    ];
+    for (const [ua, expected] of cases) assert.equal(browserFamily(ua), expected);
+});
+
+test('the log line and the spike alert both name the browser', async () => {
+    const lines = [];
+    const warn = console.warn;
+    console.warn = (line) => lines.push(String(line));
+    try {
+        const { Readable } = await import('node:stream');
+        const body = JSON.stringify(evalReport({ 'blocked-uri': 'inline', 'source-file': 'about' }));
+        const req = Object.assign(Readable.from([Buffer.from(body)]), { method: 'POST', headers: { 'user-agent': FB_ANDROID } });
+        await handler(req, { status: () => ({ end: () => {} }) });
+    } finally {
+        console.warn = warn;
+    }
+    const line = lines.find((l) => l.startsWith('[csp-report] enforce'));
+    assert.match(line, / src=about browser=Facebook\/Android /);
+    assert.doesNotMatch(line, /SM-S918U|490\.0/, 'no device model or version is logged');
+
+    const events = [];
+    const alert = { shape_key: 'f'.repeat(32), directive: 'script-src', blocked: 'inline', pages: [], page_count: 3, reporter_count: 5, window_count: 9, episode: 'x' };
+    const db = { rpc: async (name) => ({ data: name === 'check_rate_limit_strict' ? true : { recorded: 1, alerts: [alert] }, error: null }) };
+    await recordCspReports(normalize(evalReport({ 'blocked-uri': 'inline' })), {
+        db, reporter: 'a:x', recordAlerts: async (e) => { events.push(...e); }, alertEventKey: () => 'k', browser: 'Facebook/Android',
+    });
+    assert.equal(events[0].payload.browser, 'Facebook/Android');
 });

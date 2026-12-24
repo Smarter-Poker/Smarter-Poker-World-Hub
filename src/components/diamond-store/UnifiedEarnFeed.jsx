@@ -34,8 +34,11 @@ import {
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
   isSurveyOffer,
+  minutesLabel,
   minutesOf,
   normalizeSortId,
+  playerStarsOf,
+  ratingCountLabel,
   readFeedPayload,
   visibleOffers,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
@@ -528,6 +531,10 @@ export default function UnifiedEarnFeed() {
         setLaunchNotice(data.error || 'Offer Launch Restricted Due To Multiple Chargeback Reversals.');
         return;
       }
+      if (response.status === 503 && data?.code === 'ledger_unreadable') {
+        setLaunchNotice(data.error || 'We Could Not Check Your Offer History. Please Try Again In A Moment.');
+        return;
+      }
       if (response.ok && data?.mode === 'store' && data?.storeUrl) {
         const storeOutbound = offerwallOutboundPath(data.storeUrl)
           || `/api/offerwall/out?u=${encodeURIComponent(data.storeUrl)}`;
@@ -739,6 +746,10 @@ export default function UnifiedEarnFeed() {
   const selectedInProgress = selected
     ? inProgressItems.find((item) => item.id === selected.id) || null
     : null;
+  const selectedStars = playerStarsOf(selected);
+  // The server decides who may rate. This only avoids offering it to somebody it would refuse.
+  const canRateSelected = Boolean(selected)
+    && (combinedStartedIds.includes(selected.id) || completedIds.includes(selected.id));
   const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 0, nextBonusDiamonds: 0, earnedTodayCount: 0 };
   const referralProgress = feed?.referralProgress || { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
   const nextBestTask = offers.find((item) => item && !isFeaturedPlayerSurvey(item)) || offers[0] || null;
@@ -751,7 +762,7 @@ export default function UnifiedEarnFeed() {
           <div className={styles.toastBody}>
             <span>
               +{creditToast.amount.toLocaleString()} Diamonds Credited!
-              {creditToast.isScreenout ? ' (50% Screen-Out Protection)' : ''}
+              {creditToast.isScreenout ? ' (Survey Screen-Out)' : ''}
             </span>
             <div className={styles.toastPromptRow}>
               <span className={styles.toastPromptLabel}>Rate &amp; Next Best Task:</span>
@@ -817,7 +828,9 @@ export default function UnifiedEarnFeed() {
               </span>
             </span>
             <span className={styles.guaranteeBadge}>
-              Unlimited Daily Earnings · $1 = 100 Diamonds · 50% Screen-Out Protection
+              {feed.unlimited
+                ? 'No Daily Limit On Completed Tasks'
+                : `Up To ${feed.dailyCap.toLocaleString()} Diamonds A Day`} · $1 = 100 Diamonds
             </span>
           </div>
         </div>
@@ -1062,7 +1075,7 @@ export default function UnifiedEarnFeed() {
                 <strong className={styles.title}>{item.title}</strong>
                 <span className={styles.meta}>
                   {categoryLabel(item.category)} · {item.providerName || item.provider}
-                  {item.estimatedMinutes ? ` · ${Math.round(item.estimatedMinutes)} Min` : ''}
+                  {minutesLabel(item) ? ` · ${minutesLabel(item)}` : ''}
                   {item.typicalCreditMinutes ? ` · Typical Credit ~${item.typicalCreditMinutes} Min` : ''}
                 </span>
                 {item.payoutDiamonds > 0 ? (
@@ -1124,7 +1137,7 @@ export default function UnifiedEarnFeed() {
                 <strong className={styles.title}>{row.title}</strong>
                 <span className={styles.meta}>
                   {row.providerName || row.provider || 'Smarter.Poker'}
-                  {row.status === 'screened_out' ? ' · 50% Screen-Out Consolation' : ''}
+                  {row.status === 'screened_out' ? ' · Survey Screen-Out' : ''}
                   {row.status === 'reversed' ? ' · Reversed' : ''}
                 </span>
               </div>
@@ -1166,12 +1179,15 @@ export default function UnifiedEarnFeed() {
               ) : null}
             </div>
             <p className={styles.meta}>
-              {categoryLabel(selected.category)} · {selected.providerName || selected.provider} · {Math.round(minutesOf(selected))} Min
+              {categoryLabel(selected.category)} · {selected.providerName || selected.provider}
+              {minutesLabel(selected) ? ` · ${minutesLabel(selected)}` : ''}
               {selected.typicalCreditMinutes ? ` · Typical Credit ~${selected.typicalCreditMinutes} Min` : ''}
             </p>
-            <div className={styles.guaranteeBanner}>
-              <strong>50% Screen-Out Guarantee:</strong> {SURVEY_DISCLOSURE}
-            </div>
+            {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
+              <div className={styles.guaranteeBanner}>
+                <strong>If You Are Screened Out:</strong> {SURVEY_DISCLOSURE}
+              </div>
+            ) : null}
             <p className={styles.trackingHeadsUp}>
               Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion
             </p>
@@ -1191,26 +1207,30 @@ export default function UnifiedEarnFeed() {
             </ul>
             <div className={styles.ratingRow}>
               <span className={styles.ratingSummary}>
-                Rated {Number(selected.rating || 4.5).toFixed(1)} / 5 ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
+                {selectedStars !== null
+                  ? `Rated ${selectedStars.toFixed(1)} / 5 (${ratingCountLabel(selected)})`
+                  : 'No Player Ratings Yet'}
               </span>
-              <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    disabled={ratingBusy}
-                    aria-label={`Rate ${star} Stars`}
-                    className={(Number(selected.userRating || 0) >= star)
-                      ? `${styles.ratingStarBtn} ${styles.ratingStarBtnOn}`
-                      : styles.ratingStarBtn}
-                    onClick={() => handleRateOffer(selected, star)}
-                  >
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                      <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
+              {canRateSelected ? (
+                <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      disabled={ratingBusy}
+                      aria-label={`Rate ${star} Stars`}
+                      className={(Number(selected.userRating || 0) >= star)
+                        ? `${styles.ratingStarBtn} ${styles.ratingStarBtnOn}`
+                        : styles.ratingStarBtn}
+                      onClick={() => handleRateOffer(selected, star)}
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               {ratingNotice ? <span className={styles.via}>{ratingNotice}</span> : null}
             </div>
             {selectedInProgress ? (

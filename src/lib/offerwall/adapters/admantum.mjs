@@ -16,7 +16,7 @@
 import {
   clickUrlCarriesUserId,
   envReady,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   normalizeMilestones,
 } from './contract.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
@@ -145,12 +145,7 @@ export function normalizeAdmantumOffer(offer, { userId, env } = {}) {
       ? offer.events
       : [];
   const milestones = normalizeMilestones(rawEvents, env || {}, 'admantum');
-  const estimatedMinutes = estimateOfferMinutes({
-    ...offer,
-    category: text,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes(offer);
   const mapped = {
     id,
     provider: 'admantum',

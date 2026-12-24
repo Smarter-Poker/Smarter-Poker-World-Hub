@@ -121,14 +121,6 @@ export function wordCount(text) {
   return String(text || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
-export function questionWordCount(question) {
-  let n = wordCount(question.prompt);
-  for (const option of question.options || []) n += wordCount(option.label);
-  for (const row of question.rows || []) n += wordCount(row.label);
-  for (const col of question.columns || []) n += wordCount(col.label);
-  return n;
-}
-
 export function publicQuestion(question, seed) {
   const copy = {
     id: question.id,

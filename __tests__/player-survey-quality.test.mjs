@@ -9,7 +9,9 @@ import {
   buildAttemptOrder,
 } from '../src/lib/playerSurvey/questions.mjs';
 import {
+  answerIssue,
   consistencyFlags,
+  firstAnswerToFix,
   minReadMs,
   openEndedIssue,
   scoreSurveyQuality,
@@ -75,26 +77,44 @@ test('honest complete answers pass quality', () => {
   assert.equal(result.attentionMisses, 0);
 });
 
-test('speeders fail on total time under the median floor', () => {
+test('speed alone never rejects a complete and careful response, and is still recorded', () => {
   const answers = passingAnswers();
-  const result = scoreSurveyQuality({
-    answers,
-    timingsMs: passingTimings(answers),
-    totalSeconds: 20,
-  });
-  assert.equal(result.passed, false);
-  assert.ok(result.flags.includes('speeder_total'));
+  const timings = Object.fromEntries(Object.keys(answers).map((id) => [id, 200]));
+  const result = scoreSurveyQuality({ answers, timingsMs: timings, totalSeconds: 20 });
+  assert.equal(result.passed, true);
+  assert.deepEqual(result.flags, ['speeder_questions', 'speeder_total']);
   assert.ok(totalTimeFloorSeconds(null) >= MIN_TOTAL_SECONDS);
 });
 
-test('too many too-fast question times fail the response', () => {
-  const answers = passingAnswers();
-  const timings = passingTimings(answers);
-  for (const id of Object.keys(timings).slice(0, 12)) timings[id] = 200;
-  const result = scoreSurveyQuality({ answers, timingsMs: timings, totalSeconds: 280 });
-  assert.equal(result.passed, false);
-  assert.ok(result.flags.includes('speeder_questions'));
+test('speed with a missed reading check or a contradiction fails', () => {
+  for (const broken of [{ attn_rarely: 'often' }, { birth_year: '1961_earlier' }]) {
+    const answers = { ...passingAnswers(), ...broken };
+    const slow = scoreSurveyQuality({ answers, timingsMs: passingTimings(answers), totalSeconds: 280 });
+    assert.equal(slow.passed, true, 'one slip at an ordinary pace is forgiven');
+    assert.equal(scoreSurveyQuality({ answers, timingsMs: {}, totalSeconds: 20 }).passed, false);
+  }
+});
+
+test('the reading floor counts the question, not its list of answers, and fits in five minutes', () => {
+  const region = QUESTIONS.find((q) => q.id === 'region');
+  assert.ok(minReadMs(region) < 4000, 'picking a state is not reading fifty of them');
+  const total = [...QUESTIONS, ...ATTENTION_QUESTIONS].reduce((sum, q) => sum + minReadMs(q), 0);
+  assert.ok(total < 5 * 60 * 1000 / 2, `${total} ms`);
   assert.ok(minReadMs(QUESTIONS[0]) >= 1500);
+});
+
+test('an answer that would fail is refused while its question is on screen', () => {
+  const byId = (id) => QUESTIONS.find((q) => q.id === id);
+  const answers = passingAnswers();
+  assert.equal(firstAnswerToFix(answers), null);
+  assert.match(answerIssue(byId('open_play_more'), 'ok yes'), /At Least Three Words/);
+  assert.match(answerIssue(byId('open_play_more'), 'something else'), /At Least Three Words/);
+  assert.match(answerIssue(byId('open_improve'), answers.open_play_more, answers), /Matches Your Other/);
+  assert.match(answerIssue(byId('habit_grid'), { play_online: 'often' }), /Every Row/);
+  assert.match(answerIssue(byId('hobbies'), []), /At Least One/);
+  assert.match(answerIssue(byId('postal_code'), ' '), /Please Answer/);
+  assert.equal(answerIssue(byId('household_income'), null), null, 'optional stays optional');
+  assert.deepEqual(firstAnswerToFix({ ...answers, open_improve: 'no' }).questionId, 'open_improve');
 });
 
 test('two attention misses fail, including the red herring site', () => {

@@ -215,7 +215,7 @@ test('OGAds has no fallback wall tile', async () => {
   assert.equal(await ogadsAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
 });
 
-test('mapOgadsAdapterOffer forwards cvr and epc and populates positive estimatedMinutes', () => {
+test('mapOgadsAdapterOffer forwards cvr and epc and leaves an unstated time unknown', () => {
   const lowCvr = normalizeOffer(
     mapOgadsAdapterOffer(paidOffer({ offerid: 77, cvr: '17.68870', epc: '0.09368', ctype: 1 }), { userId: USER, apiKey: API_KEY }),
     ENV,
@@ -226,6 +226,6 @@ test('mapOgadsAdapterOffer forwards cvr and epc and populates positive estimated
   );
   assert.equal(lowCvr.conversion, '17.68870');
   assert.equal(highCvr.conversion, '88.0');
-  assert.ok(lowCvr.estimatedMinutes > 0);
+  assert.equal(lowCvr.estimatedMinutes, null);
   assert.deepEqual(filterOffersByQuality([lowCvr, highCvr]).map((row) => row.id), ['ogads:77', 'ogads:78']);
 });

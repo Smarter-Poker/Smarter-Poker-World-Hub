@@ -40,17 +40,14 @@ test('a number that is not suppressed is texted', async () => {
     assert.deepEqual(r, { ok: true, id: 'SM2' });
 });
 
-test('the owner page is never held by the player suppression list', async () => {
+test('a text with no number goes to nobody, whatever phone is configured', async () => {
     const saved = { ...process.env };
-    Object.assign(process.env, TWILIO, { DIGEST_ALERT_PHONE: '+17085550199' });
-    let checked = false;
-    const r = await sendSms('page', {
-        suppressionCheck: async () => { checked = true; return true; },
-        fetchImpl: async () => ({ ok: true, json: async () => ({ sid: 'SM3' }) }),
-    });
+    Object.assign(process.env, TWILIO, { DIGEST_ALERT_PHONE: '+17085550199', MY_PHONE_NUMBER: '+17085550199' });
+    let called = false;
+    const r = await sendSms('page', { fetchImpl: async () => { called = true; return { ok: true, json: async () => ({ sid: 'SM3' }) }; } });
     process.env = saved;
-    assert.equal(checked, false);
-    assert.equal(r.ok, true);
+    assert.equal(called, false);
+    assert.deepEqual(r, { ok: false, error: 'No phone number' });
 });
 
 test('a verification code logs the provider verification id', () => {
@@ -220,9 +217,8 @@ test('every player-targeted sendSms caller passes sb explicitly so carrier suppr
     }
 });
 
-test('critical-pager surfaces carrier refusal of the configured owner alert phone in email warnings', () => {
+test('the critical pager has no way to text the owner', () => {
     const src = readFileSync(new URL('../pages/api/cron/critical-pager.js', import.meta.url), 'utf8');
-    assert.match(src, /smsNumberSuppressed\(to,\s*\{\s*sb\s*\}\)/);
-    assert.match(src, /ownerPhoneRefused/);
-    assert.match(src, /DIGEST_ALERT_PHONE \/ MY_PHONE_NUMBER/);
+    assert.doesNotMatch(src, /sendSms|ownerPhone|ALERT_PHONE|MY_PHONE_NUMBER/);
+    assert.match(src, /messageOwner\(sb, p\)/);
 });

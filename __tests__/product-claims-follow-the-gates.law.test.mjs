@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_FACTS, factLine } from '../src/content/product/productFacts.mjs';
 import {
-  DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS, TRIVIA_ENTRY_DIAMONDS, VIP_MONTHLY_PRICE,
+  DAY_PASS_DIAMONDS, PASS_HOURS, PRINTED_PASSES, TRAINING_FREE_LEVELS, TRIVIA_ENTRY_DIAMONDS, VIP_MONTHLY_PRICE,
 } from '../src/content/product/passes.mjs';
 import { COMMANDER_PLANS as CHARGED_PLANS, FIRST_MONTH_CENTS } from '../src/lib/commanderBilling.mjs';
 import {
@@ -45,11 +45,13 @@ test('every day pass we quote is the pass the gate sells', () => {
   const gate = read('vendor/commander-shared/src/lib/gates/premiumFeatureGate.js');
   assert.doesNotMatch(gate, /\bcost:\s*\d/, 'a price is typed in the browser gate again');
   const drift = read('scripts/check-reward-catalog-drift.mjs');
-  assert.match(drift, /import \{ DAY_PASS_DIAMONDS, PASS_HOURS \} from '\.\.\/src\/content\/product\/passes\.mjs'/);
+  assert.match(drift, /import \{ PRINTED_PASSES \} from '\.\.\/src\/content\/product\/passes\.mjs'/);
   assert.match(drift, /\/rest\/v1\/rpc\/fn_premium_pass_catalog/);
-  assert.match(drift, /sold\[pass\]\?\.diamond_cost !== diamonds \|\| sold\[pass\]\?\.duration_hours !== PASS_HOURS/);
-  assert.match(read('.github/workflows/build-safety-gate.yml'), /node scripts\/check-reward-catalog-drift\.mjs/);
+  assert.match(drift, /sold\[pass\]\?\.diamond_cost !== diamonds \|\| sold\[pass\]\?\.duration_hours !== hours/);
+  assert.match(read('.github/workflows/build-safety-gate.yml'), /node scripts\/ci\/only-new-problems\.mjs scripts\/check-reward-catalog-drift\.mjs/);
   assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 7);
+  for (const [key, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) assert.deepEqual(PRINTED_PASSES[key], { diamonds, hours: PASS_HOURS });
+  assert.equal(PRINTED_PASSES.weekly_unlock_all.hours, 7 * 24);
   assert.equal(BANKROLL_PRO_PASS_DIAMONDS, DAY_PASS_DIAMONDS.bankroll_pro);
   assert.equal(BANKROLL_PRO_PASS_HOURS, PASS_HOURS);
 });

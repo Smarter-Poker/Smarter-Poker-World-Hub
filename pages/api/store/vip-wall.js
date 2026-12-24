@@ -15,7 +15,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { readVipEntitlement } from '../../../src/lib/gates/serverFeatureGate';
 import { readPassCosts } from '../../../src/lib/gates/premiumPassPrices';
-import { VIP_WALL_PASS_KEYS, visibleVipWall } from '../../../src/data/vipWall';
+import { VIP_WALL_ALL_ACCESS_KEYS, VIP_WALL_PASS_KEYS, visibleVipWall } from '../../../src/data/vipWall';
 import { readCoveredSpend, readVipNextCharge, readVipWallPrices, readVipWallTrial, readVipWallUsage } from '../../../src/lib/store/vipWallUsage.mjs';
 
 export default async function handler(req, res) {
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     }
     const [usePrices, passCosts, usage, coveredSpend, entitlement, nextCharge] = await Promise.all([
       readVipWallPrices(db),
-      readPassCosts(db, VIP_WALL_PASS_KEYS),
+      readPassCosts(db, [...VIP_WALL_PASS_KEYS, ...VIP_WALL_ALL_ACCESS_KEYS]),
       userId ? readVipWallUsage(db, userId) : null,
       userId ? readCoveredSpend(db, userId) : null,
       userId ? readVipEntitlement(db, userId) : null,

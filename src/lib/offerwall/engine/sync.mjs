@@ -7,9 +7,9 @@
 import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
-import { dedupeKey, dedupeOffersByHighestPayout, estimateOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
+import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
-import { buildPlayerRatingSignalsMap, computeMicroTaskRating } from '../ratings.mjs';
+import { buildPlayerRatings, playerRatingOf } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
 import { UNPAID_CLAIMS_REASON, normalizeGeoList, payoutBoostColumns } from '../feedIntelligence.mjs';
@@ -23,19 +23,10 @@ export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
 export const ANOMALY_REVERSAL_RATE_THRESHOLD = 0.15;
 export const ANOMALY_WINDOW_DAYS = 7;
 
-export function shouldAutoHidePoorPlayerRating(ratingInfo, signals = null) {
-  const realCount = Math.max(0, Math.floor(Number(ratingInfo?.playerRatingsCount) || 0));
-  if (realCount < LOW_PLAYER_RATING_MIN_COUNT) return false;
-  const blended = Number(ratingInfo?.rating);
-  if (Number.isFinite(blended) && blended < LOW_PLAYER_RATING_MAX_AVG) return true;
-  if (signals && typeof signals === 'object') {
-    const count = (Number(signals.reviewCount) || 0) + (Number(signals.outcomeCount) || 0);
-    const sum = (Number(signals.reviewSum) || 0) + (Number(signals.outcomeSum) || 0);
-    if (count >= LOW_PLAYER_RATING_MIN_COUNT && (sum / count) < LOW_PLAYER_RATING_MAX_AVG) {
-      return true;
-    }
-  }
-  return false;
+/** Hide a task once enough real players have rated it badly. */
+export function shouldAutoHidePoorPlayerRating(ratingInfo) {
+  return Number(ratingInfo?.playerRatingsCount) >= LOW_PLAYER_RATING_MIN_COUNT
+    && Number(ratingInfo.rating) < LOW_PLAYER_RATING_MAX_AVG;
 }
 
 export function detectPartnerAnomalies({
@@ -311,7 +302,7 @@ export async function runMicroTaskSync({
     const payoutDiamonds = offer.payoutDiamonds > 0
       ? offer.payoutDiamonds
       : diamondsFromUsd(offer.payoutUsd, 1);
-    const estimatedMinutes = estimateOfferMinutes({ ...offer, category, payoutDiamonds });
+    const estimatedMinutes = statedOfferMinutes(offer);
     gated.push({
       ...offer,
       category,
@@ -336,7 +327,7 @@ export async function runMicroTaskSync({
   try {
     const ratingRes = await supabase
       .from('micro_task_player_ratings')
-      .select('offer_key,user_id,rating')
+      .select('offer_key,user_id,rating,source')
       .limit(5000);
     if (!ratingRes?.error && Array.isArray(ratingRes?.data)) {
       playerRatingRows = ratingRes.data;
@@ -344,10 +335,7 @@ export async function runMicroTaskSync({
   } catch {
     playerRatingRows = [];
   }
-  const ratingSignalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: playerRatingRows,
-    outcomeRows: activityRows || [],
-  });
+  const playerRatings = buildPlayerRatings(playerRatingRows);
 
   const { data: surveyRows } = await supabase
     .from('player_profile_survey')
@@ -380,10 +368,8 @@ export async function runMicroTaskSync({
       : offerKey(offer);
     const summary = summariesByKey.get(key.id) || summariesByKey.get(`${key.provider}:${key.offerId}`);
     const learned = learningDecision(offer, summary);
-    const signalKey = key.id.toLowerCase();
-    const ratingSignals = ratingSignalsMap.get(signalKey) || null;
-    const ratingInfo = computeMicroTaskRating({ ...offer, id: key.id }, ratingSignals);
-    const lowPlayerRating = offer.provider !== 'smarter' && shouldAutoHidePoorPlayerRating(ratingInfo, ratingSignals);
+    const lowPlayerRating = offer.provider !== 'smarter'
+      && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
     const hiddenReasons = [...(learned.reasons || [])];
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');

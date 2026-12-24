@@ -194,6 +194,7 @@ const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/Smart
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
 import { forMembers } from '../src/components/ui/MembersOnDemand';
 const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
+const VipWeekOffer = forMembers(() => import('../src/components/vip/VipWeekOffer'));
 const KingsClubAdOfferBanner = forMembers(() => import('../src/components/acquisition/KingsClubAdOfferBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
@@ -1606,6 +1607,7 @@ export default function App({ Component, pageProps }) {
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !hideGlobalChrome && <PresenceHeartbeat />}
                                   {!isTvDisplayRoute && automaticPlayerWrites && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
+                                  {!isTvDisplayRoute && automaticPlayerWrites && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <VipWeekOffer />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

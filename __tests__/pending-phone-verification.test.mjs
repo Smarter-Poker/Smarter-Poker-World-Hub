@@ -1,4 +1,5 @@
 import * as arena from '../src/lib/rewards/arenaRewards.mjs';
+import * as decemberSignupChips from '../src/lib/decemberSignupChips.mjs';
 import * as phoneVerification from '../src/lib/phoneVerification.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,6 +59,7 @@ test('mounted verification page restores the code field after reload without sen
             if(name.endsWith('/clubInvite'))return {safeClubArenaPath:()=>null,fetchPendingJoinPath:async()=>null};
             if(name.endsWith('/phoneWelcome'))return {shouldOfferPhoneWelcome:()=>true};
             if(name.endsWith('/phoneVerification.mjs'))return phoneVerification;
+            if(name.endsWith('/decemberSignupChips.mjs'))return decemberSignupChips;
             if(name.endsWith('/pendingPhoneVerification.mjs'))return {
                 savePendingPhoneVerification:(s,u,p)=>savePendingPhoneVerification(s,u,p,now),
                 readPendingPhoneVerification:(s,u)=>readPendingPhoneVerification(s,u,now),clearPendingPhoneVerification,
@@ -167,6 +169,7 @@ test('successful verification shows one confirmation for exactly two seconds the
                 if(name.endsWith('/clubInvite'))return {safeClubArenaPath:path=>path||null,fetchPendingJoinPath:async()=>null};
                 if(name.endsWith('/phoneWelcome'))return {shouldOfferPhoneWelcome:()=>true};
                 if(name.endsWith('/phoneVerification.mjs'))return phoneVerification;
+            if(name.endsWith('/decemberSignupChips.mjs'))return decemberSignupChips;
             if(name.endsWith('/pendingPhoneVerification.mjs'))return {readPendingPhoneVerification:()=>null,clearPendingPhoneVerification:()=>{}};
                 if(name.endsWith('/EventBus'))return {busEmit:{diamondsEarned:()=>{}}};
                 return {};

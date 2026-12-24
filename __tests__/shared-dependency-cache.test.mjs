@@ -2,10 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const { load } = createRequire(import.meta.url)('js-yaml');
 const read = name => load(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8'));
 const gate = read('build-safety-gate.yml');
+// Every part of the required gate that installs dependencies shares one cache.
+const gateParts = Object.entries(requiredGate().parts).filter(([, job]) => job.steps.some(step => step.with?.path === 'node_modules')).map(([key]) => key);
 const cacheStep = job => job.steps.find(step => step.with?.path === 'node_modules');
 
 test('protected main populates the exact dependency caches that pull requests can reuse', () => {
@@ -18,7 +21,7 @@ test('protected main populates the exact dependency caches that pull requests ca
   const cache = cacheStep(warm);
   const variants = warm.strategy.matrix.include;
   assert.equal(variants.length, 2);
-  for (const [job, node] of [['safety-checks', '24.12.0'], ['type-check', '20.x']]) {
+  for (const [job, node] of [...gateParts.map(part => [part, '24.12.0']), ['type-check', '20.x']]) {
     const variant = variants.find(row => row.node === node);
     assert.ok(variant, `missing compatible runtime ${node}`);
     assert.equal(variant['node-major'], node.split('.')[0]);
@@ -29,7 +32,7 @@ test('protected main populates the exact dependency caches that pull requests ca
   }
   for (const file of ['global-footer-e2e.yml', 'e2e-tests.yml']) {
     const consumer = Object.values(read(file).jobs).find(job => cacheStep(job));
-    assert.equal(cacheStep(consumer).with.key, cacheStep(gate.jobs['safety-checks']).with.key);
+    assert.equal(cacheStep(consumer).with.key, cacheStep(gate.jobs[gateParts[0]]).with.key);
   }
 });
 
@@ -48,5 +51,5 @@ test('cache hits do no install work and misses remain lockfile-exact without lif
 });
 
 test('the existing required check executes this cache wiring regression', () => {
-  assert.ok(gate.jobs['safety-checks'].steps.some(step => step.run?.includes('__tests__/shared-dependency-cache.test.mjs')));
+  assert.ok(requiredGate().steps.some(step => step.run?.includes('__tests__/shared-dependency-cache.test.mjs')));
 });

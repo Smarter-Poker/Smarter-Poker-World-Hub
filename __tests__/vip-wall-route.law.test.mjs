@@ -15,7 +15,7 @@ async function call({ method = 'GET', headers = {}, query = {}, user = null, use
       serverAuth: { getServerUserWithFallback: async () => (user ? { user } : { user: null, error: new Error('bad token') }) },
       apiErrorHandler: { reportApiError: () => {} },
       privateCommerceResponse: { setPrivateCommerceResponse: () => {} },
-      vipWall: { visibleVipWall: () => [], VIP_WALL_PASS_KEYS: ['lives'] },
+      vipWall: { visibleVipWall: () => [], VIP_WALL_PASS_KEYS: ['lives'], VIP_WALL_ALL_ACCESS_KEYS: ['daily_unlock_all'] },
       premiumPassPrices: { readPassCosts: async () => passCosts },
       serverFeatureGate: { readVipEntitlement: async (_db, id) => { asked.push(id); return { isVip: false, trial: null }; } },
       vipWallUsage: {

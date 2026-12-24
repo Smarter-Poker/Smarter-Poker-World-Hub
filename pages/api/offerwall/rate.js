@@ -1,8 +1,9 @@
 /**
  * POST /api/offerwall/rate
  * Lets a signed-in player submit or update a 1-5 star rating for a micro task,
- * persisted in `public.micro_task_player_ratings` and immediately reflected in
- * the offer's live player-results rating.
+ * persisted in `public.micro_task_player_ratings`, and answers with the average
+ * of the real player ratings. Only a player who opened or finished the task can
+ * rate it.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -10,10 +11,29 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { clearOfferFeedCache } from '../../../src/lib/offerwall/feed/aggregate.mjs';
-import {
-  buildPlayerRatingSignalsMap,
-  computeMicroTaskRating,
-} from '../../../src/lib/offerwall/ratings.mjs';
+import { buildPlayerRatings, playerRatingOf } from '../../../src/lib/offerwall/ratings.mjs';
+import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../../src/lib/playerSurvey/constants.mjs';
+
+const TOOK_PART_EVENTS = ['start', 'click', 'credit', 'completion', 'screened_out', 'payout', 'reversal'];
+
+/** True when this player opened or finished the task. Throws when that cannot be read. */
+async function tookPart(supabase, { userId, provider, offerId }) {
+  const isSurvey = provider === SURVEY_PROVIDER && offerId === SURVEY_FEATURED_ID;
+  const query = isSurvey
+    ? supabase.from('player_profile_survey').select('user_id').eq('user_id', userId)
+    : supabase
+      .from('offerwall_user_activity')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('provider', provider)
+      // in-list: the two forms one offer id is stored in
+      .in('offer_id', [offerId, `${provider}:${offerId}`])
+      // in-list: bounded by the fixed TOOK_PART_EVENTS
+      .in('event', TOOK_PART_EVENTS);
+  const { data, error } = await query.limit(1);
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) && data.length > 0;
+}
 
 function cleanOfferId(provider, rawOfferId) {
   const text = String(rawOfferId || '').trim();
@@ -63,6 +83,17 @@ export default async function handler(req, res) {
   const roundedRating = Math.round(ratingNum * 2) / 2; // 0.5-star increments
   const offerKey = `${provider}:${rawOfferId}`.toLowerCase();
 
+  let mayRate;
+  try {
+    mayRate = await tookPart(supabase, { userId: stableId, provider, offerId: rawOfferId });
+  } catch (error) {
+    console.warn('[offerwall/rate] activity unreadable', error?.message || error);
+    return res.status(503).json({ error: 'Could Not Save Rating Right Now' });
+  }
+  if (!mayRate) {
+    return res.status(403).json({ error: 'Start This Micro Task Before You Rate It.' });
+  }
+
   const { error: upsertErr } = await supabase
     .from('micro_task_player_ratings')
     .upsert(
@@ -82,30 +113,14 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Could Not Save Rating Right Now' });
   }
 
-  // Recompute blended rating for this offer immediately.
-  const [{ data: ratingRows }, { data: outcomeRows }] = await Promise.all([
-    supabase
-      .from('micro_task_player_ratings')
-      .select('offer_key, rating')
-      .eq('offer_key', offerKey)
-      .limit(2000),
-    supabase
-      .from('offerwall_user_activity')
-      .select('provider, offer_id, event')
-      .eq('provider', provider)
-      .eq('offer_id', rawOfferId)
-      .in('event', ['credit', 'screenout', 'reversal'])
-      .limit(2000),
-  ]);
-
-  const signalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: ratingRows || [],
-    outcomeRows: outcomeRows || [],
-  });
-  const computed = computeMicroTaskRating(
-    { id: offerKey, provider, offerId: rawOfferId },
-    signalsMap.get(offerKey) || null,
-  );
+  const { data: ratingRows, error: readErr } = await supabase
+    .from('micro_task_player_ratings')
+    .select('offer_key, rating, source')
+    .eq('offer_key', offerKey)
+    .limit(2000);
+  // The rating is saved. When the average cannot be read it is left out of the
+  // answer, so the page keeps the one it has.
+  const average = readErr ? {} : playerRatingOf(buildPlayerRatings(ratingRows).get(offerKey));
 
   clearOfferFeedCache();
 
@@ -113,8 +128,6 @@ export default async function handler(req, res) {
     ok: true,
     offerKey,
     userRating: roundedRating,
-    rating: computed.rating,
-    ratingCount: computed.ratingCount,
-    playerRatingsCount: computed.playerRatingsCount,
+    ...average,
   });
 }

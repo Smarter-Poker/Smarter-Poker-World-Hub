@@ -54,10 +54,15 @@ export function median(values) {
   return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
 }
 
+/** Minutes the partner stated, or null when it stated none. */
 export function claimedMinutes(offer) {
   const loi = readOfferLoiMinutes(offer);
-  if (loi !== null && loi > 0) return loi;
-  return categoryPrior(offer).minutes;
+  return loi !== null && loi > 0 ? loi : null;
+}
+
+/** Minutes used to rank an offer. The category prior orders the list and is never shown. */
+function rankingMinutes(offer, activity) {
+  return Math.max(0.25, displayMinutes(offer, activity).minutes ?? categoryPrior(offer).minutes);
 }
 
 export function measuredMinutes(activity) {
@@ -75,6 +80,7 @@ export function displayMinutes(offer, activity) {
     return { minutes: measured, source: 'measured', label: `${Math.max(1, Math.round(measured))} Min` };
   }
   const claimed = claimedMinutes(offer);
+  if (claimed === null) return { minutes: null, source: 'unknown', label: '' };
   return {
     minutes: claimed,
     source: 'estimate',
@@ -104,15 +110,12 @@ export function ogadsPayoutTimesCvr(offer) {
 
 export function diamondsPerMinute(offer, activity) {
   const diamonds = Math.max(0, Number(offer?.diamonds) || 0);
-  const time = displayMinutes(offer, activity);
-  const minutes = Math.max(0.25, time.minutes);
-  return diamonds / minutes;
+  return diamonds / rankingMinutes(offer, activity);
 }
 
 export function offerScore(offer, activity) {
   if (String(offer?.provider || '').toLowerCase() === 'ogads') {
-    const minutes = Math.max(0.25, displayMinutes(offer, activity).minutes);
-    return (ogadsPayoutTimesCvr(offer) * 100) / minutes;
+    return (ogadsPayoutTimesCvr(offer) * 100) / rankingMinutes(offer, activity);
   }
   return diamondsPerMinute(offer, activity) * payoutLikelihood(offer, activity);
 }
@@ -121,7 +124,7 @@ export function measuredTimeOverrunsClaim(offer, activity) {
   const measured = measuredMinutes(activity);
   if (measured === null) return false;
   const claimed = claimedMinutes(offer);
-  return claimed > 0 && measured > claimed * TIME_OVERRUN_RATIO;
+  return claimed !== null && measured > claimed * TIME_OVERRUN_RATIO;
 }
 
 function profileBoost(offer, profile) {
@@ -135,7 +138,7 @@ function profileBoost(offer, profile) {
   if (category === 'games' && genres.some((item) => item && haystack.includes(item))) boost += 0.20;
   const minutes = claimedMinutes(offer);
   const available = Number(profile.timeAvailableMinutes);
-  if (Number.isFinite(available) && available > 0 && minutes <= available) boost += 0.10;
+  if (Number.isFinite(available) && available > 0 && minutes !== null && minutes <= available) boost += 0.10;
   if (profile.device && Array.isArray(offer?.devices) && offer.devices.length) {
     const device = String(profile.device).toLowerCase();
     if (offer.devices.map((item) => String(item).toLowerCase()).includes(device)) boost += 0.05;

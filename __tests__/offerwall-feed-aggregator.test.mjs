@@ -492,6 +492,7 @@ test('feed route identity comes from the session JWT, never query.userId', async
       },
       real: [
         '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
       ],
@@ -568,6 +569,7 @@ test('completed player surveys disappear from the feed and do not collide in the
       },
       real: [
         '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
       ],
@@ -638,6 +640,7 @@ test('a revoked or uncheckable session gets no feed', async () => {
       },
       real: [
         '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
       ],

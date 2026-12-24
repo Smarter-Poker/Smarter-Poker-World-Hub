@@ -97,7 +97,12 @@ export default function useAccessibleDialog({
     const focusTimer = window.setTimeout(() => {
       const root = dialogRef.current;
       const target = initialFocusRef.current || root?.querySelector(FOCUSABLE_SELECTOR) || root;
-      if (isTopDialog()) target?.focus?.();
+      if (!isTopDialog()) return;
+      // Somebody who reached a control before this ran keeps it: taking focus
+      // back sends the rest of what they type to a different field.
+      const active = document.activeElement;
+      if (root && active !== root && root.contains(active)) return;
+      target?.focus?.();
     }, 0);
 
     const handleKeyDown = (event) => {
