@@ -207,6 +207,11 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
+      # What the hourly signup funnel check reports, and where it sends it. No
+      # workflow ran this file until 2026-12-24. Needs no node_modules.
+      - name: Signup Funnel Alerts Are True And Go To The Store
+        run: node --test __tests__/signup-funnel-alerts-go-to-the-store.law.test.mjs
+
       - name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

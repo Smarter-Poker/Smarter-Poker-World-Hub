@@ -92,6 +92,36 @@ test('overnight quiet does not close a daytime silence alert, but a signup does'
   assert.deepEqual(back.unreadCodes, []);
 });
 
+test('a quiet provider is not a broken one while people still sign in through it', async () => {
+  // 2026-12-24, alert 463608: no new Facebook signup for 12 hours overnight,
+  // while three Facebook members signed in without trouble.
+  const now = Date.parse('2026-12-24T13:17:00.000Z');
+  const ago = (hours) => new Date(now - hours * 3600_000).toISOString();
+  const member = (id, provider, hours, providers = [provider]) => ({ id, provider, created_at: ago(hours), app_metadata: { providers } });
+  const run = async ({ newestFacebook = 13, ways, getUserById }) => {
+    const users = [
+      ...Array.from({ length: 6 }, (_, i) => member(`e-${i}`, 'email', 4)),
+      ...Array.from({ length: 14 }, (_, i) => member(`fb-${i}`, 'facebook', newestFacebook + i, ways)),
+    ];
+    const c = { select: () => c, gte: () => c, lte: () => c, is: () => c, limit: async () => ({ data: [], error: null }) };
+    const health = await evaluateSilentFunnelHealth({
+      from: () => c,
+      rpc: async () => ({ data: { counts: { new_users_7d: 20 }, users }, error: null }),
+      ...(getUserById ? { auth: { admin: { getUserById } } } : {}),
+    }, { env: { META_CAPI_TOKEN: 'configured-token' }, nowMs: now });
+    return health.issues.some((i) => i.code === 'provider_drop_facebook');
+  };
+  const signedIn = (hours) => async () => ({ data: { user: { last_sign_in_at: ago(hours) } }, error: null });
+
+  assert.equal(await run({ getUserById: signedIn(2) }), false, 'a member signed in 2 hours ago: the provider works');
+  assert.equal(await run({ getUserById: signedIn(13) }), true, 'nobody signed in within 12 hours');
+  assert.equal(await run({ getUserById: signedIn(2), newestFacebook: 25 }), true, 'a day without a signup is reported even if sign-in works');
+  assert.equal(await run({ getUserById: signedIn(2), ways: ['facebook', 'google'] }), true, 'that sign-in may have been through Google');
+  assert.equal(await run({ getUserById: async () => ({ data: null, error: { message: 'down' } }) }), true, 'an unreadable account proves nothing');
+  assert.equal(await run({ getUserById: async () => { throw new Error('down'); } }), true);
+  assert.equal(await run({}), true, 'no way to ask');
+});
+
 test('a store that cannot be read or written fails the step instead of hiding it', async () => {
   const { recordFunnelHealth } = await load();
   const health = { issues: [{ code: 'x', severity: 'warning', message: 'm' }], unreadCodes: [] };

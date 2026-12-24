@@ -254,6 +254,34 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
   return out;
 }
 
+/**
+ * True only when somebody whose one way in is this provider signed in after
+ * `sinceMs`. An account that cannot be read proves nothing, so the caller still
+ * reports the drop.
+ */
+async function providerStillSignsPeopleIn(supabase, users, provider, sinceMs) {
+  if (typeof supabase?.auth?.admin?.getUserById !== 'function') return false;
+  const ids = users
+    .filter((u) => {
+      const ways = u?.app_metadata?.providers;
+      return u?.id && Array.isArray(ways) && ways.length === 1 && String(ways[0]).toLowerCase() === provider;
+    })
+    .slice(0, 100)
+    .map((u) => u.id);
+  for (let start = 0; start < ids.length; start += 10) {
+    const seen = await Promise.all(ids.slice(start, start + 10).map(async (id) => {
+      try {
+        const { data, error } = await supabase.auth.admin.getUserById(id);
+        return !error && Date.parse(data?.user?.last_sign_in_at || '') >= sinceMs;
+      } catch {
+        return false;
+      }
+    }));
+    if (seen.includes(true)) return true;
+  }
+  return false;
+}
+
 export async function evaluateSilentFunnelHealth(
   supabase,
   { env = process.env, windowHours = 24, nowMs = Date.now() } = {},
@@ -463,11 +491,18 @@ export async function evaluateSilentFunnelHealth(
             const share7d = count7d / Math.max(1, realSignups7d);
             const count12h = last12hUsers.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
             if (share7d >= 0.2 && count12h === 0) {
+              // Twelve quiet hours are not a fault while people still sign in
+              // through the provider. Signup can break on its own, so a day
+              // without one is reported even then.
+              const cut24h = nowMs - 24 * 60 * 60 * 1000;
+              const count24h = users.filter((u) => String(u?.provider || '').toLowerCase() === prov
+                && Date.parse(u?.created_at || '') >= cut24h).length;
+              if (count24h > 0 && await providerStillSignsPeopleIn(supabase, users, prov, cut12h)) continue;
               providerDrop = prov;
               issues.push({
                 code: `provider_drop_${prov}`,
                 severity: 'warning',
-                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last 12h despite ${last12hUsers.length} total signups (7d share: ${Math.round(share7d * 100)}%).`,
+                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last ${count24h > 0 ? 12 : 24}h despite ${last12hUsers.length} total signups in the last 12h (7d share: ${Math.round(share7d * 100)}%).`,
               });
             }
           }
