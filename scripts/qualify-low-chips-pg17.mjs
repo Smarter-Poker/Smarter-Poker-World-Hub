@@ -28,8 +28,11 @@ const FIXTURE = `
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
 CREATE SCHEMA smarter_private;
 CREATE TABLE clubs(id uuid primary key, name text);
-CREATE TABLE profiles(id uuid primary key, username text, phone text, phone_verified boolean, is_horse boolean);
-CREATE TABLE club_members(club_id uuid, user_id uuid, role text, chip_balance numeric, is_active boolean, status text, membership_lifecycle_status text);
+CREATE TABLE profiles(id uuid primary key, username text, phone text, phone_verified boolean, is_horse boolean, player_number text);
+CREATE TABLE email_preferences(user_id uuid, unsubscribed_at timestamptz);
+CREATE TABLE notifications(user_id uuid, type text, created_at timestamptz);
+CREATE TABLE union_clubs(union_id uuid, club_id uuid);
+CREATE TABLE club_members(club_id uuid, user_id uuid, role text, chip_balance numeric, is_active boolean, status text, membership_lifecycle_status text, agent_id uuid);
 CREATE TABLE table_seats(user_id uuid, stack numeric, left_at timestamptz);
 CREATE TABLE chip_ledger(id uuid primary key default gen_random_uuid(), club_id uuid, from_entity_id uuid, from_type text, to_type text, status text, created_at timestamptz);
 CREATE TABLE chip_transactions(to_user_id uuid, from_user_id uuid, transaction_type text, amount numeric, metadata jsonb, is_reversed boolean, clawed_back boolean, created_at timestamptz);
@@ -39,18 +42,19 @@ CREATE TABLE cashout_requests(player_id uuid, status text);
 CREATE TABLE tournament_tickets(holder_id uuid, status text);
 CREATE TABLE responsible_gaming_limits(user_id uuid, daily_deposit_limit numeric, weekly_deposit_limit numeric, monthly_deposit_limit numeric, daily_loss_limit numeric, self_excluded_until timestamptz, cooling_off_until timestamptz);
 CREATE TABLE notification_preferences(user_id uuid, mute_all boolean, marketing_enabled boolean, sms_enabled boolean, quiet_hours_tz text);
-CREATE TABLE player_profile_survey(user_id uuid, sms_opt_in boolean);
 CREATE TABLE cert(user_id uuid);
 CREATE FUNCTION fn_ca_is_cert_account(uuid) RETURNS boolean LANGUAGE sql STABLE AS 'SELECT EXISTS(SELECT 1 FROM public.cert WHERE user_id=$1)';
 CREATE FUNCTION fn_ca_is_fixture_account(uuid) RETURNS boolean LANGUAGE sql STABLE AS 'SELECT false';
 CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(u uuid, c uuid, k text) RETURNS text LANGUAGE sql STABLE AS $$SELECT u::text || '@mail.com'$$;
-CREATE TABLE smarter_private.promo_campaigns(id uuid, kind text, status text, match_percent numeric);
+CREATE TABLE smarter_private.promo_campaigns(id uuid, kind text, status text, match_percent numeric, max_bonus numeric, club_id uuid, union_id uuid, created_at timestamptz DEFAULT now());
+CREATE TABLE hostphone(phone text, is_on boolean);
+CREATE FUNCTION smarter_private.promo_deposit_host(c uuid, m numeric, u uuid, k uuid, r text) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('on',COALESCE((SELECT is_on FROM public.hostphone),false),'phone',(SELECT phone FROM public.hostphone))$$;
 CREATE FUNCTION smarter_private.promo_campaign_verdict(c smarter_private.promo_campaigns, u uuid, k uuid) RETURNS jsonb LANGUAGE sql STABLE AS
  $$SELECT CASE WHEN EXISTS(SELECT 1 FROM public.chip_transactions t WHERE t.to_user_id=u) THEN '{"state":"hidden"}'::jsonb ELSE '{"state":"deposit","max_bonus":250}'::jsonb END$$;
 INSERT INTO clubs VALUES('${CLUB}','KINGS CLUB');
-INSERT INTO smarter_private.promo_campaigns VALUES(gen_random_uuid(),'deposit_match','live',25);
+INSERT INTO smarter_private.promo_campaigns VALUES(gen_random_uuid(),'deposit_match','live',25,250,'${CLUB}');
 CREATE FUNCTION player(u uuid, chips numeric, ago interval, role text DEFAULT 'player', horse boolean DEFAULT false, last_out text DEFAULT 'table_stack') RETURNS void LANGUAGE sql AS $$
- INSERT INTO profiles VALUES(u,'p','3125550100',true,horse);
+ INSERT INTO profiles VALUES(u,'p','3125550100',true,horse,'777');
  INSERT INTO club_members VALUES('${CLUB}',u,role,chips,true,'active','active');
  INSERT INTO chip_ledger(club_id,from_entity_id,from_type,to_type,status,created_at) VALUES('${CLUB}',u,'player_wallet',last_out,'posted',now()-ago);$$;
 `;
@@ -91,8 +95,7 @@ try {
         [12, 'self_excluded', `INSERT INTO responsible_gaming_limits(user_id,cooling_off_until) VALUES('${id(12)}',now()+interval '1 day')`],
         [13, 'own_limit', `INSERT INTO responsible_gaming_limits(user_id,weekly_deposit_limit) VALUES('${id(13)}',100)`],
         [14, 'own_limit', `INSERT INTO responsible_gaming_limits(user_id,daily_loss_limit) VALUES('${id(14)}',100)`],
-        [15, 'marketing_off', `INSERT INTO notification_preferences VALUES('${id(15)}',false,false,true,null)`],
-        [16, 'marketing_off', `INSERT INTO notification_preferences VALUES('${id(16)}',true,true,true,null)`],
+        [16, 'muted', `INSERT INTO notification_preferences VALUES('${id(16)}',true,true,true,null)`],
         [17, 'in_tournament', `INSERT INTO tournaments VALUES('${id(17)}','RUNNING'); INSERT INTO tournament_players VALUES('${id(17)}','${id(17)}','playing',null)`],
         [18, 'cashout_pending', `INSERT INTO cashout_requests VALUES('${id(18)}','pending')`],
         [19, 'holds_ticket', `INSERT INTO tournament_tickets VALUES('${id(19)}','issued')`],
@@ -113,13 +116,39 @@ try {
         for (const n of [30, 31, 32, 33]) assert.equal(one(n), null, String(n));
     });
     check('LOW waits a day after play', () => assert.equal(one(34).blocked, 'still_playing'));
-    check('texts need the survey opt-in and an unmuted phone', () => {
+    const choose = (on, v = 'low-chips-v1') => JSON.parse(sql(`SELECT fn_set_player_text_choice('${id(1)}','low_chips',${on},'${v}')`));
+    check('a text needs the player to have said yes, for the number they have now', () => {
         assert.equal(one(1).sms_consent, false);
-        sql(`INSERT INTO player_profile_survey VALUES('${id(1)}',true); INSERT INTO notification_preferences VALUES('${id(1)}',false,true,false,'America/Denver')`);
-        const r = one(1);
-        assert.deepEqual([r.sms_consent, r.sms_enabled, r.timezone], [true, false, 'America/Denver']);
+        const yes = choose(true);
+        assert.deepEqual([yes.opted_in, yes.wording_version, yes.phone_ending], [true, 'low-chips-v1', '0100']);
+        assert.ok(yes.chosen_at);
+        assert.equal(one(1).sms_consent, true);
+        sql(`UPDATE profiles SET phone='3125550199' WHERE id='${id(1)}'`);
+        assert.equal(one(1).sms_consent, false, 'a new number needs a new yes');
+        sql(`UPDATE profiles SET phone='3125550100' WHERE id='${id(1)}'`);
+        assert.equal(choose(false).opted_in, false);
+        assert.equal(one(1).sms_consent, false);
+        assert.equal(sql(`SELECT string_agg(opted_in::text||':'||wording_version, ',' ORDER BY id) FROM player_text_choices`), 'true:low-chips-v1,false:low-chips-v1', 'both choices stay on record');
         sql(`UPDATE profiles SET phone_verified=false WHERE id='${id(1)}'`);
+        assert.deepEqual(choose(true), { error: 'verify_phone' });
         assert.equal(one(1).phone, null);
+        sql(`UPDATE profiles SET phone_verified=true WHERE id='${id(1)}'`);
+    });
+    check('marketing off or unsubscribed is flagged for email and push', () => {
+        sql(`SELECT player('${id(40)}',0,'2 hours'); SELECT player('${id(41)}',0,'2 hours');
+             INSERT INTO notification_preferences VALUES('${id(40)}',false,false,true,'America/Denver'); INSERT INTO email_preferences VALUES('${id(41)}',now())`);
+        assert.deepEqual([one(40).marketing_off, one(40).timezone, one(41).marketing_off, one(1).marketing_off], [true, 'America/Denver', true, false]);
+        sql(`INSERT INTO notifications VALUES('${id(41)}','kings_club_reload_ready',now()-interval '1 day')`);
+        assert.deepEqual([one(41).reload_pushed, one(40).reload_pushed], [true, false]);
+    });
+    check('the host is named only when they published a number and switched it on, agent before club', () => {
+        assert.equal(one(1).host_kind, null);
+        sql(`INSERT INTO hostphone VALUES('+13125550111',false)`);
+        assert.equal(one(1).host_kind, null);
+        sql(`UPDATE hostphone SET is_on=true`);
+        assert.equal(one(1).host_kind, 'club');
+        sql(`SELECT player('${id(98)}',500,'25 hours','agent'); UPDATE club_members SET agent_id='${id(98)}' WHERE user_id='${id(1)}'`);
+        assert.equal(one(1).host_kind, 'agent');
     });
 
     // twenty claims at once: one wins
@@ -127,6 +156,18 @@ try {
     check('twenty claims at the same instant give one notice', () => {
         assert.equal(racing.filter((r) => r.ok).length, 1);
         assert.equal(sql(`SELECT count(*) FROM low_chip_notices WHERE user_id='${id(1)}'`), '1');
+    });
+    check('the short code opens that notice for 30 days, and nothing else', () => {
+        const code = racing.find((r) => r.ok).code;
+        assert.match(code, /^[0-9a-f]{12}$/);
+        const open = () => JSON.parse(sql(`SELECT COALESCE(fn_low_chips_open('${code}'),'null'::jsonb)`));
+        assert.deepEqual(open(), { club_id: CLUB, club_name: 'KINGS CLUB', stage: 'out', player_number: '777', bonus_percent: 25, host: { phone: '+13125550111', kind: 'agent' } });
+        sql('UPDATE hostphone SET is_on=false');
+        assert.equal(open().host, null, 'a host who switched it off is not given out');
+        sql(`UPDATE low_chip_notices SET created_at=now()-interval '31 days'`);
+        assert.equal(open(), null);
+        sql(`UPDATE low_chip_notices SET created_at=now()`);
+        assert.equal(sql(`SELECT fn_low_chips_open('000000000000') IS NULL`), 't');
     });
     const replay = (days) => sql(`UPDATE low_chip_notices SET created_at=created_at-interval '${days} days' WHERE user_id='${id(1)}';
         INSERT INTO chip_ledger(club_id,from_entity_id,from_type,to_type,status,created_at) VALUES('${CLUB}','${id(1)}','player_wallet','table_stack','posted',now()-interval '90 minutes')`);
@@ -147,8 +188,8 @@ try {
         assert.deepEqual(JSON.parse(sql(`SELECT fn_low_chips_claim('${id(2)}','low','${r.bust_key}')`)), { ok: false, reason: 'changed' });
     });
     check('players cannot read or call any of it', () => {
-        assert.equal(sql(`SELECT bool_or(has_function_privilege(r,f,'EXECUTE')) OR bool_or(has_table_privilege(r,'low_chip_notices','SELECT'))
-            FROM unnest(ARRAY['anon','authenticated']) r, unnest(ARRAY['fn_low_chips_candidates(uuid)','fn_low_chips_claim(uuid,text,uuid)','fn_low_chips_finish(uuid,jsonb)']) f`), 'f');
+        assert.equal(sql(`SELECT bool_or(has_function_privilege(r,f,'EXECUTE')) OR bool_or(has_table_privilege(r,'low_chip_notices','SELECT')) OR bool_or(has_table_privilege(r,'player_text_choices','SELECT'))
+            FROM unnest(ARRAY['anon','authenticated']) r, unnest(ARRAY['fn_low_chips_candidates(uuid)','fn_low_chips_claim(uuid,text,uuid)','fn_low_chips_finish(uuid,jsonb)','fn_low_chips_host(uuid,uuid)','fn_low_chips_open(text)','fn_player_text_choice(uuid,text)','fn_set_player_text_choice(uuid,text,boolean,text)']) f`), 'f');
     });
     for (const c of checks) console.log(`PASS ${c}`);
     console.log(`${checks.length} checks passed`);

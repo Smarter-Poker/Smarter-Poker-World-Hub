@@ -1,0 +1,30 @@
+/* Low chips: the text choice in Notification Settings and the /go/c/<code> page. */
+.page { box-sizing: border-box; min-height: 100svh; padding: 24px 16px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 20%, #15395a, #091625 54%, #030811); }
+.card {
+    box-sizing: border-box; width: 100%; max-width: 672px; margin-top: 32px; padding: 22px; border: 2px solid transparent; border-radius: 18px; color: #f2f7ff;
+    background: linear-gradient(180deg, #263140, #121a24 34%, #0a0e14) padding-box, linear-gradient(145deg, #effcff, #608099 17%, #273749 37%, #a8c1cf 62%, #263545 80%, #7693a5) border-box;
+    box-shadow: 0 18px 44px #01050ba8, inset 0 1px #ffffff30;
+}
+.page .card { max-width: 440px; margin: 0; text-align: center; }
+.logo { display: block; width: 130px; height: auto; margin: 0 auto 14px; }
+.title { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 800; }
+.page .title { font-size: 25px; }
+.lead { margin: 8px 0 18px; font-size: 15px; line-height: 1.5; color: #b4c0ce; }
+.choice {
+    display: flex; align-items: center; gap: 14px; min-height: 44px; margin-top: 16px; padding: 12px 14px; border: 1px solid #2c3949; border-top-color: #04060a; border-bottom-color: #7c8ea3; border-radius: 12px;
+    background: linear-gradient(180deg, #05080c, #0f1620 60%, #1a2431); font-size: 17px; font-weight: 700; cursor: pointer;
+}
+.choice input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: #2f8dea; cursor: pointer; }
+.choice:has(input:disabled) { opacity: .6; }
+.number { margin: 12px 2px 0; font-size: 14px; color: #d7e2ee; }
+.terms { margin: 10px 2px 0; font-size: 13px; line-height: 1.55; color: #a9b8c8; }
+.terms a, .number a { color: #8cc8ff; text-decoration: underline; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
+.note { font-size: 14px; color: #8cc8ff; }
+.words { margin: 0 0 18px; padding: 14px 16px; border: 1px solid #2c3949; border-bottom-color: #7c8ea3; border-radius: 12px; background: linear-gradient(180deg, #05080c, #0f1620 60%, #1a2431); font-size: 15px; line-height: 1.5; text-align: left; }
+.blue, .chrome { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px; border: 2px solid #c9d4e0; border-radius: 27px; font: 800 17px/1.2 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.blue { color: #fff; text-shadow: 0 -1px 0 rgba(3, 22, 52, .75); background: linear-gradient(180deg, #d9f1ff, #6fc3ff 9%, #2f8dea 46%, #1767c4 54%, #0d4a96 90%, #3aa4ff); box-shadow: 0 0 20px rgba(64, 160, 255, .45), inset 0 -3px 5px rgba(0, 10, 30, .45); }
+.chrome { color: #0a1220; background: linear-gradient(180deg, #fff, #dfe6ee 10%, #aeb9c6 47%, #7f8b99 54%, #a9b4c1 88%, #f2f6fa); }
+.page .blue, .page .chrome { width: 100%; margin-bottom: 12px; }
+.blue:disabled { cursor: default; color: #9fb0c4; border-color: #4a5869; background: linear-gradient(180deg, #3a4656, #1d2733); box-shadow: none; text-shadow: none; }
+.blue:focus-visible, .chrome:focus-visible, .choice:focus-within { outline: 3px solid #8cc8ff; outline-offset: 3px; }

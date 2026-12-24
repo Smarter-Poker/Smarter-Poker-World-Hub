@@ -13,8 +13,8 @@
  *      tasks & surveys, while 100% of ROE-8 safety exclusions, `< 4.0` star
  *      rating blocks, hosted wall blocks, and empirical `< 80%` (10+ starts) /
  *      reversal auto-hide remain strictly enforced.
- *   5. `estimateOfferMinutes(offer)` guarantees a deterministic positive
- *      `estimatedMinutes > 0` on every normalized offer.
+ *   5. `statedOfferMinutes(offer)` is the partner's own number or null. No time
+ *      is guessed from the category.
  *   6. All 8 bidirectional sort modes (`reward_desc`, `reward_asc`, `time_asc`,
  *      `time_desc`, `rate`, `success`, `recommended`, `newest`, plus aliases
  *      `reward` and `fastest`) are present and deterministic, with no
@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
-  estimateOfferMinutes,
+  statedOfferMinutes,
   normalizeMilestones,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
@@ -103,11 +103,10 @@ import {
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
 import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
 import {
-  buildPlayerRatingSignalsMap,
+  buildPlayerRatings,
   cleanMicroTaskTitle,
-  computeMicroTaskRating,
   describeMicroTask,
-  initialMicroTaskRatingSeed,
+  playerRatingOf,
 } from '../src/lib/offerwall/ratings.mjs';
 import { mapOfferCategory } from '../src/lib/offerwall/adapters/contract.mjs';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
@@ -237,13 +236,12 @@ test('LAW 3: Offerwall.GG paginates across pages 1..N and fetches /api/v1/survey
   assert.equal(seenUrls.some((u) => u.includes('page=3')), true);
 });
 
-test('LAW 4: estimateOfferMinutes is always positive and scales multi-step games 15-60 min', () => {
-  assert.equal(estimateOfferMinutes({ category: 'videos' }), 2);
-  assert.equal(estimateOfferMinutes({ category: 'app-installs' }), 3);
-  assert.equal(estimateOfferMinutes({ category: 'quizzes' }), 4);
-  assert.equal(estimateOfferMinutes({ category: 'signups' }), 5);
-  assert.equal(estimateOfferMinutes({ category: 'surveys' }), 8);
-  assert.equal(estimateOfferMinutes({ category: 'games' }), 12);
+test('LAW 4: an offer time is what the partner stated, and unknown when it stated none', () => {
+  for (const category of ['videos', 'app-installs', 'quizzes', 'signups', 'surveys', 'games', 'other']) {
+    assert.equal(statedOfferMinutes({ category, payoutDiamonds: 1550 }), null, category);
+  }
+  assert.equal(statedOfferMinutes({ loi: '7.6' }), 8);
+  assert.equal(statedOfferMinutes({ estimatedMinutes: 0.5 }), 1);
 
   const milestones = normalizeMilestones([
     { name: 'Install', payout: 0.5 },
@@ -251,12 +249,6 @@ test('LAW 4: estimateOfferMinutes is always positive and scales multi-step games
     { name: 'Reach Level 25', payout: 12.0 },
   ], {}, 'offery');
   assert.equal(milestones.length, 3);
-  const multiGameMinutes = estimateOfferMinutes({
-    category: 'games',
-    payoutDiamonds: 1550,
-    milestones,
-  });
-  assert.ok(multiGameMinutes >= 15 && multiGameMinutes <= 60, `multiGameMinutes=${multiGameMinutes}`);
 
   const normalized = normalizeOffer({
     id: 'm1',
@@ -267,7 +259,7 @@ test('LAW 4: estimateOfferMinutes is always positive and scales multi-step games
     clickUrl: `https://offery.io/click/k/m1/${USER.replace(/-/g, '')}`,
     events: [{ name: 'Step 1', payout: 5 }, { name: 'Step 2', payout: 20 }],
   });
-  assert.ok(normalized.estimatedMinutes >= 15 && normalized.estimatedMinutes <= 60);
+  assert.equal(normalized.estimatedMinutes, null);
   assert.equal(normalized.milestones.length, 2);
 });
 
@@ -400,7 +392,7 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
 
   const uiSource = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
   assert.doesNotMatch(uiSource, /aria-label="Quick Tasks"/);
-  assert.match(uiSource, /Unlimited Daily Earnings/);
+  assert.match(uiSource, /No Daily Limit On Completed Tasks/);
   assert.match(uiSource, /In Progress \(/);
   assert.match(uiSource, /Completed \(/);
   assert.match(uiSource, /readNewCredits\(supabase/);
@@ -760,7 +752,7 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
   assert.match(gateWorkflow, /__tests__\/earn-diamonds-no-regression\.law\.test\.mjs/);
 });
 
-test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title over image, descriptions, and player-results rating system (7-15 initial ratings of 3.5-5.0 stars)', () => {
+test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title over image, descriptions, and stars from real player ratings only', () => {
   // 1. Wrapping filter pills in UnifiedEarnFeed.module.css (no horizontal scroll)
   const feedCss = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
   assert.match(feedCss, /\.chips\s*\{[^}]*flex-wrap:\s*wrap/s);
@@ -790,24 +782,13 @@ test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title 
   });
   assert.ok(desc.length >= 25 && /Frogs Kitchen/i.test(desc));
 
-  // 5. Initial baseline is strictly 7-15 ratings of 3.5-5.0 stars each, blended with real player results
-  for (let i = 0; i < 40; i += 1) {
-    const seed = initialMicroTaskRatingSeed({ id: `offerwallgg:sample-${i}`, provider: 'offerwallgg' });
-    assert.ok(seed.seedCount >= 7 && seed.seedCount <= 15, `seedCount=${seed.seedCount}`);
-    assert.ok(seed.seedAverage >= 3.5 && seed.seedAverage <= 5.0, `seedAverage=${seed.seedAverage}`);
-  }
-  const signalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: [{ offer_key: 'offerwallgg:sample-1', rating: 5.0 }],
-    outcomeRows: [
-      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'credit' },
-      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'screenout' },
-    ],
-  });
-  const base = initialMicroTaskRatingSeed({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' });
-  const blended = computeMicroTaskRating({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' }, signalsMap.get('offerwallgg:sample-1'));
-  assert.equal(blended.ratingCount, base.seedCount + 3);
-  assert.equal(blended.playerRatingsCount, 3);
-  assert.ok(blended.rating >= 3.5 && blended.rating <= 5.0);
+  // 5. Stars come only from real player ratings.
+  const ratings = buildPlayerRatings([
+    { offer_key: 'offerwallgg:sample-1', rating: 5.0 },
+    { offer_key: 'offerwallgg:sample-1', rating: 4.0 },
+  ]);
+  assert.deepEqual(playerRatingOf(ratings.get('offerwallgg:sample-1')), { rating: 4.5, ratingCount: 2, playerRatingsCount: 2 });
+  assert.deepEqual(playerRatingOf(ratings.get('offerwallgg:never-rated')), { rating: null, ratingCount: 0, playerRatingsCount: 0 });
 });
 
 test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit latency, auto-hide low player ratings, partner anomalies, milestone paid flags, survey pre-targeting, and streak', async () => {
@@ -1052,7 +1033,8 @@ test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs,
   assert.match(feedJsx, /QUICK_FILTER_PRESETS/);
   assert.match(feedJsx, /history\.replaceState/);
   assert.match(feedJsx, /Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion/);
-  assert.match(feedJsx, /50% Screen-Out Guarantee/);
+  assert.match(feedJsx, /If You Are Screened Out/);
+  assert.doesNotMatch(feedJsx, /Guarantee:|Unlimited Daily Earnings|Protection/);
   assert.match(feedJsx, /Rate &amp; Next Best Task/);
   assert.match(feedJsx, /Survey Referral Progress/);
   assert.match(feedJsx, /Day Streak/);
@@ -1179,7 +1161,7 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.equal(cache.peek(), null);
   // Pill counts
   const counts = quickFilterCounts(
-    [{ id: 'x', estimatedMinutes: 2, payoutDiamonds: 1500, rating: 4.8 }, { id: 'y', estimatedMinutes: 20, payoutDiamonds: 10, rating: 3 }],
+    [{ id: 'x', estimatedMinutes: 2, payoutDiamonds: 1500, rating: 4.8, ratingCount: 2 }, { id: 'y', estimatedMinutes: 20, payoutDiamonds: 10, rating: 3, ratingCount: 1 }],
     { favoriteIds: ['y'] },
   );
   assert.deepEqual(counts, { quick_wins: 1, high_reward: 1, top_rated: 1, saved: 1 });

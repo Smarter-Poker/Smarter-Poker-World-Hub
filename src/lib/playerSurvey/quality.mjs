@@ -12,10 +12,9 @@ import {
   QUALITY_FAIL_FINAL_MESSAGE,
   QUALITY_FAIL_MESSAGE,
   SPEED_MEDIAN_FRACTION,
-  TOO_FAST_FAIL_COUNT,
-  TOO_FAST_FAIL_RATIO,
+  TOO_FAST_RATIO,
 } from './constants.mjs';
-import { ATTENTION_QUESTIONS, QUESTION_BY_ID, questionWordCount } from './questions.mjs';
+import { ATTENTION_QUESTIONS, QUESTION_BY_ID, wordCount } from './questions.mjs';
 import { zipAgreesWithState } from './zipState.mjs';
 
 const AGE_BIRTH = {
@@ -46,8 +45,9 @@ const YEARS_MIN = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
 
+/** Time to read the question itself. Nobody reads fifty states to find their own. */
 export function minReadMs(question) {
-  return Math.max(MIN_READ_FLOOR_MS, questionWordCount(question) * MS_PER_WORD);
+  return Math.max(MIN_READ_FLOOR_MS, wordCount(question.prompt) * MS_PER_WORD);
 }
 
 export function medianFloorSeconds(observedMedianSeconds) {
@@ -126,24 +126,61 @@ export function consistencyFlags(answers) {
   return flags;
 }
 
-export function missingRequired(answers) {
-  const missing = [];
-  for (const question of Object.values(QUESTION_BY_ID)) {
-    if (question.required === false || question.optional) continue;
-    const value = answers[question.id];
-    if (question.type === 'multi') {
-      if (!Array.isArray(value) || value.length === 0) missing.push(question.id);
-    } else if (question.type === 'grid') {
-      const rows = question.rows || [];
-      if (!value || typeof value !== 'object' || rows.some((row) => !value[row.id])) missing.push(question.id);
-    } else if (question.type === 'slider') {
-      const n = Number(value);
-      if (!Number.isFinite(n) || n < question.min || n > question.max) missing.push(question.id);
-    } else if (value == null || String(value).trim() === '') {
-      missing.push(question.id);
-    }
+function isMissing(question, value) {
+  if (question.required === false || question.optional) return false;
+  if (question.type === 'multi') return !Array.isArray(value) || value.length === 0;
+  if (question.type === 'grid') {
+    return !value || typeof value !== 'object' || (question.rows || []).some((row) => !value[row.id]);
   }
-  return missing;
+  if (question.type === 'slider') {
+    const n = Number(value ?? NaN);
+    return !Number.isFinite(n) || n < question.min || n > question.max;
+  }
+  return value == null || String(value).trim() === '';
+}
+
+export function missingRequired(answers) {
+  return Object.values(QUESTION_BY_ID)
+    .filter((question) => isMissing(question, answers[question.id]))
+    .map((question) => question.id);
+}
+
+const OPEN_IDS = ['open_play_more', 'open_improve'];
+
+function sameText(a, b) {
+  const left = String(a || '').trim().toLowerCase();
+  return left !== '' && left === String(b || '').trim().toLowerCase();
+}
+
+/**
+ * What the player must change in one answer, or null when it can be saved.
+ * Told while the question is on screen, so it never costs an attempt.
+ */
+export function answerIssue(question, value, answers = {}) {
+  if (isMissing(question, value)) {
+    if (question.type === 'grid') return 'Choose One Answer In Every Row.';
+    if (question.type === 'multi') return 'Select At Least One Answer.';
+    return 'Please Answer This Question.';
+  }
+  if (question.type !== 'open') return null;
+  const issue = openEndedIssue(value, question.prompt);
+  if (issue === 'too_short' || issue === 'too_few_words') return 'Please Write A Little More. Use At Least Three Words.';
+  if (issue === 'copied_prompt') return 'Please Answer In Your Own Words Instead Of Repeating The Question.';
+  if (issue) return 'Please Write Your Answer In Real Words.';
+  if (OPEN_IDS.some((id) => id !== question.id && sameText(value, answers[id]))) {
+    return 'This Matches Your Other Written Answer. Please Give A Different One.';
+  }
+  return null;
+}
+
+/** The first saved answer that still needs the player, in the order they see them. */
+export function firstAnswerToFix(answers = {}, order = Object.keys(QUESTION_BY_ID)) {
+  for (const id of [...new Set([...order, ...Object.keys(QUESTION_BY_ID)])]) {
+    const question = QUESTION_BY_ID[id];
+    const message = question ? answerIssue(question, answers[id], answers) : null;
+    if (message) return { questionId: id, message };
+  }
+  return null;
 }
 
 /**
@@ -195,8 +232,7 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
   const openB = openEndedIssue(answers.open_improve, QUESTION_BY_ID.open_improve.prompt);
   if (openA) flags.push(`open_play_more:${openA}`);
   if (openB) flags.push(`open_improve:${openB}`);
-  const sameOpen = String(answers.open_play_more || '').trim().toLowerCase()
-    && String(answers.open_play_more || '').trim().toLowerCase() === String(answers.open_improve || '').trim().toLowerCase();
+  const sameOpen = sameText(answers.open_play_more, answers.open_improve);
   if (sameOpen) flags.push('open_answers_identical');
   if (openA || openB || sameOpen) score -= 25;
 
@@ -208,16 +244,15 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
     timed += 1;
     if (elapsed < minReadMs(question)) tooFast += 1;
   }
-  if (timed > 0 && (tooFast >= TOO_FAST_FAIL_COUNT || tooFast / timed >= TOO_FAST_FAIL_RATIO)) {
-    flags.push('speeder_questions');
-    score -= 30;
-  }
+  if (timed > 0 && tooFast / timed > TOO_FAST_RATIO) flags.push('speeder_questions');
 
   const floor = totalTimeFloorSeconds(medianSeconds);
   if (Number(totalSeconds) < floor) {
     flags.push('speeder_total');
-    score -= 30;
   }
+  // Speed is recorded for review and is never a reason on its own. It rejects
+  // only answers that also missed a reading check or contradict each other.
+  const speeding = flags.includes('speeder_questions') || flags.includes('speeder_total');
 
   score = Math.max(0, Math.min(100, score));
 
@@ -226,8 +261,7 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
     || contradictions.length >= 2
     || (habitStraight && interestStraight)
     || Boolean(openA || openB || sameOpen)
-    || flags.includes('speeder_questions')
-    || flags.includes('speeder_total');
+    || (speeding && (attentionMisses > 0 || contradictions.length > 0));
 
   const passed = !hardFail && score >= 70;
   return {

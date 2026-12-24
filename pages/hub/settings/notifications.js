@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import PushNotificationToggle from '../../../src/components/notifications/PushNotificationToggle';
+import LowChipTextsCard from '../../../src/components/notifications/LowChipTextsCard';
 import { applyWireSubscriptionMode } from '../../../src/components/news/NewsletterCaptureBar';
 
 // Mounted with key={userId}, so signing in as a different member always starts from a clean card.
@@ -216,6 +217,7 @@ export default function NotificationSettingsPage() {
                         ) : (
                             <>
                                 <PushNotificationToggle />
+                                <LowChipTextsCard key={`texts-${userId}`} />
                                 <WeeklyWireCadenceCard key={userId} />
                             </>
                         )}

@@ -23,9 +23,9 @@ import {
     normalizeDeliverableEmail,
     sendablePhone,
 } from './dispatch.mjs';
+import { LOW_CHIPS_REPLY_TO, buildLowChipsCopy } from './lowChipsEmail.mjs';
 import {
     SYNTHETIC_USERNAME_RE,
-    buildLowChipsCopy,
     defaultSendLifecycleEmail,
     isSourceSuppressedForLifecycle,
     renderLifecycleEmail,
@@ -74,11 +74,14 @@ export function decideLowChips(row, suppressed, now = new Date()) {
     const email = normalizeDeliverableEmail(row.email);
     if (row.blocked) return { skip: row.blocked };
     if (SYNTHETIC_USERNAME_RE.test(String(row.username || ''))) return { skip: 'test_account' };
-    const listed = suppressed.emails.has(email) && email !== null;
-    if (suppressed.users.has(String(row.user_id)) || listed) return { skip: 'unsubscribed' };
+    const given = sendablePhone(row.phone);
+    const phone = row.sms_consent === true && !suppressed.phones.has(given) ? given : null;
+    const listed = suppressed.users.has(String(row.user_id)) || (email !== null && suppressed.emails.has(email));
+    // Off for email and push. A text the player asked for by name still goes.
+    const off = row.marketing_off === true ? 'marketing_off' : listed ? 'unsubscribed' : null;
+    if (off && !phone) return { skip: off };
     if (!inSendHours(row.timezone, now)) return { skip: 'quiet_hours' };
-    const phone = row.sms_consent === true && row.sms_enabled === true ? sendablePhone(row.phone) : null;
-    return { email, phone: phone && !suppressed.phones.has(phone) ? phone : null };
+    return { email: off ? null : email, phone, push: !off && row.reload_pushed !== true };
 }
 
 const bump = (map, key) => { map[key] = (map[key] || 0) + 1; };
@@ -95,7 +98,7 @@ export async function runLowChipsNotices(sb, {
 } = {}) {
     const rows = await loadCandidates(sb);
     const suppressed = rows.length ? await loadSuppressions(sb, now.getTime()) : null;
-    const out = { dryRun, due: { out: 0, low: 0 }, withEmail: 0, withText: 0, withBonus: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
+    const out = { dryRun, due: { out: 0, low: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
 
     const due = [];
     for (const row of rows) {
@@ -106,6 +109,7 @@ export async function runLowChipsNotices(sb, {
         if (plan.email) out.withEmail += 1;
         if (plan.phone) out.withText += 1;
         if (row.bonus_percent) out.withBonus += 1;
+        if (row.host_kind) out.withHost += 1;
     }
     if (dryRun) return out;
 
@@ -120,6 +124,7 @@ export async function runLowChipsNotices(sb, {
         const lowChips = {
             stage: row.stage, chips: Number(row.chips), clubId: row.club_id, clubName: row.club_name,
             bonusPercent: Number(row.bonus_percent) || 0, bonusMax: Number(row.bonus_max) || 0,
+            hostKind: row.host_kind || null, code: claim.code || null,
         };
         const copy = buildLowChipsCopy(lowChips, site);
         const channels = {};
@@ -133,6 +138,7 @@ export async function runLowChipsNotices(sb, {
             channels.email = await attempt(() => sendEmailFn({
                 to: [plan.email], subject: mail.subject, html: mail.html, text: mail.text,
                 from: process.env.NEWS_DIGEST_FROM || DEFAULT_PROMO_FROM,
+                replyTo: LOW_CHIPS_REPLY_TO,
                 idempotencyKey: `low-chips:${claim.id}`,
                 headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
             }));
@@ -142,7 +148,7 @@ export async function runLowChipsNotices(sb, {
             channels.sms = await attempt(() => sendSmsFn(copy.sms, { to: plan.phone, sb }));
             if (channels.sms === 'sent') out.texted += 1;
         }
-        if (notifyFn) {
+        if (notifyFn && plan.push) {
             channels.push = await attempt(() => notifyFn(sb, {
                 userId: row.user_id, type: 'bonus', title: copy.headline, body: copy.body,
                 url: copy.path, tag: `low-chips:${claim.id}`, data: { source: 'low_chips', stage: row.stage, club_id: row.club_id },

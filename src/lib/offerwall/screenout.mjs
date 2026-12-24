@@ -10,10 +10,12 @@
  * overall dailyCap is configured. Idempotent per provider transaction id.
  */
 
-import { diamondsFromUsd, DEFAULT_USER_SHARE } from './money.mjs';
+import { DEFAULT_SCREENOUT_CONSOLATION_CAP, DEFAULT_USER_SHARE, diamondsFromUsd } from './money.mjs';
 
 export const SCREENOUT_CONSOLATION_SHARE = 0.5;
-export const SCREENOUT_DISCLOSURE = 'You may not qualify; if screened out you still get 50% of the listed Diamonds.';
+// Only what fn_offerwall_settle does: it hears of a screen-out from the partner's
+// postback, and house credits stop at the daily limit.
+export const SCREENOUT_DISCLOSURE = `You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to ${DEFAULT_SCREENOUT_CONSOLATION_CAP} a day.`;
 export const SCREENOUT_ACTIVITY_EVENT = 'screened_out';
 
 const SCREENOUT_TOKENS = new Set([

@@ -74,16 +74,38 @@ export function sessionPayload(row, attempt) {
   };
 }
 
+/**
+ * Pay the survey reward once, and say what happened.
+ *
+ * award_diamonds_v2 books it as transaction_type 'player_profile_survey'. A
+ * repeat call is answered 'action_limit' or 'already_claimed', and a refused
+ * one can look the same from here, so the journal decides whether the player
+ * was paid. Only a journal row counts as paid.
+ *
+ * @returns {Promise<{ paid: boolean, awarded: number, reason: string }>}
+ *   awarded is what this call credited, 0 when it was paid before
+ */
 export async function awardSurveyDiamonds(db, userId) {
-  const { ok, data, migrationMissing, error } = await safeAward(db, {
+  const { ok, data, error } = await safeAward(db, {
     p_user_id: userId,
     p_action_key: SURVEY_REWARD_KEY,
     p_reference_id: `${SURVEY_REWARD_KEY}_${userId}`,
     p_target_id: userId,
     p_metadata: { source: 'player_profile_survey', diamonds: SURVEY_REWARD_DIAMONDS },
   });
-  if (!ok) return { ok: false, migrationMissing, error };
-  return { ok: true, result: data || {} };
+  const awarded = Math.floor(Number(data?.awarded) || 0);
+  if (ok && data?.success === true && awarded > 0) return { paid: true, awarded, reason: 'ok' };
+
+  const { data: journal, error: journalError } = await db
+    .from('diamond_transactions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('transaction_type', SURVEY_REWARD_KEY)
+    .gt('amount', 0)
+    .limit(1);
+  if (journalError) return { paid: false, awarded: 0, reason: `journal unreadable: ${journalError.message}` };
+  if (journal?.length) return { paid: true, awarded: 0, reason: 'already_paid' };
+  return { paid: false, awarded: 0, reason: String(error?.message || data?.reason || 'no answer').slice(0, 300) };
 }
 
 export { typedColumnsFromAnswers, scoreSurveyQuality };

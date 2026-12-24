@@ -48,7 +48,6 @@ const REQUIRED_CHECKS = [
   'Pre-Deploy Safety Checks',
   'Top bars own their safe-area inset',
   'Required browser gates',
-  'Chromium and WebKit footer contract',
 ];
 
 const workflows = readdirSync(WF_DIR)
@@ -63,7 +62,11 @@ const found = [];
 for (const { file, doc, on } of workflows) {
   for (const [id, job] of Object.entries(doc?.jobs ?? {})) {
     const name = job?.name ?? id;
-    if (REQUIRED_CHECKS.includes(name)) found.push({ file, on, id, job, name });
+    if (!REQUIRED_CHECKS.includes(name)) continue;
+    found.push({ file, on, id, job, name });
+    // A required job that adds up parts is only as good as its parts, so every
+    // rule below applies to each of them too.
+    for (const id of [job.needs ?? []].flat()) found.push({ file, on, id, job: doc.jobs[id], name: `${name} / ${id}`, part: true });
   }
 }
 
@@ -99,14 +102,19 @@ test('every workflow behind a required check triggers on merge_group checks_requ
 
 test('no required job is skipped in the merge queue (a skipped required check passes)', () => {
   const bad = [];
-  for (const { file, id, job } of found) {
+  for (const { file, id, job, part } of found) {
     const cond = typeof job.if === 'string' ? job.if : '';
     if (/event_name\s*!=\s*'merge_group'/.test(cond)) bad.push(`${file}#${id}: if excludes merge_group`);
     if (/event_name\s*==\s*'pull_request'/.test(cond) && !/event_name\s*==\s*'merge_group'/.test(cond)) {
       bad.push(`${file}#${id}: if admits pull_request but not merge_group`);
     }
     if (/event_name\s*==\s*'push'/.test(cond) && !/merge_group/.test(cond)) bad.push(`${file}#${id}: push-only job`);
-    if (job.needs) bad.push(`${file}#${id}: needs another job, which may be skipped in the queue`);
+    // `needs` alone lets a failed or skipped part skip this job, which GitHub
+    // counts as passed. always() makes it run and read each result.
+    // A part may wait for another part: its skip is a result the job above reads.
+    if (part) continue;
+    if (job.needs && !/^(\$\{\{ )?always\(\) && /.test(cond)) bad.push(`${file}#${id}: needs another job without always(), so a failed part would skip it`);
+    if (job.needs && !strings(job).some((s) => s.includes('toJSON(needs)'))) bad.push(`${file}#${id}: never reads the results of the jobs it needs`);
   }
   assert.deepEqual(bad, [], bad.join('\n'));
 });

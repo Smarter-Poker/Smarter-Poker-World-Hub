@@ -75,34 +75,196 @@ jobs:
   # A required check that never reports blocks every PR, so this job has no
   # paths filter and the workflow's pull_request trigger stays unfiltered.
   # Each spec keeps its own retry policy from playwright.config.ts.
+  # REQUIRED BROWSER GATES: ONE BUILD, PARALLEL PARTS (2026-12-24).
+  #
+  # Three jobs each built this app from the same commit (5 to 8 minutes apiece,
+  # two of them ordinary tests repeated three times) and then ran their gates
+  # one after another: 21 to 28 minutes on every pull request, whatever it
+  # touched. The app is now built once, every gate runs against that build in
+  # parallel, and this job is the one main requires. It passes only when every
+  # part passed, or when browser-build proved that nothing in the change can
+  # reach a page (scripts/ci/browser-gates-scope.mjs) and every part agreed.
+  #
+  # It carries the full Chromium and WebKit footer suite too. The owner made
+  # that suite required on 2026-12-22, but as a separate check whose name was
+  # never added to main's ruleset, so it blocked nothing until it moved here.
+  #
+  # A required check that never reports blocks every PR, so the workflow's
+  # pull_request trigger stays unfiltered. Each spec keeps its own retry policy
+  # from playwright.config.ts. ADDING A GATE: put it in a part, never here.
   required-browser-gates:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
     name: Required browser gates
+    # always(): without it a failed part would SKIP this job, and GitHub counts
+    # a skipped required check as passed.
+    needs: [browser-contracts, browser-build, browser-home, browser-footer, browser-headers, browser-security, browser-performance, browser-library, browser-menus]
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Every browser part passed
+        env:
+          PARTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$PARTS" | jq -e '
+            length == 9
+            and .["browser-contracts"].result == "success"
+            and .["browser-build"].result == "success"
+            and (.["browser-build"].outputs.app as $app
+              | del(.["browser-contracts"], .["browser-build"])
+              | if $app == "true" then all(.[]; .result == "success")
+                elif $app == "false" then all(.[]; .result == "skipped")
+                else false end)' >/dev/null || {
+            echo "::error::A browser part did not pass. Open the part named above; this job only adds them up."
+            exit 1
+          }
 
-      - name: Setup Node.js
+  browser-contracts:
+    name: "Browser: build contracts"
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - &setup-node
+        name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
 
-      # Same shared node_modules cache and skip-on-hit rule as the job below.
-      - name: Restore node_modules
+      # THE COLD INSTALL, EVERY RUN (2026-09-08). `cache: npm` above keeps only
+      # the tarballs; extracting 1,324 packages still happened on every run of
+      # this job. The pattern below is the one already proven in this repo at
+      # build-safety-gate.yml's type-check job on 2026-09-04: 424s -> ~15s.
+      #
+      # The key is SHARED with the other --ignore-scripts jobs in this repo on
+      # purpose. Club Arena kept two deliberately separate node_modules caches
+      # for two jobs installing the identical tree, so neither ever warmed the
+      # other; there is no reason to repeat that here. --ignore-scripts means
+      # no native binaries are built, so the tree is portable between the
+      # self-hosted estate runners and hosted ubuntu.
+      #
+      # The install is SKIPPED on a hit, because `npm ci` deletes node_modules
+      # before installing and would throw the restored tree away.
+      - &restore-node-modules
+        name: Restore node_modules
         id: nm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Install dependencies
+      - &install-node-modules
+        name: Install dependencies
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
-      - name: Restore Playwright browsers
+      - name: Verify Phase 3 static World menu contracts
+        run: node --test __tests__/e2e-port.test.mjs __tests__/world-menu-mobile-phase3.test.mjs
+
+      - name: Setup pinned Python for V31 scalar export contracts
+        id: v31-numeric-python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14.2'
+          update-environment: false
+
+      - name: Install locked V31 test numerical dependencies
+        run: |
+          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
+          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
+          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
+
+      # The tests `npm run build` runs before it builds. Always run, whatever the
+      # change: for many of them this is the only place they run.
+      - name: Run every test the build command runs
+        run: node scripts/ci/run-build-half.mjs contracts
+
+  browser-build:
+    name: "Browser: one production build"
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    outputs:
+      app: ${{ steps.scope.outputs.app }}
+
+    steps:
+      # Two commits: the change is this merge commit against its first parent.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      - name: Can this change reach a page?
+        id: scope
+        run: node scripts/ci/browser-gates-scope.mjs
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - name: Build production application
+        id: production_build
+        if: steps.scope.outputs.app == 'true'
+        run: node scripts/ci/run-build-half.mjs app
+        env:
+          # Exercise the installed worker without impersonating HTTPS hosting.
+          # VERCEL=1 also embeds upgrade-insecure-requests in the build manifest,
+          # which makes WebKit upgrade this local HTTP server's resources.
+          PWA_ENABLED: '1'
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Pack the production build
+        if: steps.scope.outputs.app == 'true'
+        # Public repository: the packer refuses a build that holds this value.
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/ci/browser-build-archive.mjs pack "$RUNNER_TEMP/browser-build"
+
+      - name: Share the production build
+        if: steps.scope.outputs.app == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-build
+          path: ${{ runner.temp }}/browser-build
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  browser-home:
+    name: "Browser: World Hub order, one-frame rule and canaries"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      # Playwright browsers were downloaded from scratch on every run - no job
+      # in this repo cached ~/.cache/ms-playwright (verified 2026-09-08: no
+      # match for ms-playwright or PLAYWRIGHT_BROWSERS_PATH in any of the 38
+      # workflow files). The install step still RUNS below rather than being
+      # skipped on a hit: Playwright no-ops when the browser is already on
+      # disk, and that keeps the OS-dependency half of --with-deps honest
+      # instead of trusting a cache to have provided it.
+      - &restore-playwright
+        name: Restore Playwright browsers
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
@@ -115,7 +277,8 @@ jobs:
       # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
       # its timeout on every pull request. apt now keeps the .debs in a cached
       # directory, so a run downloads only what changed.
-      - name: Restore browser system packages
+      - &restore-browser-packages
+        name: Restore browser system packages
         id: pw-apt
         if: ${{ runner.environment != 'self-hosted' }}
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -125,7 +288,8 @@ jobs:
           restore-keys: |
             pw-apt-${{ runner.os }}-
 
-      - name: Install Chromium and WebKit
+      - &install-browsers
+        name: Install Chromium and WebKit
         run: |
           if [ "${{ runner.environment }}" = "self-hosted" ]; then
             npx playwright install chromium webkit
@@ -141,43 +305,35 @@ jobs:
 
       # Saved right after the install, not at job end, so a later step's
       # failure or timeout cannot leave the cache empty for the next run.
-      - name: Save browser system packages
+      - &save-browser-packages
+        name: Save browser system packages
         if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
+      - &download-build
+        name: Download the production build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-build
+          path: ${{ runner.temp }}/browser-build
+
+      # Built once by browser-build above, from this same commit. The build
+      # patches next's runtime inside node_modules, so that is applied here too.
+      - &restore-build
+        name: Restore the production build
+        id: production_build
+        run: |
+          node scripts/ci/browser-build-archive.mjs restore "$RUNNER_TEMP/browser-build"
+          node scripts/patch-next.js
+
       - name: Verify World Hub order and recent cards on desktop and mobile
         run: node scripts/qualification/worldHubLayoutBrowser.mjs
         env:
           WORLD_HUB_BROWSER_WORK_ROOT: ${{ runner.temp }}
           WORLD_HUB_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/world-hub-layout
-
-      # `npm run build` runs the V31 scalar export contracts first, so the
-      # pinned numerical runtime is needed here too.
-      - name: Setup pinned Python for V31 scalar export contracts
-        id: v31-numeric-python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.14.2'
-          update-environment: false
-
-      - name: Install locked V31 test numerical dependencies
-        run: |
-          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
-          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
-          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
-
-      - name: Build production application
-        id: production_build
-        run: npm run build -- --webpack
-        env:
-          PWA_ENABLED: '1'
-          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
 
       # #SmarterDesign: one chrome frame per section, never a framed card inside
       # a framed section, on all eight Video Library pages at 375px and 1280px.
@@ -190,7 +346,14 @@ jobs:
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-one-frame
 
-      - name: Reserve this runner's port
+      # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
+      # World Hub got six runners per box: two pull requests reaching this step
+      # together, and the second died with EADDRINUSE. Same fix as Club Arena's
+      # E2E jobs: a port derived from RUNNER_NAME, and that port freed first in
+      # case a CANCELLED run on this runner left its server behind - safe only
+      # because the port is this runner's alone.
+      - &reserve-port
+        name: Reserve this runner's port
         id: port
         if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
         run: |
@@ -200,19 +363,24 @@ jobs:
           PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
           if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
 
-      - name: Start production server
+      - &start-server
+        name: Start production server
         if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
         run: |
-          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/required-gates-next-server.log 2>&1 &
+          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/browser-gates-next-server.log 2>&1 &
           echo "SERVER_PID=$!" >> "$GITHUB_ENV"
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+          # The public release stays fail-closed. This loopback-only server opens
+          # both page surfaces so their own mobile budgets cannot pass by
+          # measuring the lobby redirect instead.
           TRIVIA_PVP_ENABLED: 'true'
           TRIVIA_TOURNAMENTS_ENABLED: 'true'
 
-      - name: Wait for server
+      - &wait-for-server
+        name: Wait for server
         id: production_server_ready
         if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
         run: |
@@ -222,7 +390,7 @@ jobs:
             fi
             sleep 2
           done
-          tail -100 /tmp/required-gates-next-server.log || true
+          tail -100 /tmp/browser-gates-next-server.log || true
           exit 1
 
       - name: Trivia conversion, offline playback and Wave K distribution
@@ -246,6 +414,78 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # High-traffic Hub routes zero-pageerror canary (/hub/messenger,
+      # /hub/poker-near-me/lobby, /hub/venues/1828) catching minified TDZ,
+      # TypeError, and React #185 runtime regressions before merge.
+      - name: Zero-pageerror canary (Messenger & Venues)
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/038-hub-routes-zero-pageerror-canary.spec.ts --project=chromium --no-deps --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Verify Meta IAB auth UX, Pixel 1146750628163022, WebView guard and /data-deletion
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/meta-growth-hardening.spec.ts --project=meta-growth-chromium --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - &stop-server
+        name: Stop server and surface log
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+          fi
+          tail -100 /tmp/browser-gates-next-server.log 2>/dev/null || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-home-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-footer:
+    name: "Browser: footer position and geometry"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
       # Footer locked to the bottom (CLAUDE.md 10, rule 15): fixed at bottom 0
       # at all 16 viewports, the hide-on-scroll travel and the inner-scroller
       # case, in Chromium and WebKit. The rest of the spec runs below with
@@ -257,6 +497,68 @@ jobs:
           CI: true
           FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # The footer POSITION contract (fixed at bottom 0 at 16 viewports, the
+      # hide-on-scroll travel, the inner-scroller case) runs in the required
+      # job above. This step runs the rest of the same spec, so no test runs
+      # twice and none is dropped.
+      - name: Verify footer routes and geometry
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        # This suite deliberately exercises 203 SSR routes, 84 live controls, and
+        # 16 viewport sizes against one production server. Running its large
+        # browser cases concurrently can exhaust the shared server and turn
+        # healthy route hydration into transient 500/hidden-node failures.
+        run: npx playwright test e2e/global-footer-visual.spec.ts --project=footer-chromium --project=footer-webkit --workers=1 --grep-invert "$FOOTER_POSITION_CONTRACT"
+        env:
+          CI: true
+          FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-footer-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-headers:
+    name: "Browser: image headers, Preflop Charts and Stable Admin"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
 
       # Bankroll Manager, Toke Tracker and Jarvis image headers (#SmarterDesign).
       # It mocks every request as a guest and needs no secrets.
@@ -274,6 +576,157 @@ jobs:
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Verify Stable Admin tab and nested navigation
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/025-horses-console-phase9.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Preflop Charts signed in and signed out, at phone, tablet and desktop
+      # widths (2026-11-28). The #SmarterDesign pass on Preflop Charts was
+      # checked by a throwaway harness that never ran in CI; it is what found
+      # the last gold tokens and the "RunS"/"40S" capitalisation bugs. This
+      # spec is that harness made permanent. It fabricates its session and
+      # answers every request itself, so it needs no secrets and no account.
+      - name: Verify Preflop Charts signed in and signed out at three widths
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/036-preflop-charts.spec.ts --project=chromium --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Every other image header with the painted "?" (Poker Tools, Memory
+      # Games, Training calculators, VIP, the store's VIP tab): icon, corner
+      # clearance, and no page skin boxing it at rest or on keyboard focus.
+      - name: Verify every other image header "?"
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/032-image-header-help.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-headers-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-security:
+    name: "Browser: security scan of the build"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
+      # 2026-12-08: scan yourself before someone else does. The first OWASP
+      # ZAP scan of production found the shipped Next.js runtime inside a
+      # published advisory range (rule 10003, Vulnerable JS Library, High).
+      # The same passive scan now runs against the production build this job
+      # already started: the spider reads pages, nothing is attacked and no
+      # form is submitted. A High alert fails the job, and so does a report
+      # that is missing or empty (exit 3, "could not tell"), because an
+      # unscanned build is not a clean build. Mediums and lows are printed.
+      # The retire.js advisory list is refreshed on every run, so a newly
+      # published advisory for a library this app ships turns the next pull
+      # request red and names the library: upgrade it, never relax the gate.
+      - name: OWASP ZAP passive scan of the build (High alerts block)
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        env:
+          ZAP_TARGET: http://127.0.0.1:${{ steps.port.outputs.port }}
+          ZAP_REPORT_DIR: /zap/wrk/zap-out
+        run: |
+          mkdir -p zap-out && chmod 777 zap-out
+          docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
+            -e ZAP_TARGET -e ZAP_REPORT_DIR \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap.sh -cmd -addonupdate -addoninstall retire -addoninstall pscanrulesBeta \
+            -autorun /zap/wrk/scripts/security/zap-plan.yaml
+          node scripts/security/zap-gate.mjs zap-out/zap-report.json
+
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-security-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # Alone on its machine: a load budget must not be charged for another gate.
+  browser-performance:
+    name: "Browser: mobile performance budget"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
 
       # Mobile performance budget: the twelve non-Social World roots and the
       # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
@@ -304,63 +757,201 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # High-traffic Hub routes zero-pageerror canary (/hub/messenger,
-      # /hub/poker-near-me/lobby, /hub/venues/1828) catching minified TDZ,
-      # TypeError, and React #185 runtime regressions before merge.
-      - name: Zero-pageerror canary (Messenger & Venues)
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/038-hub-routes-zero-pageerror-canary.spec.ts --project=chromium --no-deps --workers=1
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+      - *stop-server
 
-      - name: Verify Meta IAB auth UX, Pixel 1146750628163022, WebView guard and /data-deletion
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/meta-growth-hardening.spec.ts --project=meta-growth-chromium --workers=1
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # 2026-12-08: scan yourself before someone else does. The first OWASP
-      # ZAP scan of production found the shipped Next.js runtime inside a
-      # published advisory range (rule 10003, Vulnerable JS Library, High).
-      # The same passive scan now runs against the production build this job
-      # already started: the spider reads pages, nothing is attacked and no
-      # form is submitted. A High alert fails the job, and so does a report
-      # that is missing or empty (exit 3, "could not tell"), because an
-      # unscanned build is not a clean build. Mediums and lows are printed.
-      # The retire.js advisory list is refreshed on every run, so a newly
-      # published advisory for a library this app ships turns the next pull
-      # request red and names the library: upgrade it, never relax the gate.
-      - name: OWASP ZAP passive scan of the build (High alerts block)
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        env:
-          ZAP_TARGET: http://127.0.0.1:${{ steps.port.outputs.port }}
-          ZAP_REPORT_DIR: /zap/wrk/zap-out
-        run: |
-          mkdir -p zap-out && chmod 777 zap-out
-          docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
-            -e ZAP_TARGET -e ZAP_REPORT_DIR \
-            ghcr.io/zaproxy/zaproxy:stable \
-            zap.sh -cmd -addonupdate -addoninstall retire -addoninstall pscanrulesBeta \
-            -autorun /zap/wrk/scripts/security/zap-plan.yaml
-          node scripts/security/zap-gate.mjs zap-out/zap-report.json
-
-      - name: Stop server and surface log
-        if: always()
-        run: |
-          if [ -n "${SERVER_PID:-}" ]; then
-            kill "$SERVER_PID" 2>/dev/null || true
-          fi
-          tail -100 /tmp/required-gates-next-server.log 2>/dev/null || true
-
-      - name: Upload required gate results
+      - name: Upload results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: required-browser-gates-results
+          name: browser-performance-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-library:
+    name: "Browser: Personal Assistant and Video Library"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - name: Verify Personal Assistant landing, review and native Sandbox
+        id: personal_assistant_browser
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/personalAssistantBrowser.mjs
+        env:
+          CI: true
+          PERSONAL_ASSISTANT_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          PERSONAL_ASSISTANT_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/personal-assistant
+
+      # Every qualification below runs on its own once the build succeeds
+      # (2026-11-27). Without a guard, one failing Video Library check skipped
+      # the production server and with it every server-based gate after it:
+      # Horses Phase 9, the Bankroll header spec, Trivia, footer geometry and
+      # the mobile budget all reported "skipped", which reads as nothing.
+      - name: Verify Video Library owner tools and watch tracking
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryOwnerToolsBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-owner-tools
+
+      - name: Verify Video Library pause quizzes and player pages
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryLearningBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-learning
+
+      - name: Verify Video Library channel browsing and following
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryChannelsBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-channels
+
+      - name: Verify Video Library personal playlists, recommendations and social drafts
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryPersonalBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-personal
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-library-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-menus:
+    name: "Browser: World menu"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
+      - name: Verify premium World menu presentation
+        id: world_menu_visual
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        # Training is the heaviest World route. Running its Chromium screenshot
+        # while WebKit hydrates the same route can starve screenshot stability on
+        # the shared production server, even though both browser contracts pass
+        # independently. Keep this cross-browser visual gate deterministic.
+        #
+        # THE REFERENCES ARE REGENERATED HERE, NEVER BY HAND (2026-12-17). They
+        # were recorded once, on 2026-09-05, and every approved drawer change
+        # after that drifted under the tolerance unseen (and hid the Training
+        # skin leak of 2026-11-27). After an approved drawer change, dispatch
+        # this workflow on the branch with update_world_menu_references: the
+        # run rewrites every reference on this runner, proves the whole
+        # contract against them, and uploads them as the world-menu-references
+        # artifact to commit with the change. Never loosen the tolerance.
+        run: |
+          if [ "$UPDATE_WORLD_MENU_REFERENCES" = "true" ]; then
+            npx playwright test e2e/022-world-menu-visual.spec.ts --project=world-menu-visual --workers=1 --update-snapshots=all
+          fi
+          npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          UPDATE_WORLD_MENU_REFERENCES: ${{ github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+
+      - name: Upload regenerated World menu references
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-references
+          path: e2e/022-world-menu-visual.spec.ts-snapshots/
+          retention-days: 14
+
+      # A drawer that changes on purpose (2026-12-17: the Sign Up For VIP row
+      # joined every World drawer and the Training reference went red on main
+      # for every PR) is re-baselined from THIS renderer's own image, never a
+      # local browser's. Keep the actual/expected/diff images of a failed
+      # drawer snapshot so the new reference can be read and committed.
+      - name: Keep failed World menu snapshots
+        if: ${{ !cancelled() && steps.world_menu_visual.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-visual-diffs
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Verify Phase 3 mobile World menu behavior
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/024-world-menu-mobile-phase3.spec.ts --project=world-menu-phase3-chromium --project=world-menu-phase3-webkit --workers=1
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-menus-results
           path: |
             playwright-report/
             test-results/
@@ -373,171 +964,41 @@ jobs:
   # footer job except the production build, so they run here in parallel on
   # their own build: each job now finishes in about 20 minutes. Every gate
   # still runs exactly once; nothing was dropped.
+
   pnm-trivia-marketplace:
-    # Same events as the footer job: not required, so not in the merge queue.
-    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    # Not required, so not in the merge queue. It uses the shared build.
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live)) }}
     name: Poker Near Me, Trivia and Marketplace browser gates
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - *checkout
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.12.0'
-          cache: npm
+      - *setup-node
 
+      - *restore-node-modules
 
-      # THE COLD INSTALL, EVERY RUN (2026-09-08). `cache: npm` above keeps only
-      # the tarballs; extracting 1,324 packages still happened on every run of
-      # this job. The pattern below is the one already proven in this repo at
-      # build-safety-gate.yml's type-check job on 2026-09-04: 424s -> ~15s.
-      #
-      # The key is SHARED with the other --ignore-scripts jobs in this repo on
-      # purpose. Club Arena kept two deliberately separate node_modules caches
-      # for two jobs installing the identical tree, so neither ever warmed the
-      # other; there is no reason to repeat that here. --ignore-scripts means
-      # no native binaries are built, so the tree is portable between the
-      # self-hosted estate runners and hosted ubuntu.
-      #
-      # The install is SKIPPED on a hit, because `npm ci` deletes node_modules
-      # before installing and would throw the restored tree away.
-      - name: Restore node_modules
-        id: nm-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: node_modules
-          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - *install-node-modules
 
-      - name: Install dependencies
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts
+      - *restore-playwright
 
+      - *restore-browser-packages
 
-      # Playwright browsers were downloaded from scratch on every run - no job
-      # in this repo cached ~/.cache/ms-playwright (verified 2026-09-08: no
-      # match for ms-playwright or PLAYWRIGHT_BROWSERS_PATH in any of the 38
-      # workflow files). The install step still RUNS below rather than being
-      # skipped on a hit: Playwright no-ops when the browser is already on
-      # disk, and that keeps the OS-dependency half of --with-deps honest
-      # instead of trusting a cache to have provided it.
-      - name: Restore Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            pw-wh-${{ runner.os }}-
+      - *install-browsers
 
-      # The browser system packages (about 130 MB of .debs) were downloaded
-      # from the Ubuntu mirror on every run. On 2026-12-01 the mirror served
-      # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
-      # its timeout on every pull request. apt now keeps the .debs in a cached
-      # directory, so a run downloads only what changed.
-      - name: Restore browser system packages
-        id: pw-apt
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/apt-archives
-          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            pw-apt-${{ runner.os }}-
+      - *save-browser-packages
 
-      - name: Install Chromium and WebKit
-        run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then
-            npx playwright install chromium webkit
-          else
-            mkdir -p "$HOME/apt-archives/partial"
-            sudo rm -f /etc/apt/apt.conf.d/docker-clean
-            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            node --test __tests__/playwright-hosted-dependencies.test.mjs
-            node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
-            npx playwright install chromium webkit
-            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
-          fi
+      - *download-build
 
-      # Saved right after the install, not at job end, so a later step's
-      # failure or timeout cannot leave the cache empty for the next run.
-      - name: Save browser system packages
-        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/apt-archives
-          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - *restore-build
 
-      - name: Setup pinned Python for V31 scalar export contracts
-        id: v31-numeric-python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.14.2'
-          update-environment: false
+      - *reserve-port
 
-      - name: Install locked V31 test numerical dependencies
-        run: |
-          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
-          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
-          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
+      - *start-server
 
-      - name: Build production application
-        id: production_build
-        run: npm run build -- --webpack
-        env:
-          # Exercise the installed worker without impersonating HTTPS hosting.
-          # VERCEL=1 also embeds upgrade-insecure-requests in the build manifest,
-          # which makes WebKit upgrade this local HTTP server's resources.
-          PWA_ENABLED: '1'
-          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-
-      # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
-      # World Hub got six runners per box: two pull requests reaching this step
-      # together, and the second died with EADDRINUSE. Same fix as Club Arena's
-      # E2E jobs: a port derived from RUNNER_NAME, and that port freed first in
-      # case a CANCELLED run on this runner left its server behind - safe only
-      # because the port is this runner's alone.
-      - name: Reserve this runner's port
-        id: port
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          PORT=$(node scripts/ci/e2e-port.mjs 3000)
-          echo "port=$PORT" >> "$GITHUB_OUTPUT"
-          echo "Server port for ${RUNNER_NAME:-local}: $PORT"
-          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
-          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
-
-      - name: Start production server
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/pnm-trivia-next-server.log 2>&1 &
-          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-          # The public release stays fail-closed. This loopback-only server opens
-          # both page surfaces so their own mobile budgets cannot pass by
-          # measuring the lobby redirect instead.
-          TRIVIA_PVP_ENABLED: 'true'
-          TRIVIA_TOURNAMENTS_ENABLED: 'true'
-
-      - name: Wait for server
-        id: production_server_ready
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:${{ steps.port.outputs.port }}/hub/install -o /dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          tail -100 /tmp/pnm-trivia-next-server.log || true
-          exit 1
+      - *wait-for-server
 
       # Poker Near Me #SmarterDesign measured on rendered styles: banned hues,
       # uppercase, contrast, 44px targets, the fixed footer and the painted
@@ -620,13 +1081,7 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
-      - name: Stop server and surface log
-        if: always()
-        run: |
-          if [ -n "${SERVER_PID:-}" ]; then
-            kill "$SERVER_PID" 2>/dev/null || true
-          fi
-          tail -100 /tmp/pnm-trivia-next-server.log 2>/dev/null || true
+      - *stop-server
 
       - name: Upload Poker Near Me, Trivia and Marketplace results
         if: always()
@@ -637,361 +1092,6 @@ jobs:
             playwright-report/
             test-results/
             ${{ steps.trivia_browser_races.outputs.evidence-directory }}/results.json
-          retention-days: 14
-
-  footer:
-    # A required check since 2026-12-22, so it reports in the merge queue too:
-    # a required check that never reports blocks every entry.
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live }}
-    name: Chromium and WebKit footer contract
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    # A clean production build currently takes about six minutes. The serialized
-    # Chromium/WebKit route matrix plus premium and mobile gates can take another
-    # twelve when WebKit legitimately uses one retry, so 15 minutes canceled a
-    # healthy run before the final gates executed. Keep a bounded ceiling with
-    # enough room for the workflow's configured retry policy.
-    # 2026-11-28: the gates have grown (Video Library, Bankroll, Trivia and
-    # Marketplace steps). A healthy run with every step passing reached the
-    # Phase 3 mobile menu step at minute 28 and was canceled at 30 before
-    # the last two gates ran, so the ceiling is now 45.
-    # 2026-11-28: the Poker Near Me #SmarterDesign render gate adds about
-    # 102 page loads (two workers); 55 kept the same headroom.
-    # 2026-12-10: Poker Near Me, Trivia and Marketplace moved to their own
-    # parallel job (pnm-trivia-marketplace). What remains here measured a
-    # median of about 19 minutes, so 40 keeps double headroom.
-    timeout-minutes: 40
-
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.12.0'
-          cache: npm
-
-
-      # THE COLD INSTALL, EVERY RUN (2026-09-08). `cache: npm` above keeps only
-      # the tarballs; extracting 1,324 packages still happened on every run of
-      # this job. The pattern below is the one already proven in this repo at
-      # build-safety-gate.yml's type-check job on 2026-09-04: 424s -> ~15s.
-      #
-      # The key is SHARED with the other --ignore-scripts jobs in this repo on
-      # purpose. Club Arena kept two deliberately separate node_modules caches
-      # for two jobs installing the identical tree, so neither ever warmed the
-      # other; there is no reason to repeat that here. --ignore-scripts means
-      # no native binaries are built, so the tree is portable between the
-      # self-hosted estate runners and hosted ubuntu.
-      #
-      # The install is SKIPPED on a hit, because `npm ci` deletes node_modules
-      # before installing and would throw the restored tree away.
-      - name: Restore node_modules
-        id: nm-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: node_modules
-          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
-
-      - name: Install dependencies
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts
-
-
-      # Playwright browsers were downloaded from scratch on every run - no job
-      # in this repo cached ~/.cache/ms-playwright (verified 2026-09-08: no
-      # match for ms-playwright or PLAYWRIGHT_BROWSERS_PATH in any of the 38
-      # workflow files). The install step still RUNS below rather than being
-      # skipped on a hit: Playwright no-ops when the browser is already on
-      # disk, and that keeps the OS-dependency half of --with-deps honest
-      # instead of trusting a cache to have provided it.
-      - name: Restore Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            pw-wh-${{ runner.os }}-
-
-      # The browser system packages (about 130 MB of .debs) were downloaded
-      # from the Ubuntu mirror on every run. On 2026-12-01 the mirror served
-      # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
-      # its timeout on every pull request. apt now keeps the .debs in a cached
-      # directory, so a run downloads only what changed.
-      - name: Restore browser system packages
-        id: pw-apt
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/apt-archives
-          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            pw-apt-${{ runner.os }}-
-
-      - name: Install Chromium and WebKit
-        run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then
-            npx playwright install chromium webkit
-          else
-            mkdir -p "$HOME/apt-archives/partial"
-            sudo rm -f /etc/apt/apt.conf.d/docker-clean
-            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            node --test __tests__/playwright-hosted-dependencies.test.mjs
-            node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
-            npx playwright install chromium webkit
-            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
-          fi
-
-      # Saved right after the install, not at job end, so a later step's
-      # failure or timeout cannot leave the cache empty for the next run.
-      - name: Save browser system packages
-        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/apt-archives
-          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Verify Phase 3 static World menu contracts
-        run: node --test __tests__/e2e-port.test.mjs __tests__/world-menu-mobile-phase3.test.mjs
-
-      - name: Setup pinned Python for V31 scalar export contracts
-        id: v31-numeric-python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.14.2'
-          update-environment: false
-
-      - name: Install locked V31 test numerical dependencies
-        run: |
-          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
-          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
-          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
-
-      - name: Build production application
-        id: production_build
-        run: npm run build -- --webpack
-        env:
-          # Exercise the installed worker without impersonating HTTPS hosting.
-          # VERCEL=1 also embeds upgrade-insecure-requests in the build manifest,
-          # which makes WebKit upgrade this local HTTP server's resources.
-          PWA_ENABLED: '1'
-          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-
-      - name: Verify Personal Assistant landing, review and native Sandbox
-        id: personal_assistant_browser
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/personalAssistantBrowser.mjs
-        env:
-          CI: true
-          PERSONAL_ASSISTANT_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          PERSONAL_ASSISTANT_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/personal-assistant
-
-      # Every qualification below runs on its own once the build succeeds
-      # (2026-11-27). Without a guard, one failing Video Library check skipped
-      # the production server and with it every server-based gate after it:
-      # Horses Phase 9, the Bankroll header spec, Trivia, footer geometry and
-      # the mobile budget all reported "skipped", which reads as nothing.
-      - name: Verify Video Library owner tools and watch tracking
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryOwnerToolsBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-owner-tools
-
-      - name: Verify Video Library pause quizzes and player pages
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryLearningBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-learning
-
-      - name: Verify Video Library channel browsing and following
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryChannelsBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-channels
-
-      - name: Verify Video Library personal playlists, recommendations and social drafts
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryPersonalBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-personal
-
-      # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
-      # World Hub got six runners per box: two pull requests reaching this step
-      # together, and the second died with EADDRINUSE. Same fix as Club Arena's
-      # E2E jobs: a port derived from RUNNER_NAME, and that port freed first in
-      # case a CANCELLED run on this runner left its server behind - safe only
-      # because the port is this runner's alone.
-      - name: Reserve this runner's port
-        id: port
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          PORT=$(node scripts/ci/e2e-port.mjs 3000)
-          echo "port=$PORT" >> "$GITHUB_OUTPUT"
-          echo "Server port for ${RUNNER_NAME:-local}: $PORT"
-          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
-          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
-
-      - name: Start production server
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/footer-next-server.log 2>&1 &
-          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-          # The public release stays fail-closed. This loopback-only server opens
-          # both page surfaces so their own mobile budgets cannot pass by
-          # measuring the lobby redirect instead.
-          TRIVIA_PVP_ENABLED: 'true'
-          TRIVIA_TOURNAMENTS_ENABLED: 'true'
-
-      - name: Wait for server
-        id: production_server_ready
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:${{ steps.port.outputs.port }}/hub/install -o /dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          tail -100 /tmp/footer-next-server.log || true
-          exit 1
-
-      - name: Verify Stable Admin tab and nested navigation
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/025-horses-console-phase9.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=1
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Preflop Charts signed in and signed out, at phone, tablet and desktop
-      # widths (2026-11-28). The #SmarterDesign pass on Preflop Charts was
-      # checked by a throwaway harness that never ran in CI; it is what found
-      # the last gold tokens and the "RunS"/"40S" capitalisation bugs. This
-      # spec is that harness made permanent. It fabricates its session and
-      # answers every request itself, so it needs no secrets and no account.
-      - name: Verify Preflop Charts signed in and signed out at three widths
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/036-preflop-charts.spec.ts --project=chromium --no-deps --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Every other image header with the painted "?" (Poker Tools, Memory
-      # Games, Training calculators, VIP, the store's VIP tab): icon, corner
-      # clearance, and no page skin boxing it at rest or on keyboard focus.
-      - name: Verify every other image header "?"
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/032-image-header-help.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # The footer POSITION contract (fixed at bottom 0 at 16 viewports, the
-      # hide-on-scroll travel, the inner-scroller case) runs in the required
-      # job above. This step runs the rest of the same spec, so no test runs
-      # twice and none is dropped.
-      - name: Verify footer routes and geometry
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        # This suite deliberately exercises 203 SSR routes, 84 live controls, and
-        # 16 viewport sizes against one production server. Running its large
-        # browser cases concurrently can exhaust the shared server and turn
-        # healthy route hydration into transient 500/hidden-node failures.
-        run: npx playwright test e2e/global-footer-visual.spec.ts --project=footer-chromium --project=footer-webkit --workers=1 --grep-invert "$FOOTER_POSITION_CONTRACT"
-        env:
-          CI: true
-          FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      - name: Verify premium World menu presentation
-        id: world_menu_visual
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        # Training is the heaviest World route. Running its Chromium screenshot
-        # while WebKit hydrates the same route can starve screenshot stability on
-        # the shared production server, even though both browser contracts pass
-        # independently. Keep this cross-browser visual gate deterministic.
-        #
-        # THE REFERENCES ARE REGENERATED HERE, NEVER BY HAND (2026-12-17). They
-        # were recorded once, on 2026-09-05, and every approved drawer change
-        # after that drifted under the tolerance unseen (and hid the Training
-        # skin leak of 2026-11-27). After an approved drawer change, dispatch
-        # this workflow on the branch with update_world_menu_references: the
-        # run rewrites every reference on this runner, proves the whole
-        # contract against them, and uploads them as the world-menu-references
-        # artifact to commit with the change. Never loosen the tolerance.
-        run: |
-          if [ "$UPDATE_WORLD_MENU_REFERENCES" = "true" ]; then
-            npx playwright test e2e/022-world-menu-visual.spec.ts --project=world-menu-visual --workers=1 --update-snapshots=all
-          fi
-          npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
-        env:
-          CI: true
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          UPDATE_WORLD_MENU_REFERENCES: ${{ github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
-
-      - name: Upload regenerated World menu references
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: world-menu-references
-          path: e2e/022-world-menu-visual.spec.ts-snapshots/
-          retention-days: 14
-
-      # A drawer that changes on purpose (2026-12-17: the Sign Up For VIP row
-      # joined every World drawer and the Training reference went red on main
-      # for every PR) is re-baselined from THIS renderer's own image, never a
-      # local browser's. Keep the actual/expected/diff images of a failed
-      # drawer snapshot so the new reference can be read and committed.
-      - name: Keep failed World menu snapshots
-        if: ${{ !cancelled() && steps.world_menu_visual.outcome == 'failure' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: world-menu-visual-diffs
-          path: |
-            test-results/**/*-actual.png
-            test-results/**/*-expected.png
-            test-results/**/*-diff.png
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Verify Phase 3 mobile World menu behavior
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/024-world-menu-mobile-phase3.spec.ts --project=world-menu-phase3-chromium --project=world-menu-phase3-webkit --workers=1
-        env:
-          CI: true
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      - name: Stop server and surface log
-        if: always()
-        run: |
-          if [ -n "${SERVER_PID:-}" ]; then
-            kill "$SERVER_PID" 2>/dev/null || true
-          fi
-          tail -100 /tmp/footer-next-server.log 2>/dev/null || true
-
-      - name: Upload footer results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: global-footer-e2e-results
-          path: |
-            playwright-report/
-            test-results/
           retention-days: 14
 
   video-library-phase5-live:

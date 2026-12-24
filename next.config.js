@@ -2052,6 +2052,15 @@ const nextConfig = {
         ],
       },
       {
+        source: '/images/email/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
         source: '/api/news/email-image',
         headers: [
           {

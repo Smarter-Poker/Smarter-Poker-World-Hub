@@ -24,6 +24,7 @@ import {
   priorListedPayouts,
   scrubOfferCopy,
 } from '../../../src/lib/offerwall/feedIntelligence.mjs';
+import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -128,7 +129,7 @@ async function loadPlayerRatingRows(supabase) {
   try {
     const query = supabase
       .from('micro_task_player_ratings')
-      .select('offer_key, user_id, rating');
+      .select('offer_key, user_id, rating, source');
     const limited = typeof query?.limit === 'function' ? query.limit(5000) : query;
     const { data, error } = await limited;
     return !error && Array.isArray(data) ? data : [];
@@ -144,7 +145,8 @@ async function loadGlobalOutcomeRows(supabase) {
       .from('offerwall_user_activity')
       .select('user_id, provider, offer_id, event, duration_seconds, created_at');
     if (typeof query?.in !== 'function') return [];
-    const filtered = query.in('event', ['start', 'credit', 'screenout', 'reversal']);
+    // in-list: the two events a time to credit is measured from
+    const filtered = query.in('event', ['start', 'credit']);
     const limited = typeof filtered?.limit === 'function' ? filtered.limit(5000) : filtered;
     const { data, error } = await limited;
     return !error && Array.isArray(data) ? data : [];
@@ -236,11 +238,7 @@ export default async function handler(req, res) {
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
   const loaded = Date.now();
 
-  const surveyCompleted = Boolean(
-    surveyRow?.rewarded_at
-    || (surveyRow?.completed_at && surveyRow?.status !== 'failed')
-    || (surveyRow?.completed_at && Number(surveyRow?.attempt_count || 0) >= 2),
-  );
+  const surveyCompleted = surveyIsOver(surveyRow);
 
   const feed = await buildOfferFeed({
     req,
