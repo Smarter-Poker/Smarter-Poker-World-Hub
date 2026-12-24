@@ -8,12 +8,24 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { LIMITS, applyRateLimit, rateLimit } from '../../../src/lib/apiRateLimit';
-import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
+import { isNotesLimit, NOTES_LIMIT_BODY } from '../../../src/lib/poker/playerNotesLimit.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_COLOR = '#B0B3B8';
+/**
+ * The table stores a colour LABEL (player_notes_color_label_check) and this screen
+ * speaks hex. The hex went straight into the column, so the database refused every
+ * save made here. Yellow notes come from the table and are shown as orange.
+ */
+const LABEL_BY_HEX = Object.freeze({
+    '#B0B3B8': 'none', '#E74C3C': 'red', '#2ECC71': 'green', '#F39C12': 'orange', '#9B59B6': 'purple', '#3498DB': 'blue',
+});
+const HEX_BY_LABEL = Object.freeze({
+    ...Object.fromEntries(Object.entries(LABEL_BY_HEX).map(([hex, label]) => [label, hex])),
+    yellow: '#F39C12',
+});
 
 /**
  * The real `player_notes` columns are target_user_id / notes / color_label.
@@ -29,7 +41,7 @@ function toClientNote(row) {
         target_player_id: row.target_user_id ?? null,
         target_player_name: row.real_name ?? row.nickname ?? null,
         note_content: row.notes ?? '',
-        color_tag: row.color_label || DEFAULT_COLOR,
+        color_tag: HEX_BY_LABEL[row.color_label] || DEFAULT_COLOR,
     };
 }
 
@@ -58,13 +70,11 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    // VIP/Pro gate check (Infrastructure ready)
-    // We enforce read/write access via premiumFeatureGate
-    const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
-    if (sendGateUnavailable(res, access)) return;
-    if (!access.hasAccess) {
-        return res.status(403).json({ error: 'Bankroll Pro or VIP required to use Player Notes' });
-    }
+    // No gate here. This route used to refuse everything, reading included,
+    // without Bankroll Pro, so a player could not read their own notes. The limit
+    // (25 notes free, unlimited for members) is on NEW notes only and the database
+    // applies it to every writer, this one and the browser's own (Club Arena
+    // migration 20261223151946).
 
     // ─── GET: Fetch note for a specific player ──────────────────────────────
     if (req.method === 'GET') {
@@ -124,7 +134,7 @@ export default async function handler(req, res) {
             // on — resolve the existing row first, then update or insert.
             const { data: existing, error: lookupErr } = await getSupabase()
                 .from('player_notes')
-                .select('id')
+                .select('id, color_label')
                 .eq('user_id', user.id)
                 .eq('target_user_id', targetPlayerId)
                 .maybeSingle();
@@ -134,9 +144,13 @@ export default async function handler(req, res) {
                 user_id: user.id,
                 target_user_id: targetPlayerId,
                 notes: noteContent.trim(),
-                color_label: colorTag || DEFAULT_COLOR,
                 updated_at: new Date().toISOString()
             };
+            // A colour the player did not change is not written, so an edit never recolours a note.
+            const shown = HEX_BY_LABEL[existing?.color_label] || DEFAULT_COLOR;
+            if (colorTag && String(colorTag).toUpperCase() !== shown) {
+                payload.color_label = LABEL_BY_HEX[String(colorTag).toUpperCase()] || 'none';
+            }
             // targetPlayerName is a denormalised display label; `real_name` is the
             // column that exists for it. Never blank an existing name.
             if (targetPlayerName) payload.real_name = String(targetPlayerName).slice(0, 200);
@@ -162,6 +176,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, note: toClientNote(data) });
         } catch (err) {
             if (sendServiceKeyMissing(res, err)) return;
+            if (isNotesLimit(err)) return res.status(403).json(NOTES_LIMIT_BODY);
             try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
             console.warn('[PlayerNotes API] POST error:', err);
             return res.status(500).json({ error: 'Failed to save player note' });

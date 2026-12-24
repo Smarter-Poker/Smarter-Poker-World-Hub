@@ -38,7 +38,7 @@ test('the daily check-in is the page shell, still blocked, and stays out of the 
   assert.notEqual(classifyRequest('POST', `${APP}/api/rewards/claim`), 'shell');
   const app = readFileSync(new URL('../pages/_app.js', import.meta.url), 'utf8');
   assert.match(app, /<PassportVisit \/>/, 'if the shell stops making this call, drop it from SHELL_SIDE_EFFECTS');
-  assert.match(readFileSync(new URL('../src/components/rewards/PassportVisit.jsx', import.meta.url), 'utf8'), /requestPassport\("visit"\)/);
+  assert.match(readFileSync(new URL('../src/components/rewards/PassportVisit.jsx', import.meta.url), 'utf8'), /requestPassport\("visit"[,)]/);
   assert.doesNotMatch(readFileSync(new URL('../pages/hub/bankroll-manager.js', import.meta.url), 'utf8'), /requestPassport|rewards\/daily-login/);
 });
 

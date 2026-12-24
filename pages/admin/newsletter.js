@@ -17,6 +17,7 @@ import {
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
 import RemovePicturePanel from '../../src/components/news/RemovePicturePanel';
 import MagazineOutreachPanel from '../../src/components/admin/MagazineOutreachPanel';
+import MagazineReaderHandsPanel from '../../src/components/admin/MagazineReaderHandsPanel';
 
 /**
  * Draft issue PDFs are admin-only (the PDF route checks the bearer token on ?preview=1).
@@ -2816,6 +2817,9 @@ export default function NewsletterOperations() {
 
                 {/* Room invites and player story requests: drafts only, every send is confirmed per room or per player. */}
                 <MagazineOutreachPanel token={token} issuePeriod={magIssuePeriod} />
+
+                {/* Hands players sent in: approve, decline, and pick one per issue. Nothing prints without the pick. */}
+                <MagazineReaderHandsPanel token={token} issuePeriod={magIssuePeriod} />
 
                 <section className={styles.dispatch}>
                     <div className={styles.sectionHeading}>
