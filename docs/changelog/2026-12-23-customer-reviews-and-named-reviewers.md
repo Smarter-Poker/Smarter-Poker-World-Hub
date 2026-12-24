@@ -1,4 +1,4 @@
-# Customer reviews and named reviewers (2026-12-23)
+# Customer reviews, named reviewers and product videos (2026-12-23)
 
 ## What is new
 
@@ -7,6 +7,10 @@
   anything else waits in Operator Console, Reviews, Product Reviews.
 - `src/content/reviewers.mjs`: real people who read pages and agreed to be named.
   Empty until there is one. An entry adds the byline, the markup and the card.
+- Three product demos (PLO5 and PLO6 calculator, Toke Tracker, Home Games) on their
+  own pages, in `VideoObject` markup and the video sitemap. Real screens; sample
+  records are labelled on screen. No sound yet: the words are on screen. Data in
+  `src/content/product/videos.mjs`; add a `youtubeId` there once uploaded.
 
 ## What was wrong, and why
 
