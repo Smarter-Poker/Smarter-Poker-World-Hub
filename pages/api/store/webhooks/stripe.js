@@ -34,6 +34,7 @@ import {
     applyVipPromoAward,
     canCoalesceSettledVipWebhookBurst,
     extractPaidNonVipStripeCheckout,
+    extractVipWebhookFailureDiagnostics,
     isDisputeFavorableClosure,
     isPaidStripeCheckoutAlreadySettled,
     isPlatformFreezeVipDeferral,
@@ -298,7 +299,7 @@ export default async function handler(req, res) {
                   `[stripe-webhook] could not claim event ${event.id}:`,
                   claimErr?.message || claimErr
               );
-              await alertPaidVipFailure(event, 'claim');
+              await alertPaidVipFailure(event, 'claim', null, claimErr);
               if (typeof alertPaidNonVipCheckoutFailure === 'function') {
                   await alertPaidNonVipCheckoutFailure(event, 'claim');
               }
@@ -511,7 +512,7 @@ export default async function handler(req, res) {
                   error: 'VIP reward issuance deferred during scheduled platform maintenance',
               });
           }
-          await alertPaidVipFailure(event, stage, verifiedPayment);
+          await alertPaidVipFailure(event, stage, verifiedPayment, error);
           if (typeof alertPaidNonVipCheckoutFailure === 'function') {
               await alertPaidNonVipCheckoutFailure(event, stage);
           }
@@ -527,7 +528,7 @@ export default async function handler(req, res) {
 
 // Report only signed, paid VIP evidence. A retry must keep its original
 // non-2xx response even if the operational inbox is also unavailable.
-async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
+async function alertPaidVipFailure(event, stage, verifiedPayment = null, error = null) {
     const object = verifiedPayment?.invoice ?? event.data?.object;
     const invoice = Boolean(verifiedPayment) || event.type === 'invoice.payment_succeeded';
     const checkout = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)
@@ -561,6 +562,9 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
     }
     const source = 'worldhub.stripe-webhook';
     const alertname = 'StripeVipPaymentUnconfirmed';
+    const diagnostics = typeof extractVipWebhookFailureDiagnostics === 'function'
+        ? extractVipWebhookFailureDiagnostics({ error, event, verifiedPayment })
+        : {};
     try {
         await recordOperationalAlerts([{
             source, alertname, severity: 'critical', status: 'firing',
@@ -568,6 +572,7 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
             payload: {
                 summary: 'VIP payment webhook retry pending automatic membership and reward settlement.',
                 event_id: event.id, invoice_id: invoiceId, amount_cents: cents, stage,
+                ...diagnostics,
             },
         }]);
     } catch {
@@ -1425,12 +1430,23 @@ async function refundDeniedVipSubscription(subscriptionId, paymentContext, {
 }
 
 async function cancelDeniedVipSubscription(subscriptionId) {
-    const canceled = await stripe.subscriptions.cancel(subscriptionId, {
-        invoice_now: false,
-        prorate: false,
-    }, {
-        idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
-    });
+    let canceled;
+    try {
+        canceled = await stripe.subscriptions.cancel(subscriptionId, {
+            invoice_now: false,
+            prorate: false,
+        }, {
+            idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
+        });
+    } catch (error) {
+        // Stripe delivers several events for one purchase at once, so several
+        // handlers refund and cancel together. Stripe answers all but the first
+        // "No such subscription". Only a fresh read that shows this exact
+        // subscription canceled turns that refusal into success.
+        if (error?.code !== 'resource_missing' && error?.raw?.code !== 'resource_missing') throw error;
+        canceled = await stripe.subscriptions.retrieve(subscriptionId);
+        if (canceled?.id !== subscriptionId || canceled?.status !== 'canceled') throw error;
+    }
     if (canceled?.id !== subscriptionId || canceled?.status !== 'canceled') {
         throw new Error('Stripe did not confirm exact VIP subscription cancellation');
     }
@@ -1758,6 +1774,27 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         && storedClaimSessionMatches;
 
     if (!storedClaimSessionMatches) {
+        // The player was refunded, then opened another checkout, which took the
+        // claim over. The refunded one is finished: nothing is owed and the new
+        // claim is not ours to touch. Anything not proved refunded still throws.
+        const refundedInvoiceId = stripeObjectId(triggerInvoice)
+            || stripeObjectId(checkoutSession?.invoice)
+            || stripeObjectId(subscription.latest_invoice);
+        if (!existingSubscription
+            && status === 'canceled'
+            && refundedInvoiceId
+            && typeof isVipInvoiceAlreadyCompensated === 'function'
+            && await isVipInvoiceAlreadyCompensated(stripe, refundedInvoiceId)) {
+            if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                await resolvePaidVipWebhookAlerts({
+                    invoiceId: refundedInvoiceId,
+                    eventId,
+                    resolution: 'compensated',
+                });
+            }
+            console.info(`[stripe-webhook] refunded VIP subscription ${subscriptionId} ignored beside a newer checkout`);
+            return;
+        }
         throw new Error(
             `Stripe VIP subscription ${subscriptionId} conflicts with its claimed Checkout Session`
         );

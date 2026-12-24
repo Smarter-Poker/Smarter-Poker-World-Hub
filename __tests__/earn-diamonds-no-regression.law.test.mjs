@@ -58,7 +58,11 @@ import { OFFER_LIMIT as GEMIAD_LIMIT } from '../src/lib/offerwall/adapters/gemia
 import { OFFER_LIMIT as MYLEAD_LIMIT } from '../src/lib/offerwall/adapters/mylead.mjs';
 import { OFFER_LIMIT as CATALOG_FETCH_LIMIT } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
-import { probeCatalogFrameability } from '../src/lib/offerwall/engine/sync.mjs';
+import {
+  detectPartnerAnomalies,
+  probeCatalogFrameability,
+  shouldAutoHidePoorPlayerRating,
+} from '../src/lib/offerwall/engine/sync.mjs';
 import {
   PROVIDERS_REPORTING_SCREENOUTS,
   evaluateOfferQuality,
@@ -71,20 +75,28 @@ import {
 } from '../src/lib/offerwall/launchInspect.mjs';
 import {
   buildOfferFeed,
+  buildSurveyTargetingParams,
   buildUserOfferHistory,
   clearOfferFeedCache,
+  computeCreditLatencyStats,
+  computeDailyMicroTaskStreak,
+  dedupeOffersByEffectiveYield,
+  extractPaidMilestonesByOffer,
 } from '../src/lib/offerwall/feed/aggregate.mjs';
 import {
   OFFERWALL_ADAPTERS,
   registerOfferwallAdapter,
   resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
-import { microTaskArtSrcSet } from '../src/lib/offerwall/microTaskArt.mjs';
+import { dedupeAdjacentOfferArt, microTaskArtSrc, microTaskArtSrcSet } from '../src/lib/offerwall/microTaskArt.mjs';
 import {
   DEFAULT_SORT_ID,
   EARN_MENU_CATEGORIES,
   PAGE_SIZE,
+  QUICK_FILTER_PRESETS,
   SORT_OPTIONS,
+  buildEarnDiamondsDeepLink,
+  formatRemainingClaimCountdown,
   minutesOf,
   readFeedPayload,
   sortOffers,
@@ -92,6 +104,14 @@ import {
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
 import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
+import {
+  buildPlayerRatingSignalsMap,
+  cleanMicroTaskTitle,
+  computeMicroTaskRating,
+  describeMicroTask,
+  initialMicroTaskRatingSeed,
+} from '../src/lib/offerwall/ratings.mjs';
+import { mapOfferCategory } from '../src/lib/offerwall/adapters/contract.mjs';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
 
 const ROOT = process.cwd();
@@ -325,7 +345,7 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
   assert.equal(DEFAULT_SORT_ID, 'reward_desc');
   assert.deepEqual(
     SORT_OPTIONS.map((o) => o.id),
-    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rate', 'success', 'recommended', 'newest'],
+    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'recommended', 'newest'],
   );
   assert.deepEqual(
     EARN_MENU_CATEGORIES.map((c) => c.label),
@@ -404,8 +424,9 @@ test('LAW 7: TournamentStyleOfferCard wires @600.webp 600w srcSet and responsive
   );
 });
 
-test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF guard & >=3 chargeback shield + /api/offerwall/missing-claim 24h rule', async () => {
+test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking hosts, frame-block detection, SSRF guard & >=3 chargeback shield + /api/offerwall/missing-claim 24h rule', async () => {
   assert.equal(isAllowedPartnerClickHost('offerwall.gg'), true);
+  assert.equal(isAllowedPartnerClickHost('jump.offerclk.net'), true);
   assert.equal(isAllowedPartnerClickHost('localhost'), false);
   assert.equal(isAllowedPartnerClickHost('169.254.169.254'), false);
   assert.equal(isFrameBlockedByHeaders({ 'x-frame-options': 'DENY' }), true);
@@ -453,7 +474,18 @@ test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF gu
             },
             from: (table) => ({
               select: () => ({
-                eq: () => ({
+                eq: (_col, val) => ({
+                  maybeSingle: async () => ({
+                    data: table === 'micro_task_offers' && val === 'ogads:78505'
+                      ? {
+                        tracking_url: 'https://jump99.dynamic-ogads-rotator.net/aff_c?offer_id=78505&aff_sub4=[USER_ID]',
+                        status: 'probation',
+                      }
+                      : table === 'profiles' && val === USER
+                        ? { id: USER }
+                        : null,
+                    error: null,
+                  }),
                   eq: () => ({
                     limit: async () => ({
                       data: table === 'offerwall_ledger'
@@ -509,6 +541,35 @@ test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF gu
     }), directStoreRes);
     assert.equal(directStoreRes.statusCode, 200);
     assert.equal(directStoreRes.body.mode, 'store');
+
+    // Catalog-backed rotating partner tracking domain passes, while uncatalogued attacker host fails closed (403)
+    const rotatingRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: { authorization: 'Bearer valid-jwt', accept: 'application/json' },
+      query: {
+        provider: 'ogads',
+        offerId: 'ogads:78505',
+        u: `https://jump99.dynamic-ogads-rotator.net/aff_c?offer_id=78505&aff_sub4=${USER}`,
+        mode: 'json',
+      },
+    }), rotatingRes);
+    assert.equal(rotatingRes.statusCode, 200);
+    assert.equal(rotatingRes.body.ok, true);
+
+    const evilRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: { authorization: 'Bearer valid-jwt', accept: 'application/json' },
+      query: {
+        provider: 'ogads',
+        offerId: 'ogads:78505',
+        u: `https://evil-open-redirect.example.com/aff_c?offer_id=78505&aff_sub4=${USER}`,
+        mode: 'json',
+      },
+    }), evilRes);
+    assert.equal(evilRes.statusCode, 403);
+    assert.equal(evilRes.body.error, 'Unapproved Partner Click Host');
   } finally {
     if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
@@ -698,4 +759,323 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
   const gateWorkflow = readFileSync(join(ROOT, '.github/workflows/build-safety-gate.yml'), 'utf8');
   assert.match(gateWorkflow, /__tests__\/offerwall-settle-uncap-and-journal\.test\.mjs/);
   assert.match(gateWorkflow, /__tests__\/earn-diamonds-no-regression\.law\.test\.mjs/);
+});
+
+test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title over image, descriptions, and player-results rating system (7-15 initial ratings of 3.5-5.0 stars)', () => {
+  // 1. Wrapping filter pills in UnifiedEarnFeed.module.css (no horizontal scroll)
+  const feedCss = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
+  assert.match(feedCss, /\.chips\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.doesNotMatch(feedCss, /\.chips\s*\{[^}]*overflow-x:\s*auto/s);
+
+  // 2. Single-line title over image + description below image in TournamentStyleOfferCard
+  const cardCss = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
+  assert.match(cardCss, /\.heroTitle\s*\{[^}]*white-space:\s*nowrap/s);
+  assert.match(cardCss, /\.heroTitle\s*\{[^}]*text-overflow:\s*ellipsis/s);
+  const cardJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
+  assert.match(cardJsx, /styles\.ratingBadge/);
+  assert.match(cardJsx, /styles\.description/);
+
+  // 3. Clean title strips affiliate suffixes and Video Poker does not misclassify as Videos
+  assert.equal(cleanMicroTaskTitle('VIDEO POKER MASTER - ANDROID - CPI - US'), 'VIDEO POKER MASTER');
+  assert.equal(mapOfferCategory('Video Poker Master'), 'games');
+  assert.equal(mapOfferCategory('Watch Short Video Clip'), 'videos');
+
+  // 4. Every offer gets a clear non-empty description
+  const desc = describeMicroTask({
+    id: 'offerwallgg:999',
+    provider: 'offerwallgg',
+    title: 'Frogs Kitchen',
+    category: 'games',
+    payoutDiamonds: 130080,
+    estimatedMinutes: 12,
+  });
+  assert.ok(desc.length >= 25 && /Frogs Kitchen/i.test(desc));
+
+  // 5. Initial baseline is strictly 7-15 ratings of 3.5-5.0 stars each, blended with real player results
+  for (let i = 0; i < 40; i += 1) {
+    const seed = initialMicroTaskRatingSeed({ id: `offerwallgg:sample-${i}`, provider: 'offerwallgg' });
+    assert.ok(seed.seedCount >= 7 && seed.seedCount <= 15, `seedCount=${seed.seedCount}`);
+    assert.ok(seed.seedAverage >= 3.5 && seed.seedAverage <= 5.0, `seedAverage=${seed.seedAverage}`);
+  }
+  const signalsMap = buildPlayerRatingSignalsMap({
+    ratingRows: [{ offer_key: 'offerwallgg:sample-1', rating: 5.0 }],
+    outcomeRows: [
+      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'credit' },
+      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'screenout' },
+    ],
+  });
+  const base = initialMicroTaskRatingSeed({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' });
+  const blended = computeMicroTaskRating({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' }, signalsMap.get('offerwallgg:sample-1'));
+  assert.equal(blended.ratingCount, base.seedCount + 3);
+  assert.equal(blended.playerRatingsCount, 3);
+  assert.ok(blended.rating >= 3.5 && blended.rating <= 5.0);
+});
+
+test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit latency, auto-hide low player ratings, partner anomalies, milestone paid flags, survey pre-targeting, and streak', async () => {
+  const saved = OFFERWALL_ADAPTERS.slice();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+  let catPartnerLiveCalls = 0;
+  let unstockedPartnerLiveCalls = 0;
+  let capturedTargeting = null;
+  try {
+    registerOfferwallAdapter({
+      id: 'stocked-partner',
+      name: 'Stocked Partner',
+      requiredEnv: ['STOCKED_KEY'],
+      async fetchOffers() {
+        catPartnerLiveCalls += 1;
+        return [];
+      },
+      buildClickUrl: ({ userId, offer }) => `https://offerwall.gg/wall/pub/click/${offer.id}?userId=${userId}`,
+      verifyPostback: () => ({ verified: true }),
+      getFallbackTile: async () => null,
+    });
+    registerOfferwallAdapter({
+      id: 'live-only-partner',
+      name: 'Live Only Partner',
+      requiredEnv: ['LIVE_KEY'],
+      async fetchOffers(ctx) {
+        unstockedPartnerLiveCalls += 1;
+        capturedTargeting = ctx.surveyTargeting || null;
+        return [
+          {
+            id: 'live-1',
+            provider: 'live-only-partner',
+            title: 'Live Only Survey Task',
+            category: 'surveys',
+            payoutDiamonds: 350,
+            estimatedMinutes: 4,
+            clickUrl: `https://offerwall.gg/wall/pub/click/live-1?userId=${ctx.userId}`,
+          },
+        ];
+      },
+      buildClickUrl: ({ userId, offer }) => `https://offerwall.gg/wall/pub/click/${offer.id}?userId=${userId}`,
+      verifyPostback: () => ({ verified: true }),
+      getFallbackTile: async () => null,
+    });
+
+    const lowRatingRows = Array.from({ length: 12 }, (_, idx) => ({
+      offer_key: 'stocked-partner:bad-1',
+      user_id: `u-${idx}`,
+      rating: 1,
+    }));
+
+    const nowMs = Date.parse('2026-12-23T12:00:00Z');
+    const feed = await buildOfferFeed({
+      userId: USER,
+      env: { STOCKED_KEY: '1', LIVE_KEY: '1' },
+      now: nowMs,
+      req: { headers: { 'x-vercel-ip-country': 'US' }, query: {} },
+      surveyRow: { age_range: '25-34', phone_os: 'iOS' },
+      catalogRows: [
+        {
+          id: 'stocked-partner:good-1',
+          provider: 'stocked-partner',
+          offer_id: 'good-1',
+          title: 'Stocked Fast Task',
+          category: 'games',
+          payout_usd: 5.0,
+          payout_diamonds: 500,
+          estimated_minutes: 10,
+          tracking_url: 'https://offerwall.gg/wall/pub/click/good-1?userId=[USER_ID]',
+          status: 'live',
+          hidden_reason: null,
+        },
+        {
+          id: 'stocked-partner:bad-1',
+          provider: 'stocked-partner',
+          offer_id: 'bad-1',
+          title: 'Poorly Rated Task',
+          category: 'games',
+          payout_usd: 4.0,
+          payout_diamonds: 400,
+          estimated_minutes: 10,
+          tracking_url: 'https://offerwall.gg/wall/pub/click/bad-1?userId=[USER_ID]',
+          status: 'live',
+          hidden_reason: null,
+        },
+      ],
+      playerRatingRows: lowRatingRows,
+      globalOutcomeRows: [
+        { provider: 'stocked-partner', offer_id: 'good-1', event: 'credit', duration_seconds: 480 },
+      ],
+      activityRows: [
+        { provider: 'stocked-partner', offer_id: 'prog-1', event: 'start', diamonds: 500, title: 'In Progress Game', category: 'games', created_at: '2026-12-23T02:00:00Z' },
+      ],
+      ledgerRows: [
+        { provider: 'stocked-partner', status: 'credited', diamonds: 200, created_at: '2026-12-23T10:00:00Z', raw_payload: { offer_id: 'm1', event_id: 'step1' } },
+        { provider: 'stocked-partner', status: 'credited', diamonds: 200, created_at: '2026-12-22T10:00:00Z', raw_payload: { offer_id: 'm2' } },
+      ],
+      referralProgress: { totalInvited: 4, verifiedCount: 3, paidCount: 2, chipsPaid: 20 },
+    });
+
+    // Catalog-first fast path skipped live HTTP call for stocked-partner, still called live-only-partner.
+    assert.equal(catPartnerLiveCalls, 0);
+    assert.equal(unstockedPartnerLiveCalls, 1);
+    assert.deepEqual(capturedTargeting, { age_range: '25-34', phone_os: 'iOS', country: 'US' });
+
+    // Poor player rating auto-hidden, good offer has Fast Credit badge.
+    const good = feed.offers.find((o) => o.id === 'stocked-partner:good-1');
+    assert.ok(good);
+    assert.equal(good.fastCredit, true);
+    assert.equal(good.typicalCreditMinutes, 8);
+    assert.equal(feed.offers.some((o) => o.id === 'stocked-partner:bad-1'), false);
+
+    // inProgress carries typicalCreditMinutes and remainingClaimHours.
+    assert.equal(feed.inProgress.length, 1);
+    assert.equal(feed.inProgress[0].typicalCreditMinutes, 8);
+    assert.equal(feed.inProgress[0].remainingClaimHours, 14);
+
+    // Streak & referralProgress populated.
+    assert.equal(feed.streak.currentDays, 2);
+    assert.equal(feed.streak.nextMilestoneDays, 3);
+    assert.equal(feed.streak.earnedTodayCount, 1);
+    assert.equal(feed.referralProgress.chipsPaid, 20);
+
+    // ?live=1 forces live call even for catalog-stocked partner.
+    await buildOfferFeed({
+      userId: USER,
+      env: { STOCKED_KEY: '1', LIVE_KEY: '1' },
+      now: nowMs,
+      req: { headers: {}, query: { live: '1' } },
+      catalogRows: [
+        {
+          id: 'stocked-partner:good-1',
+          provider: 'stocked-partner',
+          offer_id: 'good-1',
+          title: 'Stocked Fast Task',
+          category: 'games',
+          payout_usd: 5.0,
+          payout_diamonds: 500,
+          tracking_url: 'https://offerwall.gg/wall/pub/click/good-1?userId=[USER_ID]',
+          status: 'live',
+          hidden_reason: null,
+        },
+      ],
+    });
+    assert.equal(catPartnerLiveCalls, 1);
+  } finally {
+    OFFERWALL_ADAPTERS.length = 0;
+    OFFERWALL_ADAPTERS.push(...saved);
+    resetOfferwallAdapterLoadForTests();
+    clearOfferFeedCache();
+  }
+
+  // Effective-yield dedupe chooses higher payout * effectiveWeight over raw payout with poor conversion/rating.
+  const deduped = dedupeOffersByEffectiveYield([
+    { id: 'a:1', provider: 'a', title: 'Dragon Quest', category: 'games', payoutDiamonds: 1000, successRate: 0.2, rating: 2.0 },
+    { id: 'b:1', provider: 'b', title: 'Dragon Quest', category: 'games', payoutDiamonds: 800, successRate: 0.95, rating: 4.8 },
+  ]);
+  assert.equal(deduped.length, 1);
+  assert.equal(deduped[0].provider, 'b');
+
+  // Direct unit checks for targeting, latency, milestones, poor rating, streak, and partner anomalies.
+  assert.deepEqual(buildSurveyTargetingParams({ age_range: '35-44', phone_os: 'Android' }, 'ca'), {
+    age_range: '35-44',
+    phone_os: 'Android',
+    country: 'CA',
+  });
+  const paidMap = extractPaidMilestonesByOffer([
+    { provider: 'offerwallgg', status: 'credited', raw_payload: { offer_id: '77', event_id: 'ev1', event_name: 'Reach Level 5' } },
+  ]);
+  assert.equal(paidMap.get('offerwallgg:77')?.has('ev1'), true);
+  assert.equal(paidMap.get('offerwallgg:77')?.has('reach level 5'), true);
+
+  assert.equal(shouldAutoHidePoorPlayerRating({ playerRatingsCount: 10, rating: 2.5 }), true);
+  assert.equal(shouldAutoHidePoorPlayerRating({ playerRatingsCount: 9, rating: 2.0 }), false);
+
+  const latency = computeCreditLatencyStats({
+    globalOutcomeRows: [
+      { provider: 'admantum', offer_id: '1', event: 'credit', duration_seconds: 600 },
+    ],
+  });
+  assert.equal(latency.typicalMinutesFor('admantum', 'admantum:1'), 10);
+
+  const streak = computeDailyMicroTaskStreak([
+    { status: 'credited', created_at: '2026-12-23T08:00:00Z' },
+    { status: 'credited', created_at: '2026-12-22T08:00:00Z' },
+    { status: 'credited', created_at: '2026-12-21T08:00:00Z' },
+  ], Date.parse('2026-12-23T12:00:00Z'));
+  assert.equal(streak.currentDays, 3);
+  assert.equal(streak.nextMilestoneDays, 7);
+
+  const anomalies = detectPartnerAnomalies({
+    providers: [{ id: 'admantum', enabled: true }, { id: 'offerwallgg', enabled: true }],
+    recentSyncs: [
+      { started_at: '2026-12-23T04:00:00Z', provider_counts: [{ id: 'admantum', enabled: true, rawCount: 0, gatedCount: 0 }] },
+      { started_at: '2026-12-22T04:00:00Z', provider_counts: [{ id: 'admantum', enabled: true, rawCount: 0, gatedCount: 0 }] },
+    ],
+    ledgerRows: [
+      { provider: 'offerwallgg', status: 'credited', created_at: '2026-12-22T01:00:00Z' },
+      { provider: 'offerwallgg', status: 'credited', created_at: '2026-12-22T02:00:00Z' },
+      { provider: 'offerwallgg', status: 'reversed', created_at: '2026-12-22T03:00:00Z' },
+    ],
+    now: Date.parse('2026-12-23T12:00:00Z'),
+  });
+  assert.equal(anomalies.some((a) => a.provider === 'admantum' && a.code === 'zero_offer_streak'), true);
+  assert.equal(anomalies.some((a) => a.provider === 'offerwallgg' && a.code === 'reversal_spike'), true);
+});
+
+test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs, modal parity, and admin sync + missing claims queue', () => {
+  // 1. Adjacent hero art deduplication prevents two consecutive cards sharing the exact same image.
+  const sameImageOffers = [
+    { id: 'offerwallgg:a1', provider: 'offerwallgg', title: 'Game One', category: 'games', image: '/images/micro-tasks/game-controller-phone-chip-burst.webp' },
+    { id: 'offerwallgg:a2', provider: 'offerwallgg', title: 'Game Two', category: 'games', image: '/images/micro-tasks/game-controller-phone-chip-burst.webp' },
+    { id: 'offerwallgg:a3', provider: 'offerwallgg', title: 'Game Three', category: 'games', image: '/images/micro-tasks/game-controller-phone-chip-burst.webp' },
+  ];
+  const dedupedArt = dedupeAdjacentOfferArt(sameImageOffers);
+  assert.notEqual(microTaskArtSrc(dedupedArt[0]), microTaskArtSrc(dedupedArt[1]));
+  assert.notEqual(microTaskArtSrc(dedupedArt[1]), microTaskArtSrc(dedupedArt[2]));
+
+  // 2. Quick-filter presets, deep-link builder, and countdown formatter.
+  assert.equal(QUICK_FILTER_PRESETS.length, 4);
+  assert.equal(
+    buildEarnDiamondsDeepLink({ category: 'games', sort: 'rating_desc', quick: 'high_reward' }),
+    '/hub/smarter-rewards?category=games&sort=rating_desc&quick=high_reward',
+  );
+  assert.equal(formatRemainingClaimCountdown(14.5), '14h 30m');
+
+  const sampleFeed = readFeedPayload({
+    offers: [
+      { id: 'offerwallgg:q1', provider: 'offerwallgg', title: 'Quick Win', category: 'videos', payoutDiamonds: 150, estimatedMinutes: 2, rating: 4.8, ratingCount: 12, clickUrl: 'https://offerwall.gg/c/1' },
+      { id: 'offerwallgg:h1', provider: 'offerwallgg', title: 'High Reward', category: 'games', payoutDiamonds: 1500, estimatedMinutes: 25, rating: 4.2, ratingCount: 10, clickUrl: 'https://offerwall.gg/c/2' },
+    ],
+  });
+  assert.equal(visibleOffers(sampleFeed, { quick: 'quick_wins' }).length, 1);
+  assert.equal(visibleOffers(sampleFeed, { quick: 'high_reward' }).length, 1);
+  assert.equal(visibleOffers(sampleFeed, { quick: 'top_rated' }).length, 1);
+  assert.equal(visibleOffers(sampleFeed, { quick: 'saved', favoriteIds: ['offerwallgg:h1'] }).length, 1);
+
+  // 3. UI & Modal parity checks + zero pictographic/emoji glyphs + zero em/en dashes.
+  const feedJsx = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
+  const cardJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
+  const cardCss = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
+  assert.match(feedJsx, /QUICK_FILTER_PRESETS/);
+  assert.match(feedJsx, /history\.replaceState/);
+  assert.match(feedJsx, /Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion/);
+  assert.match(feedJsx, /50% Screen-Out Guarantee/);
+  assert.match(feedJsx, /Rate &amp; Next Best Task/);
+  assert.match(feedJsx, /Survey Referral Progress/);
+  assert.match(feedJsx, /Day Streak/);
+  assert.match(feedJsx, /milestonePaidBadge/);
+  assert.match(cardJsx, /Fast Credit/);
+  assert.match(cardCss, /object-position:\s*left center;/);
+  assert.doesNotMatch(feedJsx, /\p{Extended_Pictographic}/u);
+  assert.doesNotMatch(cardJsx, /\p{Extended_Pictographic}/u);
+
+  // 4. Admin sync route, limit-sizing entry, and Missing Diamonds Claims Queue.
+  const syncApi = readFileSync(join(ROOT, 'pages/api/admin/micro-task-sync.js'), 'utf8');
+  const healthApi = readFileSync(join(ROOT, 'pages/api/admin/micro-task-health.js'), 'utf8');
+  const healthPage = readFileSync(join(ROOT, 'pages/admin/micro-task-health.js'), 'utf8');
+  const limitSizing = readFileSync(join(ROOT, 'docs/rate-limits/limit-sizing.json'), 'utf8');
+  assert.match(syncApi, /withAdminSecondFactor/);
+  assert.match(syncApi, /runMicroTaskSync/);
+  assert.match(healthApi, /missing_claim/);
+  assert.match(healthApi, /detectPartnerAnomalies/);
+  assert.match(healthPage, /Sync Catalog Now/);
+  assert.match(healthPage, /Missing Diamonds Claims Queue/);
+  assert.match(healthPage, /Copy Ticket Summary/);
+  assert.match(limitSizing, /pages\/api\/admin\/micro-task-sync\.js/);
 });

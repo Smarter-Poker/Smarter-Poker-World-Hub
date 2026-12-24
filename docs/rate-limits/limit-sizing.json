@@ -52,6 +52,9 @@
     "pages/api/admin/meta-lookalike-seed.js": {
       "LIMITS.read": "Sized for one staff member on /admin/signup-health exporting a hashed Meta Lookalike Customer List CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-sync.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/notification-health-data.js": {
       "{ max: 30, windowMs: 60_000, scope: 'notification-health-data' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 30, windowMs: 60_000, scope: 'notification-health-data' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -129,6 +132,9 @@
     },
     "pages/api/admin/vip-operations.js": {
       "{ max: 10, windowMs: 60000, scope: 'vip-operations' }": "Sized for one staff member on an admin page calling it by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-operations' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/admin/vip-settle-invoice.js": {
+      "{ max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }": "Sized for one staff member on an admin page settling a stuck paid VIP invoice by hand; typed cap { max: 10, windowMs: 60000, scope: 'vip-settle-invoice' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/ai/daily-tournaments.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -877,6 +883,9 @@
     },
     "pages/api/offerwall/profile.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the optional Earn Diamonds Suggested For You profile by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/rate.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting or updating a 1-5 star rating on an Earn Diamonds micro task by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/offerwall/start.js": {
       "LIMITS.write": "Sized for one signed-in player recording a start or click when opening an Earn Diamonds offer by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

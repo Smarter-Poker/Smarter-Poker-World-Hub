@@ -105,10 +105,10 @@ const CATEGORY_SET = new Set(OFFER_CATEGORY_IDS);
 const CATEGORY_RULES = [
   ['surveys', /\bsurvey|questionnaire|poll\b/i],
   ['quizzes', /\bquiz|trivia\b/i],
-  ['videos', /\bvideo|watch|ptc|paid.?to.?click\b/i],
+  ['videos', /\bvideo\b(?!\s*(?:poker|game|slot))|watch|ptc|paid.?to.?click/i],
   ['shopping', /\bshop|cashback|purchase|buy|order|checkout|coupon\b/i],
   ['signups', /\bsign.?up|signup|trial|register|registration|subscribe|lead\b/i],
-  ['games', /\bgame|cpe|level|casino|puzzle\b/i],
+  ['games', /\bgame|cpe|level|casino|puzzle|poker\b/i],
   ['app-installs', /\binstall|cpi|\bapp\b/i],
 ];
 
