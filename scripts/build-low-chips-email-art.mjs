@@ -1,9 +1,10 @@
 /** Draws the hosted art of the low chips email: logo, hero, bevelled buttons. Run by hand after a wording change. */
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { BUTTONS } from '../src/lib/promoCampaigns/lowChipsEmail.mjs';
 
-const OUT = new URL('../public/images/email/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../public/images/email/', import.meta.url));
 const SKIN = {
     blue: ['linear-gradient(180deg,#d9f1ff 0%,#6fc3ff 9%,#2f8dea 46%,#1767c4 54%,#0d4a96 90%,#3aa4ff 100%)', '#ffffff', '0 -1px 0 rgba(3,22,52,.75)'],
     chrome: ['linear-gradient(180deg,#ffffff 0%,#dfe6ee 10%,#aeb9c6 47%,#7f8b99 54%,#a9b4c1 88%,#f2f6fa 100%)', '#0a1220', '0 1px 0 rgba(255,255,255,.7)'],

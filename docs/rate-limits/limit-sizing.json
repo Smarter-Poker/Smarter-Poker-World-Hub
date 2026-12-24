@@ -869,6 +869,9 @@
     "pages/api/notifications/prompt-status.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/notifications/low-chip-texts.js": {
+      "{ max: 30, windowMs: 60_000, scope: 'low-chip-texts' }": "Sized for one signed-in player on Notification Settings: one read when the page opens and one save per press of Save My Choice; 30 a minute leaves room for reloads and a change of mind; no timer, keystroke or per-item caller in this repository."
+    },
     "pages/api/notifications/push-types.js": {
       "{ max: 60, windowMs: 60_000, scope: 'push-types' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 60, windowMs: 60_000, scope: 'push-types' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
