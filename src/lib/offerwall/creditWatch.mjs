@@ -29,6 +29,7 @@ export async function readNewCredits(supabase, { userId, since = '' }) {
     .from('diamond_transactions')
     .select('amount, transaction_type, created_at')
     .eq('user_id', userId)
+    // in-list: bounded by the five fixed CREDIT_TYPES
     .in('transaction_type', CREDIT_TYPES)
     .gt('amount', 0);
   if (since) query = query.gt('created_at', since);
