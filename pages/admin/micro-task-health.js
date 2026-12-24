@@ -65,6 +65,49 @@ export default function MicroTaskHealthPage() {
     }
   }, [load, syncing]);
 
+  const [actionMessage, setActionMessage] = useState('');
+  const [canary, setCanary] = useState(null);
+
+  const resolveClaim = useCallback(async (claim, action) => {
+    setActionMessage('');
+    try {
+      const result = await adminFetch('/api/admin/micro-task-claim-resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: claim.user_id,
+          provider: claim.provider,
+          offerId: claim.offer_id,
+          action,
+        }),
+      });
+      const response = typeof result?.json === 'function' ? result : result?.response;
+      if (result?.redirected || result?.tokenMissing || !response) return;
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'Claim Action Failed');
+      setActionMessage(action === 'consolation'
+        ? `Consolation Credited: ${Number(body.diamonds || 0).toLocaleString()} Diamonds.`
+        : 'Claim Marked Resolved.');
+      await load();
+    } catch (err) {
+      setActionMessage(err?.message || 'Claim Action Failed');
+    }
+  }, [load]);
+
+  const runCanary = useCallback(async () => {
+    setActionMessage('');
+    try {
+      const result = await adminFetch('/api/admin/micro-task-canary', { method: 'POST' });
+      const response = typeof result?.json === 'function' ? result : result?.response;
+      if (result?.redirected || result?.tokenMissing || !response) return;
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'Canary Failed');
+      setCanary(body);
+    } catch (err) {
+      setActionMessage(err?.message || 'Canary Failed');
+    }
+  }, []);
+
   const copyTicketSummary = useCallback(async (claim) => {
     const summary = [
       'Missing Diamonds Claim',
@@ -106,7 +149,19 @@ export default function MicroTaskHealthPage() {
             {syncing ? 'Syncing Catalog...' : 'Sync Catalog Now'}
           </button>
           {syncMessage ? <span>{syncMessage}</span> : null}
+          <button type="button" onClick={runCanary}>Run Postback Canary</button>
+          {actionMessage ? <span>{actionMessage}</span> : null}
         </div>
+        {canary ? (
+          <section>
+            <h2>Postback Canary ({canary.ok ? 'All Partners Pass' : `Failing: ${(canary.failed || []).join(', ')}`})</h2>
+            <ul>
+              {(canary.results || []).map((row) => (
+                <li key={row.id}>{row.id}: unsigned {row.refusalStatus}, dry run {row.dryRunStatus}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {loading && <p>Loading Health.</p>}
         {error && <p>{error}</p>}
         {data && (
@@ -218,6 +273,43 @@ export default function MicroTaskHealthPage() {
             </section>
 
             <section>
+              <h2>
+                Partner EPM And Conversion Leaderboard
+                {data.marginGuardrail?.flagged ? ` (Consolation Ratio ${(data.marginGuardrail.ratio * 100).toFixed(1)}% Is Over 20%)` : ''}
+              </h2>
+              {(data.leaderboard || []).length === 0 ? (
+                <p>No Partner Activity Yet.</p>
+              ) : (
+                <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Partner</th>
+                        <th>EPM (Diamonds Per 1,000 Starts)</th>
+                        <th>Conversion</th>
+                        <th>Starts</th>
+                        <th>Consolation Ratio</th>
+                        <th>Margin Guardrail</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.leaderboard.map((row) => (
+                        <tr key={row.provider}>
+                          <td>{row.provider}</td>
+                          <td>{row.epm.toLocaleString()}</td>
+                          <td>{row.conversion}%</td>
+                          <td>{row.starts.toLocaleString()}</td>
+                          <td>{(row.consolationRatio * 100).toFixed(1)}%</td>
+                          <td style={{ color: row.marginFlagged ? '#EF4444' : '#10B981' }}>{row.marginFlagged ? 'Over 20%' : 'Within 20%'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section>
               <h2>Missing Diamonds Claims Queue ({missingClaims.length})</h2>
               {missingClaims.length === 0 ? (
                 <p>No Missing Diamonds Claims Pending.</p>
@@ -251,6 +343,8 @@ export default function MicroTaskHealthPage() {
                               <button type="button" onClick={() => copyTicketSummary(claim)}>
                                 {isCopied ? 'Copied' : 'Copy Ticket Summary'}
                               </button>
+                              <button type="button" onClick={() => resolveClaim(claim, 'consolation')}>Pay 50% Consolation</button>
+                              <button type="button" onClick={() => resolveClaim(claim, 'resolve')}>Mark Resolved</button>
                             </td>
                           </tr>
                         );

@@ -52,6 +52,12 @@
     "pages/api/admin/meta-lookalike-seed.js": {
       "LIMITS.read": "Sized for one staff member on /admin/signup-health exporting a hashed Meta Lookalike Customer List CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-canary.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health running the partner postback canary by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-claim-resolve.js": {
+      "LIMITS.write": "Sized for one staff member on /admin/micro-task-health resolving a Missing Diamonds claim by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/micro-task-sync.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
@@ -880,6 +886,9 @@
     },
     "pages/api/offerwall/missing-claim.js": {
       "LIMITS.write": "Sized for one signed-in player submitting a missing-Diamonds claim by hand on a 24h+ started offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/mylead.js": {
+      "LIMITS.write": "Sized for the MyLead partner postback server delivering signed conversion callbacks, counted by address; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/offerwall/profile.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the optional Earn Diamonds Suggested For You profile by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

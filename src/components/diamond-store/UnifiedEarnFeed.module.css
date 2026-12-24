@@ -526,3 +526,47 @@
     border-radius: 12px 12px 0 0;
   }
 }
+
+.resumeBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(134, 218, 255, 0.35);
+  background: rgba(8, 47, 73, 0.55);
+}
+
+.emptyRecovery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.eligibility {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eligibilityPill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e0f2fe;
+  border: 1px solid rgba(224, 242, 254, 0.25);
+  background: rgba(30, 41, 59, 0.7);
+}
+
+.eligibilityOk {
+  border-color: rgba(134, 218, 255, 0.6);
+  background: rgba(56, 189, 248, 0.22);
+  color: #86daff;
+}
