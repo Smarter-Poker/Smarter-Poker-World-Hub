@@ -1019,13 +1019,21 @@ export default function VerifyPhonePage() {
                         ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 25 Free Bankroll Builder Chips.'
                         : choice === 'vip'
                             ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
-                            : 'Your Phone Number Is Verified.';
+                            : (Date.now() >= Date.parse('2026-12-23T06:00:00Z') && Date.now() < Date.parse('2027-01-01T06:00:00Z'))
+                                ? 'Your Phone Number Is Verified! Your 25 Free Chips And 500 Diamonds Are Unlocked - Join VIP For $1 To Get Another 25 Chips.'
+                                : 'Your Phone Number Is Verified.';
+
+    const isDecFreeChipsPromo =
+        Date.now() >= Date.parse('2026-12-23T06:00:00Z') &&
+        Date.now() < Date.parse('2027-01-01T06:00:00Z');
 
     return (
         <>
             <SEOHead
-                title="Verify Your Phone For 500 Free Diamonds"
-                description="Verify Your Phone Number On Smarter.Poker For 500 Free Diamonds, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
+                title={isDecFreeChipsPromo ? 'Verify Your Phone For 25 Free Chips + 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds'}
+                description={isDecFreeChipsPromo
+                    ? 'Verify Your Phone Number On Smarter.Poker For 25 Free Chips And 500 Diamonds, Plus Another 25 Chips When You Join VIP For $1.'
+                    : 'Verify Your Phone Number On Smarter.Poker For 500 Free Diamonds, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips.'}
                 canonical="/hub/verify-phone"
                 noindex
             />

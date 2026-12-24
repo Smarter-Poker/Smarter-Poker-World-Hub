@@ -35,6 +35,7 @@
  * code, so a Caribbean +1 number (a classic pumping range) is refused while
  * US and Canadian numbers pass.
  */
+import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 export const SMS_ALLOWED_COUNTRIES = Object.freeze([
@@ -46,10 +47,32 @@ export const SMS_ALLOWED_COUNTRIES = Object.freeze([
     'PT', 'SE', 'NO', 'DK', 'FI',
 ]);
 
-/** Line types a person can receive a code on. Everything else is refused. */
+/** Line types a person can receive a code on. VoIP/app numbers are refused. */
 export const SMS_ALLOWED_LINE_TYPES = Object.freeze([
-    'MOBILE', 'FIXED_LINE_OR_MOBILE', 'FIXED_LINE', 'VOIP',
+    'MOBILE', 'FIXED_LINE_OR_MOBILE', 'FIXED_LINE',
 ]);
+
+/** Twilio Lookup v2 line_type_intelligence types treated as virtual/app VoIP numbers. */
+export const BLOCKED_TWILIO_VOIP_TYPES = Object.freeze([
+    'nonfixedvoip',
+    'non_fixed_voip',
+    'voip',
+]);
+
+export const VOIP_REFUSAL_MESSAGE =
+    'VoIP and virtual app numbers cannot be used for phone verification. Please use a personal mobile carrier number.';
+
+export function isBlockedVoipLineType(lineType) {
+    if (typeof lineType !== 'string') return false;
+    const normalized = lineType.trim().toLowerCase().replace(/[\s-]+/g, '');
+    return BLOCKED_TWILIO_VOIP_TYPES.includes(normalized) || normalized === 'nonfixedvoip';
+}
+
+export function isDecemberFreeChipsPromoWindow(now = new Date()) {
+    const ms = now instanceof Date ? now.getTime() : Date.parse(String(now));
+    if (!Number.isFinite(ms)) return false;
+    return ms >= Date.parse('2026-12-23T06:00:00Z') && ms < Date.parse('2027-01-01T06:00:00Z');
+}
 
 export const SMS_SEND_LIMITS = Object.freeze({
     phoneHour: 3,
@@ -188,4 +211,109 @@ export async function guardSmsSend(supabase, { phone, purpose, userId = null, ca
         }
     }
     return { ok: true, country: dest.country };
+}
+
+/**
+ * Check Twilio Lookup v2 Line Type Intelligence (cached in public.phone_line_type_cache)
+ * to block virtual/app VoIP numbers (TextNow, Google Voice, Bandwidth, etc.) on phone verification.
+ * Fails open on transient lookup/cache errors so real mobile carrier users are never locked out.
+ */
+export async function checkTwilioVoipLineType(supabase, phone, { creds = null, fetchImpl = globalThis.fetch } = {}) {
+    if (typeof phone !== 'string' || !/^\+[1-9]\d{6,14}$/.test(phone)) {
+        return { ok: true, skipped: 'invalid_e164' };
+    }
+    const phoneHash = createHash('sha256').update(phone).digest('hex');
+
+    // 1. Check durable cache first (pay Twilio Lookup at most once per number).
+    if (supabase?.from) {
+        try {
+            const { data: cached, error: cacheErr } = await supabase
+                .from('phone_line_type_cache')
+                .select('line_type, carrier_name, is_voip')
+                .eq('phone_hash', phoneHash)
+                .maybeSingle();
+            if (!cacheErr && cached) {
+                if (cached.is_voip || isBlockedVoipLineType(cached.line_type)) {
+                    return {
+                        ok: false,
+                        status: 400,
+                        reason: 'voip_not_allowed',
+                        error: VOIP_REFUSAL_MESSAGE,
+                        lineType: cached.line_type || 'voip',
+                        carrierName: cached.carrier_name || null,
+                        cached: true,
+                    };
+                }
+                return {
+                    ok: true,
+                    lineType: cached.line_type || null,
+                    carrierName: cached.carrier_name || null,
+                    cached: true,
+                };
+            }
+        } catch (err) {
+            console.warn('[smsSendGuard] phone_line_type_cache read failed (continuing):', err?.message || err);
+        }
+    }
+
+    // 2. Call Twilio Lookup v2 when credentials are present.
+    if (!creds?.accountSid || !creds?.authToken || typeof fetchImpl !== 'function') {
+        return { ok: true, skipped: 'lookup_unconfigured' };
+    }
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    try {
+        const url = `https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(phone)}?Fields=line_type_intelligence`;
+        const auth = Buffer.from(`${creds.accountSid}:${creds.authToken}`).toString('base64');
+        const resp = await fetchImpl(url, {
+            method: 'GET',
+            headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
+            ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (!resp.ok) {
+            console.warn(`[smsSendGuard] Twilio Lookup v2 returned HTTP ${resp.status}; failing open`);
+            return { ok: true, skipped: `http_${resp.status}` };
+        }
+        const payload = await resp.json();
+        const lti = payload?.line_type_intelligence || {};
+        const lineType = typeof lti.type === 'string' ? lti.type : null;
+        const carrierName = typeof lti.carrier_name === 'string' ? lti.carrier_name : null;
+        const isVoip = isBlockedVoipLineType(lineType);
+
+        if (supabase?.from && lineType) {
+            try {
+                await supabase.from('phone_line_type_cache').upsert(
+                    {
+                        phone_hash: phoneHash,
+                        line_type: lineType,
+                        carrier_name: carrierName,
+                        is_voip: isVoip,
+                        checked_at: new Date().toISOString(),
+                    },
+                    { onConflict: 'phone_hash' }
+                );
+            } catch (writeErr) {
+                console.warn('[smsSendGuard] phone_line_type_cache write failed:', writeErr?.message || writeErr);
+            }
+        }
+
+        if (isVoip) {
+            return {
+                ok: false,
+                status: 400,
+                reason: 'voip_not_allowed',
+                error: VOIP_REFUSAL_MESSAGE,
+                lineType,
+                carrierName,
+                cached: false,
+            };
+        }
+        return { ok: true, lineType, carrierName, cached: false };
+    } catch (err) {
+        console.warn('[smsSendGuard] Twilio Lookup v2 error (failing open):', err?.message || err);
+        return { ok: true, skipped: 'lookup_error' };
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
 }
