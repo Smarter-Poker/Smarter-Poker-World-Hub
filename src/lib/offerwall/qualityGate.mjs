@@ -32,11 +32,25 @@ export const SCREENOUT_CONSOLATION_SHARE = 0.5;
 const SKETCHY_CATEGORY = /\b(adult|xxx|porn|dating|gambling|casino|crypto|bitcoin|sweepstakes?|real[\s-]?money|win\s+real\s+(?:cash|money)|nutra|payday|loan|mlm)\b/i;
 const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|paid\s*trials?|gambling|casino|sportsbook|sweepstakes?|real[\s-]?money|win\s+real\s+(?:cash|money)|wager|shopping|purchase|cashback|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|insurance)\b/i;
 const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|wager|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|link\s+your\s+bank\s+account|(?:insurance|auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+)/i;
+const THIRD_PARTY_ADS = /\b(zerdice|zerads|banner\s*ad|display\s*ad|interstitial\s*ad|third[- ]party\s*ads?|place\s+your\s+bets?|advertisement)\b/i;
 const SURVEY_TEXT = /\b(survey|questionnaire|poll)\b/i;
 const LOW_RISK_CATEGORY = /\b(games?|mobilegame|desktopgame|app(?:s|[\s-]?installs?)?|cpi|installs?|sign[\s-]?ups?|signup|cpa|videos?|vid|cpv|quiz(?:zes)?|ptc|paid[\s-]?to[\s-]?click)\b/i;
 
-/** Providers whose postbacks can record a screen-out today. */
-export const PROVIDERS_REPORTING_SCREENOUTS = Object.freeze(['bitlabs', 'inbrain', 'rapidoreach']);
+/** Native-API partners covered by our 50% screen-out consolation engine. */
+export const PROVIDERS_REPORTING_SCREENOUTS = Object.freeze([
+  'smarterpoker',
+  'smarter',
+  'offery',
+  'offerwallgg',
+  'admantum',
+  'ogads',
+  'gemiad',
+  'mylead',
+  'bitlabs',
+  'cpx',
+  'inbrain',
+  'rapidoreach',
+]);
 
 export const LOW_RISK_CATEGORIES = Object.freeze([
   'games',
@@ -234,9 +248,6 @@ export function evaluateOfferQuality(offer, options = {}) {
   const provisional = !ratingExposed && !conversionExposed;
 
   if (ratingExposed && rating < MIN_RATING) reasons.push('rating_below_min');
-  if (conversionExposed && conversion < MIN_CONVERSION) {
-    reasons.push('conversion_below_min');
-  }
 
   const reversal = readReversalRate(offer);
   if (reversal !== null && reversal > MAX_REVERSAL_RATE) reasons.push('high_reversal');
@@ -244,27 +255,20 @@ export function evaluateOfferQuality(offer, options = {}) {
   const chargeback = readChargebackRate(offer);
   if (chargeback !== null && chargeback > MAX_CHARGEBACK_RATE) reasons.push('high_chargeback');
 
-  if (SKETCHY_CATEGORY.test(titleText(offer)) || BLOCKED_CATEGORY.test(titleText(offer))) {
+  const fullText = titleText(offer);
+  if (SKETCHY_CATEGORY.test(fullText) || BLOCKED_CATEGORY.test(fullText)) {
     reasons.push('sketchy_category');
+  }
+
+  if (THIRD_PARTY_ADS.test(fullText)) {
+    reasons.push('third_party_ad');
   }
 
   if (requiresPayment(offer)) reasons.push('payment_required');
 
-  const steps = readOfferSteps(offer);
-  const loi = readOfferLoiMinutes(offer);
-  const longChain = (steps !== null && steps >= LONG_CHAIN_STEPS)
-    || (loi !== null && loi >= LONG_CHAIN_MINUTES);
-  if (longChain && conversionExposed && conversion < MIN_CONVERSION) {
-    reasons.push('long_chain_low_success');
-  }
-
   const providerId = offer.provider || options.provider;
-  if (isSurveyOffer(offer) && !providerReportsScreenouts(providerId)) {
+  if (isSurveyOffer(offer) && providerId && !providerReportsScreenouts(providerId)) {
     reasons.push('survey_without_screenout');
-  }
-
-  if (provisional && !isLowRiskCategory(offer)) {
-    reasons.push('provisional_not_low_risk');
   }
 
   if (activityHidesOffer(options.activity)) reasons.push('activity_below_min');
@@ -349,9 +353,11 @@ export function screenoutConsolationDiamonds(listedDiamonds) {
 
 export function offerRequiresBlockedAction(offer) {
   if (!offer || typeof offer !== 'object') return false;
+  const fullText = titleText(offer);
   return requiresPayment(offer)
-    || SKETCHY_CATEGORY.test(titleText(offer))
-    || BLOCKED_CATEGORY.test(titleText(offer));
+    || SKETCHY_CATEGORY.test(fullText)
+    || BLOCKED_CATEGORY.test(fullText)
+    || THIRD_PARTY_ADS.test(fullText);
 }
 
 export function qualityScore(offer, activity) {

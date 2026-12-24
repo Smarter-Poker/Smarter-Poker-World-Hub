@@ -39,11 +39,17 @@ const facts = PRODUCT_FACTS;
 // ---------------------------------------------------------------------------
 
 test('every day pass we quote is the pass the gate sells', () => {
+  // The price lives in the database (fn_premium_pass_catalog). The drift check of
+  // the required safety gate compares what we print with it on every pull request;
+  // here, that comparison is held in place and no second price may come back.
   const gate = read('vendor/commander-shared/src/lib/gates/premiumFeatureGate.js');
-  const config = gate.slice(gate.indexOf('export const FEATURE_CONFIG'), gate.indexOf('};', gate.indexOf('export const FEATURE_CONFIG')));
-  const sold = Object.fromEntries([...config.matchAll(/(\w+): \{ cost: (\d+),[^}]*durationHours: (\d+)/g)].map((m) => [m[1], [Number(m[2]), Number(m[3])]]));
-  assert.ok(Object.keys(sold).length >= 7, 'the gate config was read');
-  for (const [key, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) assert.deepEqual(sold[key], [diamonds, PASS_HOURS], key);
+  assert.doesNotMatch(gate, /\bcost:\s*\d/, 'a price is typed in the browser gate again');
+  const drift = read('scripts/check-reward-catalog-drift.mjs');
+  assert.match(drift, /import \{ DAY_PASS_DIAMONDS, PASS_HOURS \} from '\.\.\/src\/content\/product\/passes\.mjs'/);
+  assert.match(drift, /\/rest\/v1\/rpc\/fn_premium_pass_catalog/);
+  assert.match(drift, /sold\[pass\]\?\.diamond_cost !== diamonds \|\| sold\[pass\]\?\.duration_hours !== PASS_HOURS/);
+  assert.match(read('.github/workflows/build-safety-gate.yml'), /node scripts\/check-reward-catalog-drift\.mjs/);
+  assert.ok(Object.keys(DAY_PASS_DIAMONDS).length >= 7);
   assert.equal(BANKROLL_PRO_PASS_DIAMONDS, DAY_PASS_DIAMONDS.bankroll_pro);
   assert.equal(BANKROLL_PRO_PASS_HOURS, PASS_HOURS);
 });

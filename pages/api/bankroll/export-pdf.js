@@ -6,7 +6,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { clientDay, guardBankrollRequest, pdfExportRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
@@ -32,6 +32,7 @@ export default async function handler(req, res) {
 
           // ═══ PREMIUM GATE ═══
           const access = await checkServerFeatureAccess(getSupabase(), userId, 'bankroll_pro');
+          if (sendGateUnavailable(res, access)) return;
           if (!access.hasAccess) {
               return res.status(403).json({ success: false, error: 'Bankroll Pro or VIP required' });
           }

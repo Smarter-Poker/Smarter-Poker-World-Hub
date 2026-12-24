@@ -525,6 +525,7 @@ test('feed route identity comes from the session JWT, never query.userId', async
         },
       },
       real: [
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
       ],
@@ -543,8 +544,11 @@ test('feed route identity comes from the session JWT, never query.userId', async
     assert.equal(res.body.userId, USER);
     assert.equal(partnerOffers(res.body).length, 1);
     assert.equal(partnerOffers(res.body)[0].provider, 'jwt-feed');
-    assert.equal(typeof res.body.dailyCap, 'number');
+    assert.equal(res.body.dailyCap, null);
+    assert.equal(res.body.unlimited, true);
     assert.equal(Array.isArray(res.body.categories), true);
+    assert.equal(Array.isArray(res.body.completed), true);
+    assert.equal(Array.isArray(res.body.inProgress), true);
     assert.equal(Array.isArray(res.body.failures), true);
     assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), true);
   } finally {
@@ -598,6 +602,7 @@ test('completed player surveys disappear from the feed and do not collide in the
         },
       },
       real: [
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
       ],

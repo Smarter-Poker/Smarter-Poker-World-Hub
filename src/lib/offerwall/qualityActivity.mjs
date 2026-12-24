@@ -1,16 +1,26 @@
 /**
  * First-party Earn Diamonds activity tracking.
  *
- * Production already has public.offerwall_user_activity from the feed
- * Project. This module extends reads and writes for category, click,
- * completion, payout, and time-to-credit. It never records anything a
- * player types inside a partner page or iframe.
+ * Production has public.offerwall_user_activity. This module reads and writes
+ * unified activity metadata (category, claimed_minutes, listed_diamonds,
+ * duration_seconds, title, repeatable) and never records anything a player
+ * types inside a partner page or iframe.
  */
 
 import { MIN_ACTIVITY_STARTS, normalizeOfferCategory } from './qualityGate.mjs';
 import { median } from './curatedRank.mjs';
+import { normalizeClaimedMinutes, normalizeListedDiamonds } from './activity.mjs';
 
-const EVENTS = new Set(['start', 'click', 'credit', 'completion', 'reversal', 'screened_out', 'payout']);
+const EVENTS = new Set([
+  'start',
+  'click',
+  'credit',
+  'completion',
+  'reversal',
+  'screened_out',
+  'payout',
+  'missing_claim',
+]);
 
 function emptyCounts() {
   return {
@@ -77,11 +87,11 @@ export async function loadOfferwallActivity(supabase) {
   try {
     const { data, error } = await supabase
       .from('offerwall_user_activity')
-      .select('user_id, provider, offer_id, event, title, category, duration_seconds, created_at');
+      .select('user_id, provider, offer_id, event, title, category, claimed_minutes, listed_diamonds, duration_seconds, created_at');
     if (error || !Array.isArray(data)) {
       const fallback = await supabase
         .from('offerwall_user_activity')
-        .select('user_id, provider, offer_id, event, title, created_at');
+        .select('user_id, provider, offer_id, event, title, category, duration_seconds, created_at');
       if (fallback.error || !Array.isArray(fallback.data)) {
         return { byOffer: {}, byProviderCategory: {}, minStarts: MIN_ACTIVITY_STARTS };
       }
@@ -151,34 +161,52 @@ export async function recordOfferwallActivity(supabase, row) {
     }
   }
 
+  const listedDiamonds = normalizeListedDiamonds(row, event);
+  const claimedMinutes = normalizeClaimedMinutes(row);
+  const category = row?.category ? String(row.category).trim().slice(0, 80) : null;
+  const titleText = row?.title || row?.name;
+  const rawDiamonds = row?.diamonds !== undefined && row?.diamonds !== null
+    ? Number(row.diamonds)
+    : (listedDiamonds || 0);
+
   const payload = {
     user_id: userId,
     provider,
     offer_id: offerId,
     event,
     transaction_id: row.transactionId || null,
-    diamonds: Math.trunc(Number(row.diamonds) || 0),
-    title: row.title ? String(row.title).slice(0, 200) : null,
+    diamonds: Math.trunc(Number.isFinite(rawDiamonds) ? rawDiamonds : 0),
+    listed_diamonds: listedDiamonds,
+    category,
+    claimed_minutes: claimedMinutes,
+    title: titleText ? String(titleText).slice(0, 200) : null,
     repeatable: Boolean(row.repeatable),
   };
-  if (row.category) payload.category = String(row.category).slice(0, 80);
   if (Number.isFinite(durationSeconds)) payload.duration_seconds = Math.trunc(durationSeconds);
-  if (row.claimedMinutes) payload.claimed_minutes = Number(row.claimedMinutes);
 
   try {
     const { error } = await supabase.from('offerwall_user_activity').insert(payload);
-    if (error) {
-      const retry = await supabase.from('offerwall_user_activity').insert({
-        user_id: userId,
-        provider,
-        offer_id: offerId,
-        event: event === 'click' || event === 'completion' || event === 'payout' ? (event === 'click' ? 'start' : 'credit') : event,
-        transaction_id: row.transactionId || null,
-        diamonds: Math.trunc(Number(row.diamonds) || 0),
-        title: row.title ? String(row.title).slice(0, 200) : null,
-        repeatable: Boolean(row.repeatable),
-      });
-      if (retry.error) return { ok: false, error: retry.error.message };
+    if (!error) return { ok: true };
+    const message = String(error.message || error.code || '');
+    if (error.code === '23505' || /duplicate|unique/i.test(message)) {
+      return { ok: true, duplicate: true };
+    }
+    const retry = await supabase.from('offerwall_user_activity').insert({
+      user_id: userId,
+      provider,
+      offer_id: offerId,
+      event: event === 'click' || event === 'completion' || event === 'payout' ? (event === 'click' ? 'start' : 'credit') : event,
+      transaction_id: row.transactionId || null,
+      diamonds: payload.diamonds,
+      title: payload.title,
+      repeatable: payload.repeatable,
+    });
+    if (retry.error) {
+      const retryMsg = String(retry.error.message || retry.error.code || '');
+      if (retry.error.code === '23505' || /duplicate|unique/i.test(retryMsg)) {
+        return { ok: true, duplicate: true };
+      }
+      return { ok: false, error: retry.error.message };
     }
     return { ok: true };
   } catch (error) {

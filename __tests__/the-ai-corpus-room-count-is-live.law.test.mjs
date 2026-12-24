@@ -139,7 +139,7 @@ const SAMPLE_ARGS = {
   renderMarketGuideCityMarkdown: ['las-vegas-nevada'],
   renderPokerCorridorDetailMarkdown: ['seattle-to-portland-northwest'],
   renderPokerRoomsByGameDetailMarkdown: ['pot-limit-omaha'],
-  renderAuthorDetailMarkdown: ['live-cardroom-operations-desk'],
+  renderAuthorDetailMarkdown: ['live-venue-intelligence-team'],
 };
 
 function renderersOf(mod, label) {
