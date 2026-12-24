@@ -16,12 +16,14 @@ import {
   rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
-import { reportHeldConversion, reportSettlement } from '../../../src/lib/offerwall/settlementAlert.mjs';
+import { reportHeldConversion, reportSettlement, reportStreakBonusFailure } from '../../../src/lib/offerwall/settlementAlert.mjs';
 import {
   activityEventFromSettle,
   offerIdFromPostback,
   recordOfferwallActivity,
 } from '../../../src/lib/offerwall/activity.mjs';
+
+import { payStreakBonuses } from '../../../src/lib/offerwall/streakBonus.mjs';
 
 export const config = {
   api: {
@@ -147,6 +149,16 @@ export default async function handler(req, res) {
       diamonds: result.diamonds || event.diamonds || 0,
       title: query.offer_name || query.of_name || query.campaign_name || '',
     });
+  }
+
+  // A repeat of a paid conversion is checked too, so an award that failed is
+  // paid the next time the partner calls.
+  if (event.kind === 'credit' && activityUserId && ['credited', 'duplicate'].includes(result.status)) {
+    try {
+      await payStreakBonuses(supabase, { userId: activityUserId });
+    } catch (error) {
+      await reportStreakBonusFailure({ provider: provider.id, transactionId: event.transactionId, userId: activityUserId }, error);
+    }
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,

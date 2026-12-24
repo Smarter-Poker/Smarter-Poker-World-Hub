@@ -57,7 +57,9 @@ async function call({ ip, query = {}, opened = true, env = {} }) {
         '../../../src/lib/offerwall/settlementAlert.mjs': {
           reportSettlement: async () => 'none',
           reportHeldConversion: async (event) => { held.push(event); return 'firing'; },
+          reportStreakBonusFailure: async () => {},
         },
+        '../../../src/lib/offerwall/streakBonus.mjs': { payStreakBonuses: async () => [] },
         '../../../src/lib/offerwall/activity.mjs': {
           activityEventFromSettle: (event) => (event.kind === 'credit' ? 'credit' : ''),
           offerIdFromPostback: () => '44',

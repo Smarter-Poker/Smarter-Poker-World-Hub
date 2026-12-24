@@ -93,3 +93,20 @@ export async function reportHeldConversion(event, { record = recordOperationalAl
     return 'unrecorded';
   }
 }
+
+export async function reportStreakBonusFailure(credit, failure, { record = recordOperationalAlerts } = {}) {
+  const error = String(failure?.message || failure || 'unknown').slice(0, 300);
+  console.error('[offerwall] streak bonus not paid', credit.provider, credit.transactionId, error);
+  try {
+    await record([{
+      source: SETTLEMENT_ALERT_SOURCE,
+      event_key: `MicroTaskStreakBonusNotPaid:${credit.provider}:${credit.transactionId}`,
+      alertname: 'MicroTaskStreakBonusNotPaid',
+      status: 'firing',
+      severity: 'error',
+      payload: { ...credit, error, summary: `A Micro Task streak bonus was not paid: ${error}` },
+    }]);
+  } catch (alertError) {
+    console.error('[offerwall] streak alert not recorded', alertError?.message || alertError);
+  }
+}
