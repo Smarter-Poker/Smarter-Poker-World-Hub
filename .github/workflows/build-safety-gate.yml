@@ -242,6 +242,11 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
+      # What the hourly signup funnel check reports, and where it sends it. No
+      # workflow ran this file until 2026-12-24. Needs no node_modules.
+      - name: Signup Funnel Alerts Are True And Go To The Store
+        run: node --test __tests__/signup-funnel-alerts-go-to-the-store.law.test.mjs
+
       - &restore-node-modules
         name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
@@ -1861,6 +1866,7 @@ jobs:
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
+            __tests__/spin-sweep-failure-names-its-reason.test.mjs \
             __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
             __tests__/trivia-money-watch.law.test.mjs \
