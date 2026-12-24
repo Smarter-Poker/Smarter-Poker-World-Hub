@@ -1111,10 +1111,11 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         <SmarterAccountUnlockGate
                             variant="editorial-wire"
                             context="hub-article"
+                            finish="smarterdesign"
                             redirectPath="/hub/news"
                         />
                     </div>
-                    <NewsletterCaptureBar variant="inline" pathname="/hub/article" />
+                    <NewsletterCaptureBar variant="inline" finish="smarterdesign" pathname="/hub/article" />
                 </article>
 
                 {/* Related Articles */}
