@@ -250,13 +250,77 @@ export function microTaskArtSlug(offer) {
   return hashPick(offer?.id || offer?.title || category, pool);
 }
 
+function extractFirstPartySlug(rawImage) {
+  const src = String(rawImage || '').trim();
+  if (!src) return '';
+  const match = src.match(/\/images\/micro-tasks\/([a-z0-9-]+?)(?:@600)?\.webp(?:\?.*)?$/i);
+  return match ? match[1] : '';
+}
+
 export function microTaskArtSrc(offer, width = 1200) {
-  const slug = microTaskArtSlug(offer);
+  const slug = extractFirstPartySlug(offer?.image) || microTaskArtSlug(offer);
   const suffix = Number(width) <= 600 ? '@600' : '';
   return `${MICRO_TASK_ART_BASE}/${slug}${suffix}.webp`;
 }
 
 export function microTaskArtSrcSet(offer) {
-  const slug = microTaskArtSlug(offer);
+  const slug = extractFirstPartySlug(offer?.image) || microTaskArtSlug(offer);
   return `${MICRO_TASK_ART_BASE}/${slug}@600.webp 600w, ${MICRO_TASK_ART_BASE}/${slug}.webp 1200w`;
+}
+
+function poolForOffer(offer) {
+  const category = artCategoryForOffer(offer);
+  if (category === 'featured-survey') return [FEATURED_SURVEY_SLUG];
+  if (category === 'kings-club') return [KINGS_CLUB_ART_SLUG];
+  if (category === 'quick-task') return [QUICK_TASK_ART_SLUG];
+  if (category === 'email-verify') return [EMAIL_VERIFY_ART_SLUG];
+  if (category === 'survey') {
+    const minutes = claimedMinutesOf(offer);
+    if (minutes > 0 && minutes < 5) return QUICK_SURVEY_ART;
+  }
+  return MICRO_TASK_ART[category] || MICRO_TASK_ART.generic;
+}
+
+/**
+ * Ensure no two consecutive cards in the visible feed share the exact same hero
+ * image path when the offer's category pool has at least 2 images.
+ */
+export function dedupeAdjacentOfferArt(offers) {
+  const rows = Array.isArray(offers) ? offers : [];
+  if (rows.length <= 1) return rows.slice();
+  const out = [];
+  let prevSrc = '';
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const offer = rows[i];
+    if (!offer || typeof offer !== 'object') {
+      out.push(offer);
+      prevSrc = '';
+      continue;
+    }
+    const currentSlug = extractFirstPartySlug(offer.image) || microTaskArtSlug(offer);
+    const currentSrc = `${MICRO_TASK_ART_BASE}/${currentSlug}.webp`;
+    if (prevSrc && currentSrc === prevSrc) {
+      const pool = poolForOffer(offer);
+      if (pool.length >= 2) {
+        const currentIdx = pool.indexOf(currentSlug);
+        const startIdx = currentIdx >= 0 ? currentIdx : 0;
+        let chosenSlug = currentSlug;
+        for (let step = 1; step < pool.length; step += 1) {
+          const candidate = pool[(startIdx + step) % pool.length];
+          if (`${MICRO_TASK_ART_BASE}/${candidate}.webp` !== prevSrc) {
+            chosenSlug = candidate;
+            break;
+          }
+        }
+        const nextSrc = `${MICRO_TASK_ART_BASE}/${chosenSlug}.webp`;
+        out.push(chosenSlug !== currentSlug ? { ...offer, image: nextSrc } : offer);
+        prevSrc = nextSrc;
+        continue;
+      }
+    }
+    out.push(offer);
+    prevSrc = currentSrc;
+  }
+  return out;
 }

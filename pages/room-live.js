@@ -118,6 +118,9 @@ function Camera({ group, venue, mode }) {
   // What this device has. null until the browser has answered.
   const [device, setDevice] = useState(null);
   const offered = useRef(false);
+  const page = useRef(null);
+  const [windowed, setWindowed] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
   function close() {
     const old = session.current;
@@ -685,9 +688,15 @@ function Camera({ group, venue, mode }) {
   async function expand() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else if (stage.current.requestFullscreen) await stage.current.requestFullscreen();
+      else if (page.current.requestFullscreen) await page.current.requestFullscreen();
       else video.current.webkitEnterFullscreen();
     } catch { setError('Full Screen Unavailable On This Device.'); }
+  }
+
+  // The page already fills the window. A tap may also hide the browser's own
+  // bars where the device allows it (an iPhone does not); never an error.
+  function fillScreen() {
+    if (!windowed && !document.fullscreenElement) page.current?.requestFullscreen?.()?.catch?.(() => {});
   }
 
   async function pictureInPicture() {
@@ -723,6 +732,24 @@ function Camera({ group, venue, mode }) {
       <option disabled={mask} value="0">No Video Delay</option>{[5, 15, 30].map(n => <option key={n} value={n}>{n} Second Delay</option>)}
     </select>
   </>;
+  // Dan, 2026-12-23: the camera opens in full screen, not in part of a page.
+  // Everything else moves into bars over the picture and a panel behind Options.
+  // The picture is fitted, never cropped: the host must see all that viewers
+  // will see before confirming that cards and private details are out of view.
+  const filled = !tv && !remote && !windowed && !idle && !['Loading', 'Stopping Camera'].includes(state);
+  useEffect(() => {
+    if (idle && !tv && !remote) { setSheet(false); if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); }
+  }, [idle]);
+  // A paused camera is resumed from the panel, so the panel stays open for it.
+  const panel = sheet || paused;
+  const launch = state === 'Private Preview' && <>
+    <label className="flex gap-3 items-start text-sm">
+      <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={consent} onChange={e => setConsent(e.target.checked)} />
+      I Have Permission To Film Everyone In View And Share With This Audience. Cards, Addresses And Private Details Are Out Of View.
+    </label>
+    {backup ? <button disabled={!consent || swapping} className={key} onClick={handoff}>End Previous Broadcast</button> :
+      <button disabled={!consent || swapping} className={key + ' sd-primary' + (filled ? ' flex-1' : '')} onClick={() => { fillScreen(); connect(true); }}>Go Live</button>}
+  </>;
   const overlay = floor && <div className="space-y-2 text-sm">
     <div className="flex flex-wrap gap-x-4 gap-y-1 font-semibold tabular-nums">
       <span>{floor.tables} Running</span><span>{floor.seated} Seated</span>
@@ -730,8 +757,11 @@ function Camera({ group, venue, mode }) {
     </div>
     {floor.games.length > 0 && <div>{floor.games.join(' · ')}</div>}
   </div>;
-  return <main className="smarterdesign min-h-screen bg-[#050e1b] text-white px-4 pt-8 pb-32">
-    <section className="sd-panel mx-auto max-w-4xl space-y-4 break-words">
+  const bar = 'absolute inset-x-0 z-20 px-3 text-white break-words';
+  return <main ref={page} data-camera-view={filled ? 'full' : 'page'}
+    className={filled ? 'smarterdesign fixed inset-0 z-[2147483000] h-[100dvh] overflow-hidden bg-black text-white' : 'smarterdesign min-h-screen bg-[#050e1b] text-white px-4 pt-8 pb-32'}>
+    <section className={filled ? 'contents' : 'sd-panel mx-auto max-w-4xl space-y-4 break-words'}>
+      <div className={filled ? 'hidden' : 'space-y-4'}>
       <p className="text-xs uppercase tracking-widest text-sky-200">Smarter.Poker / Room Camera</p>
       <h1 className="text-2xl font-bold">{info?.title || 'Stream The Room'}</h1>
       {mode && info && !info.host && <p role="alert">Host Access Required For Device Controls</p>}
@@ -743,20 +773,21 @@ function Camera({ group, venue, mode }) {
         watch={() => { if (state === 'Camera Live') connect(false); }} />}
       {dedicated && info?.host && <p>Dedicated Camera · Keep This Tab Visible. Hiding It Stops Capture.</p>}
       {info && <p className="text-sky-100">{choosingAudience ? ownAudience : info.audience} · Video Only</p>}
-      <div ref={stage} className={idle && (tv || remote) ? "hidden" : "relative overflow-hidden rounded-xl bg-black flex items-center justify-center"}>
-        <video className="w-full object-contain" ref={video} autoPlay muted playsInline
-          style={{ clipPath: masked, maxHeight: '100dvh', minHeight: 'min(22dvh,150px)', height: visibleFeed ? 'min(66dvh,560px)' : 'min(44dvh,380px)' }}
+      </div>
+      <div ref={stage} className={idle && (tv || remote) ? "hidden" : filled ? 'absolute inset-0 bg-black' : "relative overflow-hidden rounded-xl bg-black flex items-center justify-center"}>
+        <video className={filled ? 'h-full w-full object-contain' : 'w-full object-contain'} ref={video} autoPlay muted playsInline
+          style={filled ? { clipPath: masked } : { clipPath: masked, maxHeight: '100dvh', minHeight: 'min(22dvh,150px)', height: visibleFeed ? 'min(66dvh,560px)' : 'min(44dvh,380px)' }}
           onResize={e => setSize(e.target.videoWidth ? e.target.videoWidth + ' × ' + e.target.videoHeight : '')} />
         {cameras.length > 1 && <video style={{ clipPath: masked }} ref={secondary} autoPlay muted playsInline hidden={!second}
-          className="absolute right-2 top-2 w-1/3 max-h-40 rounded-lg border border-slate-400 bg-black object-contain" />}
-        {visibleFeed && <>
+          className={(filled ? 'top-20' : 'top-2') + " absolute right-2 w-1/3 max-h-40 rounded-lg border border-slate-400 bg-black object-contain"} />}
+        {visibleFeed && !filled && <>
           <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-2">
             <button className={button + ' !bg-slate-950/85'} aria-pressed={showOverlay} onClick={() => setShowOverlay(v => !v)}>
               {showOverlay ? 'Hide Info' : 'Show Info'}
             </button>
             {state === 'Broadcasting' && !paused && <button disabled={swapping} className={button} onClick={pauseCamera}>Privacy Pause</button>}
             {state === 'Broadcasting' && <button className={button + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>}
-            {state === 'Watching' && canExpand && <button className={button} onClick={expand}>Full Screen</button>}
+            {state === 'Watching' && canExpand && !windowed && <button className={button} onClick={expand}>Full Screen</button>}
           </div>
           {showOverlay && <div className="absolute inset-x-0 bottom-0 max-h-[55%] overflow-y-auto bg-slate-950/85 px-3 py-2 text-sm break-words">
             <div className="text-sky-100 font-semibold">{info?.title} · {paused ? 'Privacy Pause' : lag ? lag + 's Delay' : 'Live'} · Viewers: {viewers}</div>
@@ -764,6 +795,34 @@ function Camera({ group, venue, mode }) {
           </div>}
         </>}
       </div>
+      {filled && <>
+        <div className={bar + ' top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/85 to-transparent pb-6'}
+          style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+          <div className="min-w-0">
+            <div className="font-bold truncate">{info?.title || 'Stream The Room'}</div>
+            <div className="text-sm text-sky-100">{state === 'Private Preview' ? 'Only You Can See This' :
+              state === 'Broadcasting' ? (paused ? 'Privacy Pause' : 'Live') + ' · ' + viewers + ' Watching' + (delay ? ' · ' + delay + 's Delay' : '') :
+              state === 'Watching' ? viewers + ' Watching' + (lag ? ' · ' + lag + 's Delay' : '') : state}</div>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <button className={button} onClick={() => { setWindowed(true); setSheet(false); if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); }}>Exit Full Screen</button>
+          </div>
+        </div>
+        <div className={bar + ' bottom-0 space-y-3 bg-gradient-to-t from-black/90 via-black/75 to-transparent pt-8'}
+          style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+          {visibleFeed && showOverlay && !panel && overlay}
+          {quality === 'poor' && <p role="status" className="text-sm">Weak Signal. Check Wi-Fi Or Stop And Restart With Data Saver.</p>}
+          {accessNote && <p role="status" className="text-sm">{accessNote}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {!panel && launch}
+            {state === 'Broadcasting' && !paused && <button disabled={swapping} className={button} onClick={pauseCamera}>Privacy Pause</button>}
+            {!paused && <button className={button} aria-expanded={panel} onClick={() => setSheet(!sheet)}>{sheet ? 'Close Options' : 'Options'}</button>}
+            <button className={button + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>
+          </div>
+        </div>
+      </>}
+      <div className={!filled ? 'space-y-4' : panel
+        ? 'smarterdesign sd-panel absolute inset-x-2 bottom-24 z-30 max-h-[min(70dvh,calc(100dvh-11rem))] space-y-4 overflow-y-auto overscroll-contain !bg-[#071526] break-words' : 'hidden'}>
       <p aria-live="polite">{state}{visibleFeed && ' · ' + viewers + ' Watching'}</p>
       {state === 'Broadcasting' && <CameraHealth ends={session.current.ends} session={session.current} paused={paused} />}
       {state === 'Reconnecting' && <p role="status">Reconnecting And Rechecking Room Access.</p>}
@@ -774,7 +833,7 @@ function Camera({ group, venue, mode }) {
           onChange={e => setConsent(e.target.checked)} /> Everyone In View Consents To Resume.</label>
         <button className={button} disabled={!consent} onClick={resumeCamera}>Resume Camera</button>
       </div>}
-      {quality === 'poor' && <p role="status">Weak Signal. Check Wi-Fi Or Stop And Restart With Data Saver.</p>}
+      {!filled && quality === 'poor' && <p role="status">Weak Signal. Check Wi-Fi Or Stop And Restart With Data Saver.</p>}
       {state === 'Buffering' && <p role="status">Preparing A {delay} Second Delay. Video Is Still Private.</p>}
       {(visibleFeed || state === 'Private Preview') && <p className="text-sm text-sky-200 capitalize">
         {[size, quality && 'Connection: ' + quality, saver ? 'Data Saver' : 'Adaptive Video'].filter(Boolean).join(' · ')}
@@ -834,12 +893,7 @@ function Camera({ group, venue, mode }) {
           <button className={key} onClick={inspect}>Camera Setup</button>
           {group && <p className="text-sm">The Camera Stops At The Time Limit Or When The Games In Progress End. Game Status Is Checked Every 15 Seconds.</p>}
           {delay > 0 && <p className="text-sm text-sky-100">Video Is Delayed {delay} Seconds. Floor Counts Stay Current. Stop Now Discards Unsent Video.</p>}
-          <label className="flex gap-3 items-start">
-            <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={consent} onChange={e => setConsent(e.target.checked)} />
-            I Have Permission To Film Everyone In View And Share With This Audience. Cards, Addresses And Private Details Are Out Of View.
-          </label>
-          {backup ? <button disabled={!consent || swapping} className={key} onClick={handoff}>End Previous Broadcast</button> :
-            <button disabled={!consent || swapping} className={key + ' sd-primary'} onClick={() => connect(true)}>Go Live</button>}
+          {!filled && launch}
           {feedback && <p role="status">{feedback}</p>}
         </>}
         {state === 'Camera Live' && <button className={key} onClick={() => connect(false)}>Watch Live</button>}
@@ -848,7 +902,9 @@ function Camera({ group, venue, mode }) {
         {state === 'Watching' && angles.length > 1 && angles.map(n => <button key={n} className={key}
           aria-pressed={angle === n} onClick={() => choose(session.current, n)}>Camera {n}</button>)}
         {state === 'Watching' && canPip && <button className={button} onClick={pictureInPicture}>Picture In Picture</button>}
-        {!idle && state !== 'Loading' && state !== 'Broadcasting' && state !== 'Stopping Camera' && <button className={key + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>}
+        {windowed && !idle && !tv && !remote && <button className={button} onClick={() => { setWindowed(false); fillScreen(); }}>Full Screen</button>}
+        {filled && visibleFeed && <button className={button} aria-pressed={showOverlay} onClick={() => setShowOverlay(v => !v)}>{showOverlay ? 'Hide Info' : 'Show Info'}</button>}
+        {!filled && !idle && state !== 'Loading' && state !== 'Broadcasting' && state !== 'Stopping Camera' && <button className={key + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>}
         {state === 'Broadcasting' && <button className={key + ' !bg-red-900'} onClick={() => stop('Filming Permission Withdrawn.')}>Withdraw Consent</button>}
         {state === 'Broadcasting' && <button className={key} onClick={async () => {
           try { await navigator.clipboard.writeText(window.location.origin + base); setFeedback('Link Copied.'); }
@@ -861,11 +917,12 @@ function Camera({ group, venue, mode }) {
         {floor.directions && <a className={button} href={floor.directions} target="_blank" rel="noopener noreferrer">Get Directions</a>}
       </nav>}
       {state === 'Broadcasting' && <p role="status">{feedback}</p>}
-      {active && accessNote && <p role="status">{accessNote}</p>}
+      {!filled && active && accessNote && <p role="status">{accessNote}</p>}
       {state === 'Broadcasting' && group && alertStatus && <p role="status">
         {alertStatus === 'Unavailable' ? <>Live Alerts Unavailable. <button className={button} onClick={() => notify(session.current)}>Retry Alert</button></> : alertStatus}
       </p>}
       <button className="underline text-sky-200 py-2" onClick={() => window.history.back()}>Back</button>
+      </div>
     </section>
   </main>;
 }

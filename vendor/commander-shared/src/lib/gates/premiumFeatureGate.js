@@ -44,8 +44,8 @@ function readSessionToken() {
  *     pass table through the browser client.
  *
  * It now asks one authenticated route, FEATURE_ACCESS_ROUTE, which runs the
- * same checks in the same order as the API routes (VIP with expiry, then an
- * unexpired `daily_unlock_all` pass, then a pass for this feature).
+ * same checks in the same order as the API routes (Lifetime, VIP, the free first
+ * week, an unexpired `daily_unlock_all` pass, then a pass for this feature).
  *
  * Three outcomes:
  *   hasAccess: true                  the server said yes
@@ -61,7 +61,7 @@ function readSessionToken() {
  * @param {string} userId - User UUID. Only says "somebody is signed in": the
  *   server identifies the caller from their session and never from this value.
  * @param {string} featureKey - Feature identifier (e.g., 'bankroll_pro', 'poker_near_me', 'personal_assistant')
- * @returns {Promise<{hasAccess: boolean, isVip: boolean, expiresAt: Date|null, diamonds: number, passes?: object|null, isDailyUnlock?: boolean, unknown?: boolean, error?: string}>}
+ * @returns {Promise<{hasAccess: boolean, isVip: boolean, expiresAt: Date|null, diamonds: number, passes?: object|null, isDailyUnlock?: boolean, isTrial?: boolean, trialEndsAt?: Date|null, unknown?: boolean, error?: string}>}
  */
 export async function checkFeatureAccess(userId, featureKey) {
     if (!userId) return { hasAccess: false, isVip: false, expiresAt: null, diamonds: 0 };
@@ -95,7 +95,10 @@ export async function checkFeatureAccess(userId, featureKey) {
                 hasAccess,
                 isVip: hasAccess && isVip,
                 isDailyUnlock: hasAccess && body.reason === 'daily-pass',
-                // A pass shows a countdown. VIP does not.
+                // The free first week. It opens features and is not a membership.
+                isTrial: hasAccess && body.isTrial === true,
+                trialEndsAt: hasAccess && body.isTrial === true && body.expiresAt ? new Date(body.expiresAt) : null,
+                // A pass and the free week show a countdown. VIP does not.
                 expiresAt: hasAccess && !isVip && body.expiresAt ? new Date(body.expiresAt) : null,
                 diamonds: Number.isFinite(body.diamonds) ? body.diamonds : 0,
                 // What the passes cost, from the server. Null when it did not say.
