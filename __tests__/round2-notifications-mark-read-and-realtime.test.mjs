@@ -329,7 +329,7 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
     assert.match(markRead, /\.or\(FEED_VISIBLE_TYPE_OR_FILTER\)[\s\S]*?\.or\('read\.eq\.false,read\.is\.null,is_read\.eq\.false,is_read\.is\.null'\)/);
 
     const deleteApi = read('pages/api/notifications/delete.js');
-    assert.match(deleteApi, /applyRateLimit\(req, res, LIMITS\.write\)/);
+    assert.match(deleteApi, /applyRateLimit\(req, res, \{ \.\.\.LIMITS\.write, signedInUncapped: true \}\)/);
     assert.match(deleteApi, /Array\.isArray\(ids\) \? ids/);
 
     const markSeen = read('pages/api/notifications/mark-seen.js');
