@@ -15,7 +15,7 @@ import { readVipNextCharge } from '../src/lib/store/vipWallUsage.mjs';
 
 const RESET = '2027-01-01T00:00:00.000Z';
 const NOW = Date.parse('2026-12-24T18:00:00Z');
-const PRICES = { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1 };
+const PRICES = { rabbit_hunt: 10, time_bank_seconds: 15, throwable: 2, throwable_free: 10 };
 const USAGE = { rabbitHunts: 20, timeBanks: 38, throwables: 142, resetsAt: RESET };
 const CHARGE = { at: '2027-01-11T21:30:37.000Z', cents: 2000, first: true };
 const MEMBER = { state: 'member', lifetime: false, recurring: true, ending: false, tier: 'monthly', until: CHARGE.at };
@@ -28,7 +28,7 @@ const draw = (wall, view = {}, now = NOW) => renderToStaticMarkup(createElement(
 test('the statement: used, what it would have cost, the charge, the reset', () => {
   const text = draw({ usage: USAGE, prices: PRICES, nextCharge: CHARGE });
   assert.match(text, /Your First \$20 Charge Is On January 11, 2027\. Cancel Anytime\./);
-  assert.match(text, /402 Diamonds Your Use This Month Would Have Cost Without VIP/); // 20*5 + 38*5 + (142-30)*1
+  assert.match(text, /1,034 Diamonds Your Use This Month Would Have Cost Without VIP/); // 20*10 + 38*15 + (142-10)*2
   assert.match(text, /20 Of 500 Used/);
   assert.match(text, /Allowances Reset December 31 At 6:00 PM Central/);
   assert.match(draw({ usage: USAGE, prices: PRICES, nextCharge: { ...CHARGE, first: false } }), /Your Next \$20 Charge Is On/);

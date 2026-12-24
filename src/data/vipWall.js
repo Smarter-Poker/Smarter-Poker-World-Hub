@@ -20,13 +20,22 @@
 import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances.js';
 import { VIP_SIGNUP_PROMO } from '../lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
+import { PLAYER_NOTES_FREE } from '../lib/poker/playerNotesLimit.mjs';
 import { DAY_ALL_ACCESS, DAY_PASS_DIAMONDS, PRINTED_PASSES, TRIVIA_ENTRY_DIAMONDS, WEEK_ALL_ACCESS, passLength } from '../content/product/passes.mjs';
 
-/** feature_pricing.diamond_cost in production, read December 23, 2026. */
+/**
+ * What a player WITHOUT the card pays for one use: feature_pricing's
+ * diamond_cost_without_vip, never diamond_cost, which is the member's price past
+ * the allowance. `throwable_free` is that row's monthly_free_without_vip. The
+ * route sends the live figures; scripts/check-reward-catalog-drift.mjs (a
+ * required check) compares this printed copy with production.
+ */
 export const VIP_WALL_PRICES = Object.freeze({
-  rabbit_hunt: 5,
-  time_bank_seconds: 5,
-  throwable: 1,
+  rabbit_hunt: 10,
+  time_bank_seconds: 15,
+  throwable: 2,
+  throwable_free: 10,
+  all_in_squeeze: 10,
 });
 
 /**
@@ -40,9 +49,6 @@ export const VIP_WALL_PASS_KEYS = Object.freeze(
 
 /** The passes that open every feature at once. The route sends their prices too. */
 export const VIP_WALL_ALL_ACCESS_KEYS = Object.freeze([DAY_ALL_ACCESS, WEEK_ALL_ACCESS]);
-
-/** fn_use_throwable_v2: free throws a month without VIP. */
-export const FREE_THROWS_WITHOUT_VIP = 30;
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const diamonds = (n) => `${count(n)} ${Number(n) === 1 ? 'Diamond' : 'Diamonds'}`;
@@ -107,11 +113,11 @@ const ROWS = [
     without: (p) => `${diamonds(p.time_bank_seconds)} Each` },
   { id: 'squeeze', group: 'table', live: true,
     label: 'Card Squeeze', detail: 'Included On Your All-Ins',
-    without: () => NOT_SOLD },
+    without: (p) => `${diamonds(p.all_in_squeeze)} A Session` },
   { id: 'throwables', group: 'table', live: true, meter: 'throwables',
     label: 'Throwables',
     detail: `${count(VIP_MONTHLY_ALLOWANCES.throwables)} A Month`, lifetime: 'Unlimited',
-    without: (p) => `${FREE_THROWS_WITHOUT_VIP} Free, Then ${diamonds(p.throwable)} Each` },
+    without: (p) => `${count(p.throwable_free)} Free A Month, Then ${diamonds(p.throwable)} Each` },
   { id: 'emojis-and-tags', group: 'table', live: false,
     label: 'Emojis And Player Tags', detail: 'Every Pack', without: () => 'Sold By The Pack',
     waitingOn: 'The table emoji picker is not mounted on any Club Arena screen and no screen uses the player tag pack.' },
@@ -123,15 +129,12 @@ const ROWS = [
   { id: 'session-recap', group: 'edge', live: false,
     label: 'Session Recap', detail: 'After Every Session', without: () => 'Pass Only',
     waitingOn: 'No VIP gate exists; the recap is not a card perk yet.' },
-  { id: 'hand-history', group: 'edge', live: false,
-    label: 'Hand History And Replayer', detail: 'Full History, Export And Video Share', without: () => 'Last 7 Days',
-    waitingOn: 'Free for everyone today; no 7-day limit is enforced.' },
-  { id: 'player-notes', group: 'edge', live: false,
-    label: 'Player Notes', detail: 'Unlimited, With The Notes Library', without: () => 'A Starter Set Free',
-    waitingOn: 'Unlimited for everyone today; no free limit is enforced.' },
-  { id: 'advanced-stats', group: 'edge', live: false,
-    label: 'Advanced Stats', detail: 'Every Mode And Filter', without: () => 'Headline Only',
-    waitingOn: 'Free for everyone today; no gate exists.' },
+  { id: 'hand-history', group: 'edge', live: true,
+    label: 'Hand History And Replayer', detail: 'Every Hand In Full', without: () => 'Last 7 Days In Full, Then Results' },
+  { id: 'player-notes', group: 'edge', live: true,
+    label: 'Player Notes', detail: 'Unlimited', without: () => `${PLAYER_NOTES_FREE} Free` },
+  { id: 'advanced-stats', group: 'edge', live: true,
+    label: 'Advanced Stats', detail: 'Positions, 3-Bet, C-Bet And Aggression', without: () => 'Headline Stats And Results' },
 
   // ── Training ──
   { id: 'gto-training', group: 'training', live: true,
@@ -162,15 +165,13 @@ const ROWS = [
   { id: 'daily-diamonds', group: 'rewards', live: true,
     label: 'Double Daily Diamonds', detail: `Up To ${count(DAILY_WEEK.vip)} A Week`,
     without: () => `Up To ${count(DAILY_WEEK.free)} A Week` },
-  { id: 'streak-protection', group: 'rewards', live: false,
-    label: 'Streak Protection', detail: 'One Missed Day And One Trivia Freeze A Week', without: () => 'Bought With Diamonds',
-    waitingOn: 'No free weekly freeze exists for VIP.' },
+  { id: 'streak-protection', group: 'rewards', live: true,
+    label: 'Streak Protection', detail: 'One Missed Day In Seven Forgiven', without: () => 'Bought With Diamonds' },
   { id: 'vip-freeroll', group: 'rewards', live: false,
     label: 'Weekly VIP Freeroll', detail: 'Free Seat', without: () => 'Diamond Entry',
     waitingOn: 'No VIP-only event has been created.' },
-  { id: 'pack-bonus', group: 'rewards', live: false,
-    label: 'Diamond Packs', detail: '10 Percent Extra', without: () => 'Standard',
-    waitingOn: 'Checkout adds no VIP bonus.' },
+  { id: 'pack-bonus', group: 'rewards', live: true,
+    label: 'Diamond Pack Bonus', detail: 'On Every Pack', without: () => 'Bigger Packs Only' },
 
   // ── Status ──
   { id: 'vip-tag', group: 'status', live: true,
@@ -185,9 +186,8 @@ const ROWS = [
   { id: 'custom-avatar', group: 'status', live: true,
     label: 'Custom Avatars', detail: 'Avatar Builder, 5 Slots And Every VIP Avatar',
     gate: 'custom_avatar', without: dayPass('custom_avatar') },
-  { id: 'monthly-exclusive', group: 'status', live: false,
-    label: 'Monthly Exclusive And Loyalty Frames', detail: 'Kept Forever', without: () => NOT_SOLD,
-    waitingOn: 'Nothing issues them.' },
+  { id: 'monthly-cosmetic', group: 'status', live: true, card: true,
+    label: 'Frames And Auras To Keep', detail: 'One Each Paid Month, And A Loyalty Frame At 3, 6 And 12', without: () => NOT_SOLD },
 
   // ── Service ──
   { id: 'no-adverts', group: 'service', live: false,

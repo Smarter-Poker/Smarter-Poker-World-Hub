@@ -21,7 +21,6 @@
  * trial state can appear.
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
-import { FREE_THROWS_WITHOUT_VIP, VIP_WALL_PRICES } from '../../data/vipWall.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After this the expired screen stops and the ordinary offer returns. */
@@ -52,13 +51,15 @@ export function vipSavings(usage, serverPrices) {
   const used = parseVipUsage(usage);
   const prices = serverPrices || {};
   if (!used || METERS.some(({ id }) => used[id] === null)
-    || Object.keys(VIP_WALL_PRICES).some((key) => whole(prices[key]) === null)) return null;
+    || SAVING_PRICES.some((key) => whole(prices[key]) === null)) return null;
   return (
     used.rabbitHunts * prices.rabbit_hunt +
     used.timeBanks * prices.time_bank_seconds +
-    Math.max(0, used.throwables - FREE_THROWS_WITHOUT_VIP) * prices.throwable
+    Math.max(0, used.throwables - prices.throwable_free) * prices.throwable
   );
 }
+
+const SAVING_PRICES = ['rabbit_hunt', 'time_bank_seconds', 'throwable', 'throwable_free'];
 
 const METERS = [
   { id: 'rabbitHunts', label: 'Rabbit Hunts' },
