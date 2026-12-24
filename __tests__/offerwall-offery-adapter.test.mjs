@@ -93,12 +93,12 @@ test('paid Offery rows convert at 100 Diamonds per USD and unpaid rows drop', ()
   }), { env: ENV, userId: USER }).image, '');
 });
 
-test('quality gate exclusions drop payment offers and keep a 4-star 80 percent row', () => {
+test('quality gate exclusions drop payment and <4-star offers while keeping cold-click conversion', () => {
   assert.equal(offeryRequiresPayment(paidRow({
     offer: { name: 'Bank App', requirements: 'Deposit $20 and wager' },
   })), true);
   assert.equal(offeryPassesLocalQuality(paidRow({ rating: 3.9 })), false);
-  assert.equal(offeryPassesLocalQuality(paidRow({ conversion: 0.79 })), false);
+  assert.equal(offeryPassesLocalQuality(paidRow({ conversion: 0.25 })), true);
   assert.equal(offeryPassesLocalQuality(paidRow({ rating: 4.0, conversion: 0.80 })), true);
   assert.equal(mapOfferyAdapterOffer(paidRow({
     offer: { name: 'Credit Card Signup', requirements: 'Apply for a credit card' },
@@ -159,7 +159,7 @@ test('fetchOffers calls the Offery Offers API and hides a completed one-time off
   const request = new URL(calls[0].url);
   assert.equal(request.origin + request.pathname, 'https://offery.io/api/');
   assert.equal(request.searchParams.get('apiKey'), API_KEY);
-  assert.equal(request.searchParams.get('device'), 'Android');
+  assert.equal(request.searchParams.has('device'), false);
   assert.equal(calls[0].init.method, 'GET');
   assert.equal(calls[0].init.headers.Accept, 'application/json');
   assert.equal(offers.length, 1);

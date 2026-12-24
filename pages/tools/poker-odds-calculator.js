@@ -10,6 +10,7 @@ import PokerToolsPage from '../hub/poker-tools';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import { useRouter } from 'next/router';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -53,6 +54,7 @@ export default function PokerOddsCalculatorLander() {
                 style={{ background: '#070b14', padding: '8px 20px 48px' }}
             >
                 <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+                    <ProductVideo slug="plo5-plo6-odds-calculator" />
                     <SmarterCalculatorSaveBar
                         toolSlug="poker-odds-calculator"
                         toolName="Poker Odds Calculator"

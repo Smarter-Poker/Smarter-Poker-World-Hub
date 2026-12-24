@@ -320,8 +320,8 @@ test('tournament-style cards use hero art, Diamonds, and persisted discovery con
   assert.match(COMPONENT, /autoComplete="off"/);
   assert.match(COMPONENT, /spellCheck=\{false\}/);
   assert.match(COMPONENT, /handleSearchInputEscape/);
-  assert.match(COMPONENT, /Compact List/);
-  assert.match(COMPONENT, /Highest Success Rate|SORT_OPTIONS/);
+  assert.match(COMPONENT, /Compact/);
+  assert.match(COMPONENT, /SORT_OPTIONS/);
   assert.match(CARD, /microTaskArtSrc/);
   assert.match(CARD, /Diamonds/);
   assert.match(CARD_STYLES, /font-style:\s*italic|italic 900/);

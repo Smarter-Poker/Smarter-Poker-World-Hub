@@ -76,6 +76,66 @@ function wallTile(ctx = {}) {
   };
 }
 
+/**
+ * Structured reason a RewardTym fetch returned zero tiles. Never throws, so a
+ * sync can record why the partner is empty instead of dropping it silently.
+ */
+export function diagnoseRewardtymEmpty(ctx = {}) {
+  const env = ctx?.env || {};
+  const missingEnv = REWARDTYM_REQUIRED_ENV.filter((name) => !String(env?.[name] || '').trim());
+  if (missingEnv.length) {
+    return { provider: REWARDTYM_ADAPTER_ID, code: 'missing_env', missingEnv, offers: 0 };
+  }
+  if (!stableUserId(ctx?.userId)) {
+    return { provider: REWARDTYM_ADAPTER_ID, code: 'missing_user', missingEnv: [], offers: 0 };
+  }
+  const url = buildRewardtymWallUrl({ userId: ctx.userId, env });
+  if (!url || !clickUrlCarriesUserId(url, stableUserId(ctx.userId))) {
+    return { provider: REWARDTYM_ADAPTER_ID, code: 'wall_url_invalid', missingEnv: [], offers: 0 };
+  }
+  return { provider: REWARDTYM_ADAPTER_ID, code: 'ok', missingEnv: [], offers: 1 };
+}
+
+/**
+ * Tolerant reader for any partner list payload (array, or an object holding
+ * offers, data, items or results). A malformed payload yields an empty list and
+ * a diagnostic, never an exception, and a valid row is never dropped for an
+ * unrelated bad row.
+ */
+export function parseRewardtymOfferRows(payload) {
+  const diagnostics = { code: 'ok', received: 0, usable: 0, skipped: 0 };
+  let rows = [];
+  try {
+    if (Array.isArray(payload)) rows = payload;
+    else if (payload && typeof payload === 'object') {
+      for (const key of ['offers', 'data', 'items', 'results', 'campaigns']) {
+        if (Array.isArray(payload[key])) {
+          rows = payload[key];
+          break;
+        }
+        if (payload[key] && typeof payload[key] === 'object' && Array.isArray(payload[key].offers)) {
+          rows = payload[key].offers;
+          break;
+        }
+      }
+    }
+  } catch {
+    rows = [];
+  }
+  diagnostics.received = rows.length;
+  if (rows.length === 0) diagnostics.code = payload == null ? 'empty_response' : 'no_offer_list';
+  const usable = [];
+  for (const row of rows) {
+    const id = String(row?.id ?? row?.offer_id ?? row?.offerId ?? '').trim();
+    const title = String(row?.title ?? row?.name ?? '').trim();
+    if (id && title) usable.push(row);
+    else diagnostics.skipped += 1;
+  }
+  diagnostics.usable = usable.length;
+  if (rows.length > 0 && usable.length === 0) diagnostics.code = 'all_rows_unusable';
+  return { rows: usable, diagnostics };
+}
+
 function postbackResult(parsed) {
   if (!parsed || typeof parsed !== 'object') {
     return { verified: false };
@@ -100,8 +160,16 @@ const adapter = {
    * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
    */
   async fetchOffers(ctx) {
-    const tile = wallTile(ctx);
-    return tile ? [tile] : [];
+    try {
+      const tile = wallTile(ctx);
+      if (tile) return [tile];
+      const diagnostic = diagnoseRewardtymEmpty(ctx);
+      console.warn('[offerwall] rewardtym returned 0 offers', JSON.stringify(diagnostic));
+      return [];
+    } catch (error) {
+      console.warn('[offerwall] rewardtym fetch failed', error?.message || error);
+      return [];
+    }
   },
 
   /**
@@ -138,7 +206,11 @@ const adapter = {
    * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
    */
   async getFallbackTile(ctx) {
-    return wallTile(ctx);
+    try {
+      return wallTile(ctx);
+    } catch {
+      return null;
+    }
   },
 };
 

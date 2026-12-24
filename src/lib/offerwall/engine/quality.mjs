@@ -56,7 +56,6 @@ export function evaluateCatalogQuality(offer) {
   const rating = readRating(offer);
   const conversion = readConversion(offer);
   if (rating !== null && rating < MIN_RATING) reasons.push('rating_below_min');
-  if (conversion !== null && conversion < MIN_CONVERSION) reasons.push('conversion_below_min');
   if (BLOCKED.test(textOf(offer))) reasons.push('blocked_category');
   if (ADS.test(textOf(offer))) reasons.push('third_party_ad');
   if (offer.kind === 'wall') reasons.push('hosted_wall');

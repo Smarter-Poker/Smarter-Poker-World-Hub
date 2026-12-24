@@ -395,6 +395,10 @@ export function resolveNotificationRoute(n) {
     if (t === 'monthly_magazine_draft_ready') {
         return '/admin/newsletter';
     }
+    // The release early warning (last days of the month) opens the studio too (admins only receive it).
+    if (t === 'monthly_magazine_preflight') {
+        return '/admin/newsletter';
+    }
 
     // ── 8. Generic payload shapes, for types we do not know by name ────
     const pageType = pick(d, 'page_type', 'pageType');

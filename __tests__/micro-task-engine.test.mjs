@@ -65,10 +65,17 @@ test('quality gate drops blocked categories, ads, low rating, and low conversion
     { title: 'Klover - Instant Cash Advance', description: 'Instant cash advance.', clickUrl: 'https://example.test/4' },
     { title: 'Experian', description: 'Sign up & check credit report for $1', clickUrl: 'https://example.test/5' },
     { title: 'Thrillz - Real Money Games', description: 'Win real cash prizes.', clickUrl: 'https://example.test/6' },
-    { title: 'Low Cvr OGAds', provider: 'ogads', category: 'app-installs', conversion: '17.68', clickUrl: 'https://example.test/7' },
   ]) {
     assert.equal(evaluateCatalogQuality(roe8).ok, false, roe8.title);
   }
+  // Cold-click network CVR under 80% is NOT post-start completion failure and stays eligible
+  assert.equal(evaluateCatalogQuality({
+    title: 'Valid Cvr OGAds Install',
+    provider: 'ogads',
+    category: 'app-installs',
+    conversion: '17.68',
+    clickUrl: 'https://example.test/7',
+  }).ok, true);
   assert.equal(evaluateCatalogQuality({
     title: 'JustPlay',
     description: 'Play free games.',

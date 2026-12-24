@@ -8,7 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { LIMITS, applyRateLimit, rateLimit } from '../../../src/lib/apiRateLimit';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 
@@ -61,6 +61,7 @@ export default async function handler(req, res) {
     // VIP/Pro gate check (Infrastructure ready)
     // We enforce read/write access via premiumFeatureGate
     const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
+    if (sendGateUnavailable(res, access)) return;
     if (!access.hasAccess) {
         return res.status(403).json({ error: 'Bankroll Pro or VIP required to use Player Notes' });
     }

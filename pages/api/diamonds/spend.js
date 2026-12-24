@@ -35,6 +35,7 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { readVipEntitlement } from '../../../src/lib/gates/serverFeatureGate';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -153,26 +154,19 @@ export default async function handler(req, res) {
             referenceId = `spend:${userId}:${raw}`;
         }
 
-        // ── VIP plays free. Decided here, from the row, not from the client. ──
-        // Same truth definition as /api/vip/check-status and award_diamonds_v2:
-        // is_vip alone is not enough, expiry is enforced, and a non-lifetime
-        // tier with no expiry reads as lapsed.
-        const { data: profile, error: profileErr } = await supabase
-            .from('profiles')
-            .select('diamonds, is_vip, vip_tier, vip_expires_at')
-            .eq('id', userId)
-            .maybeSingle();
+        // ── VIP plays free. Decided here, by the one entitlement answer. ──
+        // `isVip` is Lifetime or a running membership. The free first week and a
+        // pass open features; they do not waive a Diamond charge.
+        const [entitlement, { data: profile, error: profileErr }] = await Promise.all([
+            readVipEntitlement(supabase, userId),
+            supabase.from('profiles').select('diamonds').eq('id', userId).maybeSingle(),
+        ]);
 
-        if (profileErr || !profile) {
-            console.warn('[Spend] profile lookup failed:', profileErr?.message);
+        if (!entitlement || profileErr || !profile) {
+            console.warn('[Spend] profile or membership lookup failed:', profileErr?.message);
             return res.status(500).json({ success: false, error: 'Could not read balance' });
         }
-
-        const isVip = profile.is_vip === true && (
-            profile.vip_tier === 'lifetime'
-                ? true
-                : Boolean(profile.vip_expires_at) && new Date(profile.vip_expires_at) > new Date()
-        );
+        const { isVip } = entitlement;
 
         if (isVip) {
             return res.status(200).json({
