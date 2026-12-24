@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/poker-dealer-toke-tracker.mjs';
 import facts from '../../src/content/product/facts/poker-dealer-toke-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -56,6 +57,7 @@ function PokerDealerTokeTrackerPage() {
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-dealer-toke-tracker.md"
       markdownUrl="https://smarter.poker/features/poker-dealer-toke-tracker.md"
+      video={<ProductVideo slug="poker-dealer-toke-tracker" />}
       features={features}
       howItWorks={howItWorks}
       faqs={faqs}
