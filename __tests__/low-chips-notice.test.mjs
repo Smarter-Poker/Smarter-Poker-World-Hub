@@ -231,7 +231,7 @@ test('the look and the words: official logo, his address, a real link behind eve
 });
 
 test('the text choice says what the law asks for and is never made for the player', () => {
-    assert.equal(LOW_CHIP_TEXTS_LABEL, 'Text Me When I Am Low On Chips');
+    assert.equal(LOW_CHIP_TEXTS_LABEL, 'Text Me When I Am Low On Chips Or Have Free Chips Waiting');
     for (const must of [/Up To 2 Texts A Month/, /Message And Data Rates May Apply/, /Reply STOP/, /HELP/, /Not A Condition/, /Automated Promotional Texts/, /Free Chips Waiting/]) assert.match(LOW_CHIP_TEXTS_TERMS, must);
     const card = readFileSync(new URL('../src/components/notifications/LowChipTextsCard.jsx', import.meta.url), 'utf8');
     assert.match(card, /\[checked, setChecked\] = useState\(false\)/);
@@ -240,7 +240,7 @@ test('the text choice says what the law asks for and is never made for the playe
 
 test('signup states the quarter unlock rule in the words Club Arena uses', () => {
     const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
-    assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock.'));
+    assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));
     assert.doesNotMatch(signup, /Qualifying Fees Equal To Four Times All Promo Chips Received/);
 });
 
