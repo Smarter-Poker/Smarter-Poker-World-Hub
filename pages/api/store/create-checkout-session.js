@@ -56,6 +56,11 @@ import {
   loadActiveDiamondPackageCatalog,
   resolveDiamondPackage,
 } from '../../../src/lib/store/diamondPackageCatalog.mjs';
+import {
+  freezeDiamondPackBonus,
+  loadDiamondPackOffers,
+  withAccountPackBonus,
+} from '../../../src/lib/store/diamondPackOffers.mjs';
 const {
   requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
@@ -1548,6 +1553,7 @@ async function inspectLinkedCheckout(type, userId, row, identity) {
           requestId: identity.requestId,
           url: session.url,
           status: session.status,
+          recordId: row.id,
         }
       : { initializing: true };
   } catch (error) {
@@ -2140,6 +2146,30 @@ export default async function handler(req, res) {
         }
       }
       let checkoutOffer = buildCheckoutOffer(type, preparedCheckout, user.id);
+      /* THE PACK BONUS depends on the buyer (diamondPackOffers.mjs). A shopper
+         may confirm their own offer or the visitor's catalog, which an older
+         page still shows: the price is the same, and the purchase always pays
+         the account's own bonus. A Club Shop quote is worked out from the
+         visitor's catalog, so it never depends on a bonus that can be used up. */
+      let accountCheckout = null;
+      if (type === 'diamonds') {
+        const accountPackages = withAccountPackBonus(
+          preparedCheckout.resolvedPackages,
+          await loadDiamondPackOffers(getSupabase(), user.id),
+          {
+            idOf: (pkg) => pkg.key,
+            cart: preparedCheckout.resolvedPackages.reduce((n, pkg) => n + pkg.quantity, 0) > 1,
+          }
+        );
+        const checkoutTotals = accountPackages && getDiamondCheckoutTotals(accountPackages);
+        if (checkoutTotals) accountCheckout = { resolvedPackages: accountPackages, checkoutTotals };
+        const accountOffer =
+          accountCheckout && !redemptionIntent
+            ? buildCheckoutOffer(type, accountCheckout, user.id)
+            : null;
+        if (accountOffer && exactJsonValueMatches(rawOfferConfirmation, accountOffer))
+          checkoutOffer = accountOffer;
+      }
       if (!checkoutOffer) {
         return res.status(503).json({
           success: false,
@@ -2176,7 +2206,12 @@ export default async function handler(req, res) {
             },
           });
         }
-        if (!canCreditDiamondWallet(walletBalance, preparedCheckout.checkoutTotals?.credit)) {
+        if (
+          !canCreditDiamondWallet(
+            walletBalance,
+            (accountCheckout || preparedCheckout).checkoutTotals?.credit
+          )
+        ) {
           return res.status(409).json({
             success: false,
             error: {
@@ -2353,6 +2388,24 @@ export default async function handler(req, res) {
         });
       }
       if (existingCheckout?.url) {
+        // The open checkout pays what this shopper has just confirmed.
+        if (
+          type === 'diamonds' &&
+          !(await freezeDiamondPackBonus(
+            getSupabase(),
+            existingCheckout.recordId,
+            user.id,
+            checkoutOffer.totalBonus
+          ))
+        ) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
+            },
+          });
+        }
         return res.status(200).json({
           success: true,
           duplicate: true,
@@ -2858,7 +2911,7 @@ export default async function handler(req, res) {
         }));
 
         // Use SERVER-SIDE values only: never trust client amounts
-        sessionConfig.line_items = resolvedPackages.map((pkg) => ({
+        sessionConfig.line_items = (accountCheckout || preparedCheckout).resolvedPackages.map((pkg) => ({
           price_data: {
             currency: 'usd',
             product_data: {
@@ -2871,9 +2924,9 @@ export default async function handler(req, res) {
           quantity: pkg.quantity,
         }));
 
-        // Aggregate totals for the single pending purchase row. The Stripe
-        // webhook credits diamonds_amount + bonus_diamonds from this row, so
-        // the totals here must cover EVERY line item and its quantity.
+        // Aggregate totals for the single pending purchase row, covering EVERY
+        // line item and its quantity. bonus_diamonds starts at the visitor's
+        // bonus; the freeze below writes this account's own.
         const totalDiamonds = preparedCheckout.checkoutTotals.diamonds;
         const totalBonus = preparedCheckout.checkoutTotals.bonus;
         const totalUsd = preparedCheckout.checkoutTotals.cardChargeUsd;
@@ -2938,6 +2991,23 @@ export default async function handler(req, res) {
               },
             });
           }
+          if (
+            recovered?.url &&
+            !(await freezeDiamondPackBonus(
+              getSupabase(),
+              recovered.recordId,
+              user.id,
+              checkoutOffer.totalBonus
+            ))
+          ) {
+            return res.status(409).json({
+              success: false,
+              error: {
+                code: 'OFFER_CONFIRMATION_MISMATCH',
+                message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
+              },
+            });
+          }
           if (recovered?.url) {
             return res.status(200).json({
               success: true,
@@ -2976,6 +3046,22 @@ export default async function handler(req, res) {
             error: {
               code: 'PURCHASE_RECORD_FAILED',
               message: 'Could not initialize purchase. Please try again.',
+            },
+          });
+        }
+        if (
+          !(await freezeDiamondPackBonus(
+            getSupabase(),
+            purchase.id,
+            user.id,
+            checkoutOffer.totalBonus
+          ))
+        ) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
             },
           });
         }

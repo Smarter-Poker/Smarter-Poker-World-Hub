@@ -446,7 +446,7 @@ test('Diamond package cards expose a readable commerce hierarchy without ornamen
   }
   assert.match(showcase, /className=\{styles\.packageBreakdown\}[\s\S]{0,80}?data-package-bonus/);
   assert.match(showcase, /<dt>Base Amount<\/dt>/);
-  assert.match(showcase, /<dt>Bonus<\/dt>/);
+  assert.match(showcase, /<dt>\{pkg\.bonusLabel \|\| 'Bonus'\}<\/dt>/);
   assert.match(showcase, /<span>Price<\/span>[\s\S]*?\$\{formatStoreUsd\(pkg\.price/);
   assert.match(showcase, /catalogState === 'database'\s*\?\s*'Buy Package'/);
   assert.match(showcase, /catalogState === 'loading'[\s\S]*?'Verifying\.\.\.'/);
