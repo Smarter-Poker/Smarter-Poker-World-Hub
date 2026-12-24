@@ -157,7 +157,7 @@ export default function MicroTaskHealthPage() {
             <h2>Postback Canary ({canary.ok ? 'All Partners Pass' : `Failing: ${(canary.failed || []).join(', ')}`})</h2>
             <ul>
               {(canary.results || []).map((row) => (
-                <li key={row.id}>{row.id}: unsigned {row.refusalStatus}, dry run {row.dryRunStatus}</li>
+                <li key={row.id}>{`${row.id}: Unsigned ${row.refusalStatus}, Dry Run ${row.dryRunStatus}`}</li>
               ))}
             </ul>
           </section>
