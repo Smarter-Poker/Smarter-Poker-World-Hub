@@ -111,6 +111,7 @@ export const VIP_FEATURE_MATRIX = {
       'Basic session logging',
       'Win/loss tracking',
       'Simple profit graph',
+      'Player notes (25)',
     ],
     vip: [
       'Advanced analytics dashboard',

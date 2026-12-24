@@ -51,6 +51,7 @@ import {
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     normalizeIssueManifest,
+    normalizeManifestReaderHand,
     normalizeSignaturePageCount,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
@@ -58,6 +59,7 @@ import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
 import { attachPlayerStoriesToManifest } from './playerStories.mjs';
 import { loadPrintablePlayerStories } from './playerStoryServer.mjs';
+import { loadPickedReaderHand } from './readerHandServer.mjs';
 import { readStoredReaderStats } from './readerFavorites.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
@@ -2098,6 +2100,8 @@ export function buildMagazineManifestFromVault({
             coverImageStoragePath,
         },
         pages: taggedPages,
+        // Only a hand an admin picked with the player's permission survives the normalizer.
+        readerHand: normalizeManifestReaderHand(overrides?.readerHand),
     });
 
     // Art direction: one real picture per placement, no placeholders, brand art on
@@ -2268,6 +2272,10 @@ export async function compileMonthlyMagazineIssue(
     // rows for this month, built from the facts the player agreed to. A read
     // failure returns none, so a failure can only ever leave a story out.
     const printableStories = await loadPrintablePlayerStories(client, period);
+    // The Reader Hand Of The Month prints only when an admin approved and picked
+    // it for this month, with the player's permission (readerHands.mjs). A read
+    // failure returns none.
+    const pickedReaderHand = await loadPickedReaderHand(client, period);
     // Reader favorites for New On Smarter.Poker: the cached numbers the daily
     // refresh keeps (readerFavorites.mjs); null or stale keeps newest first.
     const storedReaderStats = readerStats === undefined ? await readStoredReaderStats(client) : readerStats;
@@ -2316,6 +2324,8 @@ export async function compileMonthlyMagazineIssue(
             pinnedVaultItemId,
             siteUrl,
             nowMs,
+            // The picked Reader Hand Of The Month rides on the manifest the gate audits (readerHands.mjs).
+            readerHand: pickedReaderHand,
             // The cached reader numbers (the daily refresh's run row); never PostHog here.
             readerStats: storedReaderStats,
         };

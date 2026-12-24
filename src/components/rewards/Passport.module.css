@@ -249,6 +249,36 @@
 .visitNotice img {
   object-fit: contain;
 }
+.missed {
+  width: min(330px, calc(100vw - 52px));
+}
+.missed p {
+  margin: 5px 0 10px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.visitNotice .missed button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 7px;
+  border: 1px solid #62829a;
+  background: linear-gradient(160deg, #25445d, #0d1c2c);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.visitNotice .missed .primary {
+  border-color: #83badc;
+  background: linear-gradient(#205f93, #102e50);
+}
+.visitNotice .missed button:disabled {
+  opacity: 0.6;
+}
+.protect {
+  margin-top: 6px;
+}
+.protect button {
+  margin: 4px 8px 4px 0;
+}
 .visitNotice strong,
 .visitNotice a {
   display: block;

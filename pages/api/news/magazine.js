@@ -755,8 +755,11 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
     // A player story goes out only while its permission still stands: a story
     // withdrawn since the compile is taken out of what is published.
     const beforeStories = manifest.playerStories?.length || 0;
+    const beforeReaderHand = Boolean(manifest.readerHand);
     manifest = await keepStillGrantedPlayerStories(sb, manifest);
-    if (wasAlreadyPublished && issue?.id && (manifest.playerStories?.length || 0) !== beforeStories) {
+    const printChanged =
+        (manifest.playerStories?.length || 0) !== beforeStories || Boolean(manifest.readerHand) !== beforeReaderHand;
+    if (wasAlreadyPublished && issue?.id && printChanged) {
         await sb
             .from('magazine_issues')
             .update({ manifest_json: manifest, pdf_url: null, pdf_storage_path: null, updated_at: new Date().toISOString() })
