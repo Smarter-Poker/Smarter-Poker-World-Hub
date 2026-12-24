@@ -192,6 +192,9 @@ export async function routeIsLive(url, { fetchImpl = fetch } = {}) {
 /** Writer model: the same model the site's translate route already uses. */
 export const FEATURE_WIRE_MODEL = 'claude-haiku-4-5-20251001';
 
+/** Used only when the main writer turns work away. */
+export const BACKUP_WRITER_MODEL = 'grok-4.7';
+
 const MAX_PRS_PER_RUN = 80;
 const MAX_BODY_CHARS = 700;
 
@@ -496,14 +499,57 @@ export async function writerFailureText(res) {
         try { json = JSON.parse(body); } catch { json = null; }
         const type = str(json?.error?.type);
         const message = str(json?.error?.message || (json ? '' : body));
-        detail = [type, message].filter(Boolean).join(': ').replace(/sk-[A-Za-z0-9_-]+/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 140);
+        detail = [type, message].filter(Boolean).join(': ').replace(/(?:sk|xai)-[A-Za-z0-9_-]+/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 140);
     } catch {
         detail = '';
     }
     return `feature wire writer answered ${status}${detail ? ` (${detail})` : ''}`;
 }
 
-export async function callWriter({ system, user, apiKey, fetchImpl }) {
+/**
+ * One writer for every magazine desk. When the main writer turns the work away
+ * (no credit, a refused key, an overload), the backup writer gets the same
+ * rules and the same text, and its answer passes the same checks. Until
+ * 2026-12-24 one empty account stopped every write-up for two days. A timeout
+ * is not retried here, so a slow provider cannot use up the run's time.
+ */
+export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = process.env.XAI_API_KEY || '' }) {
+    try {
+        return await callMainWriter({ system, user, apiKey, fetchImpl });
+    } catch (err) {
+        if (!backupKey || !/writer answered \d/.test(str(err?.message))) throw err;
+        try {
+            const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
+            console.warn('[featureWire] backup writer used:', err.message);
+            return text;
+        } catch (backupErr) {
+            // The main writer's reason comes first: it names what to fix.
+            throw new Error(`${err.message}; backup: ${str(backupErr?.message || backupErr).slice(0, 80)}`);
+        }
+    }
+}
+
+/** The second provider, an account the site already uses. */
+async function callBackupWriter({ system, user, apiKey, fetchImpl }) {
+    const res = await fetchImpl('https://api.x.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(35_000),
+        body: JSON.stringify({
+            model: BACKUP_WRITER_MODEL,
+            max_tokens: 8000,
+            temperature: 0.2,
+            reasoning_effort: 'low',
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        }),
+    });
+    if (!res || !res.ok) throw new Error(await writerFailureText(res));
+    const text = str((await res.json())?.choices?.[0]?.message?.content);
+    if (!text) throw new Error('feature wire writer returned no text');
+    return text;
+}
+
+async function callMainWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
