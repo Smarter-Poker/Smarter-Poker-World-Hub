@@ -24,7 +24,7 @@ test('script execution telemetry regression runs as a blocking U4.3 precheck', (
   assert.match(steps, /node --test __tests__\/openclaw-script-execution-log\.test\.mjs/);
   assert.doesNotMatch(steps, /continue-on-error:\s*true/);
   // The live half runs after every merge, where its answer has a reader.
-  assert.match(readFileSync(join(root, 'scripts/ci/live-drift.mjs'), 'utf8'), /'scripts\/ci\/check-cron-liveness\.mjs'/);
+  assert.match(readFileSync(path.join(root, 'scripts/ci/live-drift.mjs'), 'utf8'), /'scripts\/ci\/check-cron-liveness\.mjs'/);
 });
 
 test('dispatcher outcome tests exercise success, failure, timeout, retry and telemetry outage', () => {
