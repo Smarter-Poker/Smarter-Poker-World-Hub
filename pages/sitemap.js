@@ -182,6 +182,7 @@ const CORE_HUB_LINKS = [
   { href: '/research/plo5-plo6-starting-hand-equity', label: 'PLO5 And PLO6 Starting Hand Equity Tables' },
   { href: '/compare', label: 'Poker Platform & Room Comparisons' },
   { href: '/compare/decision-matrix', label: 'Poker Decision & Recommendation Matrix (20 Audited Scenarios)' },
+  { href: '/reviews', label: 'Customer Reviews' },
   { href: '/authors', label: 'Editorial Desks & Quantitative Research Authors' },
   { href: '/authors/quantitative-solver-desk', label: 'Smarter.Poker Quantitative Solver Desk' },
   { href: '/authors/live-venue-intelligence-team', label: 'Smarter.Poker Live Venue Intelligence Team' },

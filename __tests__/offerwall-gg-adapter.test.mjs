@@ -105,7 +105,9 @@ test('fetchOffers maps the documented catalogue and keeps click URLs attributed'
     },
   });
 
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls.some((c) => String(c.url).includes('/api/v1/offers')), true);
+  assert.equal(calls.some((c) => String(c.url).includes('/api/v1/surveys')), true);
   assert.equal(calls[0].init.headers['X-Api-Key'], SECRET);
   assert.equal(String(calls[0].url).includes(SECRET), false);
   assert.equal(offers.length, 2);

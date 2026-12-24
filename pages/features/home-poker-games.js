@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/home-poker-games.mjs';
 import facts from '../../src/content/product/facts/home-poker-games.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -56,6 +57,7 @@ function HomePokerGamesPage() {
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/home-poker-games.md"
       markdownUrl="https://smarter.poker/features/home-poker-games.md"
+      video={<ProductVideo slug="home-poker-games" />}
       features={features}
       howItWorks={howItWorks}
       faqs={faqs}

@@ -177,3 +177,38 @@
     font-size: clamp(2.05rem, 9.5vw, 2.9rem) !important;
   }
 }
+
+/* Opt-in: the title opens with the real Smarter.Poker wordmark artwork. */
+.wordmarkTitle .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.32em;
+  row-gap: 2px;
+}
+.wordmark {
+  display: block;
+  height: clamp(30px, 4.4vw, 46px);
+  width: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.6));
+}
+.wordmarkSuffix {
+  line-height: 1;
+}
+/* Phones, wordmark headers (magazine): the copy fills the width there, so the
+   newspaper art sits behind the words. Dim the art and give the copy a dark
+   halo so every line reads clearly (Dan, 2026-12-23). */
+@media (max-width: 600px) {
+  .wordmarkTitle .scene {
+    width: 64%;
+    opacity: 0.38;
+    mask-image: linear-gradient(90deg, transparent, #0003 30%, #0008 70%, #000c);
+  }
+  .wordmarkTitle .copy {
+    text-shadow: 0 1px 2px #02070d, 0 0 10px rgba(2, 7, 13, 0.9);
+  }
+  .wordmarkTitle .wordmark {
+    height: clamp(26px, 7.2vw, 34px);
+  }
+}
