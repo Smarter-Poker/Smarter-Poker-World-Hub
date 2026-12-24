@@ -130,10 +130,10 @@ test('paid GemiAd rows convert at 100 Diamonds per USD and unpaid rows drop', ()
   assert.equal(mapGemiadAdapterOffer(paidRow({ payout: '0' }), { env: ENV, userId: USER }), null);
 });
 
-test('quality exclusions drop gambling, payment, low rating, and low conversion', () => {
+test('quality exclusions drop gambling, payment, and low rating while keeping cold-click conversion', () => {
   assert.equal(gemiadRequiresPayment(paidRow({ name: 'Casino deposit bonus' })), true);
   assert.equal(gemiadPassesLocalQuality(paidRow({ rating: 3.9 })), false);
-  assert.equal(gemiadPassesLocalQuality(paidRow({ conversion: 0.79 })), false);
+  assert.equal(gemiadPassesLocalQuality(paidRow({ conversion: 0.25 })), true);
   assert.equal(gemiadPassesLocalQuality(paidRow({ rating: 4.0, conversion: 0.80 })), true);
   assert.equal(mapGemiadAdapterOffer(paidRow({ name: 'Credit card signup' }), { env: ENV, userId: USER }), null);
   assert.equal(mapGemiadAdapterOffer(paidRow({ description: 'Requires a purchase' }), { env: ENV, userId: USER }), null);
