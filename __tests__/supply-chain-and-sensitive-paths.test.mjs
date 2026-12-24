@@ -20,7 +20,6 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { requiredGate } from './helpers/required-gate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKFLOW = 'build-safety-gate.yml';
@@ -188,7 +187,9 @@ test(`the required job ${JOB} runs all three checks`, () => {
   const text = readFileSync(join(ROOT, '.github/workflows', WORKFLOW), 'utf8');
   const start = text.search(new RegExp(`^  ${JOB}:\\s*$`, 'm'));
   assert.ok(start >= 0, `job ${JOB} not found in ${WORKFLOW}`);
-  assert.ok(JOB in requiredGate(text).parts, `${JOB} is not a part of the required gate`);
+  // Read as text: this file runs before any package is installed.
+  const gate = text.slice(text.search(/^  safety-checks:\s*$/m));
+  assert.match(gate.slice(0, gate.indexOf('\n    steps:')), new RegExp(`\\n    needs: \\[[^\\]]*\\b${JOB}\\b`), `${JOB} is not a part of the required gate`);
   const rest = text.slice(start + 1);
   const next = rest.search(/^  [A-Za-z0-9_-]+:\s*$/m);
   const job = next === -1 ? rest : rest.slice(0, next);
