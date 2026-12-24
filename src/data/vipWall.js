@@ -22,11 +22,18 @@ import { VIP_SIGNUP_PROMO } from '../lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
 import { DAY_PASS_DIAMONDS, TRIVIA_ENTRY_DIAMONDS } from '../content/product/passes.mjs';
 
-/** feature_pricing.diamond_cost in production, read December 23, 2026. */
+/**
+ * What a player WITHOUT the card pays for one use: feature_pricing's
+ * diamond_cost_without_vip, never diamond_cost, which is the member's price past
+ * the allowance. `throwable_free` is that row's monthly_free_without_vip. The
+ * route sends the live figures; scripts/check-reward-catalog-drift.mjs (a
+ * required check) compares this printed copy with production.
+ */
 export const VIP_WALL_PRICES = Object.freeze({
-  rabbit_hunt: 5,
-  time_bank_seconds: 5,
-  throwable: 1,
+  rabbit_hunt: 10,
+  time_bank_seconds: 15,
+  throwable: 2,
+  throwable_free: 10,
 });
 
 /**
@@ -37,9 +44,6 @@ export const VIP_WALL_PRICES = Object.freeze({
 export const VIP_WALL_PASS_KEYS = Object.freeze(
   ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training', 'custom_avatar']
 );
-
-/** fn_use_throwable_v2: free throws a month without VIP. */
-export const FREE_THROWS_WITHOUT_VIP = 30;
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const diamonds = (n) => `${count(n)} ${Number(n) === 1 ? 'Diamond' : 'Diamonds'}`;
@@ -108,7 +112,7 @@ const ROWS = [
   { id: 'throwables', group: 'table', live: true, meter: 'throwables',
     label: 'Throwables',
     detail: `${count(VIP_MONTHLY_ALLOWANCES.throwables)} A Month`, lifetime: 'Unlimited',
-    without: (p) => `${FREE_THROWS_WITHOUT_VIP} Free, Then ${diamonds(p.throwable)} Each` },
+    without: (p) => `${count(p.throwable_free)} Free A Month, Then ${diamonds(p.throwable)} Each` },
   { id: 'emojis-and-tags', group: 'table', live: false,
     label: 'Emojis And Player Tags', detail: 'Every Pack', without: () => 'Sold By The Pack',
     waitingOn: 'The table emoji picker is not mounted on any Club Arena screen and no screen uses the player tag pack.' },
@@ -165,9 +169,8 @@ const ROWS = [
   { id: 'vip-freeroll', group: 'rewards', live: false,
     label: 'Weekly VIP Freeroll', detail: 'Free Seat', without: () => 'Diamond Entry',
     waitingOn: 'No VIP-only event has been created.' },
-  { id: 'pack-bonus', group: 'rewards', live: false,
-    label: 'Diamond Packs', detail: '10 Percent Extra', without: () => 'Standard',
-    waitingOn: 'Checkout adds no VIP bonus.' },
+  { id: 'pack-bonus', group: 'rewards', live: true,
+    label: 'Diamond Pack Bonus', detail: 'On Every Pack', without: () => 'Bigger Packs Only' },
 
   // ── Status ──
   { id: 'vip-tag', group: 'status', live: true,

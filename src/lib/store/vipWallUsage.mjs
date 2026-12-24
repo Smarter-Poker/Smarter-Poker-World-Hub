@@ -7,7 +7,6 @@
  * that fails makes the figure null; the page then says so. It is never zero.
  */
 import { VIP_MONTHLY_ALLOWANCES } from '../../data/vipMonthlyAllowances.js';
-import { VIP_WALL_PRICES } from '../../data/vipWall.js';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 import { vipSavings } from './vipWallState.mjs';
 
@@ -21,15 +20,24 @@ export function usageMonth(now = new Date()) {
   };
 }
 
-/** Live per-use prices, or null when they could not be read. */
+const METERED = ['rabbit_hunt', 'time_bank_seconds', 'throwable'];
+
+/**
+ * What one use costs a player without VIP, or null when it could not be read.
+ * diamond_cost is the MEMBER's price; it stands in only for a row that has no
+ * separate price. fn_feature_price picks between the same two columns.
+ */
 export async function readVipWallPrices(db) {
   const { data, error } = await db
     .from('feature_pricing')
-    .select('feature, diamond_cost')
+    .select('feature, diamond_cost, diamond_cost_without_vip, monthly_free_without_vip')
     // in-list: bounded by the three metered features above
-    .in('feature', Object.keys(VIP_WALL_PRICES));
+    .in('feature', METERED);
   if (error || !Array.isArray(data)) return null;
-  return Object.fromEntries(data.map((row) => [row.feature, Number(row.diamond_cost)]));
+  const prices = Object.fromEntries(data.map((row) => [row.feature, Number(row.diamond_cost_without_vip ?? row.diamond_cost)]));
+  const throwable = data.find((row) => row.feature === 'throwable');
+  if (throwable) prices.throwable_free = Number(throwable.monthly_free_without_vip ?? 0);
+  return prices;
 }
 
 export async function readVipWallUsage(db, userId, now = new Date()) {

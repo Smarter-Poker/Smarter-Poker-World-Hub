@@ -39,7 +39,10 @@ const CARD_MEMBER = { isVip: true, tier: 'monthly', recurring: true, currentPeri
 async function page(entitlement, membership, { usage = [], throws = 0, errors = {} } = {}) {
   const db = fakeDb({
     feature_pricing: [
-      { feature: 'rabbit_hunt', diamond_cost: 5 }, { feature: 'time_bank_seconds', diamond_cost: 5 }, { feature: 'throwable', diamond_cost: 1 },
+      // Production's rows, December 24, 2026: the member's price and the price without VIP.
+      { feature: 'rabbit_hunt', diamond_cost: 5, diamond_cost_without_vip: 10, monthly_free_without_vip: null },
+      { feature: 'time_bank_seconds', diamond_cost: 5, diamond_cost_without_vip: 15, monthly_free_without_vip: null },
+      { feature: 'throwable', diamond_cost: 1, diamond_cost_without_vip: 2, monthly_free_without_vip: 10 },
     ],
     vip_feature_usage_monthly: usage.map((row) => ({ user_id: ME, ...row })),
     throw_usage: Array.from({ length: throws }, (_, id) => ({ id, user_id: ME, paid_diamonds: false })),
@@ -92,8 +95,17 @@ test('a player on the free week sees the trial, with the days that are really le
 test('a player whose week ended sees the expired view and what the week was worth', async () => {
   const { view } = await page(report('none', ENDED), NOT_A_MEMBER, { usage: USED_IN_THE_WEEK, throws: 46 });
   assert.equal(view.state, 'trial_expired');
-  // 34 hunts and 21 time banks at 5, and 16 throws past the 30 everyone gets at 1.
-  assert.deepEqual(view.trial.recap, { rabbitHunts: 34, timeBanks: 21, throwables: 46, handsWithHud: null, diamondCost: 291 });
+  // 34 hunts at 10, 21 time banks at 15, and 36 throws past the 10 everyone gets at 2.
+  assert.deepEqual(view.trial.recap, { rabbitHunts: 34, timeBanks: 21, throwables: 46, handsWithHud: null, diamondCost: 727 });
+});
+
+test('the Without VIP column is what a player without VIP is charged, not the member price', async () => {
+  // 2026-12-24: the wall went live reading diamond_cost, and printed 5 where the server charged 10.
+  const { body } = await page(report('none', NOT_AVAILABLE), NOT_A_MEMBER);
+  const without = Object.fromEntries(body.groups.flatMap((group) => group.rows).map((row) => [row.id, row.without]));
+  assert.equal(without['rabbit-hunt'], '10 Diamonds Each');
+  assert.equal(without['time-bank'], '15 Diamonds Each');
+  assert.equal(without.throwables, '10 Free A Month, Then 2 Diamonds Each');
 });
 
 test('a paying member always sees the member view, week or no week', async () => {
