@@ -39,7 +39,7 @@
 // (Node 18+) instead of @supabase/supabase-js. diamondRewards.js is pure
 // config with no imports of its own, so it loads standalone.
 import { REWARDS } from '../src/config/diamondRewards.js';
-import { DAY_PASS_DIAMONDS, PASS_HOURS } from '../src/content/product/passes.mjs';
+import { PRINTED_PASSES } from '../src/content/product/passes.mjs';
 import { VIP_WALL_PRICES } from '../src/data/vipWall.js';
 import { resilientFetch } from './ci/lib/resilient-fetch.mjs';
 
@@ -140,16 +140,16 @@ const passes = await resilientFetch('pass-catalog', `${url.replace(/\/+$/, '')}/
 });
 if (!Array.isArray(passes) || passes.length === 0) problems.push('fn_premium_pass_catalog returned no passes: nothing can be sold');
 const sold = Object.fromEntries((Array.isArray(passes) ? passes : []).map((p) => [p.feature_key, p]));
-for (const [pass, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) {
-    if (sold[pass]?.diamond_cost !== diamonds || sold[pass]?.duration_hours !== PASS_HOURS) {
-        problems.push(`pass ${pass}: sold=${JSON.stringify(sold[pass] ?? null)} printed=${diamonds} for ${PASS_HOURS} hours (src/content/product/passes.mjs)`);
+for (const [pass, { diamonds, hours }] of Object.entries(PRINTED_PASSES)) {
+    if (sold[pass]?.diamond_cost !== diamonds || sold[pass]?.duration_hours !== hours) {
+        problems.push(`pass ${pass}: sold=${JSON.stringify(sold[pass] ?? null)} printed=${diamonds} for ${hours} hours (src/content/product/passes.mjs)`);
     }
 }
 
 // WHAT ONE USE COSTS WITHOUT VIP (2026-12-24). The wall went live printing the
 // member's price: 5 where the server charged 10. Its fallback is compared with the
 // two columns fn_feature_price charges a player without VIP from.
-const uses = await resilientFetch('feature-pricing', `${url.replace(/\/+$/, '')}/rest/v1/feature_pricing?feature=in.(rabbit_hunt,time_bank_seconds,throwable)&select=feature,diamond_cost,diamond_cost_without_vip,monthly_free_without_vip`, {
+const uses = await resilientFetch('feature-pricing', `${url.replace(/\/+$/, '')}/rest/v1/feature_pricing?feature=in.(rabbit_hunt,time_bank_seconds,throwable,all_in_squeeze)&select=feature,diamond_cost,diamond_cost_without_vip,monthly_free_without_vip`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
 });
 const charged = {};
@@ -174,5 +174,5 @@ if (problems.length) {
     process.exit(1);
 }
 
-console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions and ${Object.keys(DAY_PASS_DIAMONDS).length} passes match the database.`);
+console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions and ${Object.keys(PRINTED_PASSES).length} passes match the database.`);
 process.exit(0);

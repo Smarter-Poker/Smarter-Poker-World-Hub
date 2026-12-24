@@ -20,7 +20,7 @@ export function usageMonth(now = new Date()) {
   };
 }
 
-const METERED = ['rabbit_hunt', 'time_bank_seconds', 'throwable'];
+const METERED = ['rabbit_hunt', 'time_bank_seconds', 'throwable', 'all_in_squeeze'];
 
 /**
  * What one use costs a player without VIP, or null when it could not be read.
@@ -31,7 +31,7 @@ export async function readVipWallPrices(db) {
   const { data, error } = await db
     .from('feature_pricing')
     .select('feature, diamond_cost, diamond_cost_without_vip, monthly_free_without_vip')
-    // in-list: bounded by the three metered features above
+    // in-list: bounded by the features above
     .in('feature', METERED);
   if (error || !Array.isArray(data)) return null;
   const prices = Object.fromEntries(data.map((row) => [row.feature, Number(row.diamond_cost_without_vip ?? row.diamond_cost)]));

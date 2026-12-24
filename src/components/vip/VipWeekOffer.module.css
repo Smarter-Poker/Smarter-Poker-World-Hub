@@ -1,0 +1,12 @@
+/* The free week's closing offer. The dialog, plates and wells are the VIP
+   kit's; this holds only the variables the wall's pieces read outside a wall
+   panel, and the small print. Inks: white, silver, ice blue. */
+.dialog { width: min(100%, 480px); }
+.body {
+  --line: #0a1622;
+  --type: var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  --body: var(--font-inter), Arial, sans-serif;
+  display: grid;
+  gap: 14px;
+}
+.terms { margin: 0; color: #bdd0e2; font: 500 12.5px/1.45 var(--body); text-align: center; text-wrap: pretty; }

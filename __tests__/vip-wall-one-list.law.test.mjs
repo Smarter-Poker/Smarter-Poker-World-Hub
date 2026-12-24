@@ -40,7 +40,7 @@ const SURFACES = [
 ];
 
 test('the page, the prompts and the store read the same rows', () => {
-  assert.match(read('src/components/vip/VipWall.jsx'), /import \{ visibleVipWall \} from '\.\.\/\.\.\/data\/vipWall'/);
+  assert.match(read('src/components/vip/VipWall.jsx'), /import \{ visibleVipWall, vipWallAllAccess \} from '\.\.\/\.\.\/data\/vipWall'/);
   assert.match(read('src/components/vip/VipKit.jsx'), /vipWallHighlights\(ids\)/);
   assert.match(read('src/components/gates/OutOfDiamondsModal.jsx'), /<VipWallRows/);
   assert.match(read('src/data/diamondStoreData.js'), /return visibleVipWallRows\(/);
@@ -108,7 +108,7 @@ test('a day pass shows the price the server charges for it', () => {
   }
   assert.doesNotMatch(code(WALL), /(?:bankroll_pro|poker_near_me|personal_assistant|lives|gto_training|custom_avatar):\s*\d/, 'a pass price is typed on the wall');
   const route = code('pages/api/store/vip-wall.js');
-  assert.match(route, /readPassCosts\(db, VIP_WALL_PASS_KEYS\)/);
+  assert.match(route, /readPassCosts\(db, \[\.\.\.VIP_WALL_PASS_KEYS, \.\.\.VIP_WALL_ALL_ACCESS_KEYS\]\)/);
   assert.match(read('src/lib/gates/premiumPassPrices.js'), /rpc\('fn_premium_pass_catalog'\)/);
   // A plan's own page shows the wall as well, at the same live prices.
   assert.match(read('pages/hub/diamond-store.js'), /<VipWallList lifetime=\{lifetimeSelected\} prices=\{vipWall\.wall\?\.prices\} \/>/);
