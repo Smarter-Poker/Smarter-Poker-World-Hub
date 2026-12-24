@@ -11,6 +11,7 @@ import {
   vipSavings,
   vipUsageMeters,
 } from '../../lib/store/vipWallState.mjs';
+import { VIP_PAYMENT_FAILED_COPY } from '../../lib/store/vipPaymentFailedCopy.mjs';
 import { VipCrest, VipCta, VipGhost, VipPricePlate } from './VipKit';
 import styles from './VipWall.module.css';
 
@@ -184,10 +185,10 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
       </>
     );
   } else if (state === 'payment_failed') {
-    title = 'Your Last Payment Did Not Go Through';
-    line = 'VIP Is Off Until Your Card Is Updated. Everything You Bought Or Earned Is Still Yours.';
+    title = VIP_PAYMENT_FAILED_COPY.title;
+    line = `${VIP_PAYMENT_FAILED_COPY.accessOff} ${VIP_PAYMENT_FAILED_COPY.kept}`;
     body = (
-      <div className={styles.actions}><VipCta className={styles.join} href={VIP_MANAGE_PATH} data-vip-wall-update-card="">Update Card</VipCta></div>
+      <div className={styles.actions}><VipCta className={styles.join} href={VIP_MANAGE_PATH} data-vip-wall-update-card="">{VIP_PAYMENT_FAILED_COPY.cta}</VipCta></div>
     );
   } else if (state === 'settling') {
     title = 'Your Payment Is Still Settling';
@@ -255,7 +256,7 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
   return (
     <section id="vip-wall" className={styles.wall} aria-labelledby={titleId} data-vip-wall-off={off || undefined}>
       <div className={styles.wallHead}>
-        <h2 id={titleId}>{off ? 'Switched Off Until You Update Your Card' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
+        <h2 id={titleId}>{off ? 'Switched Off Until The Charge Clears' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
       </div>
       <div className={styles.groups}>
         {wallColumns(groups).map((column) => <div key={column[0].id} className={styles.column}>{column.map((group) => (

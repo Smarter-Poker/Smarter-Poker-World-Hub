@@ -13,6 +13,7 @@ import {
   VipSeal,
   vipKitStyles as k,
 } from '../../../src/components/vip/VipKit';
+import { VipPaymentBanner } from '../../../src/components/vip/VipPaymentBanner';
 import { VipRenewalDetails } from '../../../src/components/vip/VipRenewalDetails';
 import { withVerifiedBilling } from '../../../src/lib/store/vipMemberTools.mjs';
 import { VipCancelBody } from '../../../src/components/vip/VipCancelBody';
@@ -624,7 +625,10 @@ export default function VipManagePage() {
   const membership = accountView.membership;
   const busyPortal = accountPortal.status === 'busy' || accountPortal.status === 'leaving';
   const controlsBusy = busyPortal || accountAction.status === 'busy';
-  const billingProblem = membership.renewalFailed || membership.paymentDue || membership.billingPending;
+  const paymentFailed = membership.renewalFailed || membership.paymentDue;
+  const billingProblem = paymentFailed || membership.billingPending;
+  const showPaymentBanner = accountView.status === 'ready' && paymentFailed;
+  const nextAttempt = membership.history?.billing?.nextAttempt;
   const stateLabel =
     accountView.status === 'loading'
       ? 'Checking Membership'
@@ -639,7 +643,7 @@ export default function VipManagePage() {
      on the screen it opens. It is drawn at the top of the page and again with
      the other billing controls. */
   const cancelControl = accountView.status === 'ready' && membership.canCancel ? (
-    <VipGhost disabled={controlsBusy} onClick={() => setConfirmOpen(true)}>Cancel VIP</VipGhost>
+    <VipGhost disabled={controlsBusy} className={m.cancelControl} onClick={() => setConfirmOpen(true)}>Cancel VIP</VipGhost>
   ) : null;
   const schema = {
     '@context': 'https://schema.org',
@@ -678,11 +682,21 @@ export default function VipManagePage() {
             helpHref="/hub/vip-membership#vip-faq"
             helpLabel="VIP Command Center Help And Frequently Asked Questions"
           />
+          {showPaymentBanner && (
+            <VipPaymentBanner
+              onUpdateCard={openBillingPortal}
+              busy={busyPortal}
+              disabled={controlsBusy}
+              problem={accountPortal.status === 'error' ? marketplaceCopy(accountPortal.message) : null}
+              detail={nextAttempt ? `Your Card Is Tried Again On ${formatDate(nextAttempt)}.` : null}
+            />
+          )}
           <VipLead
             actions={
               <>
-                <VipGhost href="/hub/vip-membership">VIP Storefront</VipGhost>
-                <VipGhost href="/hub/vip-membership/compare">Compare Plans</VipGhost>
+                {/* With a payment to fix, the card and the way out are what fits a phone. */}
+                {!showPaymentBanner && <VipGhost href="/hub/vip-membership">VIP Storefront</VipGhost>}
+                {!showPaymentBanner && <VipGhost href="/hub/vip-membership/compare">Compare Plans</VipGhost>}
                 {cancelControl}
               </>
             }
@@ -822,17 +836,16 @@ export default function VipManagePage() {
             {billingProblem && (
               <>
                 <p className={m.copy} role="status">
-                  {membership.paymentDue || membership.renewalFailed
-                    ? 'Your VIP Renewal Payment Failed. Update Your Card And Check For An Unpaid Invoice. Card Benefits Resume After Payment Succeeds.'
+                  {paymentFailed
+                    ? 'After You Update Your Card, Check The Same Page For An Unpaid Invoice. VIP Comes Back When That Charge Clears.'
                     : 'Your Card Subscription Is Paused Or Incomplete. Check Your Payment Status Before Trying Again.'}
                   {' '}Do Not Start Another Signup.
                 </p>
-                {membership.history?.billing?.nextAttempt && (
-                  <p className={m.notice}>Next Payment Attempt · {formatDate(membership.history.billing.nextAttempt)}</p>
+                {!paymentFailed && (
+                  <VipCta disabled={controlsBusy} onClick={openBillingPortal}>
+                    {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
+                  </VipCta>
                 )}
-                <VipCta disabled={controlsBusy} onClick={openBillingPortal}>
-                  {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
-                </VipCta>
               </>
             )}
 
@@ -951,7 +964,7 @@ export default function VipManagePage() {
                 Membership To Check Payment And Rewards.
               </p>
             )}
-            {accountPortal.message && (
+            {accountPortal.message && !paymentFailed && (
               <p
                 className={`${m.notice} ${accountPortal.status === 'error' ? m.noticeError : ''}`}
                 role={accountPortal.status === 'error' ? 'alert' : 'status'}

@@ -282,7 +282,7 @@ test('a failed renewal is one notice per invoice with the retry date Stripe gave
   assert.equal(notice.dedupeKey, 'vip_payment_failed:in_renewal');
   assert.ok(notice.email.text.includes('$20'));
   assert.ok(notice.email.text.includes(`The Card Will Be Tried Again On ${formatNoticeDate(PERIOD_END + 3 * 86400)}.`));
-  assert.ok(notice.email.text.includes('Update Payment Card'));
+  assert.ok(notice.email.text.includes('Update Card'));
 
   const final = buildVipPaymentFailedNotice({
     subscription: introSubscription({ status: 'unpaid', latest_invoice: { id: 'in_renewal' } }),
