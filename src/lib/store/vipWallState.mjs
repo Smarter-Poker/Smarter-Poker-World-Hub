@@ -84,6 +84,26 @@ export function vipUsageMeters(usage, { lifetime = false } = {}) {
   });
 }
 
+/** The nudge is for the end of the month and for an allowance hardly touched. */
+export const NUDGE_LAST_DAYS = 10;
+export const NUDGE_USED_SHARE = 0.1;
+
+/**
+ * The allowance a member has barely used, in the last ten days before it
+ * resets: { label, left, until }, or null. Only one, the least used. `until` is
+ * the reset, or the end of their access when that comes first.
+ */
+export function vipUsageNudge(usage, { lifetime = false, now = Date.now(), accessEnds = null } = {}) {
+  const resets = time(usage?.resetsAt);
+  if (lifetime || resets === null || now >= resets || resets - now > NUDGE_LAST_DAYS * DAY_MS) return null;
+  const [least] = (vipUsageMeters(usage) || [])
+    .filter((meter) => meter.share < NUDGE_USED_SHARE)
+    .sort((a, b) => a.share - b.share);
+  if (!least) return null;
+  const ends = time(accessEnds);
+  return { label: least.label, left: least.left, until: ends !== null && ends < resets ? accessEnds : usage.resetsAt };
+}
+
 /** { startedAt, endsAt, recap } from the server, or null. */
 export function parseVipTrial(trial) {
   const start = time(trial?.startedAt);

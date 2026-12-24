@@ -11,6 +11,7 @@ import {
   trialDaysLeft,
   vipSavings,
   vipUsageMeters,
+  vipUsageNudge,
 } from '../../lib/store/vipWallState.mjs';
 import { VIP_PAYMENT_FAILED_COPY } from '../../lib/store/vipPaymentFailedCopy.mjs';
 import { VipCrest, VipCta, VipGhost, VipPricePlate } from './VipKit';
@@ -173,15 +174,21 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
     );
   } else if (state === 'member') {
     const saved = vipSavings(wall?.usage, wall?.prices);
+    const nudge = vipUsageNudge(wall?.usage, { lifetime: view.lifetime, now, accessEnds: view.recurring && !view.ending ? null : view.until });
     title = view.lifetime ? 'Your Lifetime VIP Is Active' : 'Your VIP Is Active';
     line = memberLine(view, wall?.nextCharge);
     body = (
       <>
         {saved > 0 && <div className={styles.readouts}><Readout wide value={count(saved)} label="Diamonds Your Use This Month Would Have Cost Without VIP" /></div>}
         <Meters usage={wall?.usage} lifetime={view.lifetime} />
+        {nudge && (
+          <p className={styles.reset} data-vip-usage-nudge="">
+            You Have {count(nudge.left)} {nudge.label} Left Until {resetMoment(nudge.until)}.
+          </p>
+        )}
         {view.recurring && !view.ending && (
           <p className={styles.total}>
-            That Charge Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
+            Each Charge Brings <strong>{VIP_SIGNUP_PROMO.renewalChips} Promo Chips</strong> And{' '}
             <strong>{plural(VIP_SIGNUP_PROMO.renewalDiamonds, 'Diamond')}</strong> Back To You.
           </p>
         )}

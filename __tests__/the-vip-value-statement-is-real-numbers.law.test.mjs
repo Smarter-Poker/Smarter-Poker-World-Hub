@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement, loadJsx, renderToStaticMarkup } from './helpers/render-jsx.mjs';
-import { vipSavings, vipUsageMeters } from '../src/lib/store/vipWallState.mjs';
+import { vipSavings, vipUsageMeters, vipUsageNudge } from '../src/lib/store/vipWallState.mjs';
 import { readVipNextCharge } from '../src/lib/store/vipWallUsage.mjs';
 
 const RESET = '2027-01-01T00:00:00.000Z';
@@ -71,4 +71,18 @@ test('the charge is the member\'s own record: first after the $1 month, next aft
   for (const row of [null, { ...CARD, cancel_at_period_end: true }, { ...CARD, stripe_subscription_id: 'diamond_1' },
     { ...CARD, current_period_end: '2026-12-01T00:00:00Z' }]) assert.equal(await ask({ row }), null);
   assert.equal(await ask({ row: CARD, errors: { vip_subscriptions: {} } }), null);
+});
+
+test('the quiet line: last ten days, one barely used allowance, not for Lifetime or an unread meter', () => {
+  const day = (iso) => Date.parse(`${iso}T18:00:00Z`);
+  assert.deepEqual(vipUsageNudge(USAGE, { now: NOW }), { label: 'Rabbit Hunts', left: 480, until: RESET });
+  assert.equal(vipUsageNudge(USAGE, { now: day('2026-12-21') }), null);
+  assert.ok(vipUsageNudge(USAGE, { now: day('2026-12-22') }));
+  assert.equal(vipUsageNudge(USAGE, { now: Date.parse(RESET) }), null);
+  assert.equal(vipUsageNudge({ ...USAGE, rabbitHunts: 50 }, { now: NOW }), null, 'a tenth used is used');
+  assert.equal(vipUsageNudge({ ...USAGE, rabbitHunts: null }, { now: NOW }), null);
+  assert.equal(vipUsageNudge(USAGE, { now: NOW, lifetime: true }), null);
+  assert.equal(vipUsageNudge(USAGE, { now: NOW, accessEnds: '2026-12-28T00:00:00Z' }).until, '2026-12-28T00:00:00Z');
+  assert.match(draw({ usage: USAGE, prices: PRICES, nextCharge: CHARGE }), /You Have 480 Rabbit Hunts Left Until December 31 At 6:00 PM Central\./);
+  assert.doesNotMatch(draw({ usage: USAGE, prices: PRICES }, {}, day('2026-12-10')), /Rabbit Hunts Left Until/);
 });
