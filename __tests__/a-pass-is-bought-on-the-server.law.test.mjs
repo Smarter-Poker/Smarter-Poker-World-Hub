@@ -129,11 +129,11 @@ test('the client sends a pass and a request id, never a price or a user', async 
     const expiresAt = '2026-12-24T00:00:00.000Z';
     const { purchaseFeatureAccess, purchaseDailyUnlockAll, spent, events } = loadClient(async (url, init) => {
         seen.push([url, init.method, init.headers.Authorization, JSON.parse(init.body)]);
-        return json(200, { success: true, cost: 25, expiresAt, balance: 75 });
+        return json(200, { success: true, cost: 25, durationHours: 24, expiresAt, balance: 75 });
     });
     // Extra arguments are what an old caller passed: a price of 1 changes nothing.
     const result = await purchaseFeatureAccess(USER, 'lives', 1, 9999, 'free');
-    assert.deepEqual(result, { success: true, cost: 25, expiresAt: new Date(expiresAt), newBalance: 75 });
+    assert.deepEqual(result, { success: true, cost: 25, durationHours: 24, expiresAt: new Date(expiresAt), newBalance: 75 });
     await purchaseDailyUnlockAll(USER);
     for (const [url, method, auth, body] of seen) {
         assert.deepEqual([url, method, auth], ['/api/gates/purchase-pass', 'POST', 'Bearer tok']);
@@ -270,7 +270,7 @@ test('prices come from the database catalog, or not at all', async () => {
     ];
     const db = (data, error = null) => ({ rpc: async (fn) => { assert.equal(fn, 'fn_premium_pass_catalog'); return { data, error }; } });
     assert.deepEqual(await readPassPrices(db(rows), 'lives'), {
-        feature: { cost: 25, durationHours: 24 }, allAccess: { cost: 150, durationHours: 24 },
+        feature: { cost: 25, durationHours: 24 }, allAccess: { cost: 150, durationHours: 24 }, allAccessWeek: null,
     });
     assert.equal((await readPassPrices(db(rows), 'hand_history')).feature, null);
     const warn = console.warn; console.warn = () => {};

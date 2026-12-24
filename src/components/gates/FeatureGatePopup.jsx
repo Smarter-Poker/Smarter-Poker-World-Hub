@@ -8,8 +8,9 @@
  * freely but this pops up on action attempts.
  * 
  * Built from the VIP offer kit (#SMARTERDESIGN): the price for this account,
- * the wall's own rows for this feature, then the two Diamond day passes at the
- * prices the server sends with the gate's answer (`passes`).
+ * the wall's own rows for this feature, then the Diamond passes at the prices and
+ * lengths the server sends with the gate's answer (`passes`). The 7-day pass is
+ * offered only when the server's catalog has it.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -19,11 +20,13 @@ import useServerFeatureAccess, { GATE_STATUS } from '../../hooks/useServerFeatur
 import toast from '../../stores/toastStore';
 import { VipCta, VipDialog, VipGhost, VipIntroPrice, VipMonthlyCta, VipWallRows, vipKitStyles as kit } from '../vip/VipKit';
 import { vipWallGateRowIds } from '../../data/vipWall';
+import { PASS_HOURS, passLength, passLengthName } from '../../content/product/passes.mjs';
 import { eventBus, EventType } from '../../engine/EventBus';
 import {
     checkFeatureAccess,
     purchaseFeatureAccess,
     purchaseDailyUnlockAll,
+    purchaseWeeklyUnlockAll,
     FEATURE_CONFIG
 } from '../../lib/gates/premiumFeatureGate';
 
@@ -43,10 +46,13 @@ export function ActivePassCountdown({ expiresAt, label = "Pass" }) {
                 setTimeLeft('Expired');
                 return;
             }
-            const h = Math.floor(diff / (1000 * 60 * 60));
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const d = Math.floor(hours / 24);
+            const h = hours % 24;
             const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)).toString().padStart(2, '0');
             const s = Math.floor((diff % (1000 * 60)) / 1000).toString().padStart(2, '0');
-            setTimeLeft(`${h}h ${m}m ${s}s`);
+            // A week pass counts in days; the last 24 hours count to the second.
+            setTimeLeft(d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s}s`);
         };
         update();
         const int = setInterval(update, 1000);
@@ -176,7 +182,7 @@ const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.
 // FEATURE GATE POPUP COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
 export default function FeatureGatePopup({ userId, featureKey, featureName, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
-    const config = FEATURE_CONFIG[featureKey] || { label: featureName || 'Premium Feature', durationHours: 24 };
+    const config = FEATURE_CONFIG[featureKey] || { label: featureName || 'Premium Feature' };
 
     const { isVip } = useVIP();
 
@@ -186,10 +192,13 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
     const passes = fetchedPasses || initialPasses;
     const cost = passes?.feature?.cost ?? null;
     const allAccessCost = passes?.allAccess?.cost ?? null;
+    const weekPass = passes?.allAccessWeek ?? null;
+    const featureHours = passes?.feature?.durationHours ?? PASS_HOURS;
+    const allAccessHours = passes?.allAccess?.durationHours ?? PASS_HOURS;
     const [isUnlocking, setIsUnlocking] = useState(false);
-    const [isUnlockingAll, setIsUnlockingAll] = useState(false);
+    const [unlockingAll, setUnlockingAll] = useState(null); // 'day' | 'week' | null
     const [error, setError] = useState(null);
-    const [success, setSuccess] = useState(false);
+    const [success, setSuccess] = useState(null); // the length bought: "24-Hour", "7-Day"
     // Re-fetch balance on mount to be current (with 1 retry for resilience)
     useEffect(() => {
         if (!userId) return;
@@ -246,7 +255,8 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
             const result = await purchaseFeatureAccess(userId, featureKey);
 
             if (result.success) {
-                setSuccess(true);
+                const hours = result.durationHours ?? featureHours;
+                setSuccess(passLengthName(hours));
                 if (result.newBalance !== undefined) setDiamonds(result.newBalance);
                 // 🚌 BUS: Notify other components of balance change + access grant
                 if (typeof window !== 'undefined') {
@@ -257,7 +267,7 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
                 }
                 setTimeout(() => {
                     onAccessGranted?.();
-                    if (toast?.success) toast.success(`🎉 ${config.label} unlocked for ${config.durationHours} hours!`);
+                    if (toast?.success) toast.success(`🎉 ${config.label} Unlocked For ${passLength(hours)}!`);
                 }, 1200);
             } else {
                 setError(result.error);
@@ -270,29 +280,29 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
         setIsUnlocking(false);
     };
 
-    // Purchase daily all-access pass
-    const handleUnlockAll = async () => {
-        if (!userId) { setError('Please Sign In First'); return; }
-        if (allAccessCost === null) { setError(PRICE_UNAVAILABLE); return; }
-        setIsUnlockingAll(true);
+    // Purchase an All-Access pass. The server writes both lengths under
+    // 'daily_unlock_all', so that is the key announced for either.
+    const buyAllAccess = async (which, pass, purchase) => {
+        setUnlockingAll(which);
         setError(null);
 
         try {
-            const result = await purchaseDailyUnlockAll(userId);
+            const result = await purchase(userId);
 
             if (result.success) {
-                setSuccess(true);
+                const length = passLength(result.durationHours ?? pass.durationHours);
+                setSuccess(passLengthName(result.durationHours ?? pass.durationHours));
                 if (result.newBalance !== undefined) setDiamonds(result.newBalance);
                 // 🚌 BUS: Notify other components of balance change + access grant
                 if (typeof window !== 'undefined') {
-                    // diamond-balance-refresh is dispatched by purchaseDailyUnlockAll
+                    // diamond-balance-refresh is dispatched by purchaseFeatureAccess
                     window.dispatchEvent(new CustomEvent('feature-access-changed', {
                         detail: { featureKey: 'daily_unlock_all', hasAccess: true, newBalance: result.newBalance }
                     }));
                 }
                 setTimeout(() => {
                     onAccessGranted?.();
-                    if (toast?.success) toast.success(`🎉 All Premium Features unlocked for 24 hours!`);
+                    if (toast?.success) toast.success(`🎉 All Premium Features Unlocked For ${length}!`);
                 }, 1200);
             } else {
                 setError(result.error);
@@ -302,15 +312,26 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
             console.warn('[FeatureGatePopup] Purchase all-access failed:', err);
             setError('Something Went Wrong. Please Try Again.');
         }
-        setIsUnlockingAll(false);
+        setUnlockingAll(null);
+    };
+
+    const handleUnlockAll = () => {
+        if (!userId) { setError('Please Sign In First'); return; }
+        if (allAccessCost === null) { setError(PRICE_UNAVAILABLE); return; }
+        return buyAllAccess('day', passes.allAccess, purchaseDailyUnlockAll);
+    };
+
+    // Only reachable from a button the server's own catalog row put there.
+    const handleUnlockWeek = () => {
+        if (!userId) { setError('Please Sign In First'); return; }
+        return buyAllAccess('week', weekPass, purchaseWeeklyUnlockAll);
     };
 
     if (isVip) return null;
 
     // Some features open with VIP or the All-Access pass and have no pass of their own.
     const noOwnPass = passes ? passes.feature === null : !FEATURE_CONFIG[featureKey];
-    const busy = isUnlocking || isUnlockingAll || success;
-    const allAccess = FEATURE_CONFIG.daily_unlock_all;
+    const busy = isUnlocking || Boolean(unlockingAll) || Boolean(success);
 
     /* The server could not confirm access. This is neither a paywall nor a
        pass, so nothing is sold here. */
@@ -332,7 +353,7 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
     if (success) {
         return (
             <VipDialog open onClose={onClose} parent="Premium Access" title="Access Granted" closeLabel="Close Access Options">
-                <p className={kit.dialogLead} role="status">Your 24-Hour Pass Is Active.</p>
+                <p className={kit.dialogLead} role="status">Your {success} Pass Is Active.</p>
             </VipDialog>
         );
     }
@@ -344,13 +365,16 @@ export default function FeatureGatePopup({ userId, featureKey, featureName, diam
             <VipWallRows ids={vipWallGateRowIds(featureKey)} onNavigate={onClose} />
             <div className={kit.dialogActions}>
                 <VipMonthlyCta accountId={userId} onNavigate={onClose} />
-                <div className={noOwnPass ? undefined : kit.dialogPair}>
-                    {!noOwnPass && <VipGhost onClick={handleUnlockSingle} disabled={busy} sub={`This Feature, ${config.durationHours} Hours`}>
+                <div className={noOwnPass && !weekPass ? undefined : kit.dialogPair}>
+                    {!noOwnPass && <VipGhost onClick={handleUnlockSingle} disabled={busy} sub={`This Feature, ${passLength(featureHours)}`}>
                         {isUnlocking ? 'Unlocking...' : <><span>{cost ?? '--'}</span> Diamonds</>}
                     </VipGhost>}
-                    <VipGhost onClick={handleUnlockAll} disabled={busy} sub={`Every Hub Feature, ${allAccess.durationHours} Hours`}>
-                        {isUnlockingAll ? 'Unlocking...' : <><span>{allAccessCost ?? '--'}</span> Diamonds</>}
+                    <VipGhost onClick={handleUnlockAll} disabled={busy} sub={`Every Hub Feature, ${passLength(allAccessHours)}`}>
+                        {unlockingAll === 'day' ? 'Unlocking...' : <><span>{allAccessCost ?? '--'}</span> Diamonds</>}
                     </VipGhost>
+                    {weekPass && <VipGhost onClick={handleUnlockWeek} disabled={busy} sub={`All Access, ${passLength(weekPass.durationHours)}`}>
+                        {unlockingAll === 'week' ? 'Unlocking...' : <><span>{weekPass.cost}</span> Diamonds</>}
+                    </VipGhost>}
                 </div>
             </div>
             <p className={kit.promptCopy} style={{ textAlign: 'center' }}>Your Balance: {Number(diamonds).toLocaleString()} Diamonds</p>
