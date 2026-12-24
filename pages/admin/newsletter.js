@@ -90,6 +90,7 @@ const LIFECYCLE_PREVIEW_TABS = [
     { key: 'unverified_48h', label: '48h Unverified' },
     { key: 'welcome_back_21d', label: '21d Welcome-Back' },
     { key: 'vip_diamond_nudge', label: 'VIP Diamond Nudge' },
+    { key: 'low_chips', label: 'Out Of Chips' },
 ];
 
 const WIRE_SEGMENT_TABS = [
@@ -2845,6 +2846,7 @@ export default function NewsletterOperations() {
                                     <option value="unverified_48h">48h Phone Verification</option>
                                     <option value="welcome_back_21d">22-30d Welcome-Back Offer</option>
                                     <option value="vip_diamond_nudge">VIP And Diamond Nudge</option>
+                                    <option value="low_chips">Out Of Chips</option>
                                 </select>
                             </label>
                             <input
@@ -2878,6 +2880,8 @@ export default function NewsletterOperations() {
                                         <div><dt>48h Unverified</dt><dd>{lifecyclePreview.counts?.unverified_48h || 0}</dd></div>
                                         <div><dt>22-30d Welcome-Back</dt><dd>{lifecyclePreview.counts?.welcome_back_21d || 0}</dd></div>
                                         <div><dt>VIP And Diamonds</dt><dd>{lifecyclePreview.counts?.vip_diamond_nudge || 0}</dd></div>
+                                        <div><dt>Out Of Chips (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.out || 0}</dd></div>
+                                        <div><dt>Low On Chips (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.low || 0}</dd></div>
                                         <div><dt>Eligible SMS</dt><dd>{lifecyclePreview.smsCandidates || 0}</dd></div>
                                         <div><dt>Suppressed Emails</dt><dd>{lifecyclePreview.suppressedEmails || 0}</dd></div>
                                         <div><dt>Daily Gate</dt><dd>{lifecyclePreview.alreadyRanToday ? 'Ran Today' : 'Open'}</dd></div>

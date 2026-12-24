@@ -40,6 +40,7 @@ import { runWelcomeBack } from '../../../src/lib/welcomeBack/run.mjs';
 import { runRelaunchNotice } from '../../../src/lib/tournamentRelaunch/notice.mjs';
 import { runPlayerAnnouncements } from '../../../src/lib/playerAnnouncements/notice.mjs';
 import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { runLowChipsNotices } from '../../../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
 import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
@@ -157,6 +158,22 @@ async function handler(req, res) {
         } catch (e) {
             lifecycle = { error: String(e?.message || e) };
             console.error('[lifecycle-retention]', lifecycle.error);
+        }
+
+        // Out of chips or very low (2026-12-24): one email, text and push to
+        // re-up or deposit. Every hour, so a bust is caught the same day; the
+        // database hands out each notice once. `?lowChipsDry=1` only counts.
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let lowChips = null;
+        try {
+            lowChips = await runLowChipsNotices(sb, {
+                dryRun: req.query?.lowChipsDry === '1',
+                notifyFn: notify,
+                deadline: startedAt + 291_000,
+            });
+        } catch (e) {
+            lowChips = { error: String(e?.message || e) };
+            console.error('[low-chips]', lowChips.error);
         }
 
         // Poker Academy evening reminders (2026-12-05): a streak that ends
@@ -287,9 +304,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

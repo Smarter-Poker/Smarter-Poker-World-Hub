@@ -111,6 +111,8 @@ function routeExistsInRepo(urlPathname) {
     const clean = String(urlPathname || '').replace(/\/+$/, '') || '/';
     if (clean === '/') return fs.existsSync(path.join(ROOT, 'pages/index.js'));
     if (clean === '/hub/club-arena') return true; // Rewritten to Club Arena origin in next.config.js / vercel.json
+    // Club Arena pages the low chips notice opens (src/App.tsx there: "wallet", "clubs/:clubId/promotions").
+    if (/^\/hub\/club-arena\/(?:wallet|clubs\/[0-9a-f-]{36}\/promotions)$/.test(clean)) return true;
     if (/^\/hub\/wire\/[^/]+$/.test(clean)) {
         return fs.existsSync(path.join(ROOT, 'pages/hub/wire/[edition].js'));
     }

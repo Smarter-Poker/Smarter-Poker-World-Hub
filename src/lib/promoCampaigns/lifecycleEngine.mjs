@@ -1,7 +1,7 @@
 /**
  * Automated Player Lifecycle Retention Engine (World Hub)
  *
- * Evaluates and dispatches three strict non-repeating player retention triggers
+ * Evaluates and dispatches strict non-repeating player retention triggers
  * while recording permanent deterministic UUID markers in
  * `public.newsletter_campaigns.article_ids` under `[Lifecycle] ...`:
  *
@@ -20,6 +20,10 @@
  *   3. `vip_diamond_nudge` (Max Once Per 60 Days):
  *      Human profiles whose `vip_expires_at` is within `[now - 3d, now + 3d]`
  *      OR who hold `diamonds >= 500` and have been inactive `14..20` days.
+ *
+ *   4. `low_chips` (Once Per Spell, Max One Per 7 Days, Two Per 30 Days):
+ *      Players out of chips, or very low. Runs hourly from its own module
+ *      (`lowChipsNotice.mjs`) with its own receipts; only its copy lives here.
  *
  * Palette Law: Vanguard teal (#4fc1b3), blue (#60a5fa), white (#ffffff), and
  * dark slate (#05070a / #0b1118 / #101a25) ONLY. Zero yellow/purple hexes,
@@ -80,13 +84,13 @@ export {
 
 export const LIFECYCLE_CAMPAIGN_SUBJECT = '[Lifecycle] Automated Retention Triggers';
 export const LIFECYCLE_SUBJECT_PREFIX = '[Lifecycle]';
-export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge'];
+export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge', 'low_chips'];
 
 const PAGE_SIZE = 1000;
 const IN_BATCH_SIZE = 100;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
+export const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
 const PERMANENT_SMS_ERROR_CODES = new Set([30004, 30005, 30006, 21211, 21610, 21614]);
 
 function escapeHtml(value) {
@@ -156,7 +160,7 @@ async function fetchPaged(queryBuilderFactory, maxRows = 25000) {
     return rows;
 }
 
-async function defaultSendLifecycleEmail({
+export async function defaultSendLifecycleEmail({
     to,
     subject,
     html,
@@ -206,7 +210,37 @@ async function defaultSendLifecycleEmail({
     return { ok: false, error: lastError || 'Resend delivery failed' };
 }
 
+/** Shown in the admin preview, the test send and any render without a player. */
+export const LOW_CHIPS_SAMPLE = Object.freeze({
+    stage: 'out', chips: 0, clubId: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', clubName: 'KINGS CLUB', bonusPercent: 0, bonusMax: 0,
+});
+
+/** The words of a low chips notice, shared by the email, the text and the push. */
+export function buildLowChipsCopy(lowChips, siteUrl = DEFAULT_SITE_URL) {
+    const { stage, chips, clubId, clubName, bonusPercent, bonusMax } = { ...LOW_CHIPS_SAMPLE, ...lowChips };
+    const num = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const club = String(clubName || 'Your Club').slice(0, 40);
+    const left = `${num(chips)} Chip${Number(chips) === 1 ? '' : 's'}`;
+    const headline = stage === 'out' ? 'You Are Out Of Chips' : `You Are Down To ${left}`;
+    const ask = bonusPercent > 0
+        ? `Make Your First Deposit And Get ${num(bonusPercent)}% More Chips${bonusMax > 0 ? `, Up To ${num(bonusMax)} Bonus Chips` : ''}. Contact Your Agent Or Club Owner To Deposit.`
+        : 'Re-Up Or Deposit To Get More Chips. Contact Your Agent Or Club Owner.';
+    const path = bonusPercent > 0
+        ? `/hub/club-arena/clubs/${encodeURIComponent(clubId)}/promotions`
+        : `/hub/club-arena/wallet?club=${encodeURIComponent(clubId)}`;
+    return {
+        club,
+        headline,
+        ask,
+        path,
+        body: `${club}: ${ask}`,
+        ctaLabel: bonusPercent > 0 ? 'See My First Deposit Bonus' : 'Open My Club Wallet',
+        sms: ensureSmsStopFooter(`Smarter.Poker: ${headline} In ${club}. ${ask} ${String(siteUrl).replace(/\/+$/, '')}${path}`),
+    };
+}
+
 export function renderLifecycleEmail({
+    lowChips = null,
     trigger,
     username = '',
     userId = '',
@@ -231,6 +265,7 @@ export function renderLifecycleEmail({
     let paragraphs = [];
     let ctaLabel = 'Open Smarter.Poker';
     let ctaUrl = `${cleanSite}/hub/club-arena/`;
+    let noteLabel = 'Kings Club (Code 25450):';
     let secondaryNote = 'Kings Club (Club Code 25450) runs nightly NLH and PLO action inside Club Arena.';
 
     if (trigger === 'unverified_48h') {
@@ -261,6 +296,21 @@ export function renderLifecycleEmail({
             nowMs,
         });
         secondaryNote = 'Rewards are credited directly to your Smarter.Poker wallet as soon as you accept the offer.';
+    } else if (trigger === 'low_chips') {
+        const copy = buildLowChipsCopy(lowChips, cleanSite);
+        const out = (lowChips?.stage || LOW_CHIPS_SAMPLE.stage) === 'out';
+        badge = out ? 'OUT OF CHIPS' : 'LOW ON CHIPS';
+        baseSubject = `${copy.headline} In ${copy.club}`;
+        preheader = copy.ask;
+        headline = copy.headline;
+        paragraphs = [
+            `${/^Player[0-9a-f]{8,}$/i.test(username) ? 'Hi There,' : greeting.replace('there', 'There')} ${out ? `You Have No Chips Left In ${copy.club}.` : `You Are Running Low In ${copy.club}.`}`,
+            copy.ask,
+        ];
+        ctaLabel = copy.ctaLabel;
+        ctaUrl = `${cleanSite}${copy.path}`;
+        noteLabel = 'How It Works:';
+        secondaryNote = 'Your Agent Or Club Owner Sends Chips Straight To Your Club Wallet. They Show There As Soon As They Are Sent.';
     } else {
         const vipExpMs = parseTimestampMs(vipExpiresAt);
         const isVipWindow = vipExpMs > 0 && Math.abs(vipExpMs - nowMs) <= 3 * DAY_MS;
@@ -344,7 +394,7 @@ ${htmlParagraphs}
 <a href="${escapeHtml(resolvedCtaUrl)}" style="display:inline-block;background:#4fc1b3;color:#041e1b;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:8px;">${escapeHtml(ctaLabel)}</a>
 </div>
 <div style="margin:0 0 22px 0;padding:14px 16px;background:#101a25;border:1px solid #1b2c3d;border-radius:10px;color:#9fb3c8;font-size:13px;line-height:1.55;">
-<span style="color:#60a5fa;font-weight:700;">Kings Club (Code 25450):</span> ${escapeHtml(secondaryNote)}
+<span style="color:#60a5fa;font-weight:700;">${escapeHtml(noteLabel)}</span> ${escapeHtml(secondaryNote)}
 </div>
 <div style="border-top:1px solid #1c2a38;padding-top:18px;color:#7f93a8;font-size:12px;line-height:1.65;">
 <div>Smarter.Poker &middot; ${safePostal}</div>
