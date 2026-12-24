@@ -65,13 +65,7 @@ export const VOIP_REFUSAL_MESSAGE =
 export function isBlockedVoipLineType(lineType) {
     if (typeof lineType !== 'string') return false;
     const normalized = lineType.trim().toLowerCase().replace(/[\s-]+/g, '');
-    return BLOCKED_TWILIO_VOIP_TYPES.includes(normalized) || normalized === 'nonfixedvoip';
-}
-
-export function isDecemberFreeChipsPromoWindow(now = new Date()) {
-    const ms = now instanceof Date ? now.getTime() : Date.parse(String(now));
-    if (!Number.isFinite(ms)) return false;
-    return ms >= Date.parse('2026-12-23T06:00:00Z') && ms < Date.parse('2027-01-01T06:00:00Z');
+    return BLOCKED_TWILIO_VOIP_TYPES.includes(normalized);
 }
 
 export const SMS_SEND_LIMITS = Object.freeze({

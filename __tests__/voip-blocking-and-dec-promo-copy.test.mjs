@@ -4,9 +4,11 @@ import {
     SMS_ALLOWED_LINE_TYPES,
     VOIP_REFUSAL_MESSAGE,
     isBlockedVoipLineType,
-    isDecemberFreeChipsPromoWindow,
     checkTwilioVoipLineType,
 } from '../src/lib/smsSendGuard.mjs';
+import { readFileSync } from 'node:fs';
+import { isDecemberSignup } from '../src/lib/decemberSignupChips.mjs';
+import { RULES } from '../src/config/smsBackupNotices.mjs';
 
 test('SMS_ALLOWED_LINE_TYPES excludes VOIP', () => {
     assert.equal(SMS_ALLOWED_LINE_TYPES.includes('VOIP'), false);
@@ -113,10 +115,21 @@ test('checkTwilioVoipLineType fails open on transient Twilio Lookup error', asyn
     assert.equal(res.skipped, 'lookup_error');
 });
 
-test('isDecemberFreeChipsPromoWindow matches Dec 23-31 CST and rolls off cleanly Jan 1 06:00 UTC', () => {
-    assert.equal(isDecemberFreeChipsPromoWindow('2026-12-23T05:59:59Z'), false);
-    assert.equal(isDecemberFreeChipsPromoWindow('2026-12-23T06:00:00Z'), true);
-    assert.equal(isDecemberFreeChipsPromoWindow('2026-12-31T23:59:59Z'), true);
-    assert.equal(isDecemberFreeChipsPromoWindow('2027-01-01T05:59:59Z'), true);
-    assert.equal(isDecemberFreeChipsPromoWindow('2027-01-01T06:00:00Z'), false);
+test('the December chips follow the signup date, and end at midnight Chicago on Jan 1', () => {
+    assert.equal(isDecemberSignup('2026-12-23T05:59:59Z'), false);
+    assert.equal(isDecemberSignup('2026-12-23T06:00:00Z'), true);
+    assert.equal(isDecemberSignup('2027-01-01T05:59:59Z'), true);
+    assert.equal(isDecemberSignup('2027-01-01T06:00:00Z'), false);
+    for (const none of [null, undefined, '', 'not a date']) assert.equal(isDecemberSignup(none), false);
+});
+
+test('an older account is never told it earned the December chips', () => {
+    const page = readFileSync(new URL('../pages/hub/verify-phone.js', import.meta.url), 'utf8');
+    assert.match(page, /isDecFreeChipsPromo = isDecemberSignup\(user\?\.created_at\)/);
+    assert.doesNotMatch(page, /Date\.now\(\) >= Date\.parse\('2026-12-23/);
+});
+
+test('a referral milestone or agent request no device showed falls back to a text', () => {
+    assert.ok(Object.hasOwn(RULES, 'referral_agent_goal_reached'));
+    assert.ok(Object.hasOwn(RULES, 'agent_upgrade_request'));
 });

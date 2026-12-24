@@ -41,6 +41,7 @@ import {
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
@@ -1005,6 +1006,7 @@ export default function VerifyPhonePage() {
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
+    const isDecFreeChipsPromo = isDecemberSignup(user?.created_at);
     const doneLead = packageStatus === 'withheld_disposable'
         ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
         : adOfferResult?.status === 'declined' && ['duplicate_device', 'duplicate_identity'].includes(String(adOfferResult?.reason || '').toLowerCase())
@@ -1019,13 +1021,9 @@ export default function VerifyPhonePage() {
                         ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 25 Free Bankroll Builder Chips.'
                         : choice === 'vip'
                             ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
-                            : (Date.now() >= Date.parse('2026-12-23T06:00:00Z') && Date.now() < Date.parse('2027-01-01T06:00:00Z'))
-                                ? 'Your Phone Number Is Verified! Your 25 Free Chips And 500 Diamonds Are Unlocked - Join VIP For $1 To Get Another 25 Chips.'
+                            : isDecFreeChipsPromo
+                                ? 'Your Phone Number Is Verified! Your 25 Free Chips Reach Your KINGS CLUB Wallet Within A Few Minutes. Join VIP For $1 To Get Another 25 Chips.'
                                 : 'Your Phone Number Is Verified.';
-
-    const isDecFreeChipsPromo =
-        Date.now() >= Date.parse('2026-12-23T06:00:00Z') &&
-        Date.now() < Date.parse('2027-01-01T06:00:00Z');
 
     return (
         <>

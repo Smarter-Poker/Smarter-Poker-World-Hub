@@ -63,6 +63,10 @@ export const RULES = Object.freeze({
     // A tournament prize was paid into the wallet (fn tournament settlement).
     // Freeroll min-cashes of a few chips are not worth a text.
     tournament_cash: Object.freeze({ min_amount: 25 }),
+    // A player reached four verified referrals, or asked to be a 40% Agent.
+    // Each is written once per player, to the club owner (Dan, 2026-12-23).
+    referral_agent_goal_reached: Object.freeze({}),
+    agent_upgrade_request: Object.freeze({}),
 });
 
 export function smsBackupBody(row) {
