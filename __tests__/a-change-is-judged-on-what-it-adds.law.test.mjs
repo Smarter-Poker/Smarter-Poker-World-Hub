@@ -97,7 +97,11 @@ test('no required check may ignore its own failure', () => {
             seen.add(job.name);
             for (const part of [job, ...[job.needs ?? []].flat().map((key) => jobs[key])]) {
                 assert.ok(!part['continue-on-error'], `${job.name} cannot fail`);
-                for (const step of part.steps) assert.ok(!step['continue-on-error'] || /advisory|warning|optional npm cache/i.test(step.name ?? ''), `${job.name}: "${step.name}" ignores its failure`);
+                for (const step of part.steps) {
+                    // A cache that cannot be read only costs time.
+                    if (step.uses?.startsWith('actions/cache')) continue;
+                    assert.ok(!step['continue-on-error'] || /advisory|warning/i.test(step.name ?? ''), `${job.name}: "${step.name}" ignores its failure`);
+                }
             }
         }
     }
