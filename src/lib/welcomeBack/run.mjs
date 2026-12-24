@@ -90,7 +90,7 @@ export function welcomeBackSms({ username, club, amount = WELCOME_BACK_AMOUNT })
     return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union just landed in ${where}. Play your first hand: ${WELCOME_URL} Reply STOP to opt out.`;
 }
 
-function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
+export function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>`
         + `<body style="margin:0;padding:0;background:#05070a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e7edf3;">`
@@ -196,7 +196,7 @@ export function sendablePhone(raw) {
  * credit and the send). Returns a plain summary for the cron response.
  *
  * `deps.sendEmail({to, subject, html, text, idempotencyKey})` and
- * `deps.sendSms(body, {to})` return `{ ok, id?, error? }`.
+ * `deps.sendSms(body, {to, sb})` return `{ ok, id?, error? }`.
  */
 /**
  * Sending stops once this much of the route's 300 s has gone. A provider that
@@ -336,7 +336,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 await mark(t.user_id, 'sms', false, DUPLICATE_PHONE);
             } else {
                 textedPhones.add(`welcome:${to}`);
-                const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to });
+                const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to, sb });
                 entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
                 if (r.ok) summary.texts_sent++; else summary.texts_failed++;
                 await mark(t.user_id, 'sms', !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));
@@ -442,7 +442,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 await mark(t.user_id, `${t.kind}_nudge_sms`, false, DUPLICATE_PHONE);
             } else {
                 textedPhones.add(`${t.kind}_nudge:${to}`);
-                const r = await sendSms(smsBody, { to });
+                const r = await sendSms(smsBody, { to, sb });
                 entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
                 if (r.ok) summary.nudge_texts_sent++; else summary.nudge_texts_failed++;
                 await mark(t.user_id, `${t.kind}_nudge_sms`, !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));

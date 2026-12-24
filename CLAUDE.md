@@ -465,8 +465,14 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it: the $1 first month, the $10 comeback and $20 monthly Card subscription,
-paid Diamond and gift terms, in-app purchases and Lifetime. No promotion,
+it with money: the $1 first month, the $10 comeback and $20 monthly Card
+subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
+plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
+refuses on its own (Club Arena migration 20261223045248). The first version
+of this section listed "paid Diamond terms" as a purchase, which is how a
+Diamond route outlived it; audit
+`.agent/audits/2026-12-22-vip-is-bought-with-money-only.md`. No promotion,
 signup or Reddit bonus, welcome-back offer, referral, promo code, trial or
 giveaway grants VIP time, and no copy advertises free VIP; their Diamonds and
 promo chips stay. Nobody who already holds VIP loses any of it (the "free
@@ -490,8 +496,12 @@ and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
 A VIP feature opens on the server's answer and on nothing else. Every browser
 gate (`useFeatureGate`, `useVIPGate`, `checkFeatureAccess`) asks
 `GET /api/gates/feature-access` through `src/hooks/useServerFeatureAccess.js`;
-that route runs `checkServerFeatureAccess` (VIP with expiry, then an unexpired
-`daily_unlock_all` pass, then a pass for the feature). There are three answers,
+that route runs `checkServerFeatureAccess`, which asks ONE database function,
+`fn_vip_entitlement_report` (Lifetime, VIP, the free first week, All-Access), then
+an unexpired pass for the feature. No route works VIP out from `profiles.is_vip`
+again; a decision for members only (Diamond charges waived) reads
+`readVipEntitlement(...).isVip`, which the free week and a pass never carry.
+There are three answers,
 never two: **granted**, **denied**, **unknown**. Only granted opens anything;
 only denied shows a paywall; unknown (slow or failed read) is Try Again, so a
 paying VIP is never told to pay and nobody gets in on a failed read.
@@ -503,12 +513,20 @@ is the device's memory and is for drawing a badge a moment early, nothing more.
 A screen gate is not enforcement: a route that returns paid data or performs a
 paid action calls `checkServerFeatureAccess` itself.
 
+A pass is bought the same way: the browser sends a pass key and a request id to
+`POST /api/gates/purchase-pass`; the buyer comes from the session, the price from
+the database (`fn_premium_pass_catalog`), and the debit and the pass are one
+transaction (`fn_purchase_premium_pass`). No browser code debits Diamonds, writes
+`premium_feature_access` or holds a copy of a pass price. Pinned by
+`__tests__/a-pass-is-bought-on-the-server.law.test.mjs`.
+
 Why it broke: the 2026-03-05/06 gates (`useVIP`, `useFeatureGate`) seeded VIP
 from localStorage and let actions through while loading; the 2026-08-05 fix
 (3c81ea6c) kept the cache as a "degraded" grant when requests failed; #3735
 (2026-12-06) let a proof under five minutes old skip the server call. Record:
 `docs/changelog/2026-12-22-the-server-decides-every-gate-and-watching-lives-is-free.md`.
-Pinned by `__tests__/no-gate-grants-from-the-device.law.test.mjs` and
+Pinned by `__tests__/one-answer-decides-every-gate.law.test.mjs`,
+`__tests__/no-gate-grants-from-the-device.law.test.mjs` and
 `__tests__/no-api-route-uses-the-browser-gate.law.test.mjs`.
 
 ## 10.49 WATCHING LIVES IS FREE (Dan, 2026-12-22, BINDING)
@@ -711,6 +729,33 @@ use the existing traceable correction path.
 ## 10.7 MERGED IS NOT LANDED
 
 After a PR merges, later branch commits need an owned follow-up branch and PR. Inspect the actual PR and merged files; a successful push into a closed PR proves no integration. Follow `PUBLISHING.md` through live verification. Use ordinary hooks and inspect their supported behavior; never rely on disabled autopilot or undocumented override variables.
+
+## 10.71 A POKER AVATAR IS FIRST-PARTY ART (Dan, 2026-12-22, BINDING)
+
+Dan, verbatim: "the user 'robin9719' somehow did not get an avatar picked or
+randomly assigned. That can never happen". Every new player holds a Poker
+Avatar (`profiles.arena_avatar_url`) that was picked from, or assigned from,
+our own library. A Google or Facebook sign-in picture is never a Poker Avatar:
+it stays the social profile photo (`avatar_url`) only. A player who wants their
+own photo at the table uploads it in Club Arena, which stores it with us.
+
+Three layers, do not loosen one alone: `isValidSignupAvatarUrl`
+(`src/lib/signupAvatars.mjs`) accepts `/avatars/free/*` only; Step 2 of
+`pages/auth/signup.js` offers library portraits only; and
+`fn_profiles_default_ninja_avatar` (trigger on `profiles`) replaces any Poker
+Avatar that is not a same-origin path or https on smarter.poker, a subdomain
+or this project's storage with a library portrait. A migration that redefines
+that function must carry the rule forward.
+
+Why it broke: Step 2 of social signup (#4373, 2026-12-20) added a "My Photo"
+choice that saved the raw sign-in picture URL as the table portrait when a
+player tapped it (the page itself starts on a library portrait), the
+validator accepted any https URL, and the database guard kept every https URL
+it did not think unsafe. Google's picture for an account with no photo is a
+letter on a coloured disc and Facebook's URL expires, so five players sat with
+an initial or a dead link (repaired 2026-12-23). Pinned by
+`__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
+`20261223050954`.
 
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 

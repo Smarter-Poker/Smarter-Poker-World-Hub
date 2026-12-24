@@ -63,24 +63,24 @@ test('rating under 4 stars is excluded when a rating is exposed', () => {
   assert.equal(offerPassesQualityGate(passingOffer({ rating: 4, conversion: undefined })), true);
 });
 
-test('conversion under 80 percent is excluded when conversion is exposed', () => {
-  const result = evaluateOfferQuality(passingOffer({ conversion: 0.79, rating: undefined }));
-  assert.equal(result.ok, false);
-  assert.ok(result.reasons.includes('conversion_below_min'));
+test('cold-click conversion under 80 percent stays eligible while empirical <80% after 10 starts hides', () => {
+  const result = evaluateOfferQuality(passingOffer({ conversion: 0.25, rating: undefined }));
+  assert.equal(result.ok, true);
   assert.equal(offerPassesQualityGate(passingOffer({ conversion: 0.8, rating: undefined })), true);
 });
 
-test('missing rating and conversion is provisional and allowed only in low-risk categories', () => {
+test('missing rating and conversion is allowed across non-blocked categories while shopping/cashback stays blocked', () => {
   assert.equal(offerPassesQualityGate(provisionalGame()), true);
   assert.equal(offerPassesQualityGate(provisionalGame({ category: 'app-installs' })), true);
   assert.equal(offerPassesQualityGate(provisionalGame({ category: 'signups', name: 'Create A Free Account' })), true);
   assert.equal(offerPassesQualityGate(provisionalGame({ category: 'videos' })), true);
   assert.equal(offerPassesQualityGate(provisionalGame({ category: 'quizzes' })), true);
   assert.equal(offerPassesQualityGate(provisionalGame({ category: 'ptc' })), true);
+  assert.equal(offerPassesQualityGate(provisionalGame({ category: 'other', name: 'Try A Utility Tool' })), true);
 
-  const unknown = evaluateOfferQuality(provisionalGame({ category: 'shopping', name: 'Cashback Deal' }));
-  assert.equal(unknown.ok, false);
-  assert.ok(unknown.reasons.includes('provisional_not_low_risk'));
+  const shopping = evaluateOfferQuality(provisionalGame({ category: 'shopping', name: 'Cashback Deal' }));
+  assert.equal(shopping.ok, false);
+  assert.ok(shopping.reasons.includes('sketchy_category'));
 });
 
 test('risky categories stay excluded even when rating and conversion pass', () => {
@@ -105,7 +105,7 @@ test('our activity counts hide an offer after 10 starts under 80 percent, and an
   assert.equal(offerPassesQualityGate(offer, { activity: { started: 2, credited: 2, reversals: 1 } }), false);
 });
 
-test('OGAds cvr is kept as the conversion signal and ctype maps to a low-risk category', () => {
+test('OGAds cvr is kept as the ranking conversion signal and ctype maps to app-installs without dropping cold-click cvr', () => {
   const normalized = normalizeOgadsOffer({
     offerid: 9,
     name_short: 'Install Puzzle',
@@ -119,18 +119,19 @@ test('OGAds cvr is kept as the conversion signal and ctype maps to a low-risk ca
   assert.equal(normalized.category, 'app-installs');
   assert.equal(normalized.rating, null);
   assert.equal(Number(readOfferConversion(normalized).toFixed(6)), 0.176887);
-  // Live OGAds cvr values are all under 80% if read as percent. Keep the
-  // provider and rank by payout x cvr instead of dropping every row.
   assert.equal(offerPassesQualityGate(normalized), true);
-  assert.equal(evaluateOfferQuality(normalized).reasons.includes('conversion_below_min'), false);
-  assert.equal(evaluateOfferQuality(normalized).reasons.includes('missing_rating'), false);
 });
 
-test('a non-OGAds offer with conversion under 80 percent is still excluded', () => {
+test('a non-OGAds offer with cold-click conversion under 80 percent stays eligible unless <4 stars or empirical <80%', () => {
   assert.equal(offerPassesQualityGate(passingOffer({
     provider: 'admantum',
     conversion: 0.17,
     rating: undefined,
+  })), true);
+  assert.equal(offerPassesQualityGate(passingOffer({
+    provider: 'admantum',
+    conversion: 0.17,
+    rating: 3.5,
   })), false);
 });
 
@@ -151,30 +152,32 @@ test('CPX statistics_rating_avg is a star rating, and score is not', () => {
   assert.equal(readOfferRating({ score: '14.9817' }), null);
 });
 
-test('EPC over payout can supply conversion when EPC is above zero', () => {
+test('EPC over payout supplies conversion for ranking without gating out cold-click offers', () => {
   const offer = passingOffer({ conversion: undefined, rating: undefined, epc: 1.10, payoutUsd: 1.25 });
   delete offer.conversion;
   delete offer.rating;
   assert.equal(readOfferConversion(offer), 1.1 / 1.25);
   assert.equal(offerPassesQualityGate(offer), true);
 
-  const weak = passingOffer({ conversion: undefined, rating: undefined, epc: 0.50, payoutUsd: 1.25 });
-  delete weak.conversion;
-  delete weak.rating;
-  assert.equal(offerPassesQualityGate(weak), false);
+  const lowerEpc = passingOffer({ conversion: undefined, rating: undefined, epc: 0.50, payoutUsd: 1.25 });
+  delete lowerEpc.conversion;
+  delete lowerEpc.rating;
+  assert.equal(readOfferConversion(lowerEpc), 0.5 / 1.25);
+  assert.equal(offerPassesQualityGate(lowerEpc), true);
 
   const zeroEpc = provisionalGame({ epc: 0, payoutUsd: 1.25 });
   assert.equal(readOfferConversion(zeroEpc), null);
   assert.equal(offerPassesQualityGate(zeroEpc), true);
 });
 
-test('filterOffersByQuality keeps passing rows and does not cap volume', () => {
+test('filterOffersByQuality keeps passing rows, drops <4-star rows, and does not cap volume', () => {
   const rows = Array.from({ length: 45 }, (_, index) => provisionalGame({ id: `g-${index}` }));
   rows.push(passingOffer({ id: 'low-stars', rating: 3 }));
-  rows.push(passingOffer({ id: 'low-cr', conversion: 0.2 }));
+  rows.push(passingOffer({ id: 'cold-cr', conversion: 0.2, rating: undefined }));
   const kept = filterOffersByQuality(rows);
-  assert.equal(kept.length, 45);
+  assert.equal(kept.length, 46);
   assert.equal(kept.some((row) => row.id === 'low-stars'), false);
+  assert.equal(kept.some((row) => row.id === 'cold-cr'), true);
 });
 
 test('Offerwall.GG iframe stays off by default, RapidoReach stays hidden', () => {
@@ -195,26 +198,27 @@ test('Offerwall.GG iframe stays off by default, RapidoReach stays hidden', () =>
   );
 });
 
-test('surveys from providers that cannot report screen-outs are excluded', () => {
-  const cpx = passingOffer({
+test('surveys from screenout-protected native partners pass while unlisted survey vendors stay excluded', () => {
+  const unlisted = passingOffer({
     name: 'Daily Survey',
     category: 'surveys',
     rating: 4.4,
     conversion: 0.88,
-    provider: 'cpx',
+    provider: 'unlisted_survey_vendor',
   });
-  const cpxResult = evaluateOfferQuality(cpx);
-  assert.equal(cpxResult.ok, false);
-  assert.ok(cpxResult.reasons.includes('survey_without_screenout'));
+  const unlistedResult = evaluateOfferQuality(unlisted);
+  assert.equal(unlistedResult.ok, false);
+  assert.ok(unlistedResult.reasons.includes('survey_without_screenout'));
 
-  const bitlabs = passingOffer({
-    name: 'Daily Survey',
-    category: 'surveys',
-    rating: 4.4,
-    conversion: 0.88,
-    provider: 'bitlabs',
-  });
-  assert.equal(offerPassesQualityGate(bitlabs), true);
+  for (const partner of ['cpx', 'bitlabs', 'offerwallgg', 'offery', 'admantum', 'ogads']) {
+    const survey = passingOffer({
+      name: 'Daily Survey',
+      category: 'surveys',
+      rating: 4.4,
+      provider: partner,
+    });
+    assert.equal(offerPassesQualityGate(survey), true, partner);
+  }
 });
 
 test('Offerwall.GG uses the native offers API and keeps the iframe off', async () => {
@@ -225,31 +229,42 @@ test('Offerwall.GG uses the native offers API and keeps the iframe off', async (
   assert.equal(plan.hideKeepDecision, 'native_list_iframe_off');
 });
 
-test('curated ranking keeps the top offers and ranks OGAds by payout times cvr', async () => {
+test('curated ranking keeps the top offers, gates <4-star OGAds, and ranks passing OGAds by payout times cvr', async () => {
   const { curateOffers, ogadsPayoutTimesCvr, readCuratedMax } = await import('../src/lib/offerwall/curatedRank.mjs');
   assert.equal(readCuratedMax({}), 50);
   assert.equal(readCuratedMax({ OFFERWALL_CURATED_MAX: '12' }), 12);
+  const dropped = {
+    id: 'dropped',
+    provider: 'ogads',
+    name: 'Low Rated Install',
+    category: 'app-installs',
+    payoutUsd: 5,
+    diamonds: 500,
+    rating: 3.1,
+    conversion: 0.17,
+  };
   const low = {
     id: 'low',
     provider: 'ogads',
-    name: 'Low Cvr Install',
+    name: 'Passing 25 Cvr Install',
     category: 'app-installs',
     payoutUsd: 2,
     diamonds: 200,
-    conversion: 0.04,
+    conversion: 0.25,
   };
   const high = {
     id: 'high',
     provider: 'ogads',
-    name: 'Higher Cvr Install',
+    name: 'Higher 95 Cvr Install',
     category: 'app-installs',
     payoutUsd: 2,
     diamonds: 200,
-    conversion: 0.17,
+    conversion: 0.95,
   };
   assert.ok(ogadsPayoutTimesCvr(high) > ogadsPayoutTimesCvr(low));
-  const ranked = curateOffers([low, high, provisionalGame({ id: 'game', diamonds: 50, provider: 'admantum' })], { max: 2 });
+  const ranked = curateOffers([dropped, low, high, provisionalGame({ id: 'game', diamonds: 50, provider: 'admantum' })], { max: 2 });
   assert.equal(ranked.curated.length, 2);
+  assert.equal(ranked.curated.some((row) => row.id === 'dropped'), false);
   assert.equal(ranked.curated[0].id, 'high');
 });
 
@@ -335,4 +350,24 @@ test('hosted wall tiles and blocked actions stay gated and qualityScore weights 
     qualityScore({ payoutDiamonds: 200, conversion: 0.9, rating: 5 })
       > qualityScore({ payoutDiamonds: 20, conversion: 0.9, rating: 5 }),
   );
+});
+
+test('ROE-8 auto quote, mortgage refi, cash advance, bank link, and $1 trial offers are excluded while free installs/signups pass', () => {
+  const roe8Offers = [
+    { name: 'Liberty Mutual', description: 'Get an auto quote.', category: 'signups' },
+    { name: 'RefiMeNow', description: 'Compare refinance rates today.', category: 'signups' },
+    { name: 'Credit Genie', description: 'Link your bank account for instant access.', category: 'signups' },
+    { name: 'Klover - Instant Cash Advance', description: 'Get a cash advance in minutes.', category: 'app-installs' },
+    { name: 'Klover', description: 'Complete all steps listed to earn rewards.', category: 'signups' },
+    { name: 'Experian', description: 'Sign up & check credit report for $1', category: 'signups' },
+    { name: 'Thrillz - Real Money Games', description: 'Play and win real cash prizes.', category: 'games' },
+    { name: 'Sweepstakes Mania', description: 'Enter daily sweepstakes.', category: 'games' },
+  ];
+  for (const row of roe8Offers) {
+    assert.equal(offerPassesQualityGate(provisionalGame(row)), false, row.name);
+    assert.equal(offerPassesQualityGate(passingOffer(row)), false, `${row.name} (rated)`);
+    assert.equal(offerRequiresBlockedAction(provisionalGame(row)), true, `${row.name} blocked`);
+  }
+  assert.equal(offerPassesQualityGate(provisionalGame({ name: 'JustPlay', description: 'Install and play games.', category: 'app-installs' })), true);
+  assert.equal(offerPassesQualityGate(provisionalGame({ name: 'DoorDash Dasher', description: 'Sign up to deliver.', category: 'signups' })), true);
 });

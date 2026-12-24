@@ -42,7 +42,7 @@ import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
-import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
+import { SIGNUP_AVATAR_OPTIONS } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
 import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
@@ -89,7 +89,6 @@ import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
-import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
 
@@ -510,7 +509,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       : '',
     promoCode: '',
   });
-  const [oauthAvatarUrl, setOauthAvatarUrl] = useState('');
   const [locationExpanded, setLocationExpanded] = useState(
     () => !(
       initialGeo && (
@@ -916,17 +914,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       }
       if (current) {
         const meta = account.user_metadata || {};
-        const safeOauthPhoto = typeof sanitizeSignupAvatarUrl === 'function'
-          ? sanitizeSignupAvatarUrl(meta.avatar_url || meta.picture || '')
-          : null;
-        if (safeOauthPhoto) setOauthAvatarUrl(safeOauthPhoto);
         const fullMetaName = String(meta.full_name || meta.name || '').trim();
         const nameParts = fullMetaName ? fullMetaName.split(/\s+/) : [];
         const metaFirst = String(meta.given_name || meta.first_name || nameParts[0] || '').trim();
         const metaLast = String(meta.family_name || meta.last_name || nameParts.slice(1).join(' ') || '').trim();
-        const defaultAvatar = safeOauthPhoto
-          || (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url)
-          || '';
+        // The Poker Avatar is always library art, never the sign-in picture.
+        const defaultAvatar = (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url) || '';
         const seedName = metaFirst || 'Player';
         const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
         setFormData((prev) => ({
@@ -2063,7 +2056,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, verificationCode, verifying]);
 
-  const promoPlayThroughTerms = 'Promo Winnings Require Qualifying Fees Equal To Twice The Original Promo Grant Before Cashout Or Agent Claim-Back. The Remaining Original Promo Chips Require Four Times The Original Grant. The Same Fees Count Toward Both Milestones. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
+  const promoPlayThroughTerms =
+    'Qualifying Fees Equal To Four Times All Promo Chips Received Are Required Before Cashing Out Any Promo Chips Or Promo Profits. Beyond That 4x Threshold, Promo Profits Require Twice Their Amount In Additional Qualifying Fees To Cash Out. Cashouts Are Locked Until 100% Of Requirements Are Met And At Least 14 Days Have Elapsed Since Signup. Promo-Only Players Who Have Never Deposited Are Limited To Stakes Up To 0.25/0.50 While Locked, Are Capped At 10x Total Promo Chips Granted, And Collect Approved Cashouts On The 15th Of Every Month. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
 
 
   const accountMissing = [];
@@ -2342,19 +2336,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
         <legend>Choose Your Poker Avatar</legend>
         <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
-          {oauthAvatarUrl && (
-            <button
-              type="button"
-              role="radio"
-              aria-checked={formData.avatarUrl === oauthAvatarUrl}
-              className={`signup-avatar-btn${formData.avatarUrl === oauthAvatarUrl ? ' is-selected' : ''}`}
-              data-testid="signup-avatar-oauth"
-              onClick={() => { setError(''); setFormData((prev) => ({ ...prev, avatarUrl: oauthAvatarUrl })); }}
-            >
-              <img src={oauthAvatarUrl} alt="Use My Photo" className="signup-avatar-img" />
-              <span>My Photo</span>
-            </button>
-          )}
           {avatarOptions.map((opt) => {
             const selected = formData.avatarUrl === opt.url;
             return (
@@ -2381,7 +2362,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       </div>}
       <div className="bridge-check">
         <input id={fid('terms')} type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
-        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>. {AI_OPPONENTS_SHORT}</label>
+        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>.</label>
       </div>
     </>
   );
@@ -2526,6 +2507,58 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           step={formStep}
         >
           <RedditWelcomeBanner show={redditOffer} />
+          {!clubReferral && !redditOffer && !socialStep && formStep === 1 && (() => {
+            const rawSrc = String(Array.isArray(router.query?.src) ? router.query.src[0] : (router.query?.src || '')).toLowerCase();
+            const rawUnlock = String(Array.isArray(router.query?.unlock) ? router.query.unlock[0] : (router.query?.unlock || '')).toLowerCase();
+            const key = rawUnlock || rawSrc;
+            if (!key) return null;
+            let badge = 'Free Smarter.Poker Account';
+            let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
+            let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
+            if (key.includes('kings-club')) {
+              badge = 'KINGS CLUB Access';
+              headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
+              subline = 'Finish Your Free Account Below To Enter Live Cash & Tournament Tables.';
+            } else if (key.includes('poker-rooms') || key.includes('live-venue') || key.includes('geo-near-you')) {
+              badge = 'Live Poker Rooms';
+              headline = 'Save Favorite Poker Rooms & Live Schedules Free';
+              subline = 'Track Listed U.S. Cardrooms, Nightly Guarantees & Claim 500 Free Diamonds.';
+            } else if (key.includes('series') || key.includes('tournament')) {
+              badge = 'Tournament Schedules';
+              headline = 'Unlock Free 2027 Series & Nightly Tournament Alerts';
+              subline = 'Save Custom Schedules, Sync Calendar Feeds & Claim 500 Free Diamonds.';
+            } else if (key.includes('tool') || key.includes('calc') || key.includes('solver') || key.includes('spot')) {
+              badge = 'GTO & Poker Tools';
+              headline = 'Save Your Poker Odds, ICM & Daily GTO Spots Free';
+              subline = 'Save Your Hands, Play The Free Training Levels & Claim 500 Free Diamonds.';
+            } else if (key.includes('freeroll')) {
+              badge = 'Free Poker Access';
+              headline = 'Unlock Free Poker Freerolls & 500 Free Diamonds';
+              subline = 'Join Daily Freerolls, Play KINGS CLUB & Track Your Progress Free.';
+            }
+            return (
+              <div
+                data-testid="signup-organic-unlock-context"
+                style={{
+                  marginBottom: 14,
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, rgba(14, 116, 144, 0.2), rgba(15, 23, 42, 0.92))',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 4 }}>
+                  {badge}
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 3 }}>
+                  {headline}
+                </div>
+                <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>
+                  {subline}
+                </div>
+              </div>
+            );
+          })()}
           {clubReferral && (
             <div className="club-invite-brand" data-testid="club-invite-brand-card">
               <div className="club-invite-brand-top">

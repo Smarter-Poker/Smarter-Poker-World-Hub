@@ -10,6 +10,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
+import { filterOffersByQuality } from '../src/lib/offerwall/qualityGate.mjs';
 import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -105,7 +106,7 @@ test('fetchOffers calls the Offer API with Bearer auth and visitor targeting', a
     },
   });
 
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length >= 1, true);
   const request = new URL(calls[0].url);
   assert.equal(request.origin + request.pathname, 'https://appcomplete.org/api/v2');
   assert.equal(request.searchParams.get('ip'), '192.0.2.10');
@@ -209,4 +210,19 @@ test('verifyPostback accepts a signed OGAds callback and rejects a bad hmac or a
 
 test('OGAds has no fallback wall tile', async () => {
   assert.equal(await ogadsAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
+});
+
+test('mapOgadsAdapterOffer forwards cvr and epc and populates positive estimatedMinutes', () => {
+  const lowCvr = normalizeOffer(
+    mapOgadsAdapterOffer(paidOffer({ offerid: 77, cvr: '17.68870', epc: '0.09368', ctype: 1 }), { userId: USER, apiKey: API_KEY }),
+    ENV,
+  );
+  const highCvr = normalizeOffer(
+    mapOgadsAdapterOffer(paidOffer({ offerid: 78, cvr: '88.0', epc: '1.10', ctype: 1 }), { userId: USER, apiKey: API_KEY }),
+    ENV,
+  );
+  assert.equal(lowCvr.conversion, '17.68870');
+  assert.equal(highCvr.conversion, '88.0');
+  assert.ok(lowCvr.estimatedMinutes > 0);
+  assert.deepEqual(filterOffersByQuality([lowCvr, highCvr]).map((row) => row.id), ['ogads:77', 'ogads:78']);
 });

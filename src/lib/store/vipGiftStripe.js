@@ -1,4 +1,6 @@
 /** Verified Stripe webhook objects only. All writes stay in service-only RPCs. */
+import { resolvePaidStripeCheckoutAlerts } from './vipPromoAwards.mjs';
+
 const VIP_GIFT_SETTLE_SELECT = 'id, amount, sender_id, recipient_id, plan';
 
 export async function settleVipGift(db, session) {
@@ -15,22 +17,24 @@ export async function settleVipGift(db, session) {
   if (result.error || !result.data?.success) throw result.error || new Error('VIP gift settlement refused');
   return true;
 }
-export async function reverseVipGift(db, stripe, object, eventType) {
+export async function reverseVipGift(db, stripe, object, eventType, { eventId = null } = {}) {
   const intent = typeof object.payment_intent === 'string' ? object.payment_intent : object.payment_intent?.id;
   if (!intent) return false;
-  const read = await db.from('vip_gifts').select('id,amount').eq('payment_intent_id', intent).maybeSingle();
+  const read = await db.from('vip_gifts').select('id,amount,session_id').eq('payment_intent_id', intent).maybeSingle();
   if (read.error) throw read.error;
   let gift = read.data;
+  let sessionId = gift?.session_id || null;
   if (!gift) {
     // Reversal can arrive before checkout.session.completed. Recover immutable
     // metadata from Stripe without assuming webhook arrival order.
     const sessions = await stripe.checkout.sessions.list({ payment_intent: intent, limit: 10 });
     const session = sessions.data.find(s => s.metadata?.type === 'vip_gift');
     if (!session) return false;
-    const recovered = await db.from('vip_gifts').select('id,amount').eq('id', session.metadata.gift_id).maybeSingle();
+    const recovered = await db.from('vip_gifts').select('id,amount,session_id').eq('id', session.metadata.gift_id).maybeSingle();
     if (recovered.error || !recovered.data) throw recovered.error || new Error('Reversed VIP gift was not found');
     if (session.currency !== 'usd' || session.amount_total !== recovered.data.amount) throw new Error('Gift reversal price mismatch');
     gift = recovered.data;
+    sessionId = session.id || gift.session_id || null;
   }
   const refund = eventType === 'charge.refunded';
   if (refund && (!Number.isSafeInteger(object.amount) || object.amount !== gift.amount
@@ -43,6 +47,13 @@ export async function reverseVipGift(db, stripe, object, eventType) {
     p_dispute: refund ? null : eventType === 'charge.dispute.closed' ? favorableClosure ? 'won' : 'lost' : 'open',
     p_dispute_id: refund ? null : object.id });
   if (result.error || !result.data?.success) throw result.error || new Error('VIP gift reversal refused');
+  if (refund && object.amount_refunded >= gift.amount && typeof resolvePaidStripeCheckoutAlerts === 'function') {
+    await resolvePaidStripeCheckoutAlerts({
+      checkoutKeys: [`vip_gift:${gift.id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
+      eventId,
+      resolution: 'refunded',
+    });
+  }
   return true;
 }
 

@@ -335,7 +335,7 @@ function ResearchIndexPage() {
 
         <SmarterConversionCta
           eyebrow="Free Poker Research & Training Account"
-          title="Apply Smarter.Poker Research With 107 Free GTO Games"
+          title="Apply Smarter.Poker Research With 107 GTO Games"
           description="Combine Live Room Intelligence, Rake & Variance Calculators, And Solver-Backed Training Drills In One 100% Free Account."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=research-index"
@@ -345,6 +345,22 @@ function ResearchIndexPage() {
         />
 
         <div style={{ display: 'grid', gap: 20, marginTop: 28, marginBottom: 36 }}>
+          <article style={{ padding: 24, background: '#0d1f33', border: '1px solid #2b4663' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', marginBottom: 6 }}>
+              Original Simulation Data
+            </div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 10px 0' }}>
+              <Link href="/research/plo5-plo6-starting-hand-equity" style={{ color: '#f8fafc', textDecoration: 'none' }}>
+                PLO5 And PLO6 Starting Hand Equity Tables
+              </Link>
+            </h2>
+            <p style={{ fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 14px 0' }}>
+              How Often Every Kind Of Five-Card And Six-Card Omaha Hand Wins, Heads-Up And Four-Way, With The Sampling Error, The Method And A Free CSV.
+            </p>
+            <Link href="/research/plo5-plo6-starting-hand-equity" style={{ color: '#38bdf8', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+              Open The Tables
+            </Link>
+          </article>
           {RESEARCH_REPORTS.map((r) => (
             <article
               key={r.slug}

@@ -183,6 +183,7 @@ const staticPages = [
   // The entity anchor an AI engine reads to answer "what is Smarter Poker"
   // and "who makes Club Commander" (AEO phase 2, 2026-09-17).
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
+  { path: '/reviews', priority: '0.6', changefreq: 'weekly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
   { path: '/corrections', priority: '0.6', changefreq: 'monthly' },
@@ -222,6 +223,8 @@ const staticPages = [
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/poker-academy', priority: '0.88', changefreq: 'weekly' },
+  { path: '/es/calculadora-de-probabilidades-de-poker', priority: '0.8', changefreq: 'monthly' },
+  { path: '/es/registro-de-propinas-para-dealers', priority: '0.8', changefreq: 'monthly' },
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
   ...PLO_MATCHUP_SPOTS.map((spot) => ({
@@ -239,6 +242,7 @@ const staticPages = [
     priority: '0.78',
     changefreq: 'monthly',
   })),
+  { path: '/research/plo5-plo6-starting-hand-equity', priority: '0.85', changefreq: 'yearly' },
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.88', changefreq: 'monthly' },
   { path: '/hub/poker-academy/lessons', priority: '0.88', changefreq: 'weekly' },
   { path: '/hub/poker-academy/lessons/meet-the-cards', priority: '0.82', changefreq: 'monthly' },

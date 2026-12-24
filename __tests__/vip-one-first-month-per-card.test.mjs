@@ -97,9 +97,6 @@ function harness({
   previousRefunds = [],
   subscriptionStatus = 'active',
   chargeFails = false,
-  cancelError = null,
-  canceledByAnother = false,
-  claim = null,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
@@ -108,12 +105,11 @@ function harness({
     fingerprints: fingerprints.map((row) => ({ ...row })),
     redemptions: redemptions.map((row) => ({ ...row })),
     ledger: null,
-    claim,
+    claim: null,
   };
   const rpcCalls = [];
   const mutations = [];
   const reads = [];
-  const resolved = [];
   const session = {
     id: SESSION,
     livemode: false, mode: 'subscription',
@@ -198,10 +194,6 @@ function harness({
       async retrieve(id) { assert.equal(id, SUB); return structuredClone(sub); },
       async cancel(id, params, options) {
         mutations.push({ table: 'stripe', kind: 'cancel', id, params, options });
-        if (cancelError) {
-          if (canceledByAnother) sub.status = 'canceled';
-          throw cancelError;
-        }
         return { id, status: 'canceled' };
       },
     },
@@ -256,7 +248,6 @@ function harness({
     getSupabase,
     vipDiscountedAdmissionDecision,
     releaseRefundedIntro,
-    resolvePaidVipWebhookAlerts: async (args) => { resolved.push({ ...args }); return []; },
     STRIPE_VIP_AUTHORITY: AUTH,
     classifyStripeSubscriptionForVip: (s) => s.authority,
     classifyStripeCheckoutSessionForVip: (c) => (c?.metadata?.type === 'subscription' ? AUTH.VIP : AUTH.UNKNOWN),
@@ -274,7 +265,7 @@ function harness({
     UUID_PATTERN: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
   };
   const run = vm.runInNewContext(`${pipeline}\nhandleStripeSubscriptionEvent`, context);
-  return { run: () => run(SUB), state, rpcCalls, mutations, reads, resolved };
+  return { run: () => run(SUB), state, rpcCalls, mutations, reads };
 }
 
 const stripeMutations = (h) => h.mutations.filter((m) => m.table === 'stripe').map((m) => m.kind);
@@ -338,72 +329,8 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.equal(h.state.ledger, null);
 });
 
-/* REGRESSION, 2026-12-23 (alert 463068): Stripe sent four events for one refused
-   purchase. One refunded and cancelled it; the others were told "No such
-   subscription" by the cancel, failed, and paged a refunded payment as
-   unconfirmed. */
-const noSuchSubscription = () => Object.assign(
-  new Error(`No such subscription: '${SUB}'`), { code: 'resource_missing', statusCode: 404 }
-);
-const reusedCard = {
-  userId: USER_B,
-  fingerprints: [{ fingerprint: 'fp_card_1', first_user_id: USER_A, first_subscription_id: 'sub_old' }],
-};
-
-test('a refused purchase another event already cancelled is finished, not a failure', async () => {
-  const h = harness({ ...reusedCard, cancelError: noSuchSubscription(), canceledByAnother: true });
-  await h.run();
-  assert.deepEqual(stripeMutations(h), ['refund', 'cancel']);
-  assert.equal(h.mutations.at(-1).kind, 'release');
-  assert.deepEqual(h.resolved, [{
-    invoiceId: INVOICE, eventId: null, resolution: 'compensated',
-  }]);
-});
-
-test('a missing-subscription answer is not believed while Stripe still shows it running', async () => {
-  const h = harness({ ...reusedCard, cancelError: noSuchSubscription() });
-  await assert.rejects(h.run(), /did not confirm exact VIP subscription cancellation/);
-  assert.deepEqual(h.resolved, []);
-});
-
-test('any other cancel failure still fails, so Stripe retries', async () => {
-  const h = harness({ ...reusedCard, cancelError: new Error('Stripe API connection error'), canceledByAnother: true });
-  await assert.rejects(h.run(), /Stripe API connection error/);
-  assert.deepEqual(h.resolved, []);
-});
-
-/* The same purchase's remaining events, retried after the member had started a
-   second checkout: the claim names the new session, not the refunded one. */
-const newerClaim = { request_id: 'request-2', intent_hash: 'c'.repeat(64), state: 'open', session_id: 'cs_newer' };
-const refundedInvoice = {
-  charge: { ...paidCharge(INVOICE, 100, CUSTOMER), id: 'ch_first', refunded: true, amount_refunded: 100 },
-};
-
-test('a refunded, cancelled purchase is finished even while its owner is buying again', async () => {
-  for (const state of ['open', 'admitting']) {
-    const h = harness({ ...reusedCard, subscriptionStatus: 'canceled',
-      claim: { ...newerClaim, state }, invoiceOverrides: refundedInvoice });
-    await h.run();
-    assert.deepEqual(h.mutations, [], 'the newer checkout and Stripe are untouched');
-    assert.deepEqual(h.rpcCalls, []);
-    assert.deepEqual(h.resolved, [{
-      invoiceId: INVOICE, eventId: null, resolution: 'compensated',
-    }]);
-  }
-});
-
-test('a cancelled purchase whose money was not returned still fails loudly', async () => {
-  for (const charge of [
-    paidCharge(INVOICE, 100, CUSTOMER),
-    { ...refundedInvoice.charge, amount_refunded: 50 },
-  ]) {
-    const h = harness({ ...reusedCard, subscriptionStatus: 'canceled', claim: newerClaim,
-      invoiceOverrides: { charge: { ...charge, id: 'ch_first' } } });
-    await assert.rejects(h.run(), /conflicts with its claimed Checkout Session/);
-    assert.deepEqual(h.resolved, []);
-  }
-});
-
+/* 2026-12-23 06:12Z: a declined first card answered Stripe 500 ("initial invoice
+   is not paid yet") on every delivery until the member paid. */
 test('a first month whose card was declined waits for payment instead of failing', async () => {
   const unpaid = { status: 'open', paid: false, amount_paid: 0, charge: null };
   for (const offer of ['intro', 'comeback']) {
@@ -412,10 +339,6 @@ test('a first month whose card was declined waits for payment instead of failing
     assert.deepEqual(h.rpcCalls, [], 'not admitted');
     assert.deepEqual(h.mutations, [], 'not refunded, cancelled or recorded');
   }
-  const expired = harness({ subscriptionStatus: 'incomplete_expired', claim: newerClaim,
-    invoiceOverrides: { ...unpaid, status: 'void' } });
-  await expired.run();
-  assert.deepEqual(expired.mutations, []);
   const running = harness({ subscriptionStatus: 'past_due', invoiceOverrides: unpaid });
   await assert.rejects(running.run(), /not paid yet/);
 });

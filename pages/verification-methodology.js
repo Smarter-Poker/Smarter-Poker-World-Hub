@@ -151,7 +151,7 @@ function VerificationMethodologyPage() {
                 { label: 'Listed Venues', value: `${roomLabel} Rooms` },
                 { label: 'Verified Venues', value: `${verifiedCount} Rooms` },
                 { label: 'Zenodo Deposits', value: '6 Archives' },
-                { label: 'CFR Precision', value: '<= 0.05% Pot' },
+                { label: 'Solver Accuracy', value: 'Within 1% Of The Pot' },
                 { label: 'Open License', value: 'CC BY 4.0' },
               ]}
               redirectPath="/verification-methodology"

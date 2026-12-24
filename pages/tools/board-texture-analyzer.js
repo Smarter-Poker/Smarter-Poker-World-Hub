@@ -518,7 +518,7 @@ export default function BoardTextureAnalyzerPage() {
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Flop C-Bet Textures & Drill Postflop GTO Free"
-              description="Bookmark Board Texture Solutions And Practice Flop Continuation Betting In 107 Free GTO Games."
+              description="Bookmark Board Texture Solutions And Practice Flop Continuation Betting In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/board-texture-analyzer&src=board-texture"
               secondaryLabel="Sign In"

@@ -1,4 +1,5 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { getServerUserWithFallback } from "../../../src/lib/serverAuth";
 
 /**
@@ -86,22 +87,9 @@ export default async function handler(req, res) {
         if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
         
         const user_id = authUser.id;
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_vip, vip_tier, vip_expires_at')
-            .eq('id', user_id)
-            .maybeSingle();
-
-        let isVip = false;
-        if (profile?.is_vip === true) {
-            if (profile.vip_tier === 'lifetime') {
-                isVip = true;
-            } else if (profile.vip_expires_at) {
-                isVip = new Date(profile.vip_expires_at).getTime() > Date.now();
-            }
-        }
-        
-        if (!isVip) {
+        const access = await checkServerFeatureAccess(supabase, user_id, 'poker_near_me');
+        if (sendGateUnavailable(res, access)) return;
+        if (!access.hasAccess) {
             return res.status(403).json({ error: 'VIP subscription required for historical venue analytics' });
         }
 

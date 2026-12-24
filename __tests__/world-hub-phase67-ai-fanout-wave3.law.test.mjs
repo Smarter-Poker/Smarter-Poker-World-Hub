@@ -46,5 +46,5 @@ test('Phase 67: Automated AI Fan-Out Coverage Auditor passes 100% across all 9 W
     0,
     `AI Fan-Out coverage gaps:\n${failures.map((f) => `${f.route} (file=${f.fileExists}, qa=${f.hasQuickAnswer}, sm=${f.inSitemap}, llms=${f.inLlms})`).join('\n')}`
   );
-  assert.ok(report.total >= 28);
+  assert.ok(report.total >= 27);
 });

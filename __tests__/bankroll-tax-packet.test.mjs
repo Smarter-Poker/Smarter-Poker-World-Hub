@@ -182,7 +182,7 @@ function loadRoute({ db, access = true, limited = false, lib }) {
       },
     },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
-    '../../../src/lib/gates/serverFeatureGate': { checkServerFeatureAccess: async () => ({ hasAccess: access }) },
+    '../../../src/lib/gates/serverFeatureGate': { checkServerFeatureAccess: async () => ({ hasAccess: access }), sendGateUnavailable: () => false },
     '../../../src/lib/bankroll/apiGuard.mjs': apiGuard,
     '../../../src/lib/bankroll/ledgerReport.mjs': ledgerReport,
     '../../../src/lib/bankroll/taxPacket.mjs': taxPacket,

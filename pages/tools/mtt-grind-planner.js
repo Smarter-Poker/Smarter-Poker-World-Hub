@@ -368,7 +368,7 @@ export default function MttGrindPlannerPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Your MTT Schedule & Track Average Buy-In Free"
-          description="Log Every Tournament Session In Bankroll Manager, Monitor Live ROI, And Unlock 107 Free GTO Games."
+          description="Log Every Tournament Session In Bankroll Manager, Monitor Live ROI, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/mtt-grind-planner&src=mtt-planner"
           secondaryLabel="Sign In"

@@ -1,10 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/router';
-import { openQuickSignup } from './SmarterQuickSignupSheet';
+import { acceptGuestOffer } from './GuestConversionBar';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import {
+  dismissGuestOffers,
+  getActiveGuestOffer,
+  getGuestOfferSpot,
+  getGuestOfferSpotlight,
+  guestOfferForPath,
+  isGuestOfferCheckoutRoute,
+  setGuestOfferReady,
+  subscribeGuestOffers,
+} from '../../lib/seo/guestOffers.mjs';
 import styles from './SmarterMobileStickyCta.module.css';
 
-const DISMISS_KEY = 'sp_mobile_sticky_cta_dismissed_v1';
+const serverNull = () => null;
 const ELIGIBLE_PREFIXES = [
   '/tools',
   '/learn',
@@ -24,16 +34,6 @@ const ELIGIBLE_PREFIXES = [
   '/hub/venues',
   '/hub/series',
 ];
-
-function getContextualMobileCtaLabel(pathname) {
-  if (pathname.startsWith('/daily-tournaments')) return "Get Tonight's Guarantee Alerts Free";
-  if (pathname.startsWith('/poker-series') || pathname.startsWith('/hub/series')) return 'Track 2027 Series Dates Free';
-  if (pathname.startsWith('/poker-rooms') || pathname.startsWith('/hub/venues')) return 'Follow Local Rooms & Alerts Free';
-  if (pathname.startsWith('/tools')) return 'Save Calculation & Unlock 52 Tools Free';
-  if (pathname.startsWith('/club-commander')) return 'Claim Room & Launch Free Demo';
-  if (pathname.startsWith('/freerolls')) return 'Join 5 Free Daily Tournaments';
-  return 'Save Progress & Claim 500 Free Diamonds';
-}
 
 function hasLocalSession() {
   if (typeof window === 'undefined') return false;
@@ -62,25 +62,21 @@ function hasLocalSession() {
 export default function SmarterMobileStickyCta() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const active = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, serverNull);
+  const spotlight = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpotlight, serverNull);
+  const spot = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpot, serverNull);
 
   const pathname = router?.pathname || '';
-  const isEligible = ELIGIBLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const currentPath = String(router?.asPath || pathname || '/hub').split(/[?#]/, 1)[0];
+  const isEligible = !isGuestOfferCheckoutRoute(currentPath) &&  ELIGIBLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   useEffect(() => {
     if (typeof window === 'undefined' || !isEligible) return;
     if (hasLocalSession()) return;
-    try {
-      if (window.sessionStorage.getItem(DISMISS_KEY) === '1') {
-        setDismissed(true);
-        return;
-      }
-    } catch (_) {
-      /* ignore */
-    }
 
     const onScroll = () => {
       const isMobile = window.innerWidth <= 768;
+      // Below 480px of scroll the top bar is still in view and is the offer.
       if (isMobile && window.scrollY >= 480) {
         setVisible(true);
       } else {
@@ -91,7 +87,6 @@ export default function SmarterMobileStickyCta() {
     const syncAuth = () => {
       if (hasLocalSession()) {
         setVisible(false);
-        setDismissed(true);
       }
     };
 
@@ -108,25 +103,40 @@ export default function SmarterMobileStickyCta() {
     };
   }, [isEligible]);
 
-  if (!isEligible || dismissed || !visible) return null;
+  const wanted = isEligible && visible;
+  useEffect(() => {
+    setGuestOfferReady('mobile-sticky', wanted);
+    return () => setGuestOfferReady('mobile-sticky', false);
+  }, [wanted]);
+
+  const showing = wanted && active === 'mobile-sticky';
+  // Room at the end of the page, so the last line is never under the bar.
+  useEffect(() => {
+    if (!showing || typeof document === 'undefined') return undefined;
+    const { body } = document;
+    const before = body.style.paddingBottom;
+    body.style.paddingBottom = '72px';
+    return () => {
+      body.style.paddingBottom = before;
+    };
+  }, [showing]);
+
+  if (!showing) return null;
+
+  const offer = guestOfferForPath(currentPath, spot);
 
   const handleOpen = () => {
     trackSeoFunnelEvent('mobile_sticky_cta_click', { path: pathname });
-    openQuickSignup({
-      source: 'mobile-sticky-cta',
-      redirectPath: router?.asPath || pathname || '/hub',
-      unlockKey: 'mobile-sticky-vip',
+    acceptGuestOffer({
+      offer,
+      spot,
+      currentPath,
+      unlockKey: spotlight ? offer.unlockKey : 'mobile-sticky-vip',
+      source: spotlight ? `engaged-prompt-${spotlight}` : 'mobile-sticky-cta',
     });
   };
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    try {
-      window.sessionStorage.setItem(DISMISS_KEY, '1');
-    } catch (_) {
-      /* ignore */
-    }
-  };
+  const handleDismiss = () => dismissGuestOffers();
 
   // Presentation: ./SmarterMobileStickyCta.module.css. A fixed
   // steel bar whose bottom edge sits on top of the fixed footer's dock height
@@ -144,7 +154,7 @@ export default function SmarterMobileStickyCta() {
         onClick={handleOpen}
         className={'sd-button sd-primary ' + styles.action}
       >
-        {getContextualMobileCtaLabel(pathname)}
+        {offer.cta}
       </button>
       <button
         type="button"

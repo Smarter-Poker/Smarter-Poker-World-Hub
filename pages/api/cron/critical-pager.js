@@ -24,7 +24,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { adminRecipients, sendEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { adminRecipients, ownerPhone, sendEmail, sendSms, smsNumberSuppressed } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { watchTextChannel, TEXT_CHANNEL_RULE } from '../../../src/lib/ops/textChannel.mjs';
@@ -43,11 +43,15 @@ function admin() {
     return createClient(url, key, { auth: { persistSession: false } });
 }
 
-function pageEmail(p, { textsDown = false } = {}) {
+function pageEmail(p, { textsDown = false, ownerPhoneRefused = false } = {}) {
     const when = new Date(p.detected_at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const subject = `[Critical] Smarter.Poker: ${p.title}`.slice(0, 200);
     const detail = JSON.stringify(p.detail || {}, null, 2);
-    const note = textsDown && p.rule !== TEXT_CHANNEL_RULE ? 'Texts are not working, so this page came by email only.' : '';
+    const note = textsDown && p.rule !== TEXT_CHANNEL_RULE
+        ? 'Texts are not working, so this page came by email only.'
+        : ownerPhoneRefused
+            ? 'The configured owner alert phone number was permanently refused by the carrier (e.g. Twilio 30005); update DIGEST_ALERT_PHONE / MY_PHONE_NUMBER in Vercel so critical texts can reach you.'
+            : '';
     const html = `<!doctype html><html><body style="margin:0;background:#05070a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">`
         + `<table role="presentation" width="100%" style="max-width:600px;background:#0b0f14;border:1px solid #ef4444;border-radius:12px;"><tr><td style="padding:24px;">`
@@ -85,6 +89,16 @@ async function handler(req, res) {
     let texts;
     try { texts = await watchTextChannel(sb); } catch (err) { texts = { error: err?.message || String(err) }; }
 
+    // Surface when the configured owner alert number is on the carrier refusal list
+    // (e.g. repeated Twilio 30005), without suppressing the owner page itself.
+    let ownerPhoneRefused = false;
+    try {
+        const to = ownerPhone();
+        if (to) ownerPhoneRefused = await smsNumberSuppressed(to, { sb });
+    } catch {
+        ownerPhoneRefused = false;
+    }
+
     const { data, error } = await sb.rpc('fn_sp_critical_scan');
     if (error) return res.status(500).json({ ok: false, error: `scan: ${error.message}` });
 
@@ -100,7 +114,7 @@ async function handler(req, res) {
         let texted = false;
         const errors = [];
         if (p.need_email) {
-            const msg = pageEmail(p, { textsDown: texts.working === false });
+            const msg = pageEmail(p, { textsDown: texts.working === false, ownerPhoneRefused });
             const r = await sendEmail({ to: (await adminRecipients(sb)).map((a) => a.email), ...msg, idempotencyKey: `sp-critical-page-${p.id}` });
             emailed = r.ok;
             if (!r.ok) errors.push(r.error);
@@ -153,7 +167,7 @@ async function handler(req, res) {
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
     const ok = !hetzner.error && !texts.error && !jobs.error && !magazine.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, magazine, triviaFailover });
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, ownerPhoneRefused, jobs, magazine, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);
