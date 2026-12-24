@@ -9,9 +9,13 @@
  * The adapter stays dark unless MYLEAD_ENABLED is on and a key is present.
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import providerHandler, { config as providerConfig } from './[provider]';
+import providerHandler from './[provider]';
 
-export const config = providerConfig;
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
 
 export default async function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.write)) return;
