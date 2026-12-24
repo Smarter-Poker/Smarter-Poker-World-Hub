@@ -314,6 +314,7 @@ export default function FeatureLanderLayout({
   faqs = [],
   jsonLd = [],
   gaps = null,
+  video = null,
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -463,6 +464,8 @@ export default function FeatureLanderLayout({
               )}
             </div>
           </header>
+
+          {video}
 
           <SmarterScheduleAlertBar
             variant="learn"
