@@ -97,7 +97,7 @@ test('the admin P&L is absent, not zero, when the ledger is refused', async () =
       },
       '../../../src/lib/offerwall/engine/registry.mjs': { MICRO_TASK_PROVIDERS: [], providerEnabled: () => false },
     },
-    real: ['../../../src/lib/offerwall/engine/pnlScorecard.mjs'],
+    real: ['../../../src/lib/offerwall/engine/pnlScorecard.mjs', '../../../src/lib/offerwall/engine/sync.mjs'],
   });
   const res = fakeRes();
   await withEnv(ENV, () => route.default(fakeReq(), res));

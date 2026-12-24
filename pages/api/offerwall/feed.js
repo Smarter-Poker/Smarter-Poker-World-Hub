@@ -82,6 +82,77 @@ async function loadCatalogRows(supabase) {
   }
 }
 
+async function loadPlayerRatingRows(supabase) {
+  if (typeof supabase?.from !== 'function') return [];
+  try {
+    const query = supabase
+      .from('micro_task_player_ratings')
+      .select('offer_key, user_id, rating');
+    const limited = typeof query?.limit === 'function' ? query.limit(5000) : query;
+    const { data, error } = await limited;
+    return !error && Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadGlobalOutcomeRows(supabase) {
+  if (typeof supabase?.from !== 'function') return [];
+  try {
+    const query = supabase
+      .from('offerwall_user_activity')
+      .select('user_id, provider, offer_id, event, duration_seconds, created_at');
+    if (typeof query?.in !== 'function') return [];
+    const filtered = query.in('event', ['start', 'credit', 'screenout', 'reversal']);
+    const limited = typeof filtered?.limit === 'function' ? filtered.limit(5000) : filtered;
+    const { data, error } = await limited;
+    return !error && Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadReferralProgress(supabase, userId) {
+  const empty = { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
+  if (typeof supabase?.from !== 'function' || !userId) return empty;
+  try {
+    const [refRes, awardRes] = await Promise.all([
+      supabase
+        .from('referrals')
+        .select('referee_id, status')
+        .eq('referrer_id', userId)
+        .limit(500),
+      supabase
+        .from('player_survey_referral_chip_awards')
+        .select('referee_id, chips')
+        .eq('referrer_id', userId)
+        .limit(500),
+    ]);
+    const referrals = !refRes?.error && Array.isArray(refRes?.data) ? refRes.data : [];
+    const awards = !awardRes?.error && Array.isArray(awardRes?.data) ? awardRes.data : [];
+    const awardedSet = new Set(awards.map((row) => String(row?.referee_id || '').trim()).filter(Boolean));
+    const invitedSet = new Set(referrals.map((row) => String(row?.referee_id || '').trim()).filter(Boolean));
+    for (const id of awardedSet) invitedSet.add(id);
+    const verifiedSet = new Set(awardedSet);
+    for (const row of referrals) {
+      const status = String(row?.status || '').trim().toLowerCase();
+      const rid = String(row?.referee_id || '').trim();
+      if (rid && (status === 'verified' || status === 'completed' || status === 'active' || status === 'rewarded')) {
+        verifiedSet.add(rid);
+      }
+    }
+    const chipsPaid = awards.reduce((sum, row) => sum + Math.max(0, Math.floor(Number(row?.chips) || 0)), 0);
+    return {
+      totalInvited: invitedSet.size,
+      verifiedCount: verifiedSet.size,
+      paidCount: awards.length,
+      chipsPaid,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -102,11 +173,14 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(userId);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
-  const [surveyRow, ledgerRows, activityRows, catalogRows] = await Promise.all([
+  const [surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
     loadSurveyRow(supabase, stableId),
     loadLedgerRows(supabase, stableId),
     loadActivityRows(supabase, stableId),
     loadCatalogRows(supabase),
+    loadPlayerRatingRows(supabase),
+    loadGlobalOutcomeRows(supabase),
+    loadReferralProgress(supabase, stableId),
   ]);
 
   const surveyCompleted = Boolean(
@@ -124,6 +198,9 @@ export default async function handler(req, res) {
     ledgerRows,
     activityRows,
     catalogRows,
+    playerRatingRows,
+    globalOutcomeRows,
+    referralProgress,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');
@@ -136,6 +213,9 @@ export default async function handler(req, res) {
     offers: feed.offers,
     completed: feed.completed,
     inProgress: feed.inProgress,
+    streak: feed.streak,
+    referralProgress: feed.referralProgress,
+    anomalies: feed.anomalies,
     failures: feed.failures,
     providers: feed.providers,
     beforeGate: feed.beforeGate,

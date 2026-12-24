@@ -8,6 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { MICRO_TASK_PROVIDERS, providerEnabled } from '../../../src/lib/offerwall/engine/registry.mjs';
 import { buildMicroTaskPnlScorecard } from '../../../src/lib/offerwall/engine/pnlScorecard.mjs';
+import { detectPartnerAnomalies } from '../../../src/lib/offerwall/engine/sync.mjs';
 
 export { buildMicroTaskPnlScorecard };
 
@@ -43,14 +44,14 @@ async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const [providers, logs, offerRows, ledgerRows, surveyRows, referralChipRows] = await Promise.all([
+  const [providers, logs, offerRows, ledgerRows, surveyRows, referralChipRows, missingClaims] = await Promise.all([
     safeSelect(supabase.from('micro_task_providers').select('*').order('id')),
     safeSelect(supabase.from('micro_task_sync_log').select('*').order('started_at', { ascending: false }).limit(10)),
     safeSelect(supabase.from('micro_task_offers').select('id,provider,status,featured,payout_diamonds,hidden_reason')),
     selectOrNull(
       supabase
         .from('offerwall_ledger')
-        .select('provider,kind,status,payout_usd,diamonds,unrecovered_diamonds')
+        .select('provider,kind,status,payout_usd,diamonds,unrecovered_diamonds,created_at')
         .in('status', ['credited', 'screened_out', 'reversed'])
         .limit(10000),
     ),
@@ -65,6 +66,14 @@ async function handler(req, res) {
         .from('player_survey_referral_chip_awards')
         .select('chips')
         .limit(10000),
+    ),
+    safeSelect(
+      supabase
+        .from('offerwall_user_activity')
+        .select('id,user_id,provider,offer_id,title,category,diamonds,created_at')
+        .eq('event', 'missing_claim')
+        .order('created_at', { ascending: false })
+        .limit(100),
     ),
   ]);
 
@@ -97,6 +106,16 @@ async function handler(req, res) {
     live: offerRows.filter((row) => row.status === 'live' || row.status === 'featured').length,
   };
 
+  const anomalies = detectPartnerAnomalies({
+    providers: registry,
+    recentSyncs: logs,
+    ledgerRows,
+  });
+  const providersWithAnomalies = registry.map((row) => ({
+    ...row,
+    anomalies: anomalies.filter((item) => item.provider === row.id),
+  }));
+
   const pnl = ledgerRows === null ? null : buildMicroTaskPnlScorecard({
     ledgerRows,
     surveyRows,
@@ -105,7 +124,9 @@ async function handler(req, res) {
 
   res.setHeader('Cache-Control', 'private, no-store');
   return res.status(200).json({
-    providers: registry,
+    providers: providersWithAnomalies,
+    anomalies,
+    missingClaims,
     counts,
     pnl,
     lastSync: logs[0] || null,

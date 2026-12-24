@@ -28,6 +28,7 @@ import {
   allowedStoreUrl,
   inspectOfferLaunch,
   isAllowedPartnerClickHost,
+  isSafePublicHttpUrl,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
@@ -87,7 +88,7 @@ function extractAccessTokenFromCookieHeader(cookieHeader) {
   return '';
 }
 
-export function extractAttributedUserUuidFromPartnerUrl(rawUrl) {
+export function extractAttributedUserUuidFromPartnerUrl(rawUrl, extraHosts = []) {
   const text = String(rawUrl || '').trim();
   if (!text) return '';
   let parsed;
@@ -96,7 +97,7 @@ export function extractAttributedUserUuidFromPartnerUrl(rawUrl) {
   } catch {
     return '';
   }
-  if (parsed.protocol !== 'https:' || !isAllowedPartnerClickHost(parsed.hostname)) {
+  if (parsed.protocol !== 'https:' || !isAllowedPartnerClickHost(parsed.hostname, extraHosts)) {
     return '';
   }
 
@@ -122,7 +123,30 @@ export function extractAttributedUserUuidFromPartnerUrl(rawUrl) {
   return '';
 }
 
-async function authenticateLaunchCaller(req, supabase, clickUrl) {
+async function resolveExtraCatalogClickHosts(supabase, provider, offerId) {
+  if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return [];
+  const cleanOfferId = offerId.replace(new RegExp(`^${provider}:`, 'i'), '');
+  const catalogId = `${provider}:${cleanOfferId}`;
+  try {
+    const { data, error } = await supabase
+      .from('micro_task_offers')
+      .select('tracking_url, status')
+      .eq('id', catalogId)
+      .maybeSingle();
+    if (error || !data?.tracking_url) return [];
+    const status = String(data.status || '').toLowerCase();
+    if (status && !['live', 'featured', 'probation'].includes(status)) return [];
+    const sampleUrl = String(data.tracking_url).replace(/\[[A-Z0-9_]+\]|\{[A-Za-z0-9_]+\}/g, 'sample');
+    if (!isSafePublicHttpUrl(sampleUrl)) return [];
+    const parsed = new URL(sampleUrl);
+    if (parsed.protocol !== 'https:') return [];
+    return [parsed.hostname.toLowerCase()];
+  } catch {
+    return [];
+  }
+}
+
+async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []) {
   const authHeader = String(req?.headers?.authorization || '').trim();
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
@@ -139,7 +163,7 @@ async function authenticateLaunchCaller(req, supabase, clickUrl) {
     if (id) return { userId: id, source: 'cookie' };
   }
 
-  const embeddedUid = extractAttributedUserUuidFromPartnerUrl(clickUrl);
+  const embeddedUid = extractAttributedUserUuidFromPartnerUrl(clickUrl, extraHosts);
   if (embeddedUid && typeof supabase?.from === 'function') {
     const { data: profile, error: profileErr } = await supabase
       .from('profiles')
@@ -192,15 +216,15 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Missing Launch Target URL' });
   }
 
+  let parsedClickUrl = null;
   const directStore = allowedStoreUrl(clickUrl);
   if (!directStore) {
-    let parsed;
     try {
-      parsed = new URL(clickUrl);
+      parsedClickUrl = new URL(clickUrl);
     } catch {
       return res.status(400).json({ error: 'Invalid Launch Target URL' });
     }
-    if (parsed.protocol !== 'https:' || !isAllowedPartnerClickHost(parsed.hostname)) {
+    if (parsedClickUrl.protocol !== 'https:') {
       return res.status(403).json({ error: 'Unapproved Partner Click Host' });
     }
   }
@@ -215,7 +239,17 @@ export default async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const auth = await authenticateLaunchCaller(req, supabase, clickUrl);
+  let extraHosts = [];
+  if (!directStore && parsedClickUrl) {
+    if (!isAllowedPartnerClickHost(parsedClickUrl.hostname)) {
+      extraHosts = await resolveExtraCatalogClickHosts(supabase, provider, offerId);
+      if (!isAllowedPartnerClickHost(parsedClickUrl.hostname, extraHosts)) {
+        return res.status(403).json({ error: 'Unapproved Partner Click Host' });
+      }
+    }
+  }
+
+  const auth = await authenticateLaunchCaller(req, supabase, clickUrl, extraHosts);
   if (!auth.userId) {
     return res.status(401).json({ error: 'Auth required' });
   }

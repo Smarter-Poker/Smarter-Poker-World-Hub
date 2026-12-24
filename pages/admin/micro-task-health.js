@@ -23,6 +23,9 @@ export default function MicroTaskHealthPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
+  const [copiedClaimId, setCopiedClaimId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,11 +44,54 @@ export default function MicroTaskHealthPage() {
     }
   }, []);
 
+  const triggerSyncNow = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncMessage('');
+    try {
+      const result = await adminFetch('/api/admin/micro-task-sync', { method: 'POST' });
+      const response = typeof result?.json === 'function' ? result : result?.response;
+      if (result?.redirected || result?.tokenMissing || !response) return;
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'Catalog Sync Failed');
+      setSyncMessage(
+        `Catalog Synced: ${body.afterGate ?? 0} Live Offers After Gate (${body.beforeGate ?? 0} Raw, ${body.expired ?? 0} Expired).`,
+      );
+      await load();
+    } catch (err) {
+      setSyncMessage(err?.message || 'Catalog Sync Failed');
+    } finally {
+      setSyncing(false);
+    }
+  }, [load, syncing]);
+
+  const copyTicketSummary = useCallback(async (claim) => {
+    const summary = [
+      'Missing Diamonds Claim',
+      `User: ${claim.user_id || 'unknown'}`,
+      `Provider: ${claim.provider || 'unknown'}`,
+      `Offer ID: ${claim.offer_id || 'unknown'}`,
+      `Title: ${claim.title || 'Micro Task'}`,
+      `Diamonds: ${Number(claim.diamonds || 0).toLocaleString()}`,
+      `Submitted At: ${claim.created_at || ''}`,
+    ].join(' | ');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summary);
+      }
+      setCopiedClaimId(String(claim.id || `${claim.user_id}:${claim.offer_id}`));
+    } catch {
+      setCopiedClaimId('');
+    }
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
 
   const pnl = data?.pnl || null;
+  const anomalies = Array.isArray(data?.anomalies) ? data.anomalies : [];
+  const missingClaims = Array.isArray(data?.missingClaims) ? data.missingClaims : [];
 
   return (
     <>
@@ -55,10 +101,28 @@ export default function MicroTaskHealthPage() {
       <main className={consoleStyles.page}>
         <h1>Micro Task Health</h1>
         <p>Daily Catalog Sync At 4:00 AM America/Chicago. Currency Label Is Diamonds.</p>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '12px' }}>
+          <button type="button" disabled={syncing} onClick={triggerSyncNow}>
+            {syncing ? 'Syncing Catalog...' : 'Sync Catalog Now'}
+          </button>
+          {syncMessage ? <span>{syncMessage}</span> : null}
+        </div>
         {loading && <p>Loading Health.</p>}
         {error && <p>{error}</p>}
         {data && (
           <>
+            {anomalies.length > 0 && (
+              <section>
+                <h2>Partner Anomaly Warnings</h2>
+                <ul>
+                  {anomalies.map((item, idx) => (
+                    <li key={`${item.provider}-${item.code}-${idx}`} style={{ color: '#EF4444' }}>
+                      <strong>{item.provider}</strong> ({item.code}): {item.detail}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <section>
               <h2>Catalog</h2>
               <p>
@@ -127,24 +191,75 @@ export default function MicroTaskHealthPage() {
                       <th>Raw</th>
                       <th>After Gate</th>
                       <th>Last Sync</th>
+                      <th>Anomalies / Warnings</th>
                       <th>Last Error</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.providers.map((provider) => (
-                      <tr key={provider.id}>
-                        <td>{provider.name}</td>
-                        <td>{provider.enabled ? 'Yes' : 'No'}</td>
-                        <td style={{ color: statusTone(provider.health) }}>{provider.health}</td>
-                        <td>{provider.lastRawCount}</td>
-                        <td>{provider.lastGatedCount}</td>
-                        <td>{provider.lastSyncAt || 'Never'}</td>
-                        <td>{provider.lastError || ''}</td>
-                      </tr>
-                    ))}
+                    {data.providers.map((provider) => {
+                      const warnings = Array.isArray(provider.anomalies) ? provider.anomalies : [];
+                      return (
+                        <tr key={provider.id}>
+                          <td>{provider.name}</td>
+                          <td>{provider.enabled ? 'Yes' : 'No'}</td>
+                          <td style={{ color: statusTone(provider.health) }}>{provider.health}</td>
+                          <td>{provider.lastRawCount}</td>
+                          <td>{provider.lastGatedCount}</td>
+                          <td>{provider.lastSyncAt || 'Never'}</td>
+                          <td style={{ color: warnings.length ? '#EF4444' : '#10B981' }}>
+                            {warnings.length ? warnings.map((w) => w.detail).join('; ') : 'None'}
+                          </td>
+                          <td>{provider.lastError || ''}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+            </section>
+
+            <section>
+              <h2>Missing Diamonds Claims Queue ({missingClaims.length})</h2>
+              {missingClaims.length === 0 ? (
+                <p>No Missing Diamonds Claims Pending.</p>
+              ) : (
+                <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Submitted At</th>
+                        <th>User ID</th>
+                        <th>Provider</th>
+                        <th>Offer ID</th>
+                        <th>Title</th>
+                        <th>Diamonds</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {missingClaims.map((claim, idx) => {
+                        const rowKey = String(claim.id || `${claim.user_id}:${claim.offer_id}:${idx}`);
+                        const isCopied = copiedClaimId === String(claim.id || `${claim.user_id}:${claim.offer_id}`);
+                        return (
+                          <tr key={rowKey}>
+                            <td>{claim.created_at || ''}</td>
+                            <td>{claim.user_id || ''}</td>
+                            <td>{claim.provider || ''}</td>
+                            <td>{claim.offer_id || ''}</td>
+                            <td>{claim.title || ''}</td>
+                            <td>{Number(claim.diamonds || 0).toLocaleString()}</td>
+                            <td>
+                              <button type="button" onClick={() => copyTicketSummary(claim)}>
+                                {isCopied ? 'Copied' : 'Copy Ticket Summary'}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           </>
         )}

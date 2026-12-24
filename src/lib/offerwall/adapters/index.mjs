@@ -229,7 +229,10 @@ export function getOfferwallAdapter(id) {
 export async function loadRegisteredOffers(ctx) {
   await ensureOfferwallAdaptersLoaded();
   const env = ctx?.env || process.env;
-  const adapters = enabledOfferwallAdapters(env);
+  const skipSet = ctx?.skipProviders instanceof Set
+    ? ctx.skipProviders
+    : new Set(Array.isArray(ctx?.skipProviders) ? ctx.skipProviders : []);
+  const adapters = enabledOfferwallAdapters(env).filter((adapter) => !skipSet.has(adapter.id));
   const failures = [];
   const offers = [];
 

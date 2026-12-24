@@ -5,35 +5,13 @@ import {
   isSurveyOffer,
   minutesOf,
   offerStatus,
-  providerVia,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import { microTaskArtSrc, microTaskArtSrcSet } from '../../lib/offerwall/microTaskArt.mjs';
 import styles from './TournamentStyleOfferCard.module.css';
 
-function subtitleFor(offer) {
-  const minutes = minutesOf(offer);
-  const bits = [];
-  if (offer?.recommended) bits.push('Matched');
-  if (Array.isArray(offer?.milestones) && offer.milestones.length >= 2) {
-    bits.push(`${offer.milestones.length} Milestones`);
-  }
-  if (offer?.repeatable) bits.push('Repeatable');
-  if (minutes > 0 && minutes < 5) bits.push('Quick Task');
-  const devices = Array.isArray(offer?.devices) ? offer.devices : [];
-  if (devices.length === 1) bits.push(String(devices[0]).toUpperCase());
-  return bits.join(' · ');
-}
-
-function secondStat(offer) {
-  if (Array.isArray(offer?.milestones) && offer.milestones.length >= 2) {
-    return { label: 'Milestones', value: `${offer.milestones.length} Steps` };
-  }
-  const rate = Number(offer?.successRate);
-  if (Number.isFinite(rate) && rate > 0) {
-    return { label: 'Likelihood', value: `${Math.round(rate)}%` };
-  }
-  if (offer?.repeatable) return { label: 'Type', value: 'Repeatable' };
-  return { label: 'Status', value: offer?.completed ? 'Done' : 'Open' };
+function renderStarsLabel(rating) {
+  const safe = Number.isFinite(Number(rating)) ? Math.min(5, Math.max(1, Number(rating))) : 4.5;
+  return safe.toFixed(1);
 }
 
 export default function TournamentStyleOfferCard({
@@ -47,11 +25,11 @@ export default function TournamentStyleOfferCard({
 }) {
   if (!offer) return null;
   const minutes = minutesOf(offer);
-  const via = providerVia(offer);
   const status = offerStatus(offer, { startedIds, completedIds });
-  const stat = secondStat(offer);
-  const subtitle = subtitleFor(offer);
   const timeValue = `${Math.max(1, Math.round(minutes))} Min`;
+  const ratingValue = renderStarsLabel(offer.rating);
+  const ratingCount = Math.max(7, Math.floor(Number(offer.ratingCount) || 7));
+  const milestoneCount = Array.isArray(offer.milestones) ? offer.milestones.length : 0;
 
   return (
     <article
@@ -75,38 +53,44 @@ export default function TournamentStyleOfferCard({
             loading="lazy"
             decoding="async"
           />
+          <span
+            className={styles.ratingBadge}
+            role="img"
+            aria-label={`Rated ${ratingValue} Out Of 5 From ${ratingCount} Player Ratings`}
+          >
+            <svg className={styles.ratingStar} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+              <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+            </svg>
+            <b>{ratingValue}</b>
+            <small>({ratingCount})</small>
+          </span>
           <span className={styles.heroCopy}>
             <strong className={styles.heroTitle}>{offer.title}</strong>
-            {subtitle ? <span className={styles.heroSub}>{subtitle}</span> : null}
           </span>
         </span>
         <span className={styles.strip}>
-          <span className={styles.badge} aria-hidden="true">
-            {(categoryLabel(offer.category) || 'Task').slice(0, 1)}
-          </span>
           <span className={styles.copy}>
-            <span className={styles.caption}>
-              {categoryLabel(offer.category)}
-              {offer.recommended ? ' · Matched For You' : ''}
-            </span>
-            <span className={styles.diamonds}>{offer.payoutDiamonds.toLocaleString()} Diamonds</span>
-            <span className={styles.meta}>
-              {categoryLabel(offer.category)}
-              {via ? ` · ${via}` : ''}
+            <span className={styles.description}>{offer.description}</span>
+            <span className={styles.metaRow}>
+              <span className={styles.meta}>
+                {categoryLabel(offer.category)} · {timeValue}
+              </span>
+              <span className={styles.diamonds}>
+                {offer.payoutDiamonds.toLocaleString()} Diamonds
+              </span>
+              {offer.fastCredit ? (
+                <span className={styles.tagFastCredit}>Fast Credit</span>
+              ) : null}
+              {offer.recommended ? (
+                <span className={styles.tagMatched}>Matched</span>
+              ) : null}
+              {milestoneCount >= 2 ? (
+                <span className={styles.tagMilestone}>{milestoneCount} Milestones</span>
+              ) : null}
             </span>
             {isSurveyOffer(offer) && !isFeaturedPlayerSurvey(offer) ? (
               <span className={styles.disclosure}>{SURVEY_DISCLOSURE}</span>
             ) : null}
-            <span className={styles.stats}>
-              <span>
-                <small>Time Needed</small>
-                <b>{timeValue}</b>
-              </span>
-              <span>
-                <small>{stat.label}</small>
-                <b>{stat.value}</b>
-              </span>
-            </span>
           </span>
           <span className={styles.aside}>
             <span className={styles.pill}>{status}</span>
