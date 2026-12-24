@@ -217,6 +217,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const [mutingTypeKey, setMutingTypeKey] = useState(null);
     const [undoMute, setUndoMute] = useState(null);
     const [showMutedManager, setShowMutedManager] = useState(false);
+    const [showClearAll, setShowClearAll] = useState(false);
+    const [clearing, setClearing] = useState(false);
+    const clearLock = useRef(false);
     // 🔲 Hide our own chrome when we are not the page. Two ways that happens:
     // the caller renders us inside the popup (`embedded`), or some surface
     // still frames this URL in an iframe. The iframe check is unchanged; it is
@@ -319,7 +322,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     }, [undoMute]);
 
     useEffect(() => {
-        if (!actionSheetNotif && !showMutedManager) return;
+        if (!actionSheetNotif && !showMutedManager && !showClearAll) return;
         const dialog = feedRoot.current?.querySelector('[role="dialog"]');
         const previous = document.activeElement;
         const buttons = () => Array.from(dialog?.querySelectorAll('button:not(:disabled)') || []);
@@ -339,6 +342,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 e.stopImmediatePropagation();
                 setActionSheetNotif(null);
                 setShowMutedManager(false);
+                setShowClearAll(false);
             }
         };
         window.addEventListener('keydown', onKeyDown, true);
@@ -346,7 +350,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             window.removeEventListener('keydown',onKeyDown,true);
             if (previous?.isConnected) previous.focus({preventScroll:true});
         };
-    }, [actionSheetNotif, showMutedManager]);
+    }, [actionSheetNotif, showMutedManager, showClearAll]);
 
     const openActionSheet = useCallback((notif) => {
         clearLongPressTimer();
@@ -1101,7 +1105,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const observerRef = useRef(null);
     useEffect(() => {
         if (loading || !user?.id || notifications.length === 0 || offline || dismissed ||
-            view.filter==='unread' || center.busy || !center.ready || loadError || actionSheetNotif || showMutedManager) return;
+            view.filter==='unread' || center.busy || !center.ready || loadError || actionSheetNotif || showMutedManager || showClearAll) return;
         const observer = new IntersectionObserver(entries => {
             // Two visible windows can observe the same arrival. Only the
             // foreground window acknowledges it. Refocus rechecks visibility.
@@ -1136,7 +1140,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             window.removeEventListener('focus', observe);
             observer.disconnect();
         };
-    }, [notifications, loading, user?.id, view, layout, offline, dismissed, expanded, prefs, clock, mutedTypeKeys, center.busy, center.ready, loadError, actionSheetNotif, showMutedManager]);
+    }, [notifications, loading, user?.id, view, layout, offline, dismissed, expanded, prefs, clock, mutedTypeKeys, center.busy, center.ready, loadError, actionSheetNotif, showMutedManager, showClearAll]);
 
     const undoAll = async () => {
         const receipt = await center.mutate('undo');
@@ -1195,6 +1199,79 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             console.warn('[Notifications] Mark all read failed:', error);
             toast.error('Read Status Could Not Be Saved. Please Try Again.');
             return false;
+        }
+    };
+
+    // Clear every notification, including older pages that are not loaded, in
+    // one request however many there are (Dan 2026-12-24: no limit on how many
+    // a player can delete). Nothing newer than the top row is touched.
+    const clearAll = async () => {
+        const actor = getAuthUser()?.id;
+        if (clearLock.current || !actor || actor !== user?.id) return;
+        const rows = notificationsRef.current;
+        const through = rows.reduce((newest, n) => {
+            const at = n.created_at;
+            if (typeof at !== 'string' || !Number.isFinite(Date.parse(at))) return newest;
+            if (!newest) return at;
+            const gap = Date.parse(at) - Date.parse(newest);
+            return gap > 0 || (gap === 0 && at > newest) ? at : newest;
+        }, null);
+        if (!through) return;
+        clearLock.current = true;
+        setClearing(true);
+        try {
+            const token = await getAccessToken();
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Session Ended');
+            const send = async (url, method, body) => {
+                const response = await fetch(url, {
+                    method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify(body),
+                });
+                const result = await response.json().catch(() => null);
+                if (!response.ok || result?.success !== true) throw new Error('Clear All Refused');
+                return result;
+            };
+            // A very long list is answered in parts. Each part removed rows or
+            // the server would have refused, so this always ends.
+            while ((await send('/api/notifications/delete', 'POST', { all: true, through })).done !== true) {
+                if (!mounted.current || getAuthUser()?.id !== actor) return;
+            }
+            if (rows.some(n => String(n.id).startsWith('poker-'))) await send('/api/poker/notifications', 'PUT', { mark_all: true });
+            invalidateFeedReads(actor);
+            broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            const gone = new Set(rows.map(n => n.id));
+            void closeJoinBanners([...gone]);
+            center.forget([...gone]);
+            setUndoJoin(null);
+            setSelection(null);
+            feedRequestSequence.current++;
+            paginationRef.current.loading = false;
+            setLoadingMore(false);
+            const next = notificationsRef.current.filter(n => !gone.has(n.id));
+            notificationsRef.current = next;
+            setNotifications(next);
+            try { localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
+            setShowClearAll(false);
+            toast.success('All Notifications Cleared');
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: gone.size, allRead: true }, 'NotificationsPage');
+            busEmit.dataMutated('notifications');
+            fetchNotifications();
+            const fresh = await refreshNotifications({ force: true, invalidate: true });
+            if (fresh && getAuthUser()?.id === actor) {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                publishCount(fresh.notificationCount);
+                if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin);
+            }
+        } catch (error) {
+            console.warn('[Notifications] Clear all failed:', error?.message);
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            toast.error('Not Everything Could Be Cleared. Please Try Again.');
+            invalidateFeedReads(actor);
+            fetchNotifications();
+        } finally {
+            clearLock.current = false;
+            if (mounted.current) setClearing(false);
         }
     };
 
@@ -1601,6 +1678,20 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 }}
                             >
                                 Mark All As Read
+                            </button>
+                        )}
+                        {activeAccount && view.filter === 'all' && !view.query && !view.clubId && shownNotifications.length > 0 && (
+                            <button
+                                type="button"
+                                data-testid="notif-clear-all"
+                                disabled={offline || changingView || loadingMore || clearing || !!loadError}
+                                onClick={() => setShowClearAll(true)}
+                                style={{
+                                    background: 'transparent', border: 'none', color: C.blue, whiteSpace: 'nowrap',
+                                    fontWeight: 600, fontSize: 14, cursor: 'pointer', padding: '4px 8px'
+                                }}
+                            >
+                                Clear All
                             </button>
                         )}
                     </div>
@@ -2500,6 +2591,40 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                         </div>
                     );
                 })()}
+                {showClearAll && (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Clear All Notifications"
+                        data-testid="notif-clear-all-sheet"
+                        onClick={() => setShowClearAll(false)}
+                        style={{ position: 'fixed', inset: 0, zIndex: 10050, background: 'rgba(0, 0, 0, 0.5)',
+                            display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 12 }}
+                    >
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ width: '100%', maxWidth: 480, background: C.card, borderRadius: 16,
+                                padding: 16, boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)' }}
+                        >
+                            <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Clear All Notifications?</div>
+                            <p style={{ fontSize: 14, lineHeight: 1.4, color: C.textSec, margin: '8px 0 14px' }}>
+                                This Removes Every Notification, Read And Unread, Including Older Ones Not Shown Yet. It Cannot Be Undone.
+                            </p>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <button type="button" onClick={() => setShowClearAll(false)}
+                                    style={{ flex: 1, minHeight: 44, borderRadius: 8, border: 'none', background: '#E4E6EB',
+                                        color: C.text, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+                                    {clearing ? 'Close' : 'Keep Them'}
+                                </button>
+                                <button type="button" disabled={clearing} onClick={clearAll}
+                                    style={{ flex: 1, minHeight: 44, borderRadius: 8, border: 'none', background: C.blue,
+                                        color: '#FFFFFF', fontSize: 15, fontWeight: 600, cursor: clearing ? 'wait' : 'pointer' }}>
+                                    {clearing ? 'Clearing...' : 'Clear All'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
                 {showMutedManager && (() => {
                     const mutedTargets = listTurnedOffNotificationTargets(mutedTypeKeys);
                     return (
