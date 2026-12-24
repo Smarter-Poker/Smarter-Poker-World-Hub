@@ -2,21 +2,27 @@
 
 Partner walls live on the existing Smarter Rewards page, Earn Diamonds tab (`/hub/smarter-rewards`). A wall is shown only when every env var for that provider is set. Nothing credits until the matching postback secret is configured.
 
-Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_USER_SHARE` of the publisher payout (default 1), floored. $1.00 received is 100 diamonds. When a postback includes publisher USD, diamonds are computed from that USD amount at 100 diamonds per dollar. A provider currency amount is used only when USD is absent, and only matches that rule when the provider dashboard is set to 100 Diamonds per USD. If both amounts are present and disagree, the USD amount is credited and the ledger records `currency_usd_mismatch`. Offerwall credits use `OFFERWALL_DAILY_DIAMOND_CAP` (default 5000) and do not consume the catalog activity cap of 110 / 150. The terms page is unchanged. Diamonds have no cash value.
+Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_USER_SHARE` of the publisher payout (default 1), floored. $1.00 received is 100 diamonds. When a postback includes publisher USD, diamonds are computed from that USD amount at 100 diamonds per dollar. A provider currency amount is used only when USD is absent, and only matches that rule when the provider dashboard is set to 100 Diamonds per USD. If both amounts are present and disagree, the USD amount is credited and the ledger records `currency_usd_mismatch`. Offerwall credits have no daily limit unless `OFFERWALL_DAILY_DIAMOND_CAP` is set, and do not consume the catalog activity cap of 110 / 150. The terms page is unchanged. Diamonds have no cash value.
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
 ## Survey screen-out
 
-Every wall entry and native offer card shows: `You may not qualify; if screened out you still get 50% of the listed Diamonds.`
+Survey entries show `SCREENOUT_DISCLOSURE` from `src/lib/offerwall/screenout.mjs`: `You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.` It is not a guarantee: a partner that sends no screen-out callback pays nothing for one.
 
-When a live postback reports screen-out, disqualification, or terminate, `fn_offerwall_settle` records ledger status and activity event `screened_out`, once per provider transaction id. House consolation is 50% of the listed Diamonds, floored. If the listed amount is missing, consolation is 0. A provider screen-out payout is added only when the provider actually paid. The whole screen-out credit counts inside `OFFERWALL_DAILY_DIAMOND_CAP`. Diamonds have no cash value.
+When a live postback reports screen-out, disqualification, or terminate, `fn_offerwall_settle` records ledger status and activity event `screened_out`, once per provider transaction id. House consolation is 50% of the listed Diamonds, floored. If the listed amount is missing, consolation is 0. A provider screen-out payout is added only when the provider actually paid. House consolation stops at 500 Diamonds per player per Chicago day; the partner-paid part does not. Both count inside `OFFERWALL_DAILY_DIAMOND_CAP` when it is set. Diamonds have no cash value.
 
 Offerwall.GG documents postback status `credited` or `reversed` only. Placement currency name, including `GGs` on placement 10149, is a dashboard setting. Native lists in this app say Diamonds.
 
 In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Earn Diamonds shows a curated Top list ranked across providers. Hosted iframes stay off until a provider can filter categories server-side. Offers that require a purchase, deposit, wager, credit card, loan, insurance quote, or paid trial stay out of the curated list. External navigation is allowed only to the app stores.
 
 The optional Suggested For You profile is stored in `offerwall_player_profile`. Authenticated players can read only their own row. The service role can read and save a profile. It cannot delete profile rows.
+
+## Ratings and times
+
+A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.
+
+`estimatedMinutes` is the partner's number, or the measured median, or `null`. Screens show no time for `null`, and it sorts last by time.
 
 ## Postback URLs
 
@@ -49,7 +55,8 @@ Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed
 Shared:
 
 - `OFFERWALL_USER_SHARE` default `1`
-- `OFFERWALL_DAILY_DIAMOND_CAP` default `5000`
+- `OFFERWALL_DAILY_DIAMOND_CAP` no limit when unset
+- `OFFERWALL_SCREENOUT_CONSOLATION_DAILY_CAP` default `500`
 - `OFFERWALL_<PROVIDER>_USER_SHARE` optional per-provider override
 
 Providers:

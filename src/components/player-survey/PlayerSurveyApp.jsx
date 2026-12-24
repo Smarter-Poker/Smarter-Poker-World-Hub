@@ -49,7 +49,9 @@ async function api(path, options = {}) {
     },
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || 'Survey request failed.');
+  if (!response.ok) {
+    throw Object.assign(new Error(payload.error || 'Survey request failed.'), { questionId: payload.questionId });
+  }
   return payload;
 }
 
@@ -61,6 +63,7 @@ export default function PlayerSurveyApp() {
   const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState(null);
+  const [collecting, setCollecting] = useState(false);
 
   const questions = session?.questions || [];
   const question = questions[index] || null;
@@ -76,6 +79,13 @@ export default function PlayerSurveyApp() {
         if (st.rewarded) {
           setPhase('done');
           setResult({ passed: true, paid: true, alreadyPaid: true, phoneVerified: st.phoneVerified, inviteCode: st.inviteCode });
+          return;
+        }
+        if (st.rewardPending) {
+          const collected = await api('/api/player-survey/complete', { method: 'POST', body: '{}' });
+          if (cancelled) return;
+          setResult(collected);
+          setPhase('done');
           return;
         }
         if (!st.canStart && st.status === 'failed') {
@@ -147,7 +157,23 @@ export default function PlayerSurveyApp() {
       }
       setIndex(index + 1);
     } catch (err) {
+      // The server names the question that still needs an answer.
+      const at = questions.findIndex((item) => item.id === err.questionId);
+      if (at >= 0) setIndex(at);
       setError(err.message);
+    }
+  }
+
+  async function collectReward() {
+    if (collecting) return;
+    setCollecting(true);
+    setError('');
+    try {
+      setResult(await api('/api/player-survey/complete', { method: 'POST', body: '{}' }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCollecting(false);
     }
   }
 
@@ -198,6 +224,12 @@ export default function PlayerSurveyApp() {
         <section style={card}>
           <h1 style={{ margin: 0 }}>Survey Complete</h1>
           <p>{result?.alreadyPaid ? 'Your 1,000 Diamonds were already credited.' : (result?.message || 'Thank you.')}</p>
+          {result?.rewardPending && (
+            <button type="button" style={btn} disabled={collecting} onClick={collectReward}>
+              {collecting ? 'Collecting...' : 'Collect 1,000 Diamonds'}
+            </button>
+          )}
+          {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
           {!phoneVerified && (
             <a href="/hub/verify-phone?choice=phone&from=player-survey" style={{ ...btn, textDecoration: 'none', display: 'inline-block' }}>
               Verify Your Phone Now For Another 500 Diamonds
@@ -224,6 +256,7 @@ export default function PlayerSurveyApp() {
           <div style={{ width: `${progress}%`, height: 8, background: '#1981ec', borderRadius: 8 }} />
         </div>
         <h1 style={{ margin: 0, fontSize: 22 }}>{question?.prompt}</h1>
+        {question?.type === 'open' && <p style={{ color: '#bdd0e2', margin: 0 }}>Use At Least Three Words Of Your Own.</p>}
         {question?.optional && <p style={{ color: '#bdd0e2', margin: 0 }}>Optional. You May Choose Prefer Not To Say.</p>}
 
         {question?.type === 'single' && (question.options || []).map((option) => (

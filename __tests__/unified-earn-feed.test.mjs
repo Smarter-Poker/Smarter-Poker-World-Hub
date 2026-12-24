@@ -180,7 +180,7 @@ test('survey cards disclose the 50 percent screen-out credit', () => {
   assert.match(COMPONENT, /SURVEY_DISCLOSURE/);
   assert.equal(
     SURVEY_DISCLOSURE,
-    'You may not qualify; if screened out you still get 50% of the listed Diamonds.',
+    'You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.',
   );
 });
 

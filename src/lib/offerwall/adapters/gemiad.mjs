@@ -30,7 +30,6 @@ import { ipAllowed, safeEqual, sha256Hex } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
   flagOn,
   mapOfferCategory,
   normalizeDevices,
@@ -231,15 +230,7 @@ export function mapGemiadAdapterOffer(row, { env, userId, share = 1, sub1, sub2 
   const category = mapOfferCategory(offerType || `${title} ${description}`);
   const rawEvents = Array.isArray(row?.events) ? row.events : Array.isArray(body.events) ? body.events : [];
   const milestones = normalizeMilestones(rawEvents, env, 'gemiad');
-  const explicitMinutes = readMinutes(row) ?? readMinutes(body);
-  const estimatedMinutes = estimateOfferMinutes({
-    ...body,
-    ...row,
-    category,
-    estimatedMinutes: explicitMinutes,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = readMinutes(row) ?? readMinutes(body);
   const mapped = {
     id,
     provider: 'gemiad',

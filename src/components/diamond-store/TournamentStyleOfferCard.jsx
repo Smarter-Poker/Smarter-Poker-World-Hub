@@ -3,16 +3,13 @@ import {
   categoryLabel,
   isFeaturedPlayerSurvey,
   isSurveyOffer,
-  minutesOf,
+  minutesLabel,
   offerStatus,
+  playerStarsOf,
+  ratingCountLabel,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import { microTaskArtSrc, microTaskArtSrcSet } from '../../lib/offerwall/microTaskArt.mjs';
 import styles from './TournamentStyleOfferCard.module.css';
-
-function renderStarsLabel(rating) {
-  const safe = Number.isFinite(Number(rating)) ? Math.min(5, Math.max(1, Number(rating))) : 4.5;
-  return safe.toFixed(1);
-}
 
 export default function TournamentStyleOfferCard({
   offer,
@@ -24,11 +21,9 @@ export default function TournamentStyleOfferCard({
   onToggleFavorite,
 }) {
   if (!offer) return null;
-  const minutes = minutesOf(offer);
   const status = offerStatus(offer, { startedIds, completedIds });
-  const timeValue = `${Math.max(1, Math.round(minutes))} Min`;
-  const ratingValue = renderStarsLabel(offer.rating);
-  const ratingCount = Math.max(7, Math.floor(Number(offer.ratingCount) || 7));
+  const timeValue = minutesLabel(offer);
+  const stars = playerStarsOf(offer);
   const milestoneCount = Array.isArray(offer.milestones) ? offer.milestones.length : 0;
   const paidCount = Math.min(
     milestoneCount,
@@ -57,17 +52,19 @@ export default function TournamentStyleOfferCard({
             loading="lazy"
             decoding="async"
           />
-          <span
-            className={styles.ratingBadge}
-            role="img"
-            aria-label={`Rated ${ratingValue} Out Of 5 From ${ratingCount} Player Ratings`}
-          >
-            <svg className={styles.ratingStar} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-              <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
-            </svg>
-            <b>{ratingValue}</b>
-            <small>({ratingCount})</small>
-          </span>
+          {stars !== null ? (
+            <span
+              className={styles.ratingBadge}
+              role="img"
+              aria-label={`Rated ${stars.toFixed(1)} Out Of 5 From ${ratingCountLabel(offer)}`}
+            >
+              <svg className={styles.ratingStar} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+              </svg>
+              <b>{stars.toFixed(1)}</b>
+              <small>({offer.ratingCount})</small>
+            </span>
+          ) : null}
           <span className={styles.heroCopy}>
             <strong className={styles.heroTitle}>{offer.title}</strong>
           </span>
@@ -77,7 +74,7 @@ export default function TournamentStyleOfferCard({
             <span className={styles.description}>{offer.description}</span>
             <span className={styles.metaRow}>
               <span className={styles.meta}>
-                {categoryLabel(offer.category)} · {timeValue}
+                {categoryLabel(offer.category)}{timeValue ? ` · ${timeValue}` : ''}
               </span>
               <span className={styles.diamonds}>
                 {offer.payoutDiamonds.toLocaleString()} Diamonds

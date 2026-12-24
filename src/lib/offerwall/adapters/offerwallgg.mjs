@@ -20,7 +20,7 @@
 
 import {
   clickUrlCarriesUserId,
-  estimateOfferMinutes,
+  statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
   normalizeMilestones,
@@ -176,12 +176,7 @@ export function mapOfferwallGgOffer(offer, { userId, env = process.env } = {}) {
         ? offer.steps
         : [];
   const milestones = normalizeMilestones(rawEvents, env, OFFERWALLGG_ID);
-  const estimatedMinutes = estimateOfferMinutes({
-    ...offer,
-    category,
-    payoutDiamonds,
-    milestones,
-  });
+  const estimatedMinutes = statedOfferMinutes(offer);
 
   const mapped = {
     id,
@@ -223,19 +218,18 @@ export function mapOfferwallGgSurvey(survey, { userId, env = process.env } = {})
   const payoutDiamonds = offerwallGgPayoutDiamonds(survey, env);
   if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
 
-  const estimatedMinutes = estimateOfferMinutes({
-    category: 'surveys',
-    estimatedMinutes: survey.lengthMinutes ?? survey.length_minutes ?? survey.loi ?? survey.LOI ?? survey.estimatedMinutes,
-    payoutDiamonds,
-  });
+  const estimatedMinutes = statedOfferMinutes(survey);
   const baseTitle = String(survey.name || survey.title || survey.providerName || 'Opinion Survey').trim();
-  const title = /^survey$/i.test(baseTitle) ? `Opinion Survey (${estimatedMinutes} Min)` : baseTitle;
+  const title = /^survey$/i.test(baseTitle)
+    ? `Opinion Survey${estimatedMinutes ? ` (${estimatedMinutes} Min)` : ''}`
+    : baseTitle;
 
   const mapped = {
     id,
     provider: OFFERWALLGG_ID,
     title,
-    description: descriptionOf(survey) || `Complete this ${estimatedMinutes}-minute survey to earn Diamonds.`,
+    description: descriptionOf(survey)
+      || `Complete this ${estimatedMinutes ? `${estimatedMinutes}-minute ` : ''}survey to earn Diamonds.`,
     image: httpsUrl(survey.image || survey.icon),
     category: 'surveys',
     payoutDiamonds,
