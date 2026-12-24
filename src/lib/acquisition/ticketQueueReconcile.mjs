@@ -507,6 +507,9 @@ export async function evaluateSilentFunnelHealth(
       code: 'club_arena_terms_refused',
       severity: 'critical',
       message: `${termsRefusedPlayers2h} players pressed Accept on the Club Arena terms in the last 2h and were refused, so they cannot get in. Compare the revision in the live page, /api/club-arena/accept-tos and fn_ca_accept_terms_revision.`,
+    });
+  }
+
   if (emailStep.asked24h >= EMAIL_STEP_MIN_ASKED && emailStep.unfinished24h >= emailStep.asked24h) {
     issues.push({
       code: 'oauth_email_step_failing',

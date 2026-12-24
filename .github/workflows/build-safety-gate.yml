@@ -1866,6 +1866,7 @@ jobs:
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
+            __tests__/spin-sweep-failure-names-its-reason.test.mjs \
             __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
             __tests__/trivia-money-watch.law.test.mjs \
