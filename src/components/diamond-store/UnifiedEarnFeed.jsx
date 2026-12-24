@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import supabase from '../../lib/supabase';
-import { subscribeResilientRealtimeChannel } from '../../lib/walletRealtimeResilience.mjs';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
@@ -8,6 +7,7 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import { microTaskArtSrc } from '../../lib/offerwall/microTaskArt.mjs';
+import { CREDIT_WATCH_MS, readNewCredits } from '../../lib/offerwall/creditWatch.mjs';
 import {
   ACTIVITY_PATH,
   DEFAULT_SORT_ID,
@@ -256,106 +256,54 @@ export default function UnifiedEarnFeed() {
     };
   }, [reloadKey]);
 
-  // Realtime celebration toast on diamond_transactions INSERT for offerwall credits / screenouts.
+  // Credit toast: read this player's new payments on opening, on coming back to
+  // the page, and every 30 seconds while it is on screen.
+  const creditUserId = String(state.feed?.userId || '').trim();
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const authUser = getAuthUser();
-    const uid = String(authUser?.id || state.feed?.userId || '').trim();
-    if (!uid) return undefined;
-
-    let toastTimer = null;
-    const realtimeSub = subscribeResilientRealtimeChannel({
-      supabase,
-      isPrivate: true,
-      onReconnect: () => {},
-      createChannel: (instanceSuffix) =>
-        supabase
-          .channel(`earn-diamonds-credits-${uid}-${instanceSuffix}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'INSERT',
-              schema: 'public',
-              table: 'diamond_transactions',
-              filter: `user_id=eq.${uid}`,
-            },
-            (payload) => {
-              const row = payload?.new;
-              if (!row) return;
-              const txType = String(row.transaction_type || '').toLowerCase();
-              const amount = Number(row.amount || 0);
-              if (
-                amount > 0
-                && (
-                  txType.startsWith('offerwall_')
-                  || txType === 'player_profile_survey'
-                  || /offerwall|survey/i.test(String(row.description || ''))
-                )
-              ) {
-                setCreditToast({
-                  amount: Math.floor(amount),
-                  isScreenout: txType.includes('screenout'),
-                });
-                if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => setCreditToast(null), 7000);
-                setReloadKey((k) => k + 1);
-                try {
-                  window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
-                } catch {
-                  // Ignore CustomEvent failure in restricted browsers.
-                }
-              }
-            },
-          ),
-    });
-
-    return () => {
-      if (toastTimer) clearTimeout(toastTimer);
-      if (realtimeSub && typeof realtimeSub.dispose === 'function') {
-        realtimeSub.dispose();
-      }
-    };
-  }, [state.feed?.userId]);
-
-  // Live settle toast: offerwall_ledger INSERT for the signed-in player (guarded, optional).
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const authUser = getAuthUser();
-    const uid = String(authUser?.id || state.feed?.userId || '').trim();
-    if (!uid) return undefined;
-    let toastTimer = null;
-    let realtimeSub = null;
+    if (typeof window === 'undefined' || !creditUserId) return undefined;
+    const storageKey = `earn-diamonds-credit-seen:${creditUserId}`;
+    let since = '';
     try {
-      realtimeSub = subscribeResilientRealtimeChannel({
-        supabase,
-        isPrivate: true,
-        onReconnect: () => {},
-        createChannel: (instanceSuffix) =>
-          supabase
-            .channel(`earn-diamonds-ledger-${uid}-${instanceSuffix}`)
-            .on(
-              'postgres_changes',
-              { event: 'INSERT', schema: 'public', table: 'offerwall_ledger', filter: `user_id=eq.${uid}` },
-              (payload) => {
-                const row = payload?.new;
-                const settled = String(row?.status || '').toLowerCase();
-                const amount = Number(row?.diamonds || 0);
-                if (!row || amount <= 0 || (settled !== 'credited' && settled !== 'screened_out')) return;
-                setCreditToast({ amount: Math.floor(amount), isScreenout: settled === 'screened_out' });
-                if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => setCreditToast(null), 7000);
-                setReloadKey((k) => k + 1);
-              },
-            ),
-      });
+      since = window.localStorage.getItem(storageKey) || '';
     } catch {
-      realtimeSub = null;
+      // Private browsing: this visit still works, the next one starts fresh.
     }
+    let stopped = false;
+    let reading = false;
+    async function check() {
+      if (stopped || reading || document.visibilityState !== 'visible') return;
+      reading = true;
+      const found = await readNewCredits(supabase, { userId: creditUserId, since }).catch(() => null);
+      reading = false;
+      if (stopped || !found) return;
+      since = found.since;
+      try {
+        window.localStorage.setItem(storageKey, since);
+      } catch {
+        // As above.
+      }
+      if (found.amount <= 0) return;
+      setCreditToast({ amount: found.amount, isScreenout: found.isScreenout });
+      setReloadKey((k) => k + 1);
+      window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
+    }
+    check();
+    const timer = setInterval(check, CREDIT_WATCH_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
     return () => {
-      if (toastTimer) clearTimeout(toastTimer);
-      if (realtimeSub && typeof realtimeSub.dispose === 'function') realtimeSub.dispose();
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
     };
-  }, [state.feed?.userId]);
+  }, [creditUserId]);
+
+  useEffect(() => {
+    if (!creditToast) return undefined;
+    const timer = setTimeout(() => setCreditToast(null), 7000);
+    return () => clearTimeout(timer);
+  }, [creditToast]);
 
   // Offer sheet: remember the trigger, close on Escape, trap Tab, restore focus on close.
   useEffect(() => {
