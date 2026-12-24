@@ -2947,6 +2947,18 @@
       "sha256": "b5d541fa48cad5fa60d3f26575256ad53b24e5a2d760394f91fd6a3f8d44fcf9",
       "installedVersion": "20261224143338",
       "installedName": "magazine_quiz_scores_and_reader_hands"
+    },
+    {
+      "path": "supabase/migrations/20261224163920_micro_task_streak_bonuses_and_payout_boost.sql",
+      "sha256": "6888b6e82900188e84c25c2537028b7483a39ca5f8bedfb60041037ffcd79128",
+      "installedVersion": "20261224163920",
+      "installedName": "micro_task_streak_bonuses_and_payout_boost"
+    },
+    {
+      "path": "supabase/migrations/20261224164201_micro_task_offer_milestones.sql",
+      "sha256": "9f18d5c37e253ed8883ed0d32c737abfc5a6ba0c78dfe63ef3cb25951b1133b0",
+      "installedVersion": "20261224164201",
+      "installedName": "micro_task_offer_milestones"
     }
   ]
 }
