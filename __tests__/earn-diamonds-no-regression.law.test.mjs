@@ -345,7 +345,7 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
   assert.equal(DEFAULT_SORT_ID, 'reward_desc');
   assert.deepEqual(
     SORT_OPTIONS.map((o) => o.id),
-    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'recommended', 'newest'],
+    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
   );
   assert.deepEqual(
     EARN_MENU_CATEGORIES.map((c) => c.label),
@@ -503,8 +503,11 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
           applyRateLimit: () => true,
           LIMITS: { read: {} },
         },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
       },
       real: [
+        '../../../src/lib/offerwall/activity.mjs',
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
         '../../../src/lib/offerwall/crypto.mjs',
         '../../../src/lib/offerwall/adapters/contract.mjs',
         '../../../src/lib/offerwall/adapters/offery.mjs',
@@ -1078,4 +1081,223 @@ test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs,
   assert.match(healthPage, /Missing Diamonds Claims Queue/);
   assert.match(healthPage, /Copy Ticket Summary/);
   assert.match(limitSizing, /pages\/api\/admin\/micro-task-sync\.js/);
+});
+
+// ---------------------------------------------------------------------------
+// v5 laws
+// ---------------------------------------------------------------------------
+import {
+  awardStreakMilestones,
+  applyForYouRanking,
+  buildClickReceipt,
+  buildPartnerLeaderboard,
+  cleanOfferCopy,
+  computeOfferSignals,
+  consolationMarginFlag,
+  createBaseCatalogCache,
+  dueStreakMilestones,
+  geoBucketOf,
+  isDeadLaunchStatus,
+  markPreviouslyInstalled,
+  offerMatchesGeoBucket,
+  parseClickReceipt,
+  priorListedPayouts,
+  quarantineOffer,
+  resolveSyncGeoBuckets,
+} from '../src/lib/offerwall/feedIntelligence.mjs';
+import { runPostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
+import { diagnoseRewardtymEmpty, parseRewardtymOfferRows } from '../src/lib/offerwall/adapters/rewardtym.mjs';
+import { quickFilterCounts } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
+
+const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf8');
+
+test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgency', async () => {
+  // Copy scrubber
+  assert.equal(cleanOfferCopy('Raid Shadow - ANDROID - CPI - US'), 'Raid Shadow');
+  assert.equal(cleanOfferCopy('Game [iOS ONLY]'), 'Game');
+  assert.equal(cleanOfferCopy('Foo &amp; Bar - US - FREE'), 'Foo & Bar');
+  assert.equal(cleanOfferCopy('Cash App - Win Big'), 'Cash App - Win Big');
+  // Geo buckets, US default
+  assert.equal(geoBucketOf(''), 'US');
+  assert.equal(geoBucketOf('DE'), 'EU');
+  assert.equal(geoBucketOf('JP'), 'ROW');
+  assert.deepEqual(resolveSyncGeoBuckets({}), ['US']);
+  assert.deepEqual(resolveSyncGeoBuckets({ MICRO_TASK_SYNC_GEOS: 'us,gb,zz' }), ['US', 'GB']);
+  assert.equal(offerMatchesGeoBucket({ geo: ['GB'] }, 'US'), false);
+  assert.equal(offerMatchesGeoBucket({ geo: ['GB'] }, 'GB'), true);
+  assert.equal(offerMatchesGeoBucket({ geo: [] }, 'CA'), true);
+  // Payout Boosted only on a real increase, Ending Soon only inside 24h of a real expiry
+  const now = Date.parse('2026-12-24T00:00:00Z');
+  const prior = priorListedPayouts([{ event: 'click', provider: 'p', offer_id: 'o1', listed_diamonds: 400 }]);
+  const boosted = computeOfferSignals({ provider: 'p', id: 'p:o1', payoutDiamonds: 600 }, { priorPayouts: prior, now });
+  assert.equal(boosted.payoutBoosted, true);
+  assert.equal(computeOfferSignals({ provider: 'p', id: 'p:o1', payoutDiamonds: 400 }, { priorPayouts: prior, now }).payoutBoosted, false);
+  assert.equal(computeOfferSignals({ provider: 'p', id: 'p:o9', payoutDiamonds: 900 }, { priorPayouts: prior, now }).payoutBoosted, false);
+  assert.equal(computeOfferSignals({ expiresAt: '2026-12-24T10:00:00Z' }, { now }).endingSoon, true);
+  assert.equal(computeOfferSignals({ expiresAt: '2026-12-26T10:00:00Z' }, { now }).endingSoon, false);
+  assert.equal(computeOfferSignals({}, { now }).endingSoon, false);
+  // For You ranking boosts completed categories
+  const ranked = applyForYouRanking(
+    [{ id: 'a', category: 'games', payoutDiamonds: 100 }, { id: 'b', category: 'signups', payoutDiamonds: 100 }],
+    { activityRows: [{ event: 'credit', category: 'signups' }, { event: 'credit', category: 'signups' }] },
+  );
+  assert.equal(ranked[0].id, 'b');
+  // Cross-partner duplicate install guard
+  const marked = markPreviouslyInstalled(
+    [{ id: 'q:9', provider: 'q', title: 'Raid Shadow - iOS - CPI' }, { id: 'q:10', provider: 'q', title: 'Other Game' }],
+    [{ event: 'click', provider: 'p', offer_id: 'o1', title: 'Raid Shadow' }],
+  );
+  assert.equal(marked[0].previouslyInstalled, true);
+  assert.equal(marked[1].previouslyInstalled, undefined);
+  // Dead link quarantine
+  assert.equal(isDeadLaunchStatus(404), true);
+  assert.equal(isDeadLaunchStatus(410), true);
+  assert.equal(isDeadLaunchStatus(503), true);
+  assert.equal(isDeadLaunchStatus(200), false);
+  assert.equal(isDeadLaunchStatus(403), false);
+  const updates = [];
+  const fake = {
+    from: () => ({
+      update: (patch) => ({ eq: (col, val) => ({ is: async (c2, v2) => { updates.push({ patch, col, val, c2, v2 }); return { error: null }; } }) }),
+    }),
+  };
+  await quarantineOffer(fake, { provider: 'gemiad', offerId: '77' });
+  assert.equal(updates[0].patch.hidden_reason, 'launch_failed');
+  assert.equal(updates[0].val, 'gemiad:77');
+  assert.equal(updates[0].c2, 'hidden_reason');
+  // Click receipts survive a round trip
+  const receipt = buildClickReceipt({ clickId: 'AbC123', deviceOs: 'iOS' });
+  assert.equal(receipt, 'clk_abc123.ios');
+  assert.deepEqual(
+    parseClickReceipt({ transaction_id: receipt, created_at: '2026-12-24T00:00:00Z', provider: 'p', offer_id: 'o1' }),
+    { click_id: 'abc123', device_os: 'ios', launched_at: '2026-12-24T00:00:00Z', provider: 'p', offer_id: 'o1' },
+  );
+  assert.equal(parseClickReceipt({ transaction_id: 'abc' }), null);
+  // Stale while revalidate cache
+  let clock = 0;
+  let loads = 0;
+  const cache = createBaseCatalogCache({ ttlMs: 60_000, now: () => clock });
+  const loader = async () => { loads += 1; return [loads]; };
+  assert.deepEqual(await cache.get(loader), [1]);
+  assert.deepEqual(await cache.get(loader), [1]);
+  assert.equal(loads, 1);
+  clock = 61_000;
+  assert.deepEqual(await cache.get(loader), [1], 'stale value served at once');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(await cache.get(loader), [2]);
+  cache.clear();
+  assert.equal(cache.peek(), null);
+  // Streak milestones: +50 at 3 days, +150 at 7 days, idempotent reference ids
+  assert.deepEqual(dueStreakMilestones(2), []);
+  assert.deepEqual(dueStreakMilestones(3).map((m) => m.diamonds), [50]);
+  assert.deepEqual(dueStreakMilestones(7).map((m) => m.diamonds), [50, 150]);
+  const calls = [];
+  const awardClient = { rpc: async (name, args) => { calls.push({ name, args }); return { data: { success: true }, error: null }; } };
+  await awardStreakMilestones(awardClient, { userId: 'u1', streakDays: 7, streakStartKey: '2026-12-18' });
+  await awardStreakMilestones(awardClient, { userId: 'u1', streakDays: 7, streakStartKey: '2026-12-18' });
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0].name, 'award_diamonds_v2');
+  assert.equal(calls[0].args.p_reference_id, calls[2].args.p_reference_id);
+  assert.notEqual(calls[0].args.p_reference_id, calls[1].args.p_reference_id);
+  // Pill counts
+  const counts = quickFilterCounts(
+    [{ id: 'x', estimatedMinutes: 2, payoutDiamonds: 1500, rating: 4.8 }, { id: 'y', estimatedMinutes: 20, payoutDiamonds: 10, rating: 3 }],
+    { favoriteIds: ['y'] },
+  );
+  assert.deepEqual(counts, { quick_wins: 1, high_reward: 1, top_rated: 1, saved: 1 });
+  // Admin guardrail and leaderboard
+  assert.equal(consolationMarginFlag({ consolationDiamonds: 30, creditedDiamonds: 70 }).flagged, true);
+  assert.equal(consolationMarginFlag({ consolationDiamonds: 10, creditedDiamonds: 90 }).flagged, false);
+  const board = buildPartnerLeaderboard([
+    { provider: 'a', event: 'start' }, { provider: 'a', event: 'credit', diamonds: 500 },
+    { provider: 'b', event: 'start' }, { provider: 'b', event: 'start' }, { provider: 'b', event: 'credit', diamonds: 100 },
+  ]);
+  assert.equal(board[0].provider, 'a');
+  assert.equal(board[0].epm, 500000);
+  // RewardTym never crashes and says why it is empty
+  assert.equal(diagnoseRewardtymEmpty({ env: {}, userId: 'u' }).code, 'missing_env');
+  assert.equal(parseRewardtymOfferRows(null).diagnostics.code, 'empty_response');
+  assert.equal(parseRewardtymOfferRows({ data: [{ id: '1', title: 'A' }, { nope: true }] }).rows.length, 1);
+  assert.equal(parseRewardtymOfferRows('garbage').rows.length, 0);
+});
+
+test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace CI laws', async () => {
+  const feedRoute = read('pages/api/offerwall/feed.js');
+  assert.match(feedRoute, /applyUserOverlay/);
+  assert.match(feedRoute, /baseCatalogCache/);
+  const launch = read('pages/api/offerwall/launch.js');
+  assert.match(launch, /isDeadLaunchStatus/);
+  assert.match(launch, /LAUNCH_FAILED_REASON/);
+  assert.match(launch, /buildClickReceipt/);
+  assert.match(read('src/lib/offerwall/missingClaim.mjs'), /parseClickReceipt/);
+  // MyLead postback: rate limited, signature refused, listed in the sizing table
+  const mylead = read('pages/api/offerwall/mylead.js');
+  assert.match(mylead, /applyRateLimit\(req, res, LIMITS\.write\)/);
+  const sizing = JSON.parse(read('docs/rate-limits/limit-sizing.json')).sites;
+  for (const file of [
+    'pages/api/offerwall/mylead.js',
+    'pages/api/admin/micro-task-claim-resolve.js',
+    'pages/api/admin/micro-task-canary.js',
+  ]) {
+    assert.ok(sizing[file]?.['LIMITS.write'], `${file} is sized`);
+  }
+  for (const file of ['pages/api/admin/micro-task-claim-resolve.js', 'pages/api/admin/micro-task-canary.js']) {
+    const src = read(file);
+    assert.match(src, /withAdminSecondFactor\(handler\)/);
+    assert.match(src, /applyRateLimit\(req, res, LIMITS\.write\)/);
+  }
+  // Canary: an enabled partner that refuses unsigned calls and is ready passes
+  const strict = { id: 'strict', parse: ({ query }) => ({ verified: query.sig === 'ok' }) };
+  const lax = { id: 'lax', parse: () => ({ verified: true }) };
+  assert.equal(runPostbackCanary([strict], {}).ok, true);
+  const bad = runPostbackCanary([strict, lax], {});
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.failed, ['lax']);
+  // Smoke script is read only
+  const smoke = read('scripts/ops/micro-tasks-prod-smoke.mjs');
+  assert.match(smoke, /390/);
+  assert.match(smoke, /844/);
+  assert.doesNotMatch(smoke, /method:\s*['"](POST|PUT|PATCH|DELETE)/);
+  // UI wiring
+  const feedUi = read('src/components/diamond-store/UnifiedEarnFeed.jsx');
+  assert.match(feedUi, /quickFilterCounts/);
+  assert.match(feedUi, /Show All Devices/);
+  assert.match(feedUi, /Resume Your Best In-Progress Task/);
+  assert.match(feedUi, /Eligibility Checklist/);
+  assert.match(feedUi, /New Users Only/);
+  assert.match(feedUi, /First-Time Install/);
+  assert.match(feedUi, /Device Match/);
+  assert.match(feedUi, /event\.key === 'Escape'/);
+  assert.match(feedUi, /table: 'offerwall_ledger'/);
+  const card = read('src/components/diamond-store/TournamentStyleOfferCard.jsx');
+  for (const label of ['Payout Boosted', 'Ending Soon', 'Previously Installed', 'Milestones Paid']) {
+    assert.ok(card.includes(label), label);
+  }
+  const cardCss = read('src/components/diamond-store/TournamentStyleOfferCard.module.css');
+  assert.match(cardCss, /object-position: left center;/);
+  // CI laws on the touched Marketplace / diamond-store files
+  const forbiddenHex = /#(?:ffd700|fbbf24|f59e0b|eab308|a855f7|c084fc|d946ef|ec4899|f472b6)\b/i;
+  const files = [
+    'src/components/diamond-store/UnifiedEarnFeed.jsx',
+    'src/components/diamond-store/UnifiedEarnFeed.module.css',
+    'src/components/diamond-store/TournamentStyleOfferCard.jsx',
+    'src/components/diamond-store/TournamentStyleOfferCard.module.css',
+    'src/lib/offerwall/feedIntelligence.mjs',
+    'src/lib/offerwall/unifiedEarnFeed.mjs',
+  ];
+  for (const file of files) {
+    const src = read(file);
+    assert.doesNotMatch(src, /[\u2013\u2014]/, `${file} has a literal en or em dash`);
+    assert.doesNotMatch(src, forbiddenHex, `${file} has a forbidden hex colour`);
+    assert.doesNotMatch(src, /\p{Extended_Pictographic}/u, `${file} has a pictographic glyph`);
+  }
+  // Every aria-label sits on an element that has a role in the card and the sheet
+  for (const src of [card]) {
+    for (const match of src.matchAll(/<(\w+)([^>]*?)aria-label=/gs)) {
+      const attrs = `${match[2]}`;
+      const tag = match[1];
+      const roleless = !/role=/.test(attrs) && !/\baria-label=[^>]*role=/.test(src.slice(match.index, match.index + 400));
+      assert.ok(!roleless || tag === 'button' || tag === 'svg', `aria-label without role on <${tag}>`);
+    }
+  }
 });

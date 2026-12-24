@@ -302,6 +302,7 @@ export async function inspectOfferLaunch({
       finalUrl: currentUrl,
       frameBlocked,
       hops,
+      partnerStatus: status,
     };
   }
 

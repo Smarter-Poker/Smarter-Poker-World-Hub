@@ -80,6 +80,7 @@ export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
 export { PRODUCT_OG_IMAGES, productOgImage } from '../../lib/seo/productOgImage';
 
 import { ORGANIZATION_LISTINGS } from '../../lib/seo/listingProfiles.mjs';
+import { reviewerForPath, reviewerPerson } from '../../content/reviewers.mjs';
 
 export const ORGANIZATION_SAME_AS = [
   // Verified marketplace profiles of the company (src/lib/seo/listingProfiles.mjs).
@@ -453,7 +454,7 @@ const EDITORIAL_ENRICHABLE_TYPES = new Set([
   'DefinedTerm',
 ]);
 
-function enrichEditorialNode(node, desk) {
+function enrichEditorialNode(node, desk, reviewed) {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
   const rawType = node['@type'];
   const types = Array.isArray(rawType) ? rawType : [rawType];
@@ -467,9 +468,8 @@ function enrichEditorialNode(node, desk) {
   };
 
   const next = { ...node };
-  if (!next.reviewedBy) {
-    next.reviewedBy = deskRef;
-  }
+  // A desk writes a page; only a named person who read it has reviewed it.
+  if (reviewed) next.reviewedBy = reviewerPerson(reviewed.reviewer);
   if (!next.author && !types.includes('DefinedTerm')) {
     next.author = deskRef;
   } else if (
@@ -495,16 +495,17 @@ export function enrichEditorialAuthorityJsonLd(jsonLd, routeInfo = {}) {
   if (!jsonLd) return jsonLd;
   const desk = resolveEditorialDeskEntity(routeInfo);
   if (!desk) return jsonLd;
+  const reviewed = reviewerForPath(routeInfo.canonical || routeInfo.pathname, routeInfo.reviewers);
   if (Array.isArray(jsonLd)) {
-    return jsonLd.map((node) => enrichEditorialNode(node, desk));
+    return jsonLd.map((node) => enrichEditorialNode(node, desk, reviewed));
   }
   if (typeof jsonLd === 'object' && Array.isArray(jsonLd['@graph'])) {
     return {
       ...jsonLd,
-      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk)),
+      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk, reviewed)),
     };
   }
-  return enrichEditorialNode(jsonLd, desk);
+  return enrichEditorialNode(jsonLd, desk, reviewed);
 }
 
 export default function SEOHead(props) {
