@@ -195,7 +195,7 @@ export function ownWordsQueue(rows = [], limit = 36) {
  */
 export async function runOwnWordsDesk(
     sb,
-    { period, limit = 36, batch = 6, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
+    { period, limit = 36, batch = 6, lanes = 3, startWithinMs = 120_000, clock = Date.now, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
 ) {
     const summary = { period, queued: 0, retold: 0, rejected: 0, errors: [] };
     let rows = [];
@@ -219,31 +219,43 @@ export async function runOwnWordsDesk(
         summary.errors.push('writer key missing');
         return summary;
     }
-    for (let i = 0; i < queue.length; i += batch) {
-        const group = queue.slice(i, i + batch);
-        let stories = [];
-        try {
-            const { system, user } = buildOwnWordsPrompt(group);
-            stories = parseStories(await writer({ system, user, apiKey, fetchImpl }));
-        } catch (err) {
-            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
-            break;
-        }
-        const byId = new Map(stories.map((s) => [str(s?.id), s]));
-        for (const item of group) {
-            const clean = validateOurWords(item, byId.get(str(item.id)));
-            if (!clean) {
-                summary.rejected += 1;
-                continue;
+    // Batches run side by side, and none starts late: a batch takes up to a
+    // minute, and the whole refresh has five. What is left waits for the next run.
+    const startedAt = clock();
+    let next = 0;
+    let stopped = false;
+    const lane = async () => {
+        while (!stopped && next < queue.length && clock() - startedAt <= startWithinMs) {
+            const group = queue.slice(next, next + batch);
+            next += batch;
+            let stories = [];
+            try {
+                const { system, user } = buildOwnWordsPrompt(group);
+                stories = parseStories(await writer({ system, user, apiKey, fetchImpl }));
+            } catch (err) {
+                // One refusal is reported once, and stops every lane.
+                if (!stopped) summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+                stopped = true;
+                return;
             }
-            const meta = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
-            const { error } = await sb
-                .from('magazine_vault_items')
-                .update({ metadata_json: { ...meta, ourWords: { ...clean, at: new Date().toISOString() } }, updated_at: new Date().toISOString() })
-                .eq('id', item.id);
-            if (error) summary.errors.push(`bank ${str(item.id).slice(0, 12)}: ${str(error.message).slice(0, 120)}`);
-            else summary.retold += 1;
+            const byId = new Map(stories.map((s) => [str(s?.id), s]));
+            for (const item of group) {
+                const clean = validateOurWords(item, byId.get(str(item.id)));
+                if (!clean) {
+                    summary.rejected += 1;
+                    continue;
+                }
+                const meta = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
+                const { error } = await sb
+                    .from('magazine_vault_items')
+                    .update({ metadata_json: { ...meta, ourWords: { ...clean, at: new Date().toISOString() } }, updated_at: new Date().toISOString() })
+                    .eq('id', item.id);
+                if (error) summary.errors.push(`bank ${str(item.id).slice(0, 12)}: ${str(error.message).slice(0, 120)}`);
+                else summary.retold += 1;
+            }
         }
-    }
+    };
+    await Promise.all(Array.from({ length: lanes }, lane));
+    summary.waiting = Math.max(0, queue.length - next);
     return summary;
 }

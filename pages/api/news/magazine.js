@@ -668,7 +668,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     const desk = deps.runOwnWordsDesk || runOwnWordsDesk;
     let ownWords;
     try {
-        ownWords = await desk(sb, { period, limit: 48 });
+        ownWords = await desk(sb, { period, limit: 48, startWithinMs: 50_000 });
     } catch (err) {
         ownWords = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
     }

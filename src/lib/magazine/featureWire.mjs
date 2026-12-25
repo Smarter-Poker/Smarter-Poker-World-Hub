@@ -192,8 +192,12 @@ export async function routeIsLive(url, { fetchImpl = fetch } = {}) {
 /** Writer model: the same model the site's translate route already uses. */
 export const FEATURE_WIRE_MODEL = 'claude-haiku-4-5-20251001';
 
-/** Used only when the main writer turns work away. */
-export const BACKUP_WRITER_MODEL = 'grok-4.7';
+/**
+ * Used only when the main writer turns work away. This model can answer without
+ * a reasoning step; grok-4.7 cannot, and on its first live run (2026-12-24)
+ * every desk ran out of time waiting for it.
+ */
+export const BACKUP_WRITER_MODEL = 'grok-4.3';
 
 const MAX_PRS_PER_RUN = 80;
 const MAX_BODY_CHARS = 700;
@@ -564,12 +568,12 @@ async function callBackupWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.x.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(35_000),
+        signal: AbortSignal.timeout(60_000),
         body: JSON.stringify({
             model: BACKUP_WRITER_MODEL,
             max_tokens: 8000,
             temperature: 0.2,
-            reasoning_effort: 'low',
+            reasoning_effort: 'none',
             messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         }),
     });

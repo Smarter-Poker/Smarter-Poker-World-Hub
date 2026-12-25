@@ -183,7 +183,7 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     const api = read('pages/api/news/magazine.js');
     const calls = api.match(/buildMagazineManifestFromVault\(\{[\s\S]*?vaultItems[^,\n]*/g) || [];
     assert.ok(calls.length >= 1 && calls.every((c) => /vaultItems: printableVaultItems\(vaultItems\)/.test(c)), 'the email preview builds from printable text too');
-    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48 \}\);/);
+    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48, startWithinMs: 50_000 \}\);/);
     for (const dir of ['src', 'pages', 'scripts']) {
         const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.(m?js|jsx?|tsx?)$/.test(e.name) ? [`${d}/${e.name}`] : []));
         const files = walk(dir);

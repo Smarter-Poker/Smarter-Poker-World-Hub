@@ -482,6 +482,46 @@ test('AUTO 11: a backup writer takes over when the main one turns work away, for
     }
 });
 
+test('AUTO 13: a refresh written by the backup finishes inside the five minutes it has', async () => {
+    const wire = read('src/lib/magazine/featureWire.mjs');
+    const body = wire.slice(wire.indexOf('async function callBackupWriter'), wire.indexOf('async function callMainWriter'));
+    assert.match(body, /reasoning_effort: 'none'/, 'no reasoning step: it used up the first live run');
+    const callMs = Number(body.match(/AbortSignal\.timeout\(([\d_]+)\)/)[1].replace(/_/g, ''));
+    const api = read('pages/api/news/magazine.js');
+    const startMs = Number(api.match(/limit: 48, startWithinMs: ([\d_]+)/)[1].replace(/_/g, ''));
+    const limitMs = Number(api.match(/maxDuration: (\d+)/)[1]) * 1000;
+    // Feature wire, then own words (last batch starts at startMs), then strategy, then about 40 s of rebuild.
+    assert.ok(callMs + startMs + callMs + callMs + 40_000 < limitMs, 'the slowest refresh still finishes');
+
+    const { runOwnWordsDesk } = await import('../src/lib/magazine/ownWords.mjs');
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_briefs', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
+    const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: rows, error: null }) };
+    const sb = { from: () => chain };
+    const run = async (writer, opts = {}) => runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', limit: 30, writer, ...opts });
+
+    let open = 0;
+    let most = 0;
+    let calls = 0;
+    const seen = await run(async () => {
+        calls += 1;
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 5));
+        open -= 1;
+        return '{"stories":[]}';
+    });
+    assert.equal(calls, 5, 'every batch is asked once');
+    assert.equal(most, 3, 'three side by side');
+    assert.equal(seen.waiting, 0);
+
+    let now = 0;
+    const late = await run(async () => { now += 30_000; return '{"stories":[]}'; }, { lanes: 1, startWithinMs: 50_000, clock: () => now });
+    assert.equal(late.waiting, 18, 'two batches ran; the rest wait for the next run');
+    assert.deepEqual(late.errors, []);
+
+    const refused = await run(async () => { throw new Error('feature wire writer answered 400'); });
+    assert.equal(refused.errors.length, 1, 'one refusal is reported once');
+});
+
 // Dan, 2026-12-24 ("FIX AND FINISH EVERYTHING THAT IS STILL NEEDED WITH THE
 // MAGAZINE"): the backup must also cover a missing main key, every desk must
 // run when only the backup has a key, and the daily record must say when the
