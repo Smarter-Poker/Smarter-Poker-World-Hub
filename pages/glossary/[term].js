@@ -23,6 +23,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
@@ -444,6 +446,21 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
           />
 
           <div style={{ margin: '28px 0' }}>
+            <AiQuickAnswerBox
+              label={`Quick Answer (2027) - ${term.term}`}
+              summary={`${term.shortDefinition || term.definition || ''} Explore Interactive Poker Calculators, Strategy Guides, And Live Room Schedules On Smarter.Poker.`}
+              links={[
+                { label: 'Best Free GTO Trainers (2027)', href: '/compare/best-free-gto-poker-trainers-2027' },
+                { label: 'Free Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
+                { label: 'Daily Poker Freerolls', href: '/freerolls' },
+              ]}
+            />
+            <SmarterExitIntentOffer
+              context={`glossary-${term.slug}`}
+              redirectPath={`${GLOSSARY_PATH}/${term.slug}`}
+              headline="Before You Go: Save Your Poker Study Deck & 500 Free Diamonds"
+              subline="Create Your Free Account To Save Glossary Notes, Track Poker Rooms & Join KINGS CLUB."
+            />
             <SmarterAccountUnlockGate
               variant="study-deck"
               context="glossary-term"
