@@ -88,6 +88,7 @@ privacy|Passe deine Privatsphäre an
 notifications|Sieh deine letzten Neuigkeiten
 notification-settings|Wähle, welche Hinweise du bekommst
 customize|Wähle, welche Karten in deinem Hub erscheinen
+shortcuts|Wähle deine blauen Felder und die Seiten der unteren Reihe
 display|Wähle Textgröße, Kontrast, Bewegung und Sprache
 help|Lies Antworten oder finde Hilfe
 guides|Lies Anleitungen Schritt für Schritt
@@ -167,13 +168,53 @@ xTraining|Lektionen, Übungsspiele, Charts und Werkzeuge
 xMedia|Freunde, News, Videos, Quiz und der Shop
 tapAnything|Tippe auf etwas und erfahre, was es tut
 whatsThis|Was ist das?
-new-0|Übe an einem echten Tisch gegen den Computer
-new-1|Folge einfachen Schritten für die häufigsten Fragen
-new-2|Tippe in deinem Hub auf etwas und erfahre, was es tut
-new-3|Wähle Sprache, Textgröße und einen einfacheren Hub
+newPractice|Übe an einem echten Tisch gegen den Computer
+newSteps|Folge einfachen Schritten für die häufigsten Fragen
+newExplain|Tippe in deinem Hub auf etwas und erfahre, was es tut
+newDisplay|Wähle Sprache, Textgröße und einen einfacheren Hub
 lookTitle|Wonach hast du gesucht?
 lookHint|Sag es uns in wenigen Worten. Bitte keine Namen oder persönlichen Angaben.
 lookSend|Senden
 lookThanks|Danke. Wir lesen jede Nachricht.
 lookFailed|Das wurde nicht gesendet. Bitte versuche es noch einmal.
+cutTitle|Meine Kurzwege anpassen
+cutBoxes|Blaue Felder
+cutLeft|Linkes Feld
+cutRight|Rechtes Feld
+cutAutoLeft|Automatisch: der Club, in dem du zuletzt gespielt hast
+cutAutoRight|Automatisch: dein Turnier oder der nächste Free Buy
+cutNone|Nichts
+cutSeat|Das linke Feld führt dich zu deinem Tisch, solange du einen Platz hast, und kurz vor dem Start zu deinem Turnier.
+cutRow|Untere Reihe ({0} von {1} angeheftet)
+cutUp|Nach oben
+cutRemove|Entfernen
+cutEmpty|Noch nichts angeheftet. Die Reihe zeigt, wo du zuletzt warst.
+cutAdd|Seite, Club oder Funktion hinzufügen
+cutTry|Versuche einen Clubnamen oder Turniere
+cutFrom|Um einen Spieler oder Pokerraum zu behalten, öffne ihn und tippe auf Zu meinem Hub.
+cutFull|Deine Reihe ist voll. Entferne etwas, um Neues hinzuzufügen.
+cutSearching|Suche läuft
+cutDown|Die Seitensuche ist gerade nicht verfügbar.
+cutReset|Auf automatisch zurücksetzen
+savedHere|Nur auf diesem Gerät gespeichert. Prüfe deine Verbindung und versuche es erneut.
+cutClubs|Meine Clubs
+cutPlaces|Gespeicherte und letzte Orte
+cutFeatures|Funktionen
+kind-page|Social-Seite
+kind-club|Poker-Arena-Club
+kind-player|Spieler
+kind-room|Pokerraum
+kind-feature|Funktion
+cutRequests|Auszahlungsanfragen
+cutGone|Nicht mehr da
+cutEdit|Ändern
+rowMine|Meine Kurzwege
+rowMixed|Kurzwege und Letzte
+addHub|Zu meinem Hub
+onHub|In meinem Hub
+pinned|An deinen World Hub angeheftet
+unpinned|Von deinem World Hub entfernt
+hubFull|Deine Hub-Reihe ist voll. Tippe im World Hub auf Ändern, um etwas zu entfernen.
+newBoxes|Wähle, was deine blauen Felder und die untere Reihe zeigen
+newPins|Tippe auf jeder Seite, die du behalten willst, auf Zu meinem Hub
 `);

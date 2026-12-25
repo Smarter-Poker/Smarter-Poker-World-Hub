@@ -24,12 +24,12 @@ export const RECENT_WORLD_CARD_IDS = Object.freeze([
   'toke-tracker',
 ]);
 
-// One social page is a place of its own, such as a club's page. The page itself
-// records it, with its name, once it has loaded.
-const PAGE_VISIT = /^page:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ONE_SOCIAL_PAGE = /^\/hub\/social-pages\/(?!create$)[^/]+$/;
+// One social page or poker room is a place of its own, such as a club's page. The
+// page itself records it, with its name, once it has loaded.
+const PLACE_VISIT = /^(?:page:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|room:[1-9]\d{0,9})$/;
+const ONE_PLACE = /^\/hub\/(?:social-pages\/(?!create$)[^/]+|venues\/[1-9]\d{0,9})$/;
 const cardIds = new Set(RECENT_WORLD_CARD_IDS);
-const validCardIds = { has: (id) => cardIds.has(id) || (typeof id === 'string' && PAGE_VISIT.test(id)) };
+const validCardIds = { has: (id) => cardIds.has(id) || (typeof id === 'string' && PLACE_VISIT.test(id)) };
 const STORAGE_PREFIX = 'hub-vanguard-recent-worlds:v1:';
 export const EMPTY_RECENT_WORLD_VISITS = Object.freeze([]);
 
@@ -99,7 +99,7 @@ export function recentWorldHeading(cardIds, recentIds) {
 export function resolveRecentWorldCardId(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return null;
   const path = value.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
-  if (ONE_SOCIAL_PAGE.test(path)) return null;
+  if (ONE_PLACE.test(path)) return null;
   return worldRoutes.find(({ prefix }) => path === prefix || path.startsWith(`${prefix}/`))?.id || null;
 }
 

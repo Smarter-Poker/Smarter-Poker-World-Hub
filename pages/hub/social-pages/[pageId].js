@@ -57,7 +57,8 @@ const ActiveWaitlistPill = dynamic(
 // Reads only (getLiveStreams). See the note in src/services/liveStreamReads.js.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import ArticleReaderModal from '../../../src/components/social/ArticleReaderModal';
-import PinToHubButton from '../../../src/components/social/PinToHubButton';
+import PinToHubButton from '../../../src/components/hub/PinToHubButton';
+import { pagePlace } from '../../../src/lib/hub/shortcuts.mjs';
 import CheckInModal from '../../../src/components/social/CheckInModal';
 import GiphyPicker from '../../../src/components/shared/GiphyPicker';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../../src/lib/broadcastSync';
@@ -2497,7 +2498,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     Go Live
                                 </button>
                             )}
-                            <PinToHubButton page={page} userId={user?.id} style={{
+                            <PinToHubButton place={pagePlace(page)} userId={user?.id} style={{
                                 padding: '8px 16px', borderRadius: 20, border: `1px solid ${C.border}`,
                                 background: C.bg, color: C.text, fontSize: 13, fontWeight: 600,
                                 cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5,
