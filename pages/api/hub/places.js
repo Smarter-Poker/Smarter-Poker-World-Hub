@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return res.status(405).end();
   }
-  if (!applyRateLimit(req, res, { max: 300, windowMs: 60000, scope: 'hub-places' })) return;
+  if (!applyRateLimit(req, res, { max: 600, windowMs: 60000, scope: 'hub-places' })) return;
   const ids = [...new Set(String(req.query.ids ?? '').split(','))].filter(isLookedUp).slice(0, MAX);
   if (!ids.length) return res.status(400).end();
   try {
