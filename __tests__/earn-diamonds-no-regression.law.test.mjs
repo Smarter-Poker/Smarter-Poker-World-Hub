@@ -1621,6 +1621,9 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
           recordOfferwallActivity: async () => ({ ok: false, duplicate: false }),
         },
         '../../../src/lib/offerwall/providers.mjs': { stableOfferwallUserId: (id) => id },
+        '../../../src/lib/offerwall/listedTerms.mjs': {
+          listedTermsFor: async (_sb, { provider, offerId }) => ({ provider, offerId, listedDiamonds: 100 }),
+        },
       },
     });
     const startFailRes = fakeRes();
