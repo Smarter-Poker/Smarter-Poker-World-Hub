@@ -9,7 +9,7 @@
  *
  * The row renders what the server decided for this account
  * (src/lib/store/vipMenuOffer.mjs, read through /api/store/vip-membership-status):
- * the $1 month, the comeback month, the regular price, a free phone month to
+ * the $1 month, the regular price, a free phone month to
  * verify for, a failed renewal to fix ("Update Your Card") or a VIP term that
  * is about to end ("Keep Your VIP"). It never decides a price itself and it
  * starts no checkout of its own: every link lands on the page that does.

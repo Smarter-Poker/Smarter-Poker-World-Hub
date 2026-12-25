@@ -11,7 +11,7 @@ import styles from './VipMembershipCard.module.css';
    keyboard and could not have been wired up as they stood. Removed rather
    than left as a trap for whoever reached for them next. */
 
-export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comebackOffer = false }) {
+export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
   /* 2026-09-05: every VIP term is priced in USD now, so the `isDiamondCost`
      branch this carried for the retired Daily Pass is gone. Lifetime has no
      billing period, and rendering "/lifetime" after a price reads as a rate;
@@ -25,7 +25,6 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
   /* $1 first month (Dan, 2026-11-26): monthly Card subscription only. The
      caller decides whether it applies to this viewer; the card only words it. */
   const intro = introOffer === true && plan.interval === 'month';
-  const comeback = !intro && comebackOffer === true && plan.interval === 'month';
   useVipOfferSeen(intro);
   const regularPrice = `$${formatStoreUsd(Number(plan.price) || 0)}`;
   return (
@@ -36,7 +35,6 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
       aria-pressed={isSelected}
       aria-label={intro
         ? `Select ${marketplaceCopy(plan.name)}, $1 First Month With 500 Diamonds And 25 Chips, Then ${regularPrice} Per Month`
-        : comeback ? `Select ${marketplaceCopy(plan.name)}, $10 First Month, Then ${regularPrice} Per Month`
         : `Select ${marketplaceCopy(plan.name)}, ${regularPrice} ${spokenTerm}`}
     >
       <span className={styles.vipCardCrown} aria-hidden="true">
@@ -44,13 +42,12 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
       </span>
       <span className={styles.vipCardReadout}>
         <span className={styles.vipPlanName}>{marketplaceCopy(plan.name)}</span>
-        {comeback && <span className={styles.vipOfferTag}>Welcome Back</span>}
         {intro && <span className={styles.vipOfferTag}>New Member Offer</span>}
-        <span className={`${styles.vipPriceRow} ${intro || comeback ? styles.vipPriceOneSize : ''}`}>
-          <strong>{intro ? '$1' : comeback ? '$10' : regularPrice}</strong>
-          <span>{intro || comeback ? 'First Month' : term}</span>
+        <span className={`${styles.vipPriceRow} ${intro ? styles.vipPriceOneSize : ''}`}>
+          <strong>{intro ? '$1' : regularPrice}</strong>
+          <span>{intro ? 'First Month' : term}</span>
         </span>
-        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : comeback ? `Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
+        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
       </span>
       <span className={styles.vipSelection} aria-hidden="true">{isSelected ? 'Selected' : 'Select'}</span>
     </button>

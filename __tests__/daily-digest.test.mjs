@@ -1644,7 +1644,9 @@ test('Daily Update shows true $1 promo VIP revenue and VIP Signups / Renewals br
             sales: {
                 revenue_usd: 4,
                 diamond_packages: { count: 0, usd: 0 },
-                vip_new: { count: 4, usd: 4, promo_count: 4, comeback_count: 0 },
+                // A payload still carrying the retired $10 count prints no note for it:
+                // there is no $10 VIP price (Dan, 2026-12-25).
+                vip_new: { count: 4, usd: 4, promo_count: 4, comeback_count: 3 },
                 vip_renewals: { count: 0, usd: 0 },
                 vip_lifetime: { count: 0, usd: 0 },
                 merch: { count: 0, usd: 0 },
@@ -1672,7 +1674,7 @@ test('Daily Update shows true $1 promo VIP revenue and VIP Signups / Renewals br
             sales: {
                 revenue_usd: 162,
                 diamond_packages: { count: 1, usd: 100 },
-                vip_new: { count: 2, usd: 2, promo_count: 2, comeback_count: 0 },
+                vip_new: { count: 2, usd: 2, promo_count: 2 },
                 vip_renewals: { count: 3, usd: 60 },
                 vip_lifetime: { count: 0, usd: 0 },
                 merch: { count: 0, usd: 0 },
@@ -1808,7 +1810,7 @@ test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Ren
             sales: {
                 revenue_usd: 162,
                 diamond_packages: { count: 1, usd: 100 },
-                vip_new: { count: 2, usd: 2, promo_count: 2, comeback_count: 0 },
+                vip_new: { count: 2, usd: 2, promo_count: 2 },
                 vip_test_excluded: 1,
                 vip_renewals: { count: 2, usd: 40, rewards_pending: 1, rewards_failed: 0 },
                 vip_renewal_rewards_open: { pending: 1, failed: 0 },

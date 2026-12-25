@@ -977,7 +977,6 @@
     "video-reels-phase-1.vitest.test.mjs": "run by npm script test:video-reels-phase-1",
     "vip-bankroll-challenge-1500-notice.test.mjs": "run by npm script test:marketplace",
     "vip-check-current-rewards.test.mjs": "run by npm script test:marketplace",
-    "vip-comeback-price.test.mjs": "run by npm script test:marketplace",
     "vip-complimentary-term-does-not-block-card.test.mjs": "run by npm script test:marketplace",
     "vip-failed-renewal-revokes.test.mjs": "run by npm script test:marketplace",
     "vip-first-month-hardening.test.mjs": "run by npm script test:marketplace",

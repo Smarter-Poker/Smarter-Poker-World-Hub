@@ -482,8 +482,12 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it with money: the $1 first month, the $10 comeback and $20 monthly Card
-subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+it with money: the $1 first month and the $20 monthly Card subscription,
+card-paid gift terms and Lifetime by card. The $10 comeback price was removed
+on 2026-12-25 by the owner's ruling ("THERE IS NO $10 VIP PRICE", then
+"THEY PAY $20 OR DON'T GET IT, THEY CAN QUIT ANYTIME THEY WANT, BUT WE AREN'T REDUCING THE PRICE EVER."):
+a returning or lapsed member is offered the regular $20 month and nothing
+cheaper. Pinned by `__tests__/vip-has-no-ten-dollar-price.law.test.mjs`. **Diamonds do not buy
 VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
 plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
 refuses on its own (Club Arena migration 20261223045248). The first version

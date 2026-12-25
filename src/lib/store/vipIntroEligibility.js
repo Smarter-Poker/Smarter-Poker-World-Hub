@@ -175,12 +175,13 @@ function requestNetworkAddress(req) {
 export async function consumeVipIntroCheckoutAllowance(
   supabase,
   userId,
-  req,
-  { scope = 'vip-intro-checkout', limits = VIP_INTRO_CHECKOUT_LIMITS } = {}
+  req
 ) {
   if (!supabase || typeof userId !== 'string' || !userId) return 'unavailable';
-  /* `scope` keeps another discounted first month (the comeback price) on its
-     own counters; the $1 month's keys are exactly what they always were. */
+  /* One scope and one set of limits: the $1 first month is the only
+     discounted first month there is. */
+  const scope = 'vip-intro-checkout';
+  const limits = VIP_INTRO_CHECKOUT_LIMITS;
   const buckets = [{ key: `store:${scope}:user:${userId}`, ...limits.account }];
   const address = requestNetworkAddress(req);
   if (address) {

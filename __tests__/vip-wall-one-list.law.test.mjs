@@ -211,7 +211,7 @@ test('the renewal terms stand beside the button and the $1 is one size', () => {
   assert.ok(offer.indexOf('offer.cta') < offer.indexOf('offer.terms'));
   assert.match(wall, /terms: VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/);
   assert.match(read('src/components/vip/VipKit.jsx'), /amount: '\$1', unit: 'First Month'[^}]*uniform: true/);
-  assert.match(read('src/components/store/StoreCards.js'), /intro \|\| comeback \? styles\.vipPriceOneSize/);
+  assert.match(read('src/components/store/StoreCards.js'), /\$\{intro \? styles\.vipPriceOneSize : ''\}/);
 });
 
 test('nothing prices VIP in Diamonds', () => {

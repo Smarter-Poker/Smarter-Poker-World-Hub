@@ -110,7 +110,6 @@ const VIP_SUBSCRIPTION_METADATA_KEYS = Object.freeze([
     'checkout_intent_hash',
     'checkout_session_id',
     'vip_intro_offer',
-    'vip_comeback_offer',
     'vip_terms_version',
     'plan_switched_from',
     'plan_switch_request_id',
@@ -1942,12 +1941,11 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         throw new Error('Stripe VIP subscription conflicts with the profile customer');
     }
 
-    // ONE $1 MONTH PER CARD, ONE COMEBACK MONTH PER ACCOUNT. A subscription
-    // sold on a discounted first month is checked once, before it is first
-    // admitted (src/lib/store/vipDiscountedAdmission.mjs): a card that already
-    // paid a $1 month for another account, or an account that already used its
-    // comeback month, is refunded and ended through the same compensation as
-    // any other denied acquisition, with the reason on the Stripe refund. A
+    // ONE $1 MONTH PER CARD. A subscription sold on the $1 first month is
+    // checked once, before it is first admitted
+    // (src/lib/store/vipDiscountedAdmission.mjs): a card that already paid a
+    // $1 month for another account is refunded and ended through the same
+    // compensation as any other denied acquisition, with the reason on the Stripe refund. A
     // charge that cannot be fetched throws and Stripe retries; a paid charge
     // with no card fingerprint (Link, Cash App, Amazon Pay...) is keyed by its
     // own instrument or admitted on the account limit, never retried forever.

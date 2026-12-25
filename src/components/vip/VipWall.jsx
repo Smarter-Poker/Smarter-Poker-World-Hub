@@ -358,9 +358,6 @@ export function vipWallOffer(kind, plate) {
   if (kind === 'intro') {
     return { kind, cta: `Start VIP For ${first}`, plate: { ...plate, note: thenMonthly }, terms: VIP_SIGNUP_PROMO_COPY.renewalDisclosure };
   }
-  if (kind === 'comeback') {
-    return { kind, cta: `Restart VIP For ${first}`, plate: { ...plate, note: thenMonthly }, terms: VIP_SIGNUP_PROMO_COPY.renewalDisclosure };
-  }
   return {
     kind,
     cta: 'Join VIP',

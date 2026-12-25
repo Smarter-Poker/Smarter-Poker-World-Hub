@@ -9,14 +9,16 @@
 //        `DEADLINE_MS` guard, while preserving `withCronHealth`, maintenance-break
 //        skipping, and heartbeat reporting across multi-club workloads.
 //   2. `pages/api/cron/vip-stipend.js` (was 10.3 s due to N+1 sequential Stripe
-//      subscription reads, unscoped comeback scan, and 100% redundant per-user
+//      subscription reads and 100% redundant per-user
 //      `award_diamonds_v2` / `grant_lifetime_vip_monthly_diamonds` locking RPCs
 //      on days 2..31 of each month):
 //      - Batches `diamond_transactions` and `lifetime_vip_diamond_lots`
 //        pre-filters in `CHUNK_SIZE = 200` `.in(...)` queries, parallelizes
-//        Stripe intro checks (`STRIPE_CONCURRENCY = 10`), chunks comeback
-//        redemptions, enforces `DEADLINE_MS`, and preserves 100% idempotency
-//        and `$1` intro / `$10` comeback exclusions across 200+ VIP datasets.
+//        Stripe intro checks (`STRIPE_CONCURRENCY = 10`), enforces
+//        `DEADLINE_MS`, and preserves 100% idempotency and the `$1` intro
+//        exclusion across 200+ VIP datasets. There is no `$10` first month
+//        (Dan, 2026-12-25): a returning monthly member is an ordinary monthly
+//        member, and the stipend reads no ledger for one.
 import test from 'node:test';
 import { paidCharge, paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
@@ -167,10 +169,11 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
   //   - 160 established paying subscribers (eligible)
   //   - 20 brand-new monthly subscribers on the $1 intro offer (must be skipped)
   //   - 5 brand-new monthly subscribers when intro offer was OFF (full-price -> eligible)
-  //   - 15 returning subscribers on the $10 comeback offer (must be skipped)
+  //   - 15 returning monthly subscribers at the regular price whose renewal already paid
+  //     them (settled by the renewal award, so no provider lookup and no second award)
   const vipSubscriptions = [];
-  const comebackRedemptions = [];
   const stripeSubsById = new Map();
+  const renewalRows = [];
 
   for (let i = 1; i <= 200; i += 1) {
     const uid = `user-vip-${String(i).padStart(4, '0')}`;
@@ -225,16 +228,11 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
         current_period_end: futureISO,
         created_at: oldCreatedISO,
       });
-      comebackRedemptions.push({
-        user_id: uid,
-        stripe_subscription_id: subId,
-        created_at: recentCreatedISO,
-      });
+      renewalRows.push({ user_id: uid, stripe_subscription_id: subId });
     }
   }
   // Old recycled rows include an intro, a paid renewal, a prior-period
   // full-price signup, and a refunded invoice. None is due a second award.
-  const renewalRows = [];
   const template = stripeSubsById.get('sub_live_0181');
   for (const kind of ['intro', 'settled', 'cycle', 'prior', 'refunded']) {
     const id = 'sub_' + kind;
@@ -339,11 +337,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
               return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
             }
             if (table === 'vip_comeback_redemptions') {
-              const set = new Set(state.inFilter?.vals || []);
-              const rows = comebackRedemptions.filter(
-                (r) => set.has(r.user_id) && (!state.gtCreated || r.created_at > state.gtCreated),
-              );
-              return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+              return Promise.reject(new Error('the stipend must not read the removed $10 ledger')).then(resolve, reject);
             }
             if (table === 'diamond_transactions') {
               const refs = state.inFilter?.vals || [];
@@ -428,7 +422,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
   assert.equal(res1.body.stats.introPeriodSkipped, 21);
   assert.equal(res1.body.stats.introUnknownSkipped, 3);
   assert.equal(counts.stripeRetrieves, 29, 'an existing renewal receipt avoids a provider lookup');
-  assert.equal(res1.body.stats.comebackPeriodSkipped, 15);
+  assert.equal(Object.hasOwn(res1.body.stats, 'comebackPeriodSkipped'), false, 'no $10 month exists to skip');
   assert.equal(res1.body.stats.eligible, 165, '160 established + 5 full-price new = 165 eligible');
   assert.equal(res1.body.stats.awarded, 165);
   assert.equal(res1.body.stats.diamonds, 165 * 500);
