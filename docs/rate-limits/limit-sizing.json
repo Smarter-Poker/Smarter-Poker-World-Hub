@@ -783,6 +783,9 @@
     "pages/api/news/lifecycle.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/news/magazine-event.js": {
+      "{ max: 120, windowMs: 60_000, scope: ':magazine-event' }": "Sized for one magazine reader (counted by address) flipping through an issue: at most one count per page read, a 48-page issue plus the Live Edition and its feature clicks inside a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/news/magazine-pdf.js": {
       "mode === 'write' ? LIMITS.write : LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending or reading by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

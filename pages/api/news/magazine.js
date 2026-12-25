@@ -66,7 +66,7 @@ import { featureWireSinceDay, runFeatureWire, takeBackupWriterUses } from '../..
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
-import { READER_FAVORITES_JOB, READER_FAVORITES_META_KEY, fetchReaderFavoriteStats } from '../../../src/lib/magazine/readerFavorites.mjs';
+import { READER_FAVORITES_JOB, READER_FAVORITES_META_KEY, fetchFirstPartyReaderStats, fetchReaderFavoriteStats } from '../../../src/lib/magazine/readerFavorites.mjs';
 import {
     dryRunMagazineReleasePush,
     isMagazineMemberProfile,
@@ -631,7 +631,10 @@ export async function refreshReaderFavorites(sb, { now = new Date() } = {}, deps
     const startedMs = Date.now();
     let stats = null;
     try {
-        stats = await (deps.fetchReaderFavoriteStats || fetchReaderFavoriteStats)({ now });
+        // Our own counts first: they need no analytics key (magazineReaderCounts.mjs).
+        // PostHog is the fallback, used only when our own read fails.
+        stats = await (deps.fetchFirstPartyReaderStats || fetchFirstPartyReaderStats)(sb, { now });
+        if (!stats) stats = await (deps.fetchReaderFavoriteStats || fetchReaderFavoriteStats)({ now });
     } catch {
         stats = null;
     }

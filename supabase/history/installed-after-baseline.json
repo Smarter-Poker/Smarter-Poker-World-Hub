@@ -3061,6 +3061,30 @@
       "sha256": "a82a76bc73a3c0b751bfed2fd8a2e117751c0a0cced4d27fb34ecce53942a3c7",
       "installedVersion": "20261225191907",
       "installedName": "protect_ticket35_from_december_chip_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261225204613_magazine_reader_events.sql",
+      "sha256": "754e43563a6f66eb335274fc5d07c7353ba52c0f6250a9b20c6bfcf583914d0d",
+      "installedVersion": "20261225204613",
+      "installedName": "magazine_reader_events"
+    },
+    {
+      "path": "supabase/migrations/20261225204652_magazine_manifest_edit_clears_pdf.sql",
+      "sha256": "aac78261f0ad77a3f9ae2d995bbb5e19c32bdefd28b4e9e8b1dbdfe8ddcfa204",
+      "installedVersion": "20261225204652",
+      "installedName": "magazine_manifest_edit_clears_pdf"
+    },
+    {
+      "path": "supabase/migrations/20261225210343_magazine_reader_counts_filters.sql",
+      "sha256": "531a26685277b3f43ea60c29857d7e0bb288787bac4d430dfeee567c43697c01",
+      "installedVersion": "20261225210343",
+      "installedName": "magazine_reader_counts_filters"
+    },
+    {
+      "path": "supabase/migrations/20261225211347_magazine_reader_events_access_boundary.sql",
+      "sha256": "db61e5c3332ed3528bf7e11df46083e911b3019cbb5c2f72d7cb4b300e223e38",
+      "installedVersion": "20261225211347",
+      "installedName": "magazine_reader_events_access_boundary"
     }
   ]
 }
