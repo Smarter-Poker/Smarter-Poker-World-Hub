@@ -78,6 +78,9 @@ async function stage(context: BrowserContext, session: Session, signedIn = true)
 }
 
 const shownSoFar = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('__shown') || '[]') as string[]);
+// The log is written once per frame, so a card can be visible a moment before its
+// frame is recorded. The log only grows: one wrong or extra entry never matches.
+const expectShown = (page: Page, screens: string[]) => expect.poll(() => shownSoFar(page)).toEqual(screens);
 const card = (page: Page, id: string) => page.locator(`[data-welcome="${id}"]`);
 const skipTour = (page: Page) => page.getByRole('button', { name: 'Skip Tour' }).click();
 
@@ -89,7 +92,7 @@ test('no referral code: opening, tutorial, Welcome Aboard, phone step, Choose Yo
   await page.goto('/hub/welcome');
   await skipTour(page);
   await expect(page.getByTestId('welcome-aboard-card')).toBeVisible();
-  expect(await shownSoFar(page)).toEqual(['opening', 'tutorial', 'welcome-aboard']);
+  await expectShown(page, ['opening', 'tutorial', 'welcome-aboard']);
 
   // Every drawn control is the topmost thing where it is drawn.
   for (const id of ['close', 'claim', 'kings-club', 'training', 'poker-near-me', 'skip']) {
@@ -104,7 +107,7 @@ test('no referral code: opening, tutorial, Welcome Aboard, phone step, Choose Yo
   await page.waitForURL(/\/hub\/verify-phone\?choice=phone/);
   await page.getByRole('button', { name: /Skip For Now/ }).first().click();
   await expect(page.getByTestId('choose-first-stop-card')).toBeVisible();
-  expect(await shownSoFar(page)).toEqual(['opening', 'tutorial', 'welcome-aboard', 'first-stop']);
+  await expectShown(page, ['opening', 'tutorial', 'welcome-aboard', 'first-stop']);
   await card(page, 'poker-near-me').click();
   await page.waitForURL(/\/hub\/poker-near-me\/lobby/);
 });
@@ -151,5 +154,5 @@ test('an email signup with no code: the form, the opening, the tutorial, the car
   await page.waitForURL(/\/hub\/welcome/, { timeout: 45_000 });
   await skipTour(page);
   await expect(page.getByTestId('welcome-aboard-card')).toBeVisible();
-  expect(await shownSoFar(page)).toEqual(['opening', 'tutorial', 'welcome-aboard']);
+  await expectShown(page, ['opening', 'tutorial', 'welcome-aboard']);
 });
