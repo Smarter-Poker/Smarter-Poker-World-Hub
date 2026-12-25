@@ -45,6 +45,7 @@ import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
+import { CinematicIntro } from '../../src/world/components/CinematicIntro';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
@@ -319,6 +320,8 @@ export default function VerifyPhonePage() {
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
     const [stage, setStage] = useState(queryChoice ? 'phone' : 'choose');
     const [choice, setChoice] = useState(queryChoice || 'phone');
+    const [showSpadeBurst, setShowSpadeBurst] = useState(false);
+    const spadeBurstCheckedRef = useRef(false);
     useEffect(() => {
         if (!queryChoice) return;
         setChoice(queryChoice);
@@ -593,6 +596,28 @@ export default function VerifyPhonePage() {
         if (checking || alreadyVerified) return;
         try { capture(FunnelEvents.PHONE_VERIFY_SHOWN, { welcome: isWelcome }); } catch (_e) { /* analytics is best-effort */ }
     }, [checking, alreadyVerified, isWelcome]);
+
+    // First-login / referral signup opening: play the Smarter.Poker spade burst
+    // animation first before revealing Pick Your Welcome (unless /auth/login
+    // already played it in this session).
+    useEffect(() => {
+        if (spadeBurstCheckedRef.current) return;
+        if (!isWelcome || checking || alreadyVerified || stage !== 'choose') return;
+        spadeBurstCheckedRef.current = true;
+        if (typeof window === 'undefined' || typeof CinematicIntro !== 'function') return;
+        try {
+            const alreadyPlayedOpening = sessionStorage.getItem('signin_opening_played') === 'true';
+            const alreadyPlayedWelcomeBurst = sessionStorage.getItem('sp_welcome_spade_burst_played') === 'true';
+            if (alreadyPlayedOpening) {
+                sessionStorage.removeItem('signin_opening_played');
+                sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
+                return;
+            }
+            if (alreadyPlayedWelcomeBurst) return;
+            sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
+            setShowSpadeBurst(true);
+        } catch (_e) { /* storage unavailable — show welcome directly */ }
+    }, [isWelcome, checking, alreadyVerified, stage]);
 
     // ── Resend cooldown ─────────────────────────────────────────────────
     useEffect(() => {
@@ -1148,7 +1173,15 @@ export default function VerifyPhonePage() {
                     </div>
                 </div>
             )}
-            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
+            {showSpadeBurst && typeof CinematicIntro === 'function' && (
+                <CinematicIntro
+                    onComplete={() => {
+                        try { sessionStorage.setItem('signin_opening_played', 'true'); } catch (_e) { /* ignore */ }
+                        setShowSpadeBurst(false);
+                    }}
+                />
+            )}
+            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && stage !== 'choose' && (
                 <div
                     role="status"
                     aria-live="polite"
@@ -1482,6 +1515,7 @@ export default function VerifyPhonePage() {
                 <VerifyWelcomeChoice
                     introState={introState}
                     signedUpAt={user?.created_at}
+                    destinationLabel={pendingDestinationLabel}
                     busy={busy}
                     onChooseVip={() => pickWelcome('vip')}
                     onChoosePhone={() => pickWelcome('phone')}
