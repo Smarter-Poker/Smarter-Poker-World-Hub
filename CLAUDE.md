@@ -178,14 +178,13 @@ shared-clone local-build script and its skip flags are not the active route.
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
 - CHECK 4: moved 2026-12-24 to the required `No Conflict Markers`, its only home
 - CHECK 5: TypeScript compilation (advisory, does not block)
-- CHECK 15: Commit author resolves to a GitHub user (RULE 3). Vercel will not
-  build a commit it cannot attribute — the deployment goes to **BLOCKED** with
-  no build logs at all, so nothing else in this gate can see it and the only
-  symptom is a red row in the Vercel dashboard. Added 2026-08-19 after five
-  production deployments were blocked in one afternoon, every one of them
-  authored `Claude (Cowork) <...@gmail.com>`. Commits must be authored
-  `Smarter-Poker <254329056+Smarter-Poker@users.noreply.github.com>` or
-  `github-actions[bot]`.
+- CHECK 15 (commit author) and the advisory clobber warning were removed 2026-12-24.
+  Both ran only on a push, inside a job that never runs on a push, so neither had
+  run since. Main takes only GitHub's squash merges, whose author is always a real
+  account. Commits must still be authored
+  `Smarter-Poker <254329056+Smarter-Poker@users.noreply.github.com>` (RULE 3):
+  a commit Vercel cannot attribute goes to **BLOCKED** with no build logs;
+  `scripts/guard-commit-identity.sh` refuses it before the push.
 
 Has `cancel-in-progress: true` so rapid pushes don't queue 15 stale builds.
 
