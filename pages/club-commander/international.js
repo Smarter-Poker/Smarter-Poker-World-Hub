@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/international';
 const PAGE_TITLE = 'International Poker Room Software';
@@ -164,6 +165,13 @@ export default function ClubCommanderInternationalPage() {
             ))}
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/international"
+          title="Club Commander International Poker Room Software"
+          summary="Cloud Poker Room Management Software For International Casinos And Cardrooms Across Canada, The UK, Europe, Australia, And Latin America With Multi-Currency Tournament Clocks And Mobile Waitlists."
+          slug="international"
+        />
       </main>
     </div>
   );

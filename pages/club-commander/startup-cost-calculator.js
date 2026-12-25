@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/startup-cost-calculator';
 const PAGE_TITLE = 'Poker Room Startup Cost Calculator';
@@ -203,6 +204,13 @@ export default function ClubCommanderStartupCostPage() {
             </div>
           ))}
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/startup-cost-calculator"
+          title={PAGE_TITLE}
+          summary={PAGE_DESC}
+          slug="startup-cost-calculator"
+        />
       </main>
     </div>
   );
