@@ -69,6 +69,72 @@ function hasForbiddenMarks(t) {
     return /[\u2012-\u2015\u2212]/.test(t) || /\s-\s/.test(t) || /--/.test(t) || /https?:\/\//i.test(t) || /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(t);
 }
 
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
+const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+/** A figure written out: "one hundred five", "two point four million", "twenty eight". */
+const SPELLED_FIGURE = new RegExp(`\\b(?:(?:${SMALL.join('|')}|${TENS})[\\s-]+(?:hundred|thousand|million|billion|point)|(?:${TENS})[\\s-]+(?:${SMALL.slice(1, 10).join('|')}|${ORDINAL.slice(1, 10).join('|')}))\\b`, 'i');
+const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
+
+/** Every figure in a text: what is printed, the bare number and its full value. Pure. */
+function figuresIn(text) {
+    return [...str(text).matchAll(/(\d+(?:[.,]\d+)*)(?:\s?(k|m|bn|b|thousand|million|billion)\b)?/gi)].map((m) => {
+        const bare = Number(m[1].replace(/,(?=\d{3})/g, '')) || 0;
+        return { shown: m[0], bare, value: bare * (SCALE[str(m[2]).toLowerCase()] || 1) };
+    });
+}
+
+/**
+ * What is wrong with the figures of a retelling, or ''. On 2026-12-25 the
+ * backup writer spelled them out in 84 of 257 stories ("two point four two zero
+ * million dollars") and no check saw it; nor did one compare them with the
+ * source. A figure is printed in digits, and only one the source gives. Pure.
+ */
+export function figureProblem(item, text) {
+    const spelled = str(text).match(SPELLED_FIGURE);
+    if (spelled) return `spells out a figure: "${spelled[0]}", print it in digits as the source does`;
+    const sourceText = `${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}`;
+    const source = figuresIn(sourceText);
+    const said = new Set(words(sourceText.replace(/-/g, ' ')));
+    SMALL.forEach((w, n) => (said.has(w) || said.has(ORDINAL[n])) && source.push({ bare: n, value: n }));
+    // "Thirty-six hands" in the source is 36.
+    for (const m of sourceText.matchAll(new RegExp(`\\b(${TENS})(?:[\\s-]+(${SMALL.slice(1, 10).join('|')}|${ORDINAL.slice(1, 10).join('|')}))?\\b`, 'gi'))) {
+        const tens = (TENS.split('|').indexOf(m[1].toLowerCase()) + 2) * 10;
+        const w = str(m[2]).toLowerCase();
+        const n = tens + Math.max(0, SMALL.indexOf(w), ORDINAL.indexOf(w || '-'));
+        source.push({ bare: n, value: n });
+    }
+    if (/\ba million\b/i.test(sourceText)) source.push({ bare: 1, value: 1e6 });
+    const year = Number(str(item?.issue_period).slice(0, 4));
+    if (year) source.push(...[year - 1, year, year + 1].map((n) => ({ bare: n, value: n })));
+    // "$3.2 million" may stand for 3,195,000; 1,711 may not stand for 1,710.
+    const scaled = (f) => f.value !== f.bare;
+    const same = (f, s) => f.value === s.value || (scaled(f) && Math.abs(f.value - s.value) <= s.value * 0.01) || (scaled(f) === scaled(s) && f.bare === s.bare);
+    const invented = figuresIn(text).find((f) => !source.some((s) => same(f, s)));
+    return invented ? `figure ${invented.shown} is not in the source` : '';
+}
+
+const plainName = (t) => str(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019]s\b/g, '').replace(/['\u2019]/g, '');
+/** The long form of what every poker source shortens (WSOP, WPT, EPT, PLO, US, UK). */
+const HOUSE_NAMES = new Set(['poker', 'world', 'series', 'tour', 'championship', 'european', 'omaha', 'united', 'states', 'kingdom', 'las', 'vegas', 'main', 'event', 'club']);
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/**
+ * A name in a retelling that its source never mentions, or ''. The backup
+ * writer added two players and several nationalities to stories that name none
+ * (2026-12-25). Read inside a sentence only, where a capital means a name. Pure.
+ */
+export function nameProblem(item, text) {
+    const source = plainName(`${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}\n${str(item?.metadata_json?.byline || item?.author_byline)}`);
+    for (const m of str(text).matchAll(/(?<=[a-z,;0-9)] )([A-Z][A-Za-z\u00C0-\u017F'\u2019-]{2,})/g)) {
+        const name = plainName(m[1]);
+        const known = name.split('-').every((part) => HOUSE_NAMES.has(part) || source.includes(part.replace(/s$/, ''))
+            || (MONTHS.includes(part) && new RegExp(`\\b${part.slice(0, 3)}\\b`).test(source)));
+        if (!known) return `"${m[1]}" is not named in the source`;
+    }
+    return '';
+}
+
 /**
  * How long a retold body may be, from how much the source says, or null when
  * the story prints without one. The desk used to ask every full story for 140
@@ -107,6 +173,8 @@ export function checkOurWords(item, raw) {
     if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max} (${bodySentences(range)} sentences)`);
     if (!range && bw > 480) return no(`body is ${bw} words, leave it empty`);
     if ([headline, deck, body].some(hasForbiddenMarks)) return no('a dash used as punctuation, a link or an emoji');
+    const wrong = figureProblem(item, `${headline}\n${deck}\n${body}`) || nameProblem(item, `${deck}\n${body}`);
+    if (wrong) return no(wrong);
     const runs = wordRuns(`${str(item.headline)}\n${str(item.deck || item.summary)}\n${str(item.body_text)}`);
     const copied = copiedRunFrom(runs, `${headline}\n${deck}\n${body}`);
     if (copied) return no(`copies the source: "${copied}"`);
@@ -133,6 +201,8 @@ export function currentOurWords(item) {
     if (str(ow.source) !== sourceFingerprint(item)) return null;
     if (!str(ow.headline) || !str(ow.deck)) return null;
     if (ownWordsBodyRange(item) && !str(ow.body)) return null;
+    // Banked before figures and names were checked: not printed, and written again.
+    if (figureProblem(item, `${str(ow.headline)}\n${str(ow.deck)}\n${str(ow.body)}`) || nameProblem(item, `${str(ow.deck)}\n${str(ow.body)}`)) return null;
     return ow;
 }
 
@@ -178,7 +248,9 @@ export function buildOwnWordsPrompt(items = []) {
         'headline: Title Case, 12 to 100 characters, a fresh headline, not the source headline.',
         'deck: one or two sentences, 20 to 45 words, saying what happened and why it matters to a poker player.',
         'body: only when "bodyWords" is given: write "bodySentences" full sentences of 15 to 20 words each, so the body reaches "bodyWords" words. A shorter body is refused. Short paragraphs separated by a blank line, written as a magazine news story that covers every fact in the source. Otherwise an empty string.',
-        'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links. Write amounts as the source does.',
+        'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links.',
+        'Figures: print every number in digits exactly as the source does (1,710 entrants, $2.42 million, $100K, 27th place, Day 5). Never spell a figure out in words, never convert or round one, and never add one the source does not give.',
+        'Names: never add a person, place, nationality, date or event the source does not name.',
         'Answer with JSON only: {"stories":[{"id":"","headline":"","deck":"","body":""}]}.',
     ].join(' ');
     const lines = items.map((it) =>
