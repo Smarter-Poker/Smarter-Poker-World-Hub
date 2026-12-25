@@ -129,3 +129,22 @@ test('each of these runs in one required place only', () => {
     assert.doesNotMatch(gate, /name: "CHECK 4: No merge conflict markers"/, 'the required No Conflict Markers runs it');
     assert.match(workflow('no-conflict-markers.yml'), /src\/ pages\/ data\/; then/);
 });
+
+// Two gate checks asked for a push inside a job that only runs on pull requests.
+// They read as protection for months and never ran (2026-12-24).
+test('no step waits for an event its job never runs on', () => {
+    const events = (condition) => [...String(condition ?? '').matchAll(/github\.event_name == '(\w+)'/g)].map((match) => match[1]);
+    const dead = [];
+    for (const file of readdirSync('.github/workflows').filter((f) => /\.ya?ml$/.test(f))) {
+        for (const [key, job] of Object.entries(load(workflow(file))?.jobs ?? {})) {
+            const ran = events(job.if);
+            if (!ran.length) continue;
+            for (const step of job.steps ?? []) {
+                const wanted = events(step.if);
+                // A step that also names another reason to run is not judged here.
+                if (wanted.length && !/!=|\|\| (?!github\.event_name)/.test(step.if) && !wanted.some((event) => ran.includes(event))) dead.push(`${file} ${key}: ${step.name}`);
+            }
+        }
+    }
+    assert.deepEqual(dead, []);
+});
