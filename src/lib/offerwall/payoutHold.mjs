@@ -50,7 +50,9 @@ export async function releaseDueHolds(supabase, { userId = null } = {}, { report
     for (const row of data.released || []) {
       answer.released.push({ userId: player, ...row });
       const title = await taskTitle(supabase, { provider: row.provider, offerId: row.offer_id });
-      await tellPlayerPaid(supabase, { userId: player, title, diamonds: row.diamonds }, notify);
+      await tellPlayerPaid(supabase, {
+        userId: player, title, diamonds: row.diamonds, provider: row.provider, transactionId: row.transaction_id,
+      }, notify);
     }
   }
   return { ...answer, ok: answer.failed === 0 };

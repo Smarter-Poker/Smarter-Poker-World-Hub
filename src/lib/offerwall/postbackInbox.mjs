@@ -150,7 +150,9 @@ export async function settlePartnerMessage(supabase, message, env = process.env,
   }
   if (event.kind === 'credit' && result.status === 'credited') {
     const title = await taskTitle(supabase, { provider: event.provider, offerId, fallback: partnerTitle });
-    await tellPlayerPaid(supabase, { userId, title, diamonds: result.diamonds }, act.notify);
+    await tellPlayerPaid(supabase, {
+      userId, title, diamonds: result.diamonds, provider: event.provider, transactionId: event.transactionId,
+    }, act.notify);
   }
   if (stored) await closeMessage(supabase, event, result);
   return result;
