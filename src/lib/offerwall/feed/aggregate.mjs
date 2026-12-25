@@ -55,6 +55,7 @@ import {
   warningsOf,
 } from '../guidance.mjs';
 import { holdDaysFor } from '../holdPolicy.mjs';
+import { whatToDo } from '../whatToDo.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;
@@ -1071,12 +1072,14 @@ export async function buildOfferFeed({
           });
         }
         const warnings = warningsOf(withArt);
+        const firstPayout = firstPayoutOf({ milestones });
         // A hold is decided on each payment, so the largest step is what counts.
         const largestPayment = Math.max(0, ...payingMilestones(milestones).map((m) => m.payoutDiamonds)) || withArt.payoutDiamonds;
         return {
           ...withArt,
           effort: effortOf(withArt, warnings),
-          firstPayout: firstPayoutOf({ milestones }),
+          firstPayout,
+          toDo: whatToDo({ ...withArt, milestones }, { device: clientDevice, firstStep: firstPayout, ownSurvey: isFeaturedPlayerSurvey(withArt) }),
           warnings,
           moneyTask: isMoneyTask(warnings),
           holdDays: isFeaturedPlayerSurvey(withArt) ? null : holdDaysFor(largestPayment) || null,

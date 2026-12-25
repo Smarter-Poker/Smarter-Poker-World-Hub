@@ -476,6 +476,7 @@ function guidanceOf(input) {
     effort: Object.hasOwn(EFFORT_LABELS, String(input.effort)) ? String(input.effort) : '',
     firstPayout: firstDiamonds > 0 && first.title ? { title: String(first.title), diamonds: firstDiamonds } : null,
     warnings: Array.isArray(input.warnings) ? input.warnings.map(String) : [],
+    toDo: Array.isArray(input.toDo) ? input.toDo.map(String).filter(Boolean) : [],
     moneyTask: Boolean(input.moneyTask),
     holdDays: holdDays > 0 ? holdDays : null,
     deviceMatch: input.deviceMatch !== false,

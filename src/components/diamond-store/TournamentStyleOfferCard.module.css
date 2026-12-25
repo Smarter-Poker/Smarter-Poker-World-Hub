@@ -115,6 +115,18 @@
   min-width: 0;
 }
 
+/* What to do, in full: never cut, so nobody has to open a task to understand it. */
+.toDo {
+  display: grid;
+  gap: 4px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .description {
   display: -webkit-box;
   -webkit-line-clamp: 2;
