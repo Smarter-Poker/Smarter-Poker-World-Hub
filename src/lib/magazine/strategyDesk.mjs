@@ -37,6 +37,8 @@ const PAGE_PARA = Math.min(...Object.values(LANE_KIND).map((k) => MAGAZINE_PAGE_
 /** The verdict page prints the explanation and "Key Takeaway: ..." within one page budget. */
 export const STRATEGY_TAKEAWAY_MAX_CHARS = 150;
 export const STRATEGY_ANALYSIS_MAX_CHARS = PAGE_PARA - STRATEGY_TAKEAWAY_MAX_CHARS - KEY_TAKEAWAY_PREFIX.length - 16;
+/** What the writer is asked for: the words that fit those characters, at six and a half each. */
+export const STRATEGY_ANALYSIS_AIM_WORDS = Math.min(90, Math.floor(STRATEGY_ANALYSIS_MAX_CHARS / 6.5));
 export const STRATEGY_LEAD_MAX_CHARS = 240;
 export const STRATEGY_HEADLINE_MAX = MAGAZINE_HEADLINE_MAX;
 
@@ -128,18 +130,18 @@ export function checkStrategyWriteup(spot, raw) {
         .filter(Boolean);
     const takeaway = clean(raw.takeaway).replace(/^key takeaway:\s*/i, '');
 
-    if (headline.length < 16 || headline.length > STRATEGY_HEADLINE_MAX) return no('headline length');
+    if (headline.length < 16 || headline.length > STRATEGY_HEADLINE_MAX) return no(`headline length: ${headline.length} characters, allowed 16 to ${STRATEGY_HEADLINE_MAX}`);
     if (!isTitleCaseLine(headline)) return no('headline is not Title Case');
     if (lead) {
         const lw = wordCount(lead);
-        if (lw < 10 || lw > 45 || lead.length > leadRoom) return no('lead length');
+        if (lw < 10 || lw > 45 || lead.length > leadRoom) return no(`lead length: ${lw} words and ${lead.length} characters, allowed 10 to 45 words and at most ${leadRoom} characters`);
     }
     if (analysis.length < 1 || analysis.length > 2) return no('analysis paragraphs');
     const aw = analysis.reduce((n, p) => n + wordCount(p), 0);
     const ac = analysis.reduce((n, p) => n + p.length, 0) + (analysis.length - 1) * 2;
-    if (aw < 35 || aw > 95 || ac > STRATEGY_ANALYSIS_MAX_CHARS) return no('analysis length');
+    if (aw < 35 || aw > 95 || ac > STRATEGY_ANALYSIS_MAX_CHARS) return no(`analysis length: ${aw} words and ${ac} characters, allowed 35 to 95 words and at most ${STRATEGY_ANALYSIS_MAX_CHARS} characters`);
     const tw = wordCount(takeaway);
-    if (tw < 6 || tw > 28 || takeaway.length > STRATEGY_TAKEAWAY_MAX_CHARS) return no('takeaway length');
+    if (tw < 6 || tw > 28 || takeaway.length > STRATEGY_TAKEAWAY_MAX_CHARS) return no(`takeaway length: ${tw} words and ${takeaway.length} characters, allowed 6 to 28 words and at most ${STRATEGY_TAKEAWAY_MAX_CHARS} characters`);
 
     const all = [headline, lead, ...analysis, takeaway].join('\n');
     if (forbiddenMark(all)) return no('forbidden mark');
@@ -196,7 +198,7 @@ export function buildStrategyDeskPrompt(spots = []) {
         'Say "solver" only when the verdict starts with "Solver Verdict", and "Nash" only when it starts with "Nash Verdict". Do not copy sentences from the explanation.',
         `headline: Title Case (every word capitalised), 16 to ${STRATEGY_HEADLINE_MAX} characters, a fresh headline about the lesson, not the spot title.`,
         'lead: one or two sentences, 12 to 40 words, telling the reader what to weigh before choosing, without giving the answer away. Use an empty string when "leadRoom" is under 80.',
-        `analysis: one or two short paragraphs, 40 to 90 words in all and at most ${STRATEGY_ANALYSIS_MAX_CHARS} characters, explaining the verdict.`,
+        `analysis: one or two short paragraphs, 40 to ${STRATEGY_ANALYSIS_AIM_WORDS} words in all and never more than ${STRATEGY_ANALYSIS_MAX_CHARS} characters, explaining the verdict.`,
         `takeaway: one sentence, 8 to 24 words, at most ${STRATEGY_TAKEAWAY_MAX_CHARS} characters, a rule the reader can take to the table.`,
         'answerKey: the key of the correct option, exactly as given.',
         'No em dashes, no en dashes, no hyphens used as dashes, no arrows, no tildes, no dollar signs, no emoji, no links.',
@@ -204,6 +206,16 @@ export function buildStrategyDeskPrompt(spots = []) {
     ].join(' ');
     const lines = spots.map((s) => JSON.stringify({ ...spotFactsForWriter(s), leadRoom: strategyLeadRoom(s) }));
     return { system, user: `Spots, one per line:\n${lines.join('\n')}` };
+}
+
+/**
+ * The second and last ask: each refused write-up goes back with what was wrong
+ * with it. Same rules, same checks. Pure.
+ */
+export function buildStrategyCorrectionPrompt(refused = []) {
+    const { system, user } = buildStrategyDeskPrompt(refused.map((r) => r.spot));
+    const notes = refused.map((r) => JSON.stringify({ slug: r.spot.slug, problem: r.reason, yourVersion: r.raw || null }));
+    return { system, user: `${user}\n\nThese versions were refused. Correct the problem named for each, keep every other rule, and answer with all of them:\n${notes.join('\n')}` };
 }
 
 function parseSpots(text) {
@@ -227,7 +239,7 @@ function parseSpots(text) {
  */
 export async function runStrategyDesk(
     sb,
-    { period, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter, upsertRows = null } = {}
+    { period, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter, upsertRows = null, clock = Date.now, correctWithinMs = 20_000 } = {}
 ) {
     const summary = { period, queued: 0, written: 0, rejected: 0, rejections: [], errors: [] };
     const picks = Object.values(strategySpotsForPeriod(period));
@@ -255,6 +267,7 @@ export async function runStrategyDesk(
         summary.errors.push('writer key missing');
         return summary;
     }
+    const askedAt = clock();
     let written = [];
     try {
         const { system, user } = buildStrategyDeskPrompt(queue);
@@ -264,6 +277,24 @@ export async function runStrategyDesk(
         return summary;
     }
     const bySlug = new Map(written.map((w) => [str(w?.slug), w]));
+    // On 2026-12-24 all three were refused for length, and the writer was never
+    // told. A refused write-up is asked for once more with its problem, when the
+    // first answer came quickly enough to leave the refresh time for a second.
+    const refused = queue
+        .map((spot) => ({ spot, raw: bySlug.get(spot.slug), ...checkStrategyWriteup(spot, bySlug.get(spot.slug)) }))
+        .filter((r) => !r.writeup);
+    if (refused.length && clock() - askedAt <= correctWithinMs) {
+        summary.corrected = refused.length;
+        try {
+            const { system, user } = buildStrategyCorrectionPrompt(refused);
+            for (const w of parseSpots(await writer({ system, user, apiKey, fetchImpl }))) {
+                const mine = refused.find((r) => r.spot.slug === str(w?.slug));
+                if (mine) bySlug.set(mine.spot.slug, w);
+            }
+        } catch (err) {
+            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+        }
+    }
     for (const spot of queue) {
         const { writeup, reason } = checkStrategyWriteup(spot, bySlug.get(spot.slug));
         if (!writeup) {
