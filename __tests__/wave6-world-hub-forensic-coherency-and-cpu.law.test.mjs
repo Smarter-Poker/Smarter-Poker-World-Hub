@@ -45,6 +45,8 @@ import * as channelPureMod from '../src/lib/videoLibraryChannels.mjs';
 import * as catalogCacheMod from '../src/lib/videoLibraryCatalogCache.mjs';
 import * as clubMetadataCacheMod from '../src/lib/messenger/clubMetadataCache.mjs';
 import * as pokerNewsCacheMod from '../src/lib/news/pokerNewsCache.mjs';
+import * as clubMembership from '../src/lib/clubMembership.mjs';
+import * as privatePageViewer from '../src/lib/social/privatePageViewer.mjs';
 import { publicAccents } from '../src/lib/rewards/profileCosmetics.mjs';
 import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 import * as nodeCrypto from 'node:crypto';
@@ -999,6 +1001,8 @@ describe('LAW: Wave 6 World Hub Forensic Coherency, Sargability, Realtime Scopin
           resolveCanonicalClubSlug: () => null,
         };
       }
+      if (spec.includes('privatePageViewer')) return privatePageViewer;
+      if (spec.includes('clubMembership')) return clubMembership;
       throw new Error(`Unexpected import in social/pages/index.js: ${spec}`);
     });
 

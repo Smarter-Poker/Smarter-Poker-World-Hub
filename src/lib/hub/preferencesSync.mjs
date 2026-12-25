@@ -1,7 +1,10 @@
 // update_hub_preferences replaces the whole saved object. Every writer goes
 // through here, so saving one choice can never erase another.
+/** @type {Promise<any>} */
 let queue = Promise.resolve();
 
+/** One at a time, whether it reads or saves.
+ * @template T @param {() => Promise<T>} run @returns {Promise<T>} */
 function inTurn(run) {
   const task = queue.then(run, run);
   queue = task.catch(() => {});
