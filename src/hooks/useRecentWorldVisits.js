@@ -26,5 +26,5 @@ export function useRecentWorldVisits(availableIds) {
   );
 
   const cardIds = selectRecentWorldCards(recentIds, availableIds);
-  return { cardIds, heading: recentWorldHeading(cardIds, recentIds), recordVisit };
+  return { cardIds, recentIds, heading: recentWorldHeading(cardIds, recentIds), recordVisit };
 }
