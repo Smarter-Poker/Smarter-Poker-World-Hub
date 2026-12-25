@@ -156,3 +156,25 @@ test('an email signup with no code: the form, the opening, the tutorial, the car
   await expect(page.getByTestId('welcome-aboard-card')).toBeVisible();
   await expectShown(page, ['opening', 'tutorial', 'welcome-aboard']);
 });
+
+test('a player outside the US starts on their own country code, and the menu only offers countries we text', async ({ page, context }) => {
+  await stage(context, newSession());
+  await context.route(/\/api\/sms\/send-otp/, (route) => route.fulfill({
+    json: { success: true, channels: { sms: true, call: true, whatsapp: false }, homeDialCode: '+353' },
+  }));
+  await page.goto('/hub/verify-phone?choice=phone');
+  const menu = page.getByRole('combobox', { name: 'Country Code' });
+  await expect(menu).toHaveValue('+353');
+  // The whole code fits, and the artwork's printed "US Mobile Number" is covered.
+  expect(await menu.evaluate((el) => {
+    const pen = document.createElement('canvas').getContext('2d')!;
+    const style = getComputedStyle(el);
+    pen.letterSpacing = style.letterSpacing;
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return pen.measureText('+353').width <= el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  })).toBe(true);
+  await expect(page.getByText('Mobile Phone Number', { exact: true })).toBeVisible();
+  const offered = await menu.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(offered).toContain('+385');
+  expect(offered).not.toContain('+91');
+});

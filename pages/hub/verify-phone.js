@@ -316,6 +316,8 @@ export default function VerifyPhonePage() {
     const [correctedEmail, setCorrectedEmail] = useState('');
     const [emailOfferUnlocked, setEmailOfferUnlocked] = useState(null);
     const [phone, setPhone] = useState('');
+    const phoneRef = useRef('');
+    phoneRef.current = phone;
     const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
@@ -395,6 +397,13 @@ export default function VerifyPhonePage() {
             .then((info) => {
                 if (cancelled || !info) return;
                 if (info.channels) setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                // Start on the player's own country. A number already restored,
+                // prefilled or typed, or a country already picked, is left alone.
+                if (COUNTRY_CODES.some((entry) => entry.code === info.homeDialCode)
+                    && countryCodeRef.current === '+1' && !phoneRef.current) {
+                    setCountryCode(info.homeDialCode);
+                    countryCodeRef.current = info.homeDialCode;
+                }
                 if (info.pendingAdOffer?.offerType === 'chips25' || info.pendingAdOffer?.offerType === 'ticket35') {
                     setPendingAdOffer(info.pendingAdOffer);
                     if (!queryChoice) {

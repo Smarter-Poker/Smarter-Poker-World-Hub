@@ -8,6 +8,7 @@
  * asked for a code, and the owner had to send his chips by hand.
  */
 import assert from 'node:assert/strict';
+import * as phoneVerification from '../src/lib/phoneVerification.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
@@ -35,6 +36,7 @@ function load(path) {
             if (name.endsWith('VipKit')) return { VipMasthead: (p) => React.createElement('h1', { id: p.titleId }, p.title) };
             if (name.endsWith('vipSignupPromo.mjs')) return { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY };
             if (name.endsWith('decemberSignupChips.mjs')) return { isDecemberSignup };
+            if (name.endsWith('phoneVerification.mjs')) return phoneVerification;
             if (name === 'next/link') return { __esModule: true, default: (p) => React.createElement('a', p) };
             return require(name);
         },
