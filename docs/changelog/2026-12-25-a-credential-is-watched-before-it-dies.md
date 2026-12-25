@@ -4,7 +4,7 @@
 
 **Why.** The provider account watch reads what an account looks like, so a dead token showed up as pages it could not read, not as a dead token. Nothing asked Printful, Stripe, Resend, Twilio or the AI providers at all.
 
-**What changed.** The same daily run (12:41 UTC on Open Claw, no new schedule) asks each provider one read-only question about the credential this deployment holds, in `src/lib/security/credentialWatch.mjs`: Vercel, GitHub, Printful, Stripe, Resend, Twilio, Anthropic, OpenAI and xAI.
+**What changed.** The same daily run (12:41 UTC on Open Claw, no new schedule) asks each provider one read-only question about the credential this deployment holds, in `src/lib/security/credentialWatch.mjs`: Vercel, GitHub, Printful, Stripe, Resend, Twilio, Anthropic and xAI.
 
 - Refused twice: `CredentialNeedsRenewal`, saying which variable to replace and where.
 - Vercel and GitHub say when a credential ends. That warns 14 days ahead. The others do not say, so they can only be caught on the day they die.
@@ -14,3 +14,5 @@
 Each key goes only to the provider that issued it, in a header. No value is stored, logged or returned.
 
 **Not asked:** LiveKit, OneSignal, PostHog, npm, Reddit, Manus and ScraperAPI. The two Supabase keys and the credentials only the Mac holds are asked by Club Arena `operations/ops-mac/credential_watch.py`.
+
+**First live run, December 25, 12:33 PM Chicago.** It opened four alerts: the Vercel and Printful tokens that were already known to be dead, and `OPENAI_API_KEY` and `AUTOFIX_GITHUB_TOKEN`, which were not. No code in the World Hub reads the last two, so the watch no longer asks about them, and a test keeps it to credentials something uses.

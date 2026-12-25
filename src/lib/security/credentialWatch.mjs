@@ -41,7 +41,12 @@ const resend = {
   acceptedAnyway: (body) => body?.name === 'restricted_api_key',
 };
 
-/** Every credential asked about: the variable, whose it is, and the lightest read that proves it. */
+/**
+ * Every credential asked about: the variable, whose it is, and the lightest read
+ * that proves it. Only ones the application uses: on the first live run two dead
+ * keys that no code reads (OPENAI_API_KEY, AUTOFIX_GITHUB_TOKEN) opened alerts
+ * nobody could act on.
+ */
 export const CREDENTIALS = {
   VERCEL_TOKEN: {
     provider: 'vercel', url: 'https://api.vercel.com/v5/user/tokens/current', headers: bearer,
@@ -51,7 +56,6 @@ export const CREDENTIALS = {
     id: (body) => body?.token?.id,
   },
   GH_PAT: github,
-  AUTOFIX_GITHUB_TOKEN: github,
   PRINTFUL_API_TOKEN: { provider: 'printful', url: 'https://api.printful.com/oauth/scopes', headers: bearer },
   STRIPE_SECRET_KEY: { provider: 'stripe', url: 'https://api.stripe.com/v1/products?limit=1', headers: bearer },
   RESEND_API_KEY: resend,
@@ -66,7 +70,6 @@ export const CREDENTIALS = {
     provider: 'anthropic', url: 'https://api.anthropic.com/v1/models?limit=1',
     headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
   },
-  OPENAI_API_KEY: { provider: 'openai', url: 'https://api.openai.com/v1/models', headers: bearer },
   XAI_API_KEY: { provider: 'xai', url: 'https://api.x.ai/v1/models', headers: bearer },
 };
 

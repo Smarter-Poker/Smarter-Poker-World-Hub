@@ -6,6 +6,7 @@
  * provider about the credential this deployment holds.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { askProviders, credentialAlerts, CREDENTIALS, runCredentialWatch } from '../src/lib/security/credentialWatch.mjs';
@@ -26,7 +27,7 @@ test('each answer is read as what it means', async () => {
   assert.equal((await ask('PRINTFUL_API_TOKEN', () => json(401, {}))).verdict, 'rejected');
   assert.equal((await ask('STRIPE_SECRET_KEY', () => json(403, {}))).verdict, 'accepted', 'a limited key is alive');
   for (const status of [429, 500, 503]) assert.equal((await ask('PRINTFUL_API_TOKEN', () => json(status, {}))).verdict, 'unknown');
-  assert.equal((await ask('OPENAI_API_KEY', () => { throw new Error(SECRET); })).verdict, 'unknown');
+  assert.equal((await ask('XAI_API_KEY', () => { throw new Error(SECRET); })).verdict, 'unknown');
   assert.equal((await ask('RESEND_API_KEY', () => json(401, { name: 'restricted_api_key' }))).verdict, 'accepted', 'a send-only key is alive');
   assert.equal((await ask('RESEND_API_KEY', () => json(401, { name: 'invalid_api_key' }))).verdict, 'rejected');
   assert.equal((await ask('VERCEL_TOKEN', () => json(403, { error: { code: 'forbidden', invalidToken: true } }))).verdict, 'rejected');
@@ -95,4 +96,13 @@ test('the daily watch runs it, and a dead credential is one alert, not two', asy
   assert.deepEqual(w.recorded.filter((e) => e.payload.provider === 'vercel').map((e) => e.alertname), ['CredentialNeedsRenewal']);
   assert.deepEqual(w.recorded.filter((e) => e.status === 'resolved').map((e) => e.payload.variable), ['GH_PAT']);
   assert.match(readFileSync(new URL('../scripts/openclaw-cron-dispatcher.py', import.meta.url), 'utf8'), /'\/api\/internal\/provider-account-watch', +dict\(hour=/, 'and it is still scheduled once a day');
+});
+
+test('every credential asked about is one the application uses', () => {
+  const own = /^src\/lib\/security\/(credentialWatch|providerAccountWatch)\.mjs$/;
+  for (const name of Object.keys(CREDENTIALS)) {
+    if (name === 'GH_PAT') continue; // the provider account watch itself reads GitHub with it
+    const users = execFileSync('git', ['grep', '-lw', name, '--', 'pages', 'src'], { encoding: 'utf8' }).trim().split('\n').filter((f) => !own.test(f));
+    assert.ok(users.length, `${name} is asked about and nothing uses it`);
+  }
 });
