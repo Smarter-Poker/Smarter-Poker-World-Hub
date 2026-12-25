@@ -11,7 +11,7 @@
  * Designed for speed: ~2ms for 2000 iterations on 2 players.
  */
 
-const { getRank, getSuit } = require('./Deck');
+const { getRank, getSuit } = require('./cards');
 
 // ── Fast 5-card evaluator (inline for speed) ─────────────────────
 // Returns a numeric score where higher = better hand.
