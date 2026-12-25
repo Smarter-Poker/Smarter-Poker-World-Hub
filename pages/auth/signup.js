@@ -593,8 +593,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         adOffer: normalizeKingsClubAdOffer(rawClubReferral.adOffer) || matchedRouteBOffer || resolvedOfferFromQuery || null,
       }
     : null;
+  const rawUtmContent = Array.isArray(router.query?.utm_content) ? router.query.utm_content[0] : router.query?.utm_content;
+  const rawUtmCampaign = Array.isArray(router.query?.utm_campaign) ? router.query.utm_campaign[0] : router.query?.utm_campaign;
   const clubPromo = clubReferral && typeof resolveClubInvitePromo === 'function'
-    ? resolveClubInvitePromo(clubReferral)
+    ? resolveClubInvitePromo(clubReferral, {
+        utmContent: typeof rawUtmContent === 'string' ? rawUtmContent : '',
+        utmCampaign: typeof rawUtmCampaign === 'string' ? rawUtmCampaign : '',
+      })
     : null;
   const clubDisplayName = clubPromo?.clubDisplayName || clubReferral?.clubName || 'Kings Club';
   const clubInitials = (clubDisplayName || 'KC')
