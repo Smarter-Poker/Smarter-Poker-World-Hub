@@ -27,6 +27,11 @@ def scenes():
     return json.loads(subprocess.run(['node', '-e', code], cwd=ROOT, check=True, capture_output=True, text=True).stdout)
 
 
+def spoken(text):
+    """The voice stops at the dot in our name, so it is said as two words."""
+    return text.replace('Smarter.Poker', 'Smarter Poker')
+
+
 def main(only):
     import numpy as np
     import soundfile as sf
@@ -42,7 +47,7 @@ def main(only):
         folder = os.path.join(ROOT, '.cache', 'product-narration', slug)
         os.makedirs(folder, exist_ok=True)
         for number, text in enumerate(lines, 1):
-            audio = np.concatenate([r.audio.numpy() for r in pipeline(text, voice=voice, speed=SPEED, split_pattern=None) if r.audio is not None])
+            audio = np.concatenate([r.audio.numpy() for r in pipeline(spoken(text), voice=voice, speed=SPEED, split_pattern=None) if r.audio is not None])
             loud = np.nonzero(np.abs(audio) > 0.01)[0]
             audio = audio[max(0, loud[0] - 240): loud[-1] + 480]
             sf.write(os.path.join(folder, f'{number}.wav'), audio, SAMPLE_RATE, subtype='PCM_16')
