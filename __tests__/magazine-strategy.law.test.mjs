@@ -291,6 +291,12 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
     });
     const icm = spots.find((s) => s.slug === SPOT_SLUG);
     const writer = async ({ user }) => {
+        // The second ask carries only what was refused, each with its problem.
+        if (/These versions were refused/.test(user)) {
+            assert.doesNotMatch(user, /push-fold-10bb-btn-k5o/, 'a write-up that passed is not asked for again');
+            assert.match(user, /answer does not match the spot/);
+            return '{"spots":[]}';
+        }
         assert.match(user, /push-fold-10bb-btn-k5o/, 'the writer is given the month\'s spots');
         return JSON.stringify({ spots: [{ slug: icm.slug, ...VALID }, { slug: spots[0].slug, ...VALID, headline: 'Bad', answerKey: 'Z' }] });
     };
@@ -328,6 +334,38 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
     assert.match(body, /deps\.runStrategyDesk \|\| runStrategyDesk/);
     assert.ok(body.indexOf('strategyDesk(sb, { period })') < body.indexOf('compile(sb'), 'the desk writes before the rebuild prints');
     assert.match(body, /return \{ featureWire, ownWords, strategy, liveDraft \}/);
+});
+
+test('STRAT 8: the desk asks for what fits, and a refused write-up goes back once with what to correct', async () => {
+    // On 2026-12-24 the desk asked for up to 90 words in 410 characters, and refused all three it got.
+    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/40 to (\d+) words in all/)[1]);
+    assert.ok(longest * 6.5 <= desk.STRATEGY_ANALYSIS_MAX_CHARS, 'the words asked for fit the characters allowed');
+    assert.ok(longest >= 50);
+
+    const icm = strategySpotBySlug(SPOT_SLUG);
+    const banked = [];
+    const others = Object.values(strategySpotsForPeriod('2026-12')).filter((s) => s.slug !== SPOT_SLUG);
+    const q = { select: () => q, eq: (_c, v) => (q.patch ? (banked.push(v), (q.patch = null), Promise.resolve({ error: null })) : q), in: () => q, limit: async () => ({ data: [{ id: 'row', source_id: icm.slug, metadata_json: {} }], error: null }), update: (p) => ((q.patch = p), q) };
+    const sb = { from: () => q };
+    const long = { ...VALID, analysis: [`${VALID.analysis[0]} ${'More words here. '.repeat(30)}`] };
+    const asks = [];
+    const writer = (tick = () => {}) => async ({ user }) => {
+        asks.push(user);
+        tick();
+        return JSON.stringify({ spots: [{ slug: icm.slug, ...(asks.length === 1 ? long : VALID) }] });
+    };
+    const out = await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer() });
+    assert.equal(asks.length, 2, 'asked once more, and only once');
+    assert.match(asks[1], /analysis length: \d+ words and \d+ characters, allowed 35 to 95 words and at most \d+ characters/, 'it is told what to correct');
+    assert.equal(out.written, 1);
+    assert.deepEqual(banked, ['row']);
+    assert.ok(others.every((s) => asks[1].includes(s.slug)), 'one it never answered is asked for again too');
+
+    // A slow first answer leaves no time for a second.
+    asks.length = 0;
+    let now = 0;
+    await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer(() => { now += 21_000; }), clock: () => now });
+    assert.equal(asks.length, 1);
 });
 
 test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors fail the run (needs the API server packages)', async () => {

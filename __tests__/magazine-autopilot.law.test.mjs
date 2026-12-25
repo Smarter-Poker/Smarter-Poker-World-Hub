@@ -490,8 +490,10 @@ test('AUTO 13: a refresh written by the backup finishes inside the five minutes 
     const api = read('pages/api/news/magazine.js');
     const startMs = Number(api.match(/limit: 48, startWithinMs: ([\d_]+)/)[1].replace(/_/g, ''));
     const limitMs = Number(api.match(/maxDuration: (\d+)/)[1]) * 1000;
-    // Feature wire, then own words (last batch starts at startMs), then strategy, then about 40 s of rebuild.
-    assert.ok(callMs + startMs + callMs + callMs + 40_000 < limitMs, 'the slowest refresh still finishes');
+    const correctMs = Number(read('src/lib/magazine/strategyDesk.mjs').match(/correctWithinMs = ([\d_]+)/)[1].replace(/_/g, ''));
+    // Feature wire, then own words (last batch starts at startMs), then strategy (a correction
+    // starts only within correctMs), then about 40 s of rebuild.
+    assert.ok(callMs + startMs + callMs + correctMs + callMs + 40_000 < limitMs, 'the slowest refresh still finishes');
 
     const { runOwnWordsDesk } = await import('../src/lib/magazine/ownWords.mjs');
     const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_briefs', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
