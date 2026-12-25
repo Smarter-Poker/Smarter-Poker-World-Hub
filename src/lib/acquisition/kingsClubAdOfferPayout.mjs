@@ -759,12 +759,26 @@ export async function attemptKingsClubAdOfferAutoPayout(
 
     if (typeof sendCapi === 'function') {
       try {
+        let offerLeadId = '';
+        if (typeof supabase?.from === 'function') {
+          try {
+            const { data: leadRow } = await supabase
+              .from('meta_lead_ads_intake')
+              .select('leadgen_id')
+              .eq('matched_user_id', userId)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (leadRow?.leadgen_id) offerLeadId = String(leadRow.leadgen_id).trim();
+          } catch { /* non-blocking lead_id lookup */ }
+        }
         await sendCapi({
           eventName: 'OfferAutoIssued',
           eventId: `kc_offer_paid_${userId}_${offerType}`,
           userId,
           email: playerEmail,
           phone: playerPhone,
+          leadId: offerLeadId || undefined,
           clientIp: cleanShort(clientIp, 64) || undefined,
           eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
           customData: {
@@ -1149,9 +1163,21 @@ export async function runKingsClubAdOfferSweep(
       const uids = [...new Set(paidRows.map((r) => r.user_id).filter(Boolean))];
       const { data: profs } = await supabase
         .from('profiles')
-        .select('id, username, email, total_hands_played')
+        .select('id, username, email, phone, total_hands_played')
         .in('id', uids.slice(0, 25));
       const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      const leadIdByUser = new Map();
+      try {
+        const { data: leadRows } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('matched_user_id, leadgen_id')
+          .in('matched_user_id', uids.slice(0, 25));
+        for (const lr of leadRows || []) {
+          if (lr?.matched_user_id && lr?.leadgen_id && !leadIdByUser.has(lr.matched_user_id)) {
+            leadIdByUser.set(lr.matched_user_id, String(lr.leadgen_id).trim());
+          }
+        }
+      } catch { /* non-blocking lead_id batch lookup */ }
       const optedOut = await optedOutOfEmail(supabase, uids);
 
       for (const row of paidRows) {
@@ -1165,6 +1191,8 @@ export async function runKingsClubAdOfferSweep(
                 eventId: `kc_first_hand_${row.user_id}`,
                 userId: row.user_id,
                 email: prof.email || '',
+                phone: prof.phone || undefined,
+                leadId: leadIdByUser.get(row.user_id) || undefined,
                 eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
                 customData: {
                   offer_type: row.offer_type,

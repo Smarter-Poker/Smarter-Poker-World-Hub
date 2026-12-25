@@ -233,6 +233,7 @@ export default async function handler(req, res) {
         { data: members, error: fhMemErr },
         { data: capiRows, error: fhCapiErr },
         { data: adMapRows, error: fhAdMapErr },
+        { data: leadIntakeRows, error: fhLeadErr },
         { data: unionWalletRow, error: fhWalletErr },
         { data: floorSettingRow, error: fhFloorErr },
       ] = await Promise.all([
@@ -252,6 +253,11 @@ export default async function handler(req, res) {
           .select('ad_or_campaign_id, offer_type, label')
           .limit(200),
         supabase
+          .from('meta_lead_ads_intake')
+          .select('ad_id, ad_name, matched_user_id, created_at')
+          .gte('created_at', sinceIso)
+          .limit(500),
+        supabase
           .from('union_wallets')
           .select('promo_wallet')
           .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
@@ -264,6 +270,21 @@ export default async function handler(req, res) {
       ]);
       if (fhMemErr || fhCapiErr || fhAdMapErr) {
         return res.status(503).json({ ok: false, error: 'Failed to read funnel health data' });
+      }
+      const leadIntakeByUser = new Map();
+      const leadCountByAd = new Map();
+      const leadNameByAd = new Map();
+      if (!fhLeadErr && Array.isArray(leadIntakeRows)) {
+        for (const lr of leadIntakeRows) {
+          const aid = lr?.ad_id ? String(lr.ad_id) : '';
+          if (aid) {
+            leadCountByAd.set(aid, (leadCountByAd.get(aid) || 0) + 1);
+            if (lr?.ad_name && !leadNameByAd.has(aid)) leadNameByAd.set(aid, String(lr.ad_name));
+          }
+          if (lr?.matched_user_id && aid && !leadIntakeByUser.has(lr.matched_user_id)) {
+            leadIntakeByUser.set(lr.matched_user_id, { adId: aid, adName: lr.ad_name || null });
+          }
+        }
       }
       const promoWalletChips = !fhWalletErr && unionWalletRow?.promo_wallet != null
         ? Math.floor(Number(unionWalletRow.promo_wallet))
@@ -281,7 +302,10 @@ export default async function handler(req, res) {
         }
       }
 
-      const memberIds = Array.from(new Set((members || []).map((m) => m.user_id).filter(Boolean)));
+      const memberIds = Array.from(new Set([
+        ...(members || []).map((m) => m.user_id).filter(Boolean),
+        ...Array.from(leadIntakeByUser.keys()),
+      ]));
       let profiles = [];
       let offers = [];
       if (memberIds.length > 0) {
@@ -335,15 +359,17 @@ export default async function handler(req, res) {
         if (fh) firstHandCount += 1;
         if (pu) purchaseCount += 1;
         const o = offerByUser.get(p.id) || null;
+        const li = leadIntakeByUser.get(p.id) || null;
         if (o?.status === 'manual_review') manualReviewCount += 1;
         if (pv && ev && o?.status === 'pending') pendingDualVerifiedCount += 1;
-        const adKey = o?.ad_id ? String(o.ad_id) : 'unattributed';
+        const adKey = o?.ad_id ? String(o.ad_id) : (li?.adId || 'unattributed');
         if (!byAd[adKey]) {
           const meta = adMetaById.get(adKey) || {};
           byAd[adKey] = {
             adId: adKey,
-            label: meta.label || (adKey === 'unattributed' ? 'Direct / Unattributed' : adKey),
+            label: meta.label || leadNameByAd.get(adKey) || (adKey === 'unattributed' ? 'Direct / Unattributed' : adKey),
             offerType: o?.offer_type || meta.offerType || null,
+            leads: leadCountByAd.get(adKey) || 0,
             signups: 0,
             phoneVerified: 0,
             bothVerified: 0,
@@ -356,6 +382,24 @@ export default async function handler(req, res) {
         if (pv && ev) byAd[adKey].bothVerified += 1;
         if (fh) byAd[adKey].firstHand += 1;
         if (pu) byAd[adKey].purchases += 1;
+      }
+
+      // Include Lead Form ads that received leads even if 0 have signed up yet
+      for (const [aid, cnt] of leadCountByAd.entries()) {
+        if (!byAd[aid]) {
+          const meta = adMetaById.get(aid) || {};
+          byAd[aid] = {
+            adId: aid,
+            label: meta.label || leadNameByAd.get(aid) || aid,
+            offerType: meta.offerType || null,
+            leads: cnt,
+            signups: 0,
+            phoneVerified: 0,
+            bothVerified: 0,
+            firstHand: 0,
+            purchases: 0,
+          };
+        }
       }
 
       return res.status(200).json({
