@@ -94,6 +94,10 @@
       "kind": "twin-event",
       "via": "src/lib/ops/commanderSaveWatch.mjs (called every 5 minutes by pages/api/cron/critical-pager.js), through jobWatchEvents in src/lib/ops/scheduledJobWatch.mjs, posts a resolved event naming each open firing row whose save has not been refused in the last 2 hours of commander_system_log"
     },
+    "worldhub.data-deletion": {
+      "kind": "point-in-time",
+      "via": "src/lib/account/dataDeletion.mjs (called by pages/api/auth/facebook-data-deletion.js) records one row for each Facebook data deletion request that could not finish by itself; whoever finishes the request in meta_compliance_callbacks closes the row"
+    },
     "worldhub.offerwall-settlement": {
       "kind": "twin-event",
       "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
