@@ -116,6 +116,8 @@ function openingStep(offer, device, text) {
   return '';
 }
 
+const JUST_INSTALL = /^(?:download|install)(?:ed)?(?:\s+(?:the|this)\s+(?:app|game))?(?:\s*(?:and|&)\s*(?:open|launch|run|start)(?:\s+(?:it|the app|the game))?(?:\s+once)?)?$/i;
+const diamondWords = (amount) => `${Math.floor(Number(amount)).toLocaleString('en-US')} Diamond${Math.floor(Number(amount)) === 1 ? '' : 's'}`;
 const SIGN_UP = 'Sign Up With Your Real Details';
 
 function lastResort(offer) {
@@ -156,21 +158,33 @@ export function instructionOf(offer) {
 
 /**
  * @param {object} offer a catalog offer
- * @param {{ device?: string, firstStep?: { title: string } | null, ownSurvey?: boolean }} [context]
+ * @param {{ device?: string, ownSurvey?: boolean }} [context]
  * @returns {string[]} one to three Title Case steps
  */
-export function whatToDo(offer = {}, { device = '', firstStep = null, ownSurvey = false } = {}) {
+export function whatToDo(offer = {}, { device = '', ownSurvey = false } = {}) {
   if (ownSurvey) return ['Answer Our Poker Player Survey', 'Read Each Question And Answer Honestly'];
   const text = instructionOf(offer);
-  const opening = openingStep(offer, device, text);
   const goals = payingSteps(offer);
+  const installs = goals.some((goal) => INSTALLS.test(String(goal.title)));
+  const opening = openingStep(offer, device, installs ? `${text} install` : text);
   const steps = opening ? [opening] : [];
 
-  if (goals.length && firstStep?.title) {
-    if (isInstall(tidy(firstStep.title)) || /\binstall\b.*\b(?:sign up|enable|register)/i.test(firstStep.title)) steps.length = 0;
-    steps.push(fit(tidy(firstStep.title)));
-    const more = goals.length - 1;
-    if (more > 0) steps.push(`Keep Going: ${more} More ${more === 1 ? 'Goal Pays' : 'Goals Pay'} Too`);
+  if (goals.length) {
+    // The goals in the order they pay: installing is the first step, then the
+    // next goal with its reward, then how many more there are.
+    const open = goals.filter((goal) => goal.paid !== true);
+    const todo = (open.length ? open : goals).slice().sort((x, y) => Number(x.payoutDiamonds) - Number(y.payoutDiamonds));
+    const real = todo.filter((goal) => !JUST_INSTALL.test(tidy(plainPartnerText(goal.title))));
+    const next = real[0];
+    if (!next) return steps.length ? [...steps, 'Open It Once'].map(titled) : ['Install It And Open It Once'];
+    const title = fit(tidy(plainPartnerText(next.title).replace(/\s+to\s+earn\s+(?:your\s+)?rewards?\.?$/i, '')));
+    if (/\binstall\b.*\b(?:sign up|enable|register|reach|complete|play)|^install the (?:app|game)\b/i.test(title)) steps.length = 0;
+    steps.push(`${title} For ${diamondWords(next.payoutDiamonds)}`);
+    const more = real.slice(1);
+    if (more.length) {
+      const most = Math.max(...more.map((goal) => Number(goal.payoutDiamonds)));
+      steps.push(`${more.length} More ${more.length === 1 ? 'Goal Pays' : 'Goals Pay Up To'} ${diamondWords(most)}${more.length === 1 ? '' : ' Each'}`);
+    }
   } else {
     const seen = new Set();
     for (const raw of instructionSteps(text)) {
