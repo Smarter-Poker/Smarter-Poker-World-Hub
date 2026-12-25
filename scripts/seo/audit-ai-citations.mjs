@@ -92,7 +92,12 @@ function run() {
   if (missingFromLlms.length > 0) {
     console.error(`Missing from public/llms.txt: ${missingFromLlms.join(', ')}`);
   }
-  if (AI_CITATION_BENCHMARK_PROMPTS.length < 25 || llms.length === 0 || missingRoutes.length > 0) {
+  if (
+    AI_CITATION_BENCHMARK_PROMPTS.length < 25 ||
+    llms.length === 0 ||
+    missingRoutes.length > 0 ||
+    missingFromLlms.length > 0
+  ) {
     process.exit(1);
   }
 }

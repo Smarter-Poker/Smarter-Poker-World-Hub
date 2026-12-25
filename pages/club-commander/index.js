@@ -4,6 +4,9 @@ import CustomerReviews from '../../src/components/reviews/CustomerReviews';
 import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
@@ -632,6 +635,30 @@ export default function ClubCommanderSeoHubPage() {
         </section>
 
         <CustomerReviews product="club-commander" />
+
+        <div style={{ marginTop: 24 }}>
+          <AiQuickAnswerBox
+            label="Quick Answer: Club Commander Cardroom Software (2027)"
+            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $49/Month After A $1 First Month."
+            links={[
+              { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room' },
+              { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
+              { href: '/club-commander/best-poker-room-management-software', label: 'Compare Cardroom Software' },
+            ]}
+          />
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context="club-commander-hub"
+            redirectPath="/club-commander"
+          />
+        </div>
+
+        <SmarterExitIntentOffer
+          context="club-commander-hub"
+          redirectPath="/hub/poker-near-me/claim-venue"
+          headline="Before You Go: Claim Your Poker Room On Club Commander"
+          subline="Create Your Free Smarter.Poker Account To Launch Live Waitlists, Smart TV Tournament Clocks, And Room Embeds."
+        />
       </main>
     </div>
   );
