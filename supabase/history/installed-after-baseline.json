@@ -3051,6 +3051,12 @@
       "installedName": "offerwall_settle_holds_large_rewards"
     },
     {
+      "path": "supabase/migrations/20261225184159_offerwall_saved_tasks_and_notices.sql",
+      "sha256": "817b57d4e024531d1b1b15bdd2ff3ff6367095611a57de13089045017f3f777b",
+      "installedVersion": "20261225231811",
+      "installedName": "offerwall_saved_tasks_and_notices"
+    },
+    {
       "path": "supabase/migrations/20261225184200_micro_task_funnel.sql",
       "sha256": "cf8a6df67287958ea2e4d2ffa3f86acad077e1b5d62cb4d46d4a2df0af39778e",
       "installedVersion": "20261225191101",

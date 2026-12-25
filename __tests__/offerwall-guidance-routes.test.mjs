@@ -15,6 +15,7 @@ import { ATTENTION_QUESTIONS, QUESTION_BY_ID } from '../src/lib/playerSurvey/que
 const USER = '11111111-1111-4111-8111-111111111111';
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 const migration = read('supabase/migrations/20261225184200_micro_task_funnel.sql');
+const savedMigration = read('supabase/migrations/20261225184159_offerwall_saved_tasks_and_notices.sql');
 
 /** Tables in memory, with the unique rules the migration installs. */
 function memoryDb(tables = {}) {
@@ -189,4 +190,14 @@ test('the quality check is as strict as it was', () => {
   const scored = quality.scoreSurveyQuality({ answers: { attn_rarely: 'often', attn_sometimes: 'often', attn_often: 'often' }, totalSeconds: 9999 });
   assert.equal(scored.passed, false);
   assert.equal(scored.attentionMisses, 2);
+});
+
+test('saved tasks, one paid notice and one open help ticket are held by the database', () => {
+  assert.match(savedMigration, /PRIMARY KEY \(user_id, offer_key\)/);
+  assert.match(savedMigration, /ENABLE ROW LEVEL SECURITY/);
+  for (const role of ['PUBLIC', 'anon', 'authenticated']) {
+    assert.match(savedMigration, new RegExp(`REVOKE ALL ON TABLE public\\.offerwall_saved_tasks FROM ${role};`));
+  }
+  assert.match(savedMigration, /CREATE UNIQUE INDEX IF NOT EXISTS notifications_task_paid_once/);
+  assert.match(savedMigration, /CREATE UNIQUE INDEX IF NOT EXISTS live_help_tickets_one_open_micro_task/);
 });
