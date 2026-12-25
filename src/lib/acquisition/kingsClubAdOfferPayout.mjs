@@ -697,23 +697,21 @@ export async function attemptKingsClubAdOfferAutoPayout(
     let playerEmail = cleanShort(email, 254);
     let playerPhone = cleanShort(phone, 32);
     let username = '';
-    let smsOptOut = false;
     try {
       const [{ data: prof }, authLookup] = await Promise.all([
-        supabase.from('profiles').select('username, phone, sms_opt_out').eq('id', userId).maybeSingle(),
+        supabase.from('profiles').select('username, phone').eq('id', userId).maybeSingle(),
         playerEmail || typeof supabase.auth?.admin?.getUserById !== 'function'
           ? Promise.resolve({ data: null })
           : supabase.auth.admin.getUserById(userId).catch(() => ({ data: null })),
       ]);
       username = prof?.username || '';
-      smsOptOut = prof?.sms_opt_out === true;
       if (!playerPhone && typeof prof?.phone === 'string') playerPhone = prof.phone.trim();
       if (!playerEmail && authLookup?.data?.user?.email) {
         playerEmail = authLookup.data.user.email.trim();
       }
     } catch { /* non-blocking lookup */ }
 
-    if (playerPhone && !smsOptOut && sendSms !== false) {
+    if (playerPhone && sendSms !== false) {
       try {
         const dispatchSms = typeof sendSms === 'function'
           ? sendSms

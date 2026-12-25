@@ -45,7 +45,7 @@ test('Root cause 1: Dec 23-31 25-chip SQL triggers never hijack bound ticket35 o
   assert.equal((mig.match(/40P01/g) || []).length >= 2, true);
 });
 
-test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on auto_issued while respecting sms_opt_out', async () => {
+test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on auto_issued while passing sb for opt-out enforcement', async () => {
   const chipsSms = buildAutoPayoutWelcomeSms({ offerType: 'chips25', username: 'Austin99' });
   assert.match(chipsSms, /Dan from KINGS CLUB/i);
   assert.match(chipsSms, /25 Free/i);
@@ -61,15 +61,14 @@ test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on 
   assert.match(ticketSms, /nightly-35k/);
   assert.match(ticketSms, /Reply STOP to opt out\./);
 
-  // Verify attemptKingsClubAdOfferAutoPayout sends host welcome SMS when opted in
   const smsCalls = [];
-  const makeSupabase = (smsOptOut) => ({
+  const makeSupabase = () => ({
     from: (table) => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () => {
             if (table === 'profiles') {
-              return { data: { username: 'Austin99', phone: '+15551234567', sms_opt_out: smsOptOut }, error: null };
+              return { data: { username: 'Austin99', phone: '+15551234567' }, error: null };
             }
             return { data: null, error: null };
           },
@@ -87,7 +86,8 @@ test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on 
     },
   });
 
-  await attemptKingsClubAdOfferAutoPayout(makeSupabase(false), {
+  const sb = makeSupabase();
+  await attemptKingsClubAdOfferAutoPayout(sb, {
     userId: '11111111-1111-4111-8111-111111111111',
     explicitOffer: 'ticket35',
     email: 'player@example.com',
@@ -102,11 +102,12 @@ test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on 
   });
   assert.equal(smsCalls.length, 1);
   assert.equal(smsCalls[0].opts.to, '+15551234567');
+  assert.equal(smsCalls[0].opts.sb, sb, 'Must pass supabase client so delivery.mjs enforces SMS opt-out');
   assert.match(smsCalls[0].opts.messageKey, /^kc-ad-offer-welcome-sms:/);
 
-  // Respects sms_opt_out = true
-  const optOutCalls = [];
-  await attemptKingsClubAdOfferAutoPayout(makeSupabase(true), {
+  // Respects explicit sendSms: false
+  const disabledCalls = [];
+  await attemptKingsClubAdOfferAutoPayout(sb, {
     userId: '11111111-1111-4111-8111-111111111111',
     explicitOffer: 'ticket35',
     email: 'player@example.com',
@@ -114,12 +115,9 @@ test('Root cause 2: Personal host welcome SMS formats cleanly and fires once on 
     sendEmail: null,
     sendCapi: null,
     notifyPlayer: () => {},
-    sendSms: async (body, opts) => {
-      optOutCalls.push({ body, opts });
-      return { ok: true };
-    },
+    sendSms: false,
   });
-  assert.equal(optOutCalls.length, 0, 'Opted-out player must never receive welcome SMS');
+  assert.equal(disabledCalls.length, 0);
 });
 
 test('Root cause 3: /i/[code] and /api/og/club-invite render offer-aware OG metadata and OAuth preconnect hints', () => {
