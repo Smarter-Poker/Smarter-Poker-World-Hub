@@ -26,6 +26,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallPrompt';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -445,6 +446,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterPwaInstallPrompt label="Add Live Poker Rooms To Home Screen" />
           <SmarterGeoNearYouStrip mode="poker-rooms" />
           <SmarterExitIntentOffer
             context="poker-rooms-hub"
