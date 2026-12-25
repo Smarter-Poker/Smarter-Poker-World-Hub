@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { namesIn, termsRouteAccepts, verdict } from '../scripts/release/check-world-hub-undo.mjs';
+import { namesIn, termsRouteAccepts, verdict, withoutComments } from '../scripts/release/check-world-hub-undo.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const CLIENT = '2026-12-25-b78e4875a8dde5a0';
@@ -15,6 +15,7 @@ const release = () => ({ rpcs, tables: ['profiles'] });
 test('it reads the names a release calls, one written on the next line included, and no storage bucket', () => {
   assert.deepEqual(namesIn("a.rpc('fn_one', {})\nb.rpc(\n  \"fn_two\")\nc.from('profiles')\nd.storage.from('avatars')\nArray.from(x)"),
     { rpcs: ['fn_one', 'fn_two'], tables: ['profiles'] });
+  assert.deepEqual(namesIn(withoutComments(" * reads .from('table')\n// .rpc('fn_old')\n  x.from('profiles')")), { rpcs: [], tables: ['profiles'] });
 });
 
 test('a release with its own list of terms is refused once the client moves past it; today\'s route has none', () => {

@@ -38,6 +38,9 @@ export function namesIn(source) {
   };
 }
 
+/** Lines that are only a comment say nothing about what a release calls. */
+export const withoutComments = (source) => source.split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n');
+
 /** A route that keeps its own list accepts only that list (removed 2026-12-24). */
 export function termsRouteAccepts(source, revision) {
   const own = [...source.matchAll(/['"`](\d{4}-\d{2}-\d{2}-[0-9a-f]{16})['"`]/g)].map((m) => m[1]);
@@ -59,7 +62,7 @@ function database(sql, values = {}) {
 
 function release(sha) {
   // -A1 keeps a name written on the line after `.rpc(`.
-  return namesIn(git('grep', '-hE', '-A1', '\\.(rpc|from)\\(', sha, '--', 'pages', 'src', 'app'));
+  return namesIn(withoutComments(git('grep', '-hE', '-A1', '\\.(rpc|from)\\(', sha, '--', 'pages', 'src', 'app')));
 }
 
 async function main([sha, record, by, why]) {
