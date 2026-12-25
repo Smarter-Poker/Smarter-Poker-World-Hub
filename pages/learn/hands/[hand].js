@@ -123,6 +123,11 @@ export function handJsonLd(hand) {
         url: ogImageUrl,
         contentUrl: ogImageUrl,
         caption: `How To Play ${hand.name} (${hand.code}) - Smarter.Poker GTO Strategy`,
+        license: `${SITE_URL}/terms`,
+        acquireLicensePage: url,
+        creditText: 'Smarter.Poker',
+        copyrightNotice: 'Copyright Smarter Software Inc.',
+        creator: { '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'Smarter.Poker' },
       },
       speakable: {
         '@type': 'SpeakableSpecification',

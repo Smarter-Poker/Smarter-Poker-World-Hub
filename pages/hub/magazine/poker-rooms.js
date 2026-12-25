@@ -164,6 +164,16 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                 primaryImageOfPage: {
                     '@type': 'ImageObject',
                     url: ogImageUrl,
+                    contentUrl: ogImageUrl,
+                    license: `${MAGAZINE_SITE_URL}/terms`,
+                    acquireLicensePage: canonicalUrl,
+                    creditText: 'Smarter.Poker',
+                    copyrightNotice: 'Copyright Smarter Software Inc.',
+                    creator: {
+                        '@type': 'Organization',
+                        name: 'Smarter.Poker',
+                        url: MAGAZINE_SITE_URL,
+                    },
                 },
                 isPartOf: {
                     '@type': 'WebSite',
