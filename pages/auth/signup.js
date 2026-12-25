@@ -2447,11 +2447,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   return (
     <>
       {OpeningComponent}
-      <Head>
-        <link rel="preconnect" href="https://www.facebook.com" />
-        <link rel="preconnect" href="https://graph.facebook.com" />
-        <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
-      </Head>
+      {typeof Head === 'function' && (
+        <Head>
+          <link rel="preconnect" href="https://www.facebook.com" />
+          <link rel="preconnect" href="https://graph.facebook.com" />
+          <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
+        </Head>
+      )}
       <SEOHead
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
