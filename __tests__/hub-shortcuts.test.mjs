@@ -177,7 +177,7 @@ test('pins are counted by kind, and only from places and spots on the list', () 
   assert.ok(validCount('pin', 'social-page', 'row') && validCount('pin', 'news', 'left-box') && validCount('open', 'poker-room', 'shortcuts'));
   for (const bad of [['pin', page, 'row'], ['pin', 'social-page', 'search'], ['open', 'social-page', 'card'], ['pin', 'nope', 'row']]) assert.equal(validCount(...bad), false, bad.join());
   assert.deepEqual(navigationReport([{ kind: 'pin', target: 'social-page', source: 'row', total: 3 }]).pinned, [{ name: 'A Social Page', count: 3 }]);
-  assert.match(read('supabase/migrations/20261225175106_hub_navigation_counts_pins.sql'), /'tour','pin'\)/);
+  assert.match(read('supabase/migrations/20261225180534_hub_navigation_counts_pins.sql'), /'tour','pin'\)/);
 });
 
 test('saving goes through the shared preference writer and refreshes the live games', () => {
