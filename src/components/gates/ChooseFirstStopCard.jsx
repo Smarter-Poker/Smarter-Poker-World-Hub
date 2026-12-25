@@ -1,4 +1,6 @@
 import { FIRST_STOPS, FIRST_STOP_COPY } from '../../lib/firstStops.mjs';
+import PlainStopsCard from './PlainStopsCard';
+import { useCardArtMissing } from './useCardArt';
 import styles from './FirstStopCards.module.css';
 
 /*
@@ -19,6 +21,10 @@ const box = ([left, top, width, height]) => ({ left: `${left}%`, top: `${top}%`,
 
 export default function ChooseFirstStopCard({ onStop, onSkip, onClose, busy = false, backdropArt = null }) {
     const words = FIRST_STOP_COPY;
+    const plain = useCardArtMissing(FIRST_STOP_ART);
+    if (plain) {
+        return <PlainStopsCard testId="choose-first-stop-card" title={words.title} skip={words.skip} close={words.close} onStop={onStop} onSkip={onSkip} onClose={onClose} busy={busy} />;
+    }
     return (
         <main className={styles.page} data-testid="choose-first-stop-card">
             {backdropArt ? <div className={styles.backdrop} style={{ backgroundImage: `url(${backdropArt})` }} aria-hidden="true" /> : null}

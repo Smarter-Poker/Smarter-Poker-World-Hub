@@ -18,8 +18,8 @@
 - `fn_micro_task_funnel` was installed without first proving that it was new. It was (one migration has ever named it). The repository's push gate has this rule but did not run: a new git worktree has no `.husky/_`, and git skips a missing hook folder without saying so. In a new worktree, copy or generate `.husky/_` before the first push.
 - The first install was refused whole by the live-table guard, because table DDL and a function that names the player table were in one message. They are separate files now, and the payout law holds later offerwall files to that shape.
 
-## Not installed yet
-Saved tasks on the account (`offerwall_saved_tasks`). Until then `/api/offerwall/saved` answers 503 and each device keeps its own list.
+## Installed after approval
+Saved tasks on the account (`offerwall_saved_tasks`): approved by Dan and installed 2026-12-25, 5:18 PM Chicago, as version 20261225231811 from `20261225184159_offerwall_saved_tasks_and_notices.sql`. The same file makes the paid notice once per payment and allows one open Help Ticket per player and task.
 
 ## Cards That Did Not Say What To Do (same day, second pass)
 Dan rejected the first pictures: a player still had to open a task to learn what to do. The words came from partners writing for each other ("Install & follow instructions", "to unlock this content"), and 249 Offerwall.GG tasks promised steps the catalog did not have, because the daily sync could fetch 55 a day. `whatToDo.mjs` turns each task into one to three plain steps (`toDo` in the feed), and `engine/missingSteps.mjs` fetches missing goals while players read the list. Locked by `a-card-says-what-to-do.law`, on real catalog rows.

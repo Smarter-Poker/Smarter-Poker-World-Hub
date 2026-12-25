@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/hardware-guide';
 const PAGE_TITLE = 'Club Commander Hardware Guide';
@@ -151,6 +152,13 @@ export default function ClubCommanderHardwareGuidePage() {
             Read API &amp; Signage Integration Docs
           </Link>
         </div>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/hardware-guide"
+          title="Poker Room Hardware & Smart TV Setup Guide"
+          summary="Complete Hardware Guide For Running Club Commander On Standard iPads, Android Tablets, And Browser Smart TVs Without Buying Proprietary Casino Servers Or Kiosks."
+          slug="hardware-guide"
+        />
       </main>
     </div>
   );

@@ -24,6 +24,7 @@ import {
     twilioVerifyConfigured,
     TWILIO_VERIFY_MARKER,
     recentCodeSend,
+    dialCodeForCountryName,
 } from '../../../src/lib/phoneVerification.mjs';
 import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
@@ -98,11 +99,16 @@ export default async function handler(req, res) {
           const creds = twilioCredentials();
           const hasVerify = twilioVerifyConfigured(creds);
           let pendingAdOffer = null;
+          let homeDialCode = null;
           if (typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
               try {
                   const sb = getSupabase();
                   const { userId: authedId } = await resolveAuthedUser(req, sb);
                   if (authedId) {
+                      // profiles.country is not readable by the browser; only the
+                      // dial code leaves here, and only for the caller's own account.
+                      const { data: home } = await sb.from('profiles').select('country').eq('id', authedId).maybeSingle();
+                      homeDialCode = dialCodeForCountryName(home?.country);
                       const { resolveUserKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
                       const { describeKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOffers.mjs');
                       const resolved = await resolveUserKingsClubAdOffer(sb, { userId: authedId });
@@ -130,6 +136,7 @@ export default async function handler(req, res) {
                   whatsapp: hasVerify && creds.verifyWhatsAppEnabled,
                   internationalSms: hasVerify,
               },
+              ...(homeDialCode ? { homeDialCode } : {}),
               ...(pendingAdOffer ? { pendingAdOffer } : {}),
           });
       }

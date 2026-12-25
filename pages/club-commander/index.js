@@ -5,6 +5,8 @@ import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -651,6 +653,25 @@ export default function ClubCommanderSeoHubPage() {
             context="club-commander-hub"
             redirectPath="/club-commander"
           />
+          <div style={{ marginTop: 20 }}>
+            <AiPromptLauncher
+              title={COMMANDER_HUB.heading}
+              canonicalUrl={COMMANDER_SITE_URL}
+              markdownUrl={`${COMMANDER_SITE_URL}?format=md`}
+            />
+          </div>
+          <div style={{ marginTop: 20 }}>
+            <CitationBacklinkBox
+              title={COMMANDER_HUB.heading}
+              canonicalUrl={COMMANDER_SITE_URL}
+              badgeType="research"
+              badgeLabel="Club Commander B2B"
+              badgeValue="Smarter.Poker Cardroom Suite"
+              summary={COMMANDER_HUB.lead}
+              publishedYear="2026"
+              slug="club-commander-hub"
+            />
+          </div>
         </div>
 
         <SmarterExitIntentOffer

@@ -24,7 +24,7 @@
 .help { left: 51%; top: 86%; width: 7%; height: 3%; }
 .liveLabel { position: absolute; left: 17.5%; top: 54.8%; width: 65%; height: 2.5%; background: #020b12; font-size: 2.9cqw; }
 .codePrefix { position: absolute; left: 18%; top: 58.4%; width: 8%; height: 3.5%; display: grid; place-items: center; background: #131b25; font-size: 2.7cqw; }
-.countrySelect { box-sizing: border-box; position: absolute; left: 17.4%; top: 57.9%; width: 9.8%; height: 4.7%; min-height: 0 !important; padding: 0 0.6cqw; border: 1px solid rgba(94, 146, 198, 0.45); border-radius: 3px; background: #0e1925; color: #eef5ff; font-family: inherit; font-size: clamp(11px, 2.5cqw, 15px); font-weight: 700; text-align: center; cursor: pointer; }
+.countrySelect { box-sizing: border-box; position: absolute; left: 17.4%; top: 57.9%; width: 10.4%; height: 4.7%; min-height: 0 !important; padding: 0 6px 0 0; appearance: none; -webkit-appearance: none; border: 1px solid rgba(94, 146, 198, 0.45); border-radius: 3px; background: #0e1925 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 4'%3E%3Cpath d='M0 0h6L3 4z' fill='%23eef5ff'/%3E%3C/svg%3E") no-repeat right 1px center / 5px 4px; color: #eef5ff; font-family: inherit; font-size: clamp(11px, 2.5cqw, 15px); font-weight: 600; letter-spacing: -0.01em; text-align: center; cursor: pointer; }
 .countrySelect:focus-visible { outline: 2px solid #45adff; outline-offset: -2px; }
 .countrySelect option { background: #0b1420; color: #eef5ff; }
 .rewardStatus { position: absolute; left: 20%; top: 46.8%; width: 60%; height: 5.5%; display: flex; align-items: center; justify-content: space-around; gap: 3%; font-size: 2.7cqw; text-align: center; }

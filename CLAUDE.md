@@ -828,6 +828,18 @@ Proof: `e2e/041-first-sign-in-flow.spec.ts` (a frame log, browser gate),
 `__tests__/the-spade-boom-is-first-on-first-sign-in.law.test.mjs`,
 `__tests__/a-player-with-no-referral-code-gets-the-welcome-cards.law.test.mjs`.
 
+**The cards are shown once per ACCOUNT, and never without their words.**
+`public.welcome_flow_steps` keeps the first time each account reached each step
+(`src/lib/welcomeProgress.mjs`, `/api/hub/welcome-progress`; counts at
+`/admin/signup-health`, New Player Screens). `hubFirstScreen` decides what the
+World Hub opens: a new player with no referral gets the cards once or stays on
+the Hub, never the referral offer. A card whose art fails or takes 3 seconds is
+drawn in plain text (`PlainStopsCard`), because its words are painted into the
+art and the buttons over it are invisible. The line under Claim is live text,
+never art: the Diamonds arrive when the phone is verified, and December 23 to 31
+signups are told about their 25 chips. The published screens are opened every
+four hours by the `first-sign-in` job of `hub-live-check.yml`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.
@@ -1055,7 +1067,11 @@ GitHub's environment to execute:
   labelled `hub-live` while it fails. It needs a browser and issue access,
   which Open Claw does not hold. Added 2026-12-22 (owner:
   alert if the Hub, search or the tour breaks). Pinned by
-  `__tests__/hub-my-games.test.mjs`.
+  `__tests__/hub-my-games.test.mjs`. Since 2026-12-25 the same run, with no
+  second schedule, has a second job, `first-sign-in`: it opens the new-player
+  screens (CLAUDE.md 10.73) with every account, API and tracker request answered
+  or refused in the browser, so it signs nobody up and writes nothing, and opens
+  or closes one `first-sign-in-live` GitHub issue.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the

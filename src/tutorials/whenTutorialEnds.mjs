@@ -31,7 +31,7 @@ export const TUTORIAL_LOAD_LIMIT_MS = 12000;
  * mean the next screen shows. A tab opened in the background waits until it is
  * looked at, because the player refuses to start hidden and would be skipped.
  */
-export async function playTutorialOnce({ start, doc, signal, limitMs = TUTORIAL_LOAD_LIMIT_MS }) {
+export async function playTutorialOnce({ start, doc, signal, onShown, limitMs = TUTORIAL_LOAD_LIMIT_MS }) {
     if (doc?.hidden) {
         await new Promise((resolve) => {
             const look = () => { if (!doc.hidden) resolve(); };
@@ -44,5 +44,7 @@ export async function playTutorialOnce({ start, doc, signal, limitMs = TUTORIAL_
     const limit = new Promise((resolve) => { timer = setTimeout(() => resolve(false), limitMs); });
     const shown = await Promise.race([Promise.resolve().then(start).catch(() => false), limit]);
     clearTimeout(timer);
-    if (shown) await whenTutorialEnds(doc, signal);
+    if (!shown) return;
+    onShown?.();
+    await whenTutorialEnds(doc, signal);
 }
