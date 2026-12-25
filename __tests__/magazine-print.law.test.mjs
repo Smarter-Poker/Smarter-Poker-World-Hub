@@ -138,7 +138,7 @@ const outletStory = {
 const retelling = {
     headline: 'Miao Takes The WPT World Championship On A Coin Flip',
     deck: 'A ten hour final table in Las Vegas ended when Chenxiang Miao held his nines against ace king, giving him the biggest title of his career.',
-    body: Array.from({ length: 4 }, (_, i) => `Paragraph ${i + 1}: the last day at the Wynn turned into a long grind as stacks shifted again and again before the title was settled on one all in hand where the pair held up for Miao.`).join('\n\n'),
+    body: Array.from({ length: 4 }, (_, i) => `Paragraph ${'ABCD'[i]}: the last day at the Wynn turned into a long grind as stacks shifted again and again before the title was settled on one all in hand where the pair held up for Miao.`).join('\n\n'),
 };
 
 test('OWN 1: an outlet story prints our retelling, or its facts without the outlet\u2019s sentences', async () => {
@@ -152,7 +152,7 @@ test('OWN 1: an outlet story prints our retelling, or its facts without the outl
     const done = O.printableVaultItems([{ ...outletStory, metadata_json: { byline: 'PokerNews', ourWords: ours } }])[0];
     assert.equal(done.headline, retelling.headline);
     assert.equal(done.deck, retelling.deck);
-    assert.match(done.body_text, /^Paragraph 1/);
+    assert.match(done.body_text, /^Paragraph A/);
     assert.equal(done.metadata_json.reportedBy, 'PokerNews', 'the outlet stays credited as the source');
     const edited = O.printableVaultItems([{ ...outletStory, body_text: `${outletStory.body_text}\n\nAn update.`, metadata_json: { ourWords: ours } }])[0];
     assert.equal(edited.ourWords, false, 'a changed source is retold again');
@@ -257,6 +257,40 @@ test('OWN 5: a story is asked for what its source can carry, says why it was ref
     const prev = { ...tried, source_id: 's' };
     const again = mergePreservedFlags({ ...prev, metadata_json: {} }, new Map([['poker_news::s', prev]]));
     assert.equal(again.metadata_json.ourWordsRefused.times, 1, 'a re-harvest does not send it to the front again');
+});
+
+// OWN 6 (2026-12-25). Why it broke: nothing read the figures of a retelling. The
+// backup writer spelled them out in 84 of 257 stories, and the issue passed.
+test('OWN 6: figures print in digits, only the source\u2019s own, and a banked story that breaks this is written again', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const src = { ...outletStory, headline: 'Six Left In $10,400 WPT Championship', deck: '1,710 entrants played for $3,200,000 and a $100K bonus.', body_text: 'JC Tran took 27th for $92,000. The second bracelet was his. Miao has 66,000,000 in chips and 14.9 million in winnings.' };
+    const ok = (t) => assert.equal(O.figureProblem(src, t), '', t);
+    const bad = (t, why) => assert.match(O.figureProblem(src, t), why, t);
+    ['1,710 entrants', '1710 entrants', 'a $3.2 million prize', '$3,200,000', '$100,000 bonus', 'a $100K bonus', '27th place', '6 players remain', 'six players remain', 'his 2nd bracelet', '66 million chips', '$14.9 million', 'in 2026', 'twenty bracelets', 'one of the best', 'a three part promotion'].forEach(ok);
+    bad('one thousand seven hundred ten entrants', /spells out a figure: "one thousand"/);
+    bad('two point four two zero million dollars', /spells out/);
+    bad('twenty eight players', /spells out/);
+    bad('twenty-seventh place', /spells out/);
+    bad('$2.4 million', /figure 2\.4 million is not in the source/);
+    bad('1,711 entrants', /figure 1,711 is not in the source/);
+    bad('$3.2 billion', /3\.2 billion/);
+    bad('he is 41', /figure 41/);
+    assert.equal(O.figureProblem({ ...src, body_text: 'Thirty-six hands later twenty eight were left, for a million.' }, 'After 36 hands 28 were left for $1 million'), '');
+
+    const named = (t) => O.nameProblem({ ...src, body_text: `${src.body_text} Played on Dec. 11 in Nassau by Hagstr\u00f6m.` }, t);
+    ['The win went to JC Tran in Nassau.', 'It ended in December.', 'The World Series of Poker crowned Hagstrom\u2019s run.', 'He won. Nobody else came close.'].forEach((t) => assert.equal(named(t), '', t));
+    assert.match(named('He leads Benny Glaser in the race.'), /"Benny" is not named in the source/);
+    assert.match(named('The win made the Swedish player rich.'), /"Swedish"/);
+    assert.match(named('It ended in October.'), /"October"/);
+    assert.match(O.checkOurWords(outletStory, { ...retelling, deck: retelling.deck.replace('Las Vegas', 'old Monaco') }).reason, /"Monaco" is not named/);
+
+    const spelled = { headline: 'Miao Leads The Final Table In Las Vegas', deck: 'One thousand seven hundred ten entrants came.', body: 'x', source: O.sourceFingerprint(src) };
+    const row = { ...src, metadata_json: { ourWords: spelled } };
+    assert.equal(O.currentOurWords(row), null);
+    assert.equal(O.printableVaultItems([row])[0].deck, '', 'it does not print');
+    assert.equal(O.ownWordsQueue([row], 5).length, 1, 'it is written again');
+    assert.ok(O.currentOurWords({ ...src, metadata_json: { ourWords: { ...spelled, deck: 'All 1,710 entrants came.' } } }));
+    assert.match(O.buildOwnWordsPrompt([src]).system, /never add one the source does not give/);
 });
 
 test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {
