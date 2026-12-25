@@ -3013,6 +3013,12 @@
       "sha256": "1ddf1cb84d640e75fff78c0f8562230da00c4e0383502d46eb784f486e65b2dd",
       "installedVersion": "20261225161309",
       "installedName": "micro_task_offers_external_offer_id"
+    },
+    {
+      "installedName": "hub_navigation_counts_pins",
+      "installedVersion": "20261225180534",
+      "path": "supabase/migrations/20261225180534_hub_navigation_counts_pins.sql",
+      "sha256": "17a8389ca4d4bf1773977247d1ab0b8d5b6c45402f7b2527223d702cdf86e441"
     }
   ]
 }
