@@ -5,7 +5,8 @@
  */
 import { reportSignInDevice } from '../security/reportSignInDevice';
 import { isFreshSignup, reportSignupConversion } from '../meta/completeRegistration';
-import { redeemPendingSignupCodes } from '../pendingSignupCodes.mjs';
+import { PENDING_PROMO_KEY, PENDING_REFERRAL_KEY, redeemPendingSignupCodes } from '../pendingSignupCodes.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral } from '../firstStops.mjs';
 import {
   readPendingInvite,
   claimInvite,
@@ -52,6 +53,14 @@ export async function runGoogleOneTapPostAuth({
   }
 
   const effectiveNeedsPhone = needsPhoneVerify || (!ensureSucceeded && isFresh && !dismissedPhone);
+
+  // Read before the codes are redeemed, which removes them.
+  let carriedCode = false;
+  try {
+    carriedCode = Boolean(window.localStorage.getItem(PENDING_REFERRAL_KEY) || window.localStorage.getItem(PENDING_PROMO_KEY));
+  } catch (_) {
+    /* storage refused */
+  }
 
   let inviteJoinPath = null;
   try {
@@ -116,6 +125,18 @@ export async function runGoogleOneTapPostAuth({
   }
 
   const resolvedReturn = inviteJoinPath || returnPath;
+  // A new player with no referral sees the tutorial and the welcome cards first
+  // (Dan, 2026-12-25), then returns to the page they signed in from.
+  const welcomeFirst = isFresh
+    ? newPlayerFirstScreen({
+        referral: carriedCode || isInvitedDestination(inviteJoinPath) || playerHasReferral({
+          signals: [user.app_metadata?.signup_referral?.code],
+          metadata: user.user_metadata,
+        }),
+        destination: buildNextPath(resolvedReturn),
+      })
+    : null;
+  if (welcomeFirst) return { targetUrl: welcomeFirst, needsPhoneVerify: effectiveNeedsPhone };
   return {
     targetUrl: effectiveNeedsPhone
       ? buildRedirectUrl(resolvedReturn)

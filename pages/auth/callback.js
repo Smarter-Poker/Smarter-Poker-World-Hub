@@ -55,6 +55,7 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral } from '../../src/lib/firstStops.mjs';
 import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
@@ -806,9 +807,27 @@ export default function AuthCallback() {
                         ? isSafeRelativePath(destination)
                         : Boolean(nextPath || safeClubArenaPath(destination)))
                 );
-                const dest = newPlayerNeedsPhone && !isCommanderOrigin
-                    ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
-                    : destination;
+                // NO REFERRAL CODE (Dan, 2026-12-25): a brand-new, unreferred account
+                // goes to the tutorial and the Welcome Aboard card, wherever it was
+                // headed. firstStops.mjs owns the rule for every door.
+                const welcomeFirst = typeof newPlayerFirstScreen === 'function'
+                    && isBrandNewAccount(user)
+                    && !isCommanderOrigin
+                    && !(typeof commanderInviteDest !== 'undefined' && commanderInviteDest)
+                    ? newPlayerFirstScreen({
+                        referral: isInvitedDestination(inviteDest) || playerHasReferral({
+                            signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                            metadata: user.user_metadata,
+                        }),
+                        destination,
+                        paidTraining: typeof firstTouchIsPaidTraining === 'function' && firstTouchIsPaidTraining(firstTouchMetadata()),
+                    })
+                    : null;
+                const dest = welcomeFirst
+                    ? welcomeFirst
+                    : newPlayerNeedsPhone && !isCommanderOrigin
+                        ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
+                        : destination;
 
 
 

@@ -1,0 +1,129 @@
+/* The two new-player welcome cards (Dan, 2026-12-25). The owner's artwork is
+ * the face of each card, pixel for pixel; every control is a real button laid
+ * exactly over its drawn counterpart. Palette: obsidian #04070D, felt #0B1E3D,
+ * cobalt #0B3B8C to #1456C8, cyan #00E5FF, brushed gold #D4AF37 / #F7E08B. */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #04070D;
+}
+.backdrop {
+  position: absolute;
+  inset: -6%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(26px) brightness(0.5) saturate(1.1);
+  transform: translateZ(0);
+}
+.dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 7, 13, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.stage {
+  position: relative;
+  width: min(100vw, 480px, calc(100dvh * 9 / 16));
+  aspect-ratio: 9 / 16;
+}
+.stageSoft {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+}
+@media (min-width: 560px) {
+  .stageSoft {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 3%, #000 97%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent 0, #000 3%, #000 97%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+    mask-composite: intersect;
+  }
+}
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.hot {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.hot:hover { background-color: rgba(0, 229, 255, 0.07); box-shadow: 0 0 18px rgba(0, 229, 255, 0.28); }
+.hot:active { transform: scale(0.98); background-color: rgba(0, 229, 255, 0.12); }
+.hot:focus-visible { outline: 2px solid #00E5FF; outline-offset: 2px; }
+.hot:disabled { cursor: default; }
+.round { border-radius: 50%; }
+.gold:hover { background-color: rgba(247, 224, 139, 0.1); box-shadow: 0 0 22px rgba(247, 224, 139, 0.45); }
+
+/* Live shimmer: a diagonal sheen sweeping the gold button, 3.2s, GPU only. */
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.3) 48%, rgba(247, 224, 139, 0.38) 52%, transparent 80%);
+  transform: translateX(-150%);
+  animation: shimmerSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+@keyframes shimmerSweep {
+  0% { transform: translateX(-150%); }
+  60%, 100% { transform: translateX(150%); }
+}
+
+/* Ambient breathing glow over the diamond and along the card's cyan rim. */
+.aura {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 229, 255, 0.34), rgba(20, 86, 200, 0.14) 55%, transparent 100%);
+  mix-blend-mode: screen;
+  animation: auraPulse 4s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+.rim {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9% / 7%;
+  box-shadow: 0 0 26px 2px rgba(0, 229, 255, 0.22);
+  animation: auraPulse 4s ease-in-out infinite;
+  will-change: opacity;
+}
+@keyframes auraPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer::after, .aura, .rim { animation: none; }
+  .shimmer::after { opacity: 0; }
+}

@@ -45,7 +45,8 @@ import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
-import { CinematicIntro } from '../../src/world/components/CinematicIntro';
+import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
+import { WELCOME_PAGE_PATH } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
@@ -320,9 +321,6 @@ export default function VerifyPhonePage() {
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
     const [stage, setStage] = useState(queryChoice ? 'phone' : 'choose');
     const [choice, setChoice] = useState(queryChoice || 'phone');
-    const [showSpadeBurst, setShowSpadeBurst] = useState(false);
-    const [spadeBurstSettled, setSpadeBurstSettled] = useState(false);
-    const spadeBurstCheckedRef = useRef(false);
     useEffect(() => {
         if (!queryChoice) return;
         setChoice(queryChoice);
@@ -526,7 +524,16 @@ export default function VerifyPhonePage() {
 
     // useRequireAuth only resolves with a null user on its way to /auth/login,
     // so a missing user keeps the skeleton up instead of flashing the form.
-    const checking = authChecking || !user?.id || !profileChecked;
+    // THE SPADE BOOM IS FIRST (Dan, 2026-12-25; CLAUDE.md 10.73). On a welcome
+    // visit nothing but the loading state may draw until the opening has been
+    // shown for this account, so the gate is part of `checking`: the gift, the
+    // destination banner and every offer below already wait for it.
+    const { openingSettled, OpeningComponent } = useFirstSignInOpening({
+        ready: router.isReady,
+        enabled: isWelcome,
+        userId: user?.id || null,
+    });
+    const checking = authChecking || !user?.id || !profileChecked || !openingSettled;
 
     const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
     const [dupDeniedModal, setDupDeniedModal] = useState(null);
@@ -597,46 +604,6 @@ export default function VerifyPhonePage() {
         if (checking || alreadyVerified) return;
         try { capture(FunnelEvents.PHONE_VERIFY_SHOWN, { welcome: isWelcome }); } catch (_e) { /* analytics is best-effort */ }
     }, [checking, alreadyVerified, isWelcome]);
-
-    // First-login / referral signup opening: play the Smarter.Poker spade burst
-    // animation FIRST before revealing Pick Your Welcome (unless /auth/login
-    // already played it in this session). Hold Pick Your Welcome off-screen
-    // until the opening settles so it never flashes ahead of the Spade Boom.
-    useEffect(() => {
-        if (spadeBurstCheckedRef.current) return;
-        if (!isWelcome || checking || alreadyVerified || stage !== 'choose') return;
-        spadeBurstCheckedRef.current = true;
-        if (typeof window === 'undefined' || typeof CinematicIntro !== 'function') {
-            setSpadeBurstSettled(true);
-            return;
-        }
-        try {
-            const alreadyPlayedOpening = sessionStorage.getItem('signin_opening_played') === 'true';
-            const alreadyPlayedWelcomeBurst = sessionStorage.getItem('sp_welcome_spade_burst_played') === 'true';
-            if (alreadyPlayedOpening) {
-                sessionStorage.removeItem('signin_opening_played');
-                sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
-                setSpadeBurstSettled(true);
-                return;
-            }
-            if (alreadyPlayedWelcomeBurst) {
-                setSpadeBurstSettled(true);
-                return;
-            }
-            sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
-            setShowSpadeBurst(true);
-        } catch (_e) {
-            setSpadeBurstSettled(true);
-        }
-    }, [isWelcome, checking, alreadyVerified, stage]);
-    const waitingForSpadeBurst = Boolean(
-        isWelcome
-        && stage === 'choose'
-        && !checking
-        && !alreadyVerified
-        && typeof CinematicIntro === 'function'
-        && (!spadeBurstSettled || showSpadeBurst)
-    );
 
     // ── Resend cooldown ─────────────────────────────────────────────────
     useEffect(() => {
@@ -900,6 +867,9 @@ export default function VerifyPhonePage() {
                 : VIP_MONTHLY_PURCHASE_PATH;
             window.location.assign(vipUrl);
         }
+        // A new player with no referral code comes back for Choose Your First
+        // Stop, verified or skipped (Dan, 2026-12-25), ahead of every other landing.
+        else if (nextPath && nextPath.startsWith(WELCOME_PAGE_PATH)) window.location.replace(nextPath);
         else if (emailOfferUnlocked?.playUrl) window.location.replace(emailOfferUnlocked.playUrl);
         else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
             window.location.replace(result.adOffer.playUrl || '/hub/club-arena/?welcome=chips');
@@ -1071,6 +1041,7 @@ export default function VerifyPhonePage() {
 
     return (
         <>
+            {OpeningComponent}
             <SEOHead
                 title={isDecFreeChipsPromo ? 'Verify Your Phone For 25 Free Chips + 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds'}
                 description={isDecFreeChipsPromo
@@ -1191,15 +1162,6 @@ export default function VerifyPhonePage() {
                         </span>
                     </div>
                 </div>
-            )}
-            {showSpadeBurst && typeof CinematicIntro === 'function' && (
-                <CinematicIntro
-                    onComplete={() => {
-                        try { sessionStorage.setItem('signin_opening_played', 'true'); } catch (_e) { /* ignore */ }
-                        setShowSpadeBurst(false);
-                        setSpadeBurstSettled(true);
-                    }}
-                />
             )}
             {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && stage !== 'choose' && (
                 <div
@@ -1531,11 +1493,6 @@ export default function VerifyPhonePage() {
                         </button>
                     </div>
                 </div>
-            ) : waitingForSpadeBurst ? (
-                <div
-                    data-testid="verify-welcome-spade-burst-stage"
-                    style={{ position: 'fixed', inset: 0, background: '#020306', zIndex: 1100 }}
-                />
             ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}

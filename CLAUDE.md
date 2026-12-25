@@ -794,6 +794,36 @@ address in full. Pinned by
 `__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
 the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
 
+## 10.73 THE SPADE BOOM IS FIRST (Dan, 2026-12-25, BINDING)
+
+Dan, verbatim: "the first thing any player see's when they sign in for the
+first time is the smarter poker 'spade boom animation'. thats ALWAYS THE VERY
+FIRST THING ANY PLAYER MUST SEE BEFORE ANYTHING ELSE APPEARS."
+
+After it: WITH a referral code, the offer (`/hub/verify-phone?welcome=1`), then
+the tutorial. With NO referral code, `/hub/welcome`: the tutorial (watched or
+skipped), the Welcome Aboard card, and after Claim is verified or skipped,
+Choose Your First Stop. The owner approved both cards' artwork.
+
+- `src/lib/firstSignInOpening.mjs` owns "has this account been shown the opening".
+- `newPlayerFirstScreen` in `src/lib/firstStops.mjs` owns which lane. Signup,
+  `/auth/callback`, Google One Tap and the World Hub all ask that file. A new
+  sign-in door asks it too; none decides alone. A plain address the player was
+  headed for is not a referral: it travels as `?next=` and Skip returns to it.
+- A first screen draws nothing until `useFirstSignInOpening` has settled, and it
+  is not settled until `router.isReady`. Signup draws nothing of its own once
+  the account is signed in. The opening is above every header
+  (`OPENING_Z_INDEX`), and `/hub/welcome` has no site chrome or prompts.
+
+Why it broke, four ways: the opening was wired to buttons an email signup never
+presses; a static page does not know its own address on the first render, so the
+offer painted for 27 ms first; the header's layer was above the opening; and
+each door chose its own destination. 1,752 source and component tests passed
+with three of those present, because only a browser sees what is on screen.
+Proof: `e2e/041-first-sign-in-flow.spec.ts` (a frame log, browser gate),
+`__tests__/the-spade-boom-is-first-on-first-sign-in.law.test.mjs`,
+`__tests__/a-player-with-no-referral-code-gets-the-welcome-cards.law.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.

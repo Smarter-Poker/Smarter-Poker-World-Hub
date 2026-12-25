@@ -127,7 +127,8 @@ test('signup.js handleOAuthSignIn handles www → apex pre-flight', () => {
 });
 
 // Production provider and UI agree on exactly six digits.
-const { isEmailVerificationCode, installPromptDelay, defaultSignupNext } = await import('../src/lib/signupExperience.mjs');
+const { isEmailVerificationCode, installPromptDelay, defaultSignupNext, firstTouchIsPaidTraining } = await import('../src/lib/signupExperience.mjs');
+const firstStops = await import('../src/lib/firstStops.mjs');
 const passwordStrength = await import('../src/lib/passwordStrength.js');
 test('email verification allows exactly six digits and refuses eight', () => {
     for (const code of ['123456', '000000']) assert.equal(isEmailVerificationCode(code), true);
@@ -289,7 +290,8 @@ test('the verification screen passes the fresh six digits to Auth and renders re
             if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
             if (name.endsWith('/signupAlias.mjs')) return signupAlias;
             if (name.endsWith('/kingsClubAdOffers.mjs')) return kingsClubAdOffers;
-            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias: () => '' };
+            if (name.endsWith('/firstStops.mjs')) return firstStops;
+            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, firstTouchIsPaidTraining, suggestSignupAlias: () => '' };
             if (name.endsWith('/passwordStrength')) return passwordStrength;
             if (name.endsWith('/clubInvite')) return { resolveSignupClubPath: async () => invitedClub };
             if (name.endsWith('/BridgeAuthShell')) return { default: ({ title, children }) => React.createElement('main', null, React.createElement('h1', null, title), children) };
@@ -401,7 +403,8 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
                 if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
                 if (name.endsWith('/signupAlias.mjs')) return signupAlias;
                 if (name.endsWith('/kingsClubAdOffers.mjs')) return kingsClubAdOffers;
-                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias };
+                if (name.endsWith('/firstStops.mjs')) return firstStops;
+                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, firstTouchIsPaidTraining, suggestSignupAlias };
                 if (name.endsWith('/signupProfileDetails.mjs')) return signupProfile;
                 if (name.endsWith('/clubInvite')) return { authSwitchHref, readPendingInvite: () => null, safeClubArenaPath: () => null };
                 if (name.endsWith('/passwordStrength')) return { ...passwordStrength, validatePassword: async () => ({ ok: true }) };
