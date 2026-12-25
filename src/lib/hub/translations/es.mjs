@@ -215,6 +215,45 @@ onHub|En mi Hub
 pinned|Fijado en tu World Hub
 unpinned|Quitado de tu World Hub
 hubFull|Tu fila del Hub está llena. Toca Editar en el World Hub para quitar uno.
+gTables1|{0} mesa
+gTables|{0} mesas
+gUnion1|{0} mesa de la unión
+gUnion|{0} mesas de la unión
+gUnionShort|{0} unión
+gSeats1|{0} asiento libre
+gSeats|{0} asientos libres
+gOpen|{0} libres
+gWait|Lista de espera abierta
+gWaitShort|Lista de espera
+gLobby|Abre el lobby de tu club
+gMinutes1|En {0} minuto
+gMinutes|En {0} minutos
+gTomorrow|Mañana {0}
+gArena|Abre tus clubes y mesas
+gTour|Tu torneo
+gPlaying|Jugando ahora
+gStarts|Empieza: {0}
+gStarting|Empieza ahora
+gBagged|Fichas guardadas para el próximo día
+gWaiting|{0} en espera
+gNoneWaiting|Ninguna en espera
+gSeat|Volver a tu mesa
+gSeatHint|Tu asiento te espera
+gMyClub|Mi club
+gJoin|Únete a tu primer club
+gJoinHint|¿Tienes un código? Empieza aquí
+gFree|Próximo Free Buy
+gPage|Ver página
+gRoom|Ver sala
+gProfile|Ver perfil
+gNow|Abrir ahora
+gLive1|{0} mesa en vivo
+gLive|{0} mesas en vivo
+gLiveShort|{0} en vivo
+gPost1|{0} publicación nueva
+gPosts|{0} publicaciones nuevas
+gNewShort|{0} nuevas
+gGames|Tus juegos
 newBoxes|Elige lo que muestran tus cuadros azules y la fila de abajo
 newPins|Toca Añadir a mi Hub en cualquier página que quieras guardar
 `);

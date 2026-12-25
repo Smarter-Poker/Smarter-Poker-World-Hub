@@ -15,6 +15,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { withRealActivity } from '../../../src/lib/clubMembership.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -123,12 +124,14 @@ export default async function handler(req, res) {
               const pendingCommissions = commsData.pending;
 
               // Player count under this agent
-              const { data: players } = await getSupabase()
+              const { data: playerRows, error: playersError } = await getSupabase()
                   .from('club_members')
-                  .select('user_id, chip_balance, last_active, role')
+                  .select('user_id, chip_balance, role')
                   .eq('club_id', clubId)
                   .eq('agent_id', targetAgent)
                   .limit(10000);
+              if (playersError) throw playersError;
+              const players = await withRealActivity(getSupabase(), playerRows || []);
 
               const now = new Date();
               let activeCount = 0, atRiskCount = 0, churnedCount = 0;
@@ -167,12 +170,14 @@ export default async function handler(req, res) {
       // ─── HEAT_MAP: Player Activity Color Codes ────────────────
       if (action === 'heat_map') {
           try {
-              const { data: players } = await getSupabase()
+              const { data: playerRows, error: playersError } = await getSupabase()
                   .from('club_members')
-                  .select('user_id, chip_balance, last_active, role')
+                  .select('user_id, chip_balance, role')
                   .eq('club_id', clubId)
                   .eq('agent_id', targetAgent)
                   .limit(10000);
+              if (playersError) throw playersError;
+              const players = await withRealActivity(getSupabase(), playerRows || []);
 
               const userIds = (players || []).map(p => p.user_id);
               const { data: profiles } = await getSupabase()
@@ -318,12 +323,14 @@ export default async function handler(req, res) {
               if (!agent) return res.status(404).json({ error: 'Agent not found' });
 
               // Get players for retention/churn scoring
-              const { data: players } = await getSupabase()
+              const { data: playerRows, error: playersError } = await getSupabase()
                   .from('club_members')
-                  .select('user_id, last_active, chip_balance, created_at')
+                  .select('user_id, chip_balance, created_at')
                   .eq('club_id', clubId)
                   .eq('agent_id', targetAgent)
                   .limit(10000);
+              if (playersError) throw playersError;
+              const players = await withRealActivity(getSupabase(), playerRows || []);
 
               const now = new Date();
               let activeCount = 0, atRiskCount = 0, churnedCount = 0, newLast30 = 0;

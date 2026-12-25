@@ -20,6 +20,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { CURRENT_MEMBER, withRealActivity } from '../../../src/lib/clubMembership.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -78,15 +79,19 @@ export default async function handler(req, res) {
               // ═══════════════════════════════════════════════════
               // 1. ACTIVE PLAYERS (40%) — players active in last 7 days
               // ═══════════════════════════════════════════════════
-              const { data: allMembers } = await getSupabase()
+              const { data: memberRows, error: membersError } = await getSupabase()
                   .from('club_members')
-                  .select('user_id, last_active, role, created_at')
+                  .select('user_id, role, created_at')
                   .eq('club_id', clubId)
+                  // in-list: bounded, two words
+                  .in('status', CURRENT_MEMBER)
                   .in('role', ['player', 'member']);
+              if (membersError) throw membersError;
+              const allMembers = await withRealActivity(getSupabase(), memberRows || []);
 
               const totalPlayers = (allMembers || []).length;
               const activePlayers = (allMembers || []).filter(m => {
-                  const la = m.last_active || m.created_at;
+                  const la = m.last_active;
                   return la && new Date(la) >= new Date(oneWeekAgo);
               }).length;
 

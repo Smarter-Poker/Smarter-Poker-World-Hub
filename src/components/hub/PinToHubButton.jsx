@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getAuthUserId } from '../../lib/authUtils';
 import { useHubDisplay } from '../../hooks/useHubDisplay';
 import { useHubShortcuts } from '../../hooks/useHubShortcuts';
 import { MAX_PINS, isRemembered, placeKind, readShortcuts, togglePin, withPlace, writeShortcuts } from '../../lib/hub/shortcuts.mjs';
@@ -10,7 +11,7 @@ const GUEST_WORLD = { page: 'social-media', room: 'poker-near-me' };
 
 /** Keep this page, player or room on the World Hub. Pages and rooms are also remembered by name. */
 export default function PinToHubButton({ place, userId, className, style, starColor = '#1877F2' }) {
-    const { shortcuts, change } = useHubShortcuts(userId ?? null);
+    const { shortcuts, change } = useHubShortcuts(userId ?? null, { follow: true });
     const { words } = useHubDisplay();
     const latest = useRef(place);
     latest.current = place;
@@ -18,7 +19,8 @@ export default function PinToHubButton({ place, userId, className, style, starCo
     useEffect(() => {
         if (!isRemembered(id)) return;
         // A guest has no shortcuts of their own, so the visit counts for its world.
-        if (!userId) { recordRecentWorldVisit(GUEST_WORLD[placeKind(id)], null); return; }
+        // Pages learn who is signed in a moment after they draw; that is not a guest.
+        if (!userId) { if (!getAuthUserId()) recordRecentWorldVisit(GUEST_WORLD[placeKind(id)], null); return; }
         if (!name) return;
         writeShortcuts(userId, withPlace(readShortcuts(userId), { ...latest.current, seen: new Date().toISOString() }));
         recordRecentWorldVisit(id, userId);
@@ -28,7 +30,9 @@ export default function PinToHubButton({ place, userId, className, style, starCo
     const toggle = async () => {
         if (!pinned && shortcuts.pins.length >= MAX_PINS) { toast.error(phrase(words, 'hubFull')); return; }
         const result = await change(all => togglePin(withPlace(all, latest.current), id));
-        if (result.ok) toast.success(phrase(words, pinned ? 'unpinned' : 'pinned'));
+        // Another device may have filled the row first.
+        if (result.ok && !pinned && !readShortcuts(userId).pins.includes(id)) toast.error(phrase(words, 'hubFull'));
+        else if (result.ok) toast.success(phrase(words, pinned ? 'unpinned' : 'pinned'));
         else toast.error(phrase(words, 'savedHere'));
     };
     return (

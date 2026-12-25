@@ -17,6 +17,7 @@
  */
 
 import { resolveNotificationRoute } from '../notificationRoute.js';
+import { CURRENT_MEMBER } from '../clubMembership.mjs';
 
 // Operator precedence: the old form parsed as `(A || B) ? https://${VERCEL_URL} : ...`,
 // so NEXT_PUBLIC_SITE_URL was never actually used, and if it was set while
@@ -200,7 +201,8 @@ export async function notifyClubMembers(supabaseAdmin, {
       .from('club_members')
       .select('user_id')
       .eq('club_id', clubId)
-      .eq('status', 'active')
+      // in-list: bounded, two words
+      .in('status', CURRENT_MEMBER)
       .limit(maxRecipients);
 
     if (!members?.length) return;
