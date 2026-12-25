@@ -79,3 +79,11 @@ test('the page hands both screens the date the account was made', () => {
     const page = read('pages/hub/verify-phone.js');
     assert.equal(page.match(/signedUpAt=\{user\?\.created_at\}/g)?.length, 2);
 });
+
+test('referral welcome plays the Spade Boom before revealing Pick Your Welcome with zero flash', () => {
+    const page = read('pages/hub/verify-phone.js');
+    assert.match(page, /const waitingForSpadeBurst = Boolean\(/);
+    assert.match(page, /data-testid="verify-welcome-spade-burst-stage"/);
+    assert.match(page, /setSpadeBurstSettled\(true\)/);
+    assert.match(page, /sessionStorage\.setItem\('signin_opening_played', 'true'\)/);
+});

@@ -3,6 +3,17 @@
 -- Paid $1 VIP signups (smarter_private.vip_signup_promo_qualified) remain unaffected.
 -- @live-proof: (SELECT position('ticket35' IN pg_get_functiondef('smarter_private.is_december_free_signup(uuid)'::regprocedure)) > 0 AND position('ticket35' IN pg_get_functiondef('public.fn_ca_signup_bonus_on_member()'::regprocedure)) > 0 AND position('ticket35' IN pg_get_functiondef('public.fn_ca_kingfish_signup_bonus_on_event()'::regprocedure)) > 0 AND position('40P01' IN pg_get_functiondef('public.fn_ca_signup_bonus_on_member()'::regprocedure)) > 0 AND position('40P01' IN pg_get_functiondef('public.fn_ca_kingfish_signup_bonus_on_event()'::regprocedure)) > 0)
 
+-- Pre-flight pin: verify exact installed bodies read from pg_get_functiondef before replacing
+DO $$ DECLARE f record; BEGIN FOR f IN SELECT * FROM (VALUES
+  ('smarter_private.is_december_free_signup(uuid)', '07e5cebe53ea3fdc5fab89d3210e5cb3'),
+  ('public.fn_ca_signup_bonus_on_member()', 'b887ec3a7f790344e7ec3d94f69cf49f'),
+  ('public.fn_ca_kingfish_signup_bonus_on_event()', 'd6c32fdc3c9fa9cdb3bf76f1bfafee81')
+) v(sig, hash) LOOP
+  IF md5(pg_get_functiondef(to_regprocedure(f.sig))) <> f.hash THEN
+    RAISE EXCEPTION 'unexpected installed body for %', f.sig;
+  END IF;
+END LOOP; END $$;
+
 CREATE OR REPLACE FUNCTION smarter_private.is_december_free_signup(p_user_id uuid)
  RETURNS boolean
  LANGUAGE sql

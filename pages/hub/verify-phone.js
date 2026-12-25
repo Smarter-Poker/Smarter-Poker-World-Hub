@@ -321,6 +321,7 @@ export default function VerifyPhonePage() {
     const [stage, setStage] = useState(queryChoice ? 'phone' : 'choose');
     const [choice, setChoice] = useState(queryChoice || 'phone');
     const [showSpadeBurst, setShowSpadeBurst] = useState(false);
+    const [spadeBurstSettled, setSpadeBurstSettled] = useState(false);
     const spadeBurstCheckedRef = useRef(false);
     useEffect(() => {
         if (!queryChoice) return;
@@ -598,26 +599,44 @@ export default function VerifyPhonePage() {
     }, [checking, alreadyVerified, isWelcome]);
 
     // First-login / referral signup opening: play the Smarter.Poker spade burst
-    // animation first before revealing Pick Your Welcome (unless /auth/login
-    // already played it in this session).
+    // animation FIRST before revealing Pick Your Welcome (unless /auth/login
+    // already played it in this session). Hold Pick Your Welcome off-screen
+    // until the opening settles so it never flashes ahead of the Spade Boom.
     useEffect(() => {
         if (spadeBurstCheckedRef.current) return;
         if (!isWelcome || checking || alreadyVerified || stage !== 'choose') return;
         spadeBurstCheckedRef.current = true;
-        if (typeof window === 'undefined' || typeof CinematicIntro !== 'function') return;
+        if (typeof window === 'undefined' || typeof CinematicIntro !== 'function') {
+            setSpadeBurstSettled(true);
+            return;
+        }
         try {
             const alreadyPlayedOpening = sessionStorage.getItem('signin_opening_played') === 'true';
             const alreadyPlayedWelcomeBurst = sessionStorage.getItem('sp_welcome_spade_burst_played') === 'true';
             if (alreadyPlayedOpening) {
                 sessionStorage.removeItem('signin_opening_played');
                 sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
+                setSpadeBurstSettled(true);
                 return;
             }
-            if (alreadyPlayedWelcomeBurst) return;
+            if (alreadyPlayedWelcomeBurst) {
+                setSpadeBurstSettled(true);
+                return;
+            }
             sessionStorage.setItem('sp_welcome_spade_burst_played', 'true');
             setShowSpadeBurst(true);
-        } catch (_e) { /* storage unavailable — show welcome directly */ }
+        } catch (_e) {
+            setSpadeBurstSettled(true);
+        }
     }, [isWelcome, checking, alreadyVerified, stage]);
+    const waitingForSpadeBurst = Boolean(
+        isWelcome
+        && stage === 'choose'
+        && !checking
+        && !alreadyVerified
+        && typeof CinematicIntro === 'function'
+        && (!spadeBurstSettled || showSpadeBurst)
+    );
 
     // ── Resend cooldown ─────────────────────────────────────────────────
     useEffect(() => {
@@ -1178,6 +1197,7 @@ export default function VerifyPhonePage() {
                     onComplete={() => {
                         try { sessionStorage.setItem('signin_opening_played', 'true'); } catch (_e) { /* ignore */ }
                         setShowSpadeBurst(false);
+                        setSpadeBurstSettled(true);
                     }}
                 />
             )}
@@ -1511,6 +1531,11 @@ export default function VerifyPhonePage() {
                         </button>
                     </div>
                 </div>
+            ) : waitingForSpadeBurst ? (
+                <div
+                    data-testid="verify-welcome-spade-burst-stage"
+                    style={{ position: 'fixed', inset: 0, background: '#020306', zIndex: 1100 }}
+                />
             ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}

@@ -118,6 +118,7 @@ export default function HubNavigationReport() {
       {data && <>
         <NewPlayers progress={data.newPlayers} />
         <Switches />
+        <Ranking title="What Players Pin To Their Hub" note="Counted By Kind. Never Which Page, Club, Player Or Room." rows={data.pinned} />
         <Ranking title="Where Players Say They Are Stuck" rows={data.trouble} />
         <Ranking title="Where New Players Leave The First Tour" note={data.tour.finished.toLocaleString() + ' Finished It. This Is The Last Step Everyone Else Saw.'} rows={data.tour.left} />
         <section className={styles.panel}>
