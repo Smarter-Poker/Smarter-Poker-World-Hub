@@ -591,11 +591,17 @@ describe('5. provider-watch coverage alerts, auth/2FA anomalies, LiveKit, push r
         };
 
         const run1 = await runProviderAccountWatch({ env, fetchImpl: fakeFetch, trigger: 'on-demand', now });
-        assert.equal(run1.coverageAlerts.attempted, 2);
-        assert.equal(run1.coverageAlerts.recorded, 2);
+        // GitHub refuses the credential itself: that is one alert, the credential's,
+        // and the endpoints it cannot read are not a second one (2026-12-25).
+        assert.equal(run1.coverageAlerts.attempted, 1);
+        assert.equal(run1.coverageAlerts.recorded, 1);
         assert.equal(recordedAlerts.length, 2);
+        const dead = recordedAlerts.find((a) => a.payload.provider === 'github');
+        assert.equal(dead.alertname, 'CredentialNeedsRenewal');
+        assert.equal(dead.severity, 'critical');
+        assert.equal(dead.payload.http_status, 401);
 
-        const ghAlert = recordedAlerts.find((a) => a.payload.provider === 'github');
+        const ghAlert = buildCoverageGapAlerts({ coverage: run1.coverage, env, now }).find((a) => a.payload.provider === 'github');
         const vcAlert = recordedAlerts.find((a) => a.payload.provider === 'vercel');
         assert.equal(ghAlert.alertname, COVERAGE_GAP_ALERT_NAME);
         assert.equal(ghAlert.severity, 'critical');

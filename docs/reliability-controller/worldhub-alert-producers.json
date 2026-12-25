@@ -78,6 +78,10 @@
       "resolver": "Club Arena public.fn_provider_account_observe (migrations 20261215001322 + Wave 3)",
       "condition": "ProviderAccountWatchCoverageGap resolves when a later run queries that provider with zero matching 401/403 responses; ProviderAccountTokenExpiringSoon resolves when a complete vercel:token run no longer sees that token expiring within 14 days"
     },
+    "worldhub.credential-watch": {
+      "kind": "twin-event",
+      "via": "src/lib/security/credentialWatch.mjs (daily, inside pages/api/internal/provider-account-watch.js) posts resolved on the same event_key and problem_key the first time the provider accepts the credential again"
+    },
     "worldhub.push-health": {
       "kind": "twin-event",
       "via": "src/lib/push/pushHealthOperationalAlerts.mjs posts :resolved twin when push health recovers"

@@ -319,6 +319,8 @@ test('Vercel 403 reasons reach the run and alert without credentials or changing
   let reads = 0;
   const base = fakeFetch({ observe: body => { snapshot = body; } });
   const fetchImpl = async (url, init) => {
+    // The credential itself works; what it may read is this test's subject.
+    if (url.endsWith('/user/tokens/current')) return json(200, { token: { id: 'own' } });
     if (url.startsWith('https://api.vercel.com/')) {
       reads++;
       const error = { message: VC, token: VC, teamId: 'do-not-retain', code: 'forbidden' };

@@ -27,6 +27,7 @@
 
 import { createHash } from 'node:crypto';
 import { alertEventKey, withDestination } from '../operationalAlerts.mjs';
+import { runCredentialWatch } from './credentialWatch.mjs';
 
 export const COVERAGE_GAP_ALERT_SOURCE = 'worldhub.provider-account-watch';
 export const COVERAGE_GAP_ALERT_NAME = 'ProviderAccountWatchCoverageGap';
@@ -575,7 +576,7 @@ export function buildExpiringTokenAlerts({ items = [], now = Date.now(), warning
   return alerts;
 }
 
-export async function runProviderAccountWatch({ env = process.env, fetchImpl = globalThis.fetch, trigger = 'scheduled', now = Date.now() } = {}) {
+export async function runProviderAccountWatch({ env = process.env, fetchImpl = globalThis.fetch, trigger = 'scheduled', now = Date.now(), confirmMs } = {}) {
   const coverage = newCoverage();
   const supabase = { url: String(env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim(), key: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(), fetchImpl };
   if (!supabase.url || !supabase.key) throw new Error('the database is not configured');
@@ -628,11 +629,20 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
     p_trigger: trigger, p_items: items, p_events: events, p_coverage: coverage,
   });
 
+  // Does each provider still accept the credential this deployment holds?
+  const credentials = await runCredentialWatch({
+    env, fetchImpl, now, supabase, confirmMs, record: (events) => supabaseRpc(supabase, 'fn_record_operational_alerts', { p_events: events }),
+  });
+  // One alert per credential: a dead or ending one is that watch's row, and the
+  // endpoints it can no longer read are not a second problem.
+  const dead = new Set(credentials.answers.filter((a) => a.verdict === 'rejected').map((a) => a.provider));
+  const ownToken = credentials.answers.find((a) => a.name === 'VERCEL_TOKEN')?.id;
+
   // Emit deduplicated Production Alerts for any HTTP 401/403 blind spots on configured providers
   // and any manual Vercel API tokens approaching expiry within 14 days.
   const gapAlerts = [
-    ...buildCoverageGapAlerts({ coverage, env, now }),
-    ...buildExpiringTokenAlerts({ items: vercel.items, now }),
+    ...buildCoverageGapAlerts({ coverage, env, now }).filter((a) => !dead.has(a.payload.provider)),
+    ...buildExpiringTokenAlerts({ items: vercel.items.filter((i) => !ownToken || i.key !== String(ownToken)), now }),
   ];
   const coverageAlerts = { attempted: gapAlerts.length, recorded: 0 };
   if (gapAlerts.length > 0) {
@@ -644,5 +654,5 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
     }
   }
 
-  return { result, coverage, observed: items.length, events: events.length, coverageAlerts };
+  return { result, coverage, observed: items.length, events: events.length, coverageAlerts, credentials };
 }
