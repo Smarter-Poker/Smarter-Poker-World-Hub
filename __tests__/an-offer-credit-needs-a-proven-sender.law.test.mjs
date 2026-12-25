@@ -11,6 +11,7 @@ import test from 'node:test';
 import { ogadsAffSub4 } from '../src/lib/offerwall/crypto.mjs';
 import { OGADS_POSTBACK_IPS } from '../src/lib/offerwall/ogads.mjs';
 import { OFFERWALL_PROVIDERS, getProvider } from '../src/lib/offerwall/providers.mjs';
+import { receivePartnerMessage } from '../src/lib/offerwall/postbackInbox.mjs';
 import { fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
 
 const USER = '8cc877ee-af19-488d-b28d-216fb866b996';
@@ -42,34 +43,34 @@ async function call({ ip, query = {}, opened = true, env = {} }) {
   const held = [];
   const activity = [];
   const chain = { select: () => chain, eq: () => chain, in: () => chain, limit: async () => ({ data: opened ? [{ id: 1 }] : [], error: null }) };
+  const inbox = { select: () => inbox, eq: () => inbox, is: () => inbox, order: () => inbox, limit: async () => ({ data: [], error: null }), update: () => inbox, upsert: async () => ({ error: null }) };
   return withEnv({ ...ENV, ...env }, async () => {
     const route = await loadRoute('pages/api/offerwall/[provider].js', {
       doubles: {
         '../../../src/lib/supabaseServerClient': {
           createClient: () => ({
-            from: () => chain,
+            from: (table) => (table === 'offerwall_postback_inbox' ? inbox : chain),
             rpc: async (_name, args) => {
               settled.push(args);
               return { data: { ok: true, status: args.p_kind === 'credit' ? 'credited' : args.p_kind, diamonds: args.p_kind === 'credit' ? args.p_diamonds : 0 }, error: null };
             },
           }),
         },
-        '../../../src/lib/offerwall/settlementAlert.mjs': {
-          reportSettlement: async () => 'none',
-          reportHeldConversion: async (event) => { held.push(event); return 'firing'; },
-          reportStreakBonusFailure: async () => {},
-        },
-        '../../../src/lib/offerwall/streakBonus.mjs': { payStreakBonuses: async () => [] },
-        '../../../src/lib/offerwall/activity.mjs': {
-          activityDiamonds: (_event, result) => result?.diamonds || 0,
-          activityEventFromSettle: (event) => (event.kind === 'credit' ? 'credit' : ''),
-          offerIdFromPostback: () => '44',
-          recordOfferwallActivity: async (_db, row) => { activity.push(row); },
+        // The real settlement path. Only what leaves the server is a double.
+        '../../../src/lib/offerwall/postbackInbox.mjs': {
+          receivePartnerMessage: (db, event, env2) => receivePartnerMessage(db, event, env2, {
+            deps: {
+              report: async () => 'none',
+              reportHeld: async (event2) => { held.push(event2); return 'firing'; },
+              payStreak: async () => [],
+              record: async (_db, row) => { activity.push(row); },
+              notify: async () => {},
+            },
+          }),
         },
       },
       real: [
         '../../../src/lib/offerwall/crypto.mjs',
-        '../../../src/lib/offerwall/listedTerms.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/settle.mjs',
       ],

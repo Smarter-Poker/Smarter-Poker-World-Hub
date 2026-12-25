@@ -4,13 +4,15 @@
  * never promised a bonus that does not exist.
  *
  * A streak day is an America/Chicago day with at least one partner-paid credit.
- * A screen-out consolation is house money and does not extend a streak.
+ * A large reward that is held was still reported by the partner that day, so it
+ * counts. A screen-out consolation is house money and does not extend a streak.
  */
 export const STREAK_BONUSES = Object.freeze([
   Object.freeze({ days: 3, diamonds: 50, actionKey: 'micro_task_streak_3' }),
   Object.freeze({ days: 7, diamonds: 150, actionKey: 'micro_task_streak_7' }),
 ]);
 
+const STREAK_STATUSES = ['credited', 'held'];
 const HISTORY_DAYS = 45;
 const HISTORY_ROWS = 1000;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -28,7 +30,7 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
   let earnedTodayCount = 0;
   const today = chicagoDay(now);
   for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    if (String(row?.status || '').trim().toLowerCase() !== 'credited') continue;
+    if (!STREAK_STATUSES.includes(String(row?.status || '').trim().toLowerCase())) continue;
     const at = Date.parse(row?.created_at || '');
     if (!Number.isFinite(at)) continue;
     const day = chicagoDay(at);
@@ -66,7 +68,7 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
     .select('status, created_at')
     .eq('user_id', userId)
     .eq('kind', 'credit')
-    .eq('status', 'credited')
+    .in('status', STREAK_STATUSES)
     .gte('created_at', new Date(now - HISTORY_DAYS * 86_400_000).toISOString())
     .order('created_at', { ascending: false })
     .limit(HISTORY_ROWS);

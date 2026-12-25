@@ -8,6 +8,7 @@ import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
 import { SURVEY_MINUTES } from '../../playerSurvey/constants.mjs';
 import { fetchOfferwallGgSteps, STEPS_PER_RUN } from '../adapters/offerwallgg.mjs';
+import { releaseDueHolds } from '../payoutHold.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
@@ -257,6 +258,8 @@ export async function runMicroTaskSync({
   if (!supabase) throw new Error('supabase_required');
 
   const startedAt = now.toISOString();
+  // First, so a partner catalog that fails cannot keep a due reward waiting.
+  const holds = await releaseDueHolds(supabase);
   const adapters = await loadRegisteredAdapters();
   const providerReports = [];
   const pulled = [];
@@ -357,7 +360,7 @@ export async function runMicroTaskSync({
 
   const { data: activityRows } = await supabase
     .from('offerwall_user_activity')
-    .select('provider,offer_id,event,diamonds,duration_seconds,claimed_minutes')
+    .select('user_id,provider,offer_id,event,diamonds,duration_seconds,claimed_minutes,created_at')
     .limit(5000);
   const summaries = summarizeOfferActivity(activityRows || []);
   const summariesByKey = new Map(summaries.map((item) => [item.key, item]));
@@ -390,6 +393,7 @@ export async function runMicroTaskSync({
   const existingById = new Map((existingRows || []).map((row) => [row.id, row]));
 
   const keptIds = new Set();
+  const demotedIds = new Set();
   const upserts = [];
   const nowIso = now.toISOString();
 
@@ -409,9 +413,10 @@ export async function runMicroTaskSync({
       ? { provider: SURVEY_PROVIDER, offerId: SURVEY_FEATURED_ID, id: FEATURED_SURVEY_ID }
       : offerKey(offer);
     const summary = summariesByKey.get(key.id) || summariesByKey.get(`${key.provider}:${key.offerId}`);
-    const learned = learningDecision(offer, summary);
+    const learned = learningDecision(offer, summary, { now: now.getTime() });
     const lowPlayerRating = !isSurvey
       && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
+    if (learned.demote && !isSurvey) demotedIds.add(key.id);
     const hiddenReasons = [...(learned.reasons || [])];
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');
@@ -461,7 +466,7 @@ export async function runMicroTaskSync({
       featured: false,
       probation: status === 'probation',
       hidden_reason: shouldHide ? hiddenReasons.join(',') : null,
-      measured_success_rate: summary?.successRate ?? null,
+      measured_success_rate: summary?.successRate ?? (learned.reasons.includes('no_payout') ? 0 : null),
       measured_screenout_rate: summary?.screenoutRate ?? null,
       measured_median_minutes: summary?.medianMinutes ?? null,
       diamonds_per_minute: summary?.diamondsPerMinute ?? null,
@@ -477,7 +482,7 @@ export async function runMicroTaskSync({
   });
 
   const featuredIds = new Set(pickFeaturedOffers(
-    upserts.map((row) => ({
+    upserts.filter((row) => !demotedIds.has(row.id)).map((row) => ({
       id: row.id,
       provider: row.provider,
       status: row.status,
@@ -603,6 +608,7 @@ export async function runMicroTaskSync({
     dropped: gateDropped.length,
     payoutBoosts: upserts.filter((row) => row.payout_boosted_at === now.toISOString()).length,
     referralSweep,
+    heldRewards: { released: holds.released.length, failed: holds.failed },
   };
 }
 
