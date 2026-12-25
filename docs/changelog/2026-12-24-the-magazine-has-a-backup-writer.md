@@ -20,4 +20,4 @@ time: the model chosen always reasons first. The backup is now a model that can
 answer without that step, with 60 seconds a call. The own-words desk runs three
 batches side by side and starts none after 50 seconds, so the slowest refresh
 still ends inside its five minutes; the rest waits for the next run.
-Guard: AUTO 12.
+Guard: AUTO 13.

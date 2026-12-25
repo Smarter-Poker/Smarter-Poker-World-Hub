@@ -17,7 +17,7 @@
  * copied from an outlet story (copiedRunFrom), whichever path built it.
  */
 import { stripMagazineDashes } from './magazineSchema.mjs';
-import { callWriter, FEATURE_WIRE_MODEL } from './featureWire.mjs';
+import { callWriter, FEATURE_WIRE_MODEL, hasWriterKey } from './featureWire.mjs';
 
 export const OWN_WORDS_MODEL = FEATURE_WIRE_MODEL;
 /** Vault sources whose words belong to another outlet. */
@@ -215,7 +215,7 @@ export async function runOwnWordsDesk(
     const queue = ownWordsQueue(rows, limit);
     summary.queued = queue.length;
     if (!queue.length) return summary;
-    if (!apiKey) {
+    if (!hasWriterKey(apiKey)) {
         summary.errors.push('writer key missing');
         return summary;
     }

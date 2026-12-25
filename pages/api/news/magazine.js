@@ -62,7 +62,7 @@ import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magaz
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun, writerRefusal } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { PREFLIGHT_JOB, runReleasePreflight } from '../../../src/lib/magazine/releasePreflight.mjs';
-import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { featureWireSinceDay, runFeatureWire, takeBackupWriterUses } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
@@ -1265,7 +1265,11 @@ export default async function handler(req, res) {
             const failure = dailyRefreshFailure(refreshed);
             const writerError = writerRefusal(refreshed);
             const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
-            await recordMagazineRun(sb, DAILY_JOB, { failure, writerError, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
+            // The backup writer's work this run: the main account still refuses
+            // while the write-ups keep coming, and the record says so.
+            const backup = takeBackupWriterUses();
+            const writerBackup = backup.uses > 0 ? { uses: backup.uses, main_writer_problem: backup.reason, at: new Date().toISOString() } : null;
+            await recordMagazineRun(sb, DAILY_JOB, { failure, writerError, startedMs, meta: { ...(wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {}), writer_backup: writerBackup } });
             return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, writerWaiting: writerError || null, published: false });
         }
 

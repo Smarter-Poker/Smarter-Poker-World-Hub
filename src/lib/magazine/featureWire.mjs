@@ -510,6 +510,29 @@ export async function writerFailureText(res) {
     return `feature wire writer answered ${status}${detail ? ` (${detail})` : ''}`;
 }
 
+/** The backup writer's key: an account the site already uses (xAI). */
+export function backupWriterKey(env = process.env) {
+    return str(env?.XAI_API_KEY).trim();
+}
+
+/** A desk may run when either writer has a key. Pure. */
+export function hasWriterKey(apiKey, env = process.env) {
+    return Boolean(str(apiKey).trim() || backupWriterKey(env));
+}
+
+// Work the backup carried in this run, so the run's record says the main
+// account still refuses while the magazine keeps getting its write-ups.
+let backupUses = { uses: 0, reason: '' };
+function noteBackupWriterUse(reason) {
+    backupUses = { uses: backupUses.uses + 1, reason: str(reason).replace(/(?:sk|xai)-[A-Za-z0-9_-]+/g, '[key]').slice(0, 200) };
+}
+/** Returns the backup writer's work since the last call, and starts the count again. */
+export function takeBackupWriterUses() {
+    const out = backupUses;
+    backupUses = { uses: 0, reason: '' };
+    return out;
+}
+
 /**
  * One writer for every magazine desk. When the main writer turns the work away
  * (no credit, a refused key, an overload), the backup writer gets the same
@@ -517,7 +540,13 @@ export async function writerFailureText(res) {
  * 2026-12-24 one empty account stopped every write-up for two days. A timeout
  * is not retried here, so a slow provider cannot use up the run's time.
  */
-export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = process.env.XAI_API_KEY || '' }) {
+export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = backupWriterKey() }) {
+    // No main key at all: the backup carries the work instead of every desk stopping.
+    if (!str(apiKey).trim() && backupKey) {
+        const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
+        noteBackupWriterUse('main writer key missing');
+        return text;
+    }
     try {
         return await callMainWriter({ system, user, apiKey, fetchImpl });
     } catch (err) {
@@ -525,6 +554,7 @@ export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = 
         try {
             const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
             console.warn('[featureWire] backup writer used:', err.message);
+            noteBackupWriterUse(err.message);
             return text;
         } catch (backupErr) {
             // The main writer's reason comes first: it names what to fix.
@@ -663,7 +693,7 @@ export async function runFeatureWire(
         summary.errors.push(`github rate limit: none of ${summary.candidates} pull requests could be checked this run`);
     }
     if (!visible.length) return summary;
-    if (!apiKey) {
+    if (!hasWriterKey(apiKey)) {
         summary.errors.push('writer key missing');
         return summary;
     }

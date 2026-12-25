@@ -242,6 +242,10 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
+      - name: A Refused Club Commander Save Is An Alert
+        # 27 refused check-outs were logged by Commander and paged nobody.
+        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
+
       # What the hourly signup funnel check reports, and where it sends it. No
       # workflow ran this file until 2026-12-24. Needs no node_modules.
       - name: Signup Funnel Alerts Are True And Go To The Store

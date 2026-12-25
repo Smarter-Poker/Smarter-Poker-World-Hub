@@ -27,18 +27,18 @@ export function jobWatchConditions(watch) {
 }
 
 /** What to record: one event per new condition, one per open alert that has ended. Pure. */
-export function jobWatchEvents(conditions, openRows, nowMs) {
+export function jobWatchEvents(conditions, openRows, nowMs, source = JOB_WATCH_SOURCE) {
   const key = (alertname, subject) => `${alertname}:${subject}`;
   const open = new Set(openRows.map((r) => key(r.alertname, r.payload?.subject)));
   const now = new Set(conditions.map((c) => key(c.alertname, c.subject)));
   // At most one a day for one subject, also if somebody closes it while it still fails.
   const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   const firing = conditions.filter((c) => !open.has(key(c.alertname, c.subject))).map((c) => ({
-    source: JOB_WATCH_SOURCE, event_key: `${key(c.alertname, c.subject)}:${day}`, alertname: c.alertname,
+    source, event_key: `${key(c.alertname, c.subject)}:${day}`, alertname: c.alertname,
     status: 'firing', severity: 'warning', payload: { subject: c.subject, summary: c.summary, detail: c.detail },
   }));
   const ended = openRows.filter((r) => !now.has(key(r.alertname, r.payload?.subject))).map((r) => ({
-    source: JOB_WATCH_SOURCE, event_key: `${r.alertname}:resolved:${r.id}`, alertname: r.alertname,
+    source, event_key: `${r.alertname}:resolved:${r.id}`, alertname: r.alertname,
     status: 'resolved', severity: 'info',
     payload: { subject: r.payload?.subject, resolves_event_ids: [r.id], resolved_at: new Date(nowMs).toISOString(),
       summary: `${r.payload?.subject} is no longer reported` },
