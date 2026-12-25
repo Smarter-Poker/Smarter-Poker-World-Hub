@@ -115,6 +115,7 @@ async function handler(req, res) {
           status: alertStatus,
           severity,
           payload: {
+            ...(report.ok ? {} : { problem_key: `${PROBE_NAME}:${report.failures[0] || 'failed'}`.slice(0, 400) }),
             failures: report.failures,
             warnings: report.warnings,
             graphApiVersion: report.graphApiVersion,

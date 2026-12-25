@@ -28,7 +28,7 @@ export function funnelHealthEvents(health, openRows, nowMs) {
   const firing = issues.filter((i) => !open.has(i.code)).map((i) => ({
     source: FUNNEL_HEALTH_SOURCE, event_key: `${ALERTNAME}:${i.code}:${day}`, alertname: ALERTNAME,
     status: 'firing', severity: i.severity || 'warning',
-    payload: { subject: i.code, summary: i.message, detail: health.metrics || null },
+    payload: { problem_key: `${ALERTNAME}:${i.code}`, subject: i.code, summary: i.message, detail: health.metrics || null },
   }));
   const ended = openRows
     .filter((r) => !now.has(r.payload?.subject) && !unread.has(r.payload?.subject))

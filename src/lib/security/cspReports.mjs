@@ -107,6 +107,9 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported', b
         status: 'firing',
         severity: 'warning',
         payload: {
+            // Nothing reports this as over, so the row is closed by whoever
+            // fixes it; a refusal that comes back after that opens a new one.
+            problem_key: `csp:${alert.directive}:${alert.blocked}`,
             summary,
             directive: alert.directive,
             blocked: alert.blocked,

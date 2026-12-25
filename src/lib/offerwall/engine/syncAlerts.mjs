@@ -22,7 +22,7 @@ export async function recordSyncStoppedAlert(error, { now = new Date(), record =
     event_key: alertEventKey({ job: SYNC_JOB, day: now.toISOString().slice(0, 10) }),
     status: 'firing',
     severity: 'error',
-    payload: { job: SYNC_JOB, error },
+    payload: { problem_key: `${SYNC_STOPPED_ALERT}:${SYNC_JOB}`, job: SYNC_JOB, error },
   }]);
 }
 
@@ -40,7 +40,7 @@ export async function recordProviderSyncAlerts(providers, {
     event_key: alertEventKey({ provider: item.id, day: now.toISOString().slice(0, 10) }),
     status: 'firing',
     severity: 'warning',
-    payload: { provider: item.id, error: item.error, keptLastGood: true },
+    payload: { problem_key: `${PROVIDER_SYNC_ALERT}:${item.id}`, provider: item.id, error: item.error, keptLastGood: true },
   }));
   // Failures go first: a recovery lookup that fails must not lose them.
   if (failures.length) await record(failures);
@@ -85,7 +85,7 @@ export async function recordCanaryAlerts(results, {
     event_key: alertEventKey({ canary: row.id, day: now.toISOString().slice(0, 10) }),
     status: 'firing',
     severity: 'error',
-    payload: { provider: row.id, ...row, summary: `The ${row.id} postback failed its daily check` },
+    payload: { provider: row.id, ...row, problem_key: `${CANARY_ALERT}:${row.id}`, summary: `The ${row.id} postback failed its daily check` },
   }));
   // Failures go first: a recovery lookup that fails must not lose them.
   if (failures.length) await record(failures);
