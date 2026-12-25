@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { cleanMicroTaskTitle } from '../src/lib/offerwall/ratings.mjs';
 import { instructionOf, whatToDo } from '../src/lib/offerwall/whatToDo.mjs';
 import { fillMissingSteps, resetMissingSteps, STEPS_PER_READ, tasksMissingSteps } from '../src/lib/offerwall/engine/missingSteps.mjs';
 
@@ -86,4 +87,11 @@ test('the feed sends the steps, fills missing goals after it answers, and both c
   assert.match(read('src/components/diamond-store/TournamentStyleOfferCard.jsx'), /offer\.toDo\.map/);
   const css = read('src/components/diamond-store/TournamentStyleOfferCard.module.css');
   assert.doesNotMatch(css.slice(css.indexOf('.toDo {'), css.indexOf('}', css.indexOf('.toDo {'))), /line-clamp|ellipsis|max-height/);
+});
+
+test('a title carries the name of the task and none of the partner codes', () => {
+  for (const [raw, name] of [['Rextrix - iPhone/iPad - CPE - US,BR,MX', 'Rextrix'], ['DoxWave - Desktop/Windows/Mac OS - CPI - US', 'DoxWave'],
+    ['Gravy Pass - SOI', 'Gravy Pass'], ['TikTok - Videos, Shop & LIVE', 'TikTok - Videos, Shop & LIVE'], ['Backgammon - Board Game', 'Backgammon - Board Game']]) {
+    assert.equal(cleanMicroTaskTitle(raw), name);
+  }
 });
