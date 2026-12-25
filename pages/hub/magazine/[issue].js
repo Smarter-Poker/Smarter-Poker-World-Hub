@@ -2775,8 +2775,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 maxWidth: '760px',
                                 margin: '0 auto 12px auto',
                                 padding: '8px 12px',
-                                background: '#0b1520',
-                                border: '1px solid #1b2c3d',
+                                background: 'linear-gradient(180deg, #0e1c2c 0%, #08111c 100%)',
+                                border: '1px solid rgba(134, 218, 255, 0.28)',
                                 borderRadius: 0,
                                 fontSize: '12.5px',
                                 fontWeight: 700,
@@ -2787,17 +2787,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             <button
                                 type="button"
                                 onClick={openReaderAtCurrentPage}
-                                style={{
-                                    flexShrink: 0,
-                                    background: '#4fc1b3',
-                                    color: '#05070a',
-                                    border: 'none',
-                                    borderRadius: 0,
-                                    padding: '6px 12px',
-                                    fontSize: '12px',
-                                    fontWeight: 900,
-                                    cursor: 'pointer',
-                                }}
+                                className="sd-button sd-primary"
+                                style={{ flexShrink: 0, padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}
                             >
                                 Open Reader View
                             </button>
