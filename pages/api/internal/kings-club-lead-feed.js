@@ -95,7 +95,7 @@ export default async function handler(req, res) {
       const memberRows = Array.isArray(members) ? members : [];
       const memberIds = Array.from(new Set(memberRows.map((m) => m.user_id).filter(Boolean)));
 
-      const [{ data: manualReviewRows }, { data: adMapRows }] = await Promise.all([
+      const [{ data: manualReviewRows, error: mrErr }, { data: adMapRows, error: adMapErr }] = await Promise.all([
         supabase
           .from('club_invite_promo_offers')
           .select('id, user_id, offer_type, status, hold_reason, ad_id, created_at')
@@ -107,6 +107,9 @@ export default async function handler(req, res) {
           .select('ad_or_campaign_id, offer_type, label')
           .limit(200),
       ]);
+      if (mrErr || adMapErr) {
+        return res.status(503).json({ ok: false, error: 'Failed to read Kings Club offer metadata' });
+      }
 
       const adLabelById = new Map();
       for (const row of adMapRows || []) {
@@ -123,29 +126,32 @@ export default async function handler(req, res) {
       }
 
       const [
-        { data: profiles },
-        { data: offers },
-        { data: wbAwards },
-        { data: capiRows },
+        { data: profiles, error: profErr },
+        { data: offers, error: offErr },
+        { data: wbAwards, error: wbErr },
+        { data: capiRows, error: capiErr },
       ] = await Promise.all([
         supabase
           .from('profiles')
           .select('id, username, full_name, email, phone, phone_verified, email_verified, is_horse, created_at')
-          .in('id', allIds),
+          .in('id', allIds.slice(0, 200)),
         supabase
           .from('club_invite_promo_offers')
           .select('id, user_id, offer_type, status, hold_reason, ad_id, amount, created_at')
-          .in('user_id', allIds),
+          .in('user_id', allIds.slice(0, 200)),
         supabase
           .from('sp_signup_welcome_back_awards')
           .select('user_id, status, amount, awarded_at')
-          .in('user_id', allIds),
+          .in('user_id', allIds.slice(0, 200)),
         supabase
           .from('meta_conversion_receipts')
           .select('user_id, event_name, meta_sent')
-          .in('user_id', allIds)
+          .in('user_id', allIds.slice(0, 200))
           .in('event_name', ['FirstHandPlayed', 'Purchase']),
       ]);
+      if (profErr || offErr || wbErr || capiErr) {
+        return res.status(503).json({ ok: false, error: 'Failed to read Kings Club signup details' });
+      }
 
       const profById = new Map((profiles || []).map((p) => [p.id, p]));
       const offerByUserId = new Map((offers || []).map((o) => [o.user_id, o]));
@@ -224,9 +230,9 @@ export default async function handler(req, res) {
 
     try {
       const [
-        { data: members },
-        { data: capiRows },
-        { data: adMapRows },
+        { data: members, error: fhMemErr },
+        { data: capiRows, error: fhCapiErr },
+        { data: adMapRows, error: fhAdMapErr },
       ] = await Promise.all([
         supabase
           .from('club_members')
@@ -244,6 +250,9 @@ export default async function handler(req, res) {
           .select('ad_or_campaign_id, offer_type, label')
           .limit(200),
       ]);
+      if (fhMemErr || fhCapiErr || fhAdMapErr) {
+        return res.status(503).json({ ok: false, error: 'Failed to read funnel health data' });
+      }
 
       const adMetaById = new Map();
       for (const r of adMapRows || []) {
@@ -259,16 +268,19 @@ export default async function handler(req, res) {
       let profiles = [];
       let offers = [];
       if (memberIds.length > 0) {
-        const [{ data: pRows }, { data: oRows }] = await Promise.all([
+        const [{ data: pRows, error: fhProfErr }, { data: oRows, error: fhOffErr }] = await Promise.all([
           supabase
             .from('profiles')
             .select('id, username, full_name, email, phone_verified, email_verified, is_horse, created_at')
-            .in('id', memberIds),
+            .in('id', memberIds.slice(0, 200)),
           supabase
             .from('club_invite_promo_offers')
             .select('user_id, offer_type, status, hold_reason, ad_id')
-            .in('user_id', memberIds),
+            .in('user_id', memberIds.slice(0, 200)),
         ]);
+        if (fhProfErr || fhOffErr) {
+          return res.status(503).json({ ok: false, error: 'Failed to read funnel profiles' });
+        }
         profiles = pRows || [];
         offers = oRows || [];
       }

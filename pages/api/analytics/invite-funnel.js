@@ -41,7 +41,7 @@ const SYNTHETIC_UA_RE = /(headlesschrome|playwright|puppeteer|phantomjs|selenium
 
 export function isSyntheticFunnelUserAgent(userAgent) {
   const ua = typeof userAgent === 'string' ? userAgent.trim() : '';
-  if (!ua) return true;
+  if (!ua) return false;
   return SYNTHETIC_UA_RE.test(ua);
 }
 
