@@ -21,6 +21,8 @@ import { createClient } from '@supabase/supabase-js';
 import { chromium, devices } from 'playwright';
 import { assertVipMenuQaUser, VIP_MENU_QA_DEVICE_ID } from '../ci/vip-menu-qa-identity.mjs';
 import {
+  pastTheTerms,
+  readsTheTerms,
   FEED_LIMIT_MS,
   PHONE_WIDTHS,
   diamondsIn,
@@ -62,7 +64,15 @@ export async function guardRequests(context, blocked, decide = requestVerdict) {
   await context.route('**/*', async (route) => {
     const request = route.request();
     const { verdict, answer } = decide({ method: request.method(), url: request.url() });
-    if (verdict === 'allow') return route.continue();
+    if (verdict === 'allow') {
+      if (!readsTheTerms(request.url()) || !['GET', 'POST'].includes(request.method())) return route.continue();
+      try {
+        const response = await route.fetch();
+        return await route.fulfill({ response, json: pastTheTerms(await response.json()) });
+      } catch {
+        return route.abort('failed').catch(() => {});
+      }
+    }
     blocked.push({ method: request.method(), url: request.url().replace(/[?#].*$/, ''), verdict });
     if (verdict === 'abort') return route.abort('blockedbyclient');
     return route.fulfill({

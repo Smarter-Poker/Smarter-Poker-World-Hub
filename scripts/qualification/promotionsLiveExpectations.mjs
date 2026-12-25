@@ -99,6 +99,28 @@ export function requestVerdict({ method, url }) {
   return { verdict: 'abort' };
 }
 
+/** The reads that tell the page whether this player accepted the published terms. */
+export const readsTheTerms = (url) => {
+  try {
+    const { hostname, pathname } = new URL(url);
+    return hostname === DATABASE_HOST && /^\/rest\/v1\/(?:rpc\/get_my_full_profile|profiles)\/?$/.test(pathname);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The terms change (they did on 2026-12-25, and this check then read only the
+ * terms screen). A check never agrees to them for anybody: it shows this one
+ * browser an answer that is later than any revision, and nothing is recorded.
+ */
+export function pastTheTerms(body) {
+  const read = (row) => (row && typeof row === 'object' && Object.hasOwn(row, 'club_arena_tos_revision')
+    ? { ...row, club_arena_tos_accepted_at: new Date().toISOString(), club_arena_tos_revision: '9999-12-31-0000000000000000' }
+    : row);
+  return Array.isArray(body) ? body.map(read) : read(body);
+}
+
 const BAD_TEXT = [
   ['a raw server code', /\b[A-Z]{3,}(?:_[A-Z0-9]{2,})+\b/],
   ['an undecoded character', /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);/i],
