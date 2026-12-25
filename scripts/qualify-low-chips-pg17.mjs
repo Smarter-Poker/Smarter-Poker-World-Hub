@@ -1,5 +1,5 @@
 /**
- * Proves the two low_chips_notice migrations on a throwaway PostgreSQL 17:
+ * Proves the low chips notice migrations on a throwaway PostgreSQL 17:
  * both stages, every exclusion, the caps, and two claims at the same instant.
  * Usage: TMPDIR=<scratch> node scripts/qualify-low-chips-pg17.mjs
  */
@@ -20,7 +20,7 @@ const env = { ...process.env, LC_ALL: 'C', PGOPTIONS: '-c client_min_messages=wa
 const sql = (q) => execFileSync(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env }).trim();
 const sqlAsync = async (q) => (await promisify(execFile)(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env })).stdout.trim();
 const migrations = new URL('../supabase/migrations/', import.meta.url);
-const migration = ['_low_chips_notice_tables.sql', '_low_chips_notice_functions.sql']
+const migration = ['_low_chips_notice_tables.sql', '_low_chips_notice_functions.sql', '_low_chips_list_works_out_each_player_once.sql']
     .map((name) => fs.readFileSync(new URL(fs.readdirSync(migrations).find((f) => f.endsWith(name)), migrations), 'utf8')).join('\n');
 
 const CLUB = 'c0000000-0000-4000-8000-000000000001';
@@ -50,8 +50,9 @@ CREATE FUNCTION fn_ca_is_fixture_account(uuid) RETURNS boolean LANGUAGE sql STAB
 CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(u uuid, c uuid, k text) RETURNS text LANGUAGE sql STABLE AS $$SELECT u::text || '@mail.com'$$;
 CREATE TABLE smarter_private.promo_campaigns(id uuid, kind text, status text, match_percent numeric, max_bonus numeric, club_id uuid, union_id uuid, created_at timestamptz DEFAULT now());
 CREATE TABLE ca_promo_play_through_grants(id uuid primary key default gen_random_uuid(), club_id uuid, user_id uuid, cycle_started_at timestamptz, granted_at timestamptz, closed_at timestamptz);
+CREATE SEQUENCE summary_calls;
 CREATE TABLE summary(user_id uuid primary key, s jsonb);
-CREATE FUNCTION fn_ca_promo_play_through_summary(p_club_id uuid, p_user_id uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT s FROM public.summary WHERE user_id=p_user_id$$;
+CREATE FUNCTION fn_ca_promo_play_through_summary(p_club_id uuid, p_user_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE AS $$BEGIN PERFORM nextval('public.summary_calls'); RETURN (SELECT x.s FROM public.summary x WHERE x.user_id=p_user_id); END$$;
 CREATE TABLE hostphone(phone text, is_on boolean);
 CREATE FUNCTION smarter_private.promo_deposit_host(c uuid, m numeric, u uuid, k uuid, r text) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('on',COALESCE((SELECT is_on FROM public.hostphone),false),'phone',(SELECT phone FROM public.hostphone))$$;
 CREATE FUNCTION smarter_private.promo_campaign_verdict(c smarter_private.promo_campaigns, u uuid, k uuid) RETURNS jsonb LANGUAGE sql STABLE AS
@@ -164,6 +165,12 @@ try {
         const r = one(50);
         assert.deepEqual([r.stage, r.blocked, r.bonus_percent, r.host_kind], ['promo', null, null, null]);
         assert.deepEqual(r.promo, { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2099-01-03T00:00:00Z' });
+    });
+    check('the costly promo summary is worked out once a player, however many figures are read', () => {
+        // Nine times each took the live list past its 8 seconds and the first send reached nobody.
+        sql('ALTER SEQUENCE summary_calls RESTART');
+        one(50);
+        assert.equal(sql("SELECT nextval('summary_calls') - 1"), '1');
     });
     check('no reminder: played this week, out, low, expired, closed, or a summary without the new fields', () => {
         promo(51, 25, '6 days'); assert.equal(one(51), null);

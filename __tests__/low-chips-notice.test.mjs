@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { decideLowChips, inSendHours, runLowChipsNotices } from '../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { LIFECYCLE_TRIGGERS, renderLifecycleEmail } from '../src/lib/promoCampaigns/lifecycleEngine.mjs';
 import { buildLowChipsCopy, chipsText, hostMessage, smsSegments } from '../src/lib/promoCampaigns/lowChipsEmail.mjs';
+import { funnelHealthEvents, withLowChipsHealth } from '../src/lib/acquisition/funnelHealthAlerts.mjs';
 import { LOW_CHIP_TEXTS_LABEL, LOW_CHIP_TEXTS_TERMS } from '../src/config/lowChipTexts.mjs';
 
 const NOON = new Date('2026-12-24T18:00:00Z'); // noon in Chicago
@@ -253,4 +254,18 @@ test('it rides the hourly route, outside the once-a-day hour, with no new cron',
     const dispatcher = readFileSync(new URL('../scripts/openclaw-cron-dispatcher.py', import.meta.url), 'utf8');
     assert.match(dispatcher, /signup-welcome-back/);
     assert.doesNotMatch(dispatcher, /low-chips/);
+});
+
+test('a send that reaches nobody opens one critical alert, and the next good run closes it', () => {
+    const healthy = { issues: [], unreadCodes: [], metrics: {} };
+    const at = NOON.getTime();
+    const good = { emailed: 3, texted: 0, pushed: 0, failed: 1, skipped: {} };
+    for (const bad of [{ error: 'low chips players unreadable: statement timeout' }, { ...good, emailed: 0, failed: 4 }, { ...good, skipped: { claim_failed: 2 } }]) {
+        const [event, ...rest] = funnelHealthEvents(withLowChipsHealth(healthy, bad), [], at);
+        assert.deepEqual([event.status, event.severity, event.payload.subject, rest.length], ['firing', 'critical', 'low_chips_notice_failed', 0]);
+    }
+    const open = [{ id: 7, payload: { subject: 'low_chips_notice_failed' } }];
+    assert.deepEqual(funnelHealthEvents(withLowChipsHealth(healthy, good), open, at).map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [7]]]);
+    assert.equal(withLowChipsHealth(healthy, null), healthy);
+    assert.match(readFileSync(new URL('../pages/api/cron/signup-welcome-back.js', import.meta.url), 'utf8'), /recordFunnelHealth\(sb, withLowChipsHealth\(health, lowChips\)\)/);
 });

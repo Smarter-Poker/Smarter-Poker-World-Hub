@@ -3001,6 +3001,12 @@
       "sha256": "ff4b03de2a71b5fd0d7ba35ec08da03a769d274937f1354e4214ad2ae081bd77",
       "installedVersion": "20261225042912",
       "installedName": "player_survey_is_written_by_the_server_only"
+    },
+    {
+      "path": "supabase/migrations/20261225152940_low_chips_list_works_out_each_player_once.sql",
+      "sha256": "89bd1246bd840968b4600f9bede280af125975ddc6f2f40e66865d239dafdc2d",
+      "installedVersion": "20261225152940",
+      "installedName": "low_chips_list_works_out_each_player_once"
     }
   ]
 }

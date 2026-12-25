@@ -48,7 +48,7 @@ import { runJoinClubReminder } from '../../../src/lib/hub/joinClubReminder.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
-import { recordFunnelHealth } from '../../../src/lib/acquisition/funnelHealthAlerts.mjs';
+import { recordFunnelHealth, withLowChipsHealth } from '../../../src/lib/acquisition/funnelHealthAlerts.mjs';
 import { emailReferralVerification } from '../../../src/lib/referrals/verificationEmail.mjs';
 import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
@@ -270,7 +270,7 @@ async function handler(req, res) {
         let funnelReconcile = null;
         try {
             funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
-                recordHealthFn: (health) => recordFunnelHealth(sb, health),
+                recordHealthFn: (health) => recordFunnelHealth(sb, withLowChipsHealth(health, lowChips)),
             });
         } catch (e) {
             funnelReconcile = { error: String(e?.message || e) };

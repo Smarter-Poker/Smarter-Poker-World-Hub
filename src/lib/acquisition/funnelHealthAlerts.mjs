@@ -43,6 +43,25 @@ export function funnelHealthEvents(health, openRows, nowMs) {
   return [...firing, ...ended];
 }
 
+/**
+ * The low chips notice, watched here because it is the one place in this hourly
+ * job that opens an alert and closes it again. On 2026-12-25 its first send
+ * failed four times, was only logged, and the run still answered success. Pure.
+ */
+export function withLowChipsHealth(health, lowChips) {
+  const why = lowChips?.error
+    || (lowChips?.failed > 0 && !(lowChips.emailed + lowChips.texted + lowChips.pushed) ? `all ${lowChips.failed} sends failed` : null)
+    || (lowChips?.skipped?.claim_failed ? `${lowChips.skipped.claim_failed} notice(s) could not be claimed` : null);
+  if (!why) return health;
+  return {
+    ...health,
+    issues: [...(health?.issues || []), {
+      code: 'low_chips_notice_failed', severity: 'critical',
+      message: `Players who are out of chips or low are not being told: ${why}`,
+    }],
+  };
+}
+
 /** Throws when the store cannot be read or written; the next hourly run tries again. */
 export async function recordFunnelHealth(sb, health, { nowMs = Date.now(), record = recordOperationalAlerts } = {}) {
   const { data: openRows, error } = await sb.from('operational_alert_events')
