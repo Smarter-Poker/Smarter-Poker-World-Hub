@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
@@ -130,6 +131,16 @@ export default function ClubCommanderEsPage() {
             </Link>
           </div>
         </header>
+
+        <AiQuickAnswerBox
+          label="Respuesta Rapida: Club Commander En Espanol (2027)"
+          summary="Club Commander Es El Sistema En La Nube De Smarter.Poker Para Salas De Poker Y Casinos Con Listas De Espera En Vivo, Relojes De Torneos En Smart TV, Comps Por Hora Y Widgets Sin Hardware Propietario."
+          links={[
+            { href: '/hub/poker-near-me/claim-venue', label: 'Reclamar Mi Sala' },
+            { href: '/club-commander/demo', label: 'Ver Demo Club Commander' },
+            { href: '/club-commander', label: 'English Hub' },
+          ]}
+        />
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22 }}>
           <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>

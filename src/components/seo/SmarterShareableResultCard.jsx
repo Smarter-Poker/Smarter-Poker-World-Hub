@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 /**
  * Shareable Result Card Bar for Poker Tools & Daily GTO Spot.
@@ -13,6 +14,13 @@ export default function SmarterShareableResultCard({
   ctaLabel = 'Save Your Streak & Get 500 Free Diamonds',
 }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const buildShareUrl = () => {
     const cleanPath = String(path || '/daily-spot').startsWith('/') ? path : `/${path}`;
@@ -37,7 +45,12 @@ export default function SmarterShareableResultCard({
         document.body.removeChild(input);
       }
       setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      trackSeoFunnelEvent('seo_result_card_shared', { method: 'copy', campaign: campaignSlug, path });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sp:seo-tool-engaged', { detail: { tool: campaignSlug, action: 'copy-share' } }));
+      }
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } catch (_e) {
       // Clipboard blocked
     }
@@ -45,6 +58,10 @@ export default function SmarterShareableResultCard({
 
   const handleNativeOrXShare = async () => {
     const url = buildShareUrl();
+    trackSeoFunnelEvent('seo_result_card_shared', { method: 'share', campaign: campaignSlug, path });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sp:seo-tool-engaged', { detail: { tool: campaignSlug, action: 'social-share' } }));
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: shareText, text: shareText, url });
@@ -61,10 +78,12 @@ export default function SmarterShareableResultCard({
 
   const handleSaveStreak = () => {
     if (typeof window === 'undefined') return;
+    trackSeoFunnelEvent('seo_result_card_cta_clicked', { campaign: campaignSlug, path });
     window.dispatchEvent(
       new CustomEvent('sp:open-quick-signup', {
         detail: {
           source: 'shareable-result-card',
+          unlockKey: campaignSlug,
           context: campaignSlug,
           redirectPath: path,
           title: ctaLabel,

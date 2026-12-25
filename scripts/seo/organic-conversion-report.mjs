@@ -198,24 +198,41 @@ async function fetchLiveReportData(days) {
     throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment.');
   }
 
-  const sinceIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const sinceMs = Date.now() - days * 24 * 60 * 60 * 1000;
   const headers = {
     apikey: serviceKey,
     Authorization: `Bearer ${serviceKey}`,
     Accept: 'application/json',
   };
 
-  const profilesUrl =
-    `${baseUrl}/rest/v1/profiles` +
-    `?select=id,email,created_at,acquisition_landing_path,acquisition_utm_source,unlock_key,seo_source,club_invite_code` +
-    `&created_at=gte.${encodeURIComponent(sinceIso)}` +
-    `&order=created_at.desc&limit=5000`;
-
-  const profilesRes = await fetch(profilesUrl, { headers });
-  if (!profilesRes.ok) {
-    throw new Error(`Supabase profiles query failed with HTTP ${profilesRes.status}`);
+  // Attribution fields live on auth.users.user_metadata (not public.profiles columns).
+  const profiles = [];
+  const perPage = 1000;
+  for (let page = 1; page <= 25; page += 1) {
+    const authUrl = `${baseUrl}/auth/v1/admin/users?page=${page}&per_page=${perPage}`;
+    const authRes = await fetch(authUrl, { headers });
+    if (!authRes.ok) {
+      throw new Error(`Supabase auth admin users query failed with HTTP ${authRes.status}`);
+    }
+    const payload = await authRes.json();
+    const users = Array.isArray(payload?.users) ? payload.users : [];
+    for (const u of users) {
+      const createdMs = Date.parse(u?.created_at || '');
+      if (!Number.isFinite(createdMs) || createdMs < sinceMs) continue;
+      const meta = u?.user_metadata || {};
+      profiles.push({
+        id: u.id,
+        email: u.email,
+        created_at: u.created_at,
+        acquisition_landing_path: meta.acquisition_landing_path || null,
+        acquisition_utm_source: meta.acquisition_utm_source || null,
+        unlock_key: meta.unlock_key || null,
+        seo_source: meta.seo_source || null,
+        club_invite_code: meta.club_invite_code || null,
+      });
+    }
+    if (users.length < perPage) break;
   }
-  const profiles = await profilesRes.json();
 
   const membersUrl =
     `${baseUrl}/rest/v1/club_members` +
@@ -227,7 +244,7 @@ async function fetchLiveReportData(days) {
   const members = await membersRes.json();
   const kingsMembers = new Set((Array.isArray(members) ? members : []).map((m) => m.user_id));
 
-  return { profiles: Array.isArray(profiles) ? profiles : [], kingsMembers };
+  return { profiles, kingsMembers };
 }
 
 function parseArgs(argv) {

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getAuthUser } from '../../lib/authUtils';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
+const QUICK_SIGNUP_STATE_EVENT = 'sp:quick-signup-state';
 const SESSION_SHOWN_KEY = 'sp_exit_intent_shown_v1';
 const DISMISS_UNTIL_KEY = 'sp_exit_intent_dismissed_until_v1';
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -20,6 +22,7 @@ export default function SmarterExitIntentOffer({
 }) {
   const [open, setOpen] = useState(false);
   const readyAtRef = useRef(0);
+  const quickSignupOpenRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
@@ -35,7 +38,12 @@ export default function SmarterExitIntentOffer({
 
     readyAtRef.current = Date.now() + MIN_ENGAGEMENT_MS;
 
+    const onQuickSignupState = (event) => {
+      quickSignupOpenRef.current = Boolean(event?.detail?.open);
+    };
+
     const onMouseOut = (event) => {
+      if (quickSignupOpenRef.current) return;
       if (Date.now() < readyAtRef.current) return;
       if (event.relatedTarget || event.toElement) return;
       if (typeof event.clientY === 'number' && event.clientY > 4) return;
@@ -45,12 +53,17 @@ export default function SmarterExitIntentOffer({
       } catch (_e) {
         // Ignore storage error
       }
+      trackSeoFunnelEvent('seo_exit_intent_shown', { context, redirect_path: redirectPath });
       setOpen(true);
     };
 
+    window.addEventListener(QUICK_SIGNUP_STATE_EVENT, onQuickSignupState);
     document.addEventListener('mouseout', onMouseOut);
-    return () => document.removeEventListener('mouseout', onMouseOut);
-  }, []);
+    return () => {
+      window.removeEventListener(QUICK_SIGNUP_STATE_EVENT, onQuickSignupState);
+      document.removeEventListener('mouseout', onMouseOut);
+    };
+  }, [context, redirectPath]);
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return undefined;
@@ -70,8 +83,9 @@ export default function SmarterExitIntentOffer({
 
   if (!open) return null;
 
-  const dismiss = () => {
+  const dismiss = (reason = 'dismissed') => {
     setOpen(false);
+    trackSeoFunnelEvent('seo_exit_intent_dismissed', { context, reason });
     try {
       window.localStorage.setItem(DISMISS_UNTIL_KEY, String(Date.now() + DISMISS_COOLDOWN_MS));
     } catch (_e) {
@@ -80,12 +94,14 @@ export default function SmarterExitIntentOffer({
   };
 
   const handleOneTap = () => {
-    dismiss();
+    dismiss('primary-cta');
+    trackSeoFunnelEvent('seo_exit_intent_cta_clicked', { context, redirect_path: redirectPath });
     if (typeof window === 'undefined') return;
     window.dispatchEvent(
       new CustomEvent('sp:open-quick-signup', {
         detail: {
           source: 'exit-intent-offer',
+          unlockKey: context,
           context,
           redirectPath,
           title: headline,
@@ -166,9 +182,9 @@ export default function SmarterExitIntentOffer({
             Unlock Free In 1 Tap (500 Free Diamonds)
           </button>
           <a
-            href="/auth/signup?redirect=%2Fhub%2Fclub-arena&src=exit-intent-kings-club"
+            href="/auth/signup?redirect=%2Fhub%2Fclub-arena&src=exit-intent-kings-club&unlock=kings-club"
             data-testid="exit-intent-kings-club-link"
-            onClick={dismiss}
+            onClick={() => dismiss('kings-club-cta')}
             style={{
               width: '100%',
               boxSizing: 'border-box',
@@ -187,7 +203,7 @@ export default function SmarterExitIntentOffer({
           </a>
           <button
             type="button"
-            onClick={dismiss}
+            onClick={() => dismiss('continue-browsing')}
             data-testid="exit-intent-dismiss-btn"
             style={{
               background: 'transparent',

@@ -43,16 +43,56 @@ export const AI_CITATION_BENCHMARK_PROMPTS = [
   { pillar: 'Freerolls', prompt: 'Where can I find free poker freerolls and private poker clubs?', targetPath: '/freerolls' },
 ];
 
+function resolvePageExists(targetPath) {
+  const clean = String(targetPath || '').replace(/^\/+/, '').replace(/\/+$/, '');
+  const candidates = [
+    path.join(ROOT, 'pages', `${clean}.js`),
+    path.join(ROOT, 'pages', `${clean}.jsx`),
+    path.join(ROOT, 'pages', clean, 'index.js'),
+    path.join(ROOT, 'pages', clean, 'index.jsx'),
+  ];
+  if (candidates.some((p) => fs.existsSync(p))) return true;
+  const parts = clean.split('/');
+  if (parts.length >= 2) {
+    const parentDir = path.join(ROOT, 'pages', ...parts.slice(0, -1));
+    if (fs.existsSync(parentDir)) {
+      const entries = fs.readdirSync(parentDir);
+      if (entries.some((e) => /^\[.+\]\.(js|jsx|ts|tsx)$/.test(e))) return true;
+    }
+  }
+  return false;
+}
+
 function run() {
   const llms = fs.existsSync(path.join(ROOT, 'public/llms.txt'))
     ? fs.readFileSync(path.join(ROOT, 'public/llms.txt'), 'utf8')
     : '';
+  const missingRoutes = [];
+  const missingFromLlms = [];
+  for (const item of AI_CITATION_BENCHMARK_PROMPTS) {
+    if (!resolvePageExists(item.targetPath)) {
+      missingRoutes.push(item.targetPath);
+    }
+    if (!llms.includes(item.targetPath)) {
+      missingFromLlms.push(item.targetPath);
+    }
+  }
+
   console.log('=== Smarter.Poker 25-Prompt AI Citation Benchmark ===');
   console.log(`Total prompts tracked: ${AI_CITATION_BENCHMARK_PROMPTS.length}`);
   const uniquePaths = new Set(AI_CITATION_BENCHMARK_PROMPTS.map((p) => p.targetPath));
   console.log(`Unique canonical target paths: ${uniquePaths.size}`);
   console.log(`llms.txt present: ${llms.length > 0 ? `yes (${llms.length} bytes)` : 'no'}`);
-  if (AI_CITATION_BENCHMARK_PROMPTS.length < 25 || llms.length === 0) {
+  console.log(`Route resolution: ${AI_CITATION_BENCHMARK_PROMPTS.length - missingRoutes.length}/${AI_CITATION_BENCHMARK_PROMPTS.length} resolved`);
+  console.log(`llms.txt coverage: ${AI_CITATION_BENCHMARK_PROMPTS.length - missingFromLlms.length}/${AI_CITATION_BENCHMARK_PROMPTS.length} referenced`);
+
+  if (missingRoutes.length > 0) {
+    console.error(`Missing route handlers: ${missingRoutes.join(', ')}`);
+  }
+  if (missingFromLlms.length > 0) {
+    console.error(`Missing from public/llms.txt: ${missingFromLlms.join(', ')}`);
+  }
+  if (AI_CITATION_BENCHMARK_PROMPTS.length < 25 || llms.length === 0 || missingRoutes.length > 0) {
     process.exit(1);
   }
 }
