@@ -14,7 +14,9 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
-  if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+  if (req.method === 'GET' && !applyRateLimit(req, res, LIMITS.read)) return;
+  // A count the page never waits on: past the cap it is sampled, never refused.
+  if (req.method === 'POST' && !applyRateLimit(req, res, { ...LIMITS.write, sampled: true })) return;
   const step = req.body?.step;
   if (req.method === 'POST' && (!WELCOME_STEPS.includes(step) || Object.keys(req.body).length !== 1)) {
     return res.status(400).json({ error: 'Unknown Step' });
