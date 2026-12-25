@@ -3,6 +3,9 @@ import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 
 const PAGE_URL = 'https://smarter.poker/es/club-commander';
 const PAGE_TITLE = 'Club Commander Software Para Salas De Poker';
@@ -139,6 +142,34 @@ export default function ClubCommanderEsPage() {
             <li>Widgets Gratis Para Mostrar Mesas Y Torneos En El Sitio Web De Tu Club.</li>
           </ul>
         </section>
+
+        <div style={{ marginTop: 24 }}>
+          <SmarterConversionCta
+            compact
+            eyebrow="Club Commander Para Salas De Poker"
+            title="Activa Listas De Espera En Vivo Y Relojes De Torneos En Tu Sala"
+            description="Reclama Tu Sala En Smarter.Poker O Agenda Una Demo De Club Commander Para Digitalizar Mesas, Torneos Y Comps Sin Servidores Propietarios."
+            primaryLabel="Reclamar Mi Sala"
+            primaryHref="/hub/poker-near-me/claim-venue"
+            secondaryLabel="Ver Demo Club Commander"
+            secondaryHref="/club-commander/demo"
+          />
+        </div>
+
+        <div style={{ marginTop: 20 }}>
+          <SmarterAccountUnlockGate
+            variant="venue-alert"
+            context="es-club-commander"
+            redirectPath="/es/club-commander"
+          />
+        </div>
+
+        <SmarterExitIntentOffer
+          context="es-club-commander"
+          redirectPath="/hub/poker-near-me/claim-venue"
+          headline="Antes De Salir: Reclama Tu Sala De Poker En Club Commander"
+          subline="Crea Tu Cuenta Gratis En Smarter.Poker Para Gestionar Listas De Espera, Relojes De Torneos Y Widgets En Vivo."
+        />
       </main>
     </div>
   );
