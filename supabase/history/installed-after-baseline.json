@@ -3037,6 +3037,12 @@
       "sha256": "17a8389ca4d4bf1773977247d1ab0b8d5b6c45402f7b2527223d702cdf86e441",
       "installedVersion": "20261225180534",
       "installedName": "hub_navigation_counts_pins"
+    },
+    {
+      "path": "supabase/migrations/20261225191907_protect_ticket35_from_december_chip_trigger.sql",
+      "sha256": "a82a76bc73a3c0b751bfed2fd8a2e117751c0a0cced4d27fb34ecce53942a3c7",
+      "installedVersion": "20261225191907",
+      "installedName": "protect_ticket35_from_december_chip_trigger"
     }
   ]
 }
