@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getFreshAccessToken } from '../../lib/authUtils';
 import { SURVEY_MINUTES } from '../../lib/playerSurvey/constants.mjs';
+import { SLOW_DOWN_PROMPT, answeredTooFast } from '../../lib/playerSurvey/readingFloor.mjs';
 
 const wrap = { maxWidth: 720, margin: '0 auto', padding: '16px 16px 96px', color: '#f2f7ff' };
 const card = {
@@ -65,6 +66,9 @@ export default function PlayerSurveyApp() {
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState(null);
   const [collecting, setCollecting] = useState(false);
+  const [slowDown, setSlowDown] = useState(false);
+  const shownAt = useRef({ id: '', at: 0 });
+  const slowedIds = useRef(new Set());
 
   const questions = session?.questions || [];
   const question = questions[index] || null;
@@ -122,6 +126,13 @@ export default function PlayerSurveyApp() {
     setDraft(session?.answers?.[question.id] ?? (question.type === 'multi' ? [] : question.type === 'grid' ? {} : question.type === 'slider' ? 5 : ''));
   }, [question, session]);
 
+  // When this question came on screen. Saving another answer does not restart it.
+  useEffect(() => {
+    if (!question || shownAt.current.id === question.id) return;
+    shownAt.current = { id: question.id, at: Date.now() };
+    setSlowDown(false);
+  }, [question]);
+
   const answeredCount = useMemo(() => Object.keys(session?.answers || {}).length, [session]);
 
   async function startSurvey() {
@@ -142,6 +153,18 @@ export default function PlayerSurveyApp() {
   async function saveAndNext() {
     if (!question) return;
     setError('');
+    // One gentle word, the same for every question, before a rushed answer is saved.
+    if (answeredTooFast(question, {
+      shownAt: shownAt.current.at,
+      now: Date.now(),
+      alreadyAnswered: session?.answers?.[question.id] != null,
+      alreadyAsked: slowedIds.current.has(question.id),
+    })) {
+      slowedIds.current.add(question.id);
+      setSlowDown(true);
+      return;
+    }
+    setSlowDown(false);
     try {
       await api('/api/player-survey/answer', {
         method: 'POST',
@@ -192,6 +215,15 @@ export default function PlayerSurveyApp() {
           <p style={{ color: '#bdd0e2', margin: 0 }}>
             We Ask About Demographics, Devices, Interests, Spending Ranges, And Your Poker Play. We Do Not Ask For Social Security Numbers, Government ID, Bank Or Card Numbers, Exact Income, Health, Biometrics, Sexual Orientation, Religion, Political Party, Or Criminal History.
           </p>
+          <div>
+            <strong>Before You Start</strong>
+            <ul style={{ color: '#bdd0e2', margin: '6px 0 0', paddingLeft: 20 }}>
+              <li>Read Each Question All The Way Through.</li>
+              <li>Some Questions Check That You Are Reading.</li>
+              <li>Answer Honestly. There Are No Wrong Opinions.</li>
+              <li>If The Check Fails, You Wait 24 Hours Before Your One Retake.</li>
+            </ul>
+          </div>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
             Completing A Quality Response Pays 1,000 Diamonds Once. Diamonds Are Play Money With No Cash Value. You Can View And Edit Your Answers Later In Settings.
           </p>
@@ -325,6 +357,7 @@ export default function PlayerSurveyApp() {
           </div>
         ))}
 
+        {slowDown && <p role="status" style={{ color: '#86daff', margin: 0 }}>{SLOW_DOWN_PROMPT}</p>}
         {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
           {index > 0 && <button type="button" style={ghost} onClick={() => setIndex(index - 1)}>Back</button>}

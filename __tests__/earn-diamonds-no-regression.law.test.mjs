@@ -332,10 +332,12 @@ test('LAW 5: cold-click cvr < 80% and surveys from screenout-protected partners 
 
 test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on reward sorts, PAGE_SIZE is 48, and Quick Tasks split is gone', () => {
   assert.equal(PAGE_SIZE, 48);
-  assert.equal(DEFAULT_SORT_ID, 'reward_desc');
+  // December 25, 2026: easiest first replaced highest reward first, which opened
+  // the list on 130,000 Diamond games nobody finished. High To Low stays a choice.
+  assert.equal(DEFAULT_SORT_ID, 'easy');
   assert.deepEqual(
     SORT_OPTIONS.map((o) => o.id),
-    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
+    ['easy', 'reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
   );
   assert.deepEqual(
     EARN_MENU_CATEGORIES.map((c) => c.label),

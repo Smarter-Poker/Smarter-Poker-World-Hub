@@ -41,8 +41,9 @@ test('every adapter file is bundled, and nothing looks a module up on disk', () 
     .map((name) => name.replace('.mjs', '')).sort();
   assert.deepEqual(BUNDLED_ADAPTERS.map((adapter) => adapter.id).sort(), files);
   const folder = new URL('../src/lib/offerwall/', import.meta.url);
+  // import() of a written-out path is bundled with the route (paidNotice.mjs). A computed path is not.
   for (const name of readdirSync(folder, { recursive: true }).map(String).filter((item) => item.endsWith('.mjs'))) {
-    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /await import\(|existsSync|readdirSync|pathToFileURL/, `${name} loads code at runtime`);
+    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /import\((?!['"])|existsSync|readdirSync|pathToFileURL/, `${name} loads code at runtime`);
   }
 });
 
