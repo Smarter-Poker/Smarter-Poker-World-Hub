@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
 const PAGE_TITLE = 'Club Commander Live Interactive Demo';
@@ -395,6 +396,13 @@ export default function ClubCommanderDemoPage() {
             <Link href="/club-commander/pricing" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Pricing &amp; Hardware ROI</Link>
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/demo"
+          title="Club Commander Interactive Cardroom Demo"
+          summary="Explore The Live Interactive Club Commander Demo For Poker Rooms: Test Mobile Waitlists, Floor Tablet Table Management, Smart TV Tournament Clocks, And High-Hand Displays Without Installing Hardware."
+          slug="demo"
+        />
       </main>
     </div>
   );

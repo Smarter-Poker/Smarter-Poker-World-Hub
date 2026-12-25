@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
+import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import {
   COMMANDER_CITY_MARKETS,
@@ -231,6 +232,14 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
             ))}
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath={`/club-commander/cities/${market.slug}`}
+          title={`Club Commander Poker Room Software In ${market.city}, ${market.stateCode}`}
+          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $49 A Month After A $1 First Month.`}
+          slug={`city-${market.slug}`}
+          quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.city}, ${market.stateCode} (2027)`}
+        />
       </main>
     </div>
   );

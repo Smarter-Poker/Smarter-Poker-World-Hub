@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 import bravo from '../../src/content/compare/competitors/bravo.mjs';
 import pokeratlas from '../../src/content/compare/competitors/pokeratlas.mjs';
 import facts from '../../src/content/product/facts/club-commander.mjs';
@@ -256,6 +257,13 @@ export default function ClubCommanderComparePage() {
             Deep-Dive: Vs. PokerAtlas TableCaptain
           </Link>
         </div>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/compare"
+          title="Compare Club Commander Vs. Bravo Poker Live & PokerAtlas"
+          summary="Side-By-Side Comparison Of Club Commander By Smarter.Poker Against Bravo Poker Live And PokerAtlas TableCaptain Across Monthly Pricing, Hardware Requirements, Mobile Waitlists, And Tournament Clocks."
+          slug="compare"
+        />
       </main>
     </div>
   );

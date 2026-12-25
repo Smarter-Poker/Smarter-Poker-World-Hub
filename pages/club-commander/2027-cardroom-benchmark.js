@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/2027-cardroom-benchmark';
 const PAGE_TITLE = '2027 Cardroom Operations Benchmark';
@@ -194,6 +195,13 @@ export default function CardroomBenchmark2027Page() {
             </div>
           ))}
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/2027-cardroom-benchmark"
+          title={PAGE_TITLE}
+          summary="2027 US Cardroom Operations Benchmark Comparing Cloud Poker Room Software Costs, Mobile Waitlist Conversion, Smart TV Tournament Clocks, And Hardware Savings Across Live Venues."
+          slug="2027-cardroom-benchmark"
+        />
       </main>
     </div>
   );

@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
 import {
   COMMANDER_INTL_CITY_MARKETS,
@@ -175,6 +176,14 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
             ))}
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath={`/club-commander/global/${market.slug}`}
+          title={`Club Commander Poker Room Software In ${market.city} (${market.countryCode})`}
+          summary={`Cloud Poker Room Software For ${market.city} (${market.countryCode}) Cardrooms And Casinos: Live Waitlists, Multi-Currency Tournament Clocks, And Smart TV Signage Starting At $49 A Month After A $1 First Month.`}
+          slug={`global-${market.slug}`}
+          quickAnswerLabel={`Quick Answer: Cardroom Software In ${market.city} (2027)`}
+        />
       </main>
     </div>
   );

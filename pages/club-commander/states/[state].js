@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
+import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import {
   COMMANDER_STATE_MARKETS,
@@ -253,6 +254,14 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
             ))}
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath={`/club-commander/states/${market.slug}`}
+          title={`Club Commander Poker Room Software In ${market.name} (${market.code})`}
+          summary={`Cloud Poker Room Management Software For ${market.name} (${market.code}) Cardrooms And Social Poker Clubs: Mobile Waitlists, Smart TV Tournament Clocks, And Comps Starting At $49 A Month After A $1 First Month.`}
+          slug={`state-${market.slug}`}
+          quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.name} (2027)`}
+        />
       </main>
     </div>
   );
