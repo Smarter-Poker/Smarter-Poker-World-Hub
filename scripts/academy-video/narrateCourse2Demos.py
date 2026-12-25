@@ -27,7 +27,7 @@ Setup (Kokoro needs Python 3.10 to 3.12):
     uv pip install -p /tmp/ttsenv/bin/python \\
       --index-url https://download.pytorch.org/whl/cpu \\
       --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match \\
-      torch kokoro==0.9.4 soundfile
+      torch==2.7.1 kokoro==0.9.4 soundfile
     VIRTUAL_ENV=/tmp/ttsenv /tmp/ttsenv/bin/python scripts/academy-video/narrateCourse2Demos.py
 """
 
