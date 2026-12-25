@@ -284,13 +284,43 @@ test('OWN 6: figures print in digits, only the source\u2019s own, and a banked s
     assert.match(named('It ended in October.'), /"October"/);
     assert.match(O.checkOurWords(outletStory, { ...retelling, deck: retelling.deck.replace('Las Vegas', 'old Monaco') }).reason, /"Monaco" is not named/);
 
-    const spelled = { headline: 'Miao Leads The Final Table In Las Vegas', deck: 'One thousand seven hundred ten entrants came.', body: 'x', source: O.sourceFingerprint(src) };
+    const spelled = { headline: 'Miao Leads The Final Table In Las Vegas', deck: 'All 1,999 entrants came.', body: 'x', source: O.sourceFingerprint(src) };
     const row = { ...src, metadata_json: { ourWords: spelled } };
     assert.equal(O.currentOurWords(row), null);
     assert.equal(O.printableVaultItems([row])[0].deck, '', 'it does not print');
     assert.equal(O.ownWordsQueue([row], 5).length, 1, 'it is written again');
     assert.ok(O.currentOurWords({ ...src, metadata_json: { ourWords: { ...spelled, deck: 'All 1,710 entrants came.' } } }));
     assert.match(O.buildOwnWordsPrompt([src]).system, /never add one the source does not give/);
+});
+
+test('OWN 7: figures are set in code, whichever writer wrote them', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const as = {
+        'drew one thousand seven hundred ten entrants': 'drew 1,710 entrants',
+        'two point four two zero million dollars': '$2.42 million',
+        'a ten thousand four hundred dollar event': 'a $10,400 event',
+        'one hundred and five entries': '105 entries',
+        'twenty eight players in twenty-seventh place': '28 players in 27th place',
+        'sixty six million chips': '66 million chips',
+        'three hundred seventy thousand dollars': '$370,000',
+        'a 17758000 dollar prize pool and 1710 entries': 'a $17,758,000 prize pool and 1,710 entries',
+        '$100,000 dollars': '$100,000',
+        'twenty first, twenty second, twenty third and thirty eleven': '21st, 22nd, 23rd and thirty eleven',
+        'In 2026 the 2026 entrants': 'In 2026 the 2,026 entrants',
+        'the two thousand twenty seven championship': 'the 2027 championship',
+        'two thousand thirty three entries': '2,033 entries',
+        'fifty million eight hundred twenty five thousand dollars': '$50,825,000',
+        'two million six hundred thousand': '2,600,000',
+        'six players, one bracelet and a three part plan': 'six players, one bracelet and a three part plan',
+        '$2.42 million, 1,316 entries, 9.5 million, 100K, Day 5': '$2.42 million, 1,316 entries, 9.5 million, 100K, Day 5',
+        'one or two million reasons': 'one or 2 million reasons',
+        '888poker and 21.5 percent of 303438 dollars': '888poker and 21.5 percent of $303,438',
+    };
+    for (const [from, to] of Object.entries(as)) assert.equal(O.setFigures(from), to);
+    for (const t of Object.values(as)) assert.equal(O.setFigures(t), t, 'set once is set for good');
+    const src = { ...outletStory, body_text: '', section: 'news_brief', deck: '1,710 entrants played for $2,420,000.' };
+    const row = { ...src, metadata_json: { ourWords: { headline: 'A Record Field Plays In Las Vegas', deck: 'One thousand seven hundred ten entrants played for 2420000 dollars.', body: '', source: O.sourceFingerprint(src) } } };
+    assert.equal(O.printableVaultItems([row])[0].deck, '1,710 entrants played for $2,420,000.', 'a story banked earlier prints right too');
 });
 
 test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {
