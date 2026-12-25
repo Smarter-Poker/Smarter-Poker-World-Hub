@@ -3025,6 +3025,12 @@
       "sha256": "8b588690448f85e7449162078b77bcb6cc794ae7dcb4fde3631ed665b08a1fac",
       "installedVersion": "20261225170600",
       "installedName": "day_one_notice_and_one_promo_message_a_day"
+    },
+    {
+      "path": "supabase/migrations/20261225164843_seed_dec24_active_meta_ads_offer_map.sql",
+      "sha256": "6d23f50031faa364f4d3e6cb1d6f767dfc4ffa8de59ca8cd888ccbfff907291a",
+      "installedVersion": "20261225164843",
+      "installedName": "seed_dec24_active_meta_ads_offer_map"
     }
   ]
 }
