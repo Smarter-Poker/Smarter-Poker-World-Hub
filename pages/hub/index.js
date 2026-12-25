@@ -1,4 +1,5 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { WELCOME_PAGE_PATH, welcomeCardsDue } from '../../src/lib/firstStops.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
    Empire Hub Synchronization Protocol | Next.js Unified
@@ -147,7 +148,9 @@ export default function HubPage() {
                     // (header, back button) does not bounce the player back.
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
                     setRedirectingToWelcome(true);
-                    router.replace('/hub/verify-phone?welcome=1');
+                    // A new player with no referral gets the tutorial and the
+                    // welcome cards, never the referral offer card.
+                    router.replace(welcomeCardsDue(authUser, window.localStorage) ? WELCOME_PAGE_PATH : '/hub/verify-phone?welcome=1');
                 }
             } catch (_e) { /* never block the hub on this */ }
         };

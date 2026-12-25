@@ -1,0 +1,112 @@
+// The new-player welcome cards for a signup with NO referral code (Dan, 2026-12-25).
+// Order for that player: the opening, the tutorial (watched or skipped), the
+// Welcome Aboard card, and, after Claim 500 Free Diamonds has been verified or
+// skipped, the Choose Your First Stop card. One file owns the copy, the
+// destinations and the page addresses so the two cards can never disagree.
+import { KINGS_CLUB_JOIN_PATH } from './promoCampaigns/promoSignupStorage.mjs';
+import { isSafeRedirectPath } from './security/safeRedirect.mjs';
+import { ACADEMY_SIGNUP_NEXT, signupCameFromReferral } from './signupExperience.mjs';
+
+export const WELCOME_PAGE_PATH = '/hub/welcome';
+export const HOME_PATH = '/hub';
+
+/** Where Skip and X go: the page the player was on their way to, or the World Hub. */
+export function welcomeNextFromQuery(next) {
+    const value = Array.isArray(next) ? next[0] : next;
+    if (!isSafeRedirectPath(value)) return null;
+    return /^\/(?:auth|hub\/welcome|hub\/verify-phone)(?:[/?#]|$)/.test(value) || value === HOME_PATH ? null : value;
+}
+
+export function welcomePath({ step = null, next = null } = {}) {
+    const params = new URLSearchParams();
+    if (step === 'first-stop') params.set('step', 'first-stop');
+    const target = welcomeNextFromQuery(next);
+    if (target) params.set('next', target);
+    const query = params.toString();
+    return query ? `${WELCOME_PAGE_PATH}?${query}` : WELCOME_PAGE_PATH;
+}
+
+/** Claim goes to the phone-only verification; done or skipped both come back for the second card. */
+export function claimDiamondsPath(next = null) {
+    return `/hub/verify-phone?choice=phone&next=${encodeURIComponent(welcomePath({ step: 'first-stop', next }))}`;
+}
+
+/** An address that itself carries an invitation: a club invite, a join code or a referral. */
+export function isInvitedDestination(path) {
+    if (!isSafeRedirectPath(path)) return false;
+    const url = new URL(path, 'https://same.origin.invalid');
+    return /^\/(?:hub\/club-arena\/invite|club-invite|i)\//.test(url.pathname)
+        || ['ref', 'invite', 'i', 'join', 'pt'].some((key) => url.searchParams.has(key));
+}
+
+/**
+ * Did a referral bring this player? Every signal signupCameFromReferral knows,
+ * except that a plain Club Arena address kept as club_join_path is only where
+ * they were headed. It counts when the address itself carries an invitation.
+ */
+export function referralMetadata(metadata) {
+    if (!metadata || typeof metadata !== 'object') return metadata;
+    const { club_join_path: joinPath, ...rest } = metadata;
+    return isInvitedDestination(joinPath) ? metadata : rest;
+}
+export function playerHasReferral({ signals = [], metadata = null } = {}) {
+    return signupCameFromReferral({ signals, metadata: referralMetadata(metadata) });
+}
+
+/**
+ * THE ONE RULE for a new player's first screen after the opening. Returns the
+ * welcome page for a player with no referral, carrying where they were headed,
+ * or null when the offer page (or a Commander or sign-in page) keeps them.
+ * Every door that signs a new player in asks this; none decides it alone.
+ */
+export function newPlayerFirstScreen({ referral = false, destination = null, paidTraining = false } = {}) {
+    if (referral || isInvitedDestination(destination)) return null;
+    if (typeof destination === 'string' && /^\/(?:auth|commander|hub\/verify-phone)(?:[/?#]|$)/.test(destination)) return null;
+    // The Academy is only the old default landing, unless an ad promised it.
+    const headed = destination === ACADEMY_SIGNUP_NEXT && !paidTraining ? null : destination;
+    return welcomePath({ next: headed });
+}
+
+// Accounts older than the cards already had their first screens.
+const WELCOME_CARDS_SINCE = Date.parse('2026-12-25T06:00:00Z');
+const welcomeShownKey = (userId) => `sp:welcome-cards:v1:${userId}`;
+
+/** Still owed the welcome cards: a new, unreferred account this device has not shown them to. */
+export function welcomeCardsDue(user, storage = null) {
+    if (!user?.id || !(Date.parse(user.created_at || '') >= WELCOME_CARDS_SINCE)) return false;
+    if (playerHasReferral({ signals: [user.app_metadata?.signup_referral?.code], metadata: user.user_metadata })) return false;
+    try { return storage?.getItem(welcomeShownKey(user.id)) !== '1'; } catch { return false; }
+}
+
+export function recordWelcomeCards(userId, storage = null) {
+    try { if (userId) storage?.setItem(welcomeShownKey(userId), '1'); } catch { /* storage is optional */ }
+}
+
+export const FIRST_STOPS = Object.freeze([
+    Object.freeze({ id: 'kings-club', title: 'Join Kings Club', line: 'Play Live Games And Tournaments In The Private Club Arena', href: KINGS_CLUB_JOIN_PATH }),
+    Object.freeze({ id: 'training', title: 'Play & Train For Free', line: '100+ Poker Training Games', href: '/hub/training' }),
+    Object.freeze({ id: 'poker-near-me', title: 'Poker Near Me', line: 'Find Tournaments, Cash Games And Venues Around The Country', href: '/hub/poker-near-me/lobby' }),
+]);
+
+export const WELCOME_ABOARD_COPY = Object.freeze({
+    pill: 'Welcome Aboard',
+    title: 'Welcome To Smarter.Poker',
+    subtitle: 'Your Free Account Is Ready.',
+    bonusTitle: 'Free Welcome Bonus',
+    claim: 'Claim 500 Free Diamonds',
+    stopsTitle: 'Choose Your First Stop',
+    skip: 'Skip And Explore On My Own',
+    close: 'Close',
+});
+
+export const FIRST_STOP_COPY = Object.freeze({
+    title: 'Choose Your First Stop',
+    skip: 'Skip And Explore On Your Own',
+    close: 'Close',
+});
+
+/** Which card the welcome page shows for its address. */
+export function welcomeStepFromQuery(step) {
+    const value = Array.isArray(step) ? step[0] : step;
+    return value === 'first-stop' ? 'first-stop' : 'welcome';
+}

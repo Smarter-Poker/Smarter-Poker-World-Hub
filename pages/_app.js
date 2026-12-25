@@ -390,6 +390,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/tournaments',
   '/hub/trivia/survival',
   '/hub/verify-phone',
+  '/hub/welcome',
   '/hub/wire',
   '/hub/wire/[edition]',
 ]);
@@ -1240,12 +1241,15 @@ export default function App({ Component, pageProps }) {
     (router?.pathname && router.pathname.startsWith('/embed/')) ||
     resolvedPath.startsWith('/embed/')
   );
-  const hideGlobalChrome = isEmbedded || isEmbedRoute;
+  // /hub/welcome is a new player's first screens. No header, dock, banner or
+  // prompt may draw over or before them (CLAUDE.md 10.73).
+  const isFirstRunScreen = router.pathname === '/hub/welcome';
+  const hideGlobalChrome = isEmbedded || isEmbedRoute || isFirstRunScreen;
   const isAcademyLessonReader =
     (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
     (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isEmbedRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && hideGlobalChrome)
+    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isEmbedRoute && !isFirstRunScreen && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && hideGlobalChrome)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
@@ -1481,7 +1485,7 @@ export default function App({ Component, pageProps }) {
                                   </OperatorConsoleShell>
                                 ) : (
                                   <>
-                                    {hubPageNeedsHeader && <UniversalHeader />}
+                                    {!isFirstRunScreen && hubPageNeedsHeader && <UniversalHeader />}
                                     {renderWithPageLayout(<Component {...pageProps} />)}
                                   </>
                                 )}
@@ -1550,7 +1554,7 @@ export default function App({ Component, pageProps }) {
                                 </>
                               )}
                               <ToastProvider>
-                                {!isTvDisplayRoute && !isPrintProofRoute && !isEmbedRoute && (
+                                {!isFirstRunScreen && !isTvDisplayRoute && !isPrintProofRoute && !isEmbedRoute && (
                                   <HubErrorBoundary name="Notification Prompt" fallback={<></>}>
                                     {automaticPlayerWrites && <GlobalNotificationPrompt />}
                                   </HubErrorBoundary>
@@ -1559,12 +1563,12 @@ export default function App({ Component, pageProps }) {
                                   <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
                                     <ServiceWorkerUpdater />
                                     {!isTvDisplayRoute && !isPrintProofRoute && <PwaUpdatePill />}
-                                    {!isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
+                                    {!isFirstRunScreen && !isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
                                       <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
                                     )}
                                   </HubErrorBoundary>
                                 )}
-                                {!isEmbedRoute && !isTvDisplayRoute && (
+                                {!isEmbedRoute && !isTvDisplayRoute && !isFirstRunScreen && (
                                   <HubErrorBoundary name="Proactive Help" fallback={<></>}>
                                     <ProactiveHelp
                                       onAccept={() => {

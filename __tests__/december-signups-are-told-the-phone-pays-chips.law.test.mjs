@@ -80,10 +80,13 @@ test('the page hands both screens the date the account was made', () => {
     assert.equal(page.match(/signedUpAt=\{user\?\.created_at\}/g)?.length, 2);
 });
 
+// 2026-12-25: the zero-flash hold moved from this page's own effect to the one
+// gate every first screen shares (CLAUDE.md 10.73). The gate is part of
+// `checking`, decided before paint, so Pick Your Welcome cannot draw ahead of it.
+// Its behaviour is proven in the-spade-boom-is-first-on-first-sign-in.law.test.mjs.
 test('referral welcome plays the Spade Boom before revealing Pick Your Welcome with zero flash', () => {
-    const page = read('pages/hub/verify-phone.js');
-    assert.match(page, /const waitingForSpadeBurst = Boolean\(/);
-    assert.match(page, /data-testid="verify-welcome-spade-burst-stage"/);
-    assert.match(page, /setSpadeBurstSettled\(true\)/);
-    assert.match(page, /sessionStorage\.setItem\('signin_opening_played', 'true'\)/);
+    const page = readFileSync(new URL('../pages/hub/verify-phone.js', import.meta.url), 'utf8');
+    assert.match(page, /const checking = authChecking \|\| !user\?\.id \|\| !profileChecked \|\| !openingSettled;/);
+    assert.match(page, /stage === 'choose' && !checking && !alreadyVerified \? \(\s*<VerifyWelcomeChoice/);
+    assert.match(page, /<>\s*\{OpeningComponent\}/);
 });

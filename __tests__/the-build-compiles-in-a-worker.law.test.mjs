@@ -108,6 +108,17 @@ test('server minification stays off, MinifyPlugin concurrency is bounded, disk c
   );
 });
 
+test('build:vercel keeps two allocator arenas, so a stale restored cache fits under the ceiling (2026-12-25)', () => {
+  // Compilers allocate from many threads. glibc gives each its own arena and
+  // keeps what is freed there, outside the V8 heap cap. Built from the cache of
+  // an older commit, as Vercel builds main, PR #4778 was refused at 6,078 and
+  // 6,024 MB. Same target and warm source, runs 51846299964 and 51846475306:
+  // compile 5,885 -> 5,689 MB, static generation 5,428 -> 4,922 MB, same time.
+  // Lower the memory; do not raise the 6,000 MB ceiling.
+  const build = JSON.parse(read('package.json')).scripts['build:vercel'];
+  assert.match(build, /&& MALLOC_ARENA_MAX=2 NODE_OPTIONS='--max-old-space-size=4096' next build --webpack/);
+});
+
 test('nothing in the build is made incompatible with the build worker', () => {
   // Next refuses parallelServerCompiles / parallelServerBuildTraces without
   // build workers, and --experimental-debug-memory-usage does not run with

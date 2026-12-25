@@ -6,6 +6,16 @@ const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const source = () =>
     window.matchMedia?.('(orientation: portrait)').matches ? '/intro/vortex-tall.mp4' : '/intro/vortex-wide.mp4';
 
+// When an opening last finished in this document. The first-sign-in gate reads
+// it so the World Hub's opening and the welcome gift's never both play for one
+// sign-in (src/lib/firstSignInOpening.mjs). Memory only: a new document starts at 0.
+let openingFinishedAt = 0;
+export const lastOpeningFinishedAt = () => openingFinishedAt;
+
+// Above the site header (10050 with its menu open) and every banner, dock and
+// prompt. At 10000 the header stayed on top of the opening.
+export const OPENING_Z_INDEX = 2147483000;
+
 interface CinematicIntroProps {
     onComplete: () => void;
     duration?: number;
@@ -26,6 +36,7 @@ export function CinematicIntro({
     useEffect(() => {
         const movie = videoRef.current;
         if (reduced()) {
+            openingFinishedAt = Date.now();
             complete.current();
             return;
         }
@@ -34,6 +45,7 @@ export function CinematicIntro({
         const finish = () => {
             if (done) return;
             done = true;
+            openingFinishedAt = Date.now();
             window.clearTimeout?.(deadline);
             cancelAnimationFrame(frame);
             movie?.pause();
@@ -109,13 +121,13 @@ export function CinematicIntro({
             style={{
                 position: 'fixed',
                 inset: 0,
-                zIndex: 10000,
+                zIndex: OPENING_Z_INDEX,
                 background: '#020306',
                 display: 'grid',
                 placeItems: 'center',
             }}
         >
-            <strong style={{ color: 'white', fontSize: 'clamp(22px,6vw,76px)' }}>SMARTER.POKER</strong>
+            <strong style={{ color: 'white', fontSize: 'clamp(22px,6vw,76px)', fontFamily: 'Arial, Helvetica, sans-serif' }}>SMARTER.POKER</strong>
             <video
                 ref={videoRef}
                 muted
