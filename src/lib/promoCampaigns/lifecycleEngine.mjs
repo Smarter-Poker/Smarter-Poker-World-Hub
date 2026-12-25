@@ -1,7 +1,7 @@
 /**
  * Automated Player Lifecycle Retention Engine (World Hub)
  *
- * Evaluates and dispatches three strict non-repeating player retention triggers
+ * Evaluates and dispatches strict non-repeating player retention triggers
  * while recording permanent deterministic UUID markers in
  * `public.newsletter_campaigns.article_ids` under `[Lifecycle] ...`:
  *
@@ -20,6 +20,11 @@
  *   3. `vip_diamond_nudge` (Max Once Per 60 Days):
  *      Human profiles whose `vip_expires_at` is within `[now - 3d, now + 3d]`
  *      OR who hold `diamonds >= 500` and have been inactive `14..20` days.
+ *
+ *   4. `low_chips` (Once Per Spell, Max One Per 7 Days, Two Per 30 Days):
+ *      Players out of chips, very low, or holding locked promo chips unplayed for
+ *      a week. Runs hourly from its own module
+ *      (`lowChipsNotice.mjs`) with its own receipts; copy in `lowChipsEmail.mjs`.
  *
  * Palette Law: Vanguard teal (#4fc1b3), blue (#60a5fa), white (#ffffff), and
  * dark slate (#05070a / #0b1118 / #101a25) ONLY. Zero yellow/purple hexes,
@@ -46,6 +51,7 @@ import {
     parseCampaignSectionClicks,
     parseCampaignTelemetrySummary,
 } from '../newsletter/campaignTelemetry.mjs';
+import { renderLowChipsEmail } from './lowChipsEmail.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -80,13 +86,13 @@ export {
 
 export const LIFECYCLE_CAMPAIGN_SUBJECT = '[Lifecycle] Automated Retention Triggers';
 export const LIFECYCLE_SUBJECT_PREFIX = '[Lifecycle]';
-export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge'];
+export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge', 'low_chips'];
 
 const PAGE_SIZE = 1000;
 const IN_BATCH_SIZE = 100;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
+export const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
 const PERMANENT_SMS_ERROR_CODES = new Set([30004, 30005, 30006, 21211, 21610, 21614]);
 
 function escapeHtml(value) {
@@ -156,7 +162,7 @@ async function fetchPaged(queryBuilderFactory, maxRows = 25000) {
     return rows;
 }
 
-async function defaultSendLifecycleEmail({
+export async function defaultSendLifecycleEmail({
     to,
     subject,
     html,
@@ -165,6 +171,7 @@ async function defaultSendLifecycleEmail({
     headers = null,
     tags = null,
     idempotencyKey = null,
+    replyTo = null,
     fetchImpl = fetch,
 }) {
     const apiKey = resendApiKey();
@@ -183,6 +190,7 @@ async function defaultSendLifecycleEmail({
                 html,
                 text,
                 ...(headers ? { headers } : {}),
+                ...(replyTo ? { reply_to: replyTo } : {}),
                 ...(Array.isArray(tags) && tags.length > 0 && attempt === 1 ? { tags } : {}),
             };
             const res = await fetchImpl('https://api.resend.com/emails', {
@@ -207,6 +215,7 @@ async function defaultSendLifecycleEmail({
 }
 
 export function renderLifecycleEmail({
+    lowChips = null,
     trigger,
     username = '',
     userId = '',
@@ -219,6 +228,12 @@ export function renderLifecycleEmail({
     subjectPrefix = '',
     nowMs = Date.now(),
 } = {}) {
+    if (trigger === 'low_chips') {
+        return renderLowChipsEmail({
+            lowChips, username, siteUrl: siteUrl || DEFAULT_SITE_URL, unsubscribeUrl, preferencesUrl, subjectPrefix,
+            link: (url) => appendNewsletterUtm(url, { source: 'lifecycle', medium: 'email', campaign: 'low_chips', content: 'cta' }),
+        });
+    }
     const cleanSite = String(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const cleanPostal = String(postalAddress || DEFAULT_POSTAL_ADDRESS).trim();
     const greeting = username ? `Hi @${username},` : 'Hi there,';

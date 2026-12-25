@@ -111,6 +111,8 @@ function routeExistsInRepo(urlPathname) {
     const clean = String(urlPathname || '').replace(/\/+$/, '') || '/';
     if (clean === '/') return fs.existsSync(path.join(ROOT, 'pages/index.js'));
     if (clean === '/hub/club-arena') return true; // Rewritten to Club Arena origin in next.config.js / vercel.json
+    // Club Arena pages the low chips notice opens (src/App.tsx there: "wallet", "clubs/:clubId/promotions").
+    if (/^\/hub\/club-arena\/(?:wallet|clubs\/[0-9a-f-]{36}\/promotions)$/.test(clean)) return true;
     if (/^\/hub\/wire\/[^/]+$/.test(clean)) {
         return fs.existsSync(path.join(ROOT, 'pages/hub/wire/[edition].js'));
     }
@@ -250,6 +252,12 @@ test('LAW 1: every <img> in Weekly Wire, Welcome, Lifecycle, and Promo emails us
             const decoded = decodeHtmlAttr(rawAttr);
             const parsed = new URL(decoded);
             assert.equal(parsed.origin, 'https://smarter.poker', `External image host forbidden in email: ${decoded}`);
+            // Email art we host ourselves: PNG or JPEG, on disk, and opened to mail apps in next.config.js.
+            if (/^\/images\/email\/[a-z0-9-]+\.(?:png|jpg)$/.test(parsed.pathname)) {
+                assert.ok(fs.existsSync(path.join(ROOT, 'public', parsed.pathname)), `Missing email art: ${decoded}`);
+                assert.match(fs.readFileSync(path.join(ROOT, 'next.config.js'), 'utf8'), /source: '\/images\/email\/:path\*',\s*headers: \[\s*\{\s*key: 'Cross-Origin-Resource-Policy',\s*value: 'cross-origin'/);
+                continue;
+            }
             assert.equal(parsed.pathname, EMAIL_IMAGE_PATH, `Email images must use ${EMAIL_IMAGE_PATH}: ${decoded}`);
 
             if (parsed.searchParams.get('brand') === 'crest' || parsed.searchParams.get('fallback') === '1') {

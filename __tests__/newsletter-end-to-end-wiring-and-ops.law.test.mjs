@@ -528,7 +528,8 @@ test('LAW P2-6: all 4 email engines include masthead crest, hidden preheader, Em
         assert.match(item.html, /mso-hide:all/, 'Every email must include hidden inbox preheader');
         assert.match(
             item.html,
-            /https:\/\/smarter\.poker\/api\/news\/email-image\?brand=crest/,
+            // The official logo (Dan, 2026-12-17) is hosted art; older mails still carry the crest.
+            /https:\/\/smarter\.poker\/(?:api\/news\/email-image\?brand=crest|images\/email\/smarter-poker-logo\.png)/,
             'Every email must include the first-party Smarter.Poker masthead crest'
         );
         assert.match(item.html, /Email Preferences/, 'Every email must expose 1-click Email Preferences');

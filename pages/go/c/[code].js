@@ -1,0 +1,59 @@
+/**
+ * smarter.poker/go/c/<code> - the short link in a low chips notice.
+ *
+ * With an agent or club owner who published a number for deposits, it opens
+ * the player's own messages app with the request already written, exactly as
+ * the promotions page does. Mail apps drop sms: links, so the hop is here.
+ * Without one it goes straight to the club wallet or the bonus page, and a
+ * promo reminder goes to the club lobby. The
+ * number is read now, not when the notice was sent, and is never shown to a
+ * link-preview crawler.
+ */
+import Head from 'next/head';
+import { useEffect } from 'react';
+import { isLinkPreviewBot } from '../../../src/lib/clubInvite';
+import { hostMessage } from '../../../src/lib/promoCampaigns/lowChipsEmail.mjs';
+import styles from '../../../styles/LowChips.module.css';
+
+const HOME = '/hub/club-arena/';
+const go = (destination) => ({ redirect: { destination, permanent: false } });
+
+export async function getServerSideProps({ params, req, res }) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const code = String(params?.code || '').toLowerCase();
+    if (!/^[0-9a-f]{12}$/.test(code) || isLinkPreviewBot(req.headers['user-agent'])) return go(HOME);
+    let notice = null;
+    try {
+        const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
+        ({ data: notice } = await createClient().rpc('fn_low_chips_open', { p_code: code }));
+    } catch { /* an unreadable notice still opens Club Arena */ }
+    if (!notice?.club_id) return go(HOME);
+    const bonusPercent = Number(notice.bonus_percent) || 0;
+    if (notice.stage === 'promo') return go(`/hub/club-arena/clubs/${notice.club_id}`);
+    const wallet = `/hub/club-arena/wallet?club=${notice.club_id}`;
+    const phone = notice.host?.phone;
+    if (!/^\+[1-9][0-9]{7,14}$/.test(String(phone))) return go(bonusPercent > 0 ? `/hub/club-arena/clubs/${notice.club_id}/promotions` : wallet);
+    const words = hostMessage({ stage: notice.stage, bonusPercent, playerNumber: notice.player_number });
+    return { props: { words, wallet, club: notice.club_name, who: notice.host.kind === 'agent' ? 'Agent' : 'Club Owner', href: `sms:${phone}?&body=${encodeURIComponent(words)}` } };
+}
+
+export default function LowChipsLink({ words, wallet, club, who, href }) {
+    // A phone opens the message by itself; the button is there when it does not.
+    useEffect(() => {
+        if (window.matchMedia('(pointer: coarse)').matches) window.location.href = href;
+    }, [href]);
+    return (
+        <main className={styles.page}>
+            <Head><title>{`Text Your ${who} | Smarter.Poker`}</title><meta name="robots" content="noindex,nofollow" /></Head>
+            <div className={styles.card}>
+                <img className={styles.logo} src="/images/email/smarter-poker-logo.png" alt="Smarter.Poker" width="130" />
+                <h1 className={styles.title}>Text Your {who}</h1>
+                <p className={styles.lead}>Get More Chips In {club}. Your Message Is Already Written.</p>
+                <p className={styles.words}>{words}</p>
+                <a className={styles.blue} href={href}>Open My Messages</a>
+                <a className={styles.chrome} href={wallet}>Open My Club Wallet</a>
+            </div>
+        </main>
+    );
+}
