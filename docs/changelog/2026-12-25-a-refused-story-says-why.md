@@ -15,3 +15,11 @@ of them held back 169 stories that were never tried.
 
 The checks themselves, copied text included, are unchanged.
 Guards: OWN 3, OWN 5, STRAT 8, AUTO 13.
+
+## One or two pieces a call (same day)
+
+The reasons now kept on the rows showed the rest: asked for six stories or three
+strategy spots at once, the backup writer cut every one short (57 to 76 words
+where 110 to 140 were asked for). Stories go two a call, eight calls side by
+side; strategy spots one a call. Lengths are also given as a count of sentences,
+and the backup takes a short reasoning step. The time limits are unchanged.

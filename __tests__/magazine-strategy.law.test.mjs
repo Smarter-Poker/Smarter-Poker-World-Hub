@@ -290,20 +290,19 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
         },
     });
     const icm = spots.find((s) => s.slug === SPOT_SLUG);
+    const asked = [];
     const writer = async ({ user }) => {
-        // The second ask carries only what was refused, each with its problem.
-        if (/These versions were refused/.test(user)) {
-            assert.doesNotMatch(user, /push-fold-10bb-btn-k5o/, 'a write-up that passed is not asked for again');
-            assert.match(user, /answer does not match the spot/);
-            return '{"spots":[]}';
-        }
-        assert.match(user, /push-fold-10bb-btn-k5o/, 'the writer is given the month\'s spots');
-        return JSON.stringify({ spots: [{ slug: icm.slug, ...VALID }, { slug: spots[0].slug, ...VALID, headline: 'Bad', answerKey: 'Z' }] });
+        asked.push(user);
+        if (/push-fold-10bb-btn-k5o/.test(user)) return JSON.stringify({ spots: [{ slug: icm.slug, ...VALID }] });
+        return JSON.stringify({ spots: [{ slug: spots[0].slug, ...VALID, headline: 'Bad', answerKey: 'Z' }] });
     };
     const rows = [{ id: 'row-icm', source_id: icm.slug, metadata_json: { slug: icm.slug } }];
     const out = await desk.runStrategyDesk(fakeSb(rows), { period: '2026-12', apiKey: 'k', writer, upsertRows: async (_sb, r) => upserts.push(...r) });
     assert.equal(out.queued, 3);
     assert.equal(out.written, 1, 'the valid write-up is banked');
+    assert.equal(asked.filter((u) => u.includes(icm.slug)).length, 1, 'a write-up that passed is not asked for again');
+    assert.ok(asked.every((u) => spots.filter((x) => u.includes(`"slug":"${x.slug}"`)).length === 1), 'one spot a call');
+    assert.ok(asked.some((u) => /answer does not match the spot/.test(u)), 'a refused one goes back with its problem');
     assert.equal(out.rejected, 2);
     assert.equal(updates.length, 1);
     assert.equal(updates[0].id, 'row-icm');
@@ -338,7 +337,7 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
 
 test('STRAT 8: the desk asks for what fits, and a refused write-up goes back once with what to correct', async () => {
     // On 2026-12-24 the desk asked for up to 90 words in 410 characters, and refused all three it got.
-    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/45 to (\d+) words in all/)[1]);
+    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/45 to (\d+) words, never/)[1]);
     assert.ok(longest * 6.5 <= desk.STRATEGY_ANALYSIS_MAX_CHARS, 'the words asked for fit the characters allowed');
     assert.ok(longest >= 50);
 
@@ -349,25 +348,25 @@ test('STRAT 8: the desk asks for what fits, and a refused write-up goes back onc
     const sb = { from: () => q };
     const long = { ...VALID, analysis: [`${VALID.analysis[0]} ${'More words here. '.repeat(30)}`] };
     const asks = [];
+    const mine = () => asks.filter((u) => u.includes(icm.slug));
     const writer = (tick = () => {}) => async ({ user }) => {
         asks.push(user);
         tick();
-        return JSON.stringify({ spots: [{ slug: icm.slug, ...(asks.length === 1 ? long : VALID) }] });
+        return JSON.stringify({ spots: [{ slug: icm.slug, ...(mine().length === 1 ? long : VALID) }] });
     };
     const out = await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer() });
-    // The other two spots are never answered, so the desk asks its last time and stops.
-    assert.equal(asks.length, 3, 'two corrections at most');
-    assert.doesNotMatch(asks[2], new RegExp(icm.slug), 'the corrected one is done');
-    assert.match(asks[1], /analysis length: \d+ words and \d+ characters, allowed 35 to 95 words and at most \d+ characters/, 'it is told what to correct');
+    assert.equal(mine().length, 2, 'the corrected one is done');
+    assert.match(mine()[1], /analysis length: \d+ words and \d+ characters, allowed 35 to 95 words and at most \d+ characters/, 'it is told what to correct');
+    // The other two are never answered: asked, then corrected twice at most.
+    for (const s of others) assert.equal(asks.filter((u) => u.includes(s.slug)).length, 3, s.slug);
     assert.equal(out.written, 1);
     assert.deepEqual(banked, ['row']);
-    assert.ok(others.every((s) => asks[1].includes(s.slug)), 'one it never answered is asked for again too');
 
     // A slow first answer leaves no time for a second.
     asks.length = 0;
     let now = 0;
     await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer(() => { now += 21_000; }), clock: () => now });
-    assert.equal(asks.length, 1);
+    assert.equal(asks.length, 3, 'each spot once');
 });
 
 test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors fail the run (needs the API server packages)', async () => {

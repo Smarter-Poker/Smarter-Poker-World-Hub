@@ -485,7 +485,8 @@ test('AUTO 11: a backup writer takes over when the main one turns work away, for
 test('AUTO 13: a refresh written by the backup finishes inside the five minutes it has', async () => {
     const wire = read('src/lib/magazine/featureWire.mjs');
     const body = wire.slice(wire.indexOf('async function callBackupWriter'), wire.indexOf('async function callMainWriter'));
-    assert.match(body, /reasoning_effort: 'none'/, 'no reasoning step: it used up the first live run');
+    assert.match(body, /reasoning_effort: 'low'/, 'a short reasoning step: none missed the lengths asked for, the default ran out of time');
+    assert.match(read('src/lib/magazine/ownWords.mjs'), /batch = 2, lanes = 8/, 'two stories a call: six at once were all cut short');
     const callMs = Number(body.match(/AbortSignal\.timeout\(([\d_]+)\)/)[1].replace(/_/g, ''));
     const api = read('pages/api/news/magazine.js');
     const startMs = Number(api.match(/limit: 48, startWithinMs: ([\d_]+)/)[1].replace(/_/g, ''));
@@ -499,7 +500,7 @@ test('AUTO 13: a refresh written by the backup finishes inside the five minutes 
     const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_brief', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
     const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: rows, error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
     const sb = { from: () => chain };
-    const run = async (writer, opts = {}) => runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', limit: 30, writer, ...opts });
+    const run = async (writer, opts = {}) => runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', limit: 30, batch: 6, lanes: 3, writer, ...opts });
 
     let open = 0;
     let most = 0;

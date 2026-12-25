@@ -198,7 +198,7 @@ export function buildStrategyDeskPrompt(spots = []) {
         'Say "solver" only when the verdict starts with "Solver Verdict", and "Nash" only when it starts with "Nash Verdict". Do not copy sentences from the explanation.',
         `headline: Title Case (every word capitalised), 16 to ${STRATEGY_HEADLINE_MAX} characters, a fresh headline about the lesson, not the spot title.`,
         'lead: one or two sentences, 12 to 40 words, telling the reader what to weigh before choosing, without giving the answer away. Use an empty string when "leadRoom" is under 80.',
-        `analysis: two short paragraphs of two sentences each, 45 to ${STRATEGY_ANALYSIS_AIM_WORDS} words in all and never more than ${STRATEGY_ANALYSIS_MAX_CHARS} characters, explaining the verdict: first why the correct option is right, then why the tempting alternative costs more.`,
+        `analysis: two short paragraphs, four full sentences of 12 to 15 words in all (45 to ${STRATEGY_ANALYSIS_AIM_WORDS} words, never more than ${STRATEGY_ANALYSIS_MAX_CHARS} characters): why the correct option is right, then why the tempting alternative costs more. Fewer than 35 words is refused.`,
         `takeaway: one sentence, 8 to 24 words, at most ${STRATEGY_TAKEAWAY_MAX_CHARS} characters, a rule the reader can take to the table.`,
         'answerKey: the key of the correct option, exactly as given.',
         'No em dashes, no en dashes, no hyphens used as dashes, no arrows, no tildes, no dollar signs, no emoji, no links.',
@@ -267,16 +267,26 @@ export async function runStrategyDesk(
         summary.errors.push('writer key missing');
         return summary;
     }
+    // One spot a call, side by side: asked for three at once, the writer cut all
+    // three short (2026-12-25).
     const askedAt = clock();
-    let written = [];
-    try {
-        const { system, user } = buildStrategyDeskPrompt(queue);
-        written = parseSpots(await writer({ system, user, apiKey, fetchImpl }));
-    } catch (err) {
-        summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
-        return summary;
-    }
-    const bySlug = new Map(written.map((w) => [str(w?.slug), w]));
+    const bySlug = new Map();
+    const ask = async (list, build, slugOf) => {
+        let failed = false;
+        await Promise.all(list.map(async (entry) => {
+            try {
+                const { system, user } = build([entry]);
+                const mine = parseSpots(await writer({ system, user, apiKey, fetchImpl })).find((w) => str(w?.slug) === slugOf(entry));
+                if (mine) bySlug.set(slugOf(entry), mine);
+            } catch (err) {
+                // The same refusal of every spot is reported once.
+                if (!failed) summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+                failed = true;
+            }
+        }));
+        return !failed;
+    };
+    if (!(await ask(queue, buildStrategyDeskPrompt, (spot) => spot.slug)) && !bySlug.size) return summary;
     // On 2026-12-24 all three were refused for length, and the writer was never
     // told. A refused write-up is asked for again with its problem, at most twice, when the
     // first answer came quickly enough to leave the refresh time for a second.
@@ -284,20 +294,11 @@ export async function runStrategyDesk(
         queue
             .map((spot) => ({ spot, raw: bySlug.get(spot.slug), ...checkStrategyWriteup(spot, bySlug.get(spot.slug)) }))
             .filter((r) => !r.writeup);
-    for (let ask = 0; ask < 2; ask += 1) {
+    for (let round = 0; round < 2; round += 1) {
         const refused = stillRefused();
         if (!refused.length || clock() - askedAt > correctWithinMs) break;
         summary.corrected = (summary.corrected || 0) + refused.length;
-        try {
-            const { system, user } = buildStrategyCorrectionPrompt(refused);
-            for (const w of parseSpots(await writer({ system, user, apiKey, fetchImpl }))) {
-                const mine = refused.find((r) => r.spot.slug === str(w?.slug));
-                if (mine) bySlug.set(mine.spot.slug, w);
-            }
-        } catch (err) {
-            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
-            break;
-        }
+        if (!(await ask(refused, buildStrategyCorrectionPrompt, (r) => r.spot.slug))) break;
     }
     for (const spot of queue) {
         const { writeup, reason } = checkStrategyWriteup(spot, bySlug.get(spot.slug));
