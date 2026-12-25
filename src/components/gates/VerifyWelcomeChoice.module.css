@@ -29,7 +29,7 @@
 
 /*
  * 9:16 Stage — Width-driven with exact 1125/2000 aspect ratio matching
- * public/images/pick-your-welcome-ref.jpg so percentage coordinates map 1:1
+ * public/images/pick-your-welcome-ref.webp so percentage coordinates map 1:1
  * to the 3D artwork across mobile (375–430px) and desktop (1440x900).
  */
 .stage {
@@ -38,7 +38,7 @@
   width: min(100vw, 480px, calc(100dvh * 1125 / 2000));
   aspect-ratio: 1125 / 2000;
   container-type: inline-size;
-  background-image: url('/images/pick-your-welcome-ref.jpg');
+  background-image: url('/images/pick-your-welcome-ref.webp');
   background-repeat: no-repeat;
   background-position: center;
   background-size: 100% 100%;

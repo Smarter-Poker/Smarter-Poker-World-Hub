@@ -3,9 +3,9 @@ import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import styles from './VerifyWelcomeChoice.module.css';
 
 /*
- * THE PICK-ONE WELCOME STEP — Luxury 3D Takeover (1:1 clone of pick-your-welcome-ref.jpg).
+ * THE PICK-ONE WELCOME STEP - Luxury 3D Takeover (1:1 clone of pick-your-welcome-ref).
  *
- * Uses `/images/pick-your-welcome-ref.jpg` as the 9:16 3D artwork backdrop
+ * Uses `/images/pick-your-welcome-ref.webp` as the 9:16 3D artwork backdrop
  * (diamond, poker chips, leather rail, gold corner brackets, phone icon, lighting)
  * with precision-aligned interactive HTML/CSS cards, live dynamic status pill,
  * tactile 3D buttons, and GPU-accelerated shimmer/aura animations.
