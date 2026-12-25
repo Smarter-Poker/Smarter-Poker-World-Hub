@@ -216,9 +216,19 @@ export default async function handler(req, res) {
           // Membership triggers own both agent and club counts.
 
           // Phase 24: Instant auto-payout for owner-authorized club invite chip offers
-          // (e.g. KINGS CLUB 25 free promo chips upon joining). Non-fatal if no offer exists.
+          // (e.g. KINGS CLUB 25 free promo chips upon joining). Skip if the player
+          // holds a bound Nightly 35K Tournament Ticket (ticket35) ad offer so a
+          // legacy 25-chip claim never blocks their 35-chip ticket.
           try {
-            await getSupabase().rpc('fn_claim_club_invite_chip_offers', { p_user_id: user.id });
+            const { data: boundTicketOffer } = await getSupabase()
+              .from('club_invite_promo_offers')
+              .select('offer_type')
+              .eq('user_id', user.id)
+              .eq('offer_type', 'ticket35')
+              .maybeSingle();
+            if (!boundTicketOffer) {
+              await getSupabase().rpc('fn_claim_club_invite_chip_offers', { p_user_id: user.id });
+            }
           } catch (offerErr) {
             console.warn('[join-club] club invite chip offer claim skipped:', offerErr?.message || offerErr);
           }

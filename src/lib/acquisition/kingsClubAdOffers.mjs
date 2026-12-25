@@ -257,3 +257,58 @@ export async function resolveKingsClubAdOfferWithMap(
 
   return { offerType: null, offerSource: null, adId: resolvedAdId, label: null };
 }
+
+const SAFE_ATTRIBUTION_QUERY_KEYS = Object.freeze([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'fbclid',
+  'gclid',
+  'ttclid',
+  'rdt_cid',
+]);
+
+const SAFE_ATTR_VALUE_RE = /^[A-Za-z0-9._:@/+ -]{1,180}$/;
+
+/**
+ * Extract ONLY strictly allowlisted non-PII ad attribution & click-ID params
+ * from a query object so `/i/[code]` can forward `utm_*` and `fbclid` onto
+ * `/auth/signup` without ever leaking PII (`email`, `phone`, `fn`, `ln`, `p`).
+ */
+export function extractSafeAttributionSearch(query = {}) {
+  if (!query || typeof query !== 'object') return '';
+  const params = new URLSearchParams();
+  for (const key of SAFE_ATTRIBUTION_QUERY_KEYS) {
+    const val = cleanStr(query[key]);
+    if (!val || val.length > 180 || !SAFE_ATTR_VALUE_RE.test(val)) continue;
+    params.set(key, val);
+  }
+  return params.toString();
+}
+
+/**
+ * Append allowlisted non-PII attribution parameters onto a relative `/auth/...`
+ * href without overwriting any existing parameters (e.g. `invite`, `ref`, `offer`).
+ */
+export function appendSafeAttributionQuery(href, queryOrSearch) {
+  if (typeof href !== 'string' || !href.startsWith('/') || href.startsWith('//')) return href;
+  const searchStr = typeof queryOrSearch === 'string'
+    ? queryOrSearch.replace(/^\?/, '').trim()
+    : extractSafeAttributionSearch(queryOrSearch);
+  if (!searchStr) return href;
+  try {
+    const url = new URL(href, 'https://smarter.poker');
+    const incoming = new URLSearchParams(searchStr);
+    for (const key of SAFE_ATTRIBUTION_QUERY_KEYS) {
+      if (url.searchParams.has(key)) continue;
+      const val = cleanStr(incoming.get(key));
+      if (!val || val.length > 180 || !SAFE_ATTR_VALUE_RE.test(val)) continue;
+      url.searchParams.set(key, val);
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return href;
+  }
+}

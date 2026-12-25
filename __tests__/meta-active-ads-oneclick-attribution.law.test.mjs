@@ -19,7 +19,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  appendSafeAttributionQuery,
   extractMetaAdIdFromParams,
+  extractSafeAttributionSearch,
   resolveKingsClubAdOfferWithMap,
 } from '../src/lib/acquisition/kingsClubAdOffers.mjs';
 import {
@@ -197,4 +199,63 @@ test('pages/i/[code].js and pages/auth/signup.js wire resolveKingsClubAdOfferWit
   ]) {
     assert.ok(mig.includes(adId), `migration must seed active Meta ad ID ${adId}`);
   }
+});
+
+test('extractSafeAttributionSearch and appendSafeAttributionQuery preserve utm_* and fbclid while stripping PII', () => {
+  const qs = extractSafeAttributionSearch({
+    utm_source: 'fb',
+    utm_medium: 'paid',
+    utm_campaign: '120249467533780539',
+    utm_content: '120249467533840539',
+    fbclid: 'IwZXh0bgNhZW0CMTAA_valid_click_id',
+    email: 'secret@example.com',
+    phone: '+15125550100',
+    fn: 'Jane',
+    p: 'encrypted-token',
+    evil: '<script>alert(1)</script>',
+  });
+  assert.match(qs, /utm_source=fb/);
+  assert.match(qs, /utm_content=120249467533840539/);
+  assert.match(qs, /fbclid=IwZXh0bgNhZW0CMTAA_valid_click_id/);
+  assert.doesNotMatch(qs, /email|phone|fn=|secret|512555|encrypted|script/i);
+
+  const out = appendSafeAttributionQuery('/auth/signup?invite=ZG9YGMZ&ref=1&offer=ticket35', qs);
+  const parsed = new URL(out, 'https://smarter.poker');
+  assert.equal(parsed.pathname, '/auth/signup');
+  assert.equal(parsed.searchParams.get('invite'), 'ZG9YGMZ');
+  assert.equal(parsed.searchParams.get('offer'), 'ticket35');
+  assert.equal(parsed.searchParams.get('utm_source'), 'fb');
+  assert.equal(parsed.searchParams.get('utm_content'), '120249467533840539');
+  assert.equal(parsed.searchParams.get('fbclid'), 'IwZXh0bgNhZW0CMTAA_valid_click_id');
+  assert.equal(parsed.searchParams.get('email'), null);
+
+  // Rejects protocol-relative or external URLs
+  assert.equal(appendSafeAttributionQuery('https://evil.example/x', qs), 'https://evil.example/x');
+  assert.equal(appendSafeAttributionQuery('//evil.example/x', qs), '//evil.example/x');
+
+  const inviteSrc = read('pages/i/[code].js');
+  assert.match(inviteSrc, /extractSafeAttributionSearch\(query\)/);
+  assert.match(inviteSrc, /appendSafeAttributionQuery\(rawEntryHref,\s*forwardAttrSearch\)/);
+});
+
+test('1-click Facebook CTA renders ABOVE the Meta IAB escape banner on /auth/signup for mobile above-the-fold conversion', () => {
+  const signupSrc = read('pages/auth/signup.js');
+  const fbCtaIdx = signupSrc.indexOf('data-testid="signup-mobile-facebook-cta"');
+  const oneClickNoteIdx = signupSrc.indexOf('data-testid="signup-facebook-oneclick-note"');
+  const escapeBannerIdx = signupSrc.indexOf('data-testid="signup-iab-escape-banner"');
+  assert.ok(fbCtaIdx > 0 && oneClickNoteIdx > fbCtaIdx, '1-click helper note must sit right beneath the Facebook CTA');
+  assert.ok(escapeBannerIdx > oneClickNoteIdx, 'Meta IAB escape banner must render AFTER the 1-click Facebook CTA so it never pushes the primary CTA below the fold');
+});
+
+test('bound ticket35 ad offers are protected from legacy 25-chip club_invite_chip_offers hijacking across verify-otp, join-club, and cron seeding', () => {
+  const verifyOtp = read('pages/api/sms/verify-otp.js');
+  assert.match(verifyOtp, /const holdsTicket35Offer = resolvedAdOfferType === 'ticket35' \|\| adOffer\?\.offer_type === 'ticket35'/);
+  assert.match(verifyOtp, /if \(!isDisposable && !holdsTicket35Offer\)/);
+
+  const joinClub = read('pages/api/club-arena/join-club.js');
+  assert.match(joinClub, /\.from\('club_invite_promo_offers'\)\s*\.select\('offer_type'\)\s*\.eq\('user_id', user\.id\)\s*\.eq\('offer_type', 'ticket35'\)/);
+
+  const cronOffers = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
+  assert.match(cronOffers, /sb\.from\('club_invite_promo_offers'\)\.select\('user_id'\)\.eq\('offer_type', 'ticket35'\)/);
+  assert.match(cronOffers, /hasTicket35Set\.has\(c\.id\)/);
 });

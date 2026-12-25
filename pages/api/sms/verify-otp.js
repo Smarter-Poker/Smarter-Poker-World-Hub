@@ -808,8 +808,11 @@ export default async function handler(req, res) {
                   // ── Claim any pending club_invite_chip_offers once phone is verified ──
                   // Players who joined Kings Club before verifying their phone shouldn't
                   // wait for the scheduled sweep to receive their pending promo chips.
+                  // Never steal a player's bound Nightly 35K Tournament Ticket (ticket35)
+                  // ad offer with a legacy 25-chip claim while they finish email verification.
                   let claimedInviteChips = 0;
-                  if (!isDisposable) {
+                  const holdsTicket35Offer = resolvedAdOfferType === 'ticket35' || adOffer?.offer_type === 'ticket35';
+                  if (!isDisposable && !holdsTicket35Offer) {
                       try {
                           const { data: claimRes } = await supabase.rpc('fn_claim_club_invite_chip_offers', { p_user_id: authedUserId });
                           if (claimRes && Number(claimRes.claimed_count || 0) > 0 && Array.isArray(claimRes.claimed)) {

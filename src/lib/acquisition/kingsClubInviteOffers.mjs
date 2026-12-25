@@ -228,16 +228,18 @@ export async function runKingsClubInviteOffers(
 
       if (candidates.length > 0) {
         const candIds = candidates.map((c) => c.id).slice(0, 40);
-        const [{ data: existingMembers }, { data: existingOffers }] = await Promise.all([
+        const [{ data: existingMembers }, { data: existingOffers }, { data: boundTicketOffers }] = await Promise.all([
           sb.from('club_members').select('user_id').in('user_id', candIds.slice(0, 40)),
           sb.from('club_invite_chip_offers').select('user_id').eq('club_id', KINGS_CLUB_ID).in('user_id', candIds.slice(0, 40)),
+          sb.from('club_invite_promo_offers').select('user_id').eq('offer_type', 'ticket35').in('user_id', candIds.slice(0, 40)),
         ]);
         const inClubSet = new Set((existingMembers || []).map((m) => m.user_id));
         const hasOfferSet = new Set((existingOffers || []).map((o) => o.user_id));
+        const hasTicket35Set = new Set((boundTicketOffers || []).map((o) => o.user_id));
 
         for (const c of candidates) {
           if (summary.auto_seeded >= 10 || Date.now() >= deadline) break;
-          if (inClubSet.has(c.id) || hasOfferSet.has(c.id)) continue;
+          if (inClubSet.has(c.id) || hasOfferSet.has(c.id) || hasTicket35Set.has(c.id)) continue;
 
           let email = String(c.email || '').trim();
           if (!email && sb?.auth?.admin?.getUserById) {

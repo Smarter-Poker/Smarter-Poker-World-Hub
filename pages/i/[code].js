@@ -41,6 +41,7 @@ import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../.
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
+import { appendSafeAttributionQuery, extractSafeAttributionSearch } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
@@ -215,6 +216,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             signupHref,
             loginHref,
             entryHref: forMember ? loginHref : signupHref,
+            forwardAttrSearch: bot ? '' : extractSafeAttributionSearch(query),
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
@@ -235,7 +237,8 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     };
 }
 
-export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref, signupClubCode }) {
+export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref: rawEntryHref, signupClubCode, forwardAttrSearch = '' }) {
+    const entryHref = appendSafeAttributionQuery(rawEntryHref, forwardAttrSearch);
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 

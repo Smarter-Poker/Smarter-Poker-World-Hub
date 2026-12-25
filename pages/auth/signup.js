@@ -2668,59 +2668,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
-          {formStep === 1 && iabInfo?.isMetaIAB && (() => {
-            const escapeUrl = resolveEscapeSignupUrl();
-            const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
-              ? buildAndroidChromeIntentUrl(escapeUrl)
-              : '';
-            return (
-              <>
-                <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
-                  <span>
-                    {iabInfo.isAndroid
-                      ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Open In Chrome.`
-                      : `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
-                  </span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                    {androidChromeHref && (
-                      <a
-                        href={androidChromeHref}
-                        className="bridge-link"
-                        data-testid="signup-iab-open-chrome-btn"
-                        style={{ fontWeight: 700 }}
-                        onClick={() => {
-                          if (typeof sendInviteFunnelBeacon === 'function') {
-                            sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
-                          }
-                        }}
-                      >
-                        Open In Chrome
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="bridge-link"
-                      data-testid="signup-iab-copy-link-btn"
-                      onClick={handleCopySignupLink}
-                    >
-                      {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
-                    </button>
-                  </div>
-                </div>
-                <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
-                  Already Have An Account?{' '}
-                  <button
-                    type="button"
-                    className="bridge-link"
-                    disabled={Boolean(oauthLoading) || loading}
-                    onClick={() => handleOAuthSignIn('facebook')}
-                  >
-                    Sign In With Facebook In One Tap
-                  </button>
-                </p>
-              </>
-            );
-          })()}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
@@ -2822,6 +2769,59 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                     </>
                   )}
                 </div>
+                {iabInfo?.isMetaIAB && (() => {
+                  const escapeUrl = resolveEscapeSignupUrl();
+                  const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+                    ? buildAndroidChromeIntentUrl(escapeUrl)
+                    : '';
+                  return (
+                    <>
+                      <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 4, marginBottom: 8 }}>
+                        Already Have An Account?{' '}
+                        <button
+                          type="button"
+                          className="bridge-link"
+                          disabled={Boolean(oauthLoading) || loading}
+                          onClick={() => handleOAuthSignIn('facebook')}
+                        >
+                          Sign In With Facebook In One Tap
+                        </button>
+                      </p>
+                      <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
+                        <span>
+                          {iabInfo.isAndroid
+                            ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Above With 1-Click Facebook Or Email Below. Prefer Google? Open In Chrome.`
+                            : `Inside ${iabInfo.appName || 'This App'}? Sign Up Above With 1-Click Facebook Or Email Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                          {androidChromeHref && (
+                            <a
+                              href={androidChromeHref}
+                              className="bridge-link"
+                              data-testid="signup-iab-open-chrome-btn"
+                              style={{ fontWeight: 700 }}
+                              onClick={() => {
+                                if (typeof sendInviteFunnelBeacon === 'function') {
+                                  sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
+                                }
+                              }}
+                            >
+                              Open In Chrome
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            className="bridge-link"
+                            data-testid="signup-iab-copy-link-btn"
+                            onClick={handleCopySignupLink}
+                          >
+                            {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
                 {iabInfo?.isInAppBrowser && !iabInfo?.isMetaIAB && (
                   <p className="bridge-foot" data-testid="signup-iab-copy-link" style={{ marginTop: 4, marginBottom: 8 }}>
                     Prefer Safari Or Chrome?{' '}
