@@ -341,13 +341,25 @@ const CREATIVE_HOOK_PROFILES = Object.freeze({
 });
 
 const AD_ID_TO_HOOK_KEY = Object.freeze({
-  // Deposit Players campaign (Dec 24/25 active ads)
+  // Original Lead Form Deposit Players campaign (active)
+  '120249421009820539': 'lightning',
+  '120249421040900539': 'lightning',
+  '120249425747690539': 'mystery_bounty',
+  '120249420838400539': 'nightly_35k',
+  '120249438588260539': 'nightly_35k',
+  // Original Lead Form New Leads campaign (active)
+  '120249378908120539': 'lightning',
+  '120249378908130539': 'lightning',
+  '120249378908140539': 'bankroll',
+  '120249378908150539': 'nightly_35k',
+  '120249378908160539': 'nightly_35k',
+  // Deposit Players campaign - Copy
   '120249467579190539': 'lightning',
   '120249467579200539': 'lightning',
   '120249467579230539': 'mystery_bounty',
   '120249467579180539': 'nightly_35k',
   '120249467579210539': 'nightly_35k',
-  // New Leads campaign (Dec 24/25 active ads)
+  // New Leads campaign - Copy
   '120249467533820539': 'lightning',
   '120249467533810539': 'lightning',
   '120249467533790539': 'bankroll',

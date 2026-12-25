@@ -95,6 +95,14 @@ test('LAW: all 10 live Meta ad IDs map to creative-matched Kings Club landing ho
   assert.equal(otherClub.adOffer, null);
   assert.equal(otherClub.offerBadge, null);
 
+  // Original Lead Form ad IDs also map to video-matched creative hooks
+  const origMystery = resolveClubInvitePromo(kcReferral, { utmContent: '120249425747690539' });
+  assert.equal(origMystery.adOffer, 'chips25');
+  assert.match(origMystery.offerBadge, /Mystery Bounty/i);
+  const origTicket = resolveClubInvitePromo(kcReferral, { utmContent: '120249378908160539' });
+  assert.equal(origTicket.adOffer, 'ticket35');
+  assert.match(origTicket.offerBadge, /Nightly \$35K GTD/i);
+
   // Unknown utm_content returns null hook cleanly
   assert.equal(resolveKingsClubAdCreativeHook({ utmContent: 'unknown_id' }), null);
 });
@@ -138,6 +146,10 @@ test('LAW: VoIP refusal copy guides real mobile users and lead-feed exposes Midw
   assert.match(feedSrc, /promoWalletChips/);
   assert.match(feedSrc, /promoWalletFloor/);
   assert.match(feedSrc, /pendingDualVerified/);
+  // Root-cause regression guard: Lead Form ads must attribute via meta_lead_ads_intake
+  // so high-performing Lead Form ads never report false 0 verified players.
+  assert.match(feedSrc, /meta_lead_ads_intake/);
+  assert.match(feedSrc, /leadIntakeByUser/);
 
   // Same-evening 2h first-hand activation nudge
   const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
