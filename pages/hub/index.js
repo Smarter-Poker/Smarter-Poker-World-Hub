@@ -1,5 +1,6 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
-import { WELCOME_PAGE_PATH, welcomeCardsDue } from '../../src/lib/firstStops.mjs';
+import { hubFirstScreen } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
    Empire Hub Synchronization Protocol | Next.js Unified
@@ -29,7 +30,7 @@ import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
 import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../src/lib/authUtils';
 import { claimReward } from '../../src/lib/claimReward';
 import { warmCache } from '../../src/lib/cacheWarmer';
 import { reapStaleCaches } from '../../src/lib/cacheReaper';
@@ -149,8 +150,15 @@ export default function HubPage() {
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
                     setRedirectingToWelcome(true);
                     // A new player with no referral gets the tutorial and the
-                    // welcome cards, never the referral offer card.
-                    router.replace(welcomeCardsDue(authUser, window.localStorage) ? WELCOME_PAGE_PATH : '/hub/verify-phone?welcome=1');
+                    // welcome cards, once per account, never the referral offer card.
+                    const firstScreen = await hubFirstScreen({
+                        user: authUser,
+                        storage: window.localStorage,
+                        readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
+                    });
+                    if (cancelled) return;
+                    if (firstScreen) router.replace(firstScreen);
+                    else setRedirectingToWelcome(false);
                 }
             } catch (_e) { /* never block the hub on this */ }
         };

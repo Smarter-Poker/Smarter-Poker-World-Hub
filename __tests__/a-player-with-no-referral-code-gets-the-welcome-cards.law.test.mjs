@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
+import * as december from '../src/lib/decemberSignupChips.mjs';
 import * as stops from '../src/lib/firstStops.mjs';
 
 const require = createRequire(import.meta.url);
@@ -21,10 +22,18 @@ function load(path) {
     const styles = new Proxy({}, { get: (_, key) => String(key) });
     vm.runInNewContext(compiled.outputText, {
         module, exports: module.exports,
-        require: (id) => (id.endsWith('firstStops.mjs') ? stops : id.endsWith('.module.css') ? { __esModule: true, default: styles } : require(id)),
+        require: (id) => {
+            if (id.endsWith('firstStops.mjs')) return stops;
+            if (id.endsWith('.module.css')) return { __esModule: true, default: styles };
+            if (id.endsWith('decemberSignupChips.mjs')) return december;
+            if (id.endsWith('/PlainStopsCard')) return load('src/components/gates/PlainStopsCard.jsx');
+            if (id.endsWith('/useCardArt')) return { useCardArtMissing: () => artMissing };
+            return require(id);
+        },
     });
     return module.exports;
 }
+let artMissing = false;
 const press = (tree, id) => tree.root.find((node) => node.type === 'button' && node.props['data-welcome'] === id).props.onClick();
 
 test('the three stops, their order, words and destinations are the artwork', () => {
@@ -106,7 +115,7 @@ test('the welcome page runs the opening, then the tutorial, then the card', () =
     assert.match(page, /if \(!firstCard \|\| !userId \|\| !openingSettled \|\| tutorialDone\) return undefined;/);
     assert.match(page, /playTutorialOnce\(\{[\s\S]*?\}\)\.then\(\(\) => \{ if \(current\) setTutorialDone\(true\); \}\);/);
     assert.match(page, /const showWelcome = ready && step === 'welcome' && openingSettled && tutorialDone;/);
-    assert.match(page, /<WelcomeAboardCard onClaim=\{\(\) => go\(claimDiamondsPath\(next\)\)\} onStop=\{goStop\} onSkip=\{leave\} onClose=\{leave\}/);
+    assert.match(page, /<WelcomeAboardCard signedUpAt=\{user\?\.created_at\} onClaim=\{claim\} onStop=\{goStop\} onSkip=\{leave\} onClose=\{leave\}/);
 });
 
 test('one rule decides the first screen of a new player, for every door', () => {
@@ -130,7 +139,7 @@ test('one rule decides the first screen of a new player, for every door', () => 
         ['pages/auth/signup.js', /newPlayerFirstScreen\(\{/],
         ['pages/auth/callback.js', /\? newPlayerFirstScreen\(\{/],
         ['src/lib/seo/googleOneTapPostAuth.js', /\? newPlayerFirstScreen\(\{/],
-        ['pages/hub/index.js', /welcomeCardsDue\(authUser, window\.localStorage\) \? WELCOME_PAGE_PATH/],
+        ['pages/hub/index.js', /await hubFirstScreen\(\{\s*user: authUser,/],
     ]) assert.match(read(door), use, door);
     assert.equal(read('pages/auth/signup.js').match(/: firstScreenAfterSignup\(next, clubNext, (?:authData|data)\?\.user\?\.user_metadata\)\);/g)?.length, 2);
 });
@@ -212,4 +221,94 @@ test('a tutorial that is off, broken or hangs never holds the card back; a hidde
     look();
     await waiting;
     assert.deepEqual([started, done], [true, true]);
+});
+
+test('the cards are shown once per account, and this player never gets the referral offer from the Hub', async () => {
+    const memory = () => { const kept = new Map(); return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }; };
+    const user = { id: 'u1', created_at: '2026-12-26T00:00:00Z', app_metadata: {}, user_metadata: {} };
+    const ask = (over) => stops.hubFirstScreen({ user, storage: memory(), readSteps: async () => [], ...over });
+    assert.equal(await ask({}), '/hub/welcome');
+    // The account answers for every other device.
+    const storage = memory();
+    assert.equal(await ask({ storage, readSteps: async () => ['opening', 'welcome_card'] }), null);
+    // ...and the device then remembers, without asking again.
+    assert.equal(await ask({ storage, readSteps: async () => assert.fail('asked twice') }), null);
+    // Not readable: the player still gets their welcome.
+    assert.equal(await ask({ readSteps: async () => null }), '/hub/welcome');
+    // Left during the tutorial, before any card: still owed the card.
+    assert.equal(await ask({ readSteps: async () => ['opening', 'tutorial'] }), '/hub/welcome');
+    const offer = '/hub/verify-phone?welcome=1';
+    assert.equal(await ask({ user: { ...user, app_metadata: { signup_referral: { code: 'X' } } } }), offer);
+    assert.equal(await ask({ user: { ...user, created_at: '2026-11-01T00:00:00Z' } }), offer);
+});
+
+test('the account record: only known steps, a session is required, a slow or failed read is "unknown"', async () => {
+    const { WELCOME_STEPS, readWelcomeSteps, recordWelcomeStep } = await import('../src/lib/welcomeProgress.mjs');
+    const sent = [];
+    const fetchImpl = async (url, init) => { sent.push([url, init.method || 'GET', init.body, init.keepalive]); return { ok: true, json: async () => ({ steps: ['opening'] }) }; };
+    recordWelcomeStep('claim', { token: 't', fetchImpl });
+    recordWelcomeStep('claim', { token: null, fetchImpl });
+    recordWelcomeStep('balance', { token: 't', fetchImpl });
+    assert.deepEqual(sent, [['/api/hub/welcome-progress', 'POST', '{"step":"claim"}', true]]);
+    assert.deepEqual(await readWelcomeSteps({ token: 't', fetchImpl }), ['opening']);
+    assert.equal(await readWelcomeSteps({ token: 't', fetchImpl: async () => ({ ok: false }) }), null);
+    assert.equal(await readWelcomeSteps({ token: 't', limitMs: 5, fetchImpl: () => new Promise(() => {}) }), null);
+    assert.doesNotThrow(() => recordWelcomeStep('claim', { token: 't', fetchImpl: () => { throw new Error('offline'); } }));
+    // The database accepts exactly this list.
+    const table = read('supabase/migrations/20261225220717_welcome_flow_steps.sql');
+    assert.deepEqual([...table.match(/step IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]), [...WELCOME_STEPS]);
+    // Every choice a card offers has a step of its own.
+    for (const stop of stops.FIRST_STOPS) assert.ok(WELCOME_STEPS.includes(stop.id.replace(/-/g, '_')), stop.id);
+    const api = read('pages/api/hub/welcome-progress.js');
+    assert.match(api, /user_id: session\.user\.id, step/, 'the account is the session, never the request');
+    assert.doesNotMatch(api, /req\.(?:body|query)\??\.user/);
+});
+
+test('a card never depends on its picture: the words exist without it, and the reward line is true', () => {
+    for (const name of ['WelcomeAboardCard', 'ChooseFirstStopCard']) {
+        const card = read(`src/components/gates/${name}.jsx`);
+        assert.match(card, /const plain = useCardArtMissing\([A-Z_]+\);/);
+        assert.match(card, /<PlainStopsCard testId=/);
+    }
+    const welcome = read('src/components/gates/WelcomeAboardCard.jsx');
+    assert.match(welcome, /isDecemberSignup\(signedUpAt\) \? words\.claimNoteDecember : words\.claimNote/);
+    assert.match(stops.WELCOME_ABOARD_COPY.claimNoteDecember, /25 Free Chips When You Verify Your Phone/);
+    assert.match(stops.WELCOME_ABOARD_COPY.claimNote, /When You Verify Your Phone/);
+    assert.doesNotMatch(JSON.stringify(stops.WELCOME_ABOARD_COPY), /instant/i);
+    const page = read('pages/hub/welcome.js');
+    assert.match(page, /rel="preload" as="image"/);
+    assert.match(page, /signedUpAt=\{user\?\.created_at\}/);
+});
+
+test('the published screens are checked every four hours without a new schedule or a real account', () => {
+    const flow = read('.github/workflows/hub-live-check.yml');
+    assert.equal(flow.match(/- cron:/g).length, 1);
+    const job = flow.slice(flow.indexOf('\n  first-sign-in:'));
+    assert.match(job, /playwright\.first-sign-in-live\.config\.ts/);
+    assert.match(job, /--label first-sign-in-live/);
+    assert.doesNotMatch(job, /SUPABASE_SERVICE_ROLE_KEY|secrets\./, 'it needs no credential');
+    assert.match(read('playwright.first-sign-in-live.config.ts'), /baseURL: 'https:\/\/smarter\.poker'/);
+});
+
+test('without the art both cards draw the same buttons, in the same order, with their words', async () => {
+    artMissing = true;
+    try {
+        for (const [path, ids, props] of [
+            ['src/components/gates/WelcomeAboardCard.jsx', ['close', 'claim', 'kings-club', 'training', 'poker-near-me', 'skip'], { signedUpAt: '2026-12-26T00:00:00Z' }],
+            ['src/components/gates/ChooseFirstStopCard.jsx', ['close', 'kings-club', 'training', 'poker-near-me', 'skip'], {}],
+        ]) {
+            const fired = [];
+            let tree;
+            await renderer.act(async () => {
+                tree = renderer.create(React.createElement(load(path).default, { ...props,
+                    onClaim: () => fired.push('claim'), onStop: (stop) => fired.push(stop.id), onSkip: () => fired.push('skip'), onClose: () => fired.push('close') }));
+            });
+            assert.deepEqual(tree.root.findAllByType('button').map((b) => b.props['data-welcome']), ids);
+            for (const id of ids) press(tree, id);
+            assert.deepEqual(fired, ids);
+            assert.equal(tree.root.findAllByType('img').length, 0);
+            if (props.signedUpAt) assert.match(JSON.stringify(tree.toJSON()), /25 Free Chips When You Verify Your Phone/);
+            await renderer.act(async () => tree.unmount());
+        }
+    } finally { artMissing = false; }
 });

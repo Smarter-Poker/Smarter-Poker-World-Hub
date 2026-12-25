@@ -78,6 +78,26 @@ export function welcomeCardsDue(user, storage = null) {
     try { return storage?.getItem(welcomeShownKey(user.id)) !== '1'; } catch { return false; }
 }
 
+/**
+ * The first screen the World Hub hands an unverified player to, or null to leave
+ * them on the Hub. A new player with no referral only ever gets the welcome
+ * cards, once per ACCOUNT: until 2026-12-25 a second device showed them again,
+ * and a second visit sent this player to the referral offer card. Later
+ * reminders are WelcomePackageNudge's. Everyone else keeps the offer page.
+ */
+export async function hubFirstScreen({ user, storage = null, readSteps }) {
+    const offer = '/hub/verify-phone?welcome=1';
+    if (!(Date.parse(user?.created_at || '') >= WELCOME_CARDS_SINCE)) return offer;
+    if (playerHasReferral({ signals: [user.app_metadata?.signup_referral?.code], metadata: user.user_metadata })) return offer;
+    if (!welcomeCardsDue(user, storage)) return null;
+    const steps = await readSteps();
+    if (steps?.includes('welcome_card') || steps?.includes('first_stop_card')) {
+        recordWelcomeCards(user.id, storage);
+        return null;
+    }
+    return WELCOME_PAGE_PATH;
+}
+
 export function recordWelcomeCards(userId, storage = null) {
     try { if (userId) storage?.setItem(welcomeShownKey(userId), '1'); } catch { /* storage is optional */ }
 }
@@ -94,6 +114,8 @@ export const WELCOME_ABOARD_COPY = Object.freeze({
     subtitle: 'Your Free Account Is Ready.',
     bonusTitle: 'Free Welcome Bonus',
     claim: 'Claim 500 Free Diamonds',
+    claimNote: 'Credited When You Verify Your Phone',
+    claimNoteDecember: '+ 25 Free Chips When You Verify Your Phone',
     stopsTitle: 'Choose Your First Stop',
     skip: 'Skip And Explore On My Own',
     close: 'Close',

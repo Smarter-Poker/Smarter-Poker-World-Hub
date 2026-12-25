@@ -25,7 +25,7 @@ function newSession(userMetadata: Record<string, string> = {}) {
 
 type Session = ReturnType<typeof newSession>;
 
-async function stage(context: BrowserContext, session: Session, signedIn = true) {
+async function stage(context: BrowserContext, session: Session, signedIn = true, account: string[] = []) {
   await installRealtimeSessionGuard(context);
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   await context.route(/\/(?:auth|rest|storage|functions)\/v1\//, async (route) => {
@@ -44,11 +44,18 @@ async function stage(context: BrowserContext, session: Session, signedIn = true)
   });
   await context.route(/^https?:\/\/[^/]+\/api\//, (route) => {
     const url = route.request().url();
+    if (/welcome-progress/.test(url)) {
+      const request = route.request();
+      if (request.method() === 'POST') account.push(request.postDataJSON().step);
+      return route.fulfill({ json: { steps: account } });
+    }
     if (/claim-tutorial/.test(url)) return route.fulfill({ json: { admitted: true } });
     if (/alias/.test(url)) return route.fulfill({ json: { success: true, available: true, suggestions: [] } });
     if (/signup-email/.test(url)) return route.fulfill({ json: { success: true, ...session, session } });
     return route.fulfill({ json: { success: true } });
   });
+  // Trackers and ads never hear from a test, here or against the live site.
+  await context.route((url) => url.protocol.startsWith('http') && !/(^|\.)(?:smarter\.poker|supabase\.co|localhost|127\.0\.0\.1)$/.test(url.hostname), (route) => route.abort());
   await context.addInitScript(({ value, plant }) => {
     try {
       if (plant && !localStorage.getItem('smarter-poker-auth')) localStorage.setItem('smarter-poker-auth', value);
@@ -88,11 +95,14 @@ test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, h
 test.setTimeout(120_000);
 
 test('no referral code: opening, tutorial, Welcome Aboard, phone step, Choose Your First Stop', async ({ page, context }) => {
-  await stage(context, newSession());
+  const account: string[] = [];
+  await stage(context, newSession(), true, account);
   await page.goto('/hub/welcome');
   await skipTour(page);
   await expect(page.getByTestId('welcome-aboard-card')).toBeVisible();
   await expectShown(page, ['opening', 'tutorial', 'welcome-aboard']);
+  // This account was made today, inside or outside Dec 23 to 31.
+  await expect(page.getByText(/When You Verify Your Phone$/)).toBeVisible();
 
   // Every drawn control is the topmost thing where it is drawn.
   for (const id of ['close', 'claim', 'kings-club', 'training', 'poker-near-me', 'skip']) {
@@ -110,6 +120,8 @@ test('no referral code: opening, tutorial, Welcome Aboard, phone step, Choose Yo
   await expectShown(page, ['opening', 'tutorial', 'welcome-aboard', 'first-stop']);
   await card(page, 'poker-near-me').click();
   await page.waitForURL(/\/hub\/poker-near-me\/lobby/);
+  // Every step reached the account's record, in order.
+  await expect.poll(() => [...new Set(account)]).toEqual(['opening', 'tutorial', 'welcome_card', 'claim', 'first_stop_card', 'poker_near_me']);
 });
 
 test('Skip returns the player to the page they were headed for', async ({ page, context }) => {
@@ -146,8 +158,11 @@ test('an email signup with no code: the form, the opening, the tutorial, the car
   await page.locator('form.bridge-signup-form button[type=submit]').click();
   await page.locator('#signup-birth-month').selectOption({ index: 3 });
   await page.locator('#signup-birth-year').selectOption({ index: 30 });
-  await page.locator('#signup-city').fill('Chicago');
-  await page.locator('#signup-state').selectOption({ index: 14 });
+  // The live site already knows the visitor's city and shows it filled in.
+  if (await page.locator('#signup-city').isVisible()) {
+    await page.locator('#signup-city').fill('Chicago');
+    await page.locator('#signup-state').selectOption({ index: 14 });
+  }
   await page.locator('#signup-alias').fill('NewPlayer1');
   await page.locator('#signup-terms').check();
   await page.locator('form.bridge-signup-form button[type=submit]').click();
@@ -177,4 +192,32 @@ test('a player outside the US starts on their own country code, and the menu onl
   const offered = await menu.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
   expect(offered).toContain('+385');
   expect(offered).not.toContain('+91');
+});
+
+test('a second device, or a second visit, never shows the welcome cards or the referral offer again', async ({ page, context }) => {
+  await stage(context, newSession(), true, ['opening', 'tutorial', 'welcome_card', 'skip']);
+  const answered = page.waitForResponse(/\/api\/hub\/welcome-progress/);
+  await page.goto('/hub');
+  await answered;
+  await page.waitForTimeout(2500);
+  expect(new URL(page.url()).pathname).toBe('/hub');
+  expect((await shownSoFar(page)).join()).not.toMatch(/offer|welcome-aboard/);
+});
+
+test('without its artwork the card still has readable words and working buttons', async ({ page, context }) => {
+  await stage(context, newSession());
+  await context.route(/\/images\/onboarding\//, (route) => route.abort());
+  await page.goto('/hub/welcome');
+  await skipTour(page);
+  await expect(page.locator('[data-plain]')).toBeVisible();
+  for (const id of ['close', 'claim', 'kings-club', 'training', 'poker-near-me', 'skip']) {
+    const button = card(page, id);
+    await expect(button).toBeVisible();
+    expect(await button.evaluate((el) => {
+      const [r, g, b, a = 1] = (getComputedStyle(el).color.match(/[\d.]+/g) || []).map(Number);
+      return a > 0 && parseFloat(getComputedStyle(el).fontSize) + r + g + b > 0 && el.getBoundingClientRect().height >= 44;
+    }), id).toBe(true);
+  }
+  await card(page, 'claim').click();
+  await page.waitForURL(/\/hub\/verify-phone\?choice=phone/);
 });

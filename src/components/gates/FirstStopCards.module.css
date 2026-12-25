@@ -127,3 +127,52 @@
   .shimmer::after, .aura, .rim { animation: none; }
   .shimmer::after { opacity: 0; }
 }
+
+/* The line under Claim. The art said "Instant credit to your account", but the
+ * Diamonds arrive when the phone is verified; those words are out of the art. */
+.stage { container-type: inline-size; }
+.claimNote {
+  position: absolute;
+  left: 20%;
+  top: 47%;
+  width: 60%;
+  height: 2.4%;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: #E3CB8B;
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  font-size: 2.45cqw;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* A card whose artwork did not load: plain, readable, tappable. */
+.plainPage { overflow-y: auto; padding: 16px; background: linear-gradient(180deg, #0B1E3D, #04070D 70%); }
+.plain {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  padding: 20px 18px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid #D4AF37;
+  border-radius: 14px;
+  background: #081733;
+  color: #EAF3FF;
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  text-align: center;
+}
+.plain h1 { margin: 0; padding: 0 64px; font-size: 22px; line-height: 1.25; color: #FFF; }
+.plain h2 { margin: 6px 0 0; font-size: 17px; color: #F7E08B; }
+.plain p { margin: 0; font-size: 14px; color: #BFD6F2; }
+.plain button { min-height: 48px; border-radius: 10px; font-family: inherit; cursor: pointer; }
+.plain button:focus-visible { outline: 2px solid #00E5FF; outline-offset: 2px; }
+.plain .plainClose { position: absolute; top: 10px; right: 10px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #8FC7FF; font-size: 14px; }
+.plainClaim { border: 0; background: linear-gradient(180deg, #F7E08B, #D4AF37); color: #0B1E3D; font-size: 17px; font-weight: 800; }
+.plainStop { display: grid; gap: 3px; padding: 12px; border: 1px solid #1456C8; background: #0B3B8C; color: #FFF; text-align: left; }
+.plainStop strong { font-size: 16px; }
+.plainStop span { font-size: 13px; color: #BFE6FF; }
+.plainSkip { border: 0; background: transparent; color: #8FC7FF; font-size: 15px; text-decoration: underline; }
