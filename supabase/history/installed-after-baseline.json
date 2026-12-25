@@ -2977,6 +2977,12 @@
       "sha256": "44e0248e601ebe1e6a239f33bee08c58e0a512ffc0433042c30cd1dbab519ecd",
       "installedVersion": "20261224230433",
       "installedName": "offerwall_ledger_is_readable_by_the_server_that_checks_it"
+    },
+    {
+      "path": "supabase/migrations/20261223011158_trivia_silent_horse_alarm_waits_for_each_due_time.sql",
+      "sha256": "5f3d12e71ca058ee635d182118bd8ad4a54ac5a6dfaa68589ffe388ffffdb2db",
+      "installedVersion": "20261225000604",
+      "installedName": "trivia_silent_horse_alarm_waits_for_each_due_time"
     }
   ]
 }
