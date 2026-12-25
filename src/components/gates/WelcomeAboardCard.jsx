@@ -1,4 +1,7 @@
 import { FIRST_STOPS, WELCOME_ABOARD_COPY } from '../../lib/firstStops.mjs';
+import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
+import PlainStopsCard from './PlainStopsCard';
+import { useCardArtMissing } from './useCardArt';
 import styles from './FirstStopCards.module.css';
 
 /*
@@ -9,7 +12,7 @@ import styles from './FirstStopCards.module.css';
  *
  * Presentation only. pages/hub/welcome.js owns where every button goes.
  */
-export const WELCOME_ABOARD_ART = '/images/onboarding/welcome-aboard.webp';
+export const WELCOME_ABOARD_ART = '/images/onboarding/welcome-aboard-v2.webp';
 
 // Percent of the 9:16 stage: left, top, width, height.
 const ZONES = Object.freeze({
@@ -22,8 +25,18 @@ const ZONES = Object.freeze({
 });
 const box = ([left, top, width, height]) => ({ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
 
-export default function WelcomeAboardCard({ onClaim, onStop, onSkip, onClose, busy = false }) {
+export default function WelcomeAboardCard({ onClaim, onStop, onSkip, onClose, busy = false, signedUpAt = null }) {
     const words = WELCOME_ABOARD_COPY;
+    const plain = useCardArtMissing(WELCOME_ABOARD_ART);
+    // A December 23 to 31 signup also earns 25 chips with the same phone step.
+    const claimNote = isDecemberSignup(signedUpAt) ? words.claimNoteDecember : words.claimNote;
+    if (plain) {
+        return (
+            <PlainStopsCard testId="welcome-aboard-card" title={words.title} subtitle={words.subtitle} stopsTitle={words.stopsTitle}
+                claim={{ label: words.claim, note: claimNote, onClick: onClaim }} skip={words.skip} close={words.close}
+                onStop={onStop} onSkip={onSkip} onClose={onClose} busy={busy} />
+        );
+    }
     return (
         <main className={styles.page} data-testid="welcome-aboard-card">
             <div className={styles.backdrop} style={{ backgroundImage: `url(${WELCOME_ABOARD_ART})` }} aria-hidden="true" />
@@ -35,6 +48,7 @@ export default function WelcomeAboardCard({ onClaim, onStop, onSkip, onClose, bu
                 <button type="button" className={`${styles.hot} ${styles.round}`} style={box(ZONES.close)} onClick={onClose} disabled={busy} data-welcome="close">{words.close}</button>
                 <h2 className={styles.srOnly}>{words.bonusTitle}</h2>
                 <button type="button" className={`${styles.hot} ${styles.gold} ${styles.shimmer}`} style={box(ZONES.claim)} onClick={onClaim} disabled={busy} data-welcome="claim">{words.claim}</button>
+                <p className={styles.claimNote}>{claimNote}</p>
                 <h2 className={styles.srOnly}>{words.stopsTitle}</h2>
                 {FIRST_STOPS.map((stop) => (
                     <button key={stop.id} type="button" className={styles.hot} style={box(ZONES[stop.id])} onClick={() => onStop?.(stop)} disabled={busy} data-welcome={stop.id}>

@@ -13,15 +13,20 @@
  * load, the card shows at once.
  */
 import { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import WelcomeAboardCard, { WELCOME_ABOARD_ART } from '../../src/components/gates/WelcomeAboardCard';
-import ChooseFirstStopCard from '../../src/components/gates/ChooseFirstStopCard';
+import ChooseFirstStopCard, { FIRST_STOP_ART } from '../../src/components/gates/ChooseFirstStopCard';
 import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
 import { getAccessToken, getAuthUserId, useRequireAuth } from '../../src/lib/authUtils';
 import { startWorldTour } from '../../src/tutorials/worldTour';
+import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { playTutorialOnce } from '../../src/tutorials/whenTutorialEnds.mjs';
 import { HOME_PATH, claimDiamondsPath, recordWelcomeCards, welcomeNextFromQuery, welcomePath, welcomeStepFromQuery } from '../../src/lib/firstStops.mjs';
+
+// What a player chose, as the account's record names it.
+const reached = (step) => recordWelcomeStep(step.replace(/-/g, '_'), { token: getAccessToken() });
 
 export default function WelcomePage() {
     const router = useRouter();
@@ -49,6 +54,7 @@ export default function WelcomePage() {
             start: () => startWorldTour({ world: 'poker', accountId: userId, currentUser: getAuthUserId, token: getAccessToken, signal: controller.signal }),
             doc: document,
             signal: controller.signal,
+            onShown: () => reached('tutorial'),
         }).then(() => { if (current) setTutorialDone(true); });
         return () => { current = false; controller.abort(); };
     }, [firstCard, userId, openingSettled, tutorialDone]);
@@ -64,22 +70,31 @@ export default function WelcomePage() {
         window.addEventListener('pageshow', restored);
         return () => window.removeEventListener('pageshow', restored);
     }, []);
-    const goStop = useCallback((stop) => go(stop.href), [go]);
-    const leave = useCallback(() => go(next || HOME_PATH), [go, next]);
+    const goStop = useCallback((stop) => { reached(stop.id); go(stop.href); }, [go]);
+    const leave = useCallback(() => { reached('skip'); go(next || HOME_PATH); }, [go, next]);
+    const claim = useCallback(() => { reached('claim'); go(claimDiamondsPath(next)); }, [go, next]);
 
     const ready = router.isReady && !authChecking && Boolean(userId);
     const showWelcome = ready && step === 'welcome' && openingSettled && tutorialDone;
     const showFirstStop = ready && step === 'first-stop';
-    // The World Hub asks this so it never sends the player back here.
+    useEffect(() => { if (ready && firstCard && openingSettled) reached('opening'); }, [ready, firstCard, openingSettled]);
+    // The World Hub asks this so it never sends the player back here: the device
+    // answers at once, the account answers on every other device.
     useEffect(() => {
-        if (showWelcome || showFirstStop) recordWelcomeCards(userId, window.localStorage);
+        if (!showWelcome && !showFirstStop) return;
+        recordWelcomeCards(userId, window.localStorage);
+        reached(showWelcome ? 'welcome_card' : 'first_stop_card');
     }, [showWelcome, showFirstStop, userId]);
     return (
         <>
             {OpeningComponent}
             <SEOHead title="Welcome To Smarter.Poker" description="Your Free Smarter.Poker Account Is Ready." canonical="/hub/welcome" noindex />
+            {/* Requested while the opening and the tutorial play, so the card is never a black screen. */}
+            <Head>
+                <link key="welcome-art" rel="preload" as="image" href={step === 'first-stop' ? FIRST_STOP_ART : WELCOME_ABOARD_ART} />
+            </Head>
             {showWelcome && (
-                <WelcomeAboardCard onClaim={() => go(claimDiamondsPath(next))} onStop={goStop} onSkip={leave} onClose={leave} busy={leaving} />
+                <WelcomeAboardCard signedUpAt={user?.created_at} onClaim={claim} onStop={goStop} onSkip={leave} onClose={leave} busy={leaving} />
             )}
             {showFirstStop && (
                 <ChooseFirstStopCard onStop={goStop} onSkip={leave} onClose={leave} busy={leaving} backdropArt={WELCOME_ABOARD_ART} />

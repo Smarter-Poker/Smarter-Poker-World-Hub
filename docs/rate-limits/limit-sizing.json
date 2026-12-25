@@ -43,6 +43,9 @@
     "pages/api/admin/micro-task-funnel.js": {
       "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time the page opens or the 7 or 30 day view is chosen"
     },
+    "pages/api/admin/welcome-flow.js": {
+      "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time /admin/signup-health opens"
+    },
     "pages/api/admin/player-survey-flags.js": {
       "{ max: 30, windowMs: 60000, scope: 'player-survey-flags' }": "Sized for one staff member opening the flagged survey review page by hand; typed cap 30 a minute; no timer, keystroke or per-item caller"
     },
@@ -562,6 +565,10 @@
     },
     "pages/api/hub/claim-tutorial.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/hub/welcome-progress.js": {
+      "LIMITS.read": "Sized for one new player (a verified sign-in is counted by account) opening the World Hub: one read, and only until the device has remembered the cards; no timer",
+      "{ ...LIMITS.write, sampled: true }": "Sized for one new player (a verified sign-in is counted by account) moving through the first screens: at most 10 different steps ever. Nobody waits on it, so past the cap it is sampled (202, not stored), never refused."
     },
     "pages/api/hub/looking-for.js": {
       "{ max: 60, windowMs: 60000, scope: 'hub-looking-for' }": "Sized for a card room of 200 players on one address: a short note typed and sent by hand after a search that found nothing, at most one from each of 60 players in a minute."
