@@ -257,7 +257,7 @@ export default async function handler(req, res) {
           .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
           .maybeSingle(),
         supabase
-          .from('platform_settings')
+          .from('sp_digest_settings')
           .select('value')
           .eq('key', 'kings_club_ad_offer_min_promo_wallet')
           .maybeSingle(),
