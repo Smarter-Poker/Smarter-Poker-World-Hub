@@ -3,6 +3,9 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
@@ -633,6 +636,34 @@ export default function StateDailyTournamentsPage({
         <SmarterScheduleEmbedBox
           embedUrl={`https://smarter.poker/embed/daily-tournaments?state=${stateMeta.code}`}
           label={`Embed Live ${stateMeta.name} Daily Poker Tournaments On Your Site`}
+        />
+
+        <AiQuickAnswerBox
+          label={`Quick Answer (2027) - ${stateMeta.name} Daily Poker Tournaments`}
+          summary={`Browse Live ${stateMeta.name} Daily And Nightly Poker Tournament Schedules, Buy-Ins, Start Times, And Guaranteed Prize Pools Updated Daily On Smarter.Poker.`}
+          links={[
+            { label: `${stateMeta.name} Poker Rooms`, href: `/poker-rooms/states/${stateMeta.slug}` },
+            { label: 'Tournaments Tonight', href: '/daily-tournaments/tonight' },
+            { label: '2027 Poker Series Schedules', href: '/poker-series/2027' },
+          ]}
+        />
+
+        <SmarterConversionCta
+          eyebrow={`${stateMeta.name} Live Poker Companion`}
+          title={`Save ${stateMeta.name} Nightly Tournaments & Join KINGS CLUB Free`}
+          description={`Create A Free Smarter.Poker Account To Track ${stateMeta.name} Guarantees, Save Favorite Rooms, And Claim 500 Free Diamonds.`}
+          primaryLabel="Create Free Account"
+          primaryHref={`/auth/signup?redirect=${encodeURIComponent(pagePath)}&src=daily-tournaments-${encodeURIComponent(stateMeta.slug)}`}
+          secondaryLabel="Browse All U.S. States"
+          secondaryHref="/daily-tournaments"
+          highlights={[`${stateMeta.name} Daily Schedules`, '500 Free Diamonds', 'KINGS CLUB Access']}
+        />
+
+        <SmarterExitIntentOffer
+          context={`daily-tournaments-${stateMeta.slug}`}
+          redirectPath={pagePath}
+          headline={`Before You Go: Save ${stateMeta.name} Tournament Alerts & 500 Free Diamonds`}
+          subline={`Create Your Free Account To Track ${stateMeta.name} Nightly Buy-Ins, Guarantees & Join KINGS CLUB.`}
         />
 
         <SmarterAccountUnlockGate
