@@ -24,13 +24,44 @@ async function openHub(page: Page) {
 test('the hub says what this player can do now, and one tap goes there', async ({ page }, info) => {
   const games = await openHub(page);
   const strip = page.locator('[data-hub-games]');
-  await expect(strip).toHaveAttribute('data-hub-games', games.seat ? 'seat' : games.club ? 'club' : 'join');
+  // A tournament inside the hour leads, so the club may have moved to the second box.
+  await expect(strip).toHaveAttribute('data-hub-games', games.seat ? 'seat' : games.entered ? /tournament|club|join/ : games.club ? 'club' : 'join');
   if (games.club && !games.seat) await expect(strip).toContainText(games.club.name);
+  // The club is one of the player's own, and the first of them.
+  expect(games.clubs[0]?.id ?? null).toBe(games.club?.id ?? null);
   await page.screenshot({ path: info.outputPath('hub.png') });
   await strip.locator('a').first().click();
-  await expect(page).toHaveURL(/\/hub\/club-arena\/(clubs|clubs-list|table)/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/hub\/club-arena\/(clubs|clubs-list|table|tournaments)/, { timeout: 45_000 });
   await expect(page.locator('#root')).not.toBeEmpty();
   await page.screenshot({ path: info.outputPath('arena.png') });
+});
+
+test('a pinned page and chosen boxes show in every view, and a page that is gone never becomes a dead link', async ({ page }) => {
+  // Kept on this device only: the account is never written.
+  await page.route('**/rest/v1/rpc/update_hub_preferences', route => route.abort());
+  const listed = await (await page.request.get('/api/social/pages?limit=1&include_live=false')).json();
+  const real = listed.data[0];
+  const gone = 'page:00000000-0000-4000-8000-000000000001';
+  await page.addInitScript(([id, name, missing]) => {
+    const user = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}').user?.id;
+    localStorage.setItem('sp:hub-shortcuts:v1:user:' + user, JSON.stringify({
+      left: 'page:' + id, right: 'none', pins: ['page:' + id, missing],
+      places: { ['page:' + id]: { name }, [missing]: { name: 'Retired Page' } },
+    }));
+  }, [real.id, real.name, gone]);
+  const answer = page.waitForResponse(response => new URL(response.url()).pathname === '/api/hub/places');
+  await page.goto('/hub');
+  const places = await answer;
+  expect(places.status(), 'pins can be looked up').toBe(200);
+  expect((await places.json()).gone).toEqual([gone]);
+  await expect(page.locator(`a[data-hub-place="page:${real.id}"]`)).toHaveAttribute('href', '/hub/social-pages/' + real.id);
+  await expect(page.locator(`button[data-hub-place="${gone}"]`)).toContainText('No Longer Here');
+  await expect(page.locator('[data-hub-games]')).toContainText(real.name);
+  await page.locator(`button[data-hub-place="${gone}"]`).click();
+  const editor = page.locator('[data-hub-shortcuts]');
+  await expect(editor.getByRole('button', { name: 'Remove Retired Page' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Done' }).click();
+  await expect(editor).toBeHidden();
 });
 
 test('search, the simple hub and the tour all work signed in', async ({ page }) => {
