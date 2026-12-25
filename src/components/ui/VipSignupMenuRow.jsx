@@ -32,6 +32,7 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser } from '../../lib/authUtils';
 import { useVipMenuOffer, usePublicVipIntroOffer } from '../../lib/store/useVipIntroOffer';
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import { vipSignInHref } from '../../lib/store/vipNavigation.mjs';
 import {
   VIP_MONTHLY_PATH,
@@ -250,6 +251,7 @@ export default function VipSignupMenuRow({ isOpen = true, onClose }) {
     viewedFor.current = key;
     trackVipSignupRow('vip_signup_row_viewed', row);
   }, [key, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useVipOfferSeen(Boolean(row) && isOpen && row.offer.state === 'intro');
   if (!row) return null;
   return (
     <div role="group" aria-label="VIP Membership" data-menu-top="vip-signup">

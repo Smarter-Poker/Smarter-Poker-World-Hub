@@ -1,7 +1,7 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
-import { providerSpend, viewUrlFor } from './delivery.mjs';
+import { providerSpend, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
@@ -1420,8 +1420,50 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking ad creative ROI digest summary */ }
     }
-    const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
+    const [costs, stripeSummary] = withCosts
+        ? await Promise.all([
+            providerSpend(day).catch(() => null),
+            stripeDailySummary(day).catch(() => null),
+        ])
+        : [null, null];
+    if (digest && stripeSummary) addStripeReconciliationAttention(digest, stripeSummary);
     return { digest, costs };
+}
+
+/**
+ * Cross-checks Stripe settled gross charges against database sales.revenue_usd.
+ * Flags any material discrepancy (>= $1.00) in Needs Your Attention so missed
+ * webhooks or out-of-band charges never go unnoticed.
+ */
+export function addStripeReconciliationAttention(digest, stripeSummary) {
+    if (!digest || !stripeSummary || typeof stripeSummary !== 'object') return;
+    digest.stripe_summary = stripeSummary;
+    if (stripeSummary.error || stripeSummary.truncated) return;
+    const stripeGross = Number(stripeSummary.gross_usd);
+    const dbRevenue = Number(digest?.metrics?.sales?.revenue_usd);
+    if (!Number.isFinite(stripeGross) || !Number.isFinite(dbRevenue)) return;
+    // A VIP payment the webhook refused and gave back in full is gross to Stripe
+    // and no sale to the database, by design. stripeDailySummary proves each one
+    // by its own refund; exactly those are left out of the comparison and named
+    // in the title, so the owner still sees them. Anything unproven stays in.
+    const compensated = Number(stripeSummary.compensated_usd);
+    const refusedUsd = Number.isFinite(compensated) && compensated > 0 && compensated <= stripeGross ? compensated : 0;
+    const refusedCount = refusedUsd > 0 ? Math.max(1, Number(stripeSummary.compensated_count) || 0) : 0;
+    const saleGross = Math.round((stripeGross - refusedUsd) * 100) / 100;
+    const diff = Math.round((saleGross - dbRevenue) * 100) / 100;
+    if (Math.abs(diff) >= 1.0) {
+        const refused = refusedUsd > 0
+            ? ` after leaving out ${refusedCount} refused and refunded VIP payment${refusedCount === 1 ? '' : 's'} ($${refusedUsd.toFixed(2)})`
+            : '';
+        pushAttention(digest, {
+            rule: 'stripe_revenue_mismatch',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: `Stripe gross charges ($${saleGross.toFixed(2)}${refused}) differ from database revenue ($${dbRevenue.toFixed(2)}) by $${Math.abs(diff).toFixed(2)}`,
+            detail: { stripe_gross_usd: stripeGross, stripe_refused_and_refunded_usd: refusedUsd, db_revenue_usd: dbRevenue, diff_usd: diff },
+            dispatch: false,
+        });
+    }
 }
 
 /** Renders loaded data for one recipient. */

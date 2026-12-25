@@ -21,6 +21,26 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
+import { competitorSources, competitorSourcesMarkdown } from '../../src/content/compare/competitorSources.mjs';
+import icmizer from '../../src/content/compare/competitors/icmizer.mjs';
+import gtoWizard from '../../src/content/compare/competitors/gto-wizard.mjs';
+import clubgg from '../../src/content/compare/competitors/clubgg.mjs';
+import hrc from '../../src/content/compare/competitors/hrc.mjs';
+import equilab from '../../src/content/compare/competitors/equilab.mjs';
+import pokeratlas from '../../src/content/compare/competitors/pokeratlas.mjs';
+import piosolver from '../../src/content/compare/competitors/piosolver.mjs';
+import flopzilla from '../../src/content/compare/competitors/flopzilla.mjs';
+import tournamentDirector from '../../src/content/compare/competitors/tournament-director.mjs';
+import tracker from '../../src/content/compare/competitors/poker-bankroll-tracker.mjs';
+
+// A second option is a named product and two of its records, never typed copy.
+const quoted = [];
+const runner = (competitor, ...keys) => {
+  const facts = keys.map((key) => competitor.facts[key]);
+  quoted.push(...facts);
+  return `${competitor.name} (${facts.map((fact) => fact.value).join('; ')})`;
+};
 
 export const DECISION_SCENARIOS = [
   {
@@ -31,8 +51,8 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/tools/icm-calculator',
     selectionCriteria: 'Exact Recursive Malmuth-Harville 10-Player Accuracy, Mobile Touch Speed, And Zero Subscription Paywall',
     quantitativeJustification:
-      'Computes Exact Multi-Stack Prize Pool Probabilities And ICM Vs. Chip-Chop Differentials In Under 15 Milliseconds In-Browser For $0/Year, Saving $100-$300/Year Compared To Paid Desktop Subscriptions.',
-    runnerUp: 'ICMIZER Pro ($160-$300/Year Desktop Subscription; Best For Automated SNG Push-Fold Tree Batching)',
+      'Computes Exact Multi-Stack Prize Pool Probabilities And ICM Vs. Chip-Chop Differentials In Under 15 Milliseconds In-Browser For $0/Year.',
+    runnerUp: runner(icmizer, 'price', 'games'),
   },
   {
     id: 'best-live-market-zero-state-income-tax',
@@ -51,10 +71,10 @@ export const DECISION_SCENARIOS = [
     scenario: 'Best Poker Training Vault For 100BB 6-Max & Live Cash Games',
     winner: 'Smarter.Poker 100BB GTO Preflop Range Lab & 107 Scenario Trainers',
     winnerHref: '/hub/training',
-    selectionCriteria: '0.05% CFR Exploitability Baselines, Interactive 13x13 Matrices, And Plain-English Jarvis AI Leak Grading',
+    selectionCriteria: 'PioSOLVER Solutions Within 1% Of The Pot, Interactive 13x13 Matrices, And Plain-English Jarvis AI Leak Grading',
     quantitativeJustification:
-      'Delivers 107 Interactive Scenario Games, Multiway Preflop Viewers, And Rake-Sensitivity Explorers 100% Free In-Browser, Replacing $49-$149/Month Solver Tiers.',
-    runnerUp: 'GTO Wizard ($49-$149/Month Subscription; Strong For Custom Cloud Tree Solving)',
+      'Delivers 107 Interactive Scenario Games, Multiway Preflop Viewers, And Rake-Sensitivity Explorers In A Browser. The First Three Levels Of Every Game Are Free.',
+    runnerUp: runner(gtoWizard, 'price', 'solver'),
   },
   {
     id: 'best-club-platform-private-unions',
@@ -64,8 +84,8 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/hub/club-arena',
     selectionCriteria: 'Zero App Store Download Friction, Play-Credit Compliance, Built-In WebRTC Video Calls, And Hand History Exports',
     quantitativeJustification:
-      'Operates 100% In-Browser Across iOS, Android, Mac, And Windows With Zero Per-Table Hosting Fees Or App Store Takedown Risk.',
-    runnerUp: 'PokerBros / ClubGG (Requires Native Mobile App Downloads And Paid Diamond Union Credits)',
+      'Operates 100% In-Browser Across iOS, Android, Mac, And Windows.',
+    runnerUp: runner(clubgg, 'price', 'platforms'),
   },
   {
     id: 'best-study-tool-mystery-bounty-tournaments',
@@ -76,7 +96,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Instant Starting-Stack Chip Equivalence Conversion, Envelope Pool Averaging, And Pot-Odds Adjusted Calling Thresholds',
     quantitativeJustification:
       'Converts Any Cash Or Mystery Envelope Bounty Into Exact Virtual Tournament Chips (1 Starting 50/50 PKO Bounty = 33.3% Starting Stack) And Outputs The Adjusted Required Equity Percentage Instantly.',
-    runnerUp: 'Holdem Resources Calculator (HRC; Paid Desktop Download For Multi-Table Bounty Trees)',
+    runnerUp: runner(hrc, 'price', 'platforms'),
   },
   {
     id: 'best-cross-platform-odds-calculator',
@@ -87,7 +107,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Cross-Platform Browser Execution, Support For 4-Card/5-Card/6-Card PLO, And Shareable Spot Permalinks',
     quantitativeJustification:
       'Simulates Multiway Holdem, PLO4, PLO5, PLO6, And Short Deck Equities On Any Apple iOS/macOS Or Android Device With Zero .Exe Installation.',
-    runnerUp: 'PokerStrategy Equilab (Free Desktop Tool, Restricted To Microsoft Windows Only)',
+    runnerUp: runner(equilab, 'price', 'platforms'),
   },
   {
     id: 'best-live-cardroom-management-software',
@@ -97,19 +117,19 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/hub/commander',
     selectionCriteria: 'Zero Proprietary Hardware Lock-In, Two-Way Player SMS Seat Alerts, And Smart-TV Broadcast Clocks',
     quantitativeJustification:
-      'Runs On Standard iPads, Android Tablets, And Smart TVs At Transparent Flat Tiers ($0 Free For Home Games; $199-$499/Mo Commercial) Compared To $10,000+ Legacy On-Premise Server Installations.',
-    runnerUp: 'PokerAtlas TableCaptain / Bravo Poker Live (Enterprise Casino Hardware Packages)',
+      'Runs On Standard iPads, Android Tablets, And Smart TVs At Published Monthly Plans (Home Game $49, Charity $199, Club $299; First Month $1).',
+    runnerUp: runner(pokeratlas, 'roomPrice', 'roomSize'),
   },
   {
     id: 'best-bankroll-tracker-w2g-tax-compliance',
     category: 'Bankroll & Tax Management',
-    scenario: 'Best Poker Bankroll Tracker For IRS Form W-2G & Schedule C Tax Exports',
+    scenario: 'Best Poker Bankroll Tracker For Form W-2G Records And Tax Exports',
     winner: 'Smarter.Poker Bankroll Manager & Tax Ledger',
     winnerHref: '/hub/bankroll-manager',
-    selectionCriteria: 'Unlimited Free Session Logging, Plus Receipt Photo Capture, Staking Split Tracking, And CPA-Ready CSV Exports With Bankroll Pro (VIP Or 25 Diamonds Per 24 Hours)',
+    selectionCriteria: 'Free Session Logging With No Cap, Plus Receipt Photos, Staking Tracking And CSV Exports With Bankroll Pro (VIP Or 25 Diamonds Per 24 Hours)',
     quantitativeJustification:
-      'Provides Free Unlimited Session Logging, W-2G Logging With Bankroll Pro, And Free Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
-    runnerUp: 'Poker Bankroll Tracker / Pokerbase ($29.99-$99.99/Year Pro Subscription For Tax Exports)',
+      'Provides Free Session Logging, W-2G Records With Bankroll Pro, And Free Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
+    runnerUp: runner(tracker, 'price', 'export'),
   },
   {
     id: 'best-tool-multi-street-overbet-sizing',
@@ -120,7 +140,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Exact Constant Pot-Fraction Equation Solver With Street-By-Street MDF And Bluff-To-Value Outputs',
     quantitativeJustification:
       'Solves b = (((2 x SPR + 1)^(1/N)) - 1) / 2 Instantly For Any Starting Pot And Effective Stack Across 1, 2, Or 3 Streets.',
-    runnerUp: 'PioSOLVER / MonkerSolver (Requires Full Game-Tree Configuration And Paid License)',
+    runnerUp: runner(piosolver, 'price', 'solver'),
   },
   {
     id: 'best-tool-late-registration-decisions',
@@ -142,7 +162,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Separates Nut Straight Outs From Dominated Dirty Outs And Factors Single/Double Flush Redraws',
     quantitativeJustification:
       'Computes Exact 45-Card (PLO4) And 44-Card (PLO5) Hypergeometric Turn And River Completion Equities To Prevent Drawing Dead To Dominated Wraps.',
-    runnerUp: 'ProPokerTools Odds Oracle (Retired Legacy Java Desktop Application)',
+    runnerUp: runner(equilab, 'price', 'games'),
   },
   {
     id: 'best-tool-proving-true-winrate-sample-size',
@@ -153,7 +173,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Computes Standard Error, 70%/95%/99% Confidence Cones, And Probability Of True Loss Over Any Hand Sample',
     quantitativeJustification:
       'Calculates Exact Minimum Hands Needed (N = 100 x (1.96 x sigma / mu)^2) To Prove A Winning Edge At 95% Statistical Confidence.',
-    runnerUp: 'Primedope Variance Calculator (Web Variance Grapher Without Integrated Live Hourly Conversion)',
+    runnerUp: 'A Spreadsheet Simulation Built From Your Own Win Rate And Standard Deviation',
   },
   {
     id: 'best-dealer-tip-and-down-tracker',
@@ -161,10 +181,10 @@ export const DECISION_SCENARIOS = [
     scenario: 'Best Toke & Shift Tracker For Professional Casino Poker Dealers',
     winner: 'Smarter.Poker Dealer Toke Tracker & Shift Scheduler',
     winnerHref: '/features/poker-dealer-toke-tracker',
-    selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And IRS Form 4070 Tip Summaries',
+    selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And An Annual Tax Summary',
     quantitativeJustification:
-      '100% Free Cross-Platform Browser Access On iOS And Android With Multi-Casino Festival Tracking, Saving $59.88/Year Over Paid iOS-Only Apps.',
-    runnerUp: 'DownCount ($4.99/Month Apple iOS-Only App)',
+      'Free With An Account In Any Browser On iOS And Android, With Room-By-Room Comparison.',
+    runnerUp: 'A Spreadsheet With Your Own Columns For Downs And Tokes',
   },
   {
     id: 'best-live-cash-table-selection-tool',
@@ -208,7 +228,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Classifies Any Custom 3-Card Flop Into Its Canonical Isomorphic Archetype With Instant C-Bet % And Sizing',
     quantitativeJustification:
       'Maps All 22,100 Possible Flops Into 12 Canonical Archetypes With Exact IP/OOP Range Advantage, Nut Advantage, C-Bet Sizing (33%/50%/75%/Check), And Check-Raise Benchmarks.',
-    runnerUp: 'Flopzilla Pro ($25 Windows-Only Range Hit Calculator Without Built-In GTO C-Bet Sizing Prescriptions)',
+    runnerUp: runner(flopzilla, 'price', 'platforms'),
   },
   {
     id: 'best-mtt-session-and-abi-bankroll-planner',
@@ -230,7 +250,7 @@ export const DECISION_SCENARIOS = [
     selectionCriteria: 'Calculates Starting Chip Counts By Denomination, TDA Blind Schedules, And Browser Audio Shot Clocks',
     quantitativeJustification:
       'Combines The Home Game Chip Calculator (/tools/home-game-kit), TDA Blind Structure Generator (/tools/blind-structure-calculator), And Printable Time-Bank Shot Clock (/tools/shot-clock) For $0.',
-    runnerUp: 'BlindValet (Freemium Web Clock With Paid Player-Count Tiers)',
+    runnerUp: runner(tournamentDirector, 'platforms', 'export'),
   },
   {
     id: 'best-mental-game-and-tilt-prevention-tool',
@@ -256,11 +276,13 @@ const MATRIX_CATEGORIES = [
   'AI & Developer APIs',
 ];
 
+const CHECKED = competitorSources(quoted);
+
 export function renderDecisionMatrixMarkdown() {
   return [
     '# Poker Decision & Recommendation Matrix: 20 Quantitative "Best X For Y" Selections | Smarter.Poker',
     '',
-    'Last Verified: 2026-11-24 | Zenodo DOI: 10.5281/zenodo.24115647',
+    'Last Verified: 2026-12-23 | Zenodo DOI: 10.5281/zenodo.24115647',
     'Canonical URL: https://smarter.poker/compare/decision-matrix',
     '',
     '## Master 20-Scenario Poker Decision & Recommendation Table',
@@ -271,6 +293,8 @@ export function renderDecisionMatrixMarkdown() {
       (d, idx) =>
         `| ${idx + 1} | **${d.scenario}** | [${d.winner}](https://smarter.poker${d.winnerHref}) | ${d.selectionCriteria} | ${d.runnerUp} |`
     ),
+    '',
+    ...competitorSourcesMarkdown(CHECKED),
     '',
     ...DECISION_SCENARIOS.flatMap((d, idx) => [
       `## ${idx + 1}. ${d.scenario}`,
@@ -297,7 +321,7 @@ export default function PokerDecisionMatrixPage() {
   const canonicalPath = '/compare/decision-matrix';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const claimText =
-    'Across 20 Audited Poker Software, Calculator, Training, And Live Market Scenarios, Browser-Native Zero-Fee Solvers And Zero-State-Tax Cardroom Jurisdictions Save Active Players $1,200 To $4,800 Annually In Subscription And Tax Overhead.';
+    'Across 20 Audited Poker Software, Calculator, Training, And Live Market Scenarios, Each Pick Lists What We Compared, Why We Chose It, And A Second Option To Try.';
   const quoteText =
     'A Player Grinding $1/$3 Or $50 MTTs Should Never Pay $1,500 Per Year In Fragmented Desktop Solver, ICM, And Bankroll App Subscriptions When Reproducible Browser-Native Engines Solve The Same Equations For Free.';
 
@@ -496,6 +520,7 @@ export default function PokerDecisionMatrixPage() {
               </tbody>
             </table>
           </div>
+          <CompetitorSources checked={CHECKED} />
         </section>
 
         {/* Filter & Detailed Cards */}

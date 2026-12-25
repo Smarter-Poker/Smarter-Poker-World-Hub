@@ -28,9 +28,11 @@ import {
     magazineScreenImageSrcSet,
     MAGAZINE_SCREEN_IMAGE_SIZES,
     magazinePlayerStoriesForPage,
+    magazineReaderHandForPage,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
+import { quizKeysFromPage, useMagazineQuiz } from './useMagazineQuiz';
 import { MAGAZINE_HAND_PICK_EVENT, sendMagazineEvent } from '../../lib/magazine/magazineReaderMetrics.mjs';
 import {
     magazineFeatureItemCtaLabel,
@@ -1013,6 +1015,9 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     const isStory = kind === 'cover_feature' || kind === 'secondary_feature';
     const headline = stripContinued(page?.headline);
     const statsFill = isStory && !pic && !allNumbered;
+    // The Reader Hand Of The Month prints on p. 33 only, and only when an admin
+    // picked it with the player's permission (magazineReaderHandForPage).
+    const readerHand = magazineReaderHandForPage(page, issueMeta?.readerHand);
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
@@ -1059,7 +1064,8 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 // (rule 12); full-width copy runs in two columns (rule 10).
                 <Copy paragraphs={paragraphs} dropcap={isOpener} cols endmark={isLast} />
             )}
-            <PullQuote text={page?.pullQuote} />
+            {readerHand ? <ReaderHandBox hand={readerHand} /> : null}
+            {readerHand ? null : <PullQuote text={page?.pullQuote} />}
             <Briefs items={cards} mode={mode} keep={keepCards} />
             {Array.isArray(page?.stats) && page.stats.length ? (
                 // A story page with no picture gives its numbers the room left over, one
@@ -1201,6 +1207,27 @@ function PlayerStoryBox({ story }) {
         <aside className="spm-box spm-player-story" data-magazine-player-story={story.kind}>
             <div className="spm-box__title">{cleanText(story.label)}</div>
             <div className="spm-player-story__headline">{cleanText(story.headline)}</div>
+            {body.map((p, i) => (
+                <p key={i} className="spm-player-story__text">
+                    {p}
+                </p>
+            ))}
+        </aside>
+    );
+}
+
+/**
+ * The Reader Hand Of The Month: the player's own words under their screen
+ * name, exactly as an admin approved and picked them. Never dropped by
+ * copyfit (it carries no data-spm-optional).
+ */
+function ReaderHandBox({ hand }) {
+    const body = (Array.isArray(hand?.body) ? hand.body : []).map((p) => cleanText(p)).filter(Boolean);
+    if (!body.length) return null;
+    return (
+        <aside className="spm-box spm-player-story spm-reader-hand" data-magazine-reader-hand="1">
+            <div className="spm-box__title">{cleanText(hand.label)}</div>
+            <div className="spm-player-story__headline">{cleanText(hand.headline)}</div>
             {body.map((p, i) => (
                 <p key={i} className="spm-player-story__text">
                     {p}
@@ -1466,14 +1493,51 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
     );
 }
 
+/**
+ * The reader's score under the last quiz page. A signed-in player's score is
+ * the server's (first attempt); a guest's is shown but not saved.
+ */
+function QuizScoreLine({ quiz, correct, total, slug }) {
+    const you = quiz?.board?.you || null;
+    const shownCorrect = you ? you.correct : correct;
+    const shownTotal = you ? you.total : total;
+    const month = quiz?.board?.monthLabel || '';
+    let note = null;
+    if (quiz.saving) note = 'Saving Your Score.';
+    else if (you) note = `Saved. You Rank #${you.rank} On The ${month ? `${month} ` : ''}Board. Your First Attempt Is The One That Counts.`;
+    else if (quiz.error) note = quiz.error;
+    else if (!quiz.signedIn && quiz.status !== 'unavailable') note = 'GUEST';
+    return (
+        <p className="spm-caption spm-quiz-score" role="status" data-magazine-quiz-score="1">
+            <b>{`Your Score: ${shownCorrect} Of ${shownTotal}.`}</b>{' '}
+            {note === 'GUEST' ? (
+                <>
+                    {'Guest Scores Are Not Saved. '}
+                    <Link href={`/auth/login?redirect=${encodeURIComponent(`/hub/magazine/${slug || 'latest'}?page=35`)}`} className="spm-quiz-score__link">
+                        Sign In To Save Your Score
+                    </Link>
+                </>
+            ) : (
+                note
+            )}
+        </p>
+    );
+}
+
 function TheTestQuizLayout({ page, issueMeta, mode }) {
-    const [answers, setAnswers] = useState({});
+    const interactive = !isPrint(mode);
+    // One shared state per issue for both quiz pages: a signed-in player's
+    // saved picks come back, and the first attempt is kept (useMagazineQuiz).
+    const [quiz, pickAnswer] = useMagazineQuiz(interactive ? issueMeta?.slug : '');
+    const answers = quiz.answers;
+    const allKeys = quizKeysFromPage(page);
     const questions = (Array.isArray(page?.items) ? page.items : []).slice(0, 4);
     const isOpener = !page?.runIndex;
     const isLast = Number(page?.runIndex || 0) === Number(page?.runLength || 1) - 1;
     const answerKey = Array.isArray(page?.meta?.answerKey) ? page.meta.answerKey : [];
     const art = pagePicture(page, mode);
-    const interactive = !isPrint(mode);
+    const allAnswered = allKeys.length > 0 && allKeys.every((q) => answers[q.key]);
+    const myCorrect = allKeys.filter((q) => answers[q.key] && answers[q.key] === q.answer).length;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section="The Smarter.Poker Test">
@@ -1511,8 +1575,8 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                                             key={key}
                                             option={o}
                                             className={cls}
-                                            interactive={interactive && !picked}
-                                            onPick={(k) => setAnswers((prev) => ({ ...prev, [qKey]: k }))}
+                                            interactive={interactive && !picked && !quiz.locked}
+                                            onPick={(k) => pickAnswer(qKey, k, allKeys.map((q) => q.key))}
                                         />
                                     );
                                 })}
@@ -1527,6 +1591,9 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                     );
                 })}
             </div>
+            {interactive && isLast && allAnswered ? (
+                <QuizScoreLine quiz={quiz} correct={myCorrect} total={allKeys.length} slug={issueMeta?.slug} />
+            ) : null}
             {isLast && answerKey.length ? (
                 <div className="spm-box spm-answer-key">
                     <div className="spm-box__title">Answer Key • Printed Upside Down, No Peeking</div>

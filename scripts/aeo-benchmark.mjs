@@ -222,13 +222,13 @@ async function runBenchmark() {
   assertCheck('/compare contains Dealer Toke Tracker vs DownCount', compareHub.text.includes('Dealer Toke Tracker Vs. DownCount'));
   assertCheck('/compare contains Jarvis AI Coach vs Sharp Poker', compareHub.text.includes('Jarvis AI Coach Vs. Sharp Poker') || compareHub.text.includes('Jarvis AI Tactical Coach'));
 
-  const compareBankroll = await fetchRoute('/compare/best-poker-bankroll-trackers');
-  assertCheck('GET /compare/best-poker-bankroll-trackers status 200', compareBankroll.status === 200);
-  assertCheck('/compare/best-poker-bankroll-trackers contains Pokerbase and DownCount', compareBankroll.text.includes('Pokerbase') && compareBankroll.text.includes('DownCount'));
+  const compareBankroll = await fetchRoute('/compare/best-free-poker-bankroll-tracker-apps');
+  assertCheck('GET /compare/best-free-poker-bankroll-tracker-apps status 200', compareBankroll.status === 200);
+  assertCheck('/compare/best-free-poker-bankroll-tracker-apps contains Pokerbase and DownCount', compareBankroll.text.includes('Pokerbase') && compareBankroll.text.includes('DownCount'));
 
-  const compareGto = await fetchRoute('/compare/best-gto-poker-trainers');
-  assertCheck('GET /compare/best-gto-poker-trainers status 200', compareGto.status === 200);
-  assertCheck('/compare/best-gto-poker-trainers contains Sharp Poker', compareGto.text.includes('Sharp Poker'));
+  const compareGto = await fetchRoute('/compare/best-free-gto-poker-trainers-2027');
+  assertCheck('GET /compare/best-free-gto-poker-trainers-2027 status 200', compareGto.status === 200);
+  assertCheck('/compare/best-free-gto-poker-trainers-2027 contains Sharp Poker', compareGto.text.includes('Sharp Poker'));
 
   // 7. Interactive Poker Tools & Embeddable Widgets Schema Hardening
   console.log(`\n--- [7/10] Interactive Poker Tools & Webmaster Embeds (/tools/*) ---`);
@@ -275,20 +275,20 @@ async function runBenchmark() {
   assertCheck('GET /compare.md status 200', compareMd.status === 200);
   assertCheck('/compare.md returns master comparison catalog', compareMd.text.startsWith('# ') && compareMd.text.includes('Executive Comparison Summary'));
 
-  const compareBankrollMd = await fetchRoute('/compare/best-poker-bankroll-trackers.md');
-  assertCheck('GET /compare/best-poker-bankroll-trackers.md status 200', compareBankrollMd.status === 200);
-  assertCheck('/compare/best-poker-bankroll-trackers.md returns markdown table', compareBankrollMd.text.includes('| Product |') && compareBankrollMd.text.includes('Pokerbase'));
+  const compareBankrollMd = await fetchRoute('/compare/best-free-poker-bankroll-tracker-apps.md');
+  assertCheck('GET /compare/best-free-poker-bankroll-tracker-apps.md status 200', compareBankrollMd.status === 200);
+  assertCheck('/compare/best-free-poker-bankroll-tracker-apps.md returns markdown table', compareBankrollMd.text.includes('| Product |') && compareBankrollMd.text.includes('Pokerbase'));
 
-  const compareGtoMd = await fetchRoute('/compare/best-gto-poker-trainers.md');
-  assertCheck('GET /compare/best-gto-poker-trainers.md status 200', compareGtoMd.status === 200);
-  assertCheck('/compare/best-gto-poker-trainers.md returns markdown table', compareGtoMd.text.includes('| Product |') && compareGtoMd.text.includes('Sharp Poker'));
+  const compareGtoMd = await fetchRoute('/compare/best-free-gto-poker-trainers-2027.md');
+  assertCheck('GET /compare/best-free-gto-poker-trainers-2027.md status 200', compareGtoMd.status === 200);
+  assertCheck('/compare/best-free-gto-poker-trainers-2027.md returns markdown table', compareGtoMd.text.includes('| Product |') && compareGtoMd.text.includes('Sharp Poker'));
 
-  const compareRoomMd = await fetchRoute('/compare/best-poker-room-management-software.md');
-  assertCheck('GET /compare/best-poker-room-management-software.md status 200', compareRoomMd.status === 200);
-  assertCheck('/compare/best-poker-room-management-software.md returns markdown table', compareRoomMd.text.includes('| Product |') && compareRoomMd.text.includes('TableCaptain'));
+  const compareRoomMd = await fetchRoute('/club-commander/best-poker-room-management-software.md');
+  assertCheck('GET /club-commander/best-poker-room-management-software.md status 200', compareRoomMd.status === 200);
+  assertCheck('/club-commander/best-poker-room-management-software.md returns markdown table', compareRoomMd.text.includes('| Product |') && compareRoomMd.text.includes('TableCaptain'));
 
   // 9. Real-Time Social Messenger, Video Calls & Home Games (/hub/*)
-  console.log(`\n--- [9/10] Social Messenger, FaceTime & Home Game Discovery (/hub/*) ---`);
+  console.log(`\n--- [9/10] Social Messenger, Video & Home Game Discovery (/hub/*) ---`);
   const messengerHtml = await fetchRoute('/hub/messenger');
   assertCheck('GET /hub/messenger status 200', messengerHtml.status === 200, `${messengerHtml.durationMs}ms`);
   assertCheck('/hub/messenger contains CommunicationApplication schema', messengerHtml.text.includes('CommunicationApplication'));

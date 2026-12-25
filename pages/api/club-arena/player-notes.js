@@ -14,6 +14,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { isNotesLimit, NOTES_LIMIT_BODY } from '../../../src/lib/poker/playerNotesLimit.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
@@ -118,6 +119,7 @@ export default async function handler(req, res) {
             .select()
             .maybeSingle();
 
+          if (isNotesLimit(error)) return res.status(403).json(NOTES_LIMIT_BODY);
           if (error) {
             // Fallback: try insert then update
             const { data: existing } = await getSupabase()

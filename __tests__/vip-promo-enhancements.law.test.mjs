@@ -1,6 +1,7 @@
 import test from 'node:test';
 import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
+import { vipCancelTerms } from '../src/lib/store/vipCancelTerms.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,17 +42,20 @@ test('WelcomePackageNudge prompts paid VIP subscribers to claim pending 25 signu
     assert.match(hub, /<WelcomePackageNudge[^>]*isVip=\{/);
 });
 
-test('VIP Manage displays Next Renewal Reward and cancel dialog warns about losing it', () => {
+test('VIP Manage displays Next Renewal Reward and the cancel screen names it plainly', () => {
     const src = read('pages/hub/vip-membership/manage.js');
     assert.match(src, /Next Renewal Reward/);
     assert.match(src, /\+20 Promo Chips &amp; \+500 Diamonds/);
-    assert.match(src, /Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500/);
+    const { stop } = vipCancelTerms({ isVip: true, tier: 'monthly', currentPeriodEnd: '2027-01-11T21:30:37Z' });
+    assert.ok(stop.includes('20 Promo Chips And 500 Diamonds With Each Monthly Charge'));
 });
 
 test('diamond-store FAQ uses plural Diamonds and mentions 20 Promo Chips on renewal', () => {
     const src = read('pages/hub/diamond-store.js');
     assert.doesNotMatch(src, /2,000 Diamond Monthly/);
-    assert.match(src, /2,000 Diamonds Monthly/);
+    // VIP is bought with money only (Dan, 2026-12-22): the FAQ quotes no Diamond price for a term.
+    assert.doesNotMatch(src, /2,000 Diamonds Monthly/);
+    assert.match(src, /VIP Is Bought With Money Only\. Diamonds Cannot Buy VIP\./);
     assert.match(src, /500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 
@@ -115,8 +119,9 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
 });
 
 test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no VIP overlap', () => {
-    const storeData = read('src/data/diamondStoreData.js');
-    assert.match(storeData, /value:\s*'20 Promo Chips \+ 500 Diamonds'/);
+    const wall = read('src/data/vipWall.js');
+    assert.match(wall, /label: `\$\{VIP_SIGNUP_PROMO\.renewalChips\} Promo Chips`/);
+    assert.match(wall, /label: `\$\{count\(VIP_SIGNUP_PROMO\.renewalDiamonds\)\} Diamonds`/);
 
     const prompt = read('src/components/seo/SmarterEngagedConversionPrompt.jsx');
     assert.match(prompt, /currentPath\.startsWith\('\/hub\/vip-membership'\)/);

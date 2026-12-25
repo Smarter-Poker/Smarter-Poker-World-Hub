@@ -173,10 +173,17 @@ const SECTION_DEFS = [
             { label: 'Diamond Packages', path: 'sales.diamond_packages.count', fmt: fmtInt, extra: 'sales.diamond_packages.usd' },
             { label: 'New VIP Subscriptions', path: 'sales.vip_new.count', fmt: fmtInt, extra: 'sales.vip_new.usd' },
             { label: 'VIP Auto-Renewals', path: 'sales.vip_renewals.count', fmt: fmtInt, extra: 'sales.vip_renewals.usd', naIfMissing: true },
+            { label: 'Commander Subscriptions', path: 'sales.commander_subscriptions.count', fmt: fmtInt, extra: 'sales.commander_subscriptions.usd', naIfMissing: true },
             { label: 'Lifetime VIP', path: 'sales.vip_lifetime.count', fmt: fmtInt, extra: 'sales.vip_lifetime.usd' },
             { label: 'Merch Orders', path: 'sales.merch.count', fmt: fmtInt, extra: 'sales.merch.usd' },
             { label: 'VIP Cancellations', path: 'sales.vip_cancelled', fmt: fmtInt },
+            { label: 'VIP Past-Due / Payment Failed', path: 'sales.vip_past_due', fmt: fmtInt, extraRaw: 'sales.vip_payment_failed_events', naIfMissing: true, redIf: (v) => Number(v) > 0 },
+            { label: 'VIP Renewal Rewards Pending / Failed', path: 'sales.vip_renewal_rewards_open.pending', fmt: fmtInt, extraRaw: 'sales.vip_renewal_rewards_open.failed', naIfMissing: true, redIf: (v) => Number(v) > 0 },
+            { label: 'Estimated Active VIP MRR', path: 'sales.vip_active_breakdown.mrr_usd', fmt: fmtUsd, naIfMissing: true },
+            { label: 'Upcoming 7d VIP Renewals', path: 'sales.vip_upcoming_7d.renewing_count', fmt: fmtInt, extra: 'sales.vip_upcoming_7d.renewing_usd', naIfMissing: true },
+            { label: '$1 Promo To $20 Renewal Rate', path: 'sales.vip_promo_conversion.rate', fmt: fmtShare, naIfMissing: true },
             { label: 'VIP Plan Switches', path: 'sales.vip_plan_switches', fmt: fmtInt },
+            { label: 'Test VIP Checkouts (Excluded)', path: 'sales.vip_test_excluded', fmt: fmtInt, naIfMissing: true, quiet: true },
             { label: 'Store Purchases (Diamonds)', path: 'sales.store_purchases.count', fmt: fmtInt },
             { label: 'Club Shop Purchases', path: 'sales.club_shop_purchases', fmt: fmtInt },
             { label: 'Merch Shipped / Delivered', path: 'sales.merch_shipped', fmt: fmtInt, extraRaw: 'sales.merch_delivered' },
@@ -644,6 +651,28 @@ export function promoChipsRows(digest, opts = {}) {
     const systems = Array.isArray(p.systems) ? p.systems : [];
     const rows = [['Promo Chips Sent', fmtNum(p.total ?? 0),
         `${plural(p.sends ?? 0, 'send')} to ${plural(p.recipients ?? 0, 'player')}; agents ${fmtNum(p.agent_total ?? 0)}, automated systems ${fmtNum(p.automated_total ?? 0)}`]];
+    // Separate Real-Player vs Horse-Fleet promo chip totals when recipient rows are present.
+    let humanPromo = 0;
+    let horsePromo = 0;
+    let hasRecipients = false;
+    for (const a of agents) {
+        for (const r of Array.isArray(a.recipients) ? a.recipients : []) {
+            hasRecipients = true;
+            if (r.horse) horsePromo += Number(r.amount) || 0;
+            else humanPromo += Number(r.amount) || 0;
+        }
+    }
+    for (const s of systems) {
+        for (const r of Array.isArray(s.recipients) ? s.recipients : []) {
+            hasRecipients = true;
+            if (r.horse) horsePromo += Number(r.amount) || 0;
+            else humanPromo += Number(r.amount) || 0;
+        }
+    }
+    if (hasRecipients && horsePromo > 0) {
+        rows.push(['- Real Players / Horses', `${fmtNum(humanPromo)} / ${fmtNum(horsePromo)}`,
+            `Real players received ${fmtNum(humanPromo)} promo chips; horse fleet received ${fmtNum(horsePromo)}`]);
+    }
     if (!agents.length) rows.push(['Agent Promo Sends', 'None', 'No agent sent promo chips this day']);
     for (const a of agents) {
         const list = Array.isArray(a.recipients) ? a.recipients : [];
@@ -693,19 +722,34 @@ export function promoViolationTitle(p) {
     return `${n} promo payment${n === 1 ? '' : 's'} broke a promo rule: ${names.join('; ')}${list.length > 4 ? '; more in the Daily Update' : ''}`;
 }
 
-function revenueBreakdownSub(sales) {
+function revenueBreakdownSub(sales, stripeSummary = null) {
     if (!sales || typeof sales !== 'object') return '';
     const parts = [];
     const diamondUsd = Number(sales?.diamond_packages?.usd) || 0;
     const vipNewUsd = Number(sales?.vip_new?.usd) || 0;
     const vipRenewUsd = Number(sales?.vip_renewals?.usd) || 0;
+    const cmdUsd = Number(sales?.commander_subscriptions?.usd) || 0;
     const lifetimeUsd = Number(sales?.vip_lifetime?.usd) || 0;
     const merchUsd = Number(sales?.merch?.usd) || 0;
     if (diamondUsd > 0) parts.push(`Diamond packages ${fmtUsd(diamondUsd)}`);
     if (vipNewUsd > 0) parts.push(`VIP signups ${fmtUsd(vipNewUsd)}`);
     if (vipRenewUsd > 0) parts.push(`VIP auto-renewals ${fmtUsd(vipRenewUsd)}`);
+    if (cmdUsd > 0) parts.push(`Commander ${fmtUsd(cmdUsd)}`);
     if (lifetimeUsd > 0) parts.push(`Lifetime VIP ${fmtUsd(lifetimeUsd)}`);
     if (merchUsd > 0) parts.push(`Merch ${fmtUsd(merchUsd)}`);
+
+    const refundsUsd = Number(sales?.refunds_usd) || 0;
+    if (refundsUsd > 0) {
+        const gross = Number(sales?.revenue_usd) || 0;
+        parts.push(`after ${fmtUsd(refundsUsd)} refunds (net ${fmtUsd(gross - refundsUsd)})`);
+    }
+    if (stripeSummary && !stripeSummary.error && (Number(stripeSummary.fees_usd) > 0 || Number(stripeSummary.gross_usd) > 0)) {
+        parts.push(`Stripe fees ${fmtUsd(stripeSummary.fees_usd)}, net settled ${fmtUsd(stripeSummary.net_usd)}`);
+    }
+    const refusedCount = Number(stripeSummary?.compensated_count) || 0;
+    if (stripeSummary && !stripeSummary.error && refusedCount > 0) {
+        parts.push(`${refusedCount} VIP payment${refusedCount === 1 ? '' : 's'} refused and refunded in full (${fmtUsd(stripeSummary.compensated_usd)}, not revenue)`);
+    }
     return parts.join(', ');
 }
 
@@ -727,8 +771,53 @@ export function vipSignupsRenewalsRow(m) {
     }
     const renewCount = Number(renewalsObj.count) || 0;
     const renewUsd = Number(renewalsObj.usd) || 0;
-    const renewPart = `${plural(renewCount, 'auto-renewal')} (${fmtUsd(renewUsd)})`;
-    return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${fmtInt(renewCount)}`, `${signupPart}, ${renewPart}`];
+    const renewNotes = [];
+    const rewardsPending = Number(renewalsObj.rewards_pending) || 0;
+    const rewardsFailed = Number(renewalsObj.rewards_failed) || 0;
+    if (rewardsFailed > 0) renewNotes.push(`${fmtInt(rewardsFailed)} reward failed`);
+    else if (rewardsPending > 0) renewNotes.push(`${fmtInt(rewardsPending)} reward pending`);
+    const renewPart = `${plural(renewCount, 'auto-renewal')} (${fmtUsd(renewUsd)}${renewNotes.length ? `; ${renewNotes.join(', ')}` : ''})`;
+
+    const tail = [`${signupPart}, ${renewPart}`];
+    const cancelled = Number(sales.vip_cancelled) || 0;
+    if (cancelled > 0) tail.push(plural(cancelled, 'cancel'));
+    const active = sales.vip_active_breakdown;
+    if (active && typeof active === 'object' && num(active.card) !== null) {
+        tail.push(`${fmtInt(active.card)} card (${fmtUsd(active.mrr_usd)}/mo MRR), ${fmtInt(active.lifetime)} lifetime, ${fmtInt(active.other)} diamond/comp`);
+    }
+    const testExcluded = Number(sales.vip_test_excluded) || 0;
+    if (testExcluded > 0) tail.push(`${fmtInt(testExcluded)} test excluded`);
+    return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${fmtInt(renewCount)}`, tail.join(' · ')];
+}
+
+export function vipRenewalWatchRow(m) {
+    const sales = m?.sales || {};
+    const upcoming = sales.vip_upcoming_7d;
+    const pastDue = Number(sales.vip_past_due) || 0;
+    const payFailed = Number(sales.vip_payment_failed_events) || 0;
+    const openRewards = sales.vip_renewal_rewards_open;
+    const openPending = Number(openRewards?.pending) || 0;
+    const openFailed = Number(openRewards?.failed) || 0;
+    const conv = sales.vip_promo_conversion;
+    const matured = Number(conv?.matured) || 0;
+    const renewing = Number(upcoming?.renewing_count) || 0;
+    const renewingUsd = Number(upcoming?.renewing_usd) || 0;
+    const canceling = Number(upcoming?.canceling_count) || 0;
+
+    if (!renewing && !canceling && !pastDue && !payFailed && !openPending && !openFailed && !matured) {
+        return null;
+    }
+    const valueParts = [];
+    if (renewing > 0 || canceling > 0) valueParts.push(`${fmtInt(renewing)} Due 7d (${fmtUsd(renewingUsd)})`);
+    if (pastDue > 0 || payFailed > 0) valueParts.push(`${fmtInt(pastDue)} Past-Due / ${fmtInt(payFailed)} Failed`);
+    if (!valueParts.length && matured > 0) valueParts.push(`${fmtShare(conv.rate)} $1 To $20`);
+    if (!valueParts.length) valueParts.push(`${fmtInt(openPending + openFailed)} Reward Issue${openPending + openFailed === 1 ? '' : 's'}`);
+
+    const subParts = [];
+    if (canceling > 0) subParts.push(`${plural(canceling, 'subscription')} set to cancel in next 7d`);
+    if (matured > 0) subParts.push(`$1 promo cohort: ${fmtInt(conv.converted)} of ${fmtInt(matured)} renewed (${fmtShare(conv.rate)}), ${fmtInt(conv.canceled)} canceled`);
+    if (openFailed > 0 || openPending > 0) subParts.push(`open renewal rewards: ${fmtInt(openPending)} pending, ${fmtInt(openFailed)} failed`);
+    return ['VIP Renewal Watch', valueParts.join(' · '), subParts.join('; ')];
 }
 
 export function dailyUpdateRows(digest, opts = {}) {
@@ -737,11 +826,13 @@ export function dailyUpdateRows(digest, opts = {}) {
     const tourneyRake = Number(get(m, 'money.tournament_rake')) || 0;
     const horse = horseCashRow(digest?.house_figures?.horse_cash?.day, 'engine tally for the UTC day')
         || ['Horse Net Result (BB, UTC Day)', fmtNum(get(m, 'play.horse_net_bb')), HORSE_BB_FALLBACK_SUB];
+    const watchRow = vipRenewalWatchRow(m);
     // Dan 2026-11-13: Real Player Signups is the first line under Needs Your Attention.
     return [
         ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
-        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), revenueBreakdownSub(m.sales)],
+        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), revenueBreakdownSub(m.sales, digest?.stripe_summary)],
         vipSignupsRenewalsRow(m),
+        ...(watchRow ? [watchRow] : []),
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
         bbjRakeRow(digest, 'day'),
         ['Rakeback Paid', fmtNum(get(m, 'money.rakeback_paid')), ''],
@@ -827,6 +918,10 @@ export function weeklyUpdateRows(digest) {
     const rangeSub = w.from && w.to ? `${w.from} To ${w.to}` : 'Last 7 days';
     const rows = [
         ['Revenue', fmtUsd(w.revenue_usd), rangeSub],
+        ...(num(w.vip_new_count) !== null
+            ? [['VIP Signups / Renewals', `${fmtInt(w.vip_new_count)} / ${fmtInt(w.vip_renewals_count)}`,
+                `${plural(w.vip_new_count, 'signup')} (${fmtUsd(w.vip_new_usd)}), ${plural(w.vip_renewals_count, 'auto-renewal')} (${fmtUsd(w.vip_renewals_usd)})`]]
+            : []),
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
         bbjRakeRow(digest, 'week'),
         ['Rakeback Paid', fmtNum(w.rakeback_paid), ''],
@@ -846,6 +941,10 @@ export function monthlyUpdateRows(digest) {
     const tourneyRake = Number(mtd.tournament_rake) || 0;
     return [
         ['Revenue', fmtUsd(mtd.revenue_usd), `Projected month end ${fmtUsd(mtd.projected_revenue_usd)}`],
+        ...(num(mtd.vip_new_count) !== null
+            ? [['VIP Signups / Renewals', `${fmtInt(mtd.vip_new_count)} / ${fmtInt(mtd.vip_renewals_count)}`,
+                `${plural(mtd.vip_new_count, 'signup')} (${fmtUsd(mtd.vip_new_usd)}), ${plural(mtd.vip_renewals_count, 'auto-renewal')} (${fmtUsd(mtd.vip_renewals_usd)})`]]
+            : []),
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Projected month end ${fmtNum(mtd.projected_rake)}`],
         bbjRakeRow(digest, 'month'),
         ['Real Player Signups', fmtInt(mtd.signups), `${fmtInt(mtd.days)} days recorded this month`],

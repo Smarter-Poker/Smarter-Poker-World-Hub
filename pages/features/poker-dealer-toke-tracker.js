@@ -1,62 +1,31 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
+import gaps from '../../src/content/seo/pageOneGaps/poker-dealer-toke-tracker.mjs';
+import facts from '../../src/content/product/facts/poker-dealer-toke-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerDealerTokeTrackerPage() {
-  const features = [
-    {
-      title: 'Down-by-Down Tip Logging',
-      description: 'Log Individual 30-Minute Downs With Game Stakes, Cash Tokes, Tournament Down Rates, And Table Identifiers.',
-    },
-    {
-      title: 'Real-Time Hourly & Down Metrics',
-      description: 'Automatically Compute Your Average Dollars Per Down ($/down), Hourly Toke Rate, And Cash vs Tournament Earning Ratios.',
-    },
-    {
-      title: 'Shift Scheduling & Roster Management',
-      description: 'Manage Shift Rosters Across Card Rooms, Poker Tours, And Private Clubs With Interactive Calendar Support.',
-    },
-    {
-      title: 'IRS Form 4070 Tip Compliance',
-      description: 'Generate Month-End Tip Summary Statements Satisfying IRS Publication 531 And Form 4070 Employee Tip Reporting.',
-    },
-    {
-      title: 'Card Room Comparisons',
-      description: 'Compare Earnings And Toke Averages Across Multiple Casinos, Charity Rooms, And Poker Tour Series.',
-    },
-    {
-      title: '100% Free Forever',
-      description: 'Complete Down Logging, Shift Tracking, And Tax Exports With Zero Subscription Fees (Unlike DownCount $4.99/mo).',
-    },
-  ];
-
-  const comparison = {
-    title: 'Smarter.Poker Toke Tracker vs. DownCount',
-    headers: ['Feature', 'Smarter.Poker Toke Tracker', 'DownCount'],
-    rows: [
-      ['Pricing', '100% Free Forever', '$4.99 / Month'],
-      ['Down-by-Down Logging', 'Real-Time Cash & Tournament Downs', 'Basic Down Tracking'],
-      ['$/Down Analytics', 'Automated Real-Time Calculations', 'Limited Analytics'],
-      ['Shift Scheduling', 'Calendar-Based Shift Management', 'In-App Only'],
-      ['IRS Form 4070 Export', 'Monthly Tax-Ready Statements', 'Manual Calculations'],
-      ['Device Support', 'Web, iOS, Android (Zero Download)', 'iOS & Android App Store'],
-    ],
-  };
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const howItWorks = [
     {
+      step: '1',
       title: 'Start Your Shift',
-      description: 'Clock In At Your Casino Or Card Room With One Tap On Your Phone Or Tablet.',
+      description: 'Open An Event For The Room You Are Working.',
     },
     {
+      step: '2',
       title: 'Record Each Down',
-      description: 'After Every 30-Minute Rotation, Log Your Table Number, Game Type, And Tokes Earned.',
+      description: 'Log The Table, Game And Tokes When You Rotate.',
     },
     {
-      title: 'View Daily & Monthly Totals',
-      description: 'Review Your Running Average Dollars Per Down And Export Verified Monthly Ledgers For Tip Reporting.',
+      step: '3',
+      title: 'Check Your Totals',
+      description: 'See Your Average Per Down And Print An Annual Summary At Tax Time.',
     },
   ];
 
@@ -67,11 +36,11 @@ function PokerDealerTokeTrackerPage() {
     },
     {
       question: 'How Does The Toke Tracker Help With IRS Taxes?',
-      answer: 'It Aggregates Daily Tip Income And Generates Monthly Summary Statements Conforming To IRS Publication 531 And Form 4070 Reporting Rules.',
+      answer: 'It Keeps A Dated Record Of Your Tokes And Totals Them In An Annual Summary You Can Print Or Save As A PDF. Your Monthly Tip Report To Your Employer Is Separate. The IRS Retired Form 4070 In 2024, So Use The Method Your Room Gives You.',
     },
     {
       question: 'Is Smarter.Poker Toke Tracker Free For Dealers?',
-      answer: 'Yes, 100% Free With Zero In-App Purchases, Zero Subscriptions, And Full Access To Every Analytics And Export Feature.',
+      answer: facts.answer,
     },
   ];
 
@@ -79,16 +48,17 @@ function PokerDealerTokeTrackerPage() {
     <FeatureLanderLayout
       title="Poker Dealer Toke Tracker & Shift Scheduler"
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
-      description="Free Poker Dealer Toke Tracker For Casino And Club Dealers. Track Downs, Tokes, Shift Schedules, And Hourly Down Rates With Zero Subscription Fees."
+      description="Free Toke Tracker For Poker Dealers. Log Downs And Tokes, See Your Average Per Down, Keep A Shift Calendar And Print An Annual Summary."
       canonical="/features/poker-dealer-toke-tracker"
-      badgeText="100% Free Dealer Utility"
+      gaps={gaps}
+      badgeText="Free For Dealers"
       primaryCtaText="Open Toke Tracker"
       primaryCtaHref="/hub/toke-tracker"
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-dealer-toke-tracker.md"
       markdownUrl="https://smarter.poker/features/poker-dealer-toke-tracker.md"
+      video={<ProductVideo slug="poker-dealer-toke-tracker" />}
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

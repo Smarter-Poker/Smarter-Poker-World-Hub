@@ -25,6 +25,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { getHubSectionBackFallback } from '../../src/orbs/manifest/hubCardSections';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
+import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import { getAuthUser } from '../../src/lib/authUtils';
@@ -88,6 +89,9 @@ export default function HubPage() {
     // Historical slip-through gate (2026-12-20): accounts created via /auth/login OAuth
     // prior to PR #4376 with auto-generated Player<hex> handles & null birth_year.
     const [placeholderAliasNudge, setPlaceholderAliasNudge] = useState(false);
+    // Unclubbed organic-user KINGS CLUB discovery nudge (Phase 69A): shown only
+    // in the existing transient corner slot when the player has 0 club memberships.
+    const [unclubbedKingsClubNudge, setUnclubbedKingsClubNudge] = useState(false);
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
@@ -120,6 +124,18 @@ export default function HubPage() {
                     && /^Player[0-9a-f]{8,}$/i.test(profile.username.trim())
                     && authUser?.app_metadata?.signup_profile_details_completed !== true
                 );
+                try {
+                    const { data: memberships } = await supabase
+                        .from('club_members')
+                        .select('club_id')
+                        .eq('user_id', authUser.id)
+                        .limit(1);
+                    if (!cancelled && request === generation) {
+                        setUnclubbedKingsClubNudge(!memberships || memberships.length === 0);
+                    }
+                } catch (_clubErr) {
+                    // Fail open: never block the hub on club membership lookup
+                }
                 if (!eligible) return;
                 const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
                 let skippedThisSession = false;
@@ -297,9 +313,13 @@ export default function HubPage() {
                         || placeholderAliasNudge === true
                         || phonePromptEligible === true
                         || pendingVipChipsNudge === true
+                        || unclubbedKingsClubNudge === true
                     )}
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
+                    phoneUnverified={phonePromptEligible === true}
+                    decemberChips={isDecemberSignup(user?.created_at)}
+                    unclubbedKingsClub={unclubbedKingsClubNudge === true}
                     step2Pending={
                         (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
                         || placeholderAliasNudge === true

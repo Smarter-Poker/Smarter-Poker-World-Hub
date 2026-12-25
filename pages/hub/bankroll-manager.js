@@ -441,6 +441,9 @@ export default function BankrollManagerPage() {
   const [analysisLedger, setAnalysisLedger] = useState(null);
   const [failedScope, setFailedScope] = useState(null);
   const reportReady = analysisLedger?.scope === reportScope;
+  // The rows on screen belong to another period or venue until the new ones
+  // arrive. That is loading, never 'No Data For This Period' (2026-12-23).
+  const periodLoading = isLoading || Boolean(userId && !reportReady && failedScope !== reportScope);
   // A deleted row is hidden at once and its delete sent when the undo window
   // closes (src/lib/bankroll/pendingDeletes.mjs). Lists, totals and the chart
   // read through the hidden set, so they update now and come back on Undo.
@@ -1574,7 +1577,7 @@ export default function BankrollManagerPage() {
     fileAllSuggested, filterMenuToggle, filteredAnalyticsEntries, filters,
     finishAutoFlush, gameTypeFilter, goToSection, handleDeleteEntry,
     handleEditEntry, handleLogClick, haptic, hasLoadedOnce, heldScans,
-    isLoading, isVip, loadData, loadPendingReceipts, locationFilter,
+    isLoading, isVip, loadData, loadPendingReceipts, periodLoading, locationFilter,
     locations, online, openAdjustModal, openFilter, pendingReceipts,
     preferences, refreshTrigger, reportReady, reportScope, resumeHeldScan,
     resumeReceipt, resumingHeld, saveReceiptRow, selectedLocationName,
@@ -1623,7 +1626,7 @@ export default function BankrollManagerPage() {
       <PullToRefresh onRefresh={loadData} disabled={showLogModal || showAdjustModal || showScanner || showProjection}>
       <div className="bankroll-page smarterdesign" style={styles.container}>
 
-        <FeatureGate featureKey="bankroll_pro" userId={userId} cost={25} duration={24} featureName="Bankroll Manager" description="Track Sessions, Analyze Leaks, And Manage Your Poker Bankroll For 24 Hours." hideBadge>
+        <FeatureGate featureKey="bankroll_pro" userId={userId} featureName="Bankroll Manager" description="Track Sessions, Analyze Leaks, And Manage Your Poker Bankroll For 24 Hours." hideBadge>
           {/* Hamburger Menu */}
           <HamburgerMenu
             isOpen={menuOpen}
@@ -1937,7 +1940,7 @@ export default function BankrollManagerPage() {
             <SmarterAccountUnlockGate
               variant="calculator-pro"
               context="hub-bankroll-manager"
-              title="Log Unlimited Live & Online Sessions, Tax Reports & Risk Of Ruin Free"
+              title="Log Live & Online Sessions Free And See Your Results"
               redirectPath="/hub/bankroll-manager"
             />
           </div>

@@ -2,13 +2,29 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { T, num, when } from '../../lib/horsesAdminTokens';
 import { hasPermission } from './operatorPermissions';
 import Pager from './Pager';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import ProductReviewsPanel from './ProductReviewsPanel';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import panelStyles from './legacyPanels.module.css';
 
 const styles = { ...pageStyles, ...panelStyles };
 
 const PAGE = 100;
-export default function ReviewsPanel({ authFetch, showNotification, permissions }) {
+/** One Reviews tab: card room reviews, and reviews of our own products. */
+export default function ReviewsPanel(props) {
+  const [kind, setKind] = useState('venue');
+  return (
+    <>
+      <div className={styles.filterBar} role="group" aria-label="Which Reviews">
+        {[['venue', 'Venue Reviews'], ['product', 'Product Reviews']].map(([id, label]) => (
+          <button key={id} className={`${styles.filterBtn} ${kind === id ? styles.active : ''}`} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
+        ))}
+      </div>
+      {kind === 'venue' ? <VenueReviewsPanel {...props} /> : <ProductReviewsPanel {...props} />}
+    </>
+  );
+}
+
+function VenueReviewsPanel({ authFetch, showNotification, permissions }) {
   const [rows, setRows] = useState([]); const [stats, setStats] = useState({ total: null, flagged: null, avg_rating: null }); const [total, setTotal] = useState(null); const [hasMore, setHasMore] = useState(); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
   const [sort, setSort] = useState('newest'); const [rating, setRating] = useState('all'); const [flagged, setFlagged] = useState(false); const [search, setSearch] = useState(''); const [query, setQuery] = useState(''); const [offset, setOffset] = useState(0); const [confirmDelete, setConfirmDelete] = useState(null); const [processing, setProcessing] = useState(false); const sequence = useRef(0);
   const canWrite = hasPermission(permissions, 'moderation.write');

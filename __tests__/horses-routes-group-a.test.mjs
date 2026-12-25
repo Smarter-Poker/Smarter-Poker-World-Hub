@@ -1,5 +1,5 @@
 /**
- * Phase 1, route group A: the seven /horses routes rebuilt onto
+ * Phase 1, route group A: the seven /admin routes rebuilt onto
  * src/lib/horses/operatorRoute.js.
  *
  *   club-arena-admin, stable-admin, mint, economy-stats, anti-abuse,

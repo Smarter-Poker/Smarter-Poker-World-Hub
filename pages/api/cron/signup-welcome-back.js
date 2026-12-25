@@ -48,6 +48,7 @@ import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClub
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { recordFunnelHealth } from '../../../src/lib/acquisition/funnelHealthAlerts.mjs';
+import { emailReferralVerification } from '../../../src/lib/referrals/verificationEmail.mjs';
 import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 export const config = { maxDuration: 300 };
@@ -219,6 +220,32 @@ async function handler(req, res) {
             console.error('[join-club-reminder]', joinClub.error);
         }
 
+        // A referral pays only after the friend verifies their phone and email
+        // (2026-12-22): tell the friend, and the referrer whose bonus waits. The
+        // database picks who, once each, 9 AM to 11 PM Central. Isolated try/catch.
+        let referralVerification = null;
+        try {
+            const { data: told, error: tellErr } = await sb.rpc('fn_send_referral_verification_reminders');
+            if (tellErr) throw tellErr;
+            referralVerification = { ...told, ...await emailReferralVerification(sb, { sendEmail: sendBulkEmail, deadline: startedAt + 297_800 }) };
+        } catch (e) {
+            referralVerification = { error: String(e?.message || e) };
+            console.error('[referral-verification]', referralVerification.error);
+        }
+
+        // December signup chips owed for 48 hours are named to the club owner, once
+        // per player (2026-12-24). The database picks who, 9 AM to 11 PM Central,
+        // and pays nothing: the player's own app open does. Isolated try/catch.
+        let owedChipsNotice = null;
+        try {
+            const { data: named, error: namedErr } = await sb.rpc('fn_tell_owners_about_owed_signup_chips');
+            if (namedErr) throw namedErr;
+            owedChipsNotice = { named: Number(named || 0) };
+        } catch (e) {
+            owedChipsNotice = { error: String(e?.message || e) };
+            console.error('[owed-signup-chips]', owedChipsNotice.error);
+        }
+
         // Authoritative ticket-queue reconciliation + silent-failure funnel health
         // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
         // records a production alert while CAPI delivery or 24h lead follow-ups stall.
@@ -273,9 +300,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

@@ -1,9 +1,10 @@
 /**
- * Stub offer-feed registry.
+ * Offer-feed registry.
  *
- * This PR ships the contract only. Provider adapters land later as one file
- * each under this folder; import them here and push onto OFFERWALL_ADAPTERS.
- * The Earn Diamonds UI does not change when a partner is added.
+ * Every adapter is a static import listed in BUNDLED_ADAPTERS, so the bundler
+ * ships it. Files are never looked up on disk at runtime: in production the
+ * source folder is not importable, so every lookup failed there while passing
+ * in tests. A new partner is one adapter file plus one import line here.
  *
  * Existing wall postbacks stay in ../providers.mjs. Do not invent a second
  * offerwall home.
@@ -16,14 +17,36 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from './contract.mjs';
+import offerwallGgAdapter from './offerwallgg.mjs';
+import rewardtymAdapter from './rewardtym.mjs';
+import admantumAdapter from './admantum.mjs';
+import ogadsAdapter from './ogads.mjs';
+import rapidoreachAdapter from './rapidoreach.mjs';
+import offeryAdapter from './offery.mjs';
+import smarterpokerAdapter from './smarterpoker.mjs';
+import gemiadAdapter from './gemiad.mjs';
+import myleadAdapter from './mylead.mjs';
+import cpxAdapter from './cpx.mjs';
+
+export const BUNDLED_ADAPTERS = Object.freeze([
+  offerwallGgAdapter,
+  rewardtymAdapter,
+  admantumAdapter,
+  ogadsAdapter,
+  rapidoreachAdapter,
+  offeryAdapter,
+  smarterpokerAdapter,
+  gemiadAdapter,
+  myleadAdapter,
+  cpxAdapter,
+]);
 
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */
 export const OFFERWALL_ADAPTERS = [];
 
 /**
  * Register an adapter if it implements the contract and is not already listed.
- * Later adapter modules call this, or the owning thread appends to the array
- * in one place. Duplicate ids are refused.
+ * Duplicate ids are refused.
  *
  * @param {import('./contract.mjs').OfferwallAdapter} adapter
  * @returns {boolean}
@@ -33,6 +56,12 @@ export function registerOfferwallAdapter(adapter) {
   if (OFFERWALL_ADAPTERS.some((item) => item.id === adapter.id)) return false;
   OFFERWALL_ADAPTERS.push(adapter);
   return true;
+}
+
+/** Register every bundled adapter. Safe to call more than once. */
+export async function ensureOfferwallAdaptersLoaded() {
+  for (const adapter of BUNDLED_ADAPTERS) registerOfferwallAdapter(adapter);
+  return OFFERWALL_ADAPTERS;
 }
 
 /**
@@ -51,15 +80,20 @@ export function getOfferwallAdapter(id) {
 
 /**
  * Load normalized offers from every enabled adapter. A failed provider is
- * isolated: the rest of the feed still returns. Empty per-offer APIs may
- * contribute one fallback wall tile.
+ * isolated: the rest of the feed still returns. Empty survey-router APIs may
+ * contribute one fallback wall tile. Offerwall.GG never does: it is native
+ * API offers only.
  *
  * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
  * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[] }>}
  */
 export async function loadRegisteredOffers(ctx) {
+  await ensureOfferwallAdaptersLoaded();
   const env = ctx?.env || process.env;
-  const adapters = enabledOfferwallAdapters(env);
+  const skipSet = ctx?.skipProviders instanceof Set
+    ? ctx.skipProviders
+    : new Set(Array.isArray(ctx?.skipProviders) ? ctx.skipProviders : []);
+  const adapters = enabledOfferwallAdapters(env).filter((adapter) => !skipSet.has(adapter.id));
   const failures = [];
   const offers = [];
 
@@ -71,7 +105,14 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    if (normalized.length === 0 && typeof adapter.getFallbackTile === 'function') {
+    // Offerwall.GG, GemiAd, and MyLead have per-offer APIs. Never substitute a hosted wall.
+    if (
+      normalized.length === 0
+      && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'gemiad'
+      && adapter.id !== 'mylead'
+      && typeof adapter.getFallbackTile === 'function'
+    ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
       const wall = tile ? normalizeOffer({ ...tile, provider: tile.provider || adapter.id, kind: 'wall' }, env) : null;
       if (wall) normalized.push(wall);

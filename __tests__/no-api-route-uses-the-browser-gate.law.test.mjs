@@ -43,7 +43,6 @@ function walk(dir, out = []) {
 
 /** The routes that carried the defect on 2026-09-08. */
 const PREMIUM_ROUTES = [
-    'pages/api/poker/player-notes.js',
     'pages/api/bankroll/export.js',
     'pages/api/bankroll/export-pdf.js',
     'pages/api/bankroll/tax-report.js',
@@ -64,19 +63,19 @@ test('no file under pages/api calls the browser gate', () => {
 test('every premium route asks the server gate with the service-role client', () => {
     for (const rel of PREMIUM_ROUTES) {
         const src = code(rel);
-        assert.match(src, /import \{ checkServerFeatureAccess \} from '[./]+src\/lib\/gates\/serverFeatureGate'/,
+        assert.match(src, /import \{ checkServerFeatureAccess, sendGateUnavailable \} from '[./]+src\/lib\/gates\/serverFeatureGate'/,
             `${rel} must import the server gate`);
         assert.match(src, /checkServerFeatureAccess\(getSupabase\(\), \w+(?:\.id)?, 'bankroll_pro'\)/,
             `${rel} must gate bankroll_pro through the route's own service-role client`);
+        assert.match(src, /if \(sendGateUnavailable\(res, access\)\) return;/, `${rel} must answer Try Again, not a paywall, when the read failed`);
         assert.match(src, /if \(!access\.hasAccess\)/, `${rel} must still refuse the unentitled`);
     }
 });
 
 test('the server gate fails closed', () => {
     const gate = read('src/lib/gates/serverFeatureGate.js');
-    assert.match(gate, /is_vip/, 'VIP is the first question');
-    assert.match(gate, /daily_unlock_all/, 'then the universal day pass');
+    assert.match(gate, /rpc\('fn_vip_entitlement_report'/, 'the one entitlement answer is the first question');
     assert.match(gate, /premium_feature_access/, 'then a pass for this feature');
-    assert.match(gate, /return deny\('profile-unavailable'\)/, 'a database error must deny, not grant');
+    assert.match(gate, /return deny\('entitlement-unavailable'\)/, 'a database error must deny, not grant');
     assert.match(gate, /return deny\('pass-unavailable'\)/, 'a pass-table error must deny, not grant');
 });

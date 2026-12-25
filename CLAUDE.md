@@ -113,6 +113,24 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
+   The migration endpoint (MCP `apply_migration`) is this repository's install
+   route for the objects this repository's migrations define. It is not a route
+   for a function a Club Arena migration defines (`fn_ca_*`, the terms, money,
+   seat and engine functions): those install only from Club Arena's protected
+   main. Before changing any function, find the newest migration that defines
+   it, in both repositories, and read both repositories' open pull requests and
+   Club Arena's refused `Apply Merged Migration` runs for a fix already merged
+   and waiting. On 2026-12-24 a session fixing a live login lock-out installed
+   `fn_ca_accept_terms_revision` directly (version 20261224141724) while Club
+   Arena's own fix (20261224105002) sat merged behind a refused older file. The
+   direct install ended the lock-out, and then made 20261224105002 fail its
+   `@replaces-md5` check, which held every newer Club Arena migration until
+   Club Arena #14259 recorded it. Only an active outage justifies it, and then
+   the same session records the byte-exact statement on Club Arena's main as
+   its next step (Club Arena CLAUDE.md, Production DDL policy rule 11) and says
+   so on the pull request that owns the queued fix.
+
 ### 1.3 Push, merge and publication
 
 Use normal Git in an owned worktree and the configured authenticated GitHub
@@ -158,7 +176,7 @@ shared-clone local-build script and its skip flags are not the active route.
 - CHECK 1: No `.single()` calls (must use `.maybeSingle()`)
 - CHECK 2: No unused React hook imports
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
-- CHECK 4: No merge conflict markers in source files
+- CHECK 4: moved 2026-12-24 to the required `No Conflict Markers`, its only home
 - CHECK 5: TypeScript compilation (advisory, does not block)
 - CHECK 15: Commit author resolves to a GitHub user (RULE 3). Vercel will not
   build a commit it cannot attribute — the deployment goes to **BLOCKED** with
@@ -465,8 +483,14 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it: the $1 first month, the $10 comeback and $20 monthly Card subscription,
-paid Diamond and gift terms, in-app purchases and Lifetime. No promotion,
+it with money: the $1 first month, the $10 comeback and $20 monthly Card
+subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
+plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
+refuses on its own (Club Arena migration 20261223045248). The first version
+of this section listed "paid Diamond terms" as a purchase, which is how a
+Diamond route outlived it; audit
+`.agent/audits/2026-12-22-vip-is-bought-with-money-only.md`. No promotion,
 signup or Reddit bonus, welcome-back offer, referral, promo code, trial or
 giveaway grants VIP time, and no copy advertises free VIP; their Diamonds and
 promo chips stay. Nobody who already holds VIP loses any of it (the "free
@@ -484,6 +508,54 @@ while funnel copy kept promising it. Audit:
 `.agent/audits/2026-12-18-vip-is-only-bought.md`; migration
 `20261218045322`. Pinned by `__tests__/vip-is-only-ever-bought.law.test.mjs`
 and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
+
+## 10.48 THE SERVER DECIDES EVERY GATE (2026-12-22, BINDING)
+
+A VIP feature opens on the server's answer and on nothing else. Every browser
+gate (`useFeatureGate`, `useVIPGate`, `checkFeatureAccess`) asks
+`GET /api/gates/feature-access` through `src/hooks/useServerFeatureAccess.js`;
+that route runs `checkServerFeatureAccess`, which asks ONE database function,
+`fn_vip_entitlement_report` (Lifetime, VIP, the free first week, All-Access), then
+an unexpired pass for the feature. No route works VIP out from `profiles.is_vip`
+again; a decision for members only (Diamond charges waived) reads
+`readVipEntitlement(...).isVip`, which the free week and a pass never carry.
+There are three answers,
+never two: **granted**, **denied**, **unknown**. Only granted opens anything;
+only denied shows a paywall; unknown (slow or failed read) is Try Again, so a
+paying VIP is never told to pay and nobody gets in on a failed read.
+
+Never read VIP from `localStorage` (`sp-vip-status`, `sp-vip-proof`,
+`readVipProof`), from `user_metadata`, or from a window event to open a
+feature, skip a charge or settle `isVip`. `vipHint` (AvatarContext, `useVIP`)
+is the device's memory and is for drawing a badge a moment early, nothing more.
+A screen gate is not enforcement: a route that returns paid data or performs a
+paid action calls `checkServerFeatureAccess` itself.
+
+A pass is bought the same way: the browser sends a pass key and a request id to
+`POST /api/gates/purchase-pass`; the buyer comes from the session, the price from
+the database (`fn_premium_pass_catalog`), and the debit and the pass are one
+transaction (`fn_purchase_premium_pass`). No browser code debits Diamonds, writes
+`premium_feature_access` or holds a copy of a pass price. Pinned by
+`__tests__/a-pass-is-bought-on-the-server.law.test.mjs`.
+
+Why it broke: the 2026-03-05/06 gates (`useVIP`, `useFeatureGate`) seeded VIP
+from localStorage and let actions through while loading; the 2026-08-05 fix
+(3c81ea6c) kept the cache as a "degraded" grant when requests failed; #3735
+(2026-12-06) let a proof under five minutes old skip the server call. Record:
+`docs/changelog/2026-12-22-the-server-decides-every-gate-and-watching-lives-is-free.md`.
+Pinned by `__tests__/one-answer-decides-every-gate.law.test.mjs`,
+`__tests__/no-gate-grants-from-the-device.law.test.mjs` and
+`__tests__/no-api-route-uses-the-browser-gate.law.test.mjs`.
+
+## 10.49 WATCHING LIVES IS FREE (Dan, 2026-12-22, BINDING)
+
+Watching a stream is free for everyone, signed in or not. Going live and live
+chat need VIP or a pass (`lives`, or `daily_unlock_all`). The gate sits on those
+two actions and is enforced on the server by `refuseWithoutLivesAccess`
+(`src/lib/gates/livesAccess.js`) in `/api/live/token` (broadcaster branch only),
+`/api/live/start-stream` and `/api/live/comment`. No viewer route, the Lives
+page, the stream list or the player may ask the gate. Liking and sharing are
+free. Pinned by `__tests__/watching-lives-is-free.law.test.mjs`.
 
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
@@ -676,6 +748,53 @@ use the existing traceable correction path.
 
 After a PR merges, later branch commits need an owned follow-up branch and PR. Inspect the actual PR and merged files; a successful push into a closed PR proves no integration. Follow `PUBLISHING.md` through live verification. Use ordinary hooks and inspect their supported behavior; never rely on disabled autopilot or undocumented override variables.
 
+## 10.71 A POKER AVATAR IS FIRST-PARTY ART (Dan, 2026-12-22, BINDING)
+
+Dan, verbatim: "the user 'robin9719' somehow did not get an avatar picked or
+randomly assigned. That can never happen". Every new player holds a Poker
+Avatar (`profiles.arena_avatar_url`) that was picked from, or assigned from,
+our own library. A Google or Facebook sign-in picture is never a Poker Avatar:
+it stays the social profile photo (`avatar_url`) only. A player who wants their
+own photo at the table uploads it in Club Arena, which stores it with us.
+
+Three layers, do not loosen one alone: `isValidSignupAvatarUrl`
+(`src/lib/signupAvatars.mjs`) accepts `/avatars/free/*` only; Step 2 of
+`pages/auth/signup.js` offers library portraits only; and
+`fn_profiles_default_ninja_avatar` (trigger on `profiles`) replaces any Poker
+Avatar that is not a same-origin path or https on smarter.poker, a subdomain
+or this project's storage with a library portrait. A migration that redefines
+that function must carry the rule forward.
+
+Why it broke: Step 2 of social signup (#4373, 2026-12-20) added a "My Photo"
+choice that saved the raw sign-in picture URL as the table portrait when a
+player tapped it (the page itself starts on a library portrait), the
+validator accepted any https URL, and the database guard kept every https URL
+it did not think unsafe. Google's picture for an account with no photo is a
+letter on a coloured disc and Facebook's URL expires, so five players sat with
+an initial or a dead link (repaired 2026-12-23). Pinned by
+`__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
+`20261223050954`.
+
+## 10.72 NO ADDRESS SAYS HORSES, AND A MESSAGE SHOWS A SHORT LINK (Dan, 2026-12-24, BINDING)
+
+Dan, verbatim: "no link anywhere inside of smarter.poker should ever say horses
+... If this is for the admin page, change horses to Admin, and full links
+should never be shown like this in messenger, it should be displayed as a short
+link." The staff console lives at `/admin` (`/admin/sql-console`,
+`/admin/hg-moderation`, `/admin/hand-reviews`); `/horses/:path*` redirects there
+permanently. No page is published under `pages/horses`, and no page, component,
+library or database function writes a `/horses` page address. `/api/horses/*`
+is an internal address nobody is shown and is unchanged. Message text draws a
+web address through `shortLinkLabel` (`src/lib/messenger/shortLinkLabel.mjs`):
+no scheme, no query string, a long path cut; `href` keeps the full address.
+
+Why it broke: the console was published at `/horses` when it was built, the
+Help Ticket function `fn_route_bug_report_to_owner` carried that address
+(changed by migration 20261224160508), and `MessageContent` printed each
+address in full. Pinned by
+`__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
+the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.
@@ -834,38 +953,19 @@ GitHub's environment to execute:
 - **Historical, inactive release entry:** `branch-protection-watchdog.yml` — daily 09:00 UTC, auto-corrects `main` branch protection (added 2026-05-10 with PR #302)
 - **Historical, inactive release entry:** `push-velocity-watchdog.yml` — hourly during work hours, alerts via GitHub Issue if no commits land on main for >4h (added 2026-05-10 after the 3h CHECK 6c stall)
 - **Historical, inactive release entry:** `vercel-deploy-retry.yml` — already present in the CHECK 6c allowlist but previously missing from this list; recorded here to remove the doc/CI drift.
-- **Historical, inactive release entry:** `agent-autopilot.yml` — formerly an every-10-minutes sweep that enables squash auto-merge
-  on open pull requests and refreshes a branch only when it cannot merge as it
-  stands. It is CI-side work by definition: it operates on GitHub pull requests
-  through the GitHub API and has no application logic and no database access,
-  so Open Claw is not merely inconvenient here, it is the wrong layer. Added to
-  this list and to CHECK 6c on 2026-08-22 — the workflow was rolled out across
-  all seven repos without either, and CHECK 6 had been failing on `main` ever
-  since, which is one of the two reasons Pre-Deploy Safety Checks could not be
-  made a required check.
-  **Correction (2026-11-27): this entry is NOT inactive.** `agent-autopilot.yml`
-  still runs on `pull_request_target`, and together with
-  `agent-branch-proposal.yml` and `agent-open-pr.yml` it opens a PR for a pushed
-  agent branch and squash auto-merges it once required checks pass. That chain
-  merged a handoff bookmark (`bookmark/video-library-smarterdesign-2026-11-27`,
-  PR #3170) into production without owner approval. Since #3182 all three call
-  `.github/scripts/unfinished-work-guard.sh`. Only an explicit signal holds
-  work: a branch with a `bookmark`, `handoff` or `wip` path segment; a head
-  commit subject that starts with a marker (`wip`, `[wip]`, `bookmark:`,
-  `bookmark(`, `handoff:`, `handoff(`, `do-not-ship:`) or contains
-  `[do-not-ship]` anywhere; a draft PR; or a PR carrying the `do-not-ship`
-  label (the older `do-not-merge`, `hold` and `wip` labels hold too). Such work
-  never gets a PR from automation and never gets auto-merge. The word
-  "bookmark" or "unfinished" in an ordinary subject is NOT a marker, so
-  "feat(video-library): bookmark timestamps" ships normally (the first version
-  of the guard matched the bare words and silently refused real features).
-  Autopilot also runs on `labeled`/`unlabeled`: labelling an already-queued PR
-  `do-not-ship` turns its auto-merge off, and removing the label queues it
-  again. Pinned by `tests/unfinished-work-is-never-auto-merged.test.mjs`.
-  To park work without shipping it, push it under `bookmark/`, `handoff/` or
-  `wip/`, mark the head commit `wip:` or `[do-not-ship]`, label its PR
-  `do-not-ship`, or keep the PR in draft. A push to any other agent branch
-  should be treated as a release.
+- ~~`agent-autopilot.yml`~~ — **DELETED 2026-12-24.** The owner retired autopilot on
+  September 17: the agent that owns a pull request merges it (PUBLISHING.md).
+  Nothing in this repository merges by itself. The file had also been dead
+  since 2026-12-02, when GitHub began refusing `pull_request_target` in public
+  repositories by default: every run ended `startup_failure`, with no job and
+  no log. Do not use that event here. `agent-branch-proposal.yml` and
+  `agent-open-pr.yml` still open a PR for a pushed agent branch, unless
+  `.github/scripts/unfinished-work-guard.sh` holds it: a branch with a
+  `bookmark`, `handoff` or `wip` path segment, or a head commit subject that
+  starts with `wip`, `[wip]`, `bookmark:`, `bookmark(`, `handoff:`, `handoff(`
+  or `do-not-ship:`, or contains `[do-not-ship]`. That guard exists because on
+  2026-11-27 a handoff bookmark (PR #3170) was opened and auto-merged into
+  production. Pinned by `tests/unfinished-work-is-never-auto-merged.test.mjs`.
 - **Historical, inactive release entry:** `publish-watchdog.yml` — formerly every 15 minutes, compared `main`'s HEAD against the
   short sha `/api/health` reports and raises a self-closing issue when they
   diverge past a 20-minute budget. It cannot live in Open Claw: it asks GitHub

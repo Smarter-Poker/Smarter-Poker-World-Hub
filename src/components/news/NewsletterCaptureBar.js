@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/router';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
+import { getActiveGuestOffer, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
 import styles from './NewsletterCaptureBar.module.css';
 
 export const WIRE_SUBSCRIBED_KEY = 'sp_wire_subscribed_v1';
@@ -253,9 +254,13 @@ export function shouldSuppressNewsletterBar({
     scrollRatio = 0,
     guestBarDismissed = false,
     isEmbed = false,
+    signupOfferActive = false,
 } = {}) {
     if (isEmbed || /[?&]embed=(?:1|true)(?:&|$)/i.test(String(pathname || ''))) return true;
     if (quickSignupOpen) return true;
+    // One offer at a time: a guest who still has the signup bar on screen does
+    // not get this one floated over the page as well (2026-12-23).
+    if (signupOfferActive) return true;
     if (!isInteractiveConversionRoute(pathname)) return false;
     if (toolEngaged) return true;
     const width = Number.isFinite(Number(viewportWidth)) ? Number(viewportWidth) : 1280;
@@ -271,11 +276,16 @@ export default function NewsletterCaptureBar({
     variant = 'floating',
     alwaysVisible = false,
     source = '',
+    // 'smarterdesign' gives the inline box the page's own #SmarterDesign finish
+    // (chrome .sd-panel rim, recessed field, cobalt .sd-button.sd-primary,
+    // .sd-metric badge). Opt-in so a page only changes once its look is approved.
+    finish = '',
 }) {
     const router = useRouter();
     const activePath = pathnameProp || router?.asPath || router?.pathname || '';
     const isInline = variant === 'inline';
 
+    const signupOffer = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, () => null);
     const [ready, setReady] = useState(false);
     const [hidden, setHidden] = useState(false);
     const [quickSignupOpen, setQuickSignupOpen] = useState(false);
@@ -283,6 +293,8 @@ export default function NewsletterCaptureBar({
     const [viewportWidth, setViewportWidth] = useState(1280);
     const [scrollRatio, setScrollRatio] = useState(0);
     const [guestBarDismissed, setGuestBarDismissed] = useState(false);
+    // A guest who just closed the signup offer is not asked again on this page.
+    const [offerClosedHere, setOfferClosedHere] = useState(false);
     const [hasScrolled, setHasScrolled] = useState(false);
     const [email, setEmail] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -308,6 +320,7 @@ export default function NewsletterCaptureBar({
         if (typeof window === 'undefined') return undefined;
         let active = true;
         setToolEngaged(false);
+        setOfferClosedHere(false);
         const readHidden = () => {
             let alreadySubscribed = false;
             let dismissedSession = false;
@@ -383,7 +396,9 @@ export default function NewsletterCaptureBar({
             if (active) setToolEngaged(true);
         };
         const syncGuestBarDismissed = () => {
-            if (active) setGuestBarDismissed(true);
+            if (!active) return;
+            setGuestBarDismissed(true);
+            setOfferClosedHere(true);
         };
         const syncViewport = () => {
             if (active && typeof window.innerWidth === 'number') {
@@ -460,6 +475,7 @@ export default function NewsletterCaptureBar({
             viewportWidth,
             scrollRatio,
             guestBarDismissed,
+            signupOfferActive: Boolean(signupOffer) || offerClosedHere,
         })
     ) {
         return null;
@@ -511,15 +527,16 @@ export default function NewsletterCaptureBar({
         }
     };
 
-    const wrapClass = isInline ? styles.inlineWrap : styles.floatingWrap;
-    const cardClass = isInline ? styles.inlineCard : styles.floatingCard;
+    const sd = isInline && finish === 'smarterdesign';
+    const wrapClass = sd ? styles.sdWrap : isInline ? styles.inlineWrap : styles.floatingWrap;
+    const cardClass = sd ? `sd-panel ${styles.sdCard}` : isInline ? styles.inlineCard : styles.floatingCard;
 
     return (
         <aside className={wrapClass} aria-label="Smarter.Poker Weekly Wire Subscription">
             <div className={cardClass}>
                 {subscribed ? (
                     <div className={styles.confirmedRow} role="status">
-                        <div className={styles.confirmedText}>
+                        <div className={sd ? styles.sdConfirmedText : styles.confirmedText}>
                             You Are Subscribed - Check Your Inbox For Your 500 Free Diamonds Offer
                         </div>
                         {!alwaysVisible && (
@@ -539,14 +556,14 @@ export default function NewsletterCaptureBar({
                         <div className={styles.innerRow}>
                             <div className={styles.copyCol}>
                                 <div className={styles.eyebrowRow}>
-                                    <span className={styles.eyebrow}>Smarter.Poker Weekly Wire</span>
-                                    <span className={styles.badge}>500 Free Diamonds</span>
+                                    <span className={sd ? styles.sdEyebrow : styles.eyebrow}>Smarter.Poker Weekly Wire</span>
+                                    <span className={sd ? `sd-metric ${styles.sdBadge}` : styles.badge}>500 Free Diamonds</span>
                                 </div>
-                                <p className={styles.headline}>
+                                <p className={sd ? styles.sdHeadline : styles.headline}>
                                     {deriveCaptureHeadline(cleanPath)}
                                 </p>
                                 {isInline && (
-                                    <p className={styles.subcopy}>
+                                    <p className={sd ? styles.sdSubcopy : styles.subcopy}>
                                         New Subscribers Also Receive Instant Instructions For A 500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips.
                                     </p>
                                 )}
@@ -558,11 +575,11 @@ export default function NewsletterCaptureBar({
                                     onChange={(ev) => setEmail(ev.target.value)}
                                     placeholder="Enter Your Email Address"
                                     aria-label="Enter Your Email Address"
-                                    className={`${styles.emailInput} no-capitalize`}
+                                    className={`${sd ? styles.sdEmailInput : styles.emailInput} no-capitalize`}
                                     autoComplete="email"
                                     disabled={submitting}
                                 />
-                                <button type="submit" className={styles.submitBtn} disabled={submitting}>
+                                <button type="submit" className={sd ? `sd-button sd-primary ${styles.sdSubmit}` : styles.submitBtn} disabled={submitting}>
                                     {submitting ? 'Joining...' : 'Get Weekly Wire'}
                                 </button>
                                 {!isInline && !alwaysVisible && (

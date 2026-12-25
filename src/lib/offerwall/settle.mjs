@@ -1,14 +1,24 @@
 /**
  * Apply one verified offerwall event.
  *
- * The database function fn_offerwall_settle owns idempotency, the daily cap,
- * the balance write, and the ledger row. This module only decides whether the
- * event is allowed to reach that function.
+ * The database function fn_offerwall_settle owns idempotency, optional daily
+ * caps, out-of-pocket screen-out consolation caps, journal-before-balance
+ * writes, and the ledger row. This module resolves missing screen-out
+ * listedDiamonds metadata and forwards verified events to that function.
  */
 
-import { readDailyCap, readShare } from './money.mjs';
+import {
+  DEFAULT_SCREENOUT_CONSOLATION_CAP,
+  readDailyCap,
+  readScreenoutConsolationCap,
+  readShare,
+} from './money.mjs';
 import { stableOfferwallUserId } from './providers.mjs';
-import { readListedDiamonds, screenoutCredit } from './screenout.mjs';
+import {
+  offerIdFromPostback,
+  readListedDiamonds,
+  screenoutCredit,
+} from './screenout.mjs';
 
 export function publicRequestUrl(req) {
   const host = req.headers['x-forwarded-host'] || req.headers.host || 'smarter.poker';
@@ -32,6 +42,13 @@ export function normalizeQuery(query) {
   return out;
 }
 
+function positiveDailyCap(cap) {
+  if (cap === undefined || cap === null) return null;
+  const num = Number(cap);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.floor(num);
+}
+
 /**
  * In-memory settlement used by tests. Production uses the SQL function, which
  * applies the same rules under a row lock.
@@ -40,16 +57,56 @@ export function createMemoryLedger() {
   const rows = new Map();
   const balances = new Map();
   const daily = new Map();
+  const dailyConsolation = new Map();
   const activity = [];
+  const catalogOffers = new Map();
 
   function key(provider, transactionId, kind) {
     return `${provider}|${transactionId}|${kind}`;
+  }
+
+  function lookupListedDiamonds(userId, provider, offerId) {
+    if (!provider || !offerId) return 0;
+    for (let i = activity.length - 1; i >= 0; i -= 1) {
+      const row = activity[i];
+      const uid = row.userId || row.user_id;
+      const oid = row.offerId || row.offer_id;
+      const listed = Number(row.listedDiamonds ?? row.listed_diamonds ?? 0);
+      if (uid === userId && row.provider === provider && oid === offerId && listed > 0) {
+        return Math.floor(listed);
+      }
+    }
+    const cat = catalogOffers.get(`${provider}:${offerId}`);
+    const catPayout = Number(cat?.payoutDiamonds ?? cat?.payout_diamonds ?? cat ?? 0);
+    if (Number.isFinite(catPayout) && catPayout > 0) return Math.floor(catPayout);
+    return 0;
   }
 
   return {
     rows,
     balances,
     activity,
+    catalogOffers,
+    recordStart(entry) {
+      const userId = stableOfferwallUserId(entry.userId || entry.user_id);
+      const listed = Math.max(0, Math.floor(Number(
+        entry.listedDiamonds ?? entry.listed_diamonds ?? entry.payoutDiamonds ?? entry.diamonds ?? 0,
+      ) || 0));
+      activity.push({
+        userId,
+        user_id: userId,
+        provider: entry.provider,
+        offerId: entry.offerId || entry.offer_id,
+        offer_id: entry.offerId || entry.offer_id,
+        event: entry.event === 'click' ? 'click' : 'start',
+        listedDiamonds: listed || null,
+        listed_diamonds: listed || null,
+        category: entry.category || null,
+        claimed_minutes: entry.claimedMinutes ?? entry.claimed_minutes ?? null,
+        title: entry.title || null,
+        repeatable: Boolean(entry.repeatable),
+      });
+    },
     async settle(event) {
       const userId = stableOfferwallUserId(event.userId);
       if (!userId || !event.knownUsers?.has(userId)) {
@@ -57,10 +114,11 @@ export function createMemoryLedger() {
       }
       if (event.kind === 'pending' || event.test) {
         const id = key(event.provider, event.transactionId, event.test ? 'test' : event.kind || 'note');
-        if (!rows.has(id)) {
+        const duplicate = rows.has(id);
+        if (!duplicate) {
           rows.set(id, { ...event, userId, status: event.test ? 'test' : event.kind, diamonds: 0 });
         }
-        return { ok: true, status: event.test ? 'test' : event.kind, diamonds: 0, duplicate: rows.has(id) };
+        return { ok: true, status: event.test ? 'test' : event.kind, diamonds: 0, duplicate };
       }
       if (event.kind === 'screenout') {
         const id = key(event.provider, event.transactionId, 'screenout');
@@ -69,39 +127,62 @@ export function createMemoryLedger() {
         }
         const dayKey = `${userId}|${event.day}`;
         const used = daily.get(dayKey) || 0;
-        const cap = event.dailyCap;
-        const room = cap === undefined || cap === null ? null : Math.max(0, cap - used);
-        const listedDiamonds = event.listedDiamonds ?? readListedDiamonds(event.raw?.query || event.raw?.body || {}, event.share);
+        const cap = positiveDailyCap(event.dailyCap);
+        const room = cap === null ? null : Math.max(0, cap - used);
+
+        const explicitConsolationCap = event.consolationDailyCap ?? event.raw?.consolationDailyCap;
+        const consolationCap = explicitConsolationCap !== undefined && explicitConsolationCap !== null
+          ? Math.max(0, Math.floor(Number(explicitConsolationCap) || 0))
+          : (cap !== null ? cap : DEFAULT_SCREENOUT_CONSOLATION_CAP);
+        const consolationUsed = dailyConsolation.get(dayKey) || 0;
+        const consolationRoom = Math.max(0, consolationCap - consolationUsed);
+
+        const offerId = event.offerId
+          || offerIdFromPostback(event.provider, event.raw?.query, event.raw?.body)
+          || event.transactionId;
+        let listedDiamonds = Math.max(0, Math.floor(Number(event.listedDiamonds) || 0))
+          || readListedDiamonds({ ...(event.raw?.query || {}), ...(event.raw?.body || {}) }, event.share);
+        if (listedDiamonds <= 0) {
+          listedDiamonds = lookupListedDiamonds(userId, event.provider, offerId);
+        }
+
         const providerPaid = Math.max(0, event.diamonds || 0) > 0 || Math.max(0, event.payoutUsd || 0) > 0;
         const award = screenoutCredit({
           listedDiamonds,
           providerDiamonds: event.diamonds,
           providerPaid,
           dailyRoom: room,
+          consolationRoom,
         });
+        const awardedProvider = Math.min(award.providerDiamonds, award.diamonds);
+        const awardedConsolation = Math.max(0, award.diamonds - awardedProvider);
+
         if (award.diamonds > 0) daily.set(dayKey, used + award.diamonds);
+        if (awardedConsolation > 0) dailyConsolation.set(dayKey, consolationUsed + awardedConsolation);
         balances.set(userId, (balances.get(userId) || 0) + award.diamonds);
         rows.set(id, {
           ...event,
           userId,
           status: 'screened_out',
           diamonds: award.diamonds,
-          consolation: award.consolation,
-          providerDiamonds: award.providerDiamonds,
+          consolation: awardedConsolation,
+          providerDiamonds: awardedProvider,
         });
         activity.push({
           userId,
           provider: event.provider,
+          offerId,
           transactionId: event.transactionId,
           event: 'screened_out',
           diamonds: award.diamonds,
+          listed_diamonds: listedDiamonds || null,
         });
         return {
           ok: true,
           status: 'screened_out',
           diamonds: award.diamonds,
-          consolation: award.consolation,
-          provider_diamonds: award.providerDiamonds,
+          consolation: awardedConsolation,
+          provider_diamonds: awardedProvider,
         };
       }
       const id = key(event.provider, event.transactionId, event.kind);
@@ -113,12 +194,13 @@ export function createMemoryLedger() {
         if (reversed) return { ok: true, status: 'already_reversed', diamonds: 0 };
         const dayKey = `${userId}|${event.day}`;
         const used = daily.get(dayKey) || 0;
-        const cap = event.dailyCap;
-        const room = Math.max(0, cap - used);
-        const diamonds = Math.min(Math.max(0, event.diamonds), room);
+        const cap = positiveDailyCap(event.dailyCap);
+        const want = Math.max(0, Math.trunc(Number(event.diamonds) || 0));
+        const diamonds = cap === null ? want : Math.min(want, Math.max(0, cap - used));
         if (diamonds <= 0) {
-          rows.set(id, { ...event, userId, status: 'daily_cap', diamonds: 0 });
-          return { ok: true, status: 'daily_cap', diamonds: 0 };
+          const status = want <= 0 ? 'below_one_diamond' : 'daily_cap';
+          rows.set(id, { ...event, userId, status, diamonds: 0 });
+          return { ok: true, status, diamonds: 0 };
         }
         balances.set(userId, (balances.get(userId) || 0) + diamonds);
         daily.set(dayKey, used + diamonds);
@@ -151,9 +233,63 @@ export function rapidoreachPostbackStatus(result) {
   return 200;
 }
 
+export async function lookupListedDiamondsFallback(supabase, { userId, provider, offerId }) {
+  if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return 0;
+  if (userId) {
+    try {
+      const { data: actRow } = await supabase
+        .from('offerwall_user_activity')
+        .select('listed_diamonds')
+        .eq('user_id', userId)
+        .eq('provider', provider)
+        .eq('offer_id', offerId)
+        .gt('listed_diamonds', 0)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (Number(actRow?.listed_diamonds) > 0) {
+        return Math.trunc(Number(actRow.listed_diamonds));
+      }
+    } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
+  }
+  try {
+    const { data: offerRow } = await supabase
+      .from('micro_task_offers')
+      .select('payout_diamonds')
+      .eq('provider', provider)
+      .eq('offer_id', offerId)
+      .gt('payout_diamonds', 0)
+      .limit(1)
+      .maybeSingle();
+    if (Number(offerRow?.payout_diamonds) > 0) {
+      return Math.trunc(Number(offerRow.payout_diamonds));
+    }
+  } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
+  return 0;
+}
+
 export async function settleWithDatabase(supabase, event, env = process.env) {
   const userId = stableOfferwallUserId(event.userId);
   if (!userId) return { ok: false, status: 'unknown_user', diamonds: 0 };
+
+  const share = readShare(env, event.provider || '');
+  const offerId = event.offerId
+    || offerIdFromPostback(event.provider || '', event.raw?.query, event.raw?.body)
+    || '';
+  let listedDiamonds = Math.max(0, Math.trunc(Number(event.listedDiamonds) || 0))
+    || readListedDiamonds({
+      ...((event.raw && event.raw.query) || {}),
+      ...((event.raw && event.raw.body) || {}),
+    }, share);
+
+  if (!event.test && event.kind === 'screenout' && listedDiamonds <= 0 && offerId) {
+    listedDiamonds = await lookupListedDiamondsFallback(supabase, {
+      userId,
+      provider: event.provider,
+      offerId,
+    });
+  }
+
   const { data, error } = await supabase.rpc('fn_offerwall_settle', {
     p_provider: event.provider,
     p_transaction_id: event.transactionId,
@@ -166,10 +302,9 @@ export async function settleWithDatabase(supabase, event, env = process.env) {
     p_fraud_flags: event.fraudFlags || [],
     p_raw: {
       ...(event.raw || {}),
-      listedDiamonds: event.listedDiamonds || readListedDiamonds({
-        ...((event.raw && event.raw.query) || {}),
-        ...((event.raw && event.raw.body) || {}),
-      }, readShare(env, event.provider || '')),
+      ...(offerId ? { offerId } : {}),
+      listedDiamonds,
+      consolationDailyCap: readScreenoutConsolationCap(env),
     },
   });
   if (error) return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };

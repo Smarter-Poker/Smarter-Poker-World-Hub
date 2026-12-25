@@ -59,15 +59,16 @@ test('real marketplace detail routes exist with product and breadcrumb schema', 
   assert.match(product, /['"]@type['"]:\s*['"]BreadcrumbList['"]/);
 });
 
-test('every current VIP term exposes its enabled settlement paths without duplicating Lifetime', () => {
+test('every current VIP term is sold by Card only, without duplicating Lifetime', () => {
   assert.match(STORE, /const handleVIPSubscribe = async/);
   for (const plan of ['monthly', 'yearly', 'lifetime']) {
     assert.match(STORE, new RegExp(`plan=\\{VIP_MEMBERSHIP\\.${plan}\\}`));
   }
   assert.match(STORE, /onClick=\{handleVIPSubscribe\}/);
-  assert.match(STORE, /Lifetime VIP Is Bought With Diamonds/);
-  assert.match(STORE, /selectedVIPPlan && vipCardReady && \(/);
-  assert.match(STORE, /Pay With Diamonds Instead/);
+  // VIP is bought with money only (Dan, 2026-12-22): no Diamond payment is offered.
+  assert.doesNotMatch(STORE, /Lifetime VIP Is Bought With Diamonds/);
+  assert.doesNotMatch(STORE, /Pay With Diamonds Instead/);
+  assert.doesNotMatch(STORE, /purchase-vip-with-diamonds/);
 });
 
 test('the retired Daily Pass stays retired', () => {

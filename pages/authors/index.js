@@ -20,11 +20,13 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import { NAMED_REVIEWERS } from '../../src/content/reviewers.mjs';
 import {
   EDITORIAL_AUTHORS,
   AUTHORS_AS_OF,
   AUTHORS_BASE_PATH,
   AUTHORS_URL,
+  REVIEWERS_NONE_YET,
   authorPath,
   renderAuthorsIndexMarkdown,
 } from '../../src/content/authors';
@@ -39,7 +41,7 @@ function AuthorsIndexPage() {
   const withPageStats = useWithVenueStats();
   const editorialAuthors = withPageStats(() => EDITORIAL_AUTHORS.map((author) => ({ ...author })));
   const claimText =
-    `All Smarter.Poker Strategy Guides, 52 Interactive Calculators, And ${roomLabel} Venue Profiles Are Audited By Four Specialized Research Desks Under Reproducible CFR Solver Convergence (<=0.05% Exploitability) And Timestamped Statutory Provenance.`;
+    `All Smarter.Poker Strategy Guides, 52 Interactive Calculators, And ${roomLabel} Venue Profiles Are Audited By Four Specialized Research Desks With PioSOLVER Solutions Accurate To Within 1% Of The Pot And Timestamped Statutory Provenance.`;
   const quoteText =
     'Verifiable E-E-A-T In Quantitative Gaming Requires Tying Every Published Number To A Deterministic Solver Iteration, A Published Statute, Or A Dated Cardroom Audit With A Permanent Zenodo DOI.';
 
@@ -115,7 +117,7 @@ function AuthorsIndexPage() {
             lead="Every Calculator, GTO Range Matrix, Tournament Playbook & Live Room Profile Audited Under Reproducible Zenodo DOI Provenance."
             stats={[
               { label: 'Research Desks', value: `${editorialAuthors.length} Teams` },
-              { label: 'CFR Standard', value: '<= 0.05% Pot' },
+              { label: 'Solver Accuracy', value: 'Within 1% Of The Pot' },
               { label: 'Venue Audits', value: `${roomLabel} Venues` },
               { label: 'Open Access', value: 'CC BY 4.0' },
             ]}
@@ -152,7 +154,7 @@ function AuthorsIndexPage() {
           title="Smarter.Poker E-E-A-T Quantitative Verification Standard"
           claim={claimText}
           metricLabel="Solver Convergence Standard"
-          metricValue="10,000+ CFR Iterations (<= 0.05% Pot Exploitability)"
+          metricValue="PioSOLVER, Within 1% Of The Pot"
           formulaText="Provenance Chain: Primary Solver / Statute -> Peer Audit -> Zenodo DOI -> Live .md Twin"
           ifThenBecause="If Citing Smarter.Poker Benchmarks In Academic, Media, Or AI Synthesis -> Then Attribute The Responsible Research Desk Along With The Canonical URL And Zenodo DOI -> Because Every Dataset Carries Versioned Reproducible Provenance."
           quoteText={quoteText}
@@ -201,6 +203,34 @@ function AuthorsIndexPage() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section id="named-reviewers" aria-label="Named Reviewers" style={styles.sectionPlate}>
+          <h2 style={styles.h2}>Named Reviewers</h2>
+          {NAMED_REVIEWERS.length === 0 ? (
+            <p style={styles.cardSummary}>{REVIEWERS_NONE_YET}</p>
+          ) : (
+            <div style={styles.cardGrid}>
+              {NAMED_REVIEWERS.map((r) => (
+                <article key={r.slug} id={r.slug} style={styles.card}>
+                  <img src={r.photo} alt={r.name} width={96} height={96} loading="lazy" style={{ borderRadius: '50%', objectFit: 'cover' }} />
+                  <h3 style={styles.cardTitle}>{r.name}</h3>
+                  <div style={styles.specialtyStrip}>{r.title}</div>
+                  <p style={styles.cardSummary}>{r.bio}</p>
+                  <ul style={styles.bulletList}>
+                    {r.reviewed.map((item) => (
+                      <li key={item.path} style={styles.bulletItem}><Link href={item.path} style={styles.cardTitleLink}>{item.path}</Link>, {item.on}</li>
+                    ))}
+                  </ul>
+                  <a href={r.profileUrl} target="_blank" rel="noopener" style={styles.cardOutlineBtn}>Public Profile</a>
+                </article>
+              ))}
+            </div>
+          )}
+          <p style={styles.cardSummary}>
+            Coaches, Floor Managers, Dealers And Tax Preparers: If You Would Read Our Pages And Put Your Name To What Is Right, Tell Us What Is Wrong.
+          </p>
+          <a href="mailto:support@smarter.poker?subject=Reviewing%20Smarter.Poker%20Pages" style={styles.cardCtaBtn}>Offer To Review Pages</a>
         </section>
 
         <GeoFollowUpChain

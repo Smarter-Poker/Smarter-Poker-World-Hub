@@ -26,7 +26,7 @@ const identifier = name => {
 
 // Small PostgREST transport for the isolated test database. Never connect to a
 // configured database. Use the service connection for every business RPC.
-function transport(admin, worker) {
+export function transport(admin, worker) {
   return {
     async rpc(name, args) {
       const params = Object.keys(args).map((k, i) => identifier(k) + ' => $' + (i + 1));
@@ -45,6 +45,7 @@ function transport(admin, worker) {
         abortSignal() { return this; },
         eq(k, v) { filters.push(identifier(k) + '=' + bind(v)); return this; },
         like(k, v) { filters.push(identifier(k) + ' LIKE ' + bind(v)); return this; },
+        is(k, v) { assert.equal(v, null); filters.push(identifier(k) + ' IS NULL'); return this; },
         in(k, values) {
           const key = k === 'data->>dedupe_key' ? "data->>'dedupe_key'" : identifier(k);
           filters.push(key + '=ANY(' + bind(values) + ')');
@@ -134,7 +135,7 @@ async function install(admin, read, club) {
   `);
 }
 
-function loadWebhook(db, stripe, emails, alerts) {
+export function loadWebhook(db, stripe, emails, alerts) {
   const file = new URL('../../pages/api/store/webhooks/stripe.js', import.meta.url);
   const require = createRequire(file);
   const imports = specifier => {

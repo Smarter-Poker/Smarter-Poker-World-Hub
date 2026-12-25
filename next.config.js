@@ -25,6 +25,7 @@ const {
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
 const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
+const { buildMergedPageRedirects } = require('./src/lib/seo/mergedPages');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -1175,7 +1176,7 @@ const nextConfig = {
       // falls back to its default-src. Without this line the REPORT-ONLY
       // policy judged every script by default-src 'self' and reported each
       // hashed inline script and every listed host on every page load (four
-      // POSTs to /api/security/csp-report per /horses load, which failed
+      // POSTs to /api/security/csp-report per /admin load, which failed
       // e2e/025-horses-console-phase9.spec.ts "no automatic production
       // mutations" on 2026-12-11). Both policies must agree on scripts, so
       // they share one constant. script-src-attr is not repeated: here it
@@ -2103,6 +2104,12 @@ const nextConfig = {
     return [
       // Standard RSS alias -> canonical syndication feed
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
+      // The Stable Admin console moved from /horses to /admin on 2026-12-24 (owner:
+      // no smarter.poker address may say horses). Old bookmarks and links already
+      // sent in messages keep working; the query string is carried over.
+      { source: '/horses/:path*', destination: '/admin/:path*', permanent: true },
+      // Pages merged into a page that answers the same search, and their .md twins
+      ...buildMergedPageRedirects(),
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
       // `:path*` also matches the bare path, so neither needs a second rule.
@@ -2110,6 +2117,8 @@ const nextConfig = {
       { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
       // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
       { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
+      // The live-table HUD is gone (2026-12-23); its address opens finished-hand review.
+      { source: '/hub/poker-brain', destination: '/pokerbrain', permanent: true },
       // Retired Club JAQK page IDs still occur in previously shared posts.
       // Keep those backlinks on the same club's current social identity.
       { source: '/hub/social-pages/:legacy([cC][lL][uU][bB]-?[jJ][aA][qQ][kK])/:path*', destination: '/hub/social-pages/the-felt-society/:path*', permanent: true },
@@ -2173,12 +2182,12 @@ const nextConfig = {
       // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4/who-is-the-best-poker-player-of-all-time',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {
@@ -2274,7 +2283,7 @@ const nextConfig = {
       // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {
@@ -4346,6 +4355,10 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
         },
         {
+          source: '/research/plo5-plo6-starting-hand-equity.md',
+          destination: '/research/plo5-plo6-starting-hand-equity?format=md',
+        },
+        {
           source: '/research/2027-us-live-poker-room-and-tournament-index.md',
           destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
         },
@@ -4542,7 +4555,7 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
-          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2|best-free-gto-poker-trainers-2027|smarter-poker-vs-gto-nexus|smarter-poker-vs-live-poker-theory|smarter-poker-vs-pokerstars-learn|best-poker-trivia-and-quiz-apps|best-free-poker-bankroll-tracker-apps|best-poker-dealer-toke-tracker-apps|best-ai-poker-coaches-2027).md',
+          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2|best-free-gto-poker-trainers-2027|smarter-poker-vs-live-poker-theory|smarter-poker-vs-pokerstars-learn|best-poker-trivia-and-quiz-apps|best-free-poker-bankroll-tracker-apps|best-poker-dealer-toke-tracker-apps|best-ai-poker-coaches-2027).md',
           destination: '/compare/:guide?format=md',
         },
         {

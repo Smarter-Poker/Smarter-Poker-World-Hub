@@ -21,7 +21,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { guardBankrollRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { parseDealerDocumentText } from '../../../src/lib/bankroll/dealerDocParser.mjs';
 
 export const config = {
@@ -64,6 +64,7 @@ export default async function handler(req, res) {
       // gate returns hasAccess:false inside an API route, which is why this
       // answered 403 to every user, VIP included, until 2026-09-08.
       const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
+      if (sendGateUnavailable(res, access)) return;
       if (!access.hasAccess) {
           return res.status(403).json({ success: false, error: 'Premium feature access required' });
       }

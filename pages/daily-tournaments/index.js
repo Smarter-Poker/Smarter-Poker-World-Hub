@@ -5,6 +5,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
@@ -267,6 +268,9 @@ export default function UsDailyTournamentsDirectory({
           ) : null}
         </header>
 
+
+        <SmarterGeoNearYouStrip mode="daily-tournaments" />
+
         <SmarterScheduleAlertBar
           variant="daily"
           label="US Daily Poker Tournaments"
@@ -364,7 +368,7 @@ export default function UsDailyTournamentsDirectory({
             <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>
             <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Major Poker Tournament Series Schedule Hubs</Link></li>
             <li><Link href="/hub/tournaments/this-weekend" style={{ color: '#38bdf8' }}>Live Poker Tournaments This Weekend</Link></li>
-            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? Publish Live Waitlists &amp; Tournaments Free With Club Commander</Link></li>
+            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? List Your Tournaments Free, Or Run Your Floor With Club Commander</Link></li>
           </ul>
         </section>
 

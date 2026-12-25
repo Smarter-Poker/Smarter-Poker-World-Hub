@@ -1,5 +1,5 @@
 /**
- * Phase 1 foundation of the /horses operator console.
+ * Phase 1 foundation of the /admin operator console.
  *
  * Unit tests (real code, fake I/O) for:
  *   - permissions vocabulary and role mapping

@@ -24,9 +24,11 @@ const PLAY_URL = 'https://smarter.poker/hub/club-arena/';
 /** The chips links land in Club Arena with ?welcome=chips, which announces the welcome_chips push-nudge moment. */
 const WELCOME_URL = `${PLAY_URL}?welcome=chips`;
 const fmtChips = (v) => Number(v || WELCOME_BACK_AMOUNT).toLocaleString('en-US', { maximumFractionDigits: 2 });
+import { POSTAL_ADDRESS, optedOutOfEmail } from '../email/marketingFooter.mjs';
+
 const unsubscribeHeaders = () => ({ 'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>` });
-const unsubscribeFootHtml = () => `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you signed up at Smarter.Poker. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.</div>`;
-const unsubscribeFootText = () => `Manage or turn off these emails: ${UNSUBSCRIBE_URL}`;
+const unsubscribeFootHtml = () => `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you signed up at Smarter.Poker. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.<br>${POSTAL_ADDRESS}</div>`;
+const unsubscribeFootText = () => `Manage or turn off these emails: ${UNSUBSCRIBE_URL}\n${POSTAL_ADDRESS}`;
 /** Player-facing sender; the digest's alerts@ address is for the owner's ops mail. */
 export const WELCOME_BACK_FROM = 'Smarter.Poker <noreply@smarter.poker>';
 const UNDIALABLE = 'phone number cannot be dialed';
@@ -90,7 +92,7 @@ export function welcomeBackSms({ username, club, amount = WELCOME_BACK_AMOUNT })
     return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union just landed in ${where}. Play your first hand: ${WELCOME_URL} Reply STOP to opt out.`;
 }
 
-function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
+export function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>`
         + `<body style="margin:0;padding:0;background:#05070a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e7edf3;">`
@@ -196,7 +198,7 @@ export function sendablePhone(raw) {
  * credit and the send). Returns a plain summary for the cron response.
  *
  * `deps.sendEmail({to, subject, html, text, idempotencyKey})` and
- * `deps.sendSms(body, {to})` return `{ ok, id?, error? }`.
+ * `deps.sendSms(body, {to, sb})` return `{ ok, id?, error? }`.
  */
 /**
  * Sending stops once this much of the route's 300 s has gone. A provider that
@@ -336,7 +338,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 await mark(t.user_id, 'sms', false, DUPLICATE_PHONE);
             } else {
                 textedPhones.add(`welcome:${to}`);
-                const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to });
+                const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to, sb });
                 entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
                 if (r.ok) summary.texts_sent++; else summary.texts_failed++;
                 await mark(t.user_id, 'sms', !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));
@@ -400,6 +402,23 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
     }
 
     await loadMuted([...new Set(nudgeTodo.map((t) => t.user_id))].filter((id) => !todo.has(id)));
+    // An unsubscribe link in any promotional email stops these reminders too.
+    // An unreadable list sends no email this run; the next hour asks again.
+    let emailOff = new Set();
+    const wantEmail = nudgeTodo.filter((t) => t.needEmail && t.email);
+    if (wantEmail.length) {
+        try {
+            emailOff = await optedOutOfEmail(sb, wantEmail.map((t) => t.user_id));
+        } catch (e) {
+            summary.errors.push(e.message);
+            for (const t of wantEmail) t.needEmail = false;
+        }
+    }
+    for (const t of wantEmail) {
+        if (!t.needEmail || !emailOff.has(t.user_id)) continue;
+        t.needEmail = false;
+        await mark(t.user_id, `${t.kind}_nudge_email`, false, MUTED);
+    }
     for (const t of nudgeTodo) {
         if (outOfTime()) { summary.deferred++; continue; }
         if (t.kind === 'club' && !t.club_code) {
@@ -442,7 +461,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 await mark(t.user_id, `${t.kind}_nudge_sms`, false, DUPLICATE_PHONE);
             } else {
                 textedPhones.add(`${t.kind}_nudge:${to}`);
-                const r = await sendSms(smsBody, { to });
+                const r = await sendSms(smsBody, { to, sb });
                 entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
                 if (r.ok) summary.nudge_texts_sent++; else summary.nudge_texts_failed++;
                 await mark(t.user_id, `${t.kind}_nudge_sms`, !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));

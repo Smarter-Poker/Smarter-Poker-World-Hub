@@ -4,8 +4,9 @@
  * Required query: ip, user_agent. ctype is left unset so every offer type returns.
  */
 
-import { clientIp, ogadsAffSub4 } from './crypto.mjs';
+import { clientIp, ipAllowed, ogadsAffSub4, safeEqual } from './crypto.mjs';
 import { diamondsFromUsd, readShare } from './money.mjs';
+import { filterOffersByQuality } from './qualityGate.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -15,7 +16,16 @@ function stableOfferwallUserId(userId) {
 }
 
 const ICON_BYTES = 48 * 1024;
-const OFFER_LIMIT = 40;
+
+/** OGAds ctype: 1 CPI, 2 CPA, 4 PIN, 8 video. */
+export function ogadsCategory(offer) {
+  const raw = String(offer?.category || offer?.ctype || '').trim();
+  if (raw === '1' || /^cpi$/i.test(raw)) return 'app-installs';
+  if (raw === '2' || /^cpa$/i.test(raw)) return 'signups';
+  if (raw === '4' || /^pin$/i.test(raw)) return 'signups';
+  if (raw === '8' || /^vid(eo)?s?$/i.test(raw)) return 'videos';
+  return raw;
+}
 
 export function ogadsEndpoint(env) {
   const raw = String(env?.OGADS_API_ENDPOINT || '').trim();
@@ -73,18 +83,31 @@ export function normalizeOgadsOffer(offer, share = 1) {
     diamonds,
     picture: String(offer.picture || offer.icon || ''),
     link,
+    rating: offer.rating ?? offer.stars ?? offer.star_rating ?? null,
+    conversion: offer.conversion ?? offer.conversion_rate ?? offer.cvr ?? offer.cr ?? null,
+    epc: offer.epc ?? null,
+    category: ogadsCategory(offer),
+    ctype: offer.ctype ?? offer.category ?? '',
+    loi: offer.loi ?? offer.estimated_minutes ?? null,
+    steps: offer.steps ?? null,
+    reversalRate: offer.reversal_rate ?? offer.reversalRate ?? null,
+    provider: 'ogads',
   };
 }
 
-export function normalizeOgadsOffers(payload, share = 1) {
+export function normalizeOgadsOffers(payload, share = 1, { limit = Infinity } = {}) {
   const rows = Array.isArray(payload?.offers) ? payload.offers : Array.isArray(payload) ? payload : [];
   const offers = [];
   for (const row of rows) {
     const offer = normalizeOgadsOffer(row, share);
     if (offer) offers.push(offer);
-    if (offers.length >= OFFER_LIMIT) break;
+    if (Number.isFinite(limit) && offers.length >= limit) break;
   }
   return offers;
+}
+
+export function filterOgadsOffersByQuality(offers, quality = {}) {
+  return filterOffersByQuality(offers, { provider: 'ogads', ...quality });
 }
 
 async function iconDataUrl(picture) {
@@ -107,7 +130,14 @@ async function iconDataUrl(picture) {
   }
 }
 
-export async function loadOgadsOffers({ req, userId, env = process.env, fetchImpl = fetch }) {
+export async function loadOgadsOffers({
+  req,
+  userId,
+  env = process.env,
+  fetchImpl = fetch,
+  quality = {},
+  applyQuality = true,
+} = {}) {
   const ip = clientIp(req);
   const userAgent = String(req?.headers?.['user-agent'] || '').trim();
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
@@ -127,7 +157,9 @@ export async function loadOgadsOffers({ req, userId, env = process.env, fetchImp
     if (!response.ok) return [];
     const payload = await response.json();
     const share = readShare(env, 'ogads');
-    const offers = normalizeOgadsOffers(payload, share);
+    // Scan the paid list first, then keep only rows that clear the quality gate.
+    const normalized = normalizeOgadsOffers(payload, share, { limit: Infinity });
+    const offers = applyQuality ? filterOgadsOffersByQuality(normalized, quality) : normalized;
     // Icons are optional. Fetch them together so one slow image cannot hold
     // the whole Earn Diamonds list past the walls request.
     return Promise.all(offers.map(async (offer) => ({
@@ -146,4 +178,27 @@ export function ogadsTransactionId({ offerId, userId, ran, ts }) {
   const stamp = String(ran || '').trim() || String(ts || '').trim();
   if (!offerId || !userId || !stamp) return '';
   return `${offerId}:${userId}:${stamp}`;
+}
+
+/**
+ * Hosts OGAds sends conversion postbacks from. OGAds does not sign a postback,
+ * so where it came from is part of what proves it. OGADS_POSTBACK_IPS replaces
+ * the list. A shared value in OGADS_POSTBACK_SECRET, sent back as `secret`,
+ * proves the sender on its own.
+ */
+export const OGADS_POSTBACK_IPS = Object.freeze([
+  '50.18.215.132', '50.18.215.133', '50.18.215.134', '50.18.215.135',
+  '107.21.28.235', '107.21.36.214', '107.23.2.46', '107.23.2.50',
+  '54.64.15.176', '54.64.21.195',
+  '54.94.179.76', '54.207.34.180', '54.207.36.218',
+  '54.246.166.8', '54.246.166.9', '54.246.166.12', '54.246.166.17',
+  '209.170.120.242', '209.170.120.243', '209.170.120.244',
+]);
+
+export function ogadsSenderProven({ ip, secret, env } = {}) {
+  const shared = String(env?.OGADS_POSTBACK_SECRET || '').trim();
+  if (shared && secret && safeEqual(String(secret), shared)) return true;
+  const configured = String(env?.OGADS_POSTBACK_IPS || '').split(',').map((item) => item.trim()).filter(Boolean);
+  const source = String(ip || '').trim();
+  return Boolean(source) && ipAllowed(source, configured.length ? configured : OGADS_POSTBACK_IPS);
 }

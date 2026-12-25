@@ -389,7 +389,7 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker GTO Training"
             title={`Drill ${lesson.category} Spots Free On Smarter.Poker`}
-            description="Turn This Strategy Lesson Into Repeatable Table Instincts With 107 Free GTO Training Games, Preflop Range Charts, And AI Hand Reviews."
+            description="Turn This Strategy Lesson Into Repeatable Table Instincts With 107 GTO Training Games, Preflop Range Charts, And AI Hand Reviews."
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/training&src=lesson-${encodeURIComponent(lesson.slug)}`}
             secondaryLabel="Open Preflop Range Matrix"

@@ -260,6 +260,21 @@ test('MessageBubble renders uploaded images, videos and GIFs full-sized with a 1
             isOwn, showAvatar: false, showTime: true, isLastInGroup: true, sender, currentUserId: 'u1', theme,
         }));
 
+    // A Help Ticket as the owner's inbox receives it (owner, 2026-12-24): every web
+    // address is drawn as a short link, and still opens the full address.
+    const ticketHtml = renderBubble(
+        'Help Ticket [MEDIUM]\nSubject: Player help\n\nOpen Ticket Queue: https://smarter.poker/admin?tab=players\n'
+        + 'Record: live_help_tickets a656c500\nReporter Profile: https://smarter.poker/hub/user/RobertJ63',
+        { isOwn: false },
+    );
+    const ticketLinks = [...ticketHtml.matchAll(/<a href="([^"]+)"[^>]*data-short-link="true"[^>]*>([^<]*)<\/a>/g)]
+        .map(([, href, words]) => [href, words]);
+    assert.deepEqual(ticketLinks, [
+        ['https://smarter.poker/admin?tab=players', 'smarter.poker/admin'],
+        ['https://smarter.poker/hub/user/RobertJ63', 'smarter.poker/hub/user/RobertJ63'],
+    ]);
+    assert.doesNotMatch(ticketHtml.replace(/(?:href|title)="[^"]*"/g, ''), /https?:\/\//, 'no full address is shown as text');
+
     // Uploaded photo: 1px thin frame, zero bubble padding, transparent bubble background, normal sizing.
     const photoHtml = renderBubble(`[Image](${PHOTO})`);
     assert.match(photoHtml, /data-media-frame="image"/);

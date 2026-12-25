@@ -7,6 +7,7 @@
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { VipUpgradePrompt } from '../../src/components/vip/VipKit';
+import { VipPaymentBanner } from '../../src/components/vip/VipPaymentBanner';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
 import { useState, useEffect, useRef } from 'react';
 import { enrollmentReturnUrl } from '../../src/lib/twoFactorEnrollment.mjs';
@@ -39,6 +40,7 @@ import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
 import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
+import SurveyAnswersSettings from '../../src/components/player-survey/SurveyAnswersSettings';
 import ConnectedAccountsCard from '../../src/components/settings/ConnectedAccountsCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
@@ -840,6 +842,7 @@ export default function SettingsPage() {
                     cancel_at_period_end: membership.cancelAtPeriodEnd,
                     can_cancel: membership.canCancel,
                     recurring: membership.recurring,
+                    payment_failed: membership.renewalFailed === true || membership.paymentDue === true,
                 });
             }
             if (profileRes.status === 'fulfilled' && profileRes.value.data) {
@@ -1594,6 +1597,7 @@ export default function SettingsPage() {
                                         value={settings.showStats}
                                         onChange={(v) => updateSetting('showStats', v)}
                                     />
+                                    <SurveyAnswersSettings />
                                     <Toggle
                                         label="Allow Tournament Rail Updates"
                                         description="Allow Players In Your Running Tournaments To Share Anonymous Rail Updates About Your Table Stack. Your Name Is Never Shown."
@@ -1796,6 +1800,8 @@ export default function SettingsPage() {
                                             padding: 28,
                                         }}>
                                             <h3 style={{ fontSize: 16, fontWeight: 600, color: '#e4e6eb', margin: '0 0 20px 0' }}>VIP Membership</h3>
+                                            {/* A failed renewal is fixed with a card, never with a second signup. */}
+                                            {billingVipSub?.payment_failed && <VipPaymentBanner />}
                                             {isVip ? (
                                                 <>
                                                     <div style={{
@@ -1862,7 +1868,7 @@ export default function SettingsPage() {
                                                         </button>
                                                     )}
                                                 </>
-                                            ) : (
+                                            ) : !billingVipSub?.payment_failed && (
                                                 <VipUpgradePrompt
                                                     accountId={user?.id || null}
                                                     title="No Active Membership"

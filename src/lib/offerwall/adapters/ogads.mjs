@@ -15,6 +15,7 @@
 import { ogadsAffSub4 } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
+  ogadsCategory,
   ogadsEndpoint,
   ogadsOfferRequestUrl,
   ogadsPayoutUsd,
@@ -23,12 +24,20 @@ import {
 import { getProvider } from '../providers.mjs';
 import {
   clickUrlCarriesUserId,
+  statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
+  normalizeMilestones,
 } from './contract.mjs';
 
-const OFFER_LIMIT = 40;
+export const OFFER_LIMIT = 1000;
 const REQUEST_MS = 8000;
+
+const OGADS_VARIANT_UAS = Object.freeze([
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+]);
 
 function httpsImage(raw) {
   const picture = String(raw || '').trim();
@@ -72,31 +81,66 @@ export function mapOgadsAdapterOffer(offer, { userId, apiKey, share = 1 } = {}) 
   const id = String(offer.offerid || offer.offer_id || offer.id || '').trim();
   if (!title || !id) return null;
   const description = String(offer.adcopy || offer.description || '').trim();
-  return {
+  const category = mapOfferCategory(ogadsCategory(offer) || offer.category || `${title} ${description}`);
+  const rawEvents = Array.isArray(offer.events) ? offer.events : Array.isArray(offer.goals) ? offer.goals : [];
+  const milestones = normalizeMilestones(rawEvents, { OFFERWALL_USER_SHARE: String(share) }, 'ogads');
+  const estimatedMinutes = statedOfferMinutes(offer);
+  const mapped = {
     id,
     provider: 'ogads',
     title,
     description,
     image: httpsImage(offer.picture || offer.icon || offer.image),
-    category: mapOfferCategory(offer.category || `${title} ${description}`),
+    category,
     payoutDiamonds,
     payoutUsd,
-    estimatedMinutes: null,
+    estimatedMinutes,
     devices: normalizeDevices(offer.device || offer.devices),
     repeatable: false,
     clickUrl,
     kind: 'offer',
   };
+  if (milestones.length > 0) mapped.milestones = milestones;
+  const rating = offer.rating ?? offer.stars ?? offer.star_rating;
+  if (rating !== undefined && rating !== null) mapped.rating = rating;
+  const conversion = offer.conversion ?? offer.conversion_rate ?? offer.cvr ?? offer.cr;
+  if (conversion !== undefined && conversion !== null) mapped.conversion = conversion;
+  if (offer.epc !== undefined && offer.epc !== null) mapped.epc = offer.epc;
+  return mapped;
 }
 
-async function fetchOgadsPayload(ctx) {
+function uaFamily(ua) {
+  const text = String(ua || '').toLowerCase();
+  if (/iphone|ipad|ipod/.test(text)) return 'ios';
+  if (/android/.test(text)) return 'android';
+  if (/windows|macintosh|x11/.test(text)) return 'desktop';
+  return 'other';
+}
+
+function buildOgadsUserAgents(primaryUa, strictDevice = false) {
+  const cleanPrimary = String(primaryUa || '').trim();
+  if (!cleanPrimary) return [];
+  if (strictDevice === true) return [cleanPrimary];
+  const seenFamilies = new Set([uaFamily(cleanPrimary)]);
+  const uas = [cleanPrimary];
+  for (const candidate of OGADS_VARIANT_UAS) {
+    const fam = uaFamily(candidate);
+    if (!seenFamilies.has(fam)) {
+      seenFamilies.add(fam);
+      uas.push(candidate);
+    }
+  }
+  return uas;
+}
+
+async function fetchOgadsPayloadForUa(ctx, userAgent, { allowFail = false } = {}) {
   const env = ctx?.env || process.env;
   if (!ogadsEndpoint(env) || !String(env?.OGADS_API_KEY || '').trim()) return null;
   const requestUrl = ogadsOfferRequestUrl({
     env,
     userId: ctx?.userId,
     ip: String(ctx?.ip || '').trim(),
-    userAgent: String(ctx?.userAgent || '').trim(),
+    userAgent: String(userAgent || '').trim(),
     lang: String(ctx?.lang || '').trim(),
   });
   if (!requestUrl) return null;
@@ -114,9 +158,13 @@ async function fetchOgadsPayload(ctx) {
       signal: controller.signal,
     });
     if (!response.ok) {
+      if (allowFail) return null;
       throw new Error(`ogads_http_${response.status}`);
     }
     return await response.json();
+  } catch (err) {
+    if (allowFail) return null;
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -129,20 +177,41 @@ const ogadsAdapter = {
 
   async fetchOffers(ctx) {
     const env = ctx?.env || process.env;
-    const payload = await fetchOgadsPayload(ctx);
-    if (!payload) return [];
-    const share = readShare(env, 'ogads');
-    const offers = [];
-    for (const row of offerRows(payload)) {
-      const mapped = mapOgadsAdapterOffer(row, {
-        userId: ctx?.userId,
-        apiKey: env.OGADS_API_KEY,
-        share,
-      });
-      if (mapped) offers.push(mapped);
-      if (offers.length >= OFFER_LIMIT) break;
+    const ip = String(ctx?.ip || '').trim();
+    const primaryUa = String(ctx?.userAgent || '').trim();
+    if (!ip || !primaryUa || !ogadsEndpoint(env) || !String(env?.OGADS_API_KEY || '').trim()) {
+      return [];
     }
-    return offers;
+    const uas = buildOgadsUserAgents(primaryUa, ctx?.strictDevice === true);
+    const payloads = await Promise.all(
+      uas.map((ua, index) => fetchOgadsPayloadForUa(ctx, ua, { allowFail: index > 0 })),
+    );
+    const share = readShare(env, 'ogads');
+    const byId = new Map();
+    for (const payload of payloads) {
+      if (!payload) continue;
+      for (const row of offerRows(payload)) {
+        const mapped = mapOgadsAdapterOffer(row, {
+          userId: ctx?.userId,
+          apiKey: env.OGADS_API_KEY,
+          share,
+        });
+        if (!mapped) continue;
+        const existing = byId.get(mapped.id);
+        if (!existing) {
+          byId.set(mapped.id, mapped);
+        } else {
+          const mergedDevices = [...new Set([...(existing.devices || []), ...(mapped.devices || [])])];
+          byId.set(mapped.id, {
+            ...(mapped.payoutDiamonds > existing.payoutDiamonds ? mapped : existing),
+            devices: mergedDevices,
+          });
+        }
+        if (byId.size >= OFFER_LIMIT) break;
+      }
+      if (byId.size >= OFFER_LIMIT) break;
+    }
+    return [...byId.values()].slice(0, OFFER_LIMIT);
   },
 
   buildClickUrl(ctx) {
@@ -168,6 +237,7 @@ const ogadsAdapter = {
       body: ctx?.body,
       env,
       requestUrl: ctx?.requestUrl,
+      ip: ctx?.ip,
     });
     const userId = String(event?.userId || '');
     const transactionId = String(event?.transactionId || ogadsTransactionId({

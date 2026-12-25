@@ -42,6 +42,7 @@ export const FREE_BANKROLL_SECTIONS = Object.freeze([
   'adjust-bankroll',
   'recently-deleted',
   'toke-tracker',
+  'players',
 ]);
 
 /** True when opening this Bankroll section asks for Bankroll Pro first. */
@@ -70,7 +71,10 @@ export const BANKROLL_MATRIX_CAPABILITIES = Object.freeze({
   'PDF session reports': { pro: true, routes: ['bankroll/export-pdf.js'] },
   'Toke Tracker Pro tools': { pro: true, routes: ['bankroll/scan-dealer-document.js'] },
   'Geofence intelligence': { pro: true, ungatedInCode: 'Venue arrival alerts start on the page for every signed-in player who already granted location.' },
-  'Player notes (unlimited)': { pro: true, sections: ['players'], routes: ['poker/player-notes.js'] },
+  // No section or route is gated for notes: a player always reads their own, and the
+  // database refuses the 26th new one for a non-member (Club Arena migration 20261223151946).
+  'Player notes (25)': { pro: false, sections: ['players'] },
+  'Player notes (unlimited)': { pro: true },
 });
 
 /** Short, true pricing sentence for any copy that describes the Bankroll Manager. */

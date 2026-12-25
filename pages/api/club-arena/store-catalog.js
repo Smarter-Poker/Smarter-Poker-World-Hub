@@ -23,7 +23,8 @@
  * so drift surfaces as an explicit `warnings` array instead of a silent lie to
  * the buyer.
  *
- * Public data, no secrets: cacheable at the edge.
+ * Public data, no secrets. A signed-in request (Authorization header) also gets
+ * its own pack bonus and the short label for it; see diamondPackOffers.mjs.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -31,9 +32,12 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { vipIntroOfferCatalogTerms } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { loadDiamondPackOffers } from '../../../src/lib/store/diamondPackOffers.mjs';
 import {
   DIAMOND_STOREFRONT_FALLBACK_PACKAGES,
   loadDiamondStorefrontPackages,
+  personalizeDiamondStorefrontPackages,
 } from '../../../src/lib/store/diamondStorefrontCatalog.mjs';
 
 // RETIRED 2026-08-19: chips can NEVER be bought with diamonds (product rule,
@@ -56,7 +60,10 @@ function getSupabase() {
   return supabase;
 }
 
-// 1 diamond = $0.01 (DIAMONDS_PER_DOLLAR = 100 in purchase-vip-with-diamonds.js)
+// 1 diamond = $0.01. `priceDiamonds` stays on each VIP plan only because the
+// published Club Arena client validates the field; no plan is sold for
+// Diamonds (diamondCheckoutReady is false on every plan: VIP is bought with
+// money only, Dan 2026-12-22).
 const DIAMONDS_PER_DOLLAR = 100;
 
 const VIP_PLANS = [
@@ -65,16 +72,16 @@ const VIP_PLANS = [
     planKey: 'monthly',
     checkoutPlan: 'vip-monthly',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Monthly VIP',
     period: 'Per Month',
     priceUsd: 20,
     priceDiamonds: Math.round(20 * DIAMONDS_PER_DOLLAR),
     features: [
       'All VIP Features, All Month',
-      'Daily Diamond Bonuses',
+      'Double Daily Diamonds',
       '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-      'Time Bank, Offline Protection, Throwables',
+      'Rabbit Hunts, Time Banks, Throwables',
       'VIP Badge Across Smarter.Poker',
     ],
     featured: true,
@@ -84,7 +91,7 @@ const VIP_PLANS = [
     planKey: 'yearly',
     checkoutPlan: 'vip-yearly',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Yearly VIP',
     period: 'Per Year',
     priceUsd: 200,
@@ -100,7 +107,7 @@ const VIP_PLANS = [
     checkoutPlan: 'vip-lifetime',
     oneTime: true,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Lifetime VIP',
     period: 'One Payment',
     priceUsd: 500,
@@ -152,7 +159,7 @@ function verify() {
             id + ': catalog says ' + expected + ', diamondStoreData says ' + entry.price
           );
         }
-        if (entry.cardCheckoutReady !== expectedCard || entry.diamondCheckoutReady !== true) {
+        if (entry.cardCheckoutReady !== expectedCard || entry.diamondCheckoutReady !== false) {
           warnings.push(id + ': payment capability differs from the public catalog');
         }
       }
@@ -196,6 +203,16 @@ export default async function handler(req, res) {
       };
     }
 
+    // The bonus depends on the buyer. A token that cannot be verified, or an
+    // account whose bonus cannot be read, gets the visitor's catalog.
+    let diamondPackages = diamondCatalog.packages;
+    const signedIn = Boolean(req.headers?.authorization);
+    if (signedIn && diamondCatalog.source === 'database') {
+      const { user } = await getServerUserWithFallback(req, getSupabase());
+      const offers = await loadDiamondPackOffers(getSupabase(), user?.id);
+      diamondPackages = personalizeDiamondStorefrontPackages(diamondPackages, offers);
+    }
+
     const warnings = verify();
     if (warnings.length > 0) {
       console.warn('[store-catalog] price drift detected:', warnings.join(' | '));
@@ -212,10 +229,12 @@ export default async function handler(req, res) {
     // before a member can authorize Stripe. This public response contains
     // no credentials, but it is intentionally never served stale.
     res.setHeader('Cache-Control', 'public, no-store, max-age=0');
+    if (signedIn) res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.setHeader('Vary', 'Authorization');
     return res.status(200).json({
       success: true,
       chipPackages: CHIP_PACKAGES,
-      diamondPackages: diamondCatalog.packages.map((pkg) => ({
+      diamondPackages: diamondPackages.map((pkg) => ({
         ...pkg,
         priceUsd: pkg.price,
         cardCheckoutReady: true,

@@ -346,3 +346,138 @@ test('AUTO 8: a moved repository is followed, and a writer refusal keeps the pro
         assert.match(read(f), /summary\.errors\.push\(`writer: \$\{str\(err\?\.message \|\| err\)\.slice\(0, 240\)\}`\)/, f);
     }
 });
+
+test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-downs wait, and an admin can run the refresh now', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const now = new Date('2026-12-23T11:20:00Z');
+    // Normal: two days back. After a failed stretch: the day before the last clean read. Never past a week.
+    assert.equal(W.featureWireSinceDay({ now }), '2026-12-21');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-12-23T00:00:00Z', now }), '2026-12-21');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-12-19T23:20:00Z', now }), '2026-12-18');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-11-01T00:00:00Z', now }), '2026-12-16');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: 'garbage', now }), '2026-12-21');
+
+    // GitHub's rate limit stops the file reads and leaves the rest for the next run.
+    const headers = (remaining) => ({ get: (k) => (k.toLowerCase() === 'x-ratelimit-remaining' ? remaining : null) });
+    assert.equal(W.isGithubRateLimited({ status: 429, headers: headers(null) }), true);
+    assert.equal(W.isGithubRateLimited({ status: 403, headers: headers('0') }), true);
+    assert.equal(W.isGithubRateLimited({ status: 403, headers: headers('12') }), false, 'a real 403 is still a failure');
+    let fileReads = 0;
+    const items = [1, 2, 3].map((n) => ({ number: n, title: `Players can see thing ${n}`, body: '', user: { login: 'Smarter-Poker' }, labels: [], pull_request: { merged_at: '2026-12-22T10:00:00Z' } }));
+    const fetchImpl = async (url) => {
+        const u = String(url);
+        if (u.startsWith('https://api.github.com/repos/') && !u.includes('/pulls/')) return { ok: true, json: async () => ({ full_name: 'Smarter-Poker/Smarter-Poker-World-Hub' }) };
+        if (u.startsWith('https://api.github.com/search/')) return { ok: true, json: async () => ({ items }) };
+        if (u.includes('/pulls/')) {
+            fileReads += 1;
+            if (fileReads === 1) return { ok: true, json: async () => [{ filename: 'docs/readme.md' }] };
+            return { ok: false, status: 403, headers: headers('0') };
+        }
+        throw new Error(`unexpected fetch ${u}`);
+    };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data: [] }) }) }) }) }) };
+    const summary = await W.runFeatureWire(sb, { now, repos: [W.FEATURE_WIRE_REPOS[0]], apiKey: 'k', fetchImpl });
+    assert.equal(fileReads, 2, 'the wire stops at the first rate-limit answer');
+    assert.equal(summary.deferred, 2, 'two pull requests wait for the next run');
+    assert.deepEqual(summary.errors, [], 'a slow-down after real progress is not a failed run');
+    fileReads = 1; // the very first read is refused
+    const none = await W.runFeatureWire(sb, { now, repos: [W.FEATURE_WIRE_REPOS[0]], apiKey: 'k', fetchImpl });
+    assert.match(none.errors.join(' '), /github rate limit: none of 3 pull requests could be checked/);
+
+    // The refresh reads the last clean run and passes the catch-up day to the wire.
+    const api = read('pages/api/news/magazine.js');
+    const run = api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue('));
+    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.writer_down_since \|\| meta\?\.last_success_at/);
+    assert.match(run, /wire\(sb, \{ now, sinceDay, registry: RELEASE_NOTES, siteUrl \}\)/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
+    const watchdog = read('src/lib/magazine/magazineWatchdog.mjs');
+    assert.match(watchdog, /metadata: \{ \.\.\.meta, \.\.\.\(extra && typeof extra === 'object' \? extra : \{\}\), \.\.\.\(failure \? \{\} : \{ last_success_at: at \}\) \}/);
+
+    // Run-now: the Magazine Studio posts the same daily_refresh action through the
+    // admin route's own access check, and shows the run's own failure text.
+    const admin = read('pages/admin/newsletter.js');
+    assert.match(admin, /onClick=\{\(\) => runMagazineAction\('daily_refresh'\)\}/);
+    assert.match(admin, /Run Daily Refresh Now/);
+    assert.match(admin, /Daily Refresh Did Not Finish: \$\{body\.failure\}/);
+    const block = api.slice(api.indexOf("if (action === 'daily_refresh')"), api.indexOf("if (action === 'monthly_release')"));
+    assert.match(block, /auth\.kind !== 'cron' && auth\.kind !== 'admin'/, 'only the scheduler or a signed-in administrator can run it');
+});
+
+test('AUTO 10: the 1st retells the closing month itself before it compiles, and a held release gets a same-day second try', async () => {
+    // The 1st's own daily refreshes work on the new month, so stories from the
+    // closing month's last evening were never retold, printed in an outlet's
+    // words, and the quality gate held the whole issue.
+    const { releaseMonthlyIssue } = await import('../pages/api/news/magazine.js');
+    const order = [];
+    const deps = {
+        harvestMonthlyMagazineVault: async (_sb, o) => { order.push(`harvest:${o.issuePeriod}`); },
+        runOwnWordsDesk: async (_sb, o) => { order.push(`ownWords:${o.period}`); return { retold: 3, errors: [] }; },
+        runStrategyDesk: async (_sb, o) => { order.push(`strategy:${o.period}`); return { written: 1, errors: [] }; },
+        compileMonthlyMagazineIssue: async (_sb, o) => { order.push(`compile:${o.issuePeriod}`); return { issue: { status: 'review' }, qualityGate: { passed: true } }; },
+        notifyAdminsDraftReady: async () => 0,
+        publishCompiledIssue: async (_sb, o) => { order.push(`publish:${o.issuePeriod}:${o.sendEmail}`); return { issue: { status: 'published' } }; },
+    };
+    const out = await releaseMonthlyIssue({}, { issuePeriod: '2026-12', siteUrl: 'https://smarter.poker' }, deps);
+    assert.deepEqual(order, ['harvest:2026-12', 'ownWords:2026-12', 'strategy:2026-12', 'compile:2026-12', 'publish:2026-12:false']);
+    assert.equal(out.released, true);
+    assert.equal(out.desks.ownWords.retold, 3);
+
+    // A desk that throws never stops the release from compiling (the gate decides).
+    order.length = 0;
+    await releaseMonthlyIssue({}, { issuePeriod: '2026-12' }, { ...deps, runOwnWordsDesk: async () => { throw new Error('writer down'); } });
+    assert.deepEqual(order, ['harvest:2026-12', 'strategy:2026-12', 'compile:2026-12', 'publish:2026-12:false']);
+
+    const cronPy = read('scripts/openclaw-cron-dispatcher.py');
+    assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/);
+    assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=23,\s*minute=40\)\)/, 'a same-day second try after the evening refresh');
+});
+
+test('AUTO 11: a backup writer takes over when the main one turns work away, for every desk', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const noCredit = { ok: false, status: 400, text: async () => JSON.stringify({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }) };
+    const main = (body) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: body }] }) });
+    const backup = (body) => ({ ok: true, json: async () => ({ choices: [{ message: { content: body } }] }) });
+    const run = async (answers, extra = {}) => {
+        const calls = [];
+        const fetchImpl = async (url, init) => {
+            calls.push({ host: new URL(url).host, body: JSON.parse(init.body), headers: init.headers });
+            const next = answers[calls.length - 1];
+            if (next instanceof Error) throw next;
+            return next;
+        };
+        const out = await W.callWriter({ system: 'rules', user: 'text', apiKey: 'main-key', backupKey: 'backup-key', fetchImpl, ...extra }).then((text) => ({ text }), (error) => ({ error: error.message }));
+        return { ...out, calls };
+    };
+
+    const healthy = await run([main('A')]);
+    assert.equal(healthy.text, 'A');
+    assert.equal(healthy.calls.length, 1, 'a healthy main writer never spends on the backup');
+
+    const covered = await run([noCredit, backup('B')]);
+    assert.equal(covered.text, 'B');
+    assert.deepEqual(covered.calls.map((c) => c.host), ['api.anthropic.com', 'api.x.ai']);
+    assert.deepEqual(covered.calls[1].body.messages, [{ role: 'system', content: 'rules' }, { role: 'user', content: 'text' }], 'the backup gets the same rules');
+    assert.equal(covered.calls[1].headers.Authorization, 'Bearer backup-key');
+    assert.doesNotMatch(JSON.stringify(covered.calls[1]), /main-key/, 'one provider never sees the other key');
+
+    const { writerProblem, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const both = await run([noCredit, { ok: false, status: 403, text: async () => 'no xai-secret1' }]);
+    assert.match(both.error, /answered 400 .*credit balance is too low.*; backup: .*answered 403/);
+    assert.doesNotMatch(both.error, /xai-secret1/);
+    assert.equal(writerProblem(both.error).kind, 'writer_credit', 'the alert still names the main account');
+    assert.ok(writerRefusal({ ownWords: { errors: [`writer: ${both.error}`] } }));
+
+    const empty = await run([noCredit, backup('')]);
+    assert.match(empty.error, /backup: .*returned no text/);
+    const none = await run([noCredit], { backupKey: '' });
+    assert.equal(none.calls.length, 1);
+    const slow = await run([new Error('The operation was aborted due to timeout')]);
+    assert.equal(slow.calls.length, 1, 'a timeout is not doubled');
+
+    // No desk calls a provider by itself, so none can miss the backup.
+    for (const f of ['ownWords.mjs', 'strategyDesk.mjs']) {
+        const src = read(`src/lib/magazine/${f}`);
+        assert.match(src, /writer = callWriter/);
+        assert.doesNotMatch(src, /api\.anthropic\.com|api\.x\.ai/);
+    }
+});

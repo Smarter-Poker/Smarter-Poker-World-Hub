@@ -105,11 +105,21 @@ export function resolveNotificationRoute(n) {
     // root fallback alongside an attributed `tournament_id` or `table_id`.
     const explicit = clean(n.link) || clean(n.action_url);
     if (explicit) {
-        if (explicit === CA && d.source === 'owner-real-alert' && d.kind !== 'money') {
+        const normalizedExplicit = explicit
+            .replace(/^https?:\/\/(?:www\.)?smarter\.poker(?=\/)/i, '')
+            .replace(/\/+$/, '');
+        if (
+            normalizedExplicit === CA &&
+            ((d.source === 'owner-real-alert' && d.kind !== 'money') || d.source === 'owner-attention')
+        ) {
             const tid = pick(d, 'tournament_id', 'tournamentId');
             if (tid) return `${CA}/tournaments/${seg(tid)}`;
             const tblId = pick(d, 'table_id', 'tableId');
             if (tblId) return `${CA}/table/${seg(tblId)}`;
+            const handId = pick(d, 'hand_id', 'handId');
+            if (handId) return `${CA}/hand-history?hand=${seg(handId)}`;
+            const clubId = pick(d, 'club_id', 'clubId');
+            if (clubId) return `${CA}/clubs/${seg(clubId)}`;
         }
         return explicit;
     }
@@ -274,7 +284,7 @@ export function resolveNotificationRoute(n) {
         return CA;
     }
 
-    if (t === 'member_removed' || t === 'club_member_left') {
+    if (t === 'member_removed' || t === 'club_member_left' || t === 'member_left') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `${CA}/clubs/${seg(clubId)}/members`;
         return CA;
@@ -383,6 +393,10 @@ export function resolveNotificationRoute(n) {
 
     // A monthly magazine draft waiting for its final check opens the studio (admins only receive it).
     if (t === 'monthly_magazine_draft_ready') {
+        return '/admin/newsletter';
+    }
+    // The release early warning (last days of the month) opens the studio too (admins only receive it).
+    if (t === 'monthly_magazine_preflight') {
         return '/admin/newsletter';
     }
 

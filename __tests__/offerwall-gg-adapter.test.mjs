@@ -6,7 +6,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import offerwallGgAdapter, {
   isOfferwallGgHostedWallUrl,
   mapOfferwallGgOffer,
@@ -50,7 +50,7 @@ function jsonResponse(body, status = 200) {
   };
 }
 
-test('Offerwall.GG adapter matches the shared contract and stays unregistered', () => {
+test('Offerwall.GG adapter matches the shared contract and ships in the bundle', () => {
   assert.equal(isOfferwallAdapter(offerwallGgAdapter), true);
   assert.equal(offerwallGgAdapter.id, 'offerwallgg');
   assert.deepEqual(offerwallGgAdapter.requiredEnv, [
@@ -58,7 +58,7 @@ test('Offerwall.GG adapter matches the shared contract and stays unregistered', 
     'OFFERWALLGG_SECRET_KEY',
     'OFFERWALLGG_PLACEMENT_ID',
   ]);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'offerwallgg'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(offerwallGgAdapter), true);
 });
 
 test('offers request uses the public key and user subid, never the secret', () => {
@@ -73,6 +73,7 @@ test('offers request uses the public key and user subid, never the secret', () =
   assert.equal(parsed.searchParams.get('appId'), PUBLIC_KEY);
   assert.equal(parsed.searchParams.get('userId'), USER);
   assert.equal(parsed.searchParams.get('ip'), '93.184.216.34');
+  assert.equal(parsed.searchParams.get('limit'), '200');
   assert.equal(url.includes(SECRET), false);
 });
 
@@ -104,7 +105,9 @@ test('fetchOffers maps the documented catalogue and keeps click URLs attributed'
     },
   });
 
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls.some((c) => String(c.url).includes('/api/v1/offers')), true);
+  assert.equal(calls.some((c) => String(c.url).includes('/api/v1/surveys')), true);
   assert.equal(calls[0].init.headers['X-Api-Key'], SECRET);
   assert.equal(String(calls[0].url).includes(SECRET), false);
   assert.equal(offers.length, 2);

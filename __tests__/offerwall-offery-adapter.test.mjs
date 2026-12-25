@@ -16,7 +16,7 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const COMPACT = 'aaaaaaaabbbb4ccc8dddeeeeeeeeeeee';
@@ -48,11 +48,11 @@ function paidRow(overrides = {}) {
   };
 }
 
-test('Offery adapter matches the shared contract and stays unregistered on main', () => {
+test('Offery adapter matches the shared contract and ships in the bundle', () => {
   assert.equal(isOfferwallAdapter(offeryAdapter), true);
   assert.equal(offeryAdapter.id, 'offery');
   assert.deepEqual(offeryAdapter.requiredEnv, ['OFFERY_API_KEY', 'OFFERY_SECRET_KEY']);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'offery'), false);
+  assert.equal(BUNDLED_ADAPTERS.includes(offeryAdapter), true);
 });
 
 test('Offery user ids are the documented 32-character form and restore to a UUID', () => {
@@ -93,12 +93,12 @@ test('paid Offery rows convert at 100 Diamonds per USD and unpaid rows drop', ()
   }), { env: ENV, userId: USER }).image, '');
 });
 
-test('quality gate exclusions drop payment offers and keep a 4-star 80 percent row', () => {
+test('quality gate exclusions drop payment and <4-star offers while keeping cold-click conversion', () => {
   assert.equal(offeryRequiresPayment(paidRow({
     offer: { name: 'Bank App', requirements: 'Deposit $20 and wager' },
   })), true);
   assert.equal(offeryPassesLocalQuality(paidRow({ rating: 3.9 })), false);
-  assert.equal(offeryPassesLocalQuality(paidRow({ conversion: 0.79 })), false);
+  assert.equal(offeryPassesLocalQuality(paidRow({ conversion: 0.25 })), true);
   assert.equal(offeryPassesLocalQuality(paidRow({ rating: 4.0, conversion: 0.80 })), true);
   assert.equal(mapOfferyAdapterOffer(paidRow({
     offer: { name: 'Credit Card Signup', requirements: 'Apply for a credit card' },
@@ -159,7 +159,7 @@ test('fetchOffers calls the Offery Offers API and hides a completed one-time off
   const request = new URL(calls[0].url);
   assert.equal(request.origin + request.pathname, 'https://offery.io/api/');
   assert.equal(request.searchParams.get('apiKey'), API_KEY);
-  assert.equal(request.searchParams.get('device'), 'Android');
+  assert.equal(request.searchParams.has('device'), false);
   assert.equal(calls[0].init.method, 'GET');
   assert.equal(calls[0].init.headers.Accept, 'application/json');
   assert.equal(offers.length, 1);
@@ -295,5 +295,61 @@ test('verifyPostback accepts a signed Offery callback and rejects a bad signatur
 });
 
 test('Offery has no fallback wall tile because a per-offer API exists', async () => {
+  assert.equal(await offeryAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
+});
+
+async function fetchOfferyOffers(fetchImpl) {
+  return offeryAdapter.fetchOffers({
+    userId: USER,
+    env: ENV,
+    userAgent: 'Mozilla/5.0 (Linux; Android 14)',
+    fetchImpl,
+  });
+}
+
+function assertHiddenOffery(offers) {
+  assert.deepEqual(offers, []);
+  assert.equal(offers.some((offer) => String(offer?.clickUrl || '').includes('/offerwall/')), false);
+  assert.equal(offers.some((offer) => offer?.kind === 'wall'), false);
+}
+
+test('empty data, status error, and HTTP failure hide Offery without throwing', async () => {
+  const empty = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: 'success', results: 0, data: [] }),
+  }));
+  assertHiddenOffery(empty);
+
+  const statusError = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: 'error', message: 'Placement pending approval', data: [] }),
+  }));
+  assertHiddenOffery(statusError);
+
+  const httpFailure = await fetchOfferyOffers(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ status: 'error' }),
+  }));
+  assertHiddenOffery(httpFailure);
+
+  const timeout = await fetchOfferyOffers(async () => {
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  });
+  assertHiddenOffery(timeout);
+
+  const invalidJson = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new SyntaxError('Unexpected token');
+    },
+  }));
+  assertHiddenOffery(invalidJson);
+
   assert.equal(await offeryAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
 });

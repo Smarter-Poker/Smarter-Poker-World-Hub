@@ -39,6 +39,8 @@
 // (Node 18+) instead of @supabase/supabase-js. diamondRewards.js is pure
 // config with no imports of its own, so it loads standalone.
 import { REWARDS } from '../src/config/diamondRewards.js';
+import { PRINTED_PASSES } from '../src/content/product/passes.mjs';
+import { VIP_WALL_PRICES } from '../src/data/vipWall.js';
 import { resilientFetch } from './ci/lib/resilient-fetch.mjs';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -129,6 +131,36 @@ for (const action of Object.keys(rows)) {
     }
 }
 
+// THE PASS PRICES WE PRINT ARE THE PRICES CHARGED (2026-12-23). Premium passes are
+// sold by fn_purchase_premium_pass from fn_premium_pass_catalog; no price is left in
+// the browser to compare our public copy with, so the copy is compared with the
+// function itself.
+const passes = await resilientFetch('pass-catalog', `${url.replace(/\/+$/, '')}/rest/v1/rpc/fn_premium_pass_catalog`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+});
+if (!Array.isArray(passes) || passes.length === 0) problems.push('fn_premium_pass_catalog returned no passes: nothing can be sold');
+const sold = Object.fromEntries((Array.isArray(passes) ? passes : []).map((p) => [p.feature_key, p]));
+for (const [pass, { diamonds, hours }] of Object.entries(PRINTED_PASSES)) {
+    if (sold[pass]?.diamond_cost !== diamonds || sold[pass]?.duration_hours !== hours) {
+        problems.push(`pass ${pass}: sold=${JSON.stringify(sold[pass] ?? null)} printed=${diamonds} for ${hours} hours (src/content/product/passes.mjs)`);
+    }
+}
+
+// WHAT ONE USE COSTS WITHOUT VIP (2026-12-24). The wall went live printing the
+// member's price: 5 where the server charged 10. Its fallback is compared with the
+// two columns fn_feature_price charges a player without VIP from.
+const uses = await resilientFetch('feature-pricing', `${url.replace(/\/+$/, '')}/rest/v1/feature_pricing?feature=in.(rabbit_hunt,time_bank_seconds,throwable,all_in_squeeze)&select=feature,diamond_cost,diamond_cost_without_vip,monthly_free_without_vip`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+});
+const charged = {};
+for (const row of Array.isArray(uses) ? uses : []) {
+    charged[row.feature] = row.diamond_cost_without_vip ?? row.diamond_cost;
+    if (row.feature === 'throwable') charged.throwable_free = row.monthly_free_without_vip ?? 0;
+}
+for (const [use, printed] of Object.entries(VIP_WALL_PRICES)) {
+    if (charged[use] !== printed) problems.push(`one use of ${use} without VIP: charged=${JSON.stringify(charged[use] ?? null)} printed=${printed} (src/data/vipWall.js)`);
+}
+
 if (problems.length) {
     console.error('');
     console.error('CATALOG DRIFT — the database and src/config/diamondRewards.js disagree.');
@@ -142,5 +174,5 @@ if (problems.length) {
     process.exit(1);
 }
 
-console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions match the database.`);
+console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions and ${Object.keys(PRINTED_PASSES).length} passes match the database.`);
 process.exit(0);

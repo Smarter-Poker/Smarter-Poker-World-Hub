@@ -35,6 +35,8 @@
  * through one retry. A sent push is measured from sent_at, not created_at.
  */
 
+import { DEFAULT_QUIET_HOURS } from '../lib/push/push-prefs.js';
+
 export const WAIT_MINUTES = 5;
 export const MAX_AGE_MINUTES = 60;
 export const DAILY_CAP = 3;
@@ -42,9 +44,8 @@ export const CANDIDATE_LIMIT = 50;
 
 // America/Chicago is the platform's home zone; a person's own quiet window
 // (notification_preferences.quiet_hours_*) always wins over this default.
-export const DEFAULT_QUIET_HOURS = Object.freeze({
-    quiet_hours_start: 22, quiet_hours_end: 8, quiet_hours_tz: 'America/Chicago',
-});
+// One default for texts and pushes.
+export { DEFAULT_QUIET_HOURS };
 
 /**
  * event -> { min_amount?: number }. min_amount is compared with the notice's
@@ -62,6 +63,10 @@ export const RULES = Object.freeze({
     // A tournament prize was paid into the wallet (fn tournament settlement).
     // Freeroll min-cashes of a few chips are not worth a text.
     tournament_cash: Object.freeze({ min_amount: 25 }),
+    // A player reached four verified referrals, or asked to be a 40% Agent.
+    // Each is written once per player, to the club owner (Dan, 2026-12-23).
+    referral_agent_goal_reached: Object.freeze({}),
+    agent_upgrade_request: Object.freeze({}),
 });
 
 export function smsBackupBody(row) {

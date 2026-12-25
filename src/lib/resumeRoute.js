@@ -25,7 +25,7 @@
  * killed PWA, which is what lets that script tell a launch from a navigation.
  *
  * What is never recorded: /auth (the login flow must not be a destination),
- * /admin, /hub/admin, and /horses (internal operator/diagnostic pages opened
+ * /admin and /hub/admin (internal operator/diagnostic pages opened
  * by alert taps must never hijack PWA relaunch), error pages, the root, and
  * anything carrying authError=, which is a sign-out landing.
  *
@@ -64,6 +64,7 @@ const NOT_RECORDABLE = [
     /^\/auth(\/|$)/i,
     /^\/admin(\/|$)/i,
     /^\/hub\/admin(\/|$)/i,
+    // The console's address until 2026-12-24; next.config.js redirects it to /admin.
     /^\/horses(\/|$)/i,
     /^\/(404|500|_error)(\/|$)/i,
 ];

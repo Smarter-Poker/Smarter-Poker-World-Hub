@@ -199,7 +199,7 @@ function PokerMarketCityGuidePage({ guide }) {
 
         <SmarterScheduleAlertBar
           variant="map"
-          label={guide.h1}
+          label={`${cityContextLabel} Poker Rooms`}
           redirectPath={`/poker-rooms/guides/${guide.slug}`}
         />
 
@@ -403,7 +403,7 @@ function PokerMarketCityGuidePage({ guide }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=poker-rooms-city-guide`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
-            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
 

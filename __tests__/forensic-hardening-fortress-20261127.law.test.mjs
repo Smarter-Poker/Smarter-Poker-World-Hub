@@ -49,7 +49,7 @@ test('FORENSIC LAW 1 — /hub/tournaments/this-weekend hydrates deterministicall
 test('FORENSIC LAW 2 — All 10 removed YouTube video IDs have permanent :slug* wildcard redirects in next.config.js', () => {
   const cfg = read('next.config.js');
   const expectedWildcards = [
-    ['gy5wNpDc_f4', '/learn/best-poker-players'],
+    ['gy5wNpDc_f4', '/learn/best-poker-players-of-all-time'],
     ['gW_J_uIbE20', '/hub/video-library'],
     ['xxM8Q76ddHI', '/hub/video-library'],
     ['u_Yk0kC_4c4', '/hub/video-library'],

@@ -14,16 +14,16 @@ const ROOT = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, ROOT), 'utf8');
 
 const LEGACY_REDIRECTS = new Map([
-  ['pages/horses/sql-console.js', 'sql-console'],
-  ['pages/horses/hg-moderation.js', 'hg-moderation'],
-  ['pages/horses/hand-reviews.js', 'hand-reviews'],
+  ['pages/admin/sql-console.js', 'sql-console'],
+  ['pages/admin/hg-moderation.js', 'hg-moderation'],
+  ['pages/admin/hand-reviews.js', 'hand-reviews'],
 ]);
 
-test('the operator registry has 29 real, pure-data tabs', () => {
+test('the operator registry has 30 real, pure-data tabs', () => {
   const rendered = visibleTabs(TABS);
-  assert.equal(rendered.length, 29);
-  assert.equal(new Set(rendered.map((tab) => tab.id)).size, 29, 'tab ids must be unique');
-  assert.equal(new Set(rendered.map((tab) => tab.label)).size, 29, 'tab labels must be unique');
+  assert.equal(rendered.length, 30);
+  assert.equal(new Set(rendered.map((tab) => tab.id)).size, 30, 'tab ids must be unique');
+  assert.equal(new Set(rendered.map((tab) => tab.label)).size, 30, 'tab labels must be unique');
 
   for (const tab of rendered) {
     assert.equal(typeof tab.id, 'string', `${tab.label} needs an id`);
@@ -54,7 +54,7 @@ test('every tab resolves through one explicit top-level dynamic declaration', as
   assert.ok(mapBody, 'the tab component map must remain explicit');
   const entries = [...mapBody.matchAll(/^\s*(?:'([^']+)'|([a-z][\w-]*)):\s*(\w+Panel),?\s*$/gm)]
     .map((match) => [match[1] || match[2], match[3]]);
-  assert.equal(entries.length, 29, 'one explicit component entry is required per rendered tab');
+  assert.equal(entries.length, 30, 'one explicit component entry is required per rendered tab');
   assert.deepEqual(new Set(entries.map(([id]) => id)), new Set(visibleTabs(TABS).map((tab) => tab.id)));
   for (const [id, component] of entries) {
     assert.ok(declarations.has(component), `${id} maps to undeclared ${component}`);
@@ -68,7 +68,7 @@ test('every tab resolves through one explicit top-level dynamic declaration', as
 
 test('the shell has one registry panel seam and no external or inline legacy tab bodies', async () => {
   const [shell, registry] = await Promise.all([
-    read('pages/horses/index.js'),
+    read('pages/admin/index.js'),
     read('src/components/horses/tabRegistry.js'),
   ]);
   assert.doesNotMatch(registry, /\bEXTERNAL_LINKS\b/);
@@ -92,7 +92,7 @@ test('legacy standalone routes are non-permanent server redirect wrappers', asyn
     const source = await read(path);
     assert.match(source, /export async function getServerSideProps\(\{ query \}\)/, path);
     assert.match(source, new RegExp(`redirectedQuery\\(query, ['"]${tab}['"]\\)`), path);
-    assert.match(source, /destination:\s*`\/horses\?\$\{/, path);
+    assert.match(source, /destination:\s*`\/admin\?\$\{/, path);
     assert.match(source, /permanent:\s*false/, path);
     assert.match(source, /export default function \w+Redirect\(\)\s*\{\s*return null;\s*\}/, path);
     assert.doesNotMatch(source, /useRouter|useEffect|window\.location|<Head|<main/, path);

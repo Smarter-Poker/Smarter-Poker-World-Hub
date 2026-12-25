@@ -11,13 +11,8 @@
 # for a long time, so anything added to it inherits a red status and provides
 # no signal.
 #
-# NON-BLOCKING for now (continue-on-error) per U4.3 — warnings first, blocking
-# once the current findings are cleared. Flip `continue-on-error` to false to
-# make it enforcing.
-#
-# No `schedule:` trigger here on purpose — CLAUDE.md section 11.3 forbids new
-# scheduled GitHub Actions; scheduled work belongs on Open Claw.
-# ═══════════════════════════════════════════════════════════════════════════
+# Blocking. Each check here is held only for a problem the change adds
+# (scripts/ci/only-new-problems.mjs).
 name: Supabase Invariants
 
 on:
@@ -64,20 +59,24 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
+      # Two commits: the comparison needs main as it was before this change.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
 
-      # Skips cleanly when the secrets are absent (e.g. a fork PR), so this
-      # can never fail for a reason the author cannot fix.
+      # BLOCKING SINCE 2026-12-24. This required check carried
+      # continue-on-error, "until the current findings are cleared". They were
+      # cleared and nobody came back, so a required check could not fail. It is
+      # held only for a table this change adds a reference to.
       - name: Check for references to nonexistent relations
-        continue-on-error: true
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/ci/check-phantom-tables.mjs
+        run: node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-tables.mjs
 
   policy-function-grants:
     name: "U4.4: Policy functions are executable"
@@ -158,7 +157,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/ci/check-policy-function-grants.mjs
+        run: node scripts/ci/only-new-problems.mjs scripts/ci/check-policy-function-grants.mjs
 
   cron-liveness:
     name: "U4.3: Scheduled jobs actually succeed"
@@ -205,14 +204,6 @@ jobs:
       # day; retired the same way (Club Arena migration 20261015095255).
       - name: Test a retired dispatcher job stays retired
         run: node --test __tests__/pokernews-videos-stays-retired.test.mjs __tests__/tour-schedule-scraper-stays-retired.test.mjs
-
-      # Non-blocking for the same reason as U4.2 above: it currently reports 8
-      # real failures plus 14 jobs that have never fired at all. Flip
-      # continue-on-error to false once those are cleared — leaving it red
-      # permanently is exactly how the original problem survived a quarter.
-      - name: Check every scheduled cron has succeeded at least once
-        continue-on-error: true
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/ci/check-cron-liveness.mjs
+      # Whether production's scheduled jobs are healthy is not something a pull
+      # request can cause. That step could not fail here (continue-on-error), so
+      # nobody read it; live-drift.yml runs it after every merge and raises it.

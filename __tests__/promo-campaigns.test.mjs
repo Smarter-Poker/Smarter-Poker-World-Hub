@@ -593,6 +593,8 @@ test('testOnly dispatch accepts admin @smarter.poker inboxes and renders inline 
     process.env.TWILIO_ACCOUNT_SID = 'AC123';
     process.env.TWILIO_AUTH_TOKEN = 'tok';
     process.env.TWILIO_PHONE_NUMBER = '+18885551234';
+    // The signed link needs a secret; without one the page has none to check.
+    process.env.PROMO_SIGNUP_SECRET = 'test-only-secret';
     try {
         assert.equal(normalizeDeliverableEmail('admin@smarter.poker'), null);
         assert.equal(normalizeExplicitTestEmail('admin@smarter.poker'), 'admin@smarter.poker');

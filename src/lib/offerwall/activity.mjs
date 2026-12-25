@@ -1,13 +1,23 @@
 /**
  * Per-user Earn Diamonds activity.
  *
- * Production already has public.offerwall_user_activity with RLS. This helper
- * records clicks, starts, credited postbacks, reversals, and screened_out
- * rows, then hides a one-time offer the same player already finished.
- * Repeatable offers and wall tiles stay visible.
+ * Production has public.offerwall_user_activity with RLS. This helper records
+ * clicks, starts, credited postbacks, completions, reversals, screened_out,
+ * payout, and missing_claim rows with full category, claimed_minutes,
+ * listed_diamonds, title, and repeatable metadata, then hides a one-time offer
+ * the same player already finished. Repeatable offers and wall tiles stay visible.
  */
 
-const EVENTS = new Set(['start', 'click', 'credit', 'reversal', 'screened_out']);
+const EVENTS = new Set([
+  'start',
+  'click',
+  'credit',
+  'completion',
+  'reversal',
+  'screened_out',
+  'payout',
+  'missing_claim',
+]);
 
 const OFFER_ID_KEYS = [
   'offerId',
@@ -34,12 +44,20 @@ export function offerIdFromPostback(providerId, query = {}, body = {}, fallback 
   return '';
 }
 
+/** The player finished the task in each of these, whatever it paid. */
+const FINISHED_CREDIT_STATUSES = new Set(['credited', 'daily_cap', 'below_one_diamond', 'duplicate']);
+
+/** What the settlement credited. A repeat credits nothing new and keeps the amount of the call. */
+export function activityDiamonds(event, result) {
+  return Math.trunc(Number(result?.status === 'duplicate' ? event?.diamonds : result?.diamonds) || 0);
+}
+
 export function activityEventFromSettle(event, result) {
   if (!event || event.test || event.kind === 'pending' || event.kind === 'test') return '';
   const status = String(result?.status || '');
   if (event.kind === 'screenout' || status === 'screened_out') return 'screened_out';
   if (event.kind === 'reversal' && (status === 'reversed' || status === 'duplicate')) return 'reversal';
-  if (event.kind === 'credit' && (status === 'credited' || status === 'daily_cap' || status === 'duplicate')) {
+  if (event.kind === 'credit' && FINISHED_CREDIT_STATUSES.has(status)) {
     return 'credit';
   }
   return '';
@@ -54,6 +72,36 @@ function offerKey(offer) {
 
 function rowOfferId(row) {
   return String(row?.offer_id || row?.offerId || '').trim();
+}
+
+export function normalizeListedDiamonds(row, event) {
+  const candidates = [
+    row?.listedDiamonds,
+    row?.listed_diamonds,
+    row?.payoutDiamonds,
+    row?.payout_diamonds,
+    (event === 'start' || event === 'click') ? row?.diamonds : null,
+  ];
+  for (const value of candidates) {
+    const num = Number(value);
+    if (Number.isFinite(num) && num > 0) return Math.trunc(num);
+  }
+  return null;
+}
+
+export function normalizeClaimedMinutes(row) {
+  const candidates = [
+    row?.claimedMinutes,
+    row?.claimed_minutes,
+    row?.estimatedMinutes,
+    row?.minutes,
+  ];
+  for (const value of candidates) {
+    if (value === null || value === undefined || value === '') continue;
+    const num = Number(value);
+    if (Number.isFinite(num) && num > 0) return Number(num.toFixed(2));
+  }
+  return null;
 }
 
 export function hideCompletedOneTimeOffers(offers, activityRows, userId) {
@@ -96,10 +144,18 @@ export async function loadUserOfferwallActivity(supabase, userId) {
   if (!supabase || typeof supabase.from !== 'function' || !uid) return [];
   const { data, error } = await supabase
     .from('offerwall_user_activity')
-    .select('user_id, provider, offer_id, event, transaction_id, diamonds, title, repeatable, created_at')
+    .select('user_id, provider, offer_id, event, transaction_id, diamonds, listed_diamonds, category, claimed_minutes, duration_seconds, title, repeatable, created_at')
     .eq('user_id', uid)
     .order('created_at', { ascending: true });
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) {
+    const fallback = await supabase
+      .from('offerwall_user_activity')
+      .select('user_id, provider, offer_id, event, transaction_id, diamonds, title, repeatable, created_at')
+      .eq('user_id', uid)
+      .order('created_at', { ascending: true });
+    if (fallback.error || !Array.isArray(fallback.data)) return [];
+    return fallback.data;
+  }
   return data;
 }
 
@@ -113,16 +169,30 @@ export async function recordOfferwallActivity(supabase, row) {
     return { ok: false, skipped: true };
   }
 
+  const listedDiamonds = normalizeListedDiamonds(row, event);
+  const claimedMinutes = normalizeClaimedMinutes(row);
+  const category = row?.category ? String(row.category).trim().slice(0, 80) : null;
+  const titleText = row?.title || row?.name;
+  const rawDiamonds = row?.diamonds !== undefined && row?.diamonds !== null
+    ? Number(row.diamonds)
+    : (listedDiamonds || 0);
+
   const payload = {
     user_id: userId,
     provider,
     offer_id: offerId,
     event,
     transaction_id: row.transactionId ? String(row.transactionId) : null,
-    diamonds: Math.trunc(Number(row.diamonds) || 0),
-    title: row.title ? String(row.title).slice(0, 200) : null,
+    diamonds: Math.trunc(Number.isFinite(rawDiamonds) ? rawDiamonds : 0),
+    listed_diamonds: listedDiamonds,
+    category,
+    claimed_minutes: claimedMinutes,
+    title: titleText ? String(titleText).slice(0, 200) : null,
     repeatable: Boolean(row.repeatable),
   };
+  if (Number.isFinite(Number(row?.durationSeconds))) {
+    payload.duration_seconds = Math.trunc(Number(row.durationSeconds));
+  }
 
   try {
     const { error } = await supabase.from('offerwall_user_activity').insert(payload);
@@ -130,6 +200,24 @@ export async function recordOfferwallActivity(supabase, row) {
     const message = String(error.message || error.code || '');
     if (error.code === '23505' || /duplicate|unique/i.test(message)) {
       return { ok: true, duplicate: true };
+    }
+    if (error.code === '42703' || /column .* does not exist/i.test(message)) {
+      const legacy = await supabase.from('offerwall_user_activity').insert({
+        user_id: userId,
+        provider,
+        offer_id: offerId,
+        event,
+        transaction_id: payload.transaction_id,
+        diamonds: payload.diamonds,
+        title: payload.title,
+        repeatable: payload.repeatable,
+      });
+      if (!legacy.error) return { ok: true };
+      const legacyMsg = String(legacy.error.message || legacy.error.code || '');
+      if (legacy.error.code === '23505' || /duplicate|unique/i.test(legacyMsg)) {
+        return { ok: true, duplicate: true };
+      }
+      return { ok: false, error: legacy.error.message || 'activity_write_failed' };
     }
     return { ok: false, error: error.message || 'activity_write_failed' };
   } catch (error) {

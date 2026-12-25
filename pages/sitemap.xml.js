@@ -183,6 +183,7 @@ const staticPages = [
   // The entity anchor an AI engine reads to answer "what is Smarter Poker"
   // and "who makes Club Commander" (AEO phase 2, 2026-09-17).
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
+  { path: '/reviews', priority: '0.6', changefreq: 'weekly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
   { path: '/corrections', priority: '0.6', changefreq: 'monthly' },
@@ -222,6 +223,8 @@ const staticPages = [
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/poker-academy', priority: '0.88', changefreq: 'weekly' },
+  { path: '/es/calculadora-de-probabilidades-de-poker', priority: '0.8', changefreq: 'monthly' },
+  { path: '/es/registro-de-propinas-para-dealers', priority: '0.8', changefreq: 'monthly' },
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
   ...PLO_MATCHUP_SPOTS.map((spot) => ({
@@ -239,6 +242,7 @@ const staticPages = [
     priority: '0.78',
     changefreq: 'monthly',
   })),
+  { path: '/research/plo5-plo6-starting-hand-equity', priority: '0.85', changefreq: 'yearly' },
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.88', changefreq: 'monthly' },
   { path: '/hub/poker-academy/lessons', priority: '0.88', changefreq: 'weekly' },
   { path: '/hub/poker-academy/lessons/meet-the-cards', priority: '0.82', changefreq: 'monthly' },
@@ -521,8 +525,8 @@ const staticPages = [
   // The host guide (2026-12-18): static, linked from host setup and every home-games page.
   { path: '/hub/home-games/host-guide', priority: '0.6', changefreq: 'monthly' },
 
-  // /horses IS THE STAFF ADMIN CONSOLE, NOT A PRODUCT (AEO phase 3,
-  // 2026-09-17). pages/horses/index.js is HorsesAdmin: an email and password
+  // /admin IS THE STAFF ADMIN CONSOLE, NOT A PRODUCT (AEO phase 3,
+  // 2026-09-17). pages/admin/index.js is HorsesAdmin: an email and password
   // form, a roster table and an SQL console, gated on profiles.is_admin. It
   // sat here at priority 0.7. Measured on production as OAI-SearchBot it
   // returned 11 words and no <title> at all, because its head sits below the

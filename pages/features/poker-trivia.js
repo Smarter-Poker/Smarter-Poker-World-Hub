@@ -1,77 +1,45 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-trivia.mjs';
+import facts from '../../src/content/product/facts/poker-trivia.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerTriviaPage() {
-  const features = [
-    {
-      title: '10,000+ Question Knowledge Bank',
-      description: 'Extensive Strategic Questions Covering Pot Odds, Combinatorics, GTO Baselines, WSOP History, And Legendary Player Profiles.',
-    },
-    {
-      title: 'Survival, Time Attack & Endless Modes',
-      description: 'Climb 10 Accuracy-Gated Survival Levels, Race The 30-Second Time Attack Shot Clock, Or Go The Distance In 3-Miss Endless Mode.',
-    },
-    {
-      title: 'Real-Time Multiplayer Duels',
-      description: 'Challenge Friends Or Match Players Worldwide In Head-to-Head Trivia Showdowns With Instant Scoring.',
-    },
-    {
-      title: 'Global Daily Leaderboards',
-      description: 'Compete For Daily, Weekly, And All-Time High Scores To Win Badges And Exclusive Diamond Loyalty Rewards.',
-    },
-    {
-      title: 'Rapid Math Training Drills',
-      description: 'Build Rapid Mental Muscle Memory For Outs Calculation, Pot Odds Percentages, And Preflop Ranges.',
-    },
-    {
-      title: 'Free Daily & Knowledge Modes',
-      description: 'Play Free Daily Trivia, Rules, History, And Public Quizzes With Zero Forced Video Ads, Plus Optional VIP And Diamond Competitive Modes.',
-    },
-  ];
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Poker Trivia Apps',
-    headers: ['Feature', 'Smarter.Poker', 'Poker Trainer', 'Mobile Quiz Apps'],
-    rows: [
-      ['Pricing', 'Free Core Modes + Optional VIP / Diamonds', '$4.99 / Month', 'Pay For Lives / Energy'],
-      ['Question Bank Size', '10,000+ Verified Questions', '< 500 Questions', 'Generic Surface Questions'],
-      ['GTO Math & Odds Drills', 'Comprehensive Range & Math Drills', 'Basic Charts Only', 'Rules Only'],
-      ['Live Multiplayer Duels', 'Instant Real-Time Showdowns', 'Turn-Based Only', 'Delayed Bot Matches'],
-      ['No Forced Video Ads', '100% Clean Ad-Free Interface', 'Banner Ads', '30-Second Forced Video Ads'],
-      ['Device Support', 'Web, iPhone, iPad, Android, PC', 'Mobile Only', 'Mobile Only'],
-    ],
-  };
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const howItWorks = [
     {
-      title: 'Select Your Game Mode',
-      description: 'Choose Between 10-Level Survival Mode, 30-Second Time Attack, 3-Miss Endless Mode, Or Free Daily And Category Drills.',
+      step: '1',
+      title: 'Pick A Room',
+      description: 'Start With A Free Room, Or Enter A Strategy Or Challenge Room.',
     },
     {
-      title: 'Answer Strategic Questions',
-      description: 'Solve Hand Scenarios, Pot Odds Calculations, And Historical Lore Against Fast Timers.',
+      step: '2',
+      title: 'Answer The Questions',
+      description: 'Some Rooms Are Untimed. Time Attack Gives You 30 Seconds.',
     },
     {
-      title: 'Climb The Global Rankings',
-      description: 'Earn Points, Unlock Achievement Badges, And Climb The Global Smarter.Poker Daily Leaderboards.',
+      step: '3',
+      title: 'Check Your Place',
+      description: 'See Your Score On The Leaderboard And Review What You Missed.',
     },
   ];
 
   const faqs = [
     {
-      question: 'How Many Questions Are in The Smarter.Poker Trivia Bank?',
-      answer: 'Smarter.Poker Features Over 10,000 Verified Questions Covering Mathematical Odds, WSOP Lore, GTO Strategy, And Player Profiles.',
+      question: 'How Many Questions Are In The Smarter.Poker Trivia Bank?',
+      answer: 'More Than 10,000, Covering Odds, Strategy, Rules, Poker History And Players.',
     },
     {
       question: 'Can I Play Multiplayer Trivia With Friends?',
-      answer: 'Yes. You Can Create Private Multiplayer Rooms Or Challenge Friends Directly Through The Integrated Poker Messenger.',
+      answer: 'Yes. Send A Friend A 1v1 Challenge. You Both Answer The Same Twenty Questions For The Diamond Stake You Agreed.',
     },
     {
-      question: 'Is Smarter.Poker Trivia Free to Play?',
-      answer: 'Yes. Daily Trivia, Public Poker Quizzes, And Core Knowledge Drills Are Free With Zero Forced Video Ads, While Competitive Modes Offer Optional VIP Access Or Diamond Entries.',
+      question: 'Is Smarter.Poker Trivia Free To Play?',
+      answer: facts.answer,
     },
   ];
 
@@ -79,8 +47,9 @@ function PokerTriviaPage() {
     <FeatureLanderLayout
       title="Multiplayer Poker Trivia & Brain Training Games"
       metaTitle="Multiplayer Poker Trivia & Brain Training Games | Smarter.Poker"
-      description="Play Multiplayer Poker Trivia With 10,000+ Questions Across GTO Math, WSOP History, Hand Strategy, 10-Level Survival, 30-Second Time Attack, 3-Miss Endless, And Leaderboards."
+      description="Play Poker Trivia With 10,000+ Questions On Math, Strategy, History And Rules, Plus Survival, Time Attack And 1v1 Battles. Four Rooms Are Free."
       canonical="/features/poker-trivia"
+      gaps={gaps}
       badgeText="10,000+ Question Poker Knowledge Bank"
       primaryCtaText="Play Poker Trivia"
       primaryCtaHref="/hub/trivia"
@@ -88,7 +57,6 @@ function PokerTriviaPage() {
       secondaryCtaHref="/features/poker-trivia.md"
       markdownUrl="https://smarter.poker/features/poker-trivia.md"
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

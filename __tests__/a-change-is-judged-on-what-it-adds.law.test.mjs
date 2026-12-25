@@ -1,0 +1,131 @@
+// LAW (2026-12-24): a pull request is held for the problems it adds, never for
+// one production already has, and a required check can fail.
+//
+// Why it broke, three ways:
+//   - CHECK 9 compared the code with the live reward catalog and failed every
+//     open pull request whenever a row was installed before its code merged: 29
+//     runs in three days, none caused by the change they stopped.
+//   - The required U4.2 and U4.3 carried continue-on-error "until the findings
+//     are cleared". They were cleared; the flag stayed; neither could fail.
+//   - So the phantom-table check was added a second time where it could.
+//
+// The wrapper is run for real, in a throwaway repository shaped like a pull
+// request merge.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { LIVE_CHECKS, decide, verdict } from '../scripts/ci/live-drift.mjs';
+
+const { load } = createRequire(import.meta.url)('js-yaml');
+const WRAPPER = resolve('scripts/ci/only-new-problems.mjs');
+const workflow = (name) => readFileSync(`.github/workflows/${name}`, 'utf8');
+
+/** main and change: the problems the check finds on each side, or an exit code to crash with. */
+function judge(main, change, { merge = true } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'judge-'));
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });
+    const put = (state) => writeFileSync(join(dir, 'state.json'), JSON.stringify(state));
+    try {
+        git('init', '-q', '-b', 'main');
+        writeFileSync(join(dir, 'check.mjs'), `import { readFileSync } from 'node:fs';
+const s = JSON.parse(readFileSync('state.json', 'utf8'));
+if (typeof s === 'number') process.exit(s);
+if (s.length) { console.error('CATALOG DRIFT'); for (const p of s) console.error('  ' + p); process.exit(1); }
+console.log('OK');`);
+        put(main); git('add', '-A'); git('commit', '-qm', 'main');
+        git('checkout', '-qb', 'change'); put(change); writeFileSync(join(dir, 'x'), 'x'); git('add', '-A'); git('commit', '-qm', 'change');
+        if (merge) { git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '--no-edit', 'change'); }
+        const env = { ...process.env };
+        for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key];
+        const out = spawnSync(process.execPath, [WRAPPER, 'check.mjs'], { cwd: dir, encoding: 'utf8', env });
+        const left = execFileSync('git', ['worktree', 'list'], { cwd: dir, encoding: 'utf8' }).trim().split('\n').length;
+        assert.equal(left, 1, 'the comparison copy is always removed');
+        return { status: out.status, text: out.stdout + out.stderr };
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+test('a change is held only for what it adds', () => {
+    assert.equal(judge([], []).status, 0);
+    const inherited = judge(['streak_3: missing from the config'], ['streak_3: missing from the config']);
+    assert.equal(inherited.status, 0);
+    assert.match(inherited.text, /::warning::.*did not cause it/);
+    assert.match(inherited.text, /streak_3/, 'it still says what is wrong');
+    assert.equal(judge(['streak_3: missing'], []).status, 0, 'the change that fixes it passes');
+    assert.equal(judge([], ['streak_3: missing']).status, 1, 'a new problem is held');
+    const both = judge(['a: db=5 config=10'], ['a: db=5 config=10', 'b: missing']);
+    assert.equal(both.status, 1);
+    assert.match(both.text, /this change adds:\n\s+b: missing/);
+    assert.equal(judge(['a: db=5 config=10'], ['a: db=5 config=12']).status, 1, 'a different wrong value is a new problem');
+});
+
+test('anything it cannot compare stands as a failure', () => {
+    assert.equal(judge(3, ['a']).status, 1, 'main crashed');
+    assert.equal(judge(['a'], 3).status, 3, 'the change crashed: no problem was named');
+    assert.equal(judge(3, 3).status, 3, 'two crashes are not "the same problem"');
+    assert.equal(judge(['a'], ['a'], { merge: false }).status, 1, 'no merge to compare with');
+});
+
+test('every check that can fail for production is wrapped, and every wrapped check has the alarm', () => {
+    const text = readdirSync('.github/workflows').filter((f) => f !== 'live-drift.yml').map(workflow).join('\n');
+    const wrapped = [...text.matchAll(/only-new-problems\.mjs (scripts\/\S+\.mjs)/g)].map((m) => m[1]);
+    assert.ok(wrapped.length >= 5);
+    for (const check of wrapped) assert.ok(LIVE_CHECKS.includes(check), `${check} is excused on pull requests, so live-drift must run it in full`);
+    for (const check of LIVE_CHECKS) {
+        const bare = text.split('\n').filter((line) => !/^\s*#/.test(line) && new RegExp(`node ${check.replaceAll('.', '\\.')}\\b`).test(line));
+        assert.deepEqual(bare, [], `${check} would hold every pull request for production's problem`);
+    }
+    const drift = load(workflow('live-drift.yml'));
+    assert.deepEqual((drift.on ?? drift[true]).push.branches, ['main']);
+    assert.equal((drift.on ?? drift[true]).schedule, undefined, 'after every merge, never a timer');
+    assert.ok(!('pull_request' in (drift.on ?? drift[true])));
+});
+
+test('no required check may ignore its own failure', () => {
+    const required = ['No Conflict Markers', 'No New Undefined Identifiers', 'Audit-marker registry vs. tree', 'U4.2: No phantom tables', 'U4.3: Scheduled jobs actually succeed',
+        'TypeScript Check', 'Pre-Deploy Safety Checks', 'Top bars own their safe-area inset', 'Required browser gates'];
+    const seen = new Set();
+    for (const file of readdirSync('.github/workflows').filter((f) => /\.ya?ml$/.test(f))) {
+        const { jobs = {} } = load(workflow(file)) ?? {};
+        for (const job of Object.values(jobs)) {
+            if (!required.includes(job.name)) continue;
+            seen.add(job.name);
+            for (const part of [job, ...[job.needs ?? []].flat().map((key) => jobs[key])]) {
+                assert.ok(!part['continue-on-error'], `${job.name} cannot fail`);
+                for (const step of part.steps) {
+                    // A cache that cannot be read only costs time.
+                    if (step.uses?.startsWith('actions/cache')) continue;
+                    assert.ok(!step['continue-on-error'] || /advisory|warning/i.test(step.name ?? ''), `${job.name}: "${step.name}" ignores its failure`);
+                }
+            }
+        }
+    }
+    assert.deepEqual([...seen].sort(), [...required].sort());
+});
+
+test('the alarm opens once, stays while anything is wrong, and closes itself', () => {
+    const results = (bad = {}) => LIVE_CHECKS.map((check) => ({ check, output: bad[check] ? 'x: missing' : 'OK', verdict: bad[check] ?? 'ok' }));
+    assert.equal(decide(results(), undefined).action, 'none');
+    assert.equal(decide(results(), 7).action, 'close');
+    assert.equal(decide(results({ [LIVE_CHECKS[0]]: 'failing' }), undefined).action, 'open');
+    const update = decide(results({ [LIVE_CHECKS[1]]: 'unknown' }), 7);
+    assert.equal(update.action, 'update');
+    assert.match(update.body, /Could not tell/);
+    assert.throws(() => decide([], undefined), /did not run/);
+    assert.equal(verdict({ status: 0, output: 'OK' }), 'ok');
+    assert.equal(verdict({ status: 1, output: 'x' }), 'failing');
+    assert.equal(verdict({ status: null, output: '' }), 'unknown');
+    assert.equal(verdict({ status: 0, output: 'SKIPPED — SUPABASE_SERVICE_ROLE_KEY not set.' }), 'unknown', 'a skip is not a pass');
+});
+
+test('each of these runs in one required place only', () => {
+    const gate = workflow('build-safety-gate.yml');
+    assert.doesNotMatch(gate, /node scripts\/ci\/(only-new-problems\.mjs scripts\/ci\/)?check-phantom-tables\.mjs/, 'the required U4.2 runs it');
+    assert.doesNotMatch(gate, /name: "CHECK 4: No merge conflict markers"/, 'the required No Conflict Markers runs it');
+    assert.match(workflow('no-conflict-markers.yml'), /src\/ pages\/ data\/; then/);
+});

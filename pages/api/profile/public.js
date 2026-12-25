@@ -85,10 +85,6 @@ export function parsePublicUsername(value) {
   return username;
 }
 
-export function escapeLikePattern(value) {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
 export function isPublicProfileEligible(row) {
   if (!row?.id || !row?.username) return false;
   const status = typeof row.status === 'string' ? row.status.trim().toLowerCase() : '';
@@ -119,8 +115,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Profile temporarily unavailable' });
     }
 
-    const lookupUsername = username.toLowerCase();
-    const escapedUsername = escapeLikePattern(username);
+    const lookupUsername = String(username).trim().toLowerCase();
     const viewMode = req.query?.view === 'reward-cosmetics' ? 'reward-cosmetics' : 'profile';
     const flightKey = `${lookupUsername}|${viewMode}`;
 
@@ -135,7 +130,7 @@ export default async function handler(req, res) {
           const { data, error } = await supabase
             .from('profiles')
             .select(QUERY_FIELDS)
-            .ilike('username', escapedUsername)
+            .eq('username', lookupUsername)
             .maybeSingle();
 
           if (error) {

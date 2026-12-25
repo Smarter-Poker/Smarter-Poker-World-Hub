@@ -5,6 +5,7 @@
  */
 import crypto from 'crypto';
 import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
+import { isVipCompensatedRefundReason } from '../store/vipCompensatedRefundReasons.mjs';
 
 const trim = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -111,15 +112,6 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey, from 
     return { ok: false, error: lastError };
 }
 
-export function ownerPhone() {
-    const raw = trim(process.env.DIGEST_ALERT_PHONE) || trim(process.env.MY_PHONE_NUMBER);
-    if (!raw) return null;
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return `+1${digits}`;
-    if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-    return digits ? `+${digits}` : null;
-}
-
 /**
  * Where Twilio reports each text's final carrier result (delivered /
  * undelivered + error code). Dan, 2026-11-05: a 200 from Twilio only means
@@ -188,15 +180,18 @@ export async function filterSuppressedPhones(sb, candidatePhones, { chunkSize = 
     return suppressed;
 }
 
-/** Texts the owner by default; pass `to` (E.164) to text someone else. */
-export async function sendSms(body, { fetchImpl = fetch, to: toOverride = null, sb = null, suppressionCheck = smsNumberSuppressed } = {}) {
+/**
+ * Texts `to` (E.164). There is no default number: until 2026-12-24 a call
+ * without one texted the owner and skipped the carrier-refused list. The owner
+ * is messaged instead (src/lib/ops/ownerMessenger.mjs).
+ */
+export async function sendSms(body, { fetchImpl = fetch, to = null, sb = null, suppressionCheck = smsNumberSuppressed } = {}) {
     const sid = trim(process.env.TWILIO_ACCOUNT_SID);
     const token = trim(process.env.TWILIO_AUTH_TOKEN);
     const from = trim(process.env.TWILIO_PHONE_NUMBER);
-    const to = toOverride || ownerPhone();
     if (!sid || !token || !from) return { ok: false, error: 'Twilio not configured' };
-    if (!to) return { ok: false, error: toOverride === null ? 'No owner phone configured' : 'No phone number' };
-    if (toOverride && await suppressionCheck(to, { sb })) {
+    if (!to) return { ok: false, error: 'No phone number' };
+    if (await suppressionCheck(to, { sb })) {
         return { ok: false, suppressed: true, error: 'number refused by the carrier (suppressed)' };
     }
     try {
@@ -280,6 +275,169 @@ export async function providerSpend(day, { fetchImpl = fetch } = {}) {
     items.push({ label: 'Resend (Email)', value: null, note: 'Flat plan, no daily billing API' });
     items.push({ label: 'Supabase', value: null, note: 'Flat compute tier, see Capacity above' });
     return { items };
+}
+
+/**
+ * Computes UTC unix-second boundaries [start, end) for one America/Chicago calendar day
+ * (YYYY-MM-DD), handling CST (-06:00) and CDT (-05:00) transitions accurately.
+ */
+export function chicagoDayUnixRange(day) {
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    const chicagoMidnightUtcMs = (isoDate) => {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        // Guess 06:00 UTC (CST midnight); refine using America/Chicago wall-clock offset.
+        const guess = Date.UTC(y, m - 1, d, 6, 0, 0);
+        const fmt = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Chicago',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+        });
+        const parts = Object.fromEntries(fmt.formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+        const wallAsUtc = Date.UTC(
+            Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+            Number(parts.hour) % 24, Number(parts.minute), Number(parts.second),
+        );
+        const offsetMs = guess - wallAsUtc;
+        return Date.UTC(y, m - 1, d, 0, 0, 0) + offsetMs;
+    };
+    const nextDate = new Date(`${day}T12:00:00Z`);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const nextIso = nextDate.toISOString().slice(0, 10);
+    return {
+        start: Math.floor(chicagoMidnightUtcMs(day) / 1000),
+        end: Math.floor(chicagoMidnightUtcMs(nextIso) / 1000),
+    };
+}
+
+/**
+ * Daily Stripe Balance Transactions summary for one America/Chicago day:
+ * gross charges, refunds, Stripe processing fees, and net settled cash.
+ * Returns null if STRIPE_SECRET_KEY is not configured; never throws.
+ *
+ * It also names the charges that were never a sale (2026-12-24). When the
+ * webhook refuses a VIP payment (the member already holds VIP, or the
+ * discounted first month is not theirs) it refunds the whole amount and stamps
+ * the refund with one of VIP_COMPENSATED_REFUND_REASONS. Stripe still counts
+ * the charge as gross; the database rightly records no sale. On 2026-12-23 one
+ * such 1.00 payment made the summary report "Stripe gross charges ($24.00)
+ * differ from database revenue ($23.00)". `compensated_usd` is the gross of
+ * those charges, proven per charge by its own succeeded full refund, so the
+ * comparison can leave exactly them out. A charge whose refund cannot be read
+ * is not left out: the difference stays reported.
+ */
+export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOverride = null } = {}) {
+    const key = trim(keyOverride) || trim(process.env.STRIPE_SECRET_KEY);
+    if (!key) return null;
+    const range = chicagoDayUnixRange(day);
+    if (!range) return { day, error: 'Invalid digest day' };
+
+    let grossCents = 0;
+    let refundCents = 0;
+    let feeCents = 0;
+    let chargeCount = 0;
+    let refundCount = 0;
+    let startingAfter = null;
+    let truncated = false;
+    // charge id -> cents, for every charge of the day that Stripe shows as given back in full
+    const fullyRefunded = new Map();
+    // charge ids whose succeeded refund of this day carries a platform refusal reason
+    const compensatedByRefund = new Set();
+    const idOf = (v) => (typeof v === 'string' ? v : (typeof v?.id === 'string' ? v.id : null));
+    const stripeGet = (path, params) => fetchImpl(`https://api.stripe.com/v1/${path}?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(10000),
+    });
+
+    try {
+        for (let page = 0; page < 5; page++) {
+            const params = new URLSearchParams({
+                'created[gte]': String(range.start),
+                'created[lt]': String(range.end),
+                limit: '100',
+            });
+            params.append('expand[]', 'data.source');
+            if (startingAfter) params.set('starting_after', startingAfter);
+            const res = await stripeGet('balance_transactions', params);
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return { day, error: `Stripe HTTP ${res.status}` };
+            const rows = Array.isArray(body?.data) ? body.data : [];
+            for (const tx of rows) {
+                const amt = Number(tx?.amount) || 0;
+                const fee = Number(tx?.fee) || 0;
+                const type = String(tx?.type || '');
+                const source = tx?.source && typeof tx.source === 'object' ? tx.source : null;
+                if (type === 'charge' || type === 'payment') {
+                    grossCents += amt;
+                    feeCents += fee;
+                    chargeCount += 1;
+                    const chargeId = idOf(tx?.source);
+                    if (chargeId && source?.refunded === true && amt > 0
+                        && Number(source.amount_refunded) === Number(source.amount)
+                        && Number(source.amount) === amt) {
+                        fullyRefunded.set(chargeId, amt);
+                    }
+                } else if (type === 'refund' || type === 'payment_refund') {
+                    refundCents += Math.abs(amt);
+                    feeCents += fee;
+                    refundCount += 1;
+                    const chargeId = idOf(source?.charge);
+                    if (chargeId && source?.status === 'succeeded'
+                        && isVipCompensatedRefundReason(source?.metadata?.smarter_poker_reason)) {
+                        compensatedByRefund.add(chargeId);
+                    }
+                }
+            }
+            if (!body?.has_more || !rows.length) break;
+            startingAfter = rows[rows.length - 1]?.id || null;
+            if (!startingAfter) break;
+            if (page === 4) truncated = true;
+        }
+
+        // A charge is left out of the revenue comparison only on proof: its own
+        // succeeded refund of the whole amount, stamped with a refusal reason. The
+        // refund is usually in the same day's rows; one made after midnight is
+        // read from the charge. Unread, unproven or over the lookup limit: counted.
+        let compensatedCents = 0;
+        let compensatedCount = 0;
+        let lookups = 0;
+        for (const [chargeId, cents] of fullyRefunded) {
+            let proven = compensatedByRefund.has(chargeId);
+            if (!proven && lookups < 10) {
+                lookups += 1;
+                try {
+                    const res = await stripeGet('refunds', new URLSearchParams({ charge: chargeId, limit: '100' }));
+                    const body = res.ok ? await res.json().catch(() => null) : null;
+                    proven = Array.isArray(body?.data) && body.has_more === false && body.data.some((refund) =>
+                        refund?.status === 'succeeded'
+                        && Number(refund.amount) === cents
+                        && idOf(refund.charge) === chargeId
+                        && isVipCompensatedRefundReason(refund.metadata?.smarter_poker_reason));
+                } catch { proven = false; }
+            }
+            if (proven) {
+                compensatedCents += cents;
+                compensatedCount += 1;
+            }
+        }
+        const grossUsd = Math.round(grossCents) / 100;
+        const refundsUsd = Math.round(refundCents) / 100;
+        const feesUsd = Math.round(feeCents) / 100;
+        const netUsd = Math.round(grossCents - refundCents - feeCents) / 100;
+        return {
+            day,
+            gross_usd: grossUsd,
+            refunds_usd: refundsUsd,
+            fees_usd: feesUsd,
+            net_usd: netUsd,
+            charge_count: chargeCount,
+            refund_count: refundCount,
+            compensated_usd: Math.round(compensatedCents) / 100,
+            compensated_count: compensatedCount,
+            truncated,
+        };
+    } catch (err) {
+        return { day, error: `Stripe unreachable: ${String(err?.message || err).slice(0, 120)}` };
+    }
 }
 
 /* ── Signed "view online" link: day + expiry, HMAC with the cron secret ── */

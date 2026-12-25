@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 
 function hasStoredAuthSession() {
@@ -49,7 +50,7 @@ const PRESETS = {
     benefits: [
       'Unlock Full Preflop Solver Charts For Every Position',
       'Save Any Starting Hand To Your Daily GTO Drill Queue',
-      'Track Your Accuracy Across 107 Free Training Games',
+      'Track Your Accuracy Across 107 Training Games',
     ],
   },
   'calculator-pro': {
@@ -94,7 +95,7 @@ const PRESETS = {
     benefits: [
       'Bookmark Videos & Build Custom Study Playlists',
       'Follow Poker Creators & Tournament Channels',
-      'Jump Straight From Any Video Into 107 Free GTO Drills',
+      'Jump Straight From Any Video Into 107 GTO Drills',
     ],
   },
   'study-deck': {
@@ -138,7 +139,7 @@ const PRESETS = {
     locked: ['Full GTO Leak Matrix', '107 GTO Drills', 'Saved Spots Sync', 'EV Loss Breakdown', 'Custom Drill Plan'],
     benefits: [
       'Unlock Your Complete GTO Leak Matrix & EV Breakdown',
-      'Train Directly On Your Weakest Spots Across 107 Free GTO Games',
+      'Train Directly On Your Weakest Spots Across 107 GTO Games',
       'Zero Credit Card Needed - Instant Free Account Sync',
     ],
   },
@@ -161,7 +162,8 @@ const PRESETS = {
 
 export default function SmarterAccountUnlockGate({
   variant = 'study-deck',
-  context = 'seo-unlock-gate',
+  context,
+  surface,
   eyebrow,
   title,
   // Heading for a signed-in member. A "With A Free Account" pitch reads wrong
@@ -172,7 +174,13 @@ export default function SmarterAccountUnlockGate({
   benefits,
   redirectPath,
   className = '',
+  // 'smarterdesign': the page's own #SmarterDesign finish (the shared chrome
+  // .sd-panel rim and .sd-button controls) so the box matches the sections
+  // around it. Opt-in per page, so a page changes only once its look is approved.
+  finish = '',
 }) {
+  const sd = finish === 'smarterdesign';
+  const resolvedContext = context || surface || 'seo-unlock-gate';
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
 
@@ -192,7 +200,7 @@ export default function SmarterAccountUnlockGate({
 
   const signupHref = buildSignupUrl({
     redirectPath: currentPath,
-    unlockKey: context,
+    unlockKey: resolvedContext,
     source: `unlock-${variant}`,
   });
   const loginHref = `/auth/login?redirect=${encodeURIComponent(currentPath)}`;
@@ -200,8 +208,13 @@ export default function SmarterAccountUnlockGate({
   const handleOpenQuickSheet = (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    trackSeoFunnelEvent('seo_unlock_gate_click', {
+      context: resolvedContext,
+      variant,
+      path: currentPath,
+    });
     openQuickSignup({
-      unlockKey: context,
+      unlockKey: resolvedContext,
       eyebrow: resolvedEyebrow,
       title: resolvedTitle,
       subtitle: resolvedSubtitle,
@@ -214,7 +227,7 @@ export default function SmarterAccountUnlockGate({
   if (signedIn) {
     return (
       <aside
-        className={`${styles.kit} ${styles.frame} ${styles.unlockBay} ${className}`}
+        className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frame} ${styles.unlockBay} ${className}`}
         data-smarter-unlock-gate={context}
         data-smarter-conversion-cta={context}
       >
@@ -226,7 +239,7 @@ export default function SmarterAccountUnlockGate({
               Your Smarter.Poker Account Is Signed In. Launch The Live Interactive Tool Directly Below.
             </p>
           </div>
-          <Link href={preset.unlockedHref} className={styles.ctaPrimary}>
+          <Link href={preset.unlockedHref} className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}>
             <span>{preset.unlockedLabel}</span>
           </Link>
         </div>
@@ -236,7 +249,7 @@ export default function SmarterAccountUnlockGate({
 
   return (
     <aside
-      className={`${styles.kit} ${styles.frameActive} ${styles.unlockBay} ${className}`}
+      className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frameActive} ${styles.unlockBay} ${className}`}
       aria-label={resolvedTitle}
       data-smarter-unlock-gate={context}
       data-smarter-conversion-cta={context}
@@ -277,18 +290,18 @@ export default function SmarterAccountUnlockGate({
           href={signupHref}
           rel="nofollow"
           onClick={handleOpenQuickSheet}
-          className={styles.ctaPrimary}
+          className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}
           data-testid={`unlock-gate-cta-${context}`}
         >
           <span>{resolvedCta}</span>
         </a>
-        <Link href={loginHref} rel="nofollow" prefetch={false} className={styles.ctaSecondary}>
+        <Link href={loginHref} rel="nofollow" prefetch={false} className={sd ? `sd-button ${styles.sdCta}` : styles.ctaSecondary}>
           <span>Sign In To Existing Account</span>
         </Link>
       </div>
 
       <p className={styles.unlockFootnote}>
-        100% Free Forever. No Credit Card Required. Instant 1-Tap Google Or Email Access.
+        Free Account. No Card Needed. Instant 1-Tap Google Or Email Access.
       </p>
     </aside>
   );

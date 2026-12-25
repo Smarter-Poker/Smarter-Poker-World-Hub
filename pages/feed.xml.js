@@ -6,6 +6,7 @@
  * strategy guides, software comparisons, and interactive tools between full
  * sitemap crawls.
  */
+import { bankroll, toke, sandbox, commander, messenger, trivia, training, homeGames, video, clubs, reels, preflop, equity, factLine } from '../src/content/product/productFacts.mjs';
 import { LESSONS, LEARN_MODIFIED, lessonPath } from '../src/content/learn/lessons.js';
 import { COMPARE_PAGES, AS_OF as COMPARE_AS_OF, comparePath } from '../src/content/compare/pages.js';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms.js';
@@ -34,57 +35,57 @@ const FEATURE_ITEMS = [
     {
         title: 'Smarter.Poker Platform Features & Tools Directory',
         link: `${SITE_URL}/features`,
-        description: 'Explore Smarter.Poker Free Platform Verticals: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, FaceTime Calls, And Solvers.',
+        description: 'Every Smarter.Poker Product, With What Is Free And What Needs VIP Or A Day Pass.',
     },
     {
-        title: 'Poker Bankroll & Form W-2G Tax Ledger',
+        title: bankroll.name,
         link: `${SITE_URL}/features/bankroll-tax-tracker`,
-        description: 'Track Session Wins And Losses, Scan Receipts, Log Form W-2G Jackpots, And Export IRS Schedule C CSV Spreadsheets For Your Certified Public Accountant.',
+        description: factLine(bankroll),
     },
     {
-        title: 'Poker Dealer Toke Tracker & Shift Scheduling',
+        title: toke.name,
         link: `${SITE_URL}/features/poker-dealer-toke-tracker`,
-        description: 'Log Cash And Tournament Downs, Track Tip Rates ($/hr And $/down), Manage Multi-Casino Shift Calendars, And Estimate Year-End Taxes.',
+        description: factLine(toke),
     },
     {
-        title: 'PokerBrain & Jarvis AI Tactical Coach',
+        title: 'Jarvis AI Poker Coach And Leak Finder',
         link: `${SITE_URL}/features/poker-ai-coach`,
-        description: 'Analyze Hands In Conversational Plain English, Automatically Detect Hidden Strategic Leaks, And Practice GTO Solver Equilibrium Lines.',
+        description: 'Review Finished Hands Street By Street, Find Repeated Mistakes, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass.',
     },
     {
-        title: 'Virtual Poker Table Sandbox & Runout Simulator',
+        title: sandbox.name,
         link: `${SITE_URL}/features/virtual-poker-sandbox`,
-        description: 'Construct Custom Scenarios, Assign Stacks And Positions, Calculate Multiway Side Pots, And Simulate Thousands Of Turn And River Runouts.',
+        description: factLine(sandbox),
     },
     {
-        title: 'Club Commander Live Poker Room Management',
+        title: commander.name,
         link: `${SITE_URL}/features/club-commander`,
-        description: 'Modern Cardroom Operations Featuring Live Digital Waitlists, Multi-Screen TV Displays, Automated Two-Way Player SMS Alerts, And Tournament Clocks.',
+        description: factLine(commander),
     },
     {
-        title: 'Live Poker Messenger & FaceTime Video Table Calls',
+        title: messenger.name,
         link: `${SITE_URL}/features/poker-messenger-video-calls`,
-        description: 'Connect Over Encrypted Multi-Peer Video Table Calls, Spatial Voice Audio, Direct Messaging, And Instant Hand History Replay Links With Zero App Downloads.',
+        description: factLine(messenger),
     },
     {
-        title: 'Multiplayer Poker Trivia & Brain Training',
+        title: trivia.name,
         link: `${SITE_URL}/features/poker-trivia`,
-        description: 'Sharpen Pot Odds Math, GTO Frequencies, And Poker Lore Across Survival Mode (3 Lives), 60-Second Blitz Attacks, And Global Daily Leaderboards.',
+        description: factLine(trivia),
     },
     {
-        title: 'GTO Poker Training Games & Decision Drills',
+        title: training.name,
         link: `${SITE_URL}/features/poker-training-games`,
-        description: 'Interactive Multi-Street Scenarios Across Multi-Table Tournaments, Deep Cash Games, Spins, And SNGs Graded With Instant Solver EV Loss Feedback.',
+        description: factLine(training),
     },
     {
-        title: 'Verified Home Poker Game Directory & Host Tools',
+        title: homeGames.name,
         link: `${SITE_URL}/features/home-poker-games`,
-        description: 'Discover Safe, Vetted Home Poker Games Near You, Inspect Blind Structures And Host Reputation Badges, Or Host Games With Free Tournament Clocks.',
+        description: factLine(homeGames),
     },
     {
-        title: 'Interactive Video Coaching Masterclasses & Pause Quizzes',
+        title: video.name,
         link: `${SITE_URL}/features/interactive-video-coaching`,
-        description: 'Watch Professional Video Masterclasses With Interactive Mid-Hand Pause Quizzes Prompting Strategic Choices Before Solution Reveals.',
+        description: factLine(video),
     },
     {
         title: 'Live Poker Near Me & Cardroom Directory',
@@ -92,24 +93,24 @@ const FEATURE_ITEMS = [
         get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     },
     {
-        title: 'Private Poker Clubs & Union Hosting Arena',
+        title: clubs.name,
         link: `${SITE_URL}/features/private-poker-clubs`,
-        description: 'Create And Host Online Poker Clubs, Multi-Club Unions, Ring Games, And Multi-Table Tournaments With Real-Time Rakeback Tracking And WebRTC Video Calls.',
+        description: factLine(clubs),
     },
     {
-        title: 'Poker Reels & Social Video Feed Network',
+        title: reels.name,
         link: `${SITE_URL}/features/poker-reels-social-feed`,
-        description: 'Stream Short-Form Video Reels Of Hero Calls And Bad Beats, Attach Replay Links, And Earn Diamond Creator Rewards.',
+        description: factLine(reels),
     },
     {
-        title: 'GTO Preflop Charts & Range Matrix',
+        title: preflop.name,
         link: `${SITE_URL}/features/preflop-charts-matrix`,
-        description: 'Solver-Grade 169-Hand Preflop Range Matrices Across 15BB To 100BB Stack Depths With Color-Coded Mixed Action Frequencies.',
+        description: factLine(preflop),
     },
     {
-        title: 'Poker Equity & Tournament ICM Calculator Suite',
+        title: equity.name,
         link: `${SITE_URL}/features/poker-equity-calculators`,
-        description: 'High-Precision Multiway Equity Engine Supporting Six Games (Holdem, PLO4/5/6, Stud, Razz) And Malmuth-Harville ICM Payout Solvers.',
+        description: factLine(equity),
     },
 ];
 
@@ -689,7 +690,7 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Complete Poker Math Formulas, Equations & Solver Proofs Reference Hub',
+        title: 'Poker Math Explained With Worked Examples And A Live Calculator',
         link: `${SITE_URL}/learn/poker-math`,
         description: 'Core Poker Math Equations Covering Pot Odds, EV, Minimum Defense Frequency (MDF), SPR, Geometric Sizing, And Risk Of Ruin.',
         category: 'Poker Rules & Strategy',

@@ -8,7 +8,7 @@
  * profile_id and none carries a human's. Until 2026-10-05 three browser
  * surfaces read it with the public key - the social feed and the profile page
  * (to decide who got the green "online" dot, which only roster members could
- * ever get, and to swap a profile's id for a roster row's) and the /horses
+ * ever get, and to swap a profile's id for a roster row's) and the /admin
  * console (the whole roster). Any player could do the same from the Network
  * tab. Those reads moved server-side:
  *
@@ -122,7 +122,7 @@ test('the browser file set is real (pages, their imports, and the presence hook)
   const files = browserFiles().map(rel);
   assert.ok(files.includes('pages/hub/social-media/index.js'));
   assert.ok(files.includes('pages/hub/user/[username].js'));
-  assert.ok(files.includes('pages/horses/index.js'));
+  assert.ok(files.includes('pages/admin/index.js'));
   assert.ok(files.includes('src/hooks/usePresence.js'), 'the import walk reached src/');
   assert.ok(!files.some((f) => f.startsWith('pages/api/')), 'API routes are server code');
 });
@@ -171,7 +171,7 @@ test('no browser file reads a table that names or configures the house players',
 test('the console reads the engine settings through the operator route', () => {
   const files = browserFiles().map(rel);
   assert.ok(files.includes('src/components/horses/SettingsPanel.jsx'), 'the import walk reaches the settings panel');
-  for (const file of ['pages/horses/index.js', 'src/components/horses/SettingsPanel.jsx']) {
+  for (const file of ['pages/admin/index.js', 'src/components/horses/SettingsPanel.jsx']) {
     assert.match(stripComments(read(file)), /authFetch\('\/api\/horses\/stable-admin\?action=read_settings'\)/, file);
     assert.doesNotMatch(stripComments(read(file)), /body:\s*\{\s*action:\s*'read_settings'/, file);
   }

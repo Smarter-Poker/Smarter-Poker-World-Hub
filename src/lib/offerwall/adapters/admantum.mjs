@@ -13,7 +13,12 @@
  * and is not sent to the offers API.
  */
 
-import { clickUrlCarriesUserId, envReady } from './contract.mjs';
+import {
+  clickUrlCarriesUserId,
+  envReady,
+  statedOfferMinutes,
+  normalizeMilestones,
+} from './contract.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
 
@@ -22,7 +27,7 @@ export const ADMANTUM_OFFERS_ENDPOINT = 'https://admantum.com/api/v3/offers/';
 export const ADMANTUM_WALL_BASE = 'https://www.admantum.com/offers';
 
 const FETCH_MS = 8000;
-const OFFER_LIMIT = 80;
+export const OFFER_LIMIT = 2000;
 const ADMANTUM_DEVICES = new Set(['android', 'desktop', 'iphone', 'ipad']);
 
 function trim(value) {
@@ -48,7 +53,7 @@ export function admantumDevice(userAgent) {
   return 'desktop';
 }
 
-export function admantumOffersUrl({ env, userId, ip, userAgent } = {}) {
+export function admantumOffersUrl({ env, userId, ip, userAgent, strictDevice = false } = {}) {
   const appid = appIdOf(env);
   const uid = trim(userId);
   if (!appid || !uid) return '';
@@ -57,8 +62,10 @@ export function admantumOffersUrl({ env, userId, ip, userAgent } = {}) {
   url.searchParams.set('uid', uid);
   const clientIp = trim(ip);
   if (clientIp) url.searchParams.set('ip', clientIp);
-  const device = admantumDevice(userAgent);
-  if (ADMANTUM_DEVICES.has(device)) url.searchParams.set('device', device);
+  if (strictDevice === true) {
+    const device = admantumDevice(userAgent);
+    if (ADMANTUM_DEVICES.has(device)) url.searchParams.set('device', device);
+  }
   return url.toString();
 }
 
@@ -132,7 +139,14 @@ export function normalizeAdmantumOffer(offer, { userId, env } = {}) {
   if (payoutDiamonds <= 0) return null;
 
   const text = categoryText(offer);
-  return {
+  const rawEvents = Array.isArray(offer.offer_events)
+    ? offer.offer_events
+    : Array.isArray(offer.events)
+      ? offer.events
+      : [];
+  const milestones = normalizeMilestones(rawEvents, env || {}, 'admantum');
+  const estimatedMinutes = statedOfferMinutes(offer);
+  const mapped = {
     id,
     provider: 'admantum',
     title,
@@ -141,11 +155,18 @@ export function normalizeAdmantumOffer(offer, { userId, env } = {}) {
     category: text,
     payoutUsd: usd,
     payoutDiamonds,
+    estimatedMinutes,
     devices: Array.isArray(offer.offer_devices) ? offer.offer_devices : offer.devices,
     repeatable: /\bsurvey/i.test(text),
     clickUrl,
     kind: 'offer',
   };
+  if (milestones.length > 0) mapped.milestones = milestones;
+  if (rawEvents.length > 0) mapped.events = rawEvents;
+  if (offer.offer_requirements) mapped.requirements = trim(offer.offer_requirements);
+  if (offer.rating !== undefined && offer.rating !== null) mapped.rating = offer.rating;
+  if (offer.conversion !== undefined && offer.conversion !== null) mapped.conversion = offer.conversion;
+  return mapped;
 }
 
 export function normalizeAdmantumOffers(payload, { userId, env } = {}) {
@@ -169,6 +190,7 @@ async function fetchOffers(ctx = {}) {
     userId,
     ip: ctx.ip,
     userAgent: ctx.userAgent,
+    strictDevice: ctx.strictDevice === true,
   });
   if (!requestUrl) return [];
 

@@ -269,9 +269,10 @@ test('the exhaustive audit inventory covers every owned physical route', () => {
   assert.equal(auditInventory.afterSummary.uncoveredRoutes, 0);
   assert.equal(auditInventory.beforeSummary.previouslyUncoveredRoutes, 116);
   assert.equal(new Set(auditInventory.routes.map((route) => route.route)).size, 203);
-  // Preserve the historical 203-route audit; Phase 5 retires exactly these six screens.
+  // Preserve the historical 203-route audit; Phase 5 retired six screens; the live-table HUD was retired 2026-12-23.
   const retired = auditInventory.routes.filter(route => /^\/hub\/diamond-arena(?:\/|$)/.test(route.route));
-  assert.equal(retired.length, 6);
+  retired.push(...auditInventory.routes.filter(route => route.route === '/hub/poker-brain'));
+  assert.equal(retired.length, 7);
   for (const route of retired) assert.equal(existsSync(join(ROOT, route.source)), false);
   for (const route of auditInventory.routes.filter(route => !retired.includes(route))) {
     assert.ok(existsSync(join(ROOT, route.source)), `${route.route} source is missing`);

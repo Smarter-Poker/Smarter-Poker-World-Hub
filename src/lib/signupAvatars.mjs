@@ -22,24 +22,27 @@ export const SIGNUP_AVATAR_OPTIONS = [
 const FREE_AVATAR_RE = /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i;
 
 /**
- * Strictly validate an avatar URL selected during signup:
- *  - Local verified free avatar path (`/avatars/free/<name>.webp`, no `..`)
- *  - Or an HTTPS URL (e.g. mirrored OAuth photo / Google / Facebook profile picture)
- * Rejects javascript:, data:, http:, protocol-relative //, whitespace, and path traversal.
+ * A signup Poker Avatar is ALWAYS one of our own library portraits
+ * (`/avatars/free/<name>.webp`, no `..`). Nothing else is accepted: no https
+ * URL, no sign-in picture, no data: URI.
+ *
+ * Why (2026-12-22, Dan: a new player "did not get an avatar picked or randomly
+ * assigned. That can never happen"): this validator used to accept any https
+ * URL so Step 2 could offer the Google / Facebook sign-in picture as "My
+ * Photo", and that raw third-party URL was saved as the table portrait. For a
+ * Google account with no photo the picture IS a letter on a coloured disc, and
+ * Facebook's URL is signed and expires, so the player sat at the table with a
+ * bare initial (robin9719, player 1035929). The sign-in picture is not art we
+ * hold, so it is never a Poker Avatar. The database enforces the same law for
+ * every writer: fn_profiles_default_ninja_avatar, the BEFORE trigger on
+ * profiles, as installed by migration 20261223050954.
  */
 export function isValidSignupAvatarUrl(raw) {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 500) return false;
-  if (/[\u0000-\u0020\u007f'"<>\\]/.test(trimmed)) return false;
   if (trimmed.includes('..')) return false;
-  if (FREE_AVATAR_RE.test(trimmed)) return true;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return FREE_AVATAR_RE.test(trimmed);
 }
 
 export function sanitizeSignupAvatarUrl(raw) {

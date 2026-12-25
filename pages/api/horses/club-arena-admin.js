@@ -20,7 +20,7 @@
  * client reads. The single mutation writes one audit row through
  * auditOperatorAction with a real before/after snapshot.
  *
- * WHY THIS ROUTE EXISTS (added 2026-08-26 during the /horses deep audit).
+ * WHY THIS ROUTE EXISTS (added 2026-08-26 during the /admin deep audit).
  *
  * The Club Arena Admin tab used to run all of these queries DIRECTLY FROM THE
  * BROWSER with the operator's own JWT. That was broken in two separate ways at
@@ -58,6 +58,7 @@ import {
 } from '../../../src/lib/horses/listShape.js';
 import { mapDbError } from '../../../src/lib/horses/dbErrors.js';
 import { uuid, enumOf, searchTerm, text } from '../../../src/lib/horses/validate.js';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 
 /**
  * Every value that means "chips were created" in production. The panel used to
@@ -1136,6 +1137,7 @@ async function setClubStatus(db, op, req, body) {
   // never a raw throw that the wrapper can only turn into an opaque 500.
   if (error) throw mapDbError(error, 'That Club', { route: 'horses.club-arena-admin' });
   if (!data) throw notFound('Club Not Found');
+  invalidateMessengerClubMetadataCache(clubId);
 
   await auditOperatorAction(op, req, {
     action: 'club.set_status',

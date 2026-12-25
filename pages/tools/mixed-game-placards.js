@@ -592,7 +592,7 @@ export default function MixedGamePlacardsPage() {
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Mixed Game Rotations & Study All 15 Variants Free"
-              description="Bookmark HORSE And 8-Game Rotation Templates, Track Sessions, And Unlock 107 Free GTO Games."
+              description="Bookmark HORSE And 8-Game Rotation Templates, Track Sessions, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/mixed-game-placards&src=mixed-placards"
               secondaryLabel="Sign In"

@@ -13,6 +13,7 @@ import {
   bitlabsCallbackValid,
   cpxPostbackHash,
   cpxWallHash,
+  primeUrlHash,
   inbrainSignature,
   ipAllowed,
   lootablyHash,
@@ -31,8 +32,10 @@ import {
   toroxPostbackHash,
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
-import { ogadsTransactionId } from './ogads.mjs';
+import { ogadsSenderProven, ogadsTransactionId } from './ogads.mjs';
 import { parseOfferyPostback } from './adapters/offery.mjs';
+import { parseGemiadPostback } from './adapters/gemiad.mjs';
+import { parseMyleadPostback } from './adapters/mylead.mjs';
 import { isScreenoutSignal, readListedDiamonds } from './screenout.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,6 +88,8 @@ function reconcileFlags(flags, usd, currency, share) {
   if (!currencyDisagreesWithUsd(usd, currency, share)) return flags;
   return [...flags, 'currency_usd_mismatch'];
 }
+
+export const PRIME_POSTBACK_IPS = Object.freeze(['168.119.57.82', '49.12.33.196', '49.13.14.251']);
 
 export const OFFERWALL_PROVIDERS = [
   {
@@ -611,34 +616,48 @@ export const OFFERWALL_PROVIDERS = [
     },
   },
   {
+    // Surveys and games answer on this one address.
+    // https://docs.primeearn.com/integration/postbacks (read 2026-12-24)
     id: 'primesurveys',
-    name: 'Prime Surveys',
-    category: 'surveys',
+    name: 'Prime',
+    category: 'offers',
+    kind: 'native',
     requiredEnv: ['PRIME_SURVEYS_APP_KEY', 'PRIME_SURVEYS_POSTBACK_SECRET'],
-    frameHosts: ['https://surveys.primesurveys.com'],
+    frameHosts: ['https://partners.primeearn.com'],
     successBody: 'OK',
-    postbackUrl: 'https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}',
-    buildWallUrl({ userId, env }) {
-      const url = new URL('https://surveys.primesurveys.com/');
-      url.searchParams.set('app', env.PRIME_SURVEYS_APP_KEY);
-      url.searchParams.set('uuid', userId);
-      return url.toString();
+    postbackUrl: 'https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&status={status}&reward={reward}&payout={payout}&offer_id={offer_hash}&offer_name={offer_name}&event_id={task_uuid}&event_name={task_name}',
+    buildWallUrl() {
+      return '';
     },
-    parse({ query, env }) {
-      const status = q(query, 'status') || '1';
-      const reversal = status === '2' || status === 'reversed' || num(q(query, 'payout')) < 0;
-      const share = readShare(env, 'primesurveys');
-      const diamonds = diamondsFromUsd(q(query, 'payout', 'amount_usd'), share);
+    parse({ query, env, ip, requestUrl }) {
+      const type = q(query, 'type');
+      const status = q(query, 'status').toUpperCase();
+      // Surveys: 1 complete, 2 screen-out, 3 bonus, 4 taken back.
+      // Games: 3 bonus, 7 complete, 9 taken back, 11 on hold, 18 in progress.
+      const completed = !status || status === 'COMPLETED' || /^\{.*\}$/.test(status);
+      let kind = 'pending';
+      if (type === '4' || type === '9') kind = 'reversal';
+      else if (type === '2') kind = 'screenout';
+      else if (['1', '3', '7'].includes(type) && completed) kind = 'credit';
+      // A state prefix (u- r- p- c-) is dropped so every call about one
+      // payment carries the same id.
+      const transactionId = q(query, 'tx_id').replace(/^[urpc]-/i, '');
+      // The docs do not say if a survey payout is dollars or cents, so the
+      // reward, which is already our currency, is the only amount paid.
+      const reward = Math.abs(diamondsFromProviderCurrency(q(query, 'reward'), readShare(env, 'primesurveys')));
       return {
-        userId: q(query, 'user_id', 'uuid'),
-        transactionId: q(query, 'transaction_id', 'tx_id'),
-        referenceId: q(query, 'transaction_id', 'tx_id'),
-        kind: reversal ? 'reversal' : 'credit',
-        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
-        payoutUsd: num(q(query, 'payout', 'amount_usd')),
+        userId: q(query, 'user'),
+        transactionId,
+        referenceId: transactionId,
+        kind,
+        diamonds: kind === 'reversal' ? -reward : kind === 'pending' ? 0 : reward,
+        offerId: q(query, 'offer_id'),
+        payoutUsd: 0,
         test: false,
         fraudFlags: [],
-        verified: safeEqual(q(query, 'secret'), env.PRIME_SURVEYS_POSTBACK_SECRET),
+        ipAllowlist: PRIME_POSTBACK_IPS,
+        verified: safeEqual(primeUrlHash(requestUrl, env.PRIME_SURVEYS_POSTBACK_SECRET), q(query, 'hash').toLowerCase())
+          && ipAllowed(ip, PRIME_POSTBACK_IPS),
       };
     },
   },
@@ -837,7 +856,7 @@ export const OFFERWALL_PROVIDERS = [
     buildWallUrl() {
       return '';
     },
-    parse({ query, env }) {
+    parse({ query, env, ip }) {
       const userId = ogadsAffSub4Valid(q(query, 'user_id', 'aff_sub4'), env.OGADS_API_KEY);
       const offerId = q(query, 'offer_id');
       const ran = q(query, 'ran');
@@ -846,15 +865,21 @@ export const OFFERWALL_PROVIDERS = [
       const share = readShare(env, 'ogads');
       const diamonds = diamondsFromUsd(payout, share);
       const affiliateOk = q(query, 'aff_id') === '50752' && String(env.OGADS_AFFILIATE_ID || '').trim() === '50752';
+      // The player's signed subid is visible in their own offer link, so it says
+      // who a conversion is for and never that it happened. Only a proven sender
+      // moves Diamonds. Anything else is held for an operator.
+      const proven = ogadsSenderProven({ ip, secret: q(query, 'secret'), env });
       return {
         userId,
+        offerId,
+        ...(proven ? {} : { held: 'sender_not_proven' }),
         transactionId: ogadsTransactionId({ offerId, userId, ran, ts }),
         referenceId: ogadsTransactionId({ offerId, userId, ran, ts }),
-        kind: Number(payout) < 0 ? 'reversal' : 'credit',
-        diamonds: Number(payout) < 0 ? -Math.abs(diamonds) : diamonds,
+        kind: !proven ? 'pending' : Number(payout) < 0 ? 'reversal' : 'credit',
+        diamonds: !proven ? 0 : Number(payout) < 0 ? -Math.abs(diamonds) : diamonds,
         payoutUsd: num(payout),
         test: false,
-        fraudFlags: [],
+        fraudFlags: proven ? [] : ['sender_not_proven'],
         verified: Boolean(userId) && affiliateOk,
       };
     },
@@ -874,6 +899,40 @@ export const OFFERWALL_PROVIDERS = [
     },
     parse({ query, body, env }) {
       return parseOfferyPostback({ query, body, env });
+    },
+  },
+  {
+    id: 'gemiad',
+    name: 'GemiAd',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['GEMIAD_SECRET_KEY'],
+    frameHosts: ['https://gemiwall.com', 'https://www.gemiwall.com', 'https://api.gemiwall.com'],
+    successBody: 'Approved',
+    failureBody: 'Rejected',
+    postbackUrl: 'https://smarter.poker/api/offerwall/gemiad?userId={USER_ID}&offerId={OFFER_ID}&offerName={OFFER_NAME}&eventId={EVENT_ID}&eventName={EVENT_NAME}&payout={PAYOUT}&reward={REWARD}&txid={TXID}&status={STATUS}&ip={IPADDR}&sub1={SUB1}&sub2={SUB2}&hash={HASH}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, env, ip }) {
+      return parseGemiadPostback({ query, body, env, ip });
+    },
+  },
+  {
+    id: 'mylead',
+    name: 'MyLead',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['MYLEAD_POSTBACK_SECRET'],
+    frameHosts: ['https://mylead.global', 'https://www.mylead.global', 'https://api.mylead.global'],
+    successBody: 'OK',
+    failureBody: 'Invalid postback',
+    postbackUrl: 'https://smarter.poker/api/offerwall/mylead?user_id=[ml_sub1]&offer_id=[ml_sub2]&txid=[transaction_id]&payout=[payout_decimal]&payout_cents=[payout]&status=[status]&secret={MYLEAD_POSTBACK_SECRET}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, headers, env, ip }) {
+      return parseMyleadPostback({ query, body, headers, env, ip });
     },
   },
 ];
@@ -953,7 +1012,9 @@ function flagOn(value) {
  */
 export function visibleOfferwallProviders(env = process.env) {
   return enabledProviders(env).filter((provider) => (
-    provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED)
+    (provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED))
+    && (provider.id !== 'gemiad' || flagOn(env.GEMIAD_ENABLED))
+    && (provider.id !== 'mylead' || env.MYLEAD_ENABLED === undefined || String(env.MYLEAD_ENABLED).trim() === '' || flagOn(env.MYLEAD_ENABLED))
   ));
 }
 

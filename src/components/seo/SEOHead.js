@@ -41,7 +41,7 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'blind-structure-calculator': ['players', 'hours', 'stack', 'mins', 'ante'],
   'payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
   'tournament-payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
-  'poker-odds-calculator': ['game', 'board', 'hands'],
+  'poker-odds-calculator': ['game', 'board', 'dead', 'hands', 'h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
   'board-texture-analyzer': ['flop', 'scenario'],
   'm-ratio-calculator': ['stack', 'sb', 'bb', 'ante', 'players', 'avg'],
   'satellite-calculator': ['total', 'start', 'seats', 'val', 'rem', 'hero', 'bb'],
@@ -80,6 +80,7 @@ export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
 export { PRODUCT_OG_IMAGES, productOgImage } from '../../lib/seo/productOgImage';
 
 import { ORGANIZATION_LISTINGS } from '../../lib/seo/listingProfiles.mjs';
+import { reviewerForPath, reviewerPerson } from '../../content/reviewers.mjs';
 
 export const ORGANIZATION_SAME_AS = [
   // Verified marketplace profiles of the company (src/lib/seo/listingProfiles.mjs).
@@ -303,7 +304,7 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
   { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
   { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
-  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: 'FREE TO JOIN' },
   { prefix: '/daily-spot', tool: 'learn', statLabel: 'DAILY GTO SPOT', statValue: 'SOLVER QUIZ' },
   { prefix: '/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
   { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },
@@ -453,7 +454,7 @@ const EDITORIAL_ENRICHABLE_TYPES = new Set([
   'DefinedTerm',
 ]);
 
-function enrichEditorialNode(node, desk) {
+function enrichEditorialNode(node, desk, reviewed) {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
   const rawType = node['@type'];
   const types = Array.isArray(rawType) ? rawType : [rawType];
@@ -467,9 +468,8 @@ function enrichEditorialNode(node, desk) {
   };
 
   const next = { ...node };
-  if (!next.reviewedBy) {
-    next.reviewedBy = deskRef;
-  }
+  // A desk writes a page; only a named person who read it has reviewed it.
+  if (reviewed) next.reviewedBy = reviewerPerson(reviewed.reviewer);
   if (!next.author && !types.includes('DefinedTerm')) {
     next.author = deskRef;
   } else if (
@@ -495,21 +495,23 @@ export function enrichEditorialAuthorityJsonLd(jsonLd, routeInfo = {}) {
   if (!jsonLd) return jsonLd;
   const desk = resolveEditorialDeskEntity(routeInfo);
   if (!desk) return jsonLd;
+  const reviewed = reviewerForPath(routeInfo.canonical || routeInfo.pathname, routeInfo.reviewers);
   if (Array.isArray(jsonLd)) {
-    return jsonLd.map((node) => enrichEditorialNode(node, desk));
+    return jsonLd.map((node) => enrichEditorialNode(node, desk, reviewed));
   }
   if (typeof jsonLd === 'object' && Array.isArray(jsonLd['@graph'])) {
     return {
       ...jsonLd,
-      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk)),
+      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk, reviewed)),
     };
   }
-  return enrichEditorialNode(jsonLd, desk);
+  return enrichEditorialNode(jsonLd, desk, reviewed);
 }
 
 export default function SEOHead(props) {
   const { pathname, query: routerQuery } = useRouterSnapshot();
   let solvedSpotOgImage = null;
+  let sharedResultUrl = null;
   if (!props.ogImage && pathname && typeof pathname === 'string') {
     const cleanPath = pathname.split('?')[0].replace(/\/+$/, '');
     if (cleanPath.startsWith('/tools/')) {
@@ -529,6 +531,8 @@ export default function SEOHead(props) {
         }
         if (matched > 0) {
           solvedSpotOgImage = `https://smarter.poker/api/og/tool-card?${params.toString()}`;
+          params.delete('tool');
+          sharedResultUrl = `https://smarter.poker${cleanPath}?${params.toString()}`;
         }
       }
     }
@@ -892,6 +896,10 @@ export default function SEOHead(props) {
           <meta key="og-url" property="og:url" content={normalizedCanonical} />
         </>
       )}
+      {/* Facebook and LinkedIn preview whatever og:url names. Naming the bare tool
+          made a shared result show the tool's generic picture. The canonical
+          link stays on the tool, so a result is never its own search page. */}
+      {(sharedResultUrl || props.shareUrl) && <meta key="og-url" property="og:url" content={sharedResultUrl || props.shareUrl} />}
       {localizedOgLocale && <meta key="og-locale" property="og:locale" content={localizedOgLocale} />}
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}

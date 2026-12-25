@@ -319,8 +319,8 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
     const allRefused = await desk.runStrategyDesk(fakeSb([]), { period: '2026-12', apiKey: 'k', writer: async () => '{"spots":[]}' });
     assert.match(allRefused.errors[0], /all 3 write-ups refused/);
 
-    const { dailyRefreshFailure } = await import('../src/lib/magazine/magazineWatchdog.mjs');
-    assert.match(dailyRefreshFailure({ strategy: failing, liveDraft: {} }), /strategy desk: writer: writer answered 529/);
+    const { dailyRefreshFailure, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    assert.match(writerRefusal({ strategy: failing }), /writer answered 529/);
     assert.equal(dailyRefreshFailure({ strategy: out, liveDraft: {} }), '');
 
     const api = read('pages/api/news/magazine.js');
@@ -331,7 +331,7 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
 });
 
 test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors fail the run (needs the API server packages)', async () => {
-    const { dailyRefreshFailure } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const { dailyRefreshFailure, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
     const { runDailyMagazineRefresh } = await import('../pages/api/news/magazine.js');
     const calls = [];
     const result = await runDailyMagazineRefresh(
@@ -349,7 +349,7 @@ test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors f
     );
     assert.equal(calls.length, 1, 'the daily refresh runs the desk');
     assert.match(calls[0].period, /^\d{4}-\d{2}$/);
-    assert.match(dailyRefreshFailure(result), /strategy desk: writer key missing/, 'its errors reach the missed-update alert');
+    assert.match(writerRefusal(result), /writer key missing/, 'its errors reach the writer alert');
 });
 
 test('STRAT 7: every pool spot gets a signed card picture, not the fallback', async () => {

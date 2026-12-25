@@ -126,6 +126,7 @@ export async function fetchPullRequestFiles({ owner, repo, number, token = '', f
             },
             signal: AbortSignal.timeout(12_000),
         });
+        if (isGithubRateLimited(res)) return RATE_LIMITED;
         if (!res || !res.ok) throw new Error(`http ${res?.status || 'no answer'}`);
         const json = await res.json();
         return (Array.isArray(json) ? json : []).map((f) => str(f?.filename)).filter(Boolean);
@@ -133,6 +134,40 @@ export async function fetchPullRequestFiles({ owner, repo, number, token = '', f
         if (Array.isArray(errors)) errors.push(`github ${owner}/${repo}#${number} files: ${str(err?.message || err)}`.slice(0, 160));
         return null;
     }
+}
+
+/** Returned by fetchPullRequestFiles when GitHub says to slow down. */
+export const RATE_LIMITED = Object.freeze({ rateLimited: true });
+
+/**
+ * True when GitHub refused for its rate limit (429, or 403 with no requests
+ * left). The wire reads without a token, so a busy day can use up the hourly
+ * allowance; the pull requests not read wait for the next run instead of
+ * failing this one.
+ */
+export function isGithubRateLimited(res) {
+    if (!res) return false;
+    if (res.status === 429) return true;
+    if (res.status !== 403) return false;
+    const remaining = typeof res.headers?.get === 'function' ? res.headers.get('x-ratelimit-remaining') : null;
+    return remaining === '0';
+}
+
+/**
+ * The first day the wire reads from. Normally two days back; after a failed
+ * stretch it reaches back to the day before the last run that read every
+ * repository cleanly, up to `maxDays`, so a missed run's features are caught
+ * up by the next good one. A feature already banked is never written twice.
+ */
+export function featureWireSinceDay({ lastCleanAt = '', now = new Date(), minDays = 2, maxDays = 7 } = {}) {
+    const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const floorMs = nowMs - maxDays * 86_400_000;
+    const normalMs = nowMs - minDays * 86_400_000;
+    const cleanMs = Date.parse(str(lastCleanAt));
+    if (!Number.isFinite(cleanMs)) return day(normalMs);
+    const fromClean = cleanMs - 86_400_000;
+    return day(Math.max(floorMs, Math.min(normalMs, fromClean)));
 }
 
 /**
@@ -156,6 +191,9 @@ export async function routeIsLive(url, { fetchImpl = fetch } = {}) {
 
 /** Writer model: the same model the site's translate route already uses. */
 export const FEATURE_WIRE_MODEL = 'claude-haiku-4-5-20251001';
+
+/** Used only when the main writer turns work away. */
+export const BACKUP_WRITER_MODEL = 'grok-4.7';
 
 const MAX_PRS_PER_RUN = 80;
 const MAX_BODY_CHARS = 700;
@@ -461,14 +499,57 @@ export async function writerFailureText(res) {
         try { json = JSON.parse(body); } catch { json = null; }
         const type = str(json?.error?.type);
         const message = str(json?.error?.message || (json ? '' : body));
-        detail = [type, message].filter(Boolean).join(': ').replace(/sk-[A-Za-z0-9_-]+/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 140);
+        detail = [type, message].filter(Boolean).join(': ').replace(/(?:sk|xai)-[A-Za-z0-9_-]+/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 140);
     } catch {
         detail = '';
     }
     return `feature wire writer answered ${status}${detail ? ` (${detail})` : ''}`;
 }
 
-export async function callWriter({ system, user, apiKey, fetchImpl }) {
+/**
+ * One writer for every magazine desk. When the main writer turns the work away
+ * (no credit, a refused key, an overload), the backup writer gets the same
+ * rules and the same text, and its answer passes the same checks. Until
+ * 2026-12-24 one empty account stopped every write-up for two days. A timeout
+ * is not retried here, so a slow provider cannot use up the run's time.
+ */
+export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = process.env.XAI_API_KEY || '' }) {
+    try {
+        return await callMainWriter({ system, user, apiKey, fetchImpl });
+    } catch (err) {
+        if (!backupKey || !/writer answered \d/.test(str(err?.message))) throw err;
+        try {
+            const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
+            console.warn('[featureWire] backup writer used:', err.message);
+            return text;
+        } catch (backupErr) {
+            // The main writer's reason comes first: it names what to fix.
+            throw new Error(`${err.message}; backup: ${str(backupErr?.message || backupErr).slice(0, 80)}`);
+        }
+    }
+}
+
+/** The second provider, an account the site already uses. */
+async function callBackupWriter({ system, user, apiKey, fetchImpl }) {
+    const res = await fetchImpl('https://api.x.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(35_000),
+        body: JSON.stringify({
+            model: BACKUP_WRITER_MODEL,
+            max_tokens: 8000,
+            temperature: 0.2,
+            reasoning_effort: 'low',
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        }),
+    });
+    if (!res || !res.ok) throw new Error(await writerFailureText(res));
+    const text = str((await res.json())?.choices?.[0]?.message?.content);
+    if (!text) throw new Error('feature wire writer returned no text');
+    return text;
+}
+
+async function callMainWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
@@ -515,7 +596,7 @@ export async function runFeatureWire(
     const since = /^\d{4}-\d{2}-\d{2}$/.test(sinceDay)
         ? sinceDay
         : new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
-    const summary = { since, fetched: 0, candidates: 0, unseen: 0, written: 0, banked: 0, dropped: 0, offPage: 0, notLive: 0, moved: [], errors: [] };
+    const summary = { since, fetched: 0, candidates: 0, unseen: 0, deferred: 0, written: 0, banked: 0, dropped: 0, offPage: 0, notLive: 0, moved: [], errors: [] };
 
     const fetched = [];
     const liveRepos = [];
@@ -561,6 +642,10 @@ export async function runFeatureWire(
     for (const pr of candidates) {
         const r = repoByKey.get(pr.repo);
         const files = r ? await fetchPullRequestFiles({ owner: r.owner, repo: r.repo, number: pr.number, token, fetchImpl, errors: summary.errors }) : null;
+        if (files === RATE_LIMITED) {
+            summary.deferred = candidates.length - candidates.indexOf(pr);
+            break;
+        }
         if (files === null) continue;
         const surfaces = playerSurfaces(files, pr.repo);
         if (!surfaces.touchesUi) {
@@ -568,6 +653,10 @@ export async function runFeatureWire(
             continue;
         }
         visible.push({ ...pr, routes: surfaces.routes });
+    }
+    if (summary.deferred && !visible.length && summary.unseen === 0) {
+        // Not one pull request could be checked: that is a failure, not a wait.
+        summary.errors.push(`github rate limit: none of ${summary.candidates} pull requests could be checked this run`);
     }
     if (!visible.length) return summary;
     if (!apiKey) {

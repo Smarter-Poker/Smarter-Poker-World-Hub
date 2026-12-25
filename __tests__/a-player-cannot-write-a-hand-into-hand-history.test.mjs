@@ -52,6 +52,7 @@ async function load(db, signedIn = ME) {
     '../../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../../src/lib/club-arena/handHistoryForViewer.mjs': { maskHandRowsForViewer: async (_db, rows) => ({ rows }) },
+    '../../../../src/lib/gates/serverFeatureGate': { readVipEntitlement: async () => ({ state: 'vip' }) },
     // Present only in the old source; kept so the old file links and the
     // failing-before run reports the real defect rather than a link error.
     '../../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },

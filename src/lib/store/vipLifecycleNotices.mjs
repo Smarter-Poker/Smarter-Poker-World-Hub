@@ -23,6 +23,7 @@
 import { createHash } from 'node:crypto';
 import { isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
+import { VIP_PAYMENT_FAILED_COPY } from './vipPaymentFailedCopy.mjs';
 
 export const VIP_NOTICE_TYPES = Object.freeze({
     introConfirmation: 'vip_intro_confirmation',
@@ -339,14 +340,14 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
         type: VIP_NOTICE_TYPES.paymentFailed,
         dedupeKey: `${VIP_NOTICE_TYPES.paymentFailed}:${invoiceId}`,
         title: 'VIP Payment Failed',
-        message: `Your ${amount} VIP Renewal Did Not Go Through. Update Your Card To Restore VIP And Unlock This Month's 20 Promo Chips And 500 Diamonds.`,
+        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 20 Promo Chips And 500 Diamonds.`,
         headline: `Your ${amount} VIP Renewal Did Not Go Through`,
         lines: [
-            `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal, So The VIP Access From This Subscription Is Off Until The Payment Succeeds.`,
+            `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal. ${VIP_PAYMENT_FAILED_COPY.accessOff}`,
             retryLine,
-            "Choose Update Payment Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
+            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
         ],
-        ctaLabel: 'Update Payment Card',
+        ctaLabel: VIP_PAYMENT_FAILED_COPY.cta,
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',

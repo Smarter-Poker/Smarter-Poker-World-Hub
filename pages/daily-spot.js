@@ -5,6 +5,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterShareableResultCard from '../src/components/seo/SmarterShareableResultCard';
 import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
@@ -540,6 +541,14 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
             </div>
           )}
         </section>
+
+        <SmarterShareableResultCard
+          path="/daily-spot"
+          campaignSlug="daily-gto-spot"
+          title="Share Today's GTO Spot & Challenge Your Study Group"
+          shareText="Can You Beat Today's Live GTO Poker Spot On Smarter.Poker?"
+          ctaLabel="Save Your Streak & Get 500 Free Diamonds"
+        />
 
         <SmarterScheduleEmbedBox
           embedUrl="https://smarter.poker/embed/poker-academy-spot"

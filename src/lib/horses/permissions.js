@@ -1,6 +1,6 @@
 /**
- * Operator console permissions - the single vocabulary every /horses route
- * and every /horses tab checks against.
+ * Operator console permissions - the single vocabulary every /admin route
+ * and every /admin tab checks against.
  *
  * Phase 1 (2026-09-02): the vocabulary existed and the three legacy roles
  * (god, superadmin, admin) mapped to EVERY permission, so behaviour was exactly

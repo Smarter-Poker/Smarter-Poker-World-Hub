@@ -33,6 +33,16 @@ export function bitlabsCallbackValid(fullUrl, secret) {
   return safeEqual(hmacHex('sha1', secret, signed), received);
 }
 
+/**
+ * Prime: SHA1 of the called URL without hash and shash, then the salt.
+ * https://docs.primeearn.com/integration/postbacks
+ */
+export function primeUrlHash(fullUrl, salt) {
+  const [base, search = ''] = String(fullUrl).split('?');
+  const kept = search.split('&').filter((part) => part && !/^s?hash(=|$)/.test(part)).join('&');
+  return createHash('sha1').update(`${kept ? `${base}?${kept}` : base}${salt}`).digest('hex');
+}
+
 /** TheoremReach entry and callback: URL-safe Base64 HMAC-SHA1 of the URL up to &hash=. */
 export function theoremReachHash(urlWithoutHash, secret) {
   const digest = createHmac('sha1', String(secret)).update(String(urlWithoutHash)).digest();
@@ -182,19 +192,24 @@ export function timewallHash(userId, revenue, secret) {
   return sha256Hex(`${userId}${revenue}${secret}`);
 }
 
+function headerText(value) {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
 export function clientIp(req) {
   // Vercel sets x-vercel-forwarded-for and x-real-ip to the real client.
   // The leftmost x-forwarded-for value can be supplied by the caller, so the
   // rightmost hop is the one Vercel appended.
-  const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
-  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+  const vercelForwarded = headerText(req?.headers?.['x-vercel-forwarded-for']);
+  if (vercelForwarded) {
     const parts = vercelForwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[0] || '';
   }
-  const realIp = req?.headers?.['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
-  const forwarded = req?.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
+  const realIp = headerText(req?.headers?.['x-real-ip']);
+  if (realIp) return realIp;
+  const forwarded = headerText(req?.headers?.['x-forwarded-for']);
+  if (forwarded) {
     const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[parts.length - 1] || '';
   }

@@ -90,10 +90,10 @@ function Rewards({ playerId }) {
     if (!playerId) return;
     const ch = supabase
       .channel(`rewards:${playerId}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commander_comp_balances' }, () => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commander_comp_balances', filter: `player_id=eq.${playerId}` }, () => {
         refreshRewards();
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commander_comp_transactions' }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commander_comp_transactions', filter: `player_id=eq.${playerId}` }, () => {
         refreshRewards();
       })
       .subscribe();

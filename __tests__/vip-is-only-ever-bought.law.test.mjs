@@ -6,9 +6,12 @@
  * that doesn't exist anymore, its $1 VIP Only." and "they can still get 500
  * diamonds for verifying there phone number".
  *
- * The only ways to hold VIP are to buy it: the $1 first month, the $10
- * comeback and $20 monthly Card subscription, the paid Diamond and gift terms,
- * in-app purchases and Lifetime. No promotion, signup bonus, welcome-back
+ * The only ways to hold VIP are to buy it WITH MONEY: the $1 first month, the
+ * $10 comeback and $20 monthly Card subscription, card-paid gift terms, and
+ * Lifetime by card. DIAMONDS DO NOT BUY VIP (Dan, 2026-12-22; section 7
+ * below): the first version of this law listed "paid Diamond terms" as a
+ * purchase and allowlisted the Diamond route by name, which is how a Diamond
+ * route survived an audit called "VIP is only ever bought". No promotion, signup bonus, welcome-back
  * offer, Reddit /start bonus, referral, promo code, trial or giveaway grants
  * VIP time, and no copy advertises free VIP. The non-VIP parts of those
  * promotions (Diamonds, promo chips) stay. Nobody who already holds VIP loses
@@ -209,10 +212,13 @@ const VIP_GRANTING_FUNCTIONS = Object.freeze({
     apply_vip_subscription_projection: ['pages/api/store/webhooks/stripe.js'],
     settle_vip_lifetime_card_purchase_atomic: ['pages/api/store/webhooks/stripe.js'],
     reconcile_vip_lifetime_card_reversal_atomic: ['pages/api/store/webhooks/stripe.js'],
-    // Diamond-paid VIP terms.
-    purchase_vip_with_diamonds_atomic: ['pages/api/store/purchase-vip-with-diamonds.js'],
-    purchase_vip_with_diamonds_atomic_v3: ['pages/api/store/purchase-vip-with-diamonds.js'],
-    // Paid gift cards (card or Diamonds), settled and redeemed.
+    // Diamond-for-VIP functions. RETIRED 2026-12-22: VIP is bought with money
+    // only. The database refuses on its own; naming one anywhere fails here.
+    purchase_vip_with_diamonds_atomic: [],
+    purchase_vip_with_diamonds_atomic_v2: [],
+    purchase_vip_with_diamonds_atomic_v3: [],
+    fn_purchase_vip_card: [],
+    // Paid gift cards (card only since 2026-12-22), settled and redeemed.
     settle_vip_gift_atomic: ['src/lib/store/vipGiftStripe.js'],
     redeem_vip_gift_atomic: ['pages/api/store/vip-gifts.js'],
     // In-app purchases (RevenueCat).
@@ -271,7 +277,7 @@ test('law: promo codes never grant VIP - grantVipUntil is gone and VIP reward ty
     for (const t of ['vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip']) {
         assert.doesNotMatch(list[1], new RegExp(`['"]${t}['"]`), `an operator must not be able to create a ${t} promo code`);
     }
-    assert.doesNotMatch(read('src/components/horses/PromoPanel.jsx'), /['"]vip_days['"]/, 'the /horses promo form must not offer vip_days');
+    assert.doesNotMatch(read('src/components/horses/PromoPanel.jsx'), /['"]vip_days['"]/, 'the /admin promo form must not offer vip_days');
 });
 
 test('law: the Reddit /start bonus and the welcome-back offer pay Diamonds and chips, never VIP', async () => {
@@ -344,5 +350,83 @@ test('law: no page, email, SMS, knowledge base or SEO copy advertises free VIP',
         });
     }
     assert.deepEqual(offenders, [], `VIP is only ever bought; no copy may offer it free (Dan, 2026-12-17):\n${offenders.join('\n')}`);
+});
+
+// ── 7. VIP is bought with money, never with Diamonds (Dan, 2026-12-22) ─────
+//
+// A production audit on 2026-12-22 found that Diamonds still bought VIP:
+// 2,000 / 20,000 / 50,000 Diamonds on the store page and in Club Arena, and a
+// VIP gift a friend redeemed could be paid from the sender's wallet. One
+// membership had been sold that way (2026-11-02). It existed because the terms
+// were given Diamond prices on 2026-09-05, and because section 2 of this very
+// law allowlisted the Diamond route as a "purchase".
+//
+// The database refuses now (Club Arena migration 20261223045248: the function
+// that debited the wallet and wrote the membership answers
+// vip_is_only_bought_with_money, a Diamond-paid gift is refused before the
+// wallet, and vip_pricing can hold no active row). This section holds the code.
+
+test('law: the Diamond-for-VIP route is a tombstone that reads nothing and grants nothing', () => {
+    const route = stripComments(read('pages/api/store/purchase-vip-with-diamonds.js'));
+    assert.match(route, /status: 410/, 'the retired route must answer 410');
+    assert.match(route, /VIP_IS_ONLY_BOUGHT_WITH_MONEY/);
+    for (const forbidden of [/\.rpc\(/, /\.from\(/, /createClient/, /req\.body/, /stripe/i, /diamonds\s*[-+]=|add_diamonds|deduct_diamonds/]) {
+        assert.doesNotMatch(route, forbidden, `the retired route must not ${forbidden}`);
+    }
+});
+
+test('law: no VIP plan is ever marked ready for Diamond checkout', () => {
+    const data = stripComments(read('src/data/diamondStoreData.js'));
+    const start = data.indexOf('export const VIP_MEMBERSHIP = {');
+    assert.ok(start > -1, 'VIP_MEMBERSHIP must stay in src/data/diamondStoreData.js');
+    const plans = data.slice(start, data.indexOf('\n};', start));
+    assert.doesNotMatch(plans, /diamondCheckoutReady:\s*true/, 'VIP is not sold for Diamonds on any term');
+    assert.equal((plans.match(/diamondCheckoutReady:\s*false/g) || []).length, 3, 'monthly, yearly and lifetime each say Diamond checkout is off');
+    const catalog = stripComments(read('pages/api/club-arena/store-catalog.js'));
+    assert.doesNotMatch(catalog, /diamondCheckoutReady:\s*true/, 'the Club Arena catalog must not publish a Diamond-ready VIP plan');
+    assert.match(catalog, /entry\.diamondCheckoutReady !== false/, 'the catalog self-check must treat a Diamond-ready plan as a defect');
+});
+
+test('law: no surface offers, reviews or sends a Diamond payment for VIP', () => {
+    const RETIRED = [
+        /purchase-vip-with-diamonds/,
+        /runDiamondPlanPurchase|openVipDiamondReview|vipDiamondCommerceIntent/,
+        /Pay With Diamonds Instead/,
+        /Lifetime VIP Is Bought With Diamonds/,
+        /Every VIP Term Also Accepts Diamonds/,
+        /Diamond-funded month/i,
+        /Or 2,000 Diamonds For 30 Days/,
+        /Card Or 50,000 Diamond/,
+        /Pay Diamonds And Send Gift/,
+        /Pay Once With A Card Or Diamonds/,
+        /Alternative One-Time Diamond Payment/,
+    ];
+    const ALLOWED = new Set(['pages/api/store/purchase-vip-with-diamonds.js']);
+    const offenders = [];
+    for (const file of COPY_FILES) {
+        if (ALLOWED.has(file)) continue;
+        const raw = read(file);
+        const text = file.endsWith('.md') ? raw : stripComments(raw);
+        for (const re of RETIRED) {
+            if (re.test(text)) offenders.push(`${file}: ${re}`);
+        }
+    }
+    assert.deepEqual(offenders, [], `VIP is bought with money only (Dan, 2026-12-22):\n${offenders.join('\n')}`);
+});
+
+test('law: a VIP gift is paid by card - the contract builds no Diamond offer and the route refuses one before the database', async () => {
+    const { vipGiftOffer } = await import(path.join(ROOT, 'src/lib/store/vipGiftContract.mjs'));
+    const a = '11111111-1111-4111-8111-111111111111';
+    const b = '22222222-2222-4222-8222-222222222222';
+    const catalog = { monthly: { price: 20 }, yearly: { price: 200 }, lifetime: { price: 500 } };
+    for (const plan of ['monthly', 'yearly', 'lifetime']) {
+        assert.equal(vipGiftOffer(a, b, plan, 'diamonds', catalog), null, `${plan}: no Diamond gift offer`);
+        assert.equal(vipGiftOffer(a, b, plan, 'card', catalog)?.currency, 'usd');
+    }
+    const route = stripComments(read('pages/api/store/vip-gifts.js'));
+    const refusal = route.indexOf("body.method === 'diamonds'");
+    const send = route.indexOf("rpc('send_vip_gift_atomic'");
+    assert.ok(refusal > 0 && send > refusal, 'vip-gifts.js must refuse a Diamond-paid gift before it reaches the database');
+    assert.match(route.slice(refusal, send), /vip_is_only_bought_with_money/);
 });
 

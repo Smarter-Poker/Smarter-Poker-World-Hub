@@ -4730,7 +4730,10 @@ function SocialMediaPage() {
               }
             }
             if (cancelled) return;
-            const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+            const isOwnerAlert =
+              n.type === 'system' &&
+              (n.data?.source === 'owner-real-alert' || n.data?.source === 'owner-attention') &&
+              n.data?.route !== 'digest';
             const formattedTitle = typeof n.title === 'string'
               ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
               : n.title;
@@ -4797,13 +4800,51 @@ function SocialMediaPage() {
                   updated.data && typeof updated.data === 'object'
                     ? { ...(item.data && typeof item.data === 'object' ? item.data : {}), ...updated.data }
                     : (updated.data ?? item.data);
+                const effectiveType = updated.type || item.type;
+                let nextTitle =
+                  typeof updated.title === 'string'
+                    ? enforceNotificationTitleCase(formatNotificationDisplayText(updated.title, effectiveType, mergedData))
+                    : item.title;
+                if (
+                  item.operationalResolution?.status === 'resolved' &&
+                  typeof nextTitle === 'string' &&
+                  nextTitle &&
+                  !nextTitle.endsWith(' (Resolved)')
+                ) {
+                  nextTitle = `${nextTitle} (Resolved)`;
+                }
+                let nextMessage =
+                  typeof updated.message === 'string'
+                    ? enforceNotificationTitleCase(formatNotificationDisplayText(updated.message, effectiveType, mergedData))
+                    : item.message;
+                if (
+                  mergedData?.source === 'owner-attention' &&
+                  item.operationalResolution?.status === 'resolved' &&
+                  typeof nextMessage === 'string'
+                ) {
+                  nextMessage = nextMessage.replace(/\bIt is still open and waiting for your review\.?\s*$/i, 'Resolved.');
+                }
+                const nextActionUrl = updated.action_url !== undefined ? updated.action_url : item.action_url;
+                const nextActorName =
+                  !item.actor_username && item.actor_name === item.title && typeof nextTitle === 'string'
+                    ? nextTitle
+                    : item.actor_name;
                 const nextRow = {
                   ...item,
+                  type: effectiveType,
+                  title: nextTitle,
+                  message: nextMessage,
+                  actor_name: nextActorName,
+                  action_url: nextActionUrl,
                   read: isReadNow,
                   is_read: isReadNow,
                   data: mergedData,
                 };
-                return { ...nextRow, link: resolveNotificationRoute(nextRow) };
+                const routeSource = {
+                  ...nextRow,
+                  link: updated.link ?? null,
+                };
+                return { ...nextRow, link: resolveNotificationRoute(routeSource) };
               })
             );
           }
@@ -5085,17 +5126,16 @@ function SocialMediaPage() {
               try {
                 try {
                   const token = await getAccessToken();
-                  if (token) {
-                    const feedResp = await fetch('/api/notifications/feed?limit=50', {
-                      headers: { Authorization: `Bearer ${token}` },
-                      credentials: 'include',
-                    });
-                    if (feedResp.ok) {
-                      const feedJson = await feedResp.json();
-                      if (feedJson?.success && Array.isArray(feedJson.notifications)) {
-                        setNotifications(applyLocalNotificationReads(feedJson.notifications));
-                        return;
-                      }
+                  const feedResp = await fetch('/api/notifications/feed?limit=50', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    credentials: 'include',
+                    cache: 'no-store',
+                  });
+                  if (feedResp.ok) {
+                    const feedJson = await feedResp.json();
+                    if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+                      setNotifications(applyLocalNotificationReads(feedJson.notifications));
+                      return;
                     }
                   }
                 } catch (_) {
@@ -5160,7 +5200,7 @@ function SocialMediaPage() {
                       n.title;
                     const normalizedRead = n.read === true || n.is_read === true;
                     const rawActorName = profile?.username || profile?.display_name || dispName;
-                    return {
+                    const fallbackRow = {
                       ...n,
                       read: normalizedRead,
                       is_read: normalizedRead,
@@ -5175,6 +5215,10 @@ function SocialMediaPage() {
                         ? profile.username
                         : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
                       actor_username: profile?.username || null,
+                    };
+                    return {
+                      ...fallbackRow,
+                      link: resolveNotificationRoute(fallbackRow),
                     };
                   });
                   setNotifications(applyLocalNotificationReads(enrichedNotifs));
@@ -5417,17 +5461,16 @@ function SocialMediaPage() {
       try {
         try {
           const token = await getAccessToken();
-          if (token) {
-            const feedResp = await fetch('/api/notifications/feed?limit=50', {
-              headers: { Authorization: `Bearer ${token}` },
-              credentials: 'include',
-            });
-            if (feedResp.ok) {
-              const feedJson = await feedResp.json();
-              if (feedJson?.success && Array.isArray(feedJson.notifications)) {
-                setNotifications(applyLocalNotificationReads(feedJson.notifications));
-                return;
-              }
+          const feedResp = await fetch('/api/notifications/feed?limit=50', {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            credentials: 'include',
+            cache: 'no-store',
+          });
+          if (feedResp.ok) {
+            const feedJson = await feedResp.json();
+            if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+              setNotifications(applyLocalNotificationReads(feedJson.notifications));
+              return;
             }
           }
         } catch (_) {
@@ -5487,7 +5530,7 @@ function SocialMediaPage() {
             n.title;
           const normalizedRead = n.read === true || n.is_read === true;
           const rawActorName = profile?.username || profile?.display_name || displayName;
-          return {
+          const fallbackRow = {
             ...n,
             read: normalizedRead,
             is_read: normalizedRead,
@@ -5502,6 +5545,10 @@ function SocialMediaPage() {
               ? profile.username
               : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
             actor_username: profile?.username || null,
+          };
+          return {
+            ...fallbackRow,
+            link: resolveNotificationRoute(fallbackRow),
           };
         });
         setNotifications(applyLocalNotificationReads(enriched));
@@ -8301,8 +8348,18 @@ function SocialMediaPage() {
                             // Friend request / other → actor profile.
                             if (n.type === 'live' || n.type === 'live_started' || n.type === 'live_now') {
                               // Try to open stream viewer directly; fall back to /hub/lives when no stream_id is present
+                              const linkStreamId = (() => {
+                                if (typeof n.link !== 'string' || !n.link.includes('?')) return null;
+                                try {
+                                  const qs = n.link.slice(n.link.indexOf('?') + 1).split('#')[0];
+                                  const params = new URLSearchParams(qs);
+                                  return params.get('stream') || params.get('id') || null;
+                                } catch (_) {
+                                  return null;
+                                }
+                              })();
                               const streamId =
-                                n.data?.stream_id || n.data?.streamId || n.link?.split('stream=')[1];
+                                n.data?.stream_id || n.data?.streamId || linkStreamId;
                               if (streamId) {
                                 (async () => {
                                   try {
@@ -8430,6 +8487,28 @@ function SocialMediaPage() {
                                 </span>
                               )}
                             </div>
+                            {(n.type === 'cashout_overdue' || n.type === 'cashout_prebreach_warning') &&
+                              (n.data?.resolution_label || n.metadata?.resolution_label) && (
+                                <div
+                                  data-payout-resolution={
+                                    n.data?.resolution_status || n.metadata?.resolution_status || 'resolved'
+                                  }
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                    marginTop: 5,
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    color: '#166534',
+                                    background: 'rgba(34, 197, 94, 0.14)',
+                                  }}
+                                >
+                                  {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}
+                                </div>
+                              )}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>
                             {muteTarget && (

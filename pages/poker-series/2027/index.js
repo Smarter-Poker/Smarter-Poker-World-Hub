@@ -121,6 +121,7 @@ export default function PokerSeries2027IndexPage() {
           </p>
         </section>
 
+
         <SmarterScheduleAlertBar
           variant="series-2027"
           label="2027 Poker Tournament Series"

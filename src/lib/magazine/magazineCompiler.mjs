@@ -51,6 +51,7 @@ import {
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     normalizeIssueManifest,
+    normalizeManifestReaderHand,
     normalizeSignaturePageCount,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
@@ -58,12 +59,15 @@ import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
 import { attachPlayerStoriesToManifest } from './playerStories.mjs';
 import { loadPrintablePlayerStories } from './playerStoryServer.mjs';
+import { loadPickedReaderHand } from './readerHandServer.mjs';
+import { readStoredReaderStats } from './readerFavorites.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
 import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';
 import { strategySpotsForPeriod } from './strategySpotCatalog.mjs';
+import { withFrozenStorySlugs } from './magazineStoryPages.mjs';
 import { KEY_TAKEAWAY_PREFIX, currentStrategyWriteup } from './strategyDesk.mjs';
 import { buildCleanNonEchoingDeck, stripScraperBylinePrefix } from './vaultHarvester.mjs';
 
@@ -1836,6 +1840,9 @@ export function buildMagazineManifestFromVault({
             siteOrigin,
             startPage: 40,
             notes: mergeReleaseNotes(RELEASE_NOTES, releaseNotesFromVault(activeItems)),
+            // Reader favorites lead (Dan, 2026-12-23); none or too few keeps newest first.
+            readerStats: overrides?.readerStats || null,
+            now: new Date(Number(overrides?.nowMs) || Date.now()),
         }),
         // pp. 42-43: live_series_radar (2 pages)
         {
@@ -2093,6 +2100,8 @@ export function buildMagazineManifestFromVault({
             coverImageStoragePath,
         },
         pages: taggedPages,
+        // Only a hand an admin picked with the player's permission survives the normalizer.
+        readerHand: normalizeManifestReaderHand(overrides?.readerHand),
     });
 
     // Art direction: one real picture per placement, no placeholders, brand art on
@@ -2214,6 +2223,7 @@ export async function compileMonthlyMagazineIssue(
         siteUrl = MAGAZINE_SITE_URL,
         force = false,
         nowMs = Date.now(),
+        readerStats,
     } = {}
 ) {
     const client = await getSupabaseClient(sb);
@@ -2262,6 +2272,13 @@ export async function compileMonthlyMagazineIssue(
     // rows for this month, built from the facts the player agreed to. A read
     // failure returns none, so a failure can only ever leave a story out.
     const printableStories = await loadPrintablePlayerStories(client, period);
+    // The Reader Hand Of The Month prints only when an admin approved and picked
+    // it for this month, with the player's permission (readerHands.mjs). A read
+    // failure returns none.
+    const pickedReaderHand = await loadPickedReaderHand(client, period);
+    // Reader favorites for New On Smarter.Poker: the cached numbers the daily
+    // refresh keeps (readerFavorites.mjs); null or stale keeps newest first.
+    const storedReaderStats = readerStats === undefined ? await readStoredReaderStats(client) : readerStats;
 
     let lastConflictError = null;
     for (let conflictAttempt = 0; conflictAttempt < 3; conflictAttempt += 1) {
@@ -2307,6 +2324,10 @@ export async function compileMonthlyMagazineIssue(
             pinnedVaultItemId,
             siteUrl,
             nowMs,
+            // The picked Reader Hand Of The Month rides on the manifest the gate audits (readerHands.mjs).
+            readerHand: pickedReaderHand,
+            // The cached reader numbers (the daily refresh's run row); never PostHog here.
+            readerStats: storedReaderStats,
         };
 
         // The compiler reads printable text only: an outlet's story carries our
@@ -2328,7 +2349,7 @@ export async function compileMonthlyMagazineIssue(
         });
         // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the
         // page, and the verdict travels with the issue at meta.qualityGate.
-        const { manifest, report: qualityGate } = runMagazineQualityGate(builtManifest, {
+        const { manifest: gatedManifest, report: qualityGate } = runMagazineQualityGate(builtManifest, {
             vaultItems,
             now: new Date(nowMs),
         });
@@ -2348,6 +2369,13 @@ export async function compileMonthlyMagazineIssue(
             : existingIssue?.status === 'published'
               ? 'published'
               : 'review';
+
+        // A public issue's story addresses never move (magazineStoryPages.mjs): every write of a
+        // published issue freezes its story slugs, seeded from the manifest that was live.
+        const manifest =
+            nextStatus === 'published'
+                ? withFrozenStorySlugs(gatedManifest, existingIssue?.status === 'published' ? existingIssue.manifest_json : null)
+                : gatedManifest;
 
         const nowIso = new Date().toISOString();
         const clampedTitle = (manifest.title || `${MAGAZINE_MASTHEAD} - ${period}`).slice(0, 240);

@@ -1100,7 +1100,7 @@ export default function EquityCalculatorPage() {
           {(isOffline || offlineFallbackUsed) && (
             <section data-offline-equity-fallback="true" className={`sd-panel ${at.panel} ${at.tight}`}>
               <div className={at.panelHead}>
-                <strong className={at.eyebrow}>Offline Horse Brain Evaluation Mode Active</strong>
+                <strong className={at.eyebrow}>Offline GTO Evaluation Mode Active</strong>
                 <button
                   type="button"
                   className={`sd-button ${at.compact}`}

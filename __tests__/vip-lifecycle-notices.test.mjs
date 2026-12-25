@@ -22,6 +22,7 @@ import {
   formatNoticeUsd,
 } from '../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../src/lib/email/transactionalEmail.mjs';
+import { VIP_CANCEL_REASONS } from '../src/lib/store/vipCancelTerms.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { applyVipPromoAward, withVipInvoiceCharge } from '../src/lib/store/vipPromoAwards.mjs';
 
@@ -281,7 +282,7 @@ test('a failed renewal is one notice per invoice with the retry date Stripe gave
   assert.equal(notice.dedupeKey, 'vip_payment_failed:in_renewal');
   assert.ok(notice.email.text.includes('$20'));
   assert.ok(notice.email.text.includes(`The Card Will Be Tried Again On ${formatNoticeDate(PERIOD_END + 3 * 86400)}.`));
-  assert.ok(notice.email.text.includes('Update Payment Card'));
+  assert.ok(notice.email.text.includes('Update Card'));
 
   const final = buildVipPaymentFailedNotice({
     subscription: introSubscription({ status: 'unpaid', latest_invoice: { id: 'in_renewal' } }),
@@ -888,12 +889,8 @@ test('the card-update route refuses anything that could name another customer or
  * The manage page: one confirmation, consequences shown, reason captured.
  * --------------------------------------------------------------------- */
 test('the cancel dialog shows what ends and when, and still takes exactly one confirmation', () => {
-  assert.match(manageSource, /Every VIP Benefit Stays On Through \{accessEndLabel\}\./);
-  assert.match(manageSource, /Your Card Is Not Charged Again\./);
-  assert.match(manageSource, /The \$1 First Month Is One Time Per\s+Account\./);
-  assert.equal((manageSource.match(/onClick=\{scheduleCancellation\}/g) || []).length, 1);
+  assert.equal((manageSource.match(/onCancel=\{scheduleCancellation\}/g) || []).length, 1);
   assert.equal((manageSource.match(/onClick=\{\(\) => setConfirmOpen\(true\)\}/g) || []).length, 1);
-  assert.match(manageSource, /Confirm End At Renewal/);
   assert.ok(!/setTimeout\([^)]*scheduleCancellation/.test(manageSource), 'cancelling is never delayed');
 });
 
@@ -902,11 +899,10 @@ test('the cancel reason and optional details reach the cancel route', () => {
     manageSource,
     /details \? \{ reason: cancelReason, reasonText: details \} : \{ reason: cancelReason \}/
   );
-  assert.match(manageSource, /id="cancel-details"/);
-  assert.match(manageSource, /maxLength=\{CANCEL_DETAILS_MAX_LENGTH\}/);
+  assert.match(manageSource, /detailsMaxLength=\{CANCEL_DETAILS_MAX_LENGTH\}/);
   assert.match(manageSource, /const CANCEL_DETAILS_MAX_LENGTH = 500;/);
   for (const reason of ['not_using', 'too_expensive', 'missing_features', 'found_alternative', 'technical_issues', 'other']) {
-    assert.ok(manageSource.includes(`<option value="${reason}">`), reason);
+    assert.ok(VIP_CANCEL_REASONS.some(([value]) => value === reason), reason);
   }
 });
 

@@ -50,9 +50,10 @@ test('Club Card quotes use current package credits and preserve the existing wal
 
   assert.equal(quote.cardCharge, 150);
   assert.equal(quote.cardChargeCents, 15000);
-  assert.equal(quote.diamondsPurchased, 15000);
+  // Six $25 packs, each with its 5 percent bonus.
+  assert.equal(quote.diamondsPurchased, 15750);
   assert.equal(quote.diamondPurchaseBalance, 479405);
-  assert.equal(quote.cardPurchaseBalance, 494405);
+  assert.equal(quote.cardPurchaseBalance, 495155);
   assert.equal(quote.diamondShortfall, 0);
   assert.ok(quote.quantity <= 10);
   assert.equal(getClubCardCheckoutQuoteFromCatalog(0, 494405, catalog), null);
@@ -62,8 +63,8 @@ test('Club Card quotes use current package credits and preserve the existing wal
     null,
     'a payable quote must never overflow the authoritative int4 wallet during settlement'
   );
-  assert.equal(getClubCardCheckoutQuoteFromCatalog(525001, 494405, catalog), null);
-  assert.equal(getMaximumCardFundedClubItemPrice(catalog), 525000);
+  assert.equal(getClubCardCheckoutQuoteFromCatalog(550001, 494405, catalog), null);
+  assert.equal(getMaximumCardFundedClubItemPrice(catalog), 550000);
 });
 
 test('Club Card quotes count package bonuses credited by atomic settlement', () => {
@@ -161,7 +162,7 @@ test('strict package reads fail closed and fallback reads never poison strict ca
     { cacheMs: 0 }
   );
   assert.equal(current.source, 'database');
-  assert.equal(current.catalog.value.bonus, 500);
+  assert.equal(current.catalog.value.bonus, 1000);
 });
 
 test('Club Card checkout revalidates current price, package, membership, and availability before URL reuse', async () => {

@@ -8,6 +8,7 @@
  * Compliance: Zero real-money gambling, play credits with no cash value, 18+.
  */
 
+import clubs from '../../src/content/product/facts/private-poker-clubs.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -17,6 +18,10 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import CarriedComparison from '../../src/components/seo/CarriedComparison';
+import { carriedComparisonFor } from '../../src/lib/seo/carriedComparison.mjs';
+import rivals from '../../src/content/compare/hubs/best-free-online-poker-clubs-with-friends.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-online-poker-clubs-with-friends';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -26,53 +31,19 @@ const OPTIONS = [
   {
     rank: 1,
     name: 'Smarter.Poker Poker Arena Private Clubs',
-    price: '100% Free Forever (Zero Real-Money Gambling, Play Credits With No Cash Value, 18+)',
-    focus: 'Private Online Poker Clubs, 5 Free Daily Tournaments, Integrated Hand History Leak Review, Club Commander Management Tools',
-    highlight: 'Create And Host Private Online Poker Clubs With Friends In Any Browser Or Mobile Device With Zero Real-Money Gambling, Play Credits Carrying No Cash Value, Five Free Daily Tournaments, Integrated Hand History Leak Review, And Club Commander Tools (18+ Free To Play).',
+    price: `${clubs.price} (Play Credits With No Cash Value, 18+)`,
+    focus: 'Private Online Poker Clubs, 5 Free Daily Tournaments, Hand Replay, Agent And Union Tools',
+    highlight: 'Create And Host Private Online Poker Clubs With Friends In Any Browser Or Mobile Device With Zero Real-Money Gambling, Play Credits Carrying No Cash Value, Five Free Daily Tournaments, And Hand Replay (18+).',
     ctaHref: '/hub/club-arena',
     ctaLabel: 'Launch Free Poker Arena Private Clubs',
   },
-  {
-    rank: 2,
-    name: 'PokerNow',
-    price: 'Free Browser Private Tables; Paid Club Membership For Extra Features',
-    focus: 'Instant Share-Link Browser Home Games',
-    highlight: 'Lightweight Link-Based Browser Tables Useful For Casual One-Off Home Games Without Integrated GTO Hand Leak Review, 52 Free Calculators, Or A 100-Lesson Poker Academy.',
-  },
-  {
-    rank: 3,
-    name: 'ClubGG',
-    price: 'Free App Download With Paid Subscription Tiers & In-App Purchases',
-    focus: 'Mobile & Desktop Private Poker Club Ecosystem',
-    highlight: 'Dedicated Private Club Application Featuring Paid Membership Tiers Without Integrated Browser-Native GTO Solvers Or Free Educational Tools.',
-  },
-  {
-    rank: 4,
-    name: 'PokerBros',
-    price: 'Free Mobile App With In-App Purchases For Club Features',
-    focus: 'Mobile-First Play-Money Private Poker Clubs',
-    highlight: 'Mobile Club Platform Requiring iOS Or Android App Installation And In-App Feature Upgrades Rather Than Zero-Download Cross-Platform Browser Play.',
-  },
-  {
-    rank: 5,
-    name: 'PPPoker',
-    price: 'Free App With In-App Club Items & VIP Cards',
-    focus: 'Mobile & Desktop Private Club Application',
-    highlight: 'Long-Running Private Club App Requiring Client Downloads And Lacking Integrated Hand History GTO Leak Diagnostics And Free Browser Calculators.',
-  },
-  {
-    rank: 6,
-    name: 'Pokerrrr 2',
-    price: 'Free Casual Tables; Paid In-App Host Gold For Private Club Hosting',
-    focus: 'Mobile Touch-Screen Home Game App',
-    highlight: 'Mobile-Only Home Game App Built Around Touch Controls Where Recurring Private Club Hosting Relies On Purchasing In-App Host Currency.',
-  },
+  ...rivals.options,
 ];
 
 const FAQS = [
   {
-    q: 'What Is The Best Completely Free Online Poker Club To Play With Friends?',
-    a: 'Smarter.Poker Poker Arena Lets Groups 18+ Host Private Online Clubs 100% Free Forever Using Play Credits With No Cash Value, Paired With Five Free Daily Tournaments, Integrated Hand History Leak Review, And Club Commander Tools.',
+    q: 'What Is The Best Free Online Poker Club To Play With Friends?',
+    a: 'Smarter.Poker Poker Arena Lets Groups 18+ Host Private Online Clubs With Play Credits That Have No Cash Value, Plus Five Free Daily Tournaments. ' + clubs.answer,
   },
   {
     q: 'Does Smarter.Poker Poker Arena Involve Real-Money Gambling?',
@@ -80,11 +51,15 @@ const FAQS = [
   },
   {
     q: 'Can My Private Club Review Hand Histories And Study Together For Free?',
-    a: 'Yes. Unlike Standalone Home-Game Apps, Smarter.Poker Connects Your Private Club Sessions Directly To Free Hand History Leak Review, 107 GTO Training Games, And 52 Browser Poker Calculators.',
+    a: 'Yes. Unlike Standalone Home-Game Apps, Smarter.Poker Lets You Replay Club Hands Free And Use 52 Free Calculators. Leak Audits And Training Above Level 3 Need VIP Or A Day Pass.',
   },
 ];
 
-export default function BestFreeOnlinePokerClubsWithFriendsPage() {
+export async function getStaticProps() {
+  return { props: { carried: carriedComparisonFor(PAGE_PATH) } };
+}
+
+export default function BestFreeOnlinePokerClubsWithFriendsPage({ carried = null }) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -109,7 +84,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
       },
       {
         '@type': 'FAQPage',
-        mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        mainEntity: [...FAQS, ...(carried?.faqs || [])].map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
       },
       {
         '@type': 'BreadcrumbList',
@@ -126,7 +101,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="Best Free Online Poker Clubs With Friends"
-        description="Compare The Best Free Online Poker Clubs To Play With Friends In 2027. Play 100% Free With Play Credits, Zero Real-Money Gambling, And 5 Daily Tournaments."
+        description="Compare The Best Free Online Poker Clubs And Apps To Play With Friends. See What Is Free To Create, What Costs Diamonds, And Which Run In A Browser."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Online+Poker+Clubs+With+Friends&subtitle=Zero+Real-Money+Gambling+%7C+Play+Credits+Only+%7C+18%2B+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
@@ -189,6 +164,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="clubs-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -200,6 +176,8 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
             </div>
           ))}
         </section>
+
+        <CarriedComparison comparison={carried} />
 
         <section aria-label="More Private Club Links And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Explore Free Private Clubs &amp; Comparisons</h2>
