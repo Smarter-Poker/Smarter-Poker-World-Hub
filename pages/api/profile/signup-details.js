@@ -210,15 +210,15 @@ export default async function handler(req, res) {
                 try {
                     const [
                         { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout },
-                        { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser },
+                        { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser, isVerifiedFacebookOAuthUser },
                     ] = await Promise.all([
                         import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
                         import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
                     ]);
-                    // Verified Google OAuth accounts or players arriving from a signed
+                    // Verified Google / Facebook OAuth accounts or players arriving from a signed
                     // email-inbox link (?p= token with emailProven: true matching account.email)
                     // already proved inbox ownership — auto-stamp profiles.email_verified.
-                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account);
+                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account) || isVerifiedFacebookOAuthUser(account);
                     if (!emailAutoVerified && account.email) {
                         try {
                             const { readEmailProvenFromRequest, clearEmailProvenCookie } = await import('../../../src/lib/signupPrefillToken.js');

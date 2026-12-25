@@ -1131,16 +1131,17 @@ export async function runKingsClubAdOfferSweep(
     log(`[kings-club-ad-offers] expiry warning sweep failed: ${err?.message || err}`);
   }
 
-  // 4. 24h First-Hand Activation Nudge for auto-paid players still at 0 hands played
+  // 4. 2h Same-Evening First-Hand Activation Nudge for auto-paid players still at 0 hands played
+  //    (lowered from 24h so afternoon claimers get nudged the same evening while intent is warm)
   try {
-    const cutoff24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const cutoff2hIso = new Date(nowMs - 2 * 60 * 60 * 1000).toISOString();
     const cutoff7dIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: paidRows } = await supabase
       .from('club_invite_promo_offers')
       .select('user_id, offer_type, offer_source, claimed_at')
       .eq('status', 'auto_issued')
       .is('first_hand_nudge_sent_at', null)
-      .lte('claimed_at', cutoff24hIso)
+      .lte('claimed_at', cutoff2hIso)
       .gte('claimed_at', cutoff7dIso)
       .limit(25);
 

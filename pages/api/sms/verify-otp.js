@@ -696,17 +696,20 @@ export default async function handler(req, res) {
                                   seedKingsClubAdOffer,
                                   attemptKingsClubAdOfferAutoPayout,
                               },
-                              { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser },
+                              { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser, isVerifiedFacebookOAuthUser },
                               smsGuardMod,
                           ] = await Promise.all([
                               import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
                               import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
                               import('../../../src/lib/smsSendGuard.mjs').catch(() => null),
                           ]);
-                          // Google OAuth accounts already verified email ownership with Google:
-                          // auto-stamp profiles.email_verified = true so Google signups unlock
-                          // their KINGS CLUB offer immediately on phone verification (1 step).
-                          if (profile.email_verified !== true && isVerifiedGoogleOAuthUser(authedUserObj)) {
+                          // Verified Google and Facebook OAuth accounts already proved email
+                          // ownership with their OAuth provider: auto-stamp profiles.email_verified
+                          // so social signups unlock their KINGS CLUB offer immediately on SMS OTP.
+                          if (
+                              profile.email_verified !== true
+                              && (isVerifiedGoogleOAuthUser(authedUserObj) || isVerifiedFacebookOAuthUser(authedUserObj))
+                          ) {
                               const { error: gUpdErr } = await supabase
                                   .from('profiles')
                                   .update({ email_verified: true })

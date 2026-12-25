@@ -21,7 +21,10 @@
  * All UI copy here follows Dan's Title Case rule and contains zero em dashes.
  */
 
-import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
+import {
+  normalizeKingsClubAdOffer,
+  resolveKingsClubAdCreativeHook,
+} from './acquisition/kingsClubAdOffers.mjs';
 import { simplifyInviteFigureLines } from './clubInvite.js';
 
 export const KINGS_CLUB_NUMBER = '25450';
@@ -56,9 +59,18 @@ export function formatClubHostIdentity(referral) {
   return { clubDisplayName, hostDisplayName, hostShortName, hostInitials };
 }
 
-export function resolveClubInvitePromo(referral) {
+export function resolveClubInvitePromo(referral, { utmContent = '', utmCampaign = '' } = {}) {
   const { clubDisplayName, hostDisplayName, hostShortName, hostInitials } = formatClubHostIdentity(referral);
-  const adOffer = isKingsClubInvite(referral) ? normalizeKingsClubAdOffer(referral?.adOffer) : null;
+  const rawAdOffer = isKingsClubInvite(referral) ? normalizeKingsClubAdOffer(referral?.adOffer) : null;
+  const creativeHook = isKingsClubInvite(referral)
+    ? resolveKingsClubAdCreativeHook({
+        adId: referral?.adId || '',
+        utmContent,
+        utmCampaign,
+        adOffer: rawAdOffer,
+      })
+    : null;
+  const adOffer = rawAdOffer || creativeHook?.offerType || null;
   // A ticket is promised only where one is delivered: an automatic ad offer,
   // or the host's own link (he issues it by hand).
   const hasTicketPromo = Boolean(adOffer) || isKingsClubHostInvite(referral);
@@ -71,14 +83,14 @@ export function resolveClubInvitePromo(referral) {
   let offerBadge = null;
 
   if (adOffer === 'chips25') {
-    offerBadge = 'Auto-Drop: 25 Free Bankroll Builder Chips';
-    step1Promise = `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive 25 Free Bankroll Builder Chips In ${clubDisplayName}.`;
+    offerBadge = creativeHook?.badgeLabel || 'Auto-Drop: 25 Free Bankroll Builder Chips';
+    step1Promise = creativeHook?.step1Promise || `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive 25 Free Bankroll Builder Chips In ${clubDisplayName}.`;
     step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias & Avatar To Join ${clubDisplayName} · Verify Phone & Email For Instant 25 Free Chips.`;
     step2Subline = `Step 2: Pick Your Poker Alias & Avatar Below To Join ${clubDisplayName}, Then Verify Your Phone & Email To Auto-Receive Your 25 Free Chips.`;
     completionTicketLine = `Verify Your Phone & Email Next And Your 25 Free Bankroll Builder Chips Will Drop Automatically Into Your ${clubDisplayName} Wallet.`;
   } else if (adOffer === 'ticket35') {
-    offerBadge = 'Auto-Drop: 35 Free Tournament Ticket (30 Days)';
-    step1Promise = `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive Your 35 Free Tournament Ticket In ${clubDisplayName}.`;
+    offerBadge = creativeHook?.badgeLabel || 'Auto-Drop: 35 Free Tournament Ticket (30 Days)';
+    step1Promise = creativeHook?.step1Promise || `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive Your 35 Free Tournament Ticket In ${clubDisplayName}.`;
     step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias & Avatar To Join ${clubDisplayName} · Verify Phone & Email For Your Instant 35 Ticket.`;
     step2Subline = `Step 2: Pick Your Poker Alias & Avatar Below To Join ${clubDisplayName}, Then Verify Your Phone & Email To Auto-Receive Your 35 Tournament Ticket (Valid 30 Days).`;
     completionTicketLine = `Verify Your Phone & Email Next And Your 35 Free Tournament Ticket (Valid 30 Days) Will Drop Automatically Into Your ${clubDisplayName} Cashier.`;
