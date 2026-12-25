@@ -133,6 +133,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /node --test __tests__\/public-profile-rpc-migration-postgres\.test\.mjs/,
   },
   {
+    name: 'Facebook Data Deletion End To End PostgreSQL 17',
+    commandMatch: /node --test __tests__\/facebook-data-deletion-postgres\.test\.mjs/,
+  },
+  {
     name: 'Home Games Address Visibility PostgreSQL 17 Contract',
     commandMatch: /node --test __tests__\/home-games-address-visibility-postgres\.test\.mjs/,
   },

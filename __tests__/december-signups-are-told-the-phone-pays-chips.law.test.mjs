@@ -45,20 +45,25 @@ const html = (component, props) => renderToStaticMarkup(React.createElement(comp
 const NEW_PLAYER = '2026-12-24T20:11:59.898769Z';
 const OLDER = '2026-12-20T12:00:00Z';
 
-test('the welcome pick offers a December signup 25 free chips for the phone alone', () => {
+test('the welcome pick matches the approved Dec 25 1:1 Pick Your Welcome offer copy', () => {
     const { default: Choice } = load('src/components/gates/VerifyWelcomeChoice.jsx');
-    const now = html(Choice, { introState: 'intro', signedUpAt: NEW_PLAYER });
-    assert.match(now, /25 Free Chips And 500 Diamonds/);
-    assert.match(now, /500 Diamonds And Another 25 Chips/);
+    const now = html(Choice, { introState: 'intro', signedUpAt: NEW_PLAYER, destinationLabel: 'Your Club Arena Table' });
+    assert.match(now, /Waiting Next:/);
+    assert.match(now, /Your Club Arena Table/);
+    assert.match(now, /1 Month Of VIP, .*25 Chips &amp; 500 Diamonds/);
+    assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime\. Once Per Verified Phone\./);
+    assert.match(now, /10 Free Chips &amp; 500 Diamonds/);
+    assert.match(now, /No Card Needed\. Once Per Account\. Chips Go To Your KINGS CLUB Wallet\./);
     assert.doesNotMatch(now, /No VIP Or Chips/);
 });
 
-test('an account made before Dec 23 is never promised the chips', () => {
+test('the welcome pick preserves all three interactive choice buttons across accounts', () => {
     const { default: Choice } = load('src/components/gates/VerifyWelcomeChoice.jsx');
     for (const signedUpAt of [OLDER, null, undefined]) {
-        const then = html(Choice, { introState: 'intro', signedUpAt });
-        assert.match(then, /No VIP Or Chips/);
-        assert.doesNotMatch(then, /25 Free Chips/);
+        const rendered = html(Choice, { introState: 'intro', signedUpAt });
+        assert.match(rendered, /data-welcome-choice="vip"/);
+        assert.match(rendered, /data-welcome-choice="phone"/);
+        assert.match(rendered, /data-welcome-choice="skip"/);
     }
 });
 

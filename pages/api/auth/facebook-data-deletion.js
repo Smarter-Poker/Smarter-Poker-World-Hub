@@ -133,6 +133,24 @@ export default async function handler(req, res) {
       ...(lookupFailed ? { closure_deferred: `account_lookup_failed: ${lookupFailed}` } : {}),
     };
 
+    // Written down before anything is closed. Closing cannot be undone, and until
+    // 2026-12-25 the record came last, so an account could be erased with
+    // nothing left to say who asked. A request that cannot be recorded closes
+    // nothing: Meta gets a 503 and sends it again.
+    const { error: insertErr } = await supabase.from('meta_compliance_callbacks').insert({
+      confirmation_code: confirmationCode,
+      callback_type: 'data_deletion',
+      fb_user_id: verified.userId,
+      matched_user_id: matchedUserId,
+      status: matchedUserId ? 'received' : status,
+      detail,
+      completed_at: status === 'no_account_found' ? new Date().toISOString() : null,
+    });
+    if (insertErr) {
+      console.error('[facebook-data-deletion] persist failed:', insertErr.message);
+      return res.status(503).json({ error: 'Unable to record deletion request.' });
+    }
+
     if (matchedUserId) {
       // Remove any mirrored Facebook OAuth avatars immediately from the avatars bucket
       try {
@@ -152,20 +170,17 @@ export default async function handler(req, res) {
       const closure = await closeForDataDeletion(supabase, matchedUserId);
       status = closure.status;
       Object.assign(detail, closure.detail);
-    }
 
-    const { error: insertErr } = await supabase.from('meta_compliance_callbacks').insert({
-      confirmation_code: confirmationCode,
-      callback_type: 'data_deletion',
-      fb_user_id: verified.userId,
-      matched_user_id: matchedUserId,
-      status,
-      detail,
-      completed_at: status === 'completed' || status === 'no_account_found' ? new Date().toISOString() : null,
-    });
-    if (insertErr) {
-      console.error('[facebook-data-deletion] persist failed:', insertErr.message);
-      return res.status(503).json({ error: 'Unable to record deletion request.' });
+      const { error: outcomeErr } = await supabase
+        .from('meta_compliance_callbacks')
+        .update({ status, detail, completed_at: status === 'completed' ? new Date().toISOString() : null })
+        .eq('confirmation_code', confirmationCode);
+      if (outcomeErr) {
+        // The request is on record as received; a person has to finish the line.
+        console.error('[facebook-data-deletion] outcome not recorded:', confirmationCode, outcomeErr.message);
+        if (status === 'completed') detail.closure_deferred = 'closed_but_outcome_not_recorded';
+        status = 'queued';
+      }
     }
 
     // `queued` promises the person that someone finishes it, so someone is told.
