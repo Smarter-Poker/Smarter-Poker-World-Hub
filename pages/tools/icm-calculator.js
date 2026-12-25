@@ -10,6 +10,8 @@ import ICMCalculatorPage from '../hub/training/icm-calculator';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
@@ -63,6 +65,19 @@ export default function ICMCalculatorLander() {
                         ctaLabel="Save ICM Spot Free"
                         summaryText="Final-Table ICM Equity & Bubble Factor Spot"
                         redirectPath="/tools/icm-calculator"
+                    />
+                    <SmarterShareableResultCard
+                        path="/tools/icm-calculator"
+                        campaignSlug="icm-calculator"
+                        title="Share This Final-Table ICM Spot With Your Study Group"
+                        shareText="Check Out This Tournament ICM Bubble Spot On Smarter.Poker!"
+                        ctaLabel="Save ICM Spots & Get 500 Free Diamonds"
+                    />
+                    <SmarterExitIntentOffer
+                        context="tools-icm-calculator"
+                        redirectPath="/tools/icm-calculator"
+                        headline="Before You Go: Save Unlimited ICM Spots & Get 500 Free Diamonds"
+                        subline="Sync Final-Table Bubble Calculations, 107 GTO Games & Play KINGS CLUB Free."
                     />
                     <SmarterAccountUnlockGate
                         variant="calculator-pro"
