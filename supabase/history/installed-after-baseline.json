@@ -3085,6 +3085,24 @@
       "sha256": "db61e5c3332ed3528bf7e11df46083e911b3019cbb5c2f72d7cb4b300e223e38",
       "installedVersion": "20261225211347",
       "installedName": "magazine_reader_events_access_boundary"
+    },
+    {
+      "installedName": "welcome_flow_steps",
+      "installedVersion": "20261225220717",
+      "path": "supabase/migrations/20261225220717_welcome_flow_steps.sql",
+      "sha256": "c897f1305a5bf3b0fb34712c23d17234351734644dabba521e17a373ab0f9087"
+    },
+    {
+      "installedName": "welcome_flow_summary",
+      "installedVersion": "20261225220719",
+      "path": "supabase/migrations/20261225220719_welcome_flow_summary.sql",
+      "sha256": "8d0b2f8666e9d09ca41c58ebd6a13831c091deaa7a6c2da6985bf2a7277d9246"
+    },
+    {
+      "installedName": "welcome_flow_steps_service_role_boundary",
+      "installedVersion": "20261225222642",
+      "path": "supabase/migrations/20261225222642_welcome_flow_steps_service_role_boundary.sql",
+      "sha256": "5f34a62a8789f7ea043a89421e577ce7f040d62550554000262967221f8cc01e"
     }
   ]
 }
