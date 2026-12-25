@@ -16,6 +16,7 @@ export const LIVE_CHECKS = [
     'scripts/ci/check-phantom-tables.mjs',
     'scripts/ci/check-phantom-columns.mjs',
     'scripts/ci/check-phantom-rpcs.mjs',
+    'scripts/ci/check-rpc-contract.mjs',
     'scripts/ci/check-policy-function-grants.mjs',
     'scripts/ci/check-cron-liveness.mjs',
 ];
