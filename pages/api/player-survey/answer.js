@@ -4,7 +4,7 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { SURVEY_ANSWER_LIMIT } from '../../../src/lib/playerSurvey/requestBudget.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
-import { answerIssue } from '../../../src/lib/playerSurvey/quality.mjs';
+import { answerIssue, sanitizeValue } from '../../../src/lib/playerSurvey/quality.mjs';
 import { QUESTION_BY_ID } from '../../../src/lib/playerSurvey/questions.mjs';
 
 function getDb() {
@@ -12,35 +12,6 @@ function getDb() {
     process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
     requireServiceRoleKey('player-survey/answer'),
   );
-}
-
-function sanitizeValue(question, value) {
-  if (question.type === 'multi') {
-    const allowed = new Set((question.options || []).map((item) => item.id));
-    return (Array.isArray(value) ? value : []).map(String).filter((id) => allowed.has(id));
-  }
-  if (question.type === 'grid') {
-    const rows = new Set((question.rows || []).map((item) => item.id));
-    const cols = new Set((question.columns || []).map((item) => item.id));
-    const out = {};
-    if (value && typeof value === 'object') {
-      for (const [row, col] of Object.entries(value)) {
-        if (rows.has(row) && cols.has(String(col))) out[row] = String(col);
-      }
-    }
-    return out;
-  }
-  if (question.type === 'slider') {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return null;
-    return Math.max(question.min, Math.min(question.max, Math.round(n)));
-  }
-  if (question.type === 'text' || question.type === 'open') {
-    return String(value || '').trim().slice(0, question.maxLength || 280);
-  }
-  const allowed = new Set((question.options || []).map((item) => item.id));
-  const id = String(value || '');
-  return allowed.has(id) ? id : null;
 }
 
 export default async function handler(req, res) {

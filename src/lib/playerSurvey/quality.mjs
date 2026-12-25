@@ -275,6 +275,37 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
   };
 }
 
+/** Sanitize one player survey answer against its question schema. */
+export function sanitizeValue(question, value) {
+  if (!question || typeof question !== 'object') return null;
+  if (question.type === 'multi') {
+    const allowed = new Set((question.options || []).map((item) => item.id));
+    return (Array.isArray(value) ? value : []).map(String).filter((id) => allowed.has(id));
+  }
+  if (question.type === 'grid') {
+    const rows = new Set((question.rows || []).map((item) => item.id));
+    const cols = new Set((question.columns || []).map((item) => item.id));
+    const out = {};
+    if (value && typeof value === 'object') {
+      for (const [row, col] of Object.entries(value)) {
+        if (rows.has(row) && cols.has(String(col))) out[row] = String(col);
+      }
+    }
+    return out;
+  }
+  if (question.type === 'slider') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(question.min, Math.min(question.max, Math.round(n)));
+  }
+  if (question.type === 'text' || question.type === 'open') {
+    return String(value || '').trim().slice(0, question.maxLength || 280);
+  }
+  const allowed = new Set((question.options || []).map((item) => item.id));
+  const id = String(value || '');
+  return allowed.has(id) ? id : null;
+}
+
 export function typedColumnsFromAnswers(answers = {}) {
   return {
     age_range: answers.age_range || null,

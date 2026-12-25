@@ -12,9 +12,10 @@ import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.m
 import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { buildPlayerRatings, playerRatingOf } from '../ratings.mjs';
-import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
+import { assignOfferCategory, FEATURED_SURVEY_ID, LEGACY_FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
-import { UNPAID_CLAIMS_REASON, normalizeGeoList, payoutBoostColumns } from '../feedIntelligence.mjs';
+import { LAUNCH_FAILED_REASON, UNPAID_CLAIMS_REASON, normalizeGeoList, payoutBoostColumns } from '../feedIntelligence.mjs';
+import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../playerSurvey/constants.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
@@ -118,7 +119,7 @@ export async function probeCatalogFrameability(rows, {
 } = {}) {
   const candidates = [];
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || row.provider === 'smarter' || row.status === 'hidden') continue;
+    if (!row || isSurveyProvider(row.provider) || row.status === 'hidden') continue;
     const prev = existingById.get(row.id);
     if (prev?.hidden_reason === 'x_frame_blocked') {
       row.status = 'hidden';
@@ -169,10 +170,15 @@ export async function probeCatalogFrameability(rows, {
   return { checked: candidates.length, blocked: blockedCount };
 }
 
+function isSurveyProvider(provider) {
+  const pid = String(provider || '').trim().toLowerCase();
+  return pid === SURVEY_PROVIDER || pid === 'smarter';
+}
+
 const FEATURED_SURVEY = Object.freeze({
   id: FEATURED_SURVEY_ID,
-  provider: 'smarter',
-  offerId: 'player_profile_survey',
+  provider: SURVEY_PROVIDER,
+  offerId: SURVEY_FEATURED_ID,
   title: 'Smarter.Poker Survey',
   description: 'Complete the first-party player survey to earn Diamonds.',
   category: 'surveys',
@@ -385,7 +391,7 @@ export async function runMicroTaskSync({
 
   const keptIds = new Set();
   const upserts = [];
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
 
   const surveyOffer = {
     ...FEATURED_SURVEY,
@@ -398,22 +404,31 @@ export async function runMicroTaskSync({
   await attachPartnerSteps(deduped, { existingById, env, fetchImpl, now });
 
   for (const offer of [surveyOffer, ...deduped]) {
-    const key = offer.provider === 'smarter'
-      ? { provider: 'smarter', offerId: 'player_profile_survey', id: FEATURED_SURVEY_ID }
+    const isSurvey = isSurveyProvider(offer.provider);
+    const key = isSurvey
+      ? { provider: SURVEY_PROVIDER, offerId: SURVEY_FEATURED_ID, id: FEATURED_SURVEY_ID }
       : offerKey(offer);
     const summary = summariesByKey.get(key.id) || summariesByKey.get(`${key.provider}:${key.offerId}`);
     const learned = learningDecision(offer, summary);
-    const lowPlayerRating = offer.provider !== 'smarter'
+    const lowPlayerRating = !isSurvey
       && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
     const hiddenReasons = [...(learned.reasons || [])];
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');
     }
-    const existing = existingById.get(key.id);
+    const existing = existingById.get(key.id) || (isSurvey ? existingById.get(LEGACY_FEATURED_SURVEY_ID) : undefined);
+    const existingReasons = String(existing?.hidden_reason || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const launchFailed = existing?.hidden_reason === LAUNCH_FAILED_REASON || existingReasons.includes(LAUNCH_FAILED_REASON);
+    if (launchFailed && !hiddenReasons.includes(LAUNCH_FAILED_REASON)) {
+      hiddenReasons.push(LAUNCH_FAILED_REASON);
+    }
     // Hidden for claims stays hidden until the partner pays somebody for it.
-    const unpaidClaims = existing?.hidden_reason === UNPAID_CLAIMS_REASON && !(summary?.credits > 0);
+    const unpaidClaims = (existing?.hidden_reason === UNPAID_CLAIMS_REASON || existingReasons.includes(UNPAID_CLAIMS_REASON)) && !(summary?.credits > 0);
     if (unpaidClaims && !hiddenReasons.includes(UNPAID_CLAIMS_REASON)) hiddenReasons.push(UNPAID_CLAIMS_REASON);
-    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims) && offer.provider !== 'smarter';
+    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims || launchFailed) && !isSurvey;
     let status = existing?.status === 'featured' ? 'live' : (existing?.status || 'probation');
     if (!existing) status = 'probation';
     if (shouldHide) status = 'hidden';
@@ -493,7 +508,7 @@ export async function runMicroTaskSync({
 
   const failedProviders = new Set(providerReports.filter((item) => item.keptLastGood).map((item) => item.id));
   const expireIds = (existingRows || [])
-    .filter((row) => !keptIds.has(row.id) && !failedProviders.has(row.provider) && row.provider !== 'smarter')
+    .filter((row) => !keptIds.has(row.id) && !failedProviders.has(row.provider) && !isSurveyProvider(row.provider))
     .map((row) => row.id);
   if (expireIds.length) {
     for (const batch of idBatches(expireIds)) {
@@ -524,7 +539,7 @@ export async function runMicroTaskSync({
     }, { onConflict: 'id' });
   }
 
-  const afterGate = upserts.filter((row) => row.provider !== 'smarter' && row.status !== 'hidden' && row.status !== 'expired').length;
+  const afterGate = upserts.filter((row) => !isSurveyProvider(row.provider) && row.status !== 'hidden' && row.status !== 'expired').length;
   const failed = providerReports.filter((item) => item.ok === false);
   const logRow = {
     started_at: startedAt,
