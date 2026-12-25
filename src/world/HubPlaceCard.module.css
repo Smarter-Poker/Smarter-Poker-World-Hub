@@ -1,0 +1,36 @@
+/* Same footprint as the card art beside it. */
+.card {
+    display: grid;
+    box-sizing: border-box;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 4px;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    padding: 5px 1px 6px;
+    container-type: inline-size;
+    overflow: hidden;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #123c74, #0a2145 45%, #040d1c) padding-box;
+    color: #fff;
+    text-align: center;
+    text-decoration: none;
+    touch-action: manipulation;
+}
+.card:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.card:active { filter: brightness(.85); }
+
+.picture { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
+.picture b { color: #bfe4ff; font: 800 clamp(26px, 3.4vw, 40px)/1 Inter, system-ui, sans-serif; }
+.picture img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain; background: #071a36; }
+.picture img[hidden] { display: none; }
+
+.name {
+    display: -webkit-box;
+    overflow: hidden;
+    font: 700 12px/1.15 Inter, system-ui, sans-serif;
+    font-size: clamp(9px, calc(160cqi / var(--longest, 9)), 12px);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
