@@ -452,7 +452,7 @@ export function featureRelatedness(leadHeadline, otherHeadline) {
 
 /** Words a headline or deck uses for a personal dispute or an accusation. */
 export const PERSONAL_DISPUTE_RE =
-    /\b(?:owes?|owed|owing|accus\w*|alleg\w*|lawsuits?|sues|sued|suing|feuds?|feuding|disputes?|disputed|slams?|blasts?|banned|ban|bans|cheat\w*|scandals?|harass\w*|intimidat\w*|threat\w*|defam\w*|insults?|smears?)\b/i;
+    /\b(?:owes?|owed|owing|accus\w*|alleg\w*|lawsuits?|sues|sued|suing|feuds?|feuding|disputes?|disputed|slams?|blasts?|banned|ban|bans|cheat\w*|scandals?|harass\w*|intimidat\w*|threat\w*|defam\w*|insults?|smears?|erupt\w*|confront\w*|blam\w*|revok\w*|penalt\w*|outbursts?|tirades?|altercations?|spats?)\b/i;
 
 /** True when a story is about a personal dispute or an accusation (headline or deck). Pure. */
 export function isPersonalDisputeStory(item) {
@@ -464,6 +464,14 @@ export function isPersonalDisputeStory(item) {
 export const COVER_TIER_POINTS = 5;
 
 /** The largest money figure a story states, in dollars ($8M, $1,751,050, $7.1 million). Pure. */
+// A money figure counts as a story's size only when it is what a player won
+// (Dec 25 refresh: "WSOP Paradise Generated $9.3 Million Net Profit" led the
+// draft over Alex Foxen's $8 million win, and a missed $20 million guarantee
+// sat beside it). Operator money, guarantees, pools, overlays and buy-ins are
+// news, not a prize.
+const PRIZE_WORDS_RE = /\b(?:win|wins|won|winning|bank|banks|banked|banking|earn|earns|earned|earning|collect|collects|collected|take|takes|took|taking|claim|claims|claimed|capture|captures|captured|scoop|scoops|scooped|payday|first prize|top prize|first place|cash(?:es|ed)? for|score)\b/i;
+const NOT_PRIZE_RE = /\b(?:guarantee|guarantees|guaranteed|gtd|pool|prizepool|profit|profits|revenue|revenues|overlay|overlays|shortfall|misses|missed|buy-?in|buy-?ins|entry|tax|taxes|valuation|deal|sponsorship|deficit)\b/i;
+
 export function storyPrizeSize(item) {
     const text = [item?.headline, item?.summary, item?.deck, item?.body_text].map((t) => String(t || '')).join(' ');
     const re = /\$\s?(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand|mm|bn|m|k)?\b/gi;
@@ -473,6 +481,11 @@ export function storyPrizeSize(item) {
     while ((m = re.exec(text))) {
         const n = Number(m[1].replace(/,/g, ''));
         if (!Number.isFinite(n)) continue;
+        const before = text.slice(Math.max(0, m.index - 48), m.index);
+        const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28);
+        const near = text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20);
+        if (!PRIZE_WORDS_RE.test(before) && !/^\s*(?:prize|payday|first prize|top prize)\b/i.test(after)) continue;
+        if (NOT_PRIZE_RE.test(near)) continue;
         const value = n * (scale[String(m[2] || '').toLowerCase()] || 1);
         if (value > best) best = value;
     }
@@ -510,7 +523,7 @@ const DECK_VERBS = new Set([
     'debuts', 'brings', 'joins', 'signs', 'adds', 'hits', 'tops', 'beats', 'denies', 'makes', 'ships', 'books',
     'bags', 'closes', 'crowns', 'reaches', 'announces', 'launches', 'unveils', 'gets', 'puts', 'is', 'are', 'has',
     'have', 'will', 'goes', 'heads', 'seeks', 'urges', 'accuses', 'responds', 'wraps', 'sets', 'breaks', 'draws',
-    'drew', 'pays', 'awards', 'names', 'confirms', 'adds', 'cuts', 'keeps', 'stays', 'remains', 'finishes', 'ends',
+    'drew', 'pays', 'awards', 'advance', 'advances', 'advanced', 'names', 'confirms', 'adds', 'cuts', 'keeps', 'stays', 'remains', 'finishes', 'ends',
     'starts', 'begins', 'enters', 'earns', 'secures', 'outlasts', 'defeats', 'tops', 'shows', 'expands', 'moves',
     'plans', 'reveals', 'partner', 'partners', 'up', 'needs', 'nears', 'eyes', 'aims', 'can', 'could', 'set',
     // Base forms (a plural subject) and adverbs that sit before a verb.
@@ -525,6 +538,8 @@ const DECK_VERBS = new Set([
 ]);
 const DECK_STOP_BEFORE = new Set(['on', 'in', 'at', 'for', 'with', 'from', 'as', 'after', 'to', 'of', 'vs', 'versus', 'and', 'into', 'by']);
 const DECK_WEAK_SUBJECTS = new Set(['top stories', 'top story', 'the', 'day', 'final table', 'report', 'news', 'poker news', 'players', 'player']);
+// A count is not a subject ("Six Advance In Wynn Las Vegas" names nobody).
+const DECK_COUNT_WORDS = new Set(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'dozens', 'hundreds', 'thousands', 'many', 'several', 'few']);
 
 /**
  * Who or what a headline is about: the words before its first verb or
@@ -550,6 +565,7 @@ export function headlineSubject(headline) {
         if (out.length > 5) return '';
     }
     if (out[0] && out[0].toLowerCase() === 'the') out.shift();
+    if (out[0] && DECK_COUNT_WORDS.has(out[0].toLowerCase())) return '';
     const subject = out.join(' ').trim();
     if (!subject || subject.length < 3 || out.length === words.length || DECK_WEAK_SUBJECTS.has(subject.toLowerCase())) return '';
     return subject;

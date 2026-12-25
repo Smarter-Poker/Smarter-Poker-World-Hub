@@ -11,6 +11,8 @@
  *   DC 2  no stock deck is left in the compiler; a compiled page's deck comes from its stories
  *   DC 3  among the top-rated stories the biggest money figure leads; a pin overrides
  *   DC 4  a personal dispute never fills a feature slot, and still prints as news
+ *   DC 5  only money a player won sizes a story; operator money, pools and guarantees never lead
+ *   DC 6  a count is never a deck subject, and confrontations count as disputes
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,7 +115,8 @@ test('DC 2: no stock deck is left, and a compiled page\'s deck comes from its ow
 
 test('DC 3: among the top-rated stories the biggest money figure leads, and a pin overrides', () => {
     assert.equal(storyPrizeSize({ headline: 'Alex Foxen Captures $8M Super Main' }), 8_000_000);
-    assert.equal(storyPrizeSize({ body_text: 'a $7.1 million prize pool and a top prize of $1,751,050' }), 7_100_000);
+    // A pool is not a prize (DC 5): the top prize is the story's size.
+    assert.equal(storyPrizeSize({ body_text: 'a $7.1 million prize pool and a top prize of $1,751,050' }), 1_751_050);
     assert.equal(storyPrizeSize({ body_text: 'no money here' }), 0);
 
     const vault = decemberLikeVault();
@@ -150,4 +153,35 @@ test('DC 4: a personal dispute never fills a feature slot, and still prints as n
 
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
     assert.match(src, /!item\.weakHeadline && !isPersonalDisputeStory\(item\)/, 'A dispute never fills a feature page either');
+});
+
+// Dec 25, 5:20 PM draft: the cover went to "WSOP Paradise Generated $9.3 Million
+// Net Profit" over Alex Foxen's $8 million win, because every dollar figure
+// counted as a story's size. A Final Table deck read "Clemen Deng And Six Advance",
+// and three Negreanu and Kabrhel confrontation stories were not caught as disputes.
+test('DC 5: only money a player won sizes a story; operator money never leads', () => {
+    assert.equal(storyPrizeSize({ headline: 'WSOP Paradise Generated $9.3 Million Net Profit' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'WSOP Paradise GGMillion Event Misses $20 Million Guarantee' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'KPC Poker Returns With A $50 Million Guarantee' }), 0);
+    assert.equal(storyPrizeSize({ headline: 'Chenxiang Miao Wins The WPT World Championship', body_text: 'The event built a prize pool of $16.8 million, with Miao earning $2,018,000.' }), 2018000);
+    assert.equal(storyPrizeSize({ headline: 'Alex Foxen Captures $8M Super Main Event' }), 8000000);
+    assert.equal(storyPrizeSize({ headline: 'Foxen Wins The Super Main', body_text: 'He won the $26,000 buy-in event, banking $8,000,000.' }), 8000000);
+    const long = (lead) => `${lead} The result changes the shape of the season, and the numbers from the final day tell the rest of the story in plain terms for every reader.`;
+    const leads = rankFeatureLeads([
+        { id: 'profit', headline: 'WSOP Paradise Generated $9.3 Million Net Profit', body_text: long('The festival made $9.3 million in net profit.'), editorial_score: 93 },
+        { id: 'foxen', headline: 'Foxen Wins 2026 Super Main Event', body_text: long('Alex Foxen won the Super Main Event and banked $8,000,000.'), editorial_score: 93 },
+    ]);
+    assert.equal(leads[0].id, 'foxen');
+});
+
+test('DC 6: a count is never a deck subject, and confrontations are disputes', () => {
+    assert.equal(headlineSubject('Six Advance In Wynn Las Vegas WPT Title Event'), '');
+    assert.equal(headlineSubject('Two Bubbles Burst As Just 100 Remain'), '');
+    assert.equal(storiesDeck([{ headline: 'Clemen Deng Wins First WSOP Bracelet' }, { headline: 'Six Advance In Wynn Las Vegas WPT Title Event' }]), '');
+    for (const h of [
+        'Daniel Negreanu erupts at Martin Kabrhel in extraordinary WSOP spot',
+        "WSOP Paradise Revokes Kabrhel's Media Passes; Negreanu Blamed",
+        'Did Negreanu deserve a penalty for his WSOP confrontation with Kabrhel',
+    ]) assert.equal(isPersonalDisputeStory({ headline: h }), true, h);
+    assert.equal(isPersonalDisputeStory({ headline: 'Martin Kabrhel and Stake Partner Up at WSOP Paradise' }), false);
 });
