@@ -1841,6 +1841,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (typeof promotePendingSeoUnlock === 'function') {
           promotePendingSeoUnlock(rawAutoUnlock);
         }
+        try {
+          sessionStorage.removeItem('signin_opening_played');
+          sessionStorage.removeItem('sp_welcome_spade_burst_played');
+        } catch { /* storage unavailable */ }
         if (clubReferral) {
           const autoPt = typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : '';
           setClubCompletion({
@@ -2029,6 +2033,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         promotePendingSeoUnlock(rawOtpUnlock);
       }
       emitOtpSignupConversion(data);
+      try {
+        sessionStorage.removeItem('signin_opening_played');
+        sessionStorage.removeItem('sp_welcome_spade_burst_played');
+      } catch { /* storage unavailable */ }
       if (clubReferral) {
         setClubCompletion(buildClubVerifyCompletion(next));
       } else {
