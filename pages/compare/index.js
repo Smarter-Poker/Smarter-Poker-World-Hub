@@ -8,6 +8,8 @@ import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -272,6 +274,15 @@ function CompareHubPage() {
             variant="compare"
             label="Smarter.Poker Free Platform"
             redirectPath="/compare"
+          />
+          <AiQuickAnswerBox
+            label="Quick Answer: Poker Software Comparisons (2027)"
+            summary="Smarter.Poker Unifies Browser Poker Calculators, GTO Training Games, Live Poker Room Directories, Private Social Poker Clubs (Play Credits With No Cash Value, 18+), And Club Commander Cardroom Management Under One Account."
+            links={[
+              { href: '/compare/best-free-gto-poker-trainers-2027', label: 'Best GTO Poker Trainers (2027)' },
+              { href: '/club-commander/best-poker-room-management-software', label: 'Best Poker Room Software' },
+              { href: '/compare/best-free-online-poker-clubs-with-friends', label: 'Best Private Poker Clubs' },
+            ]}
           />
         </div>
 
@@ -1299,6 +1310,13 @@ function CompareHubPage() {
           title="Smarter.Poker Verified Poker Software & Cardroom Comparisons"
           canonicalUrl="https://smarter.poker/compare"
           markdownUrl="https://smarter.poker/compare.md"
+        />
+
+        <SmarterExitIntentOffer
+          context="compare-index"
+          redirectPath="/compare"
+          headline="Before You Go: Try Smarter.Poker Free & Claim 500 Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Save Poker Calculators, Track Live Tournaments, And Join KINGS CLUB."
         />
 
       </main>

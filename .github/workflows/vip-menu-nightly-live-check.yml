@@ -33,6 +33,15 @@ name: VIP Menu Nightly Live Check
 # browser with Playwright against production and files GitHub issues, which is
 # CI-side work with no application logic, like the Academy and Trivia checks.
 #
+# The second job, promotions (added 2026-12-25), opens the club Promotions page
+# and its Micro Tasks at 393px and 375px as the same fixture
+# (scripts/qualification/promotionsLive.mjs), and keeps its own issue, labelled
+# promotions-phone-check. It is a job here and not a workflow of its own
+# because it needs the same player, the same minted session and the same hour:
+# no new schedule, no new account. It runs after the first job whatever that
+# job found, never beside it: a new sign-in link for one account cancels the
+# one before it. It aborts every task launch and partner request.
+#
 # identity_setup (manual only): creates the marked fixture without a password
 # if absent. It never credits, funds or subscribes anything. A scheduled run
 # never sets up or changes anything.
@@ -147,4 +156,96 @@ jobs:
         run: |
           for n in $(gh issue list --label vip-menu-nightly --state open --json number --jq '.[].number'); do
             gh issue close "$n" --comment "The Sign Up For VIP live check passes again: $RUN_URL"
+          done
+
+  promotions:
+    name: Check Promotions And Micro Tasks On A Phone
+    needs: live
+    # After the menu job, pass or fail; its result says nothing about this page.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The mint step names its own failure in this file too.
+      VIP_MENU_REPORT: ${{ github.workspace }}/promotions-phone-check/promotions-live.json
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # This step alone holds the service credential.
+      - name: Mint a session for the isolated fixture
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/promotions-session.json"
+
+      - name: Check Promotions and Micro Tasks on production
+        timeout-minutes: 8
+        env:
+          PROMOTIONS_EVIDENCE_DIR: ${{ github.workspace }}/promotions-phone-check
+          PROMOTIONS_SESSION_FILE: ${{ runner.temp }}/promotions-session.json
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/qualification/promotionsLive.mjs
+
+      - name: Forget the session
+        if: always()
+        run: rm -f "$RUNNER_TEMP/promotions-session.json"
+
+      - name: Keep the evidence, never the session
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promotions-phone-check-${{ github.run_id }}
+          path: promotions-phone-check
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Raise or update the Promotions alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create promotions-phone-check --color B60205 --description "The daily phone check of Promotions and Micro Tasks is failing" 2>/dev/null || true
+          outcome="could-not-tell"
+          reason="The check stopped before it wrote a report (a setup or install step failed). This is not a pass."
+          if [ -s "$VIP_MENU_REPORT" ]; then
+            outcome=$(node -e 'const r=require(process.argv[1]);console.log(r.outcome||"could-not-tell")' "$VIP_MENU_REPORT")
+            reason=$(node -e 'const r=require(process.argv[1]);console.log(r.error||"no error recorded")' "$VIP_MENU_REPORT")
+          fi
+          title="Promotions Phone Check Is Failing: $outcome"
+          printf '## Promotions And Micro Tasks Phone Check Failed\n\nOutcome: **%s**\n\n%s\n\nScreenshots of each step are in the run.\n\nRun: %s\n' "$outcome" "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label promotions-phone-check --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+            gh issue comment "$open" --body "Still failing ($outcome). Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --label promotions-phone-check --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the Promotions alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label promotions-phone-check --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The Promotions phone check passes again: $RUN_URL"
           done

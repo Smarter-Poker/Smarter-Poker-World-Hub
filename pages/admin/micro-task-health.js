@@ -6,6 +6,7 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import MicroTaskFunnel from '../../src/components/admin/MicroTaskFunnel';
 import { adminFetch } from '../../src/lib/admin/adminClientFetch';
 
 function statusTone(health) {
@@ -157,6 +158,7 @@ export default function MicroTaskHealthPage() {
           <button type="button" onClick={runCanary}>Run Postback Canary</button>
           {actionMessage ? <span>{actionMessage}</span> : null}
         </div>
+        <MicroTaskFunnel />
         {canaryShown ? (
           <section>
             <h2>Postback Canary ({canaryShown.ok ? 'All Partners Pass' : `Failing: ${(canaryShown.failed || []).join(', ')}`})</h2>

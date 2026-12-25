@@ -312,3 +312,72 @@ export function appendSafeAttributionQuery(href, queryOrSearch) {
     return href;
   }
 }
+
+const CREATIVE_HOOK_PROFILES = Object.freeze({
+  lightning: Object.freeze({
+    key: 'lightning',
+    offerType: 'chips25',
+    badgeLabel: 'Fast-Fold Action · 25 Free Chips',
+    step1Promise: 'Zero Waiting Between Hands. Finish Your Free Smarter.Poker Account And Verify Your Phone To Claim 25 Free Chips In KINGS CLUB.',
+  }),
+  mystery_bounty: Object.freeze({
+    key: 'mystery_bounty',
+    offerType: 'chips25',
+    badgeLabel: 'Mystery Bounty · 25 Free Chips',
+    step1Promise: 'Knockouts And Mystery Bounties Running Daily. Finish Your Free Smarter.Poker Account And Verify Your Phone To Claim 25 Free Chips In KINGS CLUB.',
+  }),
+  bankroll: Object.freeze({
+    key: 'bankroll',
+    offerType: 'chips25',
+    badgeLabel: 'Auto-Drop: 25 Free Bankroll Builder Chips',
+    step1Promise: 'Start Your Bankroll Free. Finish Your Free Smarter.Poker Account And Verify Your Phone To Auto-Receive 25 Free Bankroll Builder Chips In KINGS CLUB.',
+  }),
+  nightly_35k: Object.freeze({
+    key: 'nightly_35k',
+    offerType: 'ticket35',
+    badgeLabel: 'Nightly $35K GTD · Free 35 Ticket (30 Days)',
+    step1Promise: 'Your Free 35 Seat Into The Nightly $35K GTD Is Waiting. Finish Your Free Smarter.Poker Account And Verify Your Phone To Auto-Receive Your 35 Ticket In KINGS CLUB.',
+  }),
+});
+
+const AD_ID_TO_HOOK_KEY = Object.freeze({
+  // Deposit Players campaign (Dec 24/25 active ads)
+  '120249467579190539': 'lightning',
+  '120249467579200539': 'lightning',
+  '120249467579230539': 'mystery_bounty',
+  '120249467579180539': 'nightly_35k',
+  '120249467579210539': 'nightly_35k',
+  // New Leads campaign (Dec 24/25 active ads)
+  '120249467533820539': 'lightning',
+  '120249467533810539': 'lightning',
+  '120249467533790539': 'bankroll',
+  '120249467533840539': 'nightly_35k',
+  '120249467533830539': 'nightly_35k',
+});
+
+/**
+ * Resolve creative-specific headline/promise copy so the signup page matches
+ * the exact video ad hook the player clicked (`utm_content={{ad.id}}`).
+ * Returns null when no specific creative hook matches so default promo copy applies.
+ */
+export function resolveKingsClubAdCreativeHook({
+  adId = '',
+  utmContent = '',
+  utmCampaign = '',
+  adOffer = null,
+} = {}) {
+  const candidates = [cleanStr(adId), cleanStr(utmContent)].filter(Boolean);
+  for (const raw of candidates) {
+    if (AD_ID_TO_HOOK_KEY[raw]) {
+      const hook = CREATIVE_HOOK_PROFILES[AD_ID_TO_HOOK_KEY[raw]];
+      if (hook) return hook;
+    }
+  }
+  const combined = [cleanStr(utmContent), cleanStr(utmCampaign)].filter(Boolean).join(' ').toLowerCase();
+  if (!combined) return null;
+  if (/mystery|bounty/.test(combined)) return CREATIVE_HOOK_PROFILES.mystery_bounty;
+  if (/lightning|hate.?waiting|fast.?fold/.test(combined)) return CREATIVE_HOOK_PROFILES.lightning;
+  if (adOffer === 'ticket35' && /35k|nightly|trailer|ticket/.test(combined)) return CREATIVE_HOOK_PROFILES.nightly_35k;
+  if (adOffer === 'chips25' && /bankroll/.test(combined)) return CREATIVE_HOOK_PROFILES.bankroll;
+  return null;
+}

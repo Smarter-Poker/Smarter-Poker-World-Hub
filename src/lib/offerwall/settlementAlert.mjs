@@ -4,7 +4,9 @@
  * A settlement the database refused (status === 'db_error', e.g. DR6 refusal or
  * RPC failure) opens one critical OfferwallSettlementRefused row keyed by
  * provider:transactionId:kind. When the provider's retry of the same transaction
- * settles (result.ok === true), a :resolved twin closes the open firing row.
+ * settles (result.ok === true), a :resolved twin closes the open firing row. So
+ * does settling the stored message later (postbackInbox.mjs), and a held reward
+ * whose release failed (payoutHold.mjs) uses the same row and the same twin.
  */
 import { openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 
@@ -12,6 +14,7 @@ export const SETTLEMENT_ALERT_SOURCE = 'worldhub.offerwall-settlement';
 export const SETTLEMENT_ALERT_NAME = 'OfferwallSettlementRefused';
 
 export async function reportSettlement(event, result, {
+  stored = null,
   record = recordOperationalAlerts,
   openIds = openFiringAlertIds,
   now = () => new Date(),
@@ -19,6 +22,12 @@ export async function reportSettlement(event, result, {
   const settlement = `${event.provider}:${event.transactionId}:${event.test ? 'test' : event.kind}`;
   try {
     if (result?.status === 'db_error') {
+      const error = String(result.error || 'no answer from the database');
+      // The partner stops after a few tries, so say what happens then.
+      const after = {
+        true: ' The message is stored and unsettled. If the partner stops retrying, it settles when this player next opens Micro Tasks or another message for them arrives.',
+        false: ' The message could not be stored. If the partner stops retrying, it must be paid by hand from this alert.',
+      }[stored] || '';
       await record([{
         source: SETTLEMENT_ALERT_SOURCE,
         event_key: `${SETTLEMENT_ALERT_NAME}:${settlement}`,
@@ -32,8 +41,9 @@ export async function reportSettlement(event, result, {
           kind: event.kind,
           user_id: event.userId || null,
           diamonds: event.diamonds ?? null,
-          error: String(result.error || 'no answer from the database').slice(0, 300),
-          summary: `An offer reward from ${event.provider} was not settled: ${String(result.error || 'no answer from the database').slice(0, 160)}`,
+          error: error.slice(0, 300),
+          ...(stored === null ? {} : { stored, stored_state: stored ? 'stored_unsettled' : 'not_stored' }),
+          summary: `An offer reward from ${event.provider} was not settled: ${error.slice(0, 160)}.${after}`,
         },
       }]);
       return 'firing';

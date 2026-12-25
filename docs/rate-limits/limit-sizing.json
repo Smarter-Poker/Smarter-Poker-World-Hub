@@ -40,6 +40,9 @@
     "pages/api/admin/hub-switches.js": {
       "{ max: 30, windowMs: 60000, scope: 'hub-switches-admin' }": "Sized for one staff member on an admin page reading or flipping six switches by hand; no timer, keystroke or per-item caller"
     },
+    "pages/api/admin/micro-task-funnel.js": {
+      "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time the page opens or the 7 or 30 day view is chosen"
+    },
     "pages/api/admin/player-survey-flags.js": {
       "{ max: 30, windowMs: 60000, scope: 'player-survey-flags' }": "Sized for one staff member opening the flagged survey review page by hand; typed cap 30 a minute; no timer, keystroke or per-item caller"
     },
@@ -902,6 +905,9 @@
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/help.js": {
+      "LIMITS.write": "Sized for one signed-in player asking for help with a Micro Task by hand; generic LIMITS.write 30 a minute; tickets are also held to 10 an hour and one open ticket a task"
+    },
     "pages/api/offerwall/launch.js": {
       "LIMITS.read": "Sized for one signed-in player launching an Earn Diamonds offer by hand to inspect store redirect or iframe headers; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -916,6 +922,9 @@
     },
     "pages/api/offerwall/rate.js": {
       "LIMITS.write": "Sized for one signed-in player submitting or updating a 1-5 star rating on an Earn Diamonds micro task by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/saved.js": {
+      "LIMITS.write": "Sized for one signed-in player saving Micro Tasks by hand; generic LIMITS.write 30 a minute; the first sign-in on a device sends its earlier saves one after another, and Club Arena keeps any refused save queued for the next visit"
     },
     "pages/api/offerwall/start.js": {
       "LIMITS.write": "Sized for one signed-in player recording a start or click when opening an Earn Diamonds offer by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

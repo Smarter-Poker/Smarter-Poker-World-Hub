@@ -4,7 +4,10 @@
  */
 
 import { FAKE_POKER_SITE_ID } from './constants.mjs';
+import { wordCount } from './readingFloor.mjs';
 import { shuffleWithSeed } from './shuffle.mjs';
+
+export { wordCount };
 
 const PREFER = { id: 'prefer_not', label: 'Prefer Not To Say' };
 
@@ -116,10 +119,6 @@ export const QUESTION_BY_ID = Object.fromEntries(
 
 export const CONTENT_QUESTION_COUNT = QUESTIONS.length;
 export const TOTAL_ITEM_COUNT = QUESTIONS.length + ATTENTION_QUESTIONS.length;
-
-export function wordCount(text) {
-  return String(text || '').trim().split(/\s+/).filter(Boolean).length;
-}
 
 export function publicQuestion(question, seed) {
   const copy = {

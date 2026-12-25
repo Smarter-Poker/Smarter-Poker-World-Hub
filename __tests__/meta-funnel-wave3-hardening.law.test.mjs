@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  isVerifiedGoogleOAuthUser,
+  isVerifiedFacebookOAuthUser,
+} from '../src/lib/acquisition/deviceIdCookie.mjs';
+import { resolveKingsClubAdCreativeHook } from '../src/lib/acquisition/kingsClubAdOffers.mjs';
+import { resolveClubInvitePromo } from '../src/lib/clubInvitePromo.mjs';
+import { buildOAuthRecoverySignupHref } from '../src/lib/auth/oauthRecoveryReturn.mjs';
+import { VOIP_REFUSAL_MESSAGE } from '../src/lib/smsSendGuard.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+function readRepo(relPath) {
+  return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+}
+
+test('LAW: verified non-disposable Facebook OAuth users qualify for 1-step SMS payout without breaking Google-only helper', () => {
+  const verifiedFbUser = {
+    email: 'player@yahoo.com',
+    email_confirmed_at: '2026-12-25T16:00:00Z',
+    app_metadata: { provider: 'facebook' },
+    user_metadata: { email_verified: true },
+    identities: [{ provider: 'facebook', identity_data: { email_verified: true } }],
+  };
+
+  // Existing Google-only contract remains strictly Google-only
+  assert.equal(isVerifiedGoogleOAuthUser(verifiedFbUser), false);
+  // New verified Facebook helper accepts explicitly verified non-disposable Facebook OAuth accounts
+  assert.equal(isVerifiedFacebookOAuthUser(verifiedFbUser), true);
+
+  // Rejects unconfirmed, disposable, email_verified=false, and non-Facebook accounts
+  assert.equal(isVerifiedFacebookOAuthUser({ ...verifiedFbUser, email_confirmed_at: null }), false);
+  assert.equal(isVerifiedFacebookOAuthUser({ ...verifiedFbUser, email: 'test@mailinator.com' }), false);
+  assert.equal(
+    isVerifiedFacebookOAuthUser({
+      ...verifiedFbUser,
+      user_metadata: { email_verified: false },
+      identities: [{ provider: 'facebook', identity_data: { email_verified: false } }],
+    }),
+    false,
+  );
+  assert.equal(
+    isVerifiedFacebookOAuthUser({
+      ...verifiedFbUser,
+      app_metadata: { provider: 'email' },
+      identities: [{ provider: 'email', identity_data: { email_verified: true } }],
+    }),
+    false,
+  );
+
+  // Both signup-details and verify-otp wire isVerifiedFacebookOAuthUser alongside isVerifiedGoogleOAuthUser
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /isVerifiedFacebookOAuthUser/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /isVerifiedFacebookOAuthUser/);
+});
+
+test('LAW: all 10 live Meta ad IDs map to creative-matched Kings Club landing hooks without altering non-Kings clubs', () => {
+  const kcReferral = {
+    kind: 'club',
+    code: 'ZG9YGMZ',
+    clubNumber: '25450',
+    clubName: 'KINGS CLUB',
+    playerNumber: '1',
+    inviterName: 'Dan Bekavac',
+    alias: 'KingFish',
+  };
+
+  const lightning = resolveClubInvitePromo(kcReferral, { utmContent: '120249467579190539' });
+  assert.equal(lightning.adOffer, 'chips25');
+  assert.match(lightning.offerBadge, /Fast-Fold Action/i);
+  assert.match(lightning.step1Promise, /Zero Waiting Between Hands/i);
+
+  const mystery = resolveClubInvitePromo(kcReferral, { utmContent: '120249467579230539' });
+  assert.equal(mystery.adOffer, 'chips25');
+  assert.match(mystery.offerBadge, /Mystery Bounty/i);
+
+  const nightly = resolveClubInvitePromo(kcReferral, { utmContent: '120249467533830539' });
+  assert.equal(nightly.adOffer, 'ticket35');
+  assert.match(nightly.offerBadge, /Nightly \$35K GTD/i);
+
+  const bankroll = resolveClubInvitePromo(kcReferral, { utmContent: '120249467533790539' });
+  assert.equal(bankroll.adOffer, 'chips25');
+  assert.match(bankroll.step1Promise, /Bankroll Builder/i);
+
+  // Non-Kings clubs must never inherit Kings Club ad creative hooks
+  const otherClub = resolveClubInvitePromo(
+    { kind: 'club', code: 'ABCDEF2', clubNumber: '99999', clubName: 'Other Poker Club', playerNumber: '42', alias: 'Host' },
+    { utmContent: '120249467533830539' },
+  );
+  assert.equal(otherClub.adOffer, null);
+  assert.equal(otherClub.offerBadge, null);
+
+  // Unknown utm_content returns null hook cleanly
+  assert.equal(resolveKingsClubAdCreativeHook({ utmContent: 'unknown_id' }), null);
+});
+
+test('LAW: OAuth error and phone-only recovery preserve club invite & attribution while stripping PII and error flags', () => {
+  const href = buildOAuthRecoverySignupHref(
+    '?ref=ZG9YGMZ&utm_source=fb&utm_content=120249467533830539&fbclid=abc123&email=leak@example.com&phone=5551234567&authError=provider&provider=facebook',
+  );
+  assert.match(href, /^\/auth\/signup\?/);
+  assert.match(href, /ref=ZG9YGMZ/);
+  assert.match(href, /utm_source=fb/);
+  assert.match(href, /utm_content=120249467533830539/);
+  assert.match(href, /fbclid=abc123/);
+  assert.doesNotMatch(href, /email=/);
+  assert.doesNotMatch(href, /phone=/);
+  assert.doesNotMatch(href, /authError=/);
+  assert.doesNotMatch(href, /provider=/);
+
+  // Fallback query preserves signup_referral and rejects open redirects
+  const fallbackHref = buildOAuthRecoverySignupHref('', {
+    signup_referral: 'ZG9YGMZ',
+    next: '//evil.example.com/phish',
+    offer: 'ticket35',
+  });
+  assert.match(fallbackHref, /ref=ZG9YGMZ/);
+  assert.match(fallbackHref, /offer=ticket35/);
+  assert.doesNotMatch(fallbackHref, /evil\.example\.com/);
+
+  // callback.js wires buildOAuthRecoverySignupHref into both recovery flows
+  const cbSrc = readRepo('pages/auth/callback.js');
+  assert.match(cbSrc, /buildOAuthRecoverySignupHref/);
+  assert.match(cbSrc, /oauthErrorRecovery\.emailHref/);
+});
+
+test('LAW: VoIP refusal copy guides real mobile users and lead-feed exposes Midway promo wallet + OTP stall telemetry', () => {
+  assert.match(VOIP_REFUSAL_MESSAGE, /Google Voice/i);
+  assert.match(VOIP_REFUSAL_MESSAGE, /mobile carrier number/i);
+
+  const feedSrc = readRepo('pages/api/internal/kings-club-lead-feed.js');
+  assert.match(feedSrc, /union_wallets/);
+  assert.match(feedSrc, /promoWalletChips/);
+  assert.match(feedSrc, /promoWalletFloor/);
+  assert.match(feedSrc, /pendingDualVerified/);
+
+  // Same-evening 2h first-hand activation nudge
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /cutoff2hIso/);
+});

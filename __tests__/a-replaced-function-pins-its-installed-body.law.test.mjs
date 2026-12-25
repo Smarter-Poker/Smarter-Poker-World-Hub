@@ -86,6 +86,13 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // body (md5 0460265a) gives back exactly dab59ea4. It cannot gain a pin now.
   '20261225152940_low_chips_list_works_out_each_player_once.sql': Object.freeze([
     'public.fn_low_chips_candidates']),
+  // Installed 2026-12-25 13:11 Chicago without declaring itself new: its author
+  // read this law only when CI refused it. Proven new from schema_migrations
+  // (read 13:45 Chicago): 20261225191101, this file, is the only migration that
+  // ever named the function, and neither repository has another definition. It is
+  // read-only. The bytes are installed, so it cannot gain the declaration now.
+  '20261225184200_micro_task_funnel.sql': Object.freeze([
+    'public.fn_micro_task_funnel']),
   // Installed 2026-12-25 2:46 PM Chicago without a declared-new guard: its author
   // read this law only after the install. Proven from schema_migrations (read
   // 3:05 PM Chicago, both repositories record there): no migration before this
@@ -254,6 +261,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261222020553_hub_tutorial_waits_until_seen.sql',
     '20261223050954_a_poker_avatar_is_first_party_art.sql',
     '20261225152940_low_chips_list_works_out_each_player_once.sql',
+    '20261225184200_micro_task_funnel.sql',
     '20261225204652_magazine_manifest_edit_clears_pdf.sql',
     '20261225210343_magazine_reader_counts_filters.sql',
   ]);
