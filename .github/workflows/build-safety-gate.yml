@@ -2151,6 +2151,14 @@ jobs:
               mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
               node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
 
+          - name: Facebook Data Deletion End To End PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              FB_DELETION_POSTGRES_ROOT: ${{ runner.temp }}/facebook-deletion
+            run: |
+              mkdir -p "$FB_DELETION_POSTGRES_ROOT"
+              node --test __tests__/facebook-data-deletion-postgres.test.mjs
+
           - name: Home Games Address Visibility PostgreSQL 17 Contract
             env:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
