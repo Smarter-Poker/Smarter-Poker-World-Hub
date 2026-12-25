@@ -11,4 +11,7 @@ A retelling now prints figures in digits, and only figures and names its source 
 writer is told which one is wrong. A story banked before this that breaks it
 stops printing and is written again by the next refresh.
 
-Guard: OWN 6.
+Told the format, the backup writer still missed it in one story in three, so the
+format is now set in code (`setFigures`), on new stories and again at print.
+
+Guards: OWN 6, OWN 7.

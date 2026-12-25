@@ -76,6 +76,67 @@ const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
 const SPELLED_FIGURE = new RegExp(`\\b(?:(?:${SMALL.join('|')}|${TENS})[\\s-]+(?:hundred|thousand|million|billion|point)|(?:${TENS})[\\s-]+(?:${SMALL.slice(1, 10).join('|')}|${ORDINAL.slice(1, 10).join('|')}))\\b`, 'i');
 const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
 
+const UNIT_VALUE = new Map([...SMALL.map((w, n) => [w, n]), ...TENS.split('|').map((w, i) => [w, (i + 2) * 10])]);
+const COMPOUND_ORDINAL = new RegExp(`^(${TENS})[\\s-]+(${ORDINAL.slice(1, 10).join('|')})$`, 'i');
+const FIGURE_WORDS = [...UNIT_VALUE.keys(), 'hundred', 'thousand', 'million', 'billion', 'point'].join('|');
+const FIGURE_RUN = new RegExp(`\\b(?:${TENS})[\\s-]+(?:${ORDINAL.slice(1, 10).join('|')})\\b|\\b(?:${[...UNIT_VALUE.keys()].join('|')})(?:[\\s-]+(?:and[\\s-]+)?(?:${FIGURE_WORDS}))+\\b`, 'gi');
+const suffix = (n) => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+/** "two point four two zero million" as "2.42 million", "one hundred five" as "105"; null when it is not one figure. */
+function readFigure(run) {
+    const ordinal = run.match(COMPOUND_ORDINAL);
+    if (ordinal) {
+        const n = UNIT_VALUE.get(ordinal[1].toLowerCase()) + ORDINAL.indexOf(ordinal[2].toLowerCase());
+        return `${n}${suffix(n)}`;
+    }
+    const list = run.toLowerCase().split(/[\s-]+/).filter((w) => w !== 'and');
+    let scale = '';
+    if (['million', 'billion'].includes(list.at(-1))) scale = ` ${list.pop()}`;
+    // "fifty million eight hundred thousand" is printed whole.
+    const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9 };
+    if (scale && list.some((w) => w === 'million' || w === 'billion')) return null;
+    const dot = list.indexOf('point');
+    if (dot >= 0) {
+        const whole = UNIT_VALUE.get(list[0]);
+        const digits = list.slice(dot + 1).map((w) => UNIT_VALUE.get(w));
+        if (dot !== 1 || whole === undefined || !digits.length || digits.some((d) => d === undefined || d > 9)) return null;
+        return `${Number(`${whole}.${digits.join('')}`)}${scale}`;
+    }
+    let total = 0;
+    let part = 0;
+    let last = Infinity;
+    for (const w of list) {
+        if (w === 'hundred') { part = (part || 1) * 100; last = 100; }
+        else if (SCALES[w]) { total += (part || 1) * SCALES[w]; part = 0; last = Infinity; }
+        else {
+            const n = UNIT_VALUE.get(w);
+            // "six seven" and "twenty eleven" are two figures, not one.
+            if (n >= last || (last < 100 && (last < 20 || last % 10 !== 0 || n > 9))) return null;
+            part += n;
+            last = n;
+        }
+    }
+    // Commas come with the other long figures, which know a year from a count.
+    return `${total + part}${scale}`;
+}
+
+/**
+ * Figures set the way the magazine prints them: "one thousand seven hundred
+ * ten" is 1,710, "17758000 dollar" is $17,758,000. Told to do this, the backup
+ * writer still missed it in one story in three, so it is done here. A figure
+ * that cannot be read stays as written, for figureProblem to refuse. Pure.
+ */
+export function setFigures(text) {
+    return str(text)
+        .replace(FIGURE_RUN, (run) => readFigure(run) ?? run)
+        .replace(/(?<![\d.,])\d{4,}(?![\d,]|\.\d)/g, (n, at, all) => {
+            const year = n.length === 4 && n >= '1900' && n <= '2099';
+            return year && !/^\s+(?:dollars?|entrants|entries|players|chips)\b/i.test(all.slice(at + 4)) ? n : Number(n).toLocaleString('en-US');
+        })
+        .replace(/(?<![$\u20AC\u00A3\d.,])(\d+(?:[.,]\d+)*(?:\s(?:million|billion))?)[\s-]dollars?\b/gi, '$$$1')
+        .replace(/([$]\d+(?:[.,]\d+)*(?:\s?(?:million|billion|k|m))?)\s+dollars?\b/gi, '$1');
+}
+
 /** Every figure in a text: what is printed, the bare number and its full value. Pure. */
 function figuresIn(text) {
     return [...str(text).matchAll(/(\d+(?:[.,]\d+)*)(?:\s?(k|m|bn|b|thousand|million|billion)\b)?/gi)].map((m) => {
@@ -158,9 +219,9 @@ export function ownWordsBodyRange(item) {
 export function checkOurWords(item, raw) {
     const no = (reason) => ({ words: null, reason });
     if (!item || !raw || typeof raw !== 'object') return no('no answer for this story');
-    const headline = stripMagazineDashes(str(raw.headline)).replace(/\s+/g, ' ').trim();
-    const deck = stripMagazineDashes(str(raw.deck)).replace(/\s+/g, ' ').trim();
-    const body = stripMagazineDashes(str(raw.body))
+    const headline = stripMagazineDashes(setFigures(raw.headline)).replace(/\s+/g, ' ').trim();
+    const deck = stripMagazineDashes(setFigures(raw.deck)).replace(/\s+/g, ' ').trim();
+    const body = stripMagazineDashes(setFigures(raw.body))
         .split(/\n{2,}/)
         .map((p) => p.replace(/[ \t]+/g, ' ').trim())
         .filter(Boolean)
@@ -196,8 +257,9 @@ export function validateOurWords(item, raw) {
 
 /** The retold words on a vault row, when they are current for its source. Pure. */
 export function currentOurWords(item) {
-    const ow = item?.metadata_json?.ourWords;
-    if (!ow || typeof ow !== 'object') return null;
+    const banked = item?.metadata_json?.ourWords;
+    if (!banked || typeof banked !== 'object') return null;
+    const ow = { ...banked, headline: setFigures(banked.headline), deck: setFigures(banked.deck), body: setFigures(banked.body) };
     if (str(ow.source) !== sourceFingerprint(item)) return null;
     if (!str(ow.headline) || !str(ow.deck)) return null;
     if (ownWordsBodyRange(item) && !str(ow.body)) return null;
