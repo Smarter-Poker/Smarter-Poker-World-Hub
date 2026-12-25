@@ -10,9 +10,10 @@
  * and asks the live database whether it can still answer it. Read-only: it
  * never touches Vercel. --record writes who went back and why, once it is done.
  *
- *   GO       every function and table it calls exists (a name today's release
- *            also calls and the database lacks is not counted), and its terms
- *            route accepts the terms the published Club Arena client sends
+ *   GO       nothing it calls was taken away since it was released, and its terms
+ *            route accepts the terms the published Club Arena client sends. A name
+ *            the database already lacked back then (an old name kept as a fallback)
+ *            is not counted: no migration since that release mentions it
  *   NO-GO    with what is missing (exit 1)
  *   UNKNOWN  something could not be read; treat it as NO-GO (exit 2)
  *
@@ -43,10 +44,9 @@ export function termsRouteAccepts(source, revision) {
   return own.length === 0 || own.includes(revision);
 }
 
-export function verdict({ older, today, missing, termsAccepted, revision }) {
-  if (older.rpcs.length < 50 || today.rpcs.length < 50) return { answer: 'UNKNOWN', problems: ['the releases could not be read'] };
-  const already = new Set([...today.rpcs.map((n) => `function ${n}`), ...today.tables.map((n) => `table ${n}`)]);
-  const problems = missing.filter((name) => !already.has(name));
+export function verdict({ older, missing, termsAccepted, revision }) {
+  if (older.rpcs.length < 50) return { answer: 'UNKNOWN', problems: ['the release could not be read'] };
+  const problems = [...missing];
   if (!termsAccepted) problems.push(`its terms route refuses ${revision}, which the published client sends: nobody new could enter Club Arena`);
   return { answer: problems.length ? 'NO-GO' : 'GO', problems };
 }
@@ -75,16 +75,21 @@ async function main([sha, record, by, why]) {
   }
   git('merge-base', '--is-ancestor', sha, 'origin/main');
   const older = release(sha);
-  const today = release('origin/main');
+  // An hour of slack: a migration can install just before the release that needs it.
+  const since = new Date(Date.parse(git('show', '-s', '--format=%cI', sha).trim()) - 3_600_000)
+    .toISOString().replace(/\D/g, '').slice(0, 14);
   const missing = database(
-    `SELECT 'function ' || n FROM jsonb_array_elements_text(:'rpcs'::jsonb) n
-      WHERE NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = n)
-     UNION ALL SELECT 'table ' || n FROM jsonb_array_elements_text(:'tables'::jsonb) n WHERE to_regclass(format('public.%I', n)) IS NULL;`,
-    { rpcs: JSON.stringify(older.rpcs), tables: JSON.stringify(older.tables) }
+    `WITH gone AS (
+       SELECT 'function' AS kind, n FROM jsonb_array_elements_text(:'rpcs'::jsonb) n
+        WHERE NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = n)
+       UNION ALL SELECT 'table', n FROM jsonb_array_elements_text(:'tables'::jsonb) n WHERE to_regclass(format('public.%I', n)) IS NULL),
+     lately AS MATERIALIZED (SELECT array_to_string(statements, ' ') AS sql FROM supabase_migrations.schema_migrations WHERE version >= :'since')
+     SELECT kind || ' ' || n FROM gone WHERE EXISTS (SELECT 1 FROM lately WHERE position(n in lately.sql) > 0);`,
+    { rpcs: JSON.stringify(older.rpcs), tables: JSON.stringify(older.tables), since }
   ).split('\n').filter(Boolean);
   const { terms_revision: revision } = await readPublishedClient();
   const termsAccepted = termsRouteAccepts(git('show', `${sha}:${TERMS_ROUTE}`), revision);
-  const { answer, problems } = verdict({ older, today, missing, termsAccepted, revision });
+  const { answer, problems } = verdict({ older, missing, termsAccepted, revision });
   console.log(`${answer}: World Hub ${sha.slice(0, 10)} calls ${older.rpcs.length} functions and ${older.tables.length} tables; terms ${revision} ${termsAccepted ? 'accepted' : 'refused'}`);
   for (const problem of problems) console.log(`  - ${problem}`);
   if (answer === 'GO') console.log('Next: docs/runbooks/10-undo-world-hub.md, step 3.');

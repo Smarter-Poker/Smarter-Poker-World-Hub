@@ -12,7 +12,7 @@ Vercel keeps earlier production deployments of `hub-vanguard` and serves one aga
    node scripts/release/check-world-hub-undo.mjs <full sha>
    ```
 
-   `GO`: every function and table it calls still exists, and its terms route accepts the terms the published Club Arena client sends. `NO-GO` names what is missing: take the next older release, or fix forward. `UNKNOWN`: treat as `NO-GO`. Any release before `b4fd1b170` (December 24, 1:09 PM Chicago) keeps its own list of terms and is refused once the client moves past it.
+   `GO`: no function or table it calls was taken away since that release, and its terms route accepts the terms the published Club Arena client sends. `NO-GO` names what is missing: take the next older release, or fix forward. `UNKNOWN`: treat as `NO-GO`. Any release before `b4fd1b170` (December 24, 1:09 PM Chicago) keeps its own list of terms and is refused once the client moves past it.
 
 3. **Go back.** Vercel tool `request_rollback` with the project, the deployment id from step 1, and a description that says who and why; or `vercel rollback <deployment id> --scope smarter-poker`. Confirm `https://smarter.poker/api/health` answers and the next `table-socket-probe` run in `probe_heartbeats` is `ok` (it runs every five minutes and goes through sign-in, terms, lobby and a table).
 

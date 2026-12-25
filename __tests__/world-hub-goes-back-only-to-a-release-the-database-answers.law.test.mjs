@@ -10,7 +10,7 @@ import { namesIn, termsRouteAccepts, verdict } from '../scripts/release/check-wo
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const CLIENT = '2026-12-25-b78e4875a8dde5a0';
 const rpcs = Array.from({ length: 60 }, (_, i) => `fn_${i}`);
-const release = (extra = []) => ({ rpcs: [...rpcs, ...extra], tables: ['profiles'] });
+const release = () => ({ rpcs, tables: ['profiles'] });
 
 test('it reads the names a release calls, one written on the next line included, and no storage bucket', () => {
   assert.deepEqual(namesIn("a.rpc('fn_one', {})\nb.rpc(\n  \"fn_two\")\nc.from('profiles')\nd.storage.from('avatars')\nArray.from(x)"),
@@ -23,13 +23,15 @@ test('a release with its own list of terms is refused once the client moves past
   assert.equal(termsRouteAccepts(read('pages/api/club-arena/accept-tos.js'), CLIENT), true);
 });
 
-test('GO only when nothing is missing; a name today\'s release also lacks is not counted; an empty read is UNKNOWN', () => {
-  const base = { older: release(['fn_gone']), today: release(), missing: [], termsAccepted: true, revision: CLIENT };
+test('GO only when nothing it calls was taken away since and the terms pass; an empty read is UNKNOWN', () => {
+  const base = { older: release(), missing: [], termsAccepted: true, revision: CLIENT };
   assert.equal(verdict(base).answer, 'GO');
   assert.deepEqual(verdict({ ...base, missing: ['function fn_gone'] }), { answer: 'NO-GO', problems: ['function fn_gone'] });
-  assert.equal(verdict({ ...base, today: release(['fn_gone']), missing: ['function fn_gone'] }).answer, 'GO');
   assert.equal(verdict({ ...base, termsAccepted: false }).answer, 'NO-GO');
   assert.equal(verdict({ ...base, older: { rpcs: [], tables: [] } }).answer, 'UNKNOWN');
+  // Release 8b00440e3a calls an old name only after the new one fails; the
+  // database lacked it while that release was live, so it is no reason to refuse.
+  assert.match(read('scripts/release/check-world-hub-undo.mjs'), /WHERE EXISTS \(SELECT 1 FROM lately WHERE position\(n in lately\.sql\) > 0\)/);
 });
 
 test('the check never moves traffic, and the runbook checks before it goes back', () => {
