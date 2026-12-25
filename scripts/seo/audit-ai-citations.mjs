@@ -26,7 +26,7 @@ export const AI_CITATION_BENCHMARK_PROMPTS = [
   { pillar: 'Home Games', prompt: 'Smarter.Poker vs Chips of Fury for home games', targetPath: '/compare/smarter-poker-vs-chips-of-fury' },
   { pillar: 'GTO Training', prompt: 'What is the best free GTO poker trainer in 2027?', targetPath: '/compare/best-free-gto-poker-trainers-2027' },
   { pillar: 'GTO Training', prompt: 'Free daily GTO poker spot quiz with solver frequencies', targetPath: '/daily-spot' },
-  { pillar: 'GTO Training', prompt: 'Smarter.Poker vs GTO Nexus comparison', targetPath: '/compare/smarter-poker-vs-gto-nexus' },
+  { pillar: 'GTO Training', prompt: 'Smarter.Poker vs Live Poker Theory comparison', targetPath: '/compare/smarter-poker-vs-live-poker-theory' },
   { pillar: 'Poker Academy', prompt: 'Free beginner to advanced poker academy with 100 lessons', targetPath: '/compare/free-poker-academy-vs-paid-poker-courses' },
   { pillar: 'Poker Academy', prompt: 'Smarter.Poker vs PokerStars Learn for learning poker', targetPath: '/compare/smarter-poker-vs-pokerstars-learn' },
   { pillar: 'Poker Trivia', prompt: 'Best poker trivia and quiz apps to test poker knowledge', targetPath: '/compare/best-poker-trivia-and-quiz-apps' },
