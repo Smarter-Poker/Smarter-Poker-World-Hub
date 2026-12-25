@@ -41,10 +41,23 @@ import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../.
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
-import { appendSafeAttributionQuery, extractSafeAttributionSearch } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
+
+function mergeSafeInviteAttribution(href, safeSearch) {
+    if (typeof href !== 'string' || !href.startsWith('/') || href.startsWith('//') || !safeSearch) return href;
+    try {
+        const url = new URL(href, ORIGIN);
+        const incoming = new URLSearchParams(String(safeSearch).replace(/^\?/, ''));
+        for (const [key, val] of incoming.entries()) {
+            if (!url.searchParams.has(key) && val) url.searchParams.set(key, val);
+        }
+        return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+        return href;
+    }
+}
 
 export async function getServerSideProps({ params, req, res, query = {} }) {
     const code = normalizeInviteCode(String(params?.code || ''));
@@ -125,11 +138,15 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // the first verified referral, including a still-live pre-upgrade club invite.
     let clickedOffer = null;
     let clickedAdId = null;
+    let forwardAttrSearch = '';
     try {
         const [offerMod, adminMod] = await Promise.all([
             import('../../src/lib/acquisition/kingsClubAdOffers.mjs'),
             import('../../lib/supabaseAdmin').catch(() => null),
         ]);
+        if (!bot && typeof offerMod?.extractSafeAttributionSearch === 'function') {
+            forwardAttrSearch = offerMod.extractSafeAttributionSearch(query);
+        }
         const adminDb = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
         const resolvedOffer = await Promise.race([
             offerMod.resolveKingsClubAdOfferWithMap(adminDb, {
@@ -216,7 +233,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             signupHref,
             loginHref,
             entryHref: forMember ? loginHref : signupHref,
-            forwardAttrSearch: bot ? '' : extractSafeAttributionSearch(query),
+            forwardAttrSearch,
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
@@ -238,7 +255,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
 }
 
 export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref: rawEntryHref, signupClubCode, forwardAttrSearch = '' }) {
-    const entryHref = appendSafeAttributionQuery(rawEntryHref, forwardAttrSearch);
+    const entryHref = mergeSafeInviteAttribution(rawEntryHref, forwardAttrSearch);
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 

@@ -235,7 +235,7 @@ test('extractSafeAttributionSearch and appendSafeAttributionQuery preserve utm_*
 
   const inviteSrc = read('pages/i/[code].js');
   assert.match(inviteSrc, /extractSafeAttributionSearch\(query\)/);
-  assert.match(inviteSrc, /appendSafeAttributionQuery\(rawEntryHref,\s*forwardAttrSearch\)/);
+  assert.match(inviteSrc, /mergeSafeInviteAttribution\(rawEntryHref,\s*forwardAttrSearch\)/);
 });
 
 test('1-click Facebook CTA renders ABOVE the Meta IAB escape banner on /auth/signup for mobile above-the-fold conversion', () => {
