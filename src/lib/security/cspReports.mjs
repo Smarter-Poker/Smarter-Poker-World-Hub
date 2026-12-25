@@ -75,7 +75,25 @@ export function browserFamily(userAgent) {
     return `${name}/${first(systems)}`;
 }
 
-export function compactReport(r) {
+/**
+ * A request the visitor's own app makes from inside our page. The Facebook app
+ * on Android asks for an address with its private `properties:` scheme on every
+ * page it opens; our policy refuses it, nothing of ours is involved, and no
+ * change here can stop it (2026-12-25: 50 of 50 logged refusals, all
+ * Facebook/Android). It is still refused, logged and counted, under a name that
+ * says so. Only this scheme from a Meta app counts: the same name from any other
+ * browser, or any other name from this app, is judged as before.
+ */
+export function fromVisitorsApp(r, browser) {
+    return blockedName(r?.blocked) === 'properties'
+        && String(r?.directive || '').toLowerCase() === 'connect-src'
+        && /^(Facebook|Messenger|Instagram)\//.test(String(browser || ''));
+}
+
+export function compactReport(r, browser) {
+    if (fromVisitorsApp(r, browser)) {
+        return { disposition: 'report', directive: 'connect-src', blocked: 'visitors-app:properties', page: pagePath(r.document) };
+    }
     return {
         disposition: r.disposition === 'enforce' ? 'enforce' : 'report',
         directive: String(r.directive || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40) || 'unknown',
@@ -131,7 +149,7 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported', b
  * Returns { stored, alerts, skipped } for the log and the tests.
  */
 export async function recordCspReports(reports, deps) {
-    const list = Array.isArray(reports) ? reports.slice(0, 5).map(compactReport) : [];
+    const list = Array.isArray(reports) ? reports.slice(0, 5).map((r) => compactReport(r, deps?.browser)) : [];
     if (!list.length) return { stored: 0, alerts: 0, skipped: 'empty' };
     if (!deps?.db || !deps.reporter) return { stored: 0, alerts: 0, skipped: 'no-authority' };
     try {

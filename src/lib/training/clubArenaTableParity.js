@@ -9,10 +9,10 @@
  */
 
 import handEvaluator from '../poker-engine/HandEvaluator.js';
-import deckModule from '../poker-engine/Deck.js';
+import cardHelpers from '../poker-engine/cards.js';
 
 const { evaluateHoldem, evaluateOmaha, evaluateLow } = handEvaluator;
-const { parseCards: parseDeckCards, cardToString } = deckModule;
+const { parseCards: parseDeckCards, cardToString } = cardHelpers;
 
 export const SIX_MAX_POSITIONS = Object.freeze(['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB']);
 export const NINE_MAX_POSITIONS = Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
