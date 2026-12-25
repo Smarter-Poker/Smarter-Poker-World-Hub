@@ -40,6 +40,7 @@ import { runWelcomeBack } from '../../../src/lib/welcomeBack/run.mjs';
 import { runRelaunchNotice } from '../../../src/lib/tournamentRelaunch/notice.mjs';
 import { runPlayerAnnouncements } from '../../../src/lib/playerAnnouncements/notice.mjs';
 import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { runLowChipsNotices } from '../../../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
 import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
@@ -159,6 +160,22 @@ async function handler(req, res) {
             console.error('[lifecycle-retention]', lifecycle.error);
         }
 
+        // Out of chips or very low (2026-12-24): one email, text and push to
+        // re-up or deposit. Every hour, so a bust is caught the same day; the
+        // database hands out each notice once. `?lowChipsDry=1` only counts.
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let lowChips = null;
+        try {
+            lowChips = await runLowChipsNotices(sb, {
+                dryRun: req.query?.lowChipsDry === '1',
+                notifyFn: notify,
+                deadline: startedAt + 291_000,
+            });
+        } catch (e) {
+            lowChips = { error: String(e?.message || e) };
+            console.error('[low-chips]', lowChips.error);
+        }
+
         // Poker Academy evening reminders (2026-12-05): a streak that ends
         // tonight or Mistake Vault cards that are due. Acts only from 17:00 to
         // 21:59 America/Chicago, at most one reminder per player per Academy
@@ -233,6 +250,19 @@ async function handler(req, res) {
             console.error('[referral-verification]', referralVerification.error);
         }
 
+        // December signup chips owed for 48 hours are named to the club owner, once
+        // per player (2026-12-24). The database picks who, 9 AM to 11 PM Central,
+        // and pays nothing: the player's own app open does. Isolated try/catch.
+        let owedChipsNotice = null;
+        try {
+            const { data: named, error: namedErr } = await sb.rpc('fn_tell_owners_about_owed_signup_chips');
+            if (namedErr) throw namedErr;
+            owedChipsNotice = { named: Number(named || 0) };
+        } catch (e) {
+            owedChipsNotice = { error: String(e?.message || e) };
+            console.error('[owed-signup-chips]', owedChipsNotice.error);
+        }
+
         // Authoritative ticket-queue reconciliation + silent-failure funnel health
         // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
         // records a production alert while CAPI delivery or 24h lead follow-ups stall.
@@ -287,9 +317,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

@@ -1,0 +1,176 @@
+/**
+ * `low_chips` lifecycle trigger (Dan, 2026-12-24: "send an email and text if
+ * they are out of chips, or very low to re up and or deposit").
+ *
+ * Also the promo reminder approved the same day: locked promo chips and no play
+ * for 7 days. It is one more stage of the same list, so skips and caps are shared.
+ *
+ * The database decides who is OUT, LOW or holding a PROMO, who may not be contacted and whether
+ * the First Deposit Bonus is theirs (fn_low_chips_candidates), and hands out
+ * each notice once (fn_low_chips_claim: one per spell, one per 7 days, two per
+ * 30 days, all channels together). This module sends it.
+ *
+ * Unlike the daily triggers it runs on every hourly fire, so a bust is caught
+ * the same day, and it keeps its receipts in public.low_chip_notices, so it
+ * neither trips nor uses the daily gate of the other three.
+ *
+ * It fails closed: if the players, their choices or the unsubscribe list cannot
+ * be read, it throws and nobody is contacted. A crash after a claim means one
+ * missed notice, never two: texts have no idempotency key.
+ */
+import { sendSms as defaultSendSms } from '../dailyDigest/delivery.mjs';
+import {
+    DEFAULT_PROMO_FROM,
+    DEFAULT_SITE_URL,
+    makeUnsubscribeToken,
+    normalizeDeliverableEmail,
+    sendablePhone,
+} from './dispatch.mjs';
+import { LOW_CHIPS_REPLY_TO, buildLowChipsCopy } from './lowChipsEmail.mjs';
+import {
+    SYNTHETIC_USERNAME_RE,
+    defaultSendLifecycleEmail,
+    isSourceSuppressedForLifecycle,
+    renderLifecycleEmail,
+} from './lifecycleEngine.mjs';
+
+export const SEND_FROM_HOUR = 9;
+export const SEND_UNTIL_HOUR = 20;
+const DEFAULT_TZ = 'America/Chicago';
+
+/** 9 AM to 8 PM on the player's own clock, Chicago when we do not know it. */
+export function inSendHours(timezone, now = new Date()) {
+    const hourIn = (timeZone) => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(now));
+    let hour;
+    try { hour = hourIn(timezone || DEFAULT_TZ); } catch { hour = hourIn(DEFAULT_TZ); }
+    return hour >= SEND_FROM_HOUR && hour < SEND_UNTIL_HOUR;
+}
+
+async function loadCandidates(sb) {
+    const { data, error } = await sb.rpc('fn_low_chips_candidates');
+    if (error || !Array.isArray(data)) throw new Error(`low chips players unreadable: ${error?.message || 'no rows returned'}`);
+    return data;
+}
+
+/** Who asked, on the newsletter list, not to be mailed (unsubscribed, wire only, snoozed). */
+async function loadSuppressions(sb, nowMs) {
+    const emails = new Set();
+    const users = new Set();
+    const phones = new Set();
+    for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('newsletter_subscribers')
+            .select('id, email, user_id, is_active, source').order('id', { ascending: true }).range(from, from + 999);
+        if (error || !Array.isArray(data)) throw new Error(`unsubscribe list unreadable: ${error?.message || 'no rows returned'}`);
+        for (const row of data) {
+            if (row.is_active !== false && !isSourceSuppressedForLifecycle(row.source, nowMs)) continue;
+            const raw = String(row.email || '').trim();
+            if (/^sms:/i.test(raw)) phones.add(sendablePhone(raw));
+            else emails.add(normalizeDeliverableEmail(raw));
+            if (row.user_id) users.add(String(row.user_id));
+        }
+        if (data.length < 1000) return { emails, users, phones };
+    }
+}
+
+/** What this player gets now, or why nothing. Pure. */
+export function decideLowChips(row, suppressed, now = new Date()) {
+    const email = normalizeDeliverableEmail(row.email);
+    if (row.blocked) return { skip: row.blocked };
+    if (SYNTHETIC_USERNAME_RE.test(String(row.username || ''))) return { skip: 'test_account' };
+    const given = sendablePhone(row.phone);
+    const phone = row.sms_consent === true && !suppressed.phones.has(given) ? given : null;
+    const listed = suppressed.users.has(String(row.user_id)) || (email !== null && suppressed.emails.has(email));
+    // Off for email and push. A text the player asked for by name still goes.
+    const off = row.marketing_off === true ? 'marketing_off' : listed ? 'unsubscribed' : null;
+    if (off && !phone) return { skip: off };
+    if (!inSendHours(row.timezone, now)) return { skip: 'quiet_hours' };
+    return { email: off ? null : email, phone, push: !off && (row.stage === 'promo' || row.reload_pushed !== true) };
+}
+
+const bump = (map, key) => { map[key] = (map[key] || 0) + 1; };
+
+export async function runLowChipsNotices(sb, {
+    dryRun = true,
+    now = new Date(),
+    limit = 50,
+    deadline = Infinity,
+    siteUrl = DEFAULT_SITE_URL,
+    sendEmailFn = defaultSendLifecycleEmail,
+    sendSmsFn = defaultSendSms,
+    notifyFn = null,
+} = {}) {
+    const rows = await loadCandidates(sb);
+    const suppressed = rows.length ? await loadSuppressions(sb, now.getTime()) : null;
+    const out = { dryRun, due: { out: 0, low: 0, promo: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
+
+    const due = [];
+    for (const row of rows) {
+        const plan = decideLowChips(row, suppressed, now);
+        if (plan.skip) { bump(out.skipped, plan.skip); continue; }
+        due.push({ row, plan });
+        out.due[row.stage] += 1;
+        if (plan.email) out.withEmail += 1;
+        if (plan.phone) out.withText += 1;
+        if (row.bonus_percent) out.withBonus += 1;
+        if (row.host_kind) out.withHost += 1;
+    }
+    if (dryRun) return out;
+
+    const site = String(siteUrl).replace(/\/+$/, '');
+    for (const { row, plan } of due.slice(0, limit)) {
+        if (Date.now() >= deadline) { out.stoppedAtDeadline = true; break; }
+        const { data: claim, error } = await sb.rpc('fn_low_chips_claim', {
+            p_user: row.user_id, p_stage: row.stage, p_bust_key: row.bust_key,
+        });
+        if (error || !claim?.ok) { bump(out.skipped, error ? 'claim_failed' : claim?.reason || 'claim_failed'); continue; }
+
+        const lowChips = {
+            stage: row.stage, chips: Number(row.chips), clubId: row.club_id, clubName: row.club_name,
+            bonusPercent: Number(row.bonus_percent) || 0, bonusMax: Number(row.bonus_max) || 0,
+            hostKind: row.host_kind || null, code: claim.code || null,
+            promo: row.promo || null, timezone: row.timezone || null,
+        };
+        const copy = buildLowChipsCopy(lowChips, site);
+        const channels = {};
+        if (plan.email) {
+            const token = encodeURIComponent(makeUnsubscribeToken(plan.email));
+            const unsubscribeUrl = `${site}/api/news/subscribe?unsubscribe=${token}`;
+            const mail = renderLifecycleEmail({
+                trigger: 'low_chips', username: row.username, userId: row.user_id, lowChips, siteUrl: site,
+                unsubscribeUrl, preferencesUrl: `${site}/hub/email-preferences?token=${token}`,
+            });
+            channels.email = await attempt(() => sendEmailFn({
+                to: [plan.email], subject: mail.subject, html: mail.html, text: mail.text,
+                from: process.env.NEWS_DIGEST_FROM || DEFAULT_PROMO_FROM,
+                replyTo: LOW_CHIPS_REPLY_TO,
+                idempotencyKey: `low-chips:${claim.id}`,
+                headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+            }));
+            if (channels.email === 'sent') out.emailed += 1;
+        }
+        if (plan.phone) {
+            channels.sms = await attempt(() => sendSmsFn(copy.sms, { to: plan.phone, sb }));
+            if (channels.sms === 'sent') out.texted += 1;
+        }
+        if (notifyFn && plan.push) {
+            channels.push = await attempt(() => notifyFn(sb, {
+                userId: row.user_id, type: 'bonus', title: copy.headline, body: copy.body,
+                url: copy.path, tag: `low-chips:${claim.id}`, data: { source: 'low_chips', stage: row.stage, club_id: row.club_id },
+            }));
+            if (channels.push === 'sent') out.pushed += 1;
+        }
+        out.failed += Object.values(channels).filter((c) => c !== 'sent').length;
+        const { error: finishError } = await sb.rpc('fn_low_chips_finish', { p_id: claim.id, p_channels: channels });
+        if (finishError) bump(out.skipped, 'receipt_not_saved');
+    }
+    return out;
+}
+
+async function attempt(send) {
+    try {
+        const res = await send();
+        return res?.ok ? 'sent' : `failed: ${String(res?.error || res?.refused || 'refused').slice(0, 160)}`;
+    } catch (e) {
+        return `failed: ${String(e?.message || e).slice(0, 160)}`;
+    }
+}

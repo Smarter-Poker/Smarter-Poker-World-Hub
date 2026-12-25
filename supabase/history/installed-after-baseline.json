@@ -2965,6 +2965,36 @@
       "sha256": "7c261b74afafc353800b0f69e212dc37a10fa37a21b748a9d23d5824d6763e2b",
       "installedVersion": "20261224160508",
       "installedName": "the_ticket_queue_link_says_admin"
+    },
+    {
+      "path": "supabase/migrations/20261224200749_offerwall_settle_names_a_payout_below_one_diamond.sql",
+      "sha256": "6d47cab55dedeafe82528dedd63741a8eddca2d9e7cf10b5bd41fb4e9b930d5b",
+      "installedVersion": "20261224210456",
+      "installedName": "offerwall_settle_names_a_payout_below_one_diamond"
+    },
+    {
+      "path": "supabase/migrations/20261223171047_offerwall_ledger_is_readable_by_the_server_that_checks_it.sql",
+      "sha256": "44e0248e601ebe1e6a239f33bee08c58e0a512ffc0433042c30cd1dbab519ecd",
+      "installedVersion": "20261224230433",
+      "installedName": "offerwall_ledger_is_readable_by_the_server_that_checks_it"
+    },
+    {
+      "path": "supabase/migrations/20261223011158_trivia_silent_horse_alarm_waits_for_each_due_time.sql",
+      "sha256": "5f3d12e71ca058ee635d182118bd8ad4a54ac5a6dfaa68589ffe388ffffdb2db",
+      "installedVersion": "20261225000604",
+      "installedName": "trivia_silent_horse_alarm_waits_for_each_due_time"
+    },
+    {
+      "path": "supabase/migrations/20261225023000_low_chips_notice_tables.sql",
+      "sha256": "e59965cccc384f3fcd2ca35553e605840369b8fadcd3624e9ced2a73fd150703",
+      "installedVersion": "20261225023000",
+      "installedName": "low_chips_notice_tables"
+    },
+    {
+      "path": "supabase/migrations/20261225023108_low_chips_notice_functions.sql",
+      "sha256": "5ef99121a7ea8c2daf36fdd93b8b245d86426e612492385a31a8630d6a67362b",
+      "installedVersion": "20261225023108",
+      "installedName": "low_chips_notice_functions"
     }
   ]
 }

@@ -80,4 +80,14 @@ jobs:
               echo "::error::Conflict markers found in tracked files. Resolve them before merging."
               exit 1
           fi
+          # Indented markers too: a stash pop leaves them inside JSX and JSDoc
+          # blocks. This was CHECK 4 of the safety gate until 2026-12-24.
+          # deploy-autofix.js names the markers in its own detection logic.
+          if grep -rn '<<<<<<< \|>>>>>>>' \
+               --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' --include='*.json' \
+               --exclude-dir=node_modules --exclude-dir=.next --exclude='deploy-autofix.js' \
+               src/ pages/ data/; then
+              echo "::error::Conflict markers found inside a source file. Resolve them before merging."
+              exit 1
+          fi
           echo "OK — no conflict markers."

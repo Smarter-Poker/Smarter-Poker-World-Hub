@@ -1,5 +1,6 @@
 import { VipMasthead } from '../vip/VipKit';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import styles from './VerifyWelcomeChoice.module.css';
 
 /*
@@ -20,11 +21,16 @@ import styles from './VerifyWelcomeChoice.module.css';
  * `introState` is the account's monthly price answer from vipIntroPrompt.mjs:
  * 'intro' or 'verify' show the $1 offer; 'regular' (not eligible, or not
  * known yet) shows the regular price and promises no Diamonds or chips.
+ *
+ * `decemberChips` (an account made Dec 23 to 31, 2026): verifying the phone alone
+ * also pays 25 free chips, and the $1 signup pays another 25 (Dan, 2026-12-23).
+ * Until 2026-12-24 this screen told those players the phone pays "No VIP Or
+ * Chips", so a new player who read it had no reason to verify and got nothing.
  */
 
 const P = VIP_SIGNUP_PROMO;
 
-export function welcomeChoiceCopy(introState) {
+export function welcomeChoiceCopy(introState, decemberChips = false) {
     const dollar = introState === 'intro' || introState === 'verify';
     return {
         title: 'Pick Your Welcome',
@@ -32,7 +38,7 @@ export function welcomeChoiceCopy(introState) {
         vip: dollar
             ? {
                 title: VIP_SIGNUP_PROMO_COPY.offerTitle,
-                line: `1 Month Of VIP, ${P.diamonds} Diamonds And ${P.chips} Chips`,
+                line: `1 Month Of VIP, ${P.diamonds} Diamonds And ${decemberChips ? 'Another ' : ''}${P.chips} Chips`,
                 note: `Card Needed. Then $20/Month, Cancel Anytime. Available Once Per Account With A Verified Phone.`,
             }
             : {
@@ -42,8 +48,10 @@ export function welcomeChoiceCopy(introState) {
             },
         phone: {
             title: 'Verify Phone Only',
-            line: `${P.phoneDiamonds} Free Diamonds`,
-            note: 'No Card Needed. Once Per Account. No VIP Or Chips.',
+            line: decemberChips ? `${P.chips} Free Chips And ${P.phoneDiamonds} Diamonds` : `${P.phoneDiamonds} Free Diamonds`,
+            note: decemberChips
+                ? 'No Card Needed. Once Per Account. Your Chips Go To Your KINGS CLUB Wallet.'
+                : 'No Card Needed. Once Per Account. No VIP Or Chips.',
         },
         skip: {
             title: 'Skip For Now',
@@ -69,8 +77,8 @@ function Choice({ kind, words, onPick, disabled, primary = false }) {
     );
 }
 
-export default function VerifyWelcomeChoice({ introState = 'regular', onChooseVip, onChoosePhone, onSkip, busy = false }) {
-    const words = welcomeChoiceCopy(introState);
+export default function VerifyWelcomeChoice({ introState = 'regular', onChooseVip, onChoosePhone, onSkip, busy = false, signedUpAt = null }) {
+    const words = welcomeChoiceCopy(introState, isDecemberSignup(signedUpAt));
     return (
         <main className={styles.page}>
             <div className={styles.stack}>

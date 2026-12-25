@@ -55,6 +55,7 @@ async function loadLedgerRows(supabase, userId) {
       : filtered;
     const limited = typeof ordered?.limit === 'function' ? ordered.limit(500) : ordered;
     const { data, error } = await limited;
+    if (error) console.error('[offerwall/feed] completed offers could not be read:', error.message);
     return !error && Array.isArray(data) ? data : [];
   } catch {
     return [];

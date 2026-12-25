@@ -37,6 +37,10 @@
       "kind": "twin-event",
       "via": "pages/api/cron/meta-oauth-canary.js posts :resolved twin naming open firing MetaOAuthCanaryFailed rows when report.ok && report.warnings.length === 0"
     },
+    "micro-task-engine": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/engine/syncAlerts.mjs (called daily by pages/api/cron/micro-task-sync.js) posts a resolved event naming every open firing row once that provider's catalog sync succeeds, or once a sync finishes after one that stopped, or once a partner whose postback check failed passes it again"
+    },
     "openclaw": {
       "kind": "twin-event",
       "via": "src/lib/training/driftAuditCron.mjs (resolveOpenDriftAuditAlerts) posts :resolved twins when training cache drift audit completes healthy"
@@ -86,9 +90,17 @@
       "kind": "twin-event",
       "via": "src/lib/ops/scheduledJobWatch.mjs (called every 5 minutes by pages/api/cron/critical-pager.js) posts a resolved event naming each open firing row whose job or function scheduled_job_watch_v1 no longer reports"
     },
+    "worldhub.commander-save-watch": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/commanderSaveWatch.mjs (called every 5 minutes by pages/api/cron/critical-pager.js), through jobWatchEvents in src/lib/ops/scheduledJobWatch.mjs, posts a resolved event naming each open firing row whose save has not been refused in the last 2 hours of commander_system_log"
+    },
     "worldhub.offerwall-settlement": {
       "kind": "twin-event",
       "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
+    },
+    "worldhub.offerwall-ledger": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/ledgerReadAlert.mjs (checkLedgerReadable, called daily by pages/api/cron/micro-task-sync.js) posts a resolved event naming every open firing row once the server reads offerwall_ledger again"
     },
     "worldhub.signup-funnel-health": {
       "kind": "twin-event",
@@ -105,7 +117,11 @@
     "worldhub.magazine-watch": {
       "kind": "in-function",
       "resolver": "src/lib/magazine/magazineWatchdog.mjs watchMagazine (run by pages/api/cron/critical-pager.js every five minutes)",
-      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that subject: the daily refresh has a success within 810 minutes and its last run did not fail, or the month's issue is published"
+      "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that problem: the daily refresh has a success within 810 minutes and its last run did not fail (failed and stale are one problem and close together), or the month's issue is published"
+    },
+    "worldhub.trivia-failover": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/triviaFailoverDriver.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the failover check succeeds again"
     },
     "worldhub.trivia-money-watch": {
       "kind": "twin-event",

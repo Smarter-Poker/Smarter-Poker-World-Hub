@@ -336,6 +336,31 @@ async function fetchSurveysSafe({ fetchImpl, env, userId, ip, userAgent, country
   }
 }
 
+/** What the partner said when it refused us, short and without our keys. */
+async function refusalReason(response, env) {
+  let text = '';
+  try {
+    text = await response.text();
+  } catch {
+    return '';
+  }
+  try {
+    const body = JSON.parse(text);
+    const error = body?.error && typeof body.error === 'object' ? body.error : body;
+    const said = [error?.code, error?.message, typeof body?.error === 'string' ? body.error : '']
+      .filter((part) => typeof part === 'string' && part.trim());
+    if (said.length) text = said.join(' ');
+  } catch {
+    // Not JSON (an edge or firewall page); its text is the reason.
+    text = text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ');
+  }
+  for (const name of OFFERWALLGG_REQUIRED_ENV) {
+    const value = envValue(env, name);
+    if (value) text = text.split(value).join('[key]');
+  }
+  return text.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
 async function fetchOffers(ctx = {}) {
   const env = ctx.env || process.env;
   const userId = String(ctx.userId || '').trim();
@@ -369,7 +394,8 @@ async function fetchOffers(ctx = {}) {
   ]);
 
   if (!firstOffersResponse.ok) {
-    throw new Error(`offerwallgg_http_${firstOffersResponse.status}`);
+    const reason = await refusalReason(firstOffersResponse, env);
+    throw new Error(`offerwallgg_http_${firstOffersResponse.status}${reason ? `: ${reason}` : ''}`);
   }
 
   const firstPage = await readOffersPage(firstOffersResponse);

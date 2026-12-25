@@ -11,9 +11,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { isChicagoDailySyncWindow } from '../../../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
+import { recordCanaryAlerts, recordProviderSyncAlerts, recordSyncStoppedAlert } from '../../../src/lib/offerwall/engine/syncAlerts.mjs';
 import { enabledProviders } from '../../../src/lib/offerwall/providers.mjs';
 import { runLivePostbackCanary } from '../../../src/lib/offerwall/postbackCanary.mjs';
-import { recordOperationalAlerts, alertEventKey } from '../../../src/lib/operationalAlerts.mjs';
+import { checkLedgerReadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -48,54 +49,36 @@ async function handler(req, res) {
   }
 
   try {
+    await checkLedgerReadable(supabase);
+  } catch (error) {
+    console.error('[micro-task-sync] the ledger check did not finish:', error?.message || error);
+  }
+
+  try {
     const canary = await runLivePostbackCanary(enabledProviders(process.env), process.env);
-    if (!canary.ok) {
-      try {
-        await recordOperationalAlerts(canary.results.filter((row) => !row.ok).map((row) => ({
-          source: 'micro-task-engine',
-          event_key: alertEventKey({ canary: row.id, day: new Date().toISOString().slice(0, 10) }),
-          alertname: 'MicroTaskPostbackCanaryFailed',
-          status: 'firing',
-          severity: 'error',
-          payload: { provider: row.id, ...row, summary: `The ${row.id} postback failed its daily check` },
-        })));
-      } catch (_) {
-        // The result is still stored with the sync and shown to operators.
-      }
+    let alertsRecorded = true;
+    try {
+      await recordCanaryAlerts(canary.results);
+    } catch (error) {
+      // The result is still stored with the sync and shown to operators.
+      alertsRecorded = false;
+      console.error('[micro-task-sync] postback check alerts were not recorded:', error?.message || error);
     }
     const result = await runMicroTaskSync({ supabase, env: process.env, canary });
-    const failed = (result.providers || []).filter((item) => item.ok === false);
-    if (failed.length) {
-      try {
-        await recordOperationalAlerts(failed.map((item) => ({
-          source: 'micro-task-engine',
-          event_key: alertEventKey({ provider: item.id, day: new Date().toISOString().slice(0, 10) }),
-          alertname: 'MicroTaskProviderSyncFailed',
-          status: 'firing',
-          severity: 'warning',
-          payload: {
-            provider: item.id,
-            error: item.error,
-            keptLastGood: true,
-          },
-        })));
-      } catch (_) {
-        // Catalog keep-last-good is the primary safeguard.
-      }
+    try {
+      await recordProviderSyncAlerts(result.providers);
+    } catch (error) {
+      // Offers were kept, so the sync still succeeded; the lost alert is said.
+      alertsRecorded = false;
+      console.error('[micro-task-sync] provider alerts were not recorded:', error?.message || error);
     }
-    return res.status(200).json({ success: true, ...result });
+    return res.status(200).json({ success: true, ...result, alertsRecorded });
   } catch (error) {
     try {
-      await recordOperationalAlerts([{
-        source: 'micro-task-engine',
-        event_key: alertEventKey({ job: 'micro-task-sync', day: new Date().toISOString().slice(0, 10) }),
-        alertname: 'MicroTaskSyncFailed',
-        status: 'firing',
-        severity: 'error',
-        payload: { error: error?.message || 'sync_failed' },
-      }]);
-    } catch (_) {
+      await recordSyncStoppedAlert(error?.message || 'sync_failed');
+    } catch (alertError) {
       // Cron health still records the failure.
+      console.error('[micro-task-sync] the stopped-sync alert was not recorded:', alertError?.message || alertError);
     }
     return res.status(500).json({
       success: false,

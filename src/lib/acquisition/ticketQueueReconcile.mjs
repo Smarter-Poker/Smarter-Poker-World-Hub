@@ -13,6 +13,7 @@
  *      - Meta CAPI `0% meta_sent` over 24h (distinguishing unset `META_CAPI_TOKEN` vs API failures)
  *      - Unmatched Meta leads > 24h old with zero scheduled 24h follow-ups
  *      - Elevated `oauth_blocked_iab` or `oauth_error` drop-offs on invite links
+ *      - Players refused when they accept the Club Arena terms
  */
 
 import { sendMetaCrmConversion, sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
@@ -254,6 +255,79 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
   return out;
 }
 
+/**
+ * True only when somebody whose one way in is this provider signed in after
+ * `sinceMs`. An account that cannot be read proves nothing, so the caller still
+ * reports the drop.
+ */
+async function providerStillSignsPeopleIn(supabase, users, provider, sinceMs) {
+  if (typeof supabase?.auth?.admin?.getUserById !== 'function') return false;
+  const ids = users
+    .filter((u) => {
+      const ways = u?.app_metadata?.providers;
+      return u?.id && Array.isArray(ways) && ways.length === 1 && String(ways[0]).toLowerCase() === provider;
+    })
+    .slice(0, 100)
+    .map((u) => u.id);
+  for (let start = 0; start < ids.length; start += 10) {
+    const seen = await Promise.all(ids.slice(start, start + 10).map(async (id) => {
+      try {
+        const { data, error } = await supabase.auth.admin.getUserById(id);
+        return !error && Date.parse(data?.user?.last_sign_in_at || '') >= sinceMs;
+      } catch {
+        return false;
+      }
+    }));
+    if (seen.includes(true)) return true;
+  }
+  return false;
+}
+
+// What /api/club-arena/accept-tos answers when it or the database will not take
+// the revision the page sent. One player with an old tab open is ordinary. Two in
+// two hours means nobody can get in: on 2026-12-23 the database moved to a new
+// revision before the page did, three players were stuck, and no alert fired.
+export const TERMS_REFUSAL_MESSAGE = 'Terms have changed. Refresh Club Arena before accepting';
+const TERMS_REFUSAL_WINDOW_MS = 2 * 60 * 60 * 1000;
+const TERMS_REFUSAL_PLAYERS = 2;
+
+const EMAIL_STEP_MIN_ASKED = 3;
+const EMAIL_STEP_GRACE_MS = 60 * 60 * 1000;
+
+/**
+ * Players asked for an email after an OAuth sign-in that shared none, and how
+ * many new accounts still have none. The last hour is left out: they may still be
+ * opening the confirmation link. Accounts are read only when enough were asked.
+ */
+async function readOauthEmailStep(supabase, authRows, nowMs) {
+  const ripe = authRows.filter((r) => r?.section === 'oauth_no_email'
+    && Date.parse(r.created_at) <= nowMs - EMAIL_STEP_GRACE_MS);
+  // One person can reach the page several times; `attr` is their browser's own id.
+  const asked = new Set(ripe.map((r, i) => /[?&]attr=([0-9a-f]+)/.exec(r.url || '')?.[1] || `row-${i}`)).size;
+  const out = { asked24h: asked, unfinished24h: 0, error: null };
+  if (asked < EMAIL_STEP_MIN_ASKED) return out;
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id')
+      .or('email.is.null,email.eq.') // handle_new_user stores '' for no email
+      .gte('created_at', new Date(nowMs - 24 * 60 * 60 * 1000).toISOString())
+      .lte('created_at', new Date(nowMs - EMAIL_STEP_GRACE_MS).toISOString())
+      .limit(50);
+    if (error) throw error;
+    // The profile can lack an email the account has, so the account decides.
+    for (const { id } of data || []) {
+      const { data: found, error: userError } = await supabase.auth.admin.getUserById(id);
+      if (userError) throw userError;
+      const user = found?.user;
+      if (user && !user.email && user.app_metadata?.provider !== 'phone') out.unfinished24h += 1;
+    }
+  } catch (error) {
+    out.error = error;
+  }
+  return out;
+}
+
 export async function evaluateSilentFunnelHealth(
   supabase,
   { env = process.env, windowHours = 24, nowMs = Date.now() } = {},
@@ -277,6 +351,8 @@ export async function evaluateSilentFunnelHealth(
   let chipOffersPending7d = 0;
   let chipOffersClaimed7d = 0;
   let clientAuthErrors24h = 0;
+  let termsRefusedPlayers2h = 0;
+  let emailStep = { asked24h: 0, unfinished24h: 0 };
 
   if (supabase && typeof supabase.from === 'function') {
     const safeQuery = (fn) => {
@@ -286,7 +362,7 @@ export async function evaluateSilentFunnelHealth(
         return Promise.resolve({ data: [], error });
       }
     };
-    const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
+    const [capiRes, leadsRes, funnelRes, offersRes, crashRes, termsRes] = await Promise.all([
       safeQuery(() => supabase
         .from('meta_conversion_receipts')
         .select('event_name, dedupe_key, meta_sent')
@@ -311,10 +387,16 @@ export async function evaluateSilentFunnelHealth(
         .limit(500)),
       safeQuery(() => supabase
         .from('client_crash_log')
-        .select('section')
+        .select('section, url, created_at')
         .eq('boundary', 'auth')
         .gte('created_at', cutoff24h)
         .limit(200)),
+      safeQuery(() => supabase
+        .from('client_error_events')
+        .select('user_id')
+        .eq('message', TERMS_REFUSAL_MESSAGE)
+        .gte('received_at', new Date(nowMs - TERMS_REFUSAL_WINDOW_MS).toISOString())
+        .limit(500)),
     ]);
 
     for (const r of capiRes?.data || []) {
@@ -351,14 +433,21 @@ export async function evaluateSilentFunnelHealth(
       if (o?.status === 'pending') chipOffersPending7d += 1;
       else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
     }
-    clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+    termsRefusedPlayers2h = new Set((termsRes?.data || []).map((e) => e?.user_id).filter(Boolean)).size;
+    const authRows = Array.isArray(crashRes?.data) ? crashRes.data : [];
+    // A provider that shares no email is not an error: the callback page asks for
+    // one. What can fail is that step, so it is measured by who never finished it.
+    clientAuthErrors24h = authRows.filter((r) => r?.section !== 'oauth_no_email').length;
+    emailStep = await readOauthEmailStep(supabase, authRows, nowMs);
 
     // A refused read counts as zero above, which is not proof that a problem ended.
     if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
     if (leadsRes?.error && !usedLeadRpc) unreadCodes.push('meta_lead_followups_stalled');
     if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
     if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
-    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike');
+    if (termsRes?.error) unreadCodes.push('club_arena_terms_refused');
+    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike', 'oauth_email_step_failing');
+    else if (emailStep.error) unreadCodes.push('oauth_email_step_failing');
   }
 
   if (!capiTokenConfigured) {
@@ -413,6 +502,22 @@ export async function evaluateSilentFunnelHealth(
     });
   }
 
+  if (termsRefusedPlayers2h >= TERMS_REFUSAL_PLAYERS) {
+    issues.push({
+      code: 'club_arena_terms_refused',
+      severity: 'critical',
+      message: `${termsRefusedPlayers2h} players pressed Accept on the Club Arena terms in the last 2h and were refused, so they cannot get in. Compare the revision in the live page, /api/club-arena/accept-tos and fn_ca_accept_terms_revision.`,
+    });
+  }
+
+  if (emailStep.asked24h >= EMAIL_STEP_MIN_ASKED && emailStep.unfinished24h >= emailStep.asked24h) {
+    issues.push({
+      code: 'oauth_email_step_failing',
+      severity: 'critical',
+      message: `${emailStep.asked24h} new players were asked to add an email after Facebook or Google sign-in in the last ${windowHours}h and none finished.`,
+    });
+  }
+
   // Zero-signup silence & provider-drop anomaly detection (daytime America/Chicago hours).
   let realSignups6h = null;
   let realSignups7d = null;
@@ -463,11 +568,18 @@ export async function evaluateSilentFunnelHealth(
             const share7d = count7d / Math.max(1, realSignups7d);
             const count12h = last12hUsers.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
             if (share7d >= 0.2 && count12h === 0) {
+              // Twelve quiet hours are not a fault while people still sign in
+              // through the provider. Signup can break on its own, so a day
+              // without one is reported even then.
+              const cut24h = nowMs - 24 * 60 * 60 * 1000;
+              const count24h = users.filter((u) => String(u?.provider || '').toLowerCase() === prov
+                && Date.parse(u?.created_at || '') >= cut24h).length;
+              if (count24h > 0 && await providerStillSignsPeopleIn(supabase, users, prov, cut12h)) continue;
               providerDrop = prov;
               issues.push({
                 code: `provider_drop_${prov}`,
                 severity: 'warning',
-                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last 12h despite ${last12hUsers.length} total signups (7d share: ${Math.round(share7d * 100)}%).`,
+                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last ${count24h > 0 ? 12 : 24}h despite ${last12hUsers.length} total signups in the last 12h (7d share: ${Math.round(share7d * 100)}%).`,
               });
             }
           }
@@ -512,6 +624,7 @@ export async function evaluateSilentFunnelHealth(
       clientAuthErrors: {
         total24h: clientAuthErrors24h,
       },
+      emailStep: { asked24h: emailStep.asked24h, unfinished24h: emailStep.unfinished24h },
     },
   };
 }

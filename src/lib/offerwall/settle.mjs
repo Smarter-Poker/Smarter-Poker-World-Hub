@@ -198,8 +198,9 @@ export function createMemoryLedger() {
         const want = Math.max(0, Math.trunc(Number(event.diamonds) || 0));
         const diamonds = cap === null ? want : Math.min(want, Math.max(0, cap - used));
         if (diamonds <= 0) {
-          rows.set(id, { ...event, userId, status: 'daily_cap', diamonds: 0 });
-          return { ok: true, status: 'daily_cap', diamonds: 0 };
+          const status = want <= 0 ? 'below_one_diamond' : 'daily_cap';
+          rows.set(id, { ...event, userId, status, diamonds: 0 });
+          return { ok: true, status, diamonds: 0 };
         }
         balances.set(userId, (balances.get(userId) || 0) + diamonds);
         daily.set(dayKey, used + diamonds);

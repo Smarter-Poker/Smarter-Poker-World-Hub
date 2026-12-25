@@ -60,9 +60,9 @@ import {
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
-import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
+import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun, writerRefusal } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { PREFLIGHT_JOB, runReleasePreflight } from '../../../src/lib/magazine/releasePreflight.mjs';
-import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { featureWireSinceDay, runFeatureWire, takeBackupWriterUses } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
@@ -660,7 +660,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     // that read GitHub cleanly (up to a week), so missed features still bank.
     const readMeta = deps.readDailyRunMeta || readDailyRunMeta;
     const meta = await readMeta(sb);
-    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.last_success_at || '', now });
+    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.writer_down_since || meta?.last_success_at || '', now });
     const featureWire = await wire(sb, { now, sinceDay, registry: RELEASE_NOTES, siteUrl });
     const period = currentIssuePeriod();
     // Step 2: retell this month's outlet stories in our own words before the
@@ -668,7 +668,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     const desk = deps.runOwnWordsDesk || runOwnWordsDesk;
     let ownWords;
     try {
-        ownWords = await desk(sb, { period, limit: 48 });
+        ownWords = await desk(sb, { period, limit: 48, startWithinMs: 50_000 });
     } catch (err) {
         ownWords = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
     }
@@ -1263,9 +1263,14 @@ export default async function handler(req, res) {
                 throw err;
             }
             const failure = dailyRefreshFailure(refreshed);
+            const writerError = writerRefusal(refreshed);
             const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
-            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
-            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, published: false });
+            // The backup writer's work this run: the main account still refuses
+            // while the write-ups keep coming, and the record says so.
+            const backup = takeBackupWriterUses();
+            const writerBackup = backup.uses > 0 ? { uses: backup.uses, main_writer_problem: backup.reason, at: new Date().toISOString() } : null;
+            await recordMagazineRun(sb, DAILY_JOB, { failure, writerError, startedMs, meta: { ...(wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {}), writer_backup: writerBackup } });
+            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, writerWaiting: writerError || null, published: false });
         }
 
         // The scheduled 1st-of-month release: publishes online only when the

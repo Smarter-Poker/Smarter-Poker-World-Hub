@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { isDecemberSignup } from '../src/lib/decemberSignupChips.mjs';
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../src/components/gates/VerificationConsole.jsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
 const exports = {};
-vm.runInNewContext(compiled, { exports, require: (name) => name.endsWith('.css') ? new Proxy({}, { get: (_, key) => String(key) }) : name === 'next/link' ? 'a' : require(name) });
+vm.runInNewContext(compiled, { exports, require: (name) => name.endsWith('.css') ? new Proxy({}, { get: (_, key) => String(key) }) : name === 'next/link' ? 'a' : name.endsWith('decemberSignupChips.mjs') ? { isDecemberSignup } : require(name) });
 const Console = exports.default;
 function nodes(node) { return [node, ...[node?.props?.children].flat(Infinity).filter(Boolean).flatMap(nodes)]; }
 function fixture(overrides = {}) {

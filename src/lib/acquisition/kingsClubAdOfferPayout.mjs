@@ -21,6 +21,7 @@
  */
 
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
+import { marketingFooter, optedOutOfEmail } from '../email/marketingFooter.mjs';
 import { hashClaimIpAddress } from '../email/emailVerifyCode.mjs';
 import { hashEmailForCrm, sendMetaActivationEvent } from '../meta/conversionsApi.mjs';
 import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
@@ -1033,16 +1034,18 @@ export async function runKingsClubAdOfferSweep(
           .eq('id', row.user_id)
           .maybeSingle();
         if (!prof?.email || typeof sendEmail !== 'function') continue;
+        if ((await optedOutOfEmail(supabase, [row.user_id])).has(row.user_id)) continue;
 
         const daysLeft = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
         const alias = cleanShort(prof.username, 40) || 'Player';
         const link = nextTournament35?.url || `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`;
         const stageTag = needs2d ? '2d' : '7d';
+        const foot = marketingFooter(row.user_id);
         const eRes = await sendEmail({
           to: prof.email,
           subject: `Reminder: Your 35 KINGS CLUB Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}`,
-          text: `Hey ${alias},\n\nYour free 35-chip KINGS CLUB tournament ticket expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Register for an upcoming 35-chip tournament before it expires:\n${link}\n\nGood luck at the tables,\nDan (KingFish) & Smarter.Poker`,
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 35 Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, do not let your free <strong>35-chip KINGS CLUB Tournament Ticket</strong> go unused!${nextTournament35?.name ? ` Next up: <strong>${escapeHtml(nextTournament35.name)}</strong>${nextTournament35.startLabel ? ` (${escapeHtml(nextTournament35.startLabel)})` : ''}.` : ''}</p><p style="margin:0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Use My 35 Ticket Now</a></p></div>`,
+          text: `Hey ${alias},\n\nYour free 35-chip KINGS CLUB tournament ticket expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Register for an upcoming 35-chip tournament before it expires:\n${link}\n\nGood luck at the tables,\nDan (KingFish) & Smarter.Poker` + foot.text,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 35 Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, do not let your free <strong>35-chip KINGS CLUB Tournament Ticket</strong> go unused!${nextTournament35?.name ? ` Next up: <strong>${escapeHtml(nextTournament35.name)}</strong>${nextTournament35.startLabel ? ` (${escapeHtml(nextTournament35.startLabel)})` : ''}.` : ''}</p><p style="margin:0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Use My 35 Ticket Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-ticket-expiry-warn:${row.ticket_id}:${stageTag}`,
         }).catch(() => ({ ok: false }));
         if (!eRes?.ok) {
@@ -1085,6 +1088,7 @@ export async function runKingsClubAdOfferSweep(
         .select('id, username, email, total_hands_played')
         .in('id', uids.slice(0, 25));
       const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      const optedOut = await optedOutOfEmail(supabase, uids);
 
       for (const row of paidRows) {
         const prof = profMap.get(row.user_id);
@@ -1114,19 +1118,21 @@ export async function runKingsClubAdOfferSweep(
             .is('first_hand_nudge_sent_at', null);
           continue;
         }
+        if (optedOut.has(row.user_id)) continue;
         const alias = cleanShort(prof.username, 40) || 'Player';
         const isTicket = row.offer_type === 'ticket35';
         const chipsLabel = chips25OfferLabel(row.offer_source || null);
         const url = isTicket
           ? `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`
           : 'https://smarter.poker/hub/club-arena/';
+        const foot = marketingFooter(row.user_id);
         const eRes = await sendEmail({
           to: prof.email,
           subject: isTicket
             ? 'Your 35 Free KINGS CLUB Ticket Is Sitting In Your Cashier'
             : 'Your 25 Free KINGS CLUB Chips Are Ready At The Tables',
-          text: `Hey ${alias},\n\nYour ${isTicket ? '35 Free Tournament Ticket is' : `${chipsLabel} are`} already live in KINGS CLUB waiting for your first hand!\n\nJump in now: ${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker`,
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : `${escapeHtml(chipsLabel)} are`}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>`,
+          text: `Hey ${alias},\n\nYour ${isTicket ? '35 Free Tournament Ticket is' : `${chipsLabel} are`} already live in KINGS CLUB waiting for your first hand!\n\nJump in now: ${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker` + foot.text,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : `${escapeHtml(chipsLabel)} are`}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-offer-first-hand-nudge:${row.user_id}`,
         }).catch(() => ({ ok: false }));
         if (!eRes?.ok) {
@@ -1166,7 +1172,9 @@ export async function runKingsClubAdOfferSweep(
         .select('id, username, email, total_hands_played')
         .in('id', uids.slice(0, 20));
       const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      const optedOut = await optedOutOfEmail(supabase, uids);
       for (const row of dormantRows) {
+        if (optedOut.has(row.user_id)) continue;
         const prof = profMap.get(row.user_id);
         if (!prof?.email) continue;
         if (Number(prof.total_hands_played || 0) > 0) {
@@ -1180,11 +1188,12 @@ export async function runKingsClubAdOfferSweep(
         const alias = cleanShort(prof.username, 40) || 'Player';
         const chipsLabel = chips25OfferLabel(row.offer_source || null);
         const url = 'https://smarter.poker/hub/club-arena/?welcome=chips';
+        const foot = marketingFooter(row.user_id);
         const eRes = await sendEmail({
           to: prof.email,
           subject: 'Your 25 Free KINGS CLUB Chips Are Still Waiting For Your First Hand',
-          text: `Hey ${alias},\n\nYour ${chipsLabel} are still sitting in your KINGS CLUB wallet - jump in and play your first hand tonight:\n${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker`,
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>`,
+          text: `Hey ${alias},\n\nYour ${chipsLabel} are still sitting in your KINGS CLUB wallet - jump in and play your first hand tonight:\n${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker` + foot.text,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-chips25-dormant-7d:${row.user_id}`,
         }).catch(() => ({ ok: false }));
         if (eRes?.ok) {

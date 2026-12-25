@@ -290,14 +290,19 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
         },
     });
     const icm = spots.find((s) => s.slug === SPOT_SLUG);
+    const asked = [];
     const writer = async ({ user }) => {
-        assert.match(user, /push-fold-10bb-btn-k5o/, 'the writer is given the month\'s spots');
-        return JSON.stringify({ spots: [{ slug: icm.slug, ...VALID }, { slug: spots[0].slug, ...VALID, headline: 'Bad', answerKey: 'Z' }] });
+        asked.push(user);
+        if (/push-fold-10bb-btn-k5o/.test(user)) return JSON.stringify({ spots: [{ slug: icm.slug, ...VALID }] });
+        return JSON.stringify({ spots: [{ slug: spots[0].slug, ...VALID, headline: 'Bad', answerKey: 'Z' }] });
     };
     const rows = [{ id: 'row-icm', source_id: icm.slug, metadata_json: { slug: icm.slug } }];
     const out = await desk.runStrategyDesk(fakeSb(rows), { period: '2026-12', apiKey: 'k', writer, upsertRows: async (_sb, r) => upserts.push(...r) });
     assert.equal(out.queued, 3);
     assert.equal(out.written, 1, 'the valid write-up is banked');
+    assert.equal(asked.filter((u) => u.includes(icm.slug)).length, 1, 'a write-up that passed is not asked for again');
+    assert.ok(asked.every((u) => spots.filter((x) => u.includes(`"slug":"${x.slug}"`)).length === 1), 'one spot a call');
+    assert.ok(asked.some((u) => /answer does not match the spot/.test(u)), 'a refused one goes back with its problem');
     assert.equal(out.rejected, 2);
     assert.equal(updates.length, 1);
     assert.equal(updates[0].id, 'row-icm');
@@ -319,8 +324,8 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
     const allRefused = await desk.runStrategyDesk(fakeSb([]), { period: '2026-12', apiKey: 'k', writer: async () => '{"spots":[]}' });
     assert.match(allRefused.errors[0], /all 3 write-ups refused/);
 
-    const { dailyRefreshFailure } = await import('../src/lib/magazine/magazineWatchdog.mjs');
-    assert.match(dailyRefreshFailure({ strategy: failing, liveDraft: {} }), /strategy desk: writer: writer answered 529/);
+    const { dailyRefreshFailure, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    assert.match(writerRefusal({ strategy: failing }), /writer answered 529/);
     assert.equal(dailyRefreshFailure({ strategy: out, liveDraft: {} }), '');
 
     const api = read('pages/api/news/magazine.js');
@@ -330,8 +335,42 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
     assert.match(body, /return \{ featureWire, ownWords, strategy, liveDraft \}/);
 });
 
+test('STRAT 8: the desk asks for what fits, and a refused write-up goes back once with what to correct', async () => {
+    // On 2026-12-24 the desk asked for up to 90 words in 410 characters, and refused all three it got.
+    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/45 to (\d+) words, never/)[1]);
+    assert.ok(longest * 6.5 <= desk.STRATEGY_ANALYSIS_MAX_CHARS, 'the words asked for fit the characters allowed');
+    assert.ok(longest >= 50);
+
+    const icm = strategySpotBySlug(SPOT_SLUG);
+    const banked = [];
+    const others = Object.values(strategySpotsForPeriod('2026-12')).filter((s) => s.slug !== SPOT_SLUG);
+    const q = { select: () => q, eq: (_c, v) => (q.patch ? (banked.push(v), (q.patch = null), Promise.resolve({ error: null })) : q), in: () => q, limit: async () => ({ data: [{ id: 'row', source_id: icm.slug, metadata_json: {} }], error: null }), update: (p) => ((q.patch = p), q) };
+    const sb = { from: () => q };
+    const long = { ...VALID, analysis: [`${VALID.analysis[0]} ${'More words here. '.repeat(30)}`] };
+    const asks = [];
+    const mine = () => asks.filter((u) => u.includes(icm.slug));
+    const writer = (tick = () => {}) => async ({ user }) => {
+        asks.push(user);
+        tick();
+        return JSON.stringify({ spots: [{ slug: icm.slug, ...(mine().length === 1 ? long : VALID) }] });
+    };
+    const out = await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer() });
+    assert.equal(mine().length, 2, 'the corrected one is done');
+    assert.match(mine()[1], /analysis length: \d+ words and \d+ characters, allowed 35 to 95 words and at most \d+ characters/, 'it is told what to correct');
+    // The other two are never answered: asked, then corrected twice at most.
+    for (const s of others) assert.equal(asks.filter((u) => u.includes(s.slug)).length, 3, s.slug);
+    assert.equal(out.written, 1);
+    assert.deepEqual(banked, ['row']);
+
+    // A slow first answer leaves no time for a second.
+    asks.length = 0;
+    let now = 0;
+    await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer(() => { now += 21_000; }), clock: () => now });
+    assert.equal(asks.length, 3, 'each spot once');
+});
+
 test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors fail the run (needs the API server packages)', async () => {
-    const { dailyRefreshFailure } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const { dailyRefreshFailure, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
     const { runDailyMagazineRefresh } = await import('../pages/api/news/magazine.js');
     const calls = [];
     const result = await runDailyMagazineRefresh(
@@ -349,7 +388,7 @@ test('STRAT 6b: runDailyMagazineRefresh calls the Strategy Desk and its errors f
     );
     assert.equal(calls.length, 1, 'the daily refresh runs the desk');
     assert.match(calls[0].period, /^\d{4}-\d{2}$/);
-    assert.match(dailyRefreshFailure(result), /strategy desk: writer key missing/, 'its errors reach the missed-update alert');
+    assert.match(writerRefusal(result), /writer key missing/, 'its errors reach the writer alert');
 });
 
 test('STRAT 7: every pool spot gets a signed card picture, not the fallback', async () => {

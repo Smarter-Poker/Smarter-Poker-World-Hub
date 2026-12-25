@@ -3,7 +3,8 @@
  *
  * Actions:
  *   - `preview` (GET or POST): dry-run queue inspection across `unverified_48h`,
- *     `welcome_back_21d`, and `vip_diamond_nudge` without sending or recording markers.
+ *     `welcome_back_21d`, `vip_diamond_nudge` and `low_chips` without sending or
+ *     recording markers. `low_chips` is sent by the hourly schedule, not `run`.
  *   - `test` (POST): sends 1 sample `[TEST]` lifecycle email to `testEmail`
  *     without recording ledger markers.
  *   - `run` (POST): executes due lifecycle retention triggers and records
@@ -28,6 +29,7 @@ import {
     runLifecycleRetention,
     sendTestLifecycleEmail,
 } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { runLowChipsNotices } from '../../../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -139,8 +141,15 @@ export default async function handler(req, res) {
                     htmlPreviews[trigger] = '';
                 }
             }
+            let lowChips;
+            try {
+                lowChips = await runLowChipsNotices(sb, { dryRun: true });
+            } catch (e) {
+                lowChips = { error: String(e?.message || e) };
+            }
             return res.status(200).json({
                 ...preview,
+                lowChips,
                 htmlPreviews,
                 htmlPreview: htmlPreviews.welcome_back_21d || '',
             });

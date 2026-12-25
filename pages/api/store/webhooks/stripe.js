@@ -1961,6 +1961,12 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
             userId,
             paymentContext,
         });
+        // The first charge has not gone through. Nothing was bought yet, and
+        // Stripe sends its own events when it is paid or expires.
+        if (discounted.awaitingPayment) {
+            console.info(`[stripe-webhook] VIP subscription ${subscriptionId} awaits its first payment`);
+            return;
+        }
         if (!discounted.admit) {
             console.warn(
                 `[stripe-webhook] VIP subscription ${subscriptionId} denied: ${discounted.reason}`

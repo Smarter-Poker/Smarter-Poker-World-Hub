@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import styles from './VerificationConsole.module.css';
 
 const DEFAULT_COUNTRY_CODES = [
@@ -29,7 +30,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
     choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false,
-    canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa }) {
+    canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa, signedUpAt = null }) {
     if (checking) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
             <h1>Loading Your Account...</h1>
@@ -127,9 +128,11 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
     // the console owns the subtitle and both reward labels in every visible state.
     const isVipPick = choice === 'vip';
+    // An account made Dec 23 to 31, 2026 also earns 25 free chips with the phone alone.
+    const decemberChips = isDecemberSignup(signedUpAt);
     const headline = isCode
-        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 500 Free Diamonds')
-        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : 'Verify Your Phone Number To Get 500 Free Diamonds');
+        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : decemberChips ? 'Enter The Code To Claim 25 Free Chips And 500 Diamonds' : 'Enter The Code To Claim 500 Free Diamonds')
+        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : decemberChips ? 'Verify Your Phone Number To Get 25 Free Chips And 500 Diamonds' : 'Verify Your Phone Number To Get 500 Free Diamonds');
     return <main className={styles.page}>
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
@@ -141,7 +144,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             </p>
             <p className={styles.diamondPlate} data-diamond-plate="">
                 <strong>{complete ? 'Phone Verified' : '500 Diamonds'}</strong>
-                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : 'Free With Verification'}</span>
+                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : decemberChips ? '+ 25 Free Chips' : 'Free With Verification'}</span>
             </p>
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
@@ -208,7 +211,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p className={styles.choiceBarLine}>
                     {isVipPick
                         ? 'Your Pick: Join VIP For $1. Verify Your Phone, Then Pay $1 At Checkout.'
-                        : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
+                        : decemberChips
+                            ? 'Your Pick: Verify Phone Only. 25 Free Chips And 500 Diamonds, No Card Needed.'
+                            : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
                 </p>
                 <div className={styles.choiceBarActions}>
                     {isVipPick && checkoutHref && (

@@ -65,6 +65,15 @@ test('AUTO 1: the feature wire keeps player-facing pull requests and banks only 
     assert.equal(bad({ path: 'https://smarter.poker/hub' }), null, 'the path is an in-app route');
     assert.equal(bad({ summary: 'Too short to say anything.' }), null, 'a summary runs 20 to 40 words');
     assert.equal(bad({ title: 'x'.repeat(70) }), null, 'titles stay under 60 characters');
+    // 2026-12-25: notes explained the machinery, one of them the phone abuse check.
+    for (const line of ['It caches the verdict per SHA-256 phone hash.', 'Lookup errors fail open.', 'Each page carries JSON-LD.', 'Staff can view the VIP funnel by week.', 'It returns voip_not_allowed.', 'Prices come from the server.']) {
+        assert.equal(bad({ writeup: `${goodNote.writeup} ${line}` }), null, line);
+    }
+    assert.equal(W.behindTheScenes({ writeup: 'Tap the card to see your saved hands, notes and VIP price, then share the hand with a friend.' }), '');
+    const machinery = W.releaseNoteVaultRow({ ...clean, writeup: `${clean.writeup} Staff can view the funnel.` });
+    assert.equal(W.releaseNotesFromVault([machinery]).length, 0, 'one already banked does not print');
+    assert.equal(W.releaseNotesFromVault([W.releaseNoteVaultRow(clean)]).length, 1);
+    assert.match(W.buildFeatureWirePrompt([]).system, /Never say how it works behind the scenes/);
 
     const row = W.releaseNoteVaultRow(clean, 'https://smarter.poker');
     assert.equal(row.section, 'platform_highlight');
@@ -387,9 +396,9 @@ test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-do
     // The refresh reads the last clean run and passes the catch-up day to the wire.
     const api = read('pages/api/news/magazine.js');
     const run = api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue('));
-    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.last_success_at/);
+    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.writer_down_since \|\| meta\?\.last_success_at/);
     assert.match(run, /wire\(sb, \{ now, sinceDay, registry: RELEASE_NOTES, siteUrl \}\)/);
-    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, writerError, startedMs, meta: \{ \.\.\.\(wireClean \? \{ feature_wire_ok_at:/);
     const watchdog = read('src/lib/magazine/magazineWatchdog.mjs');
     assert.match(watchdog, /metadata: \{ \.\.\.meta, \.\.\.\(extra && typeof extra === 'object' \? extra : \{\}\), \.\.\.\(failure \? \{\} : \{ last_success_at: at \}\) \}/);
 
@@ -430,4 +439,143 @@ test('AUTO 10: the 1st retells the closing month itself before it compiles, and 
     const cronPy = read('scripts/openclaw-cron-dispatcher.py');
     assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/);
     assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=23,\s*minute=40\)\)/, 'a same-day second try after the evening refresh');
+});
+
+test('AUTO 11: a backup writer takes over when the main one turns work away, for every desk', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const noCredit = { ok: false, status: 400, text: async () => JSON.stringify({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }) };
+    const main = (body) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: body }] }) });
+    const backup = (body) => ({ ok: true, json: async () => ({ choices: [{ message: { content: body } }] }) });
+    const run = async (answers, extra = {}) => {
+        const calls = [];
+        const fetchImpl = async (url, init) => {
+            calls.push({ host: new URL(url).host, body: JSON.parse(init.body), headers: init.headers });
+            const next = answers[calls.length - 1];
+            if (next instanceof Error) throw next;
+            return next;
+        };
+        const out = await W.callWriter({ system: 'rules', user: 'text', apiKey: 'main-key', backupKey: 'backup-key', fetchImpl, ...extra }).then((text) => ({ text }), (error) => ({ error: error.message }));
+        return { ...out, calls };
+    };
+
+    const healthy = await run([main('A')]);
+    assert.equal(healthy.text, 'A');
+    assert.equal(healthy.calls.length, 1, 'a healthy main writer never spends on the backup');
+
+    const covered = await run([noCredit, backup('B')]);
+    assert.equal(covered.text, 'B');
+    assert.deepEqual(covered.calls.map((c) => c.host), ['api.anthropic.com', 'api.x.ai']);
+    assert.deepEqual(covered.calls[1].body.messages, [{ role: 'system', content: 'rules' }, { role: 'user', content: 'text' }], 'the backup gets the same rules');
+    assert.equal(covered.calls[1].headers.Authorization, 'Bearer backup-key');
+    assert.doesNotMatch(JSON.stringify(covered.calls[1]), /main-key/, 'one provider never sees the other key');
+
+    const { writerProblem, writerRefusal } = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const both = await run([noCredit, { ok: false, status: 403, text: async () => 'no xai-secret1' }]);
+    assert.match(both.error, /answered 400 .*credit balance is too low.*; backup: .*answered 403/);
+    assert.doesNotMatch(both.error, /xai-secret1/);
+    assert.equal(writerProblem(both.error).kind, 'writer_credit', 'the alert still names the main account');
+    assert.ok(writerRefusal({ ownWords: { errors: [`writer: ${both.error}`] } }));
+
+    const empty = await run([noCredit, backup('')]);
+    assert.match(empty.error, /backup: .*returned no text/);
+    const none = await run([noCredit], { backupKey: '' });
+    assert.equal(none.calls.length, 1);
+    const slow = await run([new Error('The operation was aborted due to timeout')]);
+    assert.equal(slow.calls.length, 1, 'a timeout is not doubled');
+
+    // No desk calls a provider by itself, so none can miss the backup.
+    for (const f of ['ownWords.mjs', 'strategyDesk.mjs']) {
+        const src = read(`src/lib/magazine/${f}`);
+        assert.match(src, /writer = callWriter/);
+        assert.doesNotMatch(src, /api\.anthropic\.com|api\.x\.ai/);
+    }
+});
+
+test('AUTO 13: a refresh written by the backup finishes inside the five minutes it has', async () => {
+    const wire = read('src/lib/magazine/featureWire.mjs');
+    const body = wire.slice(wire.indexOf('async function callBackupWriter'), wire.indexOf('async function callMainWriter'));
+    assert.match(body, /reasoning_effort: 'low'/, 'a short reasoning step: none missed the lengths asked for, the default ran out of time');
+    assert.match(read('src/lib/magazine/ownWords.mjs'), /batch = 2, lanes = 8/, 'two stories a call: six at once were all cut short');
+    const callMs = Number(body.match(/AbortSignal\.timeout\(([\d_]+)\)/)[1].replace(/_/g, ''));
+    const api = read('pages/api/news/magazine.js');
+    const startMs = Number(api.match(/limit: 48, startWithinMs: ([\d_]+)/)[1].replace(/_/g, ''));
+    const limitMs = Number(api.match(/maxDuration: (\d+)/)[1]) * 1000;
+    const correctMs = Number(read('src/lib/magazine/strategyDesk.mjs').match(/correctWithinMs = ([\d_]+)/)[1].replace(/_/g, ''));
+    // Feature wire, then own words (last batch starts at startMs), then strategy (a correction
+    // starts only within correctMs), then about 40 s of rebuild.
+    assert.ok(callMs + startMs + callMs + correctMs + callMs + 40_000 < limitMs, 'the slowest refresh still finishes');
+
+    const { runOwnWordsDesk } = await import('../src/lib/magazine/ownWords.mjs');
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_brief', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
+    const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: rows, error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
+    const sb = { from: () => chain };
+    const run = async (writer, opts = {}) => runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', limit: 30, batch: 6, lanes: 3, writer, ...opts });
+
+    let open = 0;
+    let most = 0;
+    let calls = 0;
+    const seen = await run(async ({ user }) => {
+        if (/These versions were refused/.test(user)) return '{"stories":[]}';
+        calls += 1;
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 5));
+        open -= 1;
+        return '{"stories":[]}';
+    });
+    assert.equal(calls, 5, 'every batch is asked once');
+    assert.equal(most, 3, 'three side by side');
+    assert.equal(seen.waiting, 0);
+
+    let now = 0;
+    const late = await run(async () => { now += 30_000; return '{"stories":[]}'; }, { lanes: 1, startWithinMs: 50_000, clock: () => now });
+    assert.equal(late.waiting, 24, 'one batch and its correction ran; the rest wait for the next run');
+    assert.deepEqual(late.errors, []);
+
+    const refused = await run(async () => { throw new Error('feature wire writer answered 400'); });
+    assert.equal(refused.errors.length, 1, 'one refusal is reported once');
+});
+
+// Dan, 2026-12-24 ("FIX AND FINISH EVERYTHING THAT IS STILL NEEDED WITH THE
+// MAGAZINE"): the backup must also cover a missing main key, every desk must
+// run when only the backup has a key, and the daily record must say when the
+// backup carried the work, so an empty main account is never hidden.
+test('AUTO 12: the backup covers a missing main key, and the run record names it', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    W.takeBackupWriterUses();
+    const calls = [];
+    const fetchImpl = async (url) => {
+        calls.push(new URL(url).host);
+        return { ok: true, json: async () => ({ choices: [{ message: { content: 'B' } }] }) };
+    };
+    const text = await W.callWriter({ system: 's', user: 'u', apiKey: '', backupKey: 'backup-key', fetchImpl });
+    assert.equal(text, 'B');
+    assert.deepEqual(calls, ['api.x.ai'], 'no request goes to the main writer without a key');
+    const used = W.takeBackupWriterUses();
+    assert.equal(used.uses, 1);
+    assert.match(used.reason, /main writer key missing/);
+    assert.equal(W.takeBackupWriterUses().uses, 0, 'the count starts again each run');
+
+    assert.equal(W.hasWriterKey('', { XAI_API_KEY: 'x' }), true);
+    assert.equal(W.hasWriterKey('', {}), false);
+    for (const f of ['featureWire.mjs', 'ownWords.mjs', 'strategyDesk.mjs']) {
+        const src = read(`src/lib/magazine/${f}`);
+        assert.doesNotMatch(src, /if \(!apiKey\) \{\s*summary\.errors\.push\('writer key missing'\)/, `${f} runs when only the backup has a key`);
+        assert.match(src, /hasWriterKey\(apiKey\)/);
+    }
+    const route = read('pages/api/news/magazine.js');
+    assert.match(route, /const backup = takeBackupWriterUses\(\);/);
+    assert.match(route, /writer_backup: writerBackup/, 'the daily record names the backup when it carried the work');
+});
+
+test('AUTO 14: a feature told in machinery is told again, from the day it shipped, for one week', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const row = (shippedOn, body_text) => ({ source_id: 'rn-x-7', headline: goodNote.title, deck: goodNote.summary, body_text, metadata_json: { shippedOn, prs: [{ repo: W.FEATURE_WIRE_REPOS[0].key, number: 7 }] } });
+    const run = async (data) => {
+        const q = { select: () => q, eq: () => q, in: () => q, limit: async () => ({ data }) };
+        return W.runFeatureWire({ from: () => q }, { now: new Date('2026-12-25T12:00:00Z'), sinceDay: '2026-12-24', repos: [W.FEATURE_WIRE_REPOS[0]], token: 't', apiKey: 'k', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ items: [], full_name: 'o/r' }) }) });
+    };
+    const machinery = `${goodNote.writeup} Staff can view the funnel.`;
+    assert.equal((await run([row('2026-12-21', machinery)])).since, '2026-12-21');
+    assert.equal((await run([row('2026-12-21', goodNote.writeup)])).since, '2026-12-24', 'a good note stays told');
+    assert.equal((await run([row('2026-12-10', machinery)])).since, '2026-12-24', 'never further back than a week');
 });
