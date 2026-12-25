@@ -70,11 +70,28 @@ function hasForbiddenMarks(t) {
 }
 
 /**
- * Checks one retold story against its source. Returns the clean ourWords
- * object or null. A body is required for the sections that print a full story.
+ * How long a retold body may be, from how much the source says, or null when
+ * the story prints without one. The desk used to ask every full story for 140
+ * words, also when the source had one sentence: that can only be padded or
+ * refused, and 51 stories were refused run after run (2026-12-24). Pure.
  */
-export function validateOurWords(item, raw) {
-    if (!item || !raw || typeof raw !== 'object') return null;
+export function ownWordsBodyRange(item) {
+    if (!BODY_SECTIONS.includes(str(item?.section))) return null;
+    const source = wordCount(item?.body_text);
+    if (source < 40) return null;
+    const min = Math.min(140, Math.max(45, Math.round(source * 0.7)));
+    const max = Math.min(380, Math.max(min + 40, Math.round(source * 1.2)));
+    // The least that is accepted sits under the least that is asked for.
+    return { min, max, floor: Math.min(80, Math.round(min * 0.75)) };
+}
+
+/**
+ * Checks one retold story against its source. Returns { words, reason }: the
+ * clean ourWords object, or null with the first reason it was refused. Pure.
+ */
+export function checkOurWords(item, raw) {
+    const no = (reason) => ({ words: null, reason });
+    if (!item || !raw || typeof raw !== 'object') return no('no answer for this story');
     const headline = stripMagazineDashes(str(raw.headline)).replace(/\s+/g, ' ').trim();
     const deck = stripMagazineDashes(str(raw.deck)).replace(/\s+/g, ' ').trim();
     const body = stripMagazineDashes(str(raw.body))
@@ -82,23 +99,31 @@ export function validateOurWords(item, raw) {
         .map((p) => p.replace(/[ \t]+/g, ' ').trim())
         .filter(Boolean)
         .join('\n\n');
-    if (headline.length < 12 || headline.length > 110) return null;
+    if (headline.length < 12 || headline.length > 110) return no(`headline is ${headline.length} characters, allowed 12 to 100`);
     const dw = wordCount(deck);
-    if (dw < 14 || dw > 55) return null;
-    const needsBody = BODY_SECTIONS.includes(str(item.section));
+    if (dw < 14 || dw > 55) return no(`deck is ${dw} words, allowed 20 to 45`);
+    const range = ownWordsBodyRange(item);
     const bw = wordCount(body);
-    if (needsBody && (bw < 80 || bw > 480)) return null;
-    if (!needsBody && bw > 480) return null;
-    if ([headline, deck, body].some(hasForbiddenMarks)) return null;
+    if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max}`);
+    if (!range && bw > 480) return no(`body is ${bw} words, leave it empty`);
+    if ([headline, deck, body].some(hasForbiddenMarks)) return no('a dash used as punctuation, a link or an emoji');
     const runs = wordRuns(`${str(item.headline)}\n${str(item.deck || item.summary)}\n${str(item.body_text)}`);
-    if (copiedRunFrom(runs, `${headline}\n${deck}\n${body}`)) return null;
+    const copied = copiedRunFrom(runs, `${headline}\n${deck}\n${body}`);
+    if (copied) return no(`copies the source: "${copied}"`);
     return {
-        headline,
-        deck,
-        body: needsBody ? body : '',
-        source: sourceFingerprint(item),
-        model: OWN_WORDS_MODEL,
+        words: {
+            headline,
+            deck,
+            body: range ? body : '',
+            source: sourceFingerprint(item),
+            model: OWN_WORDS_MODEL,
+        },
+        reason: '',
     };
+}
+
+export function validateOurWords(item, raw) {
+    return checkOurWords(item, raw).words;
 }
 
 /** The retold words on a vault row, when they are current for its source. Pure. */
@@ -107,7 +132,7 @@ export function currentOurWords(item) {
     if (!ow || typeof ow !== 'object') return null;
     if (str(ow.source) !== sourceFingerprint(item)) return null;
     if (!str(ow.headline) || !str(ow.deck)) return null;
-    if (BODY_SECTIONS.includes(str(item.section)) && !str(ow.body)) return null;
+    if (ownWordsBodyRange(item) && !str(ow.body)) return null;
     return ow;
 }
 
@@ -146,14 +171,14 @@ export function buildOwnWordsPrompt(items = []) {
         'Never copy the source wording: no phrase longer than six words may match the source. Quote nobody directly; report what they said in your own words.',
         'headline: Title Case, 12 to 100 characters, a fresh headline, not the source headline.',
         'deck: one or two sentences, 20 to 45 words, saying what happened and why it matters to a poker player.',
-        'body: only when "needsBody" is true. 140 to 380 words in three to five short paragraphs separated by a blank line, written as a magazine news story. Otherwise an empty string.',
+        'body: only when "bodyWords" is given, and that many words. Short paragraphs separated by a blank line, written as a magazine news story that covers every fact in the source. Otherwise an empty string.',
         'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links. Write amounts as the source does.',
         'Answer with JSON only: {"stories":[{"id":"","headline":"","deck":"","body":""}]}.',
     ].join(' ');
     const lines = items.map((it) =>
         JSON.stringify({
             id: str(it.id),
-            needsBody: BODY_SECTIONS.includes(str(it.section)),
+            ...(ownWordsBodyRange(it) ? { bodyWords: `${ownWordsBodyRange(it).min} to ${ownWordsBodyRange(it).max}` } : {}),
             outlet: str(it?.metadata_json?.byline || it.author_byline),
             headline: str(it.headline),
             summary: str(it.deck || it.summary).slice(0, 900),
@@ -161,6 +186,19 @@ export function buildOwnWordsPrompt(items = []) {
         })
     );
     return { system, user: `Stories, one per line:\n${lines.join('\n')}` };
+}
+
+/** The second and last ask: each refused story goes back with what was wrong. Pure. */
+export function buildOwnWordsCorrectionPrompt(refused = []) {
+    const { system, user } = buildOwnWordsPrompt(refused.map((r) => r.item));
+    const notes = refused.map((r) => JSON.stringify({ id: str(r.item.id), problem: r.reason, yourVersion: r.raw || null }));
+    return { system, user: `${user}\n\nThese versions were refused. Correct the problem named for each, keep every other rule, and answer with all of them:\n${notes.join('\n')}` };
+}
+
+/** How often this source was refused already. Pure. */
+function refusedBefore(item) {
+    const r = item?.metadata_json?.ourWordsRefused;
+    return r && str(r.source) === sourceFingerprint(item) ? Number(r.times) || 0 : 0;
 }
 
 function parseStories(text) {
@@ -176,11 +214,17 @@ function parseStories(text) {
     }
 }
 
-/** Which rows to retell first: full stories, then briefs; best first. Pure. */
+/**
+ * Which rows to retell first: full stories, then briefs; best first. A story
+ * refused before goes behind the ones not tried yet, so it cannot hold the
+ * front of every run. Pure.
+ */
 export function ownWordsQueue(rows = [], limit = 36) {
     return (Array.isArray(rows) ? rows : [])
         .filter((r) => r && r.is_excluded !== true && isThirdPartyText(r) && !currentOurWords(r) && str(r.headline))
         .sort((a, b) => {
+            const tried = refusedBefore(a) - refusedBefore(b);
+            if (tried) return tried;
             const sa = SECTION_ORDER.indexOf(str(a.section));
             const sb = SECTION_ORDER.indexOf(str(b.section));
             return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb) || Number(b.editorial_score || 0) - Number(a.editorial_score || 0);
@@ -197,7 +241,7 @@ export async function runOwnWordsDesk(
     sb,
     { period, limit = 36, batch = 6, lanes = 3, startWithinMs = 120_000, clock = Date.now, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
 ) {
-    const summary = { period, queued: 0, retold: 0, rejected: 0, errors: [] };
+    const summary = { period, queued: 0, retold: 0, rejected: 0, rejections: [], errors: [] };
     let rows = [];
     try {
         const { data, error } = await sb
@@ -239,19 +283,37 @@ export async function runOwnWordsDesk(
                 return;
             }
             const byId = new Map(stories.map((s) => [str(s?.id), s]));
-            for (const item of group) {
-                const clean = validateOurWords(item, byId.get(str(item.id)));
-                if (!clean) {
-                    summary.rejected += 1;
-                    continue;
+            const check = (item) => ({ item, raw: byId.get(str(item.id)), ...checkOurWords(item, byId.get(str(item.id))) });
+            // A refused story is asked for once more, with its problem.
+            const refused = group.map(check).filter((r) => !r.words);
+            if (refused.length && !stopped && clock() - startedAt <= startWithinMs) {
+                summary.corrected = (summary.corrected || 0) + refused.length;
+                try {
+                    const { system, user } = buildOwnWordsCorrectionPrompt(refused);
+                    for (const w of parseStories(await writer({ system, user, apiKey, fetchImpl }))) {
+                        if (refused.some((r) => str(r.item.id) === str(w?.id))) byId.set(str(w.id), w);
+                    }
+                } catch (err) {
+                    if (!stopped) summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+                    stopped = true;
                 }
-                const meta = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
+            }
+            for (const { item, words: clean, reason } of group.map(check)) {
+                const { ourWordsRefused: _old, ...meta } = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
+                const at = new Date().toISOString();
+                const kept = clean
+                    ? { ourWords: { ...clean, at } }
+                    : { ourWordsRefused: { source: sourceFingerprint(item), times: refusedBefore(item) + 1, reason: reason.slice(0, 160), at } };
                 const { error } = await sb
                     .from('magazine_vault_items')
-                    .update({ metadata_json: { ...meta, ourWords: { ...clean, at: new Date().toISOString() } }, updated_at: new Date().toISOString() })
+                    .update({ metadata_json: { ...meta, ...kept }, updated_at: at })
                     .eq('id', item.id);
                 if (error) summary.errors.push(`bank ${str(item.id).slice(0, 12)}: ${str(error.message).slice(0, 120)}`);
-                else summary.retold += 1;
+                else if (clean) summary.retold += 1;
+                if (!clean) {
+                    summary.rejected += 1;
+                    summary.rejections.push(`${str(item.id).slice(0, 8)}: ${reason.slice(0, 80)}`);
+                }
             }
         }
     };
