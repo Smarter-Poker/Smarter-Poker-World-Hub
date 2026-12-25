@@ -41,6 +41,7 @@ import {
 } from '../adapters/index.mjs';
 import { CATALOG_SYNC_USER_ID } from '../engine/registry.mjs';
 import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engine/sync.mjs';
+import { registerSharedFeedCacheClearer } from '../feedIntelligence.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = 24;
@@ -338,6 +339,8 @@ export function writeOfferFeedCache(key, value, now = Date.now()) {
 export function clearOfferFeedCache() {
   cache.clear();
 }
+
+registerSharedFeedCacheClearer(clearOfferFeedCache);
 
 function sortByHighestPayout(offers) {
   return [...offers].sort((left, right) => {
@@ -705,6 +708,7 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       payoutUsd: row.payout_usd,
       estimatedMinutes: row.estimated_minutes ?? row.claimed_minutes,
       devices: Array.isArray(row.devices) ? row.devices : [],
+      geo: Array.isArray(row.geo) ? row.geo : [],
       repeatable: false,
       milestones: Array.isArray(row.milestones) ? row.milestones : [],
       clickUrl,
@@ -712,6 +716,8 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       conversion: row.conversion,
       requirements: row.requirements || '',
       createdAt: row.first_seen_at || row.updated_at || '',
+      expiresAt: row.expires_at ?? row.expiresAt ?? row.ends_at ?? row.endsAt
+        ?? row.metadata?.expiresAt ?? row.metadata?.expires_at ?? null,
       successRate: row.measured_success_rate,
     }, env);
     if (!normalized) continue;
@@ -942,11 +948,30 @@ export async function buildOfferFeed({
   const pinned = pinFeaturedOffers(decorated);
   const offers = pinned.offers;
 
+  const offerById = new Map(offers.map((offer) => [offer.id, offer]));
+  const catalogOfferById = new Map(
+    catalogNormalized.map((offer) => [offer.id, withFirstPartyHeroImage(offer)]),
+  );
+
   const inProgress = history.inProgress.map((item) => {
     const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
+    const source = offerById.get(item.id) || catalogOfferById.get(item.id) || null;
+    const paidTokens = paidMilestonesByOffer.get(String(item.id || '').toLowerCase()) || null;
+    let milestones = Array.isArray(source?.milestones) ? source.milestones : [];
+    let paidMilestones = 0;
+    if (milestones.length > 0) {
+      milestones = milestones.map((m) => {
+        const isPaid = typeof m?.paid === 'boolean' ? m.paid : isMilestonePaid(m, paidTokens);
+        if (isPaid) paidMilestones += 1;
+        return { ...m, paid: isPaid };
+      });
+    }
     return {
       ...item,
       typicalCreditMinutes,
+      ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
+      ...(source?.image ? { image: source.image } : {}),
+      ...(source?.clickUrl ? { startUrl: source.clickUrl } : {}),
     };
   });
 

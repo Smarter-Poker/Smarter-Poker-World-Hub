@@ -231,6 +231,10 @@ export default function UnifiedEarnFeed() {
           signal: controller.signal,
         });
         const payload = await response.json().catch(() => ({}));
+        if (response.status === 401 || payload?.error === 'SESSION_REVOKED') {
+          if (!cancelled) setState({ status: 'signed_out', error: '', feed: null });
+          return;
+        }
         if (!response.ok) {
           throw new Error(payload?.error || 'Earn Diamonds Could Not Be Loaded');
         }
@@ -535,6 +539,13 @@ export default function UnifiedEarnFeed() {
         setLaunchNotice(data.error || 'We Could Not Check Your Offer History. Please Try Again In A Moment.');
         return;
       }
+      if (!response.ok) {
+        setLaunchNotice(data?.error || 'This Offer Is No Longer Available. Try Another Task.');
+        if (data?.code === 'launch_failed') {
+          setReloadKey((value) => value + 1);
+        }
+        return;
+      }
       if (response.ok && data?.mode === 'store' && data?.storeUrl) {
         const storeOutbound = offerwallOutboundPath(data.storeUrl)
           || `/api/offerwall/out?u=${encodeURIComponent(data.storeUrl)}`;
@@ -682,7 +693,16 @@ export default function UnifiedEarnFeed() {
     );
   }
   if (state.status === 'signed_out') {
-    return <p className={styles.muted}>Sign In To Complete Micro Tasks, Surveys, And Games For Diamonds.</p>;
+    return (
+      <div className={styles.feed}>
+        <p className={styles.muted}>Sign In To Complete Micro Tasks, Surveys, And Games For Diamonds.</p>
+        <div className={styles.actions}>
+          <a href="/auth/login" className={`${styles.button} ${styles.buttonPrimary}`}>
+            Sign In To Earn Diamonds
+          </a>
+        </div>
+      </div>
+    );
   }
   if (state.status === 'error') {
     return (

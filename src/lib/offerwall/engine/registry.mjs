@@ -104,6 +104,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['MYLEAD_API_TOKEN']),
     postbackSecretEnv: 'MYLEAD_POSTBACK_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+    defaultOff: true,
   }),
   Object.freeze({
     id: 'gemiad',

@@ -486,6 +486,10 @@ export function normalizeOfferRow(input, providers = []) {
   const typicalCreditMinutes = finiteNumber(input.typicalCreditMinutes);
   const fastCredit = Boolean(input.fastCredit || (typicalCreditMinutes !== null && typicalCreditMinutes > 0 && typicalCreditMinutes <= 15));
   const estimatedMinutes = minutesOf(input);
+  const previousPayoutRaw = finiteNumber(input.previousPayoutDiamonds ?? input.previous_payout_diamonds);
+  const previousPayoutDiamonds = previousPayoutRaw !== null && previousPayoutRaw > 0
+    ? Math.floor(previousPayoutRaw)
+    : null;
   const cleanTitle = cleanMicroTaskTitle(title);
   const rating = playerStarsOf(input);
   const ratingCount = rating === null ? 0 : Math.floor(Number(input.ratingCount ?? input.rating_count));
@@ -520,6 +524,7 @@ export function normalizeOfferRow(input, providers = []) {
     featured: Boolean(input.featured),
     recommended: Boolean(input.recommended),
     payoutBoosted: Boolean(input.payoutBoosted),
+    previousPayoutDiamonds,
     endingSoon: Boolean(input.endingSoon),
     previouslyInstalled: Boolean(input.previouslyInstalled),
     forYouScore: finiteNumber(input.forYouScore) ?? 0,
@@ -598,9 +603,18 @@ export function readFeedPayload(payload) {
       typicalCreditMinutes: finiteNumber(row?.typicalCreditMinutes) ?? matchedOffer?.typicalCreditMinutes ?? null,
       canClaimMissing: Boolean(row?.canClaimMissing),
       claimSubmitted: Boolean(row?.claimSubmitted),
-      milestones: matchedOffer?.milestones || [],
-      paidMilestonesCount: matchedOffer?.paidMilestonesCount || 0,
-      clickUrl: matchedOffer?.clickUrl || '',
+      milestones: Array.isArray(row?.milestones) && row.milestones.length > 0
+        ? row.milestones
+        : (matchedOffer?.milestones || []),
+      paidMilestones: finiteNumber(row?.paidMilestones ?? row?.paidMilestonesCount)
+        ?? matchedOffer?.paidMilestonesCount
+        ?? 0,
+      paidMilestonesCount: finiteNumber(row?.paidMilestonesCount ?? row?.paidMilestones)
+        ?? matchedOffer?.paidMilestonesCount
+        ?? 0,
+      image: String(row?.image || matchedOffer?.image || '').trim(),
+      startUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
+      clickUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
     };
   });
   const inProgressIds = new Set(inProgress.map((item) => item.id));

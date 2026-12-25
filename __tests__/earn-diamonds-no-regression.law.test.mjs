@@ -1262,3 +1262,373 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
     }
   }
 });
+
+import {
+  baseCatalogCache,
+  clearSharedFeedCaches,
+  filterOffersByGeo,
+  outcomeRowsCache,
+  ratingRowsCache,
+} from '../src/lib/offerwall/feedIntelligence.mjs';
+import {
+  normalizeCatalogOfferRows,
+  readOfferFeedCache,
+  writeOfferFeedCache,
+} from '../src/lib/offerwall/feed/aggregate.mjs';
+import {
+  FEATURED_SURVEY_ID,
+  isFeaturedSmarterSurvey,
+} from '../src/lib/offerwall/engine/art.mjs';
+import { FEATURED_SURVEY, runMicroTaskSync } from '../src/lib/offerwall/engine/sync.mjs';
+import { enabledProviders } from '../src/lib/offerwall/providers.mjs';
+import { getMicroTaskProvider, providerEnabled } from '../src/lib/offerwall/engine/registry.mjs';
+import { normalizeOfferRow } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
+import { sanitizeValue } from '../src/lib/playerSurvey/quality.mjs';
+import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../src/lib/playerSurvey/constants.mjs';
+
+test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync preservation, launch non-2xx, failed survey status, canonical survey ID)', async () => {
+  // 1. UnifiedEarnFeed handles 401 / SESSION_REVOKED cleanly with /auth/login and handles all !response.ok in startOffer.
+  const feedUi = read('src/components/diamond-store/UnifiedEarnFeed.jsx');
+  assert.match(feedUi, /response\.status === 401 \|\| payload\?\.error === 'SESSION_REVOKED'/);
+  assert.match(feedUi, /href="\/auth\/login"/);
+  assert.match(feedUi, /Sign In To Earn Diamonds/);
+  assert.match(feedUi, /if \(!response\.ok\) \{\s*setLaunchNotice\(data\?\.error \|\| 'This Offer Is No Longer Available\. Try Another Task\.'\);\s*if \(data\?\.code === 'launch_failed'\) \{\s*setReloadKey\(/);
+
+  // 2. normalizeOffer and normalizeCatalogOfferRows preserve geo and expiresAt so geo-filtering and endingSoon work.
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const soonIso = '2026-12-25T20:00:00.000Z';
+  const normalizedGeo = normalizeOffer({
+    id: 'geo-1',
+    provider: 'offery',
+    title: 'UK Puzzle Game',
+    category: 'games',
+    payoutDiamonds: 300,
+    geo: ['gb', 'UK'],
+    expires_at: soonIso,
+    clickUrl: `https://offery.io/click/k/geo-1/${USER.replace(/-/g, '')}`,
+  });
+  assert.deepEqual(normalizedGeo.geo, ['GB', 'UK']);
+  assert.equal(normalizedGeo.expiresAt, soonIso);
+
+  const catNormalized = normalizeCatalogOfferRows([
+    {
+      id: 'offery:uk-1',
+      provider: 'offery',
+      offer_id: 'uk-1',
+      title: 'UK Only App',
+      category: 'games',
+      geo: ['GB'],
+      payout_diamonds: 400,
+      tracking_url: 'https://offery.io/click/k/uk-1/[USER_ID]',
+      expires_at: soonIso,
+      status: 'live',
+      hidden_reason: null,
+    },
+    {
+      id: 'offery:us-1',
+      provider: 'offery',
+      offer_id: 'us-1',
+      title: 'US Only App',
+      category: 'games',
+      geo: ['US'],
+      payout_diamonds: 400,
+      tracking_url: 'https://offery.io/click/k/us-1/[USER_ID]',
+      status: 'live',
+      hidden_reason: null,
+    },
+  ], { userId: USER });
+  assert.equal(filterOffersByGeo(catNormalized, 'US').map((o) => o.id).join(','), 'offery:us-1');
+  assert.equal(filterOffersByGeo(catNormalized, 'GB').map((o) => o.id).join(','), 'offery:uk-1');
+  assert.equal(computeOfferSignals(catNormalized[0], { now }).endingSoon, true);
+
+  // 3. runMicroTaskSync preserves launch_failed quarantine and uses injected now.toISOString().
+  const upsertedOffers = [];
+  const fixedNow = new Date('2026-12-25T04:00:00.000Z');
+  const fakeSyncDb = {
+    from: (table) => ({
+      select: () => ({
+        limit: async () => ({ data: [], error: null }),
+        not: () => ({ limit: async () => ({ data: [], error: null }) }),
+        in: () => ({ limit: async () => ({ data: [], error: null }) }),
+        order: () => ({ limit: async () => ({ data: [], error: null }) }),
+        then: (ok, no) => Promise.resolve({
+          data: table === 'micro_task_offers'
+            ? [{ id: 'ogads:dead-1', provider: 'ogads', offer_id: 'dead-1', status: 'hidden', hidden_reason: 'launch_failed', first_seen_at: '2026-12-20T00:00:00.000Z', payout_diamonds: 200 }]
+            : [],
+          error: null,
+        }).then(ok, no),
+      }),
+      upsert: async (rows) => {
+        if (table === 'micro_task_offers' && Array.isArray(rows)) upsertedOffers.push(...rows);
+        return { error: null };
+      },
+      update: () => ({ in: async () => ({ error: null }) }),
+      insert: async () => ({ error: null }),
+    }),
+  };
+  await runMicroTaskSync({
+    supabase: fakeSyncDb,
+    env: { OGADS_API_KEY: 'k', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://ogads.example/offers' },
+    now: fixedNow,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        offers: [{
+          offerid: 'dead-1',
+          name_short: 'Dead Link Game',
+          description: 'Install and play',
+          payout: '2.00',
+          link: 'https://appcomplete.org/aff_c?offer_id=dead-1&aff_sub4=[USER_ID]',
+        }],
+      }),
+    }),
+  });
+  const deadRow = upsertedOffers.find((r) => r.id === 'ogads:dead-1');
+  assert.ok(deadRow, 'dead-1 row upserted');
+  assert.equal(deadRow.status, 'hidden');
+  assert.match(String(deadRow.hidden_reason || ''), /launch_failed/);
+  assert.equal(deadRow.updated_at, fixedNow.toISOString());
+  assert.equal(deadRow.last_seen_at, fixedNow.toISOString());
+
+  // 4. Permanently failed Player Survey returns featured: null and over: true from /api/player-survey/status.
+  const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+  try {
+    const statusRoute = await loadRoute('pages/api/player-survey/status.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            from: () => ({
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: { phone_verified: true, email_verified: true }, error: null }),
+                }),
+              }),
+            }),
+          }),
+        },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+        '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+        '../../../src/lib/playerSurvey/server.mjs': {
+          attemptGate: () => ({ ok: false, reason: 'max_attempts' }),
+          readSurveyRow: async () => ({ status: 'failed', attempt_count: 2, rewarded_at: null, quality_passed: false }),
+        },
+        '../../../src/lib/playerSurvey/referralChips.mjs': { settleSurveyReferralChips: async () => null },
+      },
+      real: [
+        '../../../src/lib/playerSurvey/constants.mjs',
+        '../../../src/lib/playerSurvey/featured.mjs',
+      ],
+    });
+    const statusRes = fakeRes();
+    await statusRoute.default(fakeReq({ method: 'GET' }), statusRes);
+    assert.equal(statusRes.statusCode, 200);
+    assert.equal(statusRes.body.featured, null);
+    assert.equal(statusRes.body.over, true);
+  } finally {
+    if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+  }
+
+  // 5. Canonical smarterpoker:player-survey ID standardized across art.mjs, sync.mjs, rate.js.
+  assert.equal(FEATURED_SURVEY_ID, `${SURVEY_PROVIDER}:${SURVEY_FEATURED_ID}`);
+  assert.equal(FEATURED_SURVEY.provider, SURVEY_PROVIDER);
+  assert.equal(FEATURED_SURVEY.offerId, SURVEY_FEATURED_ID);
+  assert.equal(isFeaturedSmarterSurvey({ provider: 'smarterpoker', id: 'smarterpoker:player-survey' }), true);
+  assert.equal(isFeaturedSmarterSurvey({ provider: 'smarter', id: 'smarter:player_profile_survey' }), true);
+  assert.match(read('pages/api/offerwall/rate.js'), /isPlayerSurveyRef/);
+});
+
+test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & inProgress enrichment, bundleId guard, MyLead env/flag, security & rate limits)', async () => {
+  // 1. clearSharedFeedCaches clears all four in-process caches at once.
+  await baseCatalogCache.get(async () => [{ id: 'a' }]);
+  await ratingRowsCache.get(async () => [{ offer_key: 'a', rating: 5 }]);
+  await outcomeRowsCache.get(async () => [{ provider: 'a', event: 'credit' }]);
+  writeOfferFeedCache('test-cache-key', { offers: [] }, Date.now());
+  assert.ok(baseCatalogCache.peek());
+  assert.ok(ratingRowsCache.peek());
+  assert.ok(outcomeRowsCache.peek());
+  assert.ok(readOfferFeedCache('test-cache-key', Date.now()));
+  clearSharedFeedCaches();
+  assert.equal(baseCatalogCache.peek(), null);
+  assert.equal(ratingRowsCache.peek(), null);
+  assert.equal(outcomeRowsCache.peek(), null);
+  assert.equal(readOfferFeedCache('test-cache-key', Date.now()), null);
+  for (const rel of [
+    'pages/api/offerwall/launch.js',
+    'pages/api/offerwall/rate.js',
+    'src/lib/offerwall/missingClaim.mjs',
+    'pages/api/admin/micro-task-sync.js',
+  ]) {
+    assert.match(read(rel), /clearSharedFeedCaches/, `${rel} calls clearSharedFeedCaches`);
+  }
+
+  // 2. previousPayoutDiamonds preserved in normalizeOfferRow; bundleIdOf wired into markPreviouslyInstalled; inProgress enriched.
+  const normRow = normalizeOfferRow({
+    id: 'offery:boost-1',
+    provider: 'offery',
+    title: 'Boosted Game',
+    payoutDiamonds: 800,
+    payoutBoosted: true,
+    previousPayoutDiamonds: 500,
+    clickUrl: 'https://offery.io/click/k/1/u',
+  });
+  assert.equal(normRow.previousPayoutDiamonds, 500);
+
+  const bundleMarked = markPreviouslyInstalled(
+    [{ id: 'b:2', provider: 'b', title: 'Completely Different Title', storeUrl: 'https://play.google.com/store/apps/details?id=com.studio.dragonquest' }],
+    [{ event: 'start', provider: 'a', offer_id: '1', title: 'Original App', bundle_id: 'com.studio.dragonquest' }],
+  );
+  assert.equal(bundleMarked[0].previouslyInstalled, true);
+
+  const saved = OFFERWALL_ADAPTERS.slice();
+  OFFERWALL_ADAPTERS.length = 0;
+  clearOfferFeedCache();
+  try {
+    const feed = await buildOfferFeed({
+      userId: USER,
+      env: {},
+      req: { headers: { 'x-vercel-ip-country': 'US' } },
+      activityRows: [
+        { provider: 'offery', offer_id: 'ip-1', event: 'start', diamonds: 600, title: 'Step Game', category: 'games', created_at: '2026-12-24T00:00:00Z' },
+      ],
+      ledgerRows: [
+        { provider: 'offery', status: 'credited', diamonds: 100, created_at: '2026-12-24T02:00:00Z', raw_payload: { offer_id: 'ip-1', event_id: 'm1' } },
+      ],
+      catalogRows: [
+        {
+          id: 'offery:ip-1',
+          provider: 'offery',
+          offer_id: 'ip-1',
+          title: 'Step Game',
+          category: 'games',
+          payout_diamonds: 600,
+          milestones: [
+            { id: 'm1', title: 'Install', payoutDiamonds: 100 },
+            { id: 'm2', title: 'Level 10', payoutDiamonds: 500 },
+          ],
+          tracking_url: 'https://offery.io/click/k/ip-1/[USER_ID]',
+          status: 'live',
+          hidden_reason: null,
+        },
+      ],
+    });
+    assert.equal(feed.inProgress.length, 1);
+    assert.equal(feed.inProgress[0].milestones.length, 2);
+    assert.equal(feed.inProgress[0].paidMilestones, 1);
+    assert.ok(feed.inProgress[0].image);
+    assert.ok(feed.inProgress[0].startUrl.includes(USER.replace(/-/g, '')) || feed.inProgress[0].startUrl.includes(USER));
+  } finally {
+    OFFERWALL_ADAPTERS.length = 0;
+    OFFERWALL_ADAPTERS.push(...saved);
+    clearOfferFeedCache();
+  }
+
+  // 3. MyLead env/flag alignment: MYLEAD_SECRET_KEY accepted by enabledProviders; defaultOff: true in engine/registry.mjs.
+  assert.equal(enabledProviders({ MYLEAD_SECRET_KEY: 'sec' }).some((p) => p.id === 'mylead'), true);
+  assert.equal(enabledProviders({ MYLEAD_POSTBACK_SECRET: 'sec' }).some((p) => p.id === 'mylead'), true);
+  const myleadReg = getMicroTaskProvider('mylead');
+  assert.equal(myleadReg?.defaultOff, true);
+  assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok' }), false);
+  assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok', MYLEAD_ENABLED: '1' }), true);
+
+  // 4. Security & consistency: sanitizeValue shared and applied in profile.js; launch mode=json requires session auth;
+  //    micro-task-health rate limited & sized; offerwall/start returns 500 on write failure.
+  assert.equal(
+    sanitizeValue({ type: 'single', options: [{ id: 'a' }] }, 'invalid'),
+    null,
+  );
+  assert.equal(
+    sanitizeValue({ type: 'slider', min: 1, max: 10 }, 99),
+    10,
+  );
+  assert.match(read('pages/api/player-survey/profile.js'), /sanitizeValue/);
+  assert.match(read('pages/api/player-survey/answer.js'), /sanitizeValue/);
+  assert.match(read('pages/api/admin/micro-task-health.js'), /applyRateLimit\(req, res, LIMITS\.read\)/);
+  const sizing = JSON.parse(read('docs/rate-limits/limit-sizing.json')).sites;
+  assert.ok(sizing['pages/api/admin/micro-task-health.js']?.['LIMITS.read']);
+
+  const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+  try {
+    // launch.js rejects unauthenticated mode=json even when URL carries a valid user UUID
+    const launchRoute = await loadRoute('pages/api/offerwall/launch.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            auth: { getUser: async () => ({ data: { user: null }, error: { message: 'none' } }) },
+            from: () => ({
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: { id: USER }, error: null }),
+                  eq: () => ({ limit: async () => ({ data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], error: null }) }),
+                }),
+              }),
+            }),
+          }),
+        },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+        '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+      },
+      real: [
+        '../../../src/lib/offerwall/activity.mjs',
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/offerwall/crypto.mjs',
+        '../../../src/lib/offerwall/adapters/contract.mjs',
+        '../../../src/lib/offerwall/adapters/offery.mjs',
+        '../../../src/lib/offerwall/providers.mjs',
+        '../../../src/lib/offerwall/launchInspect.mjs',
+      ],
+    });
+    const unauthJsonRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      query: {
+        provider: 'offerwallgg',
+        offerId: '99',
+        u: `https://offerwall.gg/wall/pub/click/99?userId=${USER}`,
+        mode: 'json',
+      },
+    }), unauthJsonRes);
+    assert.equal(unauthJsonRes.statusCode, 401);
+
+    // Non-JSON attributed_url request restricted by chargebacks must NOT leak reversals count.
+    const unauthRedirectRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: {},
+      query: {
+        provider: 'offerwallgg',
+        offerId: '99',
+        u: `https://offerwall.gg/wall/pub/click/99?userId=${USER}`,
+      },
+    }), unauthRedirectRes);
+    assert.equal(unauthRedirectRes.statusCode, 403);
+    assert.equal(unauthRedirectRes.body.code, 'chargeback_restricted');
+    assert.equal('reversals' in unauthRedirectRes.body, false);
+
+    // start.js returns HTTP 500 when recorded.ok === false
+    const startRoute = await loadRoute('pages/api/offerwall/start.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+        '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+        '../../../src/lib/offerwall/qualityActivity.mjs': {
+          recordOfferwallActivity: async () => ({ ok: false, duplicate: false }),
+        },
+        '../../../src/lib/offerwall/providers.mjs': { stableOfferwallUserId: (id) => id },
+      },
+    });
+    const startFailRes = fakeRes();
+    await startRoute.default(fakeReq({ method: 'POST', body: { provider: 'offery', offerId: '1' } }), startFailRes);
+    assert.equal(startFailRes.statusCode, 500);
+    assert.equal(startFailRes.body.ok, false);
+  } finally {
+    if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+  }
+});

@@ -6,6 +6,7 @@
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { MICRO_TASK_PROVIDERS, providerEnabled } from '../../../src/lib/offerwall/engine/registry.mjs';
 import { buildMicroTaskPnlScorecard } from '../../../src/lib/offerwall/engine/pnlScorecard.mjs';
 import { detectPartnerAnomalies } from '../../../src/lib/offerwall/engine/sync.mjs';
@@ -37,6 +38,7 @@ async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
 
   let supabase;
   try {

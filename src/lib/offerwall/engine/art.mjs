@@ -5,9 +5,12 @@
  * diamond-tiered-podium. Image files are owned by that UI thread.
  */
 
+import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../playerSurvey/constants.mjs';
+
 export const MICRO_TASK_ART_BASE = '/images/micro-tasks';
 export const FEATURED_SURVEY_SLUG = 'diamond-tiered-podium';
-export const FEATURED_SURVEY_ID = 'smarter:player_profile_survey';
+export const FEATURED_SURVEY_ID = `${SURVEY_PROVIDER}:${SURVEY_FEATURED_ID}`;
+export const LEGACY_FEATURED_SURVEY_ID = 'smarter:player_profile_survey';
 
 export const MICRO_TASK_ART = Object.freeze({
   survey: Object.freeze(['survey-clipboard-checkmarks']),
@@ -96,7 +99,12 @@ export function hashPick(seed, list) {
 export function isFeaturedSmarterSurvey(offer) {
   if (!offer || typeof offer !== 'object') return false;
   const provider = String(offer.provider || '').trim().toLowerCase();
-  if (provider === 'smarter' || provider === 'player-survey' || provider === 'smarter-survey') {
+  if (
+    provider === SURVEY_PROVIDER
+    || provider === 'smarter'
+    || provider === 'player-survey'
+    || provider === 'smarter-survey'
+  ) {
     return true;
   }
   return /smarter\.?poker\s+(player\s+)?survey/i.test(String(offer.title || ''));

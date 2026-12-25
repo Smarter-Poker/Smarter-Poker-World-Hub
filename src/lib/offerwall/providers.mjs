@@ -924,6 +924,7 @@ export const OFFERWALL_PROVIDERS = [
     category: 'offers',
     kind: 'native',
     requiredEnv: ['MYLEAD_POSTBACK_SECRET'],
+    acceptedSecretEnv: ['MYLEAD_POSTBACK_SECRET', 'MYLEAD_SECRET_KEY'],
     frameHosts: ['https://mylead.global', 'https://www.mylead.global', 'https://api.mylead.global'],
     successBody: 'OK',
     failureBody: 'Invalid postback',
@@ -999,7 +1000,10 @@ export function getProvider(id) {
 }
 
 export function enabledProviders(env = process.env) {
-  return OFFERWALL_PROVIDERS.filter((provider) => envSet(env, provider.requiredEnv));
+  return OFFERWALL_PROVIDERS.filter((provider) => (
+    envSet(env, provider.requiredEnv)
+    || (Array.isArray(provider.acceptedSecretEnv) && provider.acceptedSecretEnv.some((name) => envSet(env, [name])))
+  ));
 }
 
 function flagOn(value) {
