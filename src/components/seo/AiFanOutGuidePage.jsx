@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from './SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import CarriedComparison from './CarriedComparison';
 import CompetitorSources from '../compare/CompetitorSources';
@@ -291,6 +292,13 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             redirectPath={guide.canonical}
           />
         )}
+
+        <SmarterExitIntentOffer
+          context={`ai-fanout-${guide.slug}`}
+          redirectPath={guide.canonical}
+          headline="Before You Go: Try Smarter.Poker Free & Claim 500 Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Unlock Poker Tools, Live Venue Alerts, And Join KINGS CLUB."
+        />
       </main>
     </div>
   );
