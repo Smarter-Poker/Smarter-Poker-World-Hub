@@ -5,16 +5,16 @@ import { HubGames } from './HubGames';
 import { HubPlaceCard } from './HubPlaceCard';
 
 /** Card art where a world has it, a named card where it does not. */
-export function WorldCardList({ cards, onOrbSelect, goneText, onGone }) {
+export function WorldCardList({ cards, onOrbSelect, goneText, openText = 'Open', onGone }) {
     return (
         <ol className={styles.recentCards}>
             {cards.map((card) => (
                 <li key={card.id}>
-                    {card.href ? <HubPlaceCard place={card} goneText={goneText} onGone={onGone} /> : <button
+                    {card.href ? <HubPlaceCard place={card} goneText={goneText} openText={openText} onGone={onGone} /> : <button
                         type="button"
                         className={styles.recentCard}
                         data-world-id={card.id}
-                        aria-label={`Open ${card.label}`}
+                        aria-label={`${openText} ${card.label}`}
                         onClick={() => onOrbSelect(card.id)}
                     >
                         <img
@@ -33,7 +33,7 @@ export function WorldCardList({ cards, onOrbSelect, goneText, onGone }) {
 }
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
-export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games = null, onCustomize = null, editText = 'Edit', goneText }) {
+export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games = null, onCustomize = null, editText = 'Edit', goneText, openText, gamesLabel }) {
     const night = hubNightCard(upcoming);
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
@@ -43,10 +43,10 @@ export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games 
                 <span>{night.when}</span>
                 <span>{night.detail}</span>
             </a>}
-            {!night && <HubGames strip={games} />}
+            {!night && <HubGames strip={games} label={gamesLabel} />}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">{heading}</h2>
             {onCustomize && <button type="button" className={styles.customize} aria-haspopup="dialog" aria-label="Edit My Shortcuts" data-hub-customize onClick={onCustomize}>{editText}</button>}
-            <WorldCardList cards={cards} onOrbSelect={onOrbSelect} goneText={goneText} onGone={onCustomize} />
+            <WorldCardList cards={cards} onOrbSelect={onOrbSelect} goneText={goneText} openText={openText} onGone={onCustomize} />
         </nav>
     );
 }

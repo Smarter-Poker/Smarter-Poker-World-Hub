@@ -215,6 +215,45 @@ onHub|In meinem Hub
 pinned|An deinen World Hub angeheftet
 unpinned|Von deinem World Hub entfernt
 hubFull|Deine Hub-Reihe ist voll. Tippe im World Hub auf Ändern, um etwas zu entfernen.
+gTables1|{0} Tisch
+gTables|{0} Tische
+gUnion1|{0} Union-Tisch
+gUnion|{0} Union-Tische
+gUnionShort|{0} Union
+gSeats1|{0} freier Platz
+gSeats|{0} freie Plätze
+gOpen|{0} frei
+gWait|Warteliste offen
+gWaitShort|Warteliste
+gLobby|Öffne deine Club-Lobby
+gMinutes1|In {0} Minute
+gMinutes|In {0} Minuten
+gTomorrow|Morgen {0}
+gArena|Öffne deine Clubs und Tische
+gTour|Dein Turnier
+gPlaying|Läuft gerade
+gStarts|Start: {0}
+gStarting|Startet jetzt
+gBagged|Chips für den nächsten Tag verpackt
+gWaiting|{0} offen
+gNoneWaiting|Keine offen
+gSeat|Zurück an deinen Tisch
+gSeatHint|Dein Platz wartet
+gMyClub|Mein Club
+gJoin|Tritt deinem ersten Club bei
+gJoinHint|Clubcode? Hier starten
+gFree|Nächster Free Buy
+gPage|Seite öffnen
+gRoom|Raum öffnen
+gProfile|Profil öffnen
+gNow|Jetzt öffnen
+gLive1|{0} Tisch live
+gLive|{0} Tische live
+gLiveShort|{0} live
+gPost1|{0} neuer Beitrag
+gPosts|{0} neue Beiträge
+gNewShort|{0} neu
+gGames|Deine Spiele
 newBoxes|Wähle, was deine blauen Felder und die untere Reihe zeigen
 newPins|Tippe auf jeder Seite, die du behalten willst, auf Zu meinem Hub
 `);
