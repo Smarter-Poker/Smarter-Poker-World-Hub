@@ -12,7 +12,6 @@ export const STREAK_BONUSES = Object.freeze([
   Object.freeze({ days: 7, diamonds: 150, actionKey: 'micro_task_streak_7' }),
 ]);
 
-const STREAK_STATUSES = ['credited', 'held'];
 const HISTORY_DAYS = 45;
 const HISTORY_ROWS = 1000;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -30,7 +29,7 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
   let earnedTodayCount = 0;
   const today = chicagoDay(now);
   for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    if (!STREAK_STATUSES.includes(String(row?.status || '').trim().toLowerCase())) continue;
+    if (!['credited', 'held'].includes(String(row?.status || '').trim().toLowerCase())) continue;
     const at = Date.parse(row?.created_at || '');
     if (!Number.isFinite(at)) continue;
     const day = chicagoDay(at);
@@ -68,7 +67,7 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
     .select('status, created_at')
     .eq('user_id', userId)
     .eq('kind', 'credit')
-    .in('status', STREAK_STATUSES)
+    .in('status', ['credited', 'held'])
     .gte('created_at', new Date(now - HISTORY_DAYS * 86_400_000).toISOString())
     .order('created_at', { ascending: false })
     .limit(HISTORY_ROWS);
