@@ -845,7 +845,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
  */
 export async function runKingsClubAdOfferSweep(
   supabase,
-  { sendEmail = sendTransactionalEmail, sendSms = null, sendCapi = sendMetaActivationEvent, limit = 50, nowMs = Date.now(), log = () => {} } = {},
+  { sendEmail = sendTransactionalEmail, sendSms = null, notify = null, sendCapi = sendMetaActivationEvent, limit = 50, nowMs = Date.now(), log = () => {} } = {},
 ) {
   const out = {
     expiredCount: 0,
@@ -862,6 +862,7 @@ export async function runKingsClubAdOfferSweep(
     activatedCapiSentCount: 0,
     dormantChipsNudgesSent: 0,
     lowChipReloadNudgesSent: 0,
+    held: 0,
     stallCanaryAlerted: false,
     lowPromoWalletAlerted: false,
   };
@@ -949,7 +950,7 @@ export async function runKingsClubAdOfferSweep(
               const smsBody = hasBounce
                 ? `Smarter.Poker KINGS CLUB: Your email bounced so we could not send your code! Tap here to fix your email typo & unlock your ${rewardLabel}: https://smarter.poker/hub/verify-phone`
                 : `Smarter.Poker KINGS CLUB: Your ${rewardLabel} is reserved! Enter your 6-digit email code or tap the email link to auto-unlock it now: https://smarter.poker/hub/verify-phone`;
-              const smsRes = await sendSms(smsBody, { to: prof.phone, sb: supabase });
+              const smsRes = await sendSms(smsBody, { to: prof.phone, sb: supabase, messageKey: `kc-offer-verify-nudge:${row.user_id}` });
               nudged = Boolean(smsRes?.ok);
               if (nudged && hasBounce) out.bounceSmsNudgesSent += 1;
             } catch { /* non-blocking SMS nudge */ }
@@ -1136,7 +1137,8 @@ export async function runKingsClubAdOfferSweep(
           html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : `${escapeHtml(chipsLabel)} are`}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-offer-first-hand-nudge:${row.user_id}`,
         }).catch(() => ({ ok: false }));
-        if (!eRes?.ok) {
+        if (eRes?.held) out.held += 1;
+        else if (!eRes?.ok) {
           log(`[kings-club-ad-offers] first-hand nudge email failed for ${row.user_id}: ${eRes?.error || 'unknown'}`);
         }
         if (eRes?.ok) {
@@ -1197,6 +1199,7 @@ export async function runKingsClubAdOfferSweep(
           html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>` + foot.html,
           idempotencyKey: `kc-chips25-dormant-7d:${row.user_id}`,
         }).catch(() => ({ ok: false }));
+        if (eRes?.held) out.held += 1;
         if (eRes?.ok) {
           out.dormantChipsNudgesSent += 1;
           await supabase
@@ -1236,7 +1239,7 @@ export async function runKingsClubAdOfferSweep(
       ]);
       const balByUid = new Map((members || []).map((m) => [m.user_id, Number(m.chip_balance)]));
       const handsByUid = new Map((profs || []).map((p) => [p.id, Number(p.total_hands_played || 0)]));
-      const dispatchNotify = await import('../notify.js')
+      const dispatchNotify = notify || await import('../notify.js')
         .then((m) => (typeof m?.notify === 'function' ? m.notify : null))
         .catch(() => null);
       if (typeof dispatchNotify === 'function') {
@@ -1244,7 +1247,8 @@ export async function runKingsClubAdOfferSweep(
           const bal = balByUid.get(uid);
           const hands = handsByUid.get(uid) || 0;
           if (!Number.isFinite(bal) || bal >= 5 || hands < 5) continue;
-          await dispatchNotify(supabase, {
+          const told = await dispatchNotify(supabase, {
+            messageKey: `kc-low-chip-reload:${uid}`,
             userId: uid,
             type: 'kings_club_reload_ready',
             title: 'Ready To Reload In KINGS CLUB?',
@@ -1252,7 +1256,8 @@ export async function runKingsClubAdOfferSweep(
             url: `/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier`,
             tag: `kc_low_chip_reload:${uid}`,
             data: { club_id: KINGS_CLUB_UUID, chip_balance: bal, hands_played: hands },
-          }).catch(() => {});
+          }).catch(() => null);
+          if (told?.held) { out.held += 1; continue; }
           out.lowChipReloadNudgesSent += 1;
           await supabase
             .from('club_invite_promo_offers')

@@ -178,6 +178,8 @@ export async function runKingsClubInviteOffers(
   {
     sendEmail,
     sendSms,
+    // The one-a-day limit for a bell row this runner raises itself.
+    push = (_key, _user, send) => send(),
     autoSeedIndependent = true,
     now = Date.now(),
     log = () => {},
@@ -195,6 +197,7 @@ export async function runKingsClubInviteOffers(
     reminders_72h_sent: 0,
     sms_sent: 0,
     sms_failed: 0,
+    held: 0,
     errors: [],
   };
 
@@ -247,17 +250,19 @@ export async function runKingsClubInviteOffers(
           }
           if (isInternalOrSyntheticEmail(email) || !validateSignupEmail(email).valid) continue;
 
-          const { error: insErr } = await sb.from('club_invite_chip_offers').insert({
-            user_id: c.id,
-            club_id: KINGS_CLUB_ID,
-            union_id: MIDWAY_UNION_ID,
-            invite_code: KINGS_CLUB_INVITE_CODE,
-            amount: KINGS_CLUB_BONUS_CHIPS,
-            status: 'pending',
-            note: 'Auto-invited 24h independent non-club signup (25 free chips upon joining KINGS CLUB #25450)',
-            notified_at: new Date(now).toISOString(),
-          });
-          if (!insErr) {
+          // The bell, the email and the text below are one message with one key.
+          const invited = await push(`kings-club-invite-25:${c.id}`, c.id, async () => {
+            const { error: insErr } = await sb.from('club_invite_chip_offers').insert({
+              user_id: c.id,
+              club_id: KINGS_CLUB_ID,
+              union_id: MIDWAY_UNION_ID,
+              invite_code: KINGS_CLUB_INVITE_CODE,
+              amount: KINGS_CLUB_BONUS_CHIPS,
+              status: 'pending',
+              note: 'Auto-invited 24h independent non-club signup (25 free chips upon joining KINGS CLUB #25450)',
+              notified_at: new Date(now).toISOString(),
+            });
+            if (insErr) return { ok: false, error: insErr.message };
             summary.auto_seeded += 1;
             try {
               await sb.rpc('fn_raise_notification', {
@@ -278,7 +283,9 @@ export async function runKingsClubInviteOffers(
             } catch (_) {
               /* non-fatal */
             }
-          }
+            return { ok: true };
+          });
+          if (invited?.held) summary.held += 1;
         }
       }
     } catch (err) {
@@ -376,7 +383,10 @@ export async function runKingsClubInviteOffers(
             text: msg.text,
             idempotencyKey: `kings-club-invite-25:${offer.user_id}`,
           });
-          if (res?.ok) {
+          // Held for the one-a-day limit: nothing is stamped, the next hour asks again.
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.emails_sent += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
@@ -423,7 +433,9 @@ export async function runKingsClubInviteOffers(
             text: rem.text,
             idempotencyKey: `kings-club-invite-25-rem72:${offer.user_id}`,
           });
-          if (res?.ok) {
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.reminders_72h_sent += 1;
             const nextNote = `${String(offer.note || '').trim()} ${REMINDER_72H_TAG}`.trim();
             const { error: updErr } = await sb
@@ -475,11 +487,13 @@ export async function runKingsClubInviteOffers(
       if (phone) {
         try {
           const body = buildKingsClubInviteSms({ name: displayName, amount, inviteUrl });
-          const res = await sendSms(body, { to: phone, sb });
+          const res = await sendSms(body, { to: phone, sb, messageKey: `kings-club-invite-25:${offer.user_id}` });
           const nextNote = isRecoverySmsAttempt
             ? `${String(offer.note || '').trim()} ${SMS_RETRIED_TAG}`.trim()
             : offer.note;
-          if (res?.ok) {
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.sms_sent += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')

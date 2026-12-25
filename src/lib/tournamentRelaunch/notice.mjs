@@ -132,7 +132,7 @@ export async function runRelaunchNotice(sb, { sendEmail, sendSms, log = () => {}
             else if (textedPhones.has(to)) { summary.texts_duplicate_phone = (summary.texts_duplicate_phone || 0) + 1; await mark(r.user_id, 'sms', false, 'duplicate_phone'); }
             else {
                 textedPhones.add(to);
-                const res = await sendSms(relaunchSms({ username: r.username, owed, clubCode: r.club_code }), { to, sb });
+                const res = await sendSms(relaunchSms({ username: r.username, owed, clubCode: r.club_code }), { to, sb, messageKey: `tournament-relaunch-20261105-${r.user_id}` });
                 const timedOut = /timeout|timed out|aborted/i.test(String(res?.error || ''));
                 if (res?.ok) summary.texts_sent++; else summary.texts_failed++;
                 // A text has no idempotency key: a timeout is never resent.

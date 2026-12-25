@@ -41,7 +41,7 @@ export function smsSegments(text) {
     return text.length <= one ? 1 : Math.ceil(text.length / joined);
 }
 
-const PROMO_SAMPLE = { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: null };
+const PROMO_SAMPLE = { locked: 25, next_fees: 5, next_chips: 1.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: null };
 
 /** The date a promo ends, on the player's own calendar. */
 export function expiryDate(iso, timezone, month = 'long') {
@@ -50,27 +50,52 @@ export function expiryDate(iso, timezone, month = 'long') {
     try { return as(timezone || 'America/Chicago'); } catch { return as('America/Chicago'); }
 }
 
+/**
+ * Where the notice's own link goes, naming the channel so an open can be counted
+ * there. A text carries it bare. The page picks the place when it is tapped.
+ */
+const noticeLink = (code, via) => (code ? `/go/c/${encodeURIComponent(code)}${via ? `?via=${via}` : ''}` : null);
+
+/** Promo chips in the wallet and never a buy-in. The figure is the wallet's own. */
+function firstPlayCopy(c, club, site) {
+    const chips = chipsText(c.chips);
+    const until = expiryDate(c.promo?.expires_at, c.timezone);
+    const when = expiryDate(c.promo?.expires_at, c.timezone, 'short');
+    const lobby = `/hub/club-arena/clubs/${encodeURIComponent(c.clubId)}`;
+    const headline = `Your ${chips} Free Chips Are Ready To Play`;
+    const offer = 'They Are Already In Your Club Wallet. No Deposit Needed.';
+    const how = `Play Now Opens A Table Your Chips Can Buy Into, Or Your Club Lobby.${until ? ` Your Chips Expire ${until}.` : ''}`;
+    return {
+        club, headline, offer, how, path: noticeLink(c.code, 'push') || lobby, wallet: `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`,
+        main: BUTTONS.play, second: null, mainPath: noticeLink(c.code, 'email') || lobby,
+        body: `${club}: ${offer} ${how}`,
+        sms: `Smarter.Poker: ${headline} In ${GSM.test(club) ? club : 'Your Club'}.${when ? ` They Expire ${when}.` : ''} Play Now: ${site}${noticeLink(c.code) || '/hub/club-arena/'} Reply STOP To Opt Out`,
+    };
+}
+
 /** Locked promo chips and no play for a week. Every figure is the wallet's own. */
 function promoCopy(c, club, site) {
     const p = { ...PROMO_SAMPLE, ...c.promo };
     const n = (k) => Number(p[k]) || 0;
     const fees = chipsText(n('next_fees'));
     const chips = chipsText(n('next_chips'));
-    // "Every" is true only while no quarter has been started and there is one promo.
-    const even = n('open_grants') === 1 && n('fee_progress') === 0 && Math.abs(n('next_fees') * 4 - n('fee_target')) < 0.01 && Math.abs(n('next_chips') * 4 - n('locked')) < 0.05;
+    // "Every" is true only for one promo with nothing paid yet whose steps are all
+    // the same size. How many steps there are is the wallet's to say, never ours.
+    const steps = n('next_fees') > 0 ? n('fee_target') / n('next_fees') : 0;
+    const even = n('open_grants') === 1 && n('fee_progress') === 0 && steps >= 1 && Math.abs(steps - Math.round(steps)) < 0.01
+        && Math.abs(n('next_chips') * Math.round(steps) - n('locked')) < 0.0125 * Math.round(steps);
     const until = expiryDate(p.expires_at, c.timezone);
     const several = n('open_grants') > 1;
     const headline = `You Have ${chipsText(p.locked)} Free Chip${n('locked') === 1 ? '' : 's'} Waiting`;
     const offer = even ? `Every ${fees} You Pay In Fees Unlocks ${chips}.` : `Pay ${fees} More In Fees To Unlock ${chips}.`;
     const how = until ? `${several ? 'The First Of Them Expire' : 'They Expire'} ${until}.` : 'Take A Seat And Put Them To Work.';
-    const short = c.code ? `/go/c/${encodeURIComponent(c.code)}` : null;
     const lobby = `/hub/club-arena/clubs/${encodeURIComponent(c.clubId)}`;
     const when = expiryDate(p.expires_at, c.timezone, 'short');
     return {
-        club, headline, offer, how, path: short || lobby, wallet: `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`,
-        main: BUTTONS.play, second: null, mainPath: lobby,
+        club, headline, offer, how, path: noticeLink(c.code, 'push') || lobby, wallet: `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`,
+        main: BUTTONS.play, second: null, mainPath: noticeLink(c.code, 'email') || lobby,
         body: `${club}: ${offer} ${how}`,
-        sms: `Smarter.Poker: ${headline}. ${fees} In Fees Unlocks ${chips}.${when ? ` Expires ${when}.` : ''} Play Now: ${site}${short || '/hub/club-arena/'} Reply STOP To Opt Out`,
+        sms: `Smarter.Poker: ${headline}. ${fees} In Fees Unlocks ${chips}.${when ? ` Expires ${when}.` : ''} Play Now: ${site}${noticeLink(c.code) || '/hub/club-arena/'} Reply STOP To Opt Out`,
     };
 }
 
@@ -81,6 +106,7 @@ export function buildLowChipsCopy(lowChips, siteUrl = 'https://smarter.poker') {
     const out = c.stage === 'out';
     const club = String(c.clubName || 'Your Club').slice(0, 40);
     if (c.stage === 'promo') return promoCopy(c, club, site);
+    if (c.stage === 'first_play') return firstPlayCopy(c, club, site);
     const bonus = c.bonusPercent > 0;
     const host = c.code && c.hostKind ? (c.hostKind === 'agent' ? 'Agent' : 'Club Owner') : null;
     const headline = out ? 'You Are Out Of Chips' : `You Are Down To ${chipsText(c.chips)} Chip${Number(c.chips) === 1 ? '' : 's'}`;
@@ -90,19 +116,18 @@ export function buildLowChipsCopy(lowChips, siteUrl = 'https://smarter.poker') {
     const how = host ? `Text Your ${host}. Your Message Is Already Written.` : 'Contact Your Agent Or Club Owner.';
     const wallet = `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`;
     const direct = bonus ? `/hub/club-arena/clubs/${encodeURIComponent(c.clubId)}/promotions` : wallet;
-    const short = c.code ? `/go/c/${encodeURIComponent(c.code)}` : null;
     const smsBonus = bonus ? ` First Deposit Gets ${chipsText(c.bonusPercent)}% More.` : '';
     // A club name a phone cannot send in plain characters would triple the cost.
     const smsClub = GSM.test(club) ? club : 'Your Club';
     return {
         club, headline, offer, how,
-        path: short || direct,
+        path: noticeLink(c.code, 'push') || direct,
         wallet,
         main: host ? BUTTONS[c.hostKind === 'agent' ? 'agent' : 'club'] : bonus ? BUTTONS.bonus : BUTTONS.walletMain,
         second: host || bonus ? BUTTONS.wallet : null,
-        mainPath: host ? short : direct,
+        mainPath: noticeLink(c.code, 'email') || direct,
         body: `${club}: ${offer} ${how}`,
-        sms: `Smarter.Poker: ${headline} In ${smsClub}.${smsBonus} ${host ? `Text Your ${host}` : 'Re-Up Here'}: ${site}${short || '/hub/club-arena/wallet'} Reply STOP To Opt Out`,
+        sms: `Smarter.Poker: ${headline} In ${smsClub}.${smsBonus} ${host ? `Text Your ${host}` : 'Re-Up Here'}: ${site}${noticeLink(c.code) || '/hub/club-arena/wallet'} Reply STOP To Opt Out`,
     };
 }
 
@@ -132,9 +157,10 @@ export function renderLowChipsEmail({ lowChips = null, username = '', siteUrl = 
     const copy = buildLowChipsCopy(c, site);
     const out = c.stage === 'out';
     const name = username && !/^Player[0-9a-f]{8,}$/i.test(username) ? username : 'There';
-    const promo = c.stage === 'promo';
-    const lead = promo ? `Hi ${name}, Your Free Chips In ${copy.club} Are Still Here.` : out ? `Hi ${name}, Your Chips In ${copy.club} Are All Gone.` : `Hi ${name}, Your Chips In ${copy.club} Are Running Low.`;
-    const readout = promo ? { ...PROMO_SAMPLE, ...c.promo }.locked : c.chips;
+    const firstPlay = c.stage === 'first_play';
+    const promo = c.stage === 'promo' || firstPlay;
+    const lead = firstPlay ? `Hi ${name}, Your Free Chips In ${copy.club} Are Waiting For You To Take A Seat.` : promo ? `Hi ${name}, Your Free Chips In ${copy.club} Are Still Here.` : out ? `Hi ${name}, Your Chips In ${copy.club} Are All Gone.` : `Hi ${name}, Your Chips In ${copy.club} Are Running Low.`;
+    const readout = promo && !firstPlay ? { ...PROMO_SAMPLE, ...c.promo }.locked : c.chips;
     const help = `Questions? For The Fastest Response, Text Our Customer Service Number At ${SUPPORT_TEXT_LINE} Or Just Reply To This Email.`;
     const why = 'You Are Receiving This Because You Have A Smarter.Poker Account.';
     const subject = `${subjectPrefix ? `${subjectPrefix} ` : ''}${copy.headline} In ${copy.club}`;
