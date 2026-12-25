@@ -88,6 +88,7 @@ privacy|Réglez votre confidentialité
 notifications|Voyez vos dernières nouvelles
 notification-settings|Choisissez les alertes reçues
 customize|Choisissez les cartes affichées sur votre Hub
+shortcuts|Choisissez vos cases bleues et les pages de la rangée du bas
 display|Choisissez taille du texte, contraste, mouvement et langue
 help|Lisez des réponses ou trouvez de l’aide
 guides|Lisez des instructions étape par étape
@@ -167,13 +168,53 @@ xTraining|Leçons, jeux d’entraînement, tableaux et outils
 xMedia|Amis, actualités, vidéos, quiz et boutique
 tapAnything|Touchez un élément pour savoir à quoi il sert
 whatsThis|Qu’est-ce que c’est ?
-new-0|Entraînez-vous à une vraie table contre l’ordinateur
-new-1|Suivez des étapes simples pour les questions les plus fréquentes
-new-2|Touchez n’importe quoi sur votre Hub pour savoir à quoi il sert
-new-3|Choisissez langue, taille du texte et un Hub plus simple
+newPractice|Entraînez-vous à une vraie table contre l’ordinateur
+newSteps|Suivez des étapes simples pour les questions les plus fréquentes
+newExplain|Touchez n’importe quoi sur votre Hub pour savoir à quoi il sert
+newDisplay|Choisissez langue, taille du texte et un Hub plus simple
 lookTitle|Que cherchiez-vous ?
 lookHint|Dites-le en quelques mots. N'indiquez ni nom ni information personnelle.
 lookSend|Envoyer
 lookThanks|Merci. Nous lisons chaque message.
 lookFailed|L'envoi a échoué. Veuillez réessayer.
+cutTitle|Personnaliser mes raccourcis
+cutBoxes|Cases bleues
+cutLeft|Case de gauche
+cutRight|Case de droite
+cutAutoLeft|Automatique : le dernier club où vous avez joué
+cutAutoRight|Automatique : votre tournoi ou le prochain Free Buy
+cutNone|Rien
+cutSeat|La case de gauche vous mène à votre table tant que vous avez une place, et à votre tournoi juste avant le début.
+cutRow|Rangée du bas ({0} sur {1} épinglés)
+cutUp|Monter
+cutRemove|Retirer
+cutEmpty|Rien d’épinglé pour le moment. La rangée montre vos dernières visites.
+cutAdd|Ajouter une page, un club ou une fonction
+cutTry|Essayez un nom de club ou tournois
+cutFrom|Pour garder un joueur ou une salle de poker, ouvrez la page et touchez Ajouter à mon Hub.
+cutFull|Votre rangée est pleine. Retirez un élément pour en ajouter un autre.
+cutSearching|Recherche en cours
+cutDown|La recherche de pages n’est pas disponible pour le moment.
+cutReset|Revenir à l’automatique
+savedHere|Enregistré sur cet appareil seulement. Vérifiez votre connexion et réessayez.
+cutClubs|Mes clubs
+cutPlaces|Lieux enregistrés et récents
+cutFeatures|Fonctions
+kind-page|Page sociale
+kind-club|Club Poker Arena
+kind-player|Joueur
+kind-room|Salle de poker
+kind-feature|Fonction
+cutRequests|Demandes de retrait
+cutGone|N’existe plus
+cutEdit|Modifier
+rowMine|Mes raccourcis
+rowMixed|Raccourcis et récents
+addHub|Ajouter à mon Hub
+onHub|Sur mon Hub
+pinned|Épinglé sur votre World Hub
+unpinned|Retiré de votre World Hub
+hubFull|Votre rangée du Hub est pleine. Touchez Modifier sur le World Hub pour en retirer un.
+newBoxes|Choisissez ce que montrent vos cases bleues et la rangée du bas
+newPins|Touchez Ajouter à mon Hub sur chaque page à garder
 `);

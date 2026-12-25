@@ -68,8 +68,8 @@ test('unique destinations use a real page, an approved Arena entrance or a named
         if (url.pathname === '/hub/settings') {
           assert.deepEqual([...url.searchParams.keys()], ['section']);
           assert.match(read(route + '.js'), new RegExp("validSections = \\[.*'" + url.searchParams.get('section') + "'"));
-        } else if (href === '/hub?panel=display') {
-          assert.match(read('src/world/WorldHub.tsx'), /requestedPanel === 'display'/);
+        } else if (url.pathname === '/hub') {
+          assert.match(read('src/world/WorldHub.tsx'), new RegExp("requestedPanel === '" + url.searchParams.get('panel') + "'"));
         } else {
           assert.ok(footerLinks.has(href), href);
         }

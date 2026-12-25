@@ -46,6 +46,8 @@ import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
+import PinToHubButton from '../../../src/components/hub/PinToHubButton';
+import { roomPlace } from '../../../src/lib/hub/shortcuts.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
@@ -2915,6 +2917,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <button type="button" className={isSaved ? 'is-active' : ''} onClick={handleSaveVenue}>
                     {isSaved ? 'Saved' : 'Save Venue'}
                   </button>
+                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={getAuthUser()?.id} starColor="#86daff" />}
                   {!locationConflict && <button type="button" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
                 </>
               )}

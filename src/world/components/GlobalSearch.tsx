@@ -305,14 +305,14 @@ export function SearchOverlay({ isOpen, onClose, panel = null, onExplain, startQ
                         <details className={styles.checklist} data-hub-news>
                             <summary><b>{t('news')}</b><span aria-hidden="true">+</span></summary>
                             <ul>
-                                {news.map((item, index) => (
+                                {news.map(item => (
                                     <li key={item.text}>
                                         <button type="button" onClick={() => {
                                             const target = item.open && items.get(item.open);
                                             if (target) openItem(target, 'news');
                                             else if (item.task) showPart('#hub-directory-tasks');
                                             else if (item.explain && onExplain) leave(onExplain);
-                                        }}>{t('new-' + index)}</button>
+                                        }}>{t(item.word)}</button>
                                     </li>
                                 ))}
                             </ul>

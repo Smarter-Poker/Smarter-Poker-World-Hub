@@ -3033,6 +3033,12 @@
       "installedName": "seed_dec24_active_meta_ads_offer_map"
     },
     {
+      "path": "supabase/migrations/20261225180534_hub_navigation_counts_pins.sql",
+      "sha256": "17a8389ca4d4bf1773977247d1ab0b8d5b6c45402f7b2527223d702cdf86e441",
+      "installedVersion": "20261225180534",
+      "installedName": "hub_navigation_counts_pins"
+    },
+    {
       "path": "supabase/migrations/20261225183830_offerwall_postback_inbox_and_held_large_rewards.sql",
       "sha256": "4fc68c01fa4fb31c6bacc36ba991e2db0207dd03317ab7794c7d8e8f4adfc8a8",
       "installedVersion": "20261225190742",
