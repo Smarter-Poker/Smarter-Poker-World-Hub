@@ -3007,6 +3007,12 @@
       "sha256": "89bd1246bd840968b4600f9bede280af125975ddc6f2f40e66865d239dafdc2d",
       "installedVersion": "20261225152940",
       "installedName": "low_chips_list_works_out_each_player_once"
+    },
+    {
+      "path": "supabase/migrations/20261225161309_micro_task_offers_external_offer_id.sql",
+      "sha256": "1ddf1cb84d640e75fff78c0f8562230da00c4e0383502d46eb784f486e65b2dd",
+      "installedVersion": "20261225161309",
+      "installedName": "micro_task_offers_external_offer_id"
     }
   ]
 }

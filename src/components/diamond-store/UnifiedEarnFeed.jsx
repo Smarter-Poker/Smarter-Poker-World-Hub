@@ -478,8 +478,7 @@ export default function UnifiedEarnFeed() {
           event: 'start',
           title: offer.title,
           category: offer.category,
-          claimedMinutes: minutesOf(offer),
-          listedDiamonds: offer.payoutDiamonds,
+          listingProof: offer.listingProof || undefined,
           repeatable: Boolean(offer.repeatable),
         }),
       });
@@ -1194,7 +1193,7 @@ export default function UnifiedEarnFeed() {
             {selected.matchReason ? (
               <p className={styles.disclosure}>{selected.matchReason}</p>
             ) : null}
-            {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
+            {(selected.details || selected.description) ? <p className={styles.muted}>{selected.details || selected.description}</p> : null}
             <ul className={styles.eligibility} role="list" aria-label="Eligibility Checklist">
               {eligibilityChecklist(selected).map((item) => (
                 <li

@@ -170,11 +170,12 @@ export function normalizeMilestones(raw, env = process.env, provider = '') {
         }
       }
     }
-    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? `${i + 1}`).trim();
+    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? item.goalId ?? `${i + 1}`).trim();
     out.push({
       ...(rawId ? { id: rawId } : {}),
       title,
       payoutDiamonds: Math.max(0, payoutDiamonds),
+      ...(item.optional === true ? { optional: true } : {}),
     });
   }
   return out;
@@ -302,6 +303,8 @@ export function normalizeOffer(input, env = process.env) {
   if (input.payoutUsd !== undefined && input.payoutUsd !== null) normalized.payoutUsd = input.payoutUsd;
   if (input.requirements) normalized.requirements = String(input.requirements).trim();
   if (Array.isArray(input.events) && input.events.length > 0) normalized.events = input.events;
+  if (input.externalOfferId) normalized.externalOfferId = String(input.externalOfferId).trim();
+  if (input.multiStep === true) normalized.multiStep = true;
   if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
   if (input.createdAt || input.created_at) normalized.createdAt = String(input.createdAt || input.created_at);
   if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;

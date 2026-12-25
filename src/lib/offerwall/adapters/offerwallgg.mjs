@@ -42,6 +42,8 @@ const PAGE_LIMIT = 200;
 const MAX_PAGES = 10;
 export const OFFER_LIMIT = PAGE_LIMIT * MAX_PAGES;
 const FETCH_TIMEOUT_MS = 8000;
+/** The single-offer endpoint allows 60 calls a minute. */
+export const STEPS_PER_RUN = 55;
 
 function envValue(env, name) {
   const value = env?.[name];
@@ -192,6 +194,8 @@ export function mapOfferwallGgOffer(offer, { userId, env = process.env } = {}) {
     clickUrl,
     kind: 'offer',
   };
+  if (offer?.externalId) mapped.externalOfferId = String(offer.externalId).trim();
+  if (String(offer?.type || '').toLowerCase() === 'multistep') mapped.multiStep = true;
   if (milestones.length > 0) mapped.milestones = milestones;
   if (rawEvents.length > 0) mapped.events = rawEvents;
   if (offer?.requirements) mapped.requirements = String(offer.requirements).trim();
@@ -444,6 +448,45 @@ async function fetchOffers(ctx = {}) {
     offers.push(survey);
   }
   return offers;
+}
+
+/**
+ * The steps of multi-step offers. The offer list says an offer has steps but
+ * leaves them out; only GET /offers/{offer} carries `goals`. That endpoint
+ * allows 60 calls a minute, so the caller passes the offers it needs most.
+ * An offer whose call failed is absent from the result.
+ */
+export async function fetchOfferwallGgSteps(offerIds, {
+  env = process.env,
+  fetchImpl = fetch,
+  concurrency = 6,
+  budgetMs = 20_000,
+} = {}) {
+  const steps = new Map();
+  const publicKey = envValue(env, 'OFFERWALLGG_PUBLIC_KEY');
+  const secretKey = envValue(env, 'OFFERWALLGG_SECRET_KEY');
+  const queue = [...new Set((offerIds || []).map((id) => String(id || '').trim()).filter(Boolean))].slice(0, STEPS_PER_RUN);
+  if (!publicKey || !secretKey || !queue.length) return steps;
+  const deadline = Date.now() + budgetMs;
+  let refused = false;
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+    while (queue.length && !refused && Date.now() < deadline) {
+      const id = queue.shift();
+      const url = new URL(`${OFFERS_ENDPOINT}/${encodeURIComponent(id)}`);
+      url.searchParams.set('appId', publicKey);
+      try {
+        const response = await fetchJsonWithKey(fetchImpl, url.toString(), secretKey);
+        if (response?.status === 429) refused = true;
+        if (!response?.ok) continue;
+        const payload = await response.json();
+        const goals = payload?.data?.offer?.goals ?? payload?.offer?.goals;
+        if (Array.isArray(goals)) steps.set(id, normalizeMilestones(goals, env, OFFERWALLGG_ID));
+      } catch {
+        // This offer keeps the steps it already has.
+      }
+    }
+  }));
+  return steps;
 }
 
 function buildClickUrl(ctx = {}) {

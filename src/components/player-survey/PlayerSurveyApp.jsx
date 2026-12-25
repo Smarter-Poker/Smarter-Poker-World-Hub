@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getFreshAccessToken } from '../../lib/authUtils';
+import { SURVEY_MINUTES } from '../../lib/playerSurvey/constants.mjs';
 
 const wrap = { maxWidth: 720, margin: '0 auto', padding: '16px 16px 96px', color: '#f2f7ff' };
 const card = {
@@ -186,7 +187,7 @@ export default function PlayerSurveyApp() {
         <section style={card}>
           <h1 style={{ margin: 0 }}>Smarter.Poker Player Survey</h1>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
-            This Survey Takes About 5 Minutes. We Save Your Answers To Your Profile To Personalize Offers, Suggested Micro Tasks, And Product Decisions. We Never Sell This Data.
+            This Survey Takes About {SURVEY_MINUTES} Minutes. We Save Your Answers To Your Profile To Personalize Offers, Suggested Micro Tasks, And Product Decisions. We Never Sell This Data.
           </p>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
             We Ask About Demographics, Devices, Interests, Spending Ranges, And Your Poker Play. We Do Not Ask For Social Security Numbers, Government ID, Bank Or Card Numbers, Exact Income, Health, Biometrics, Sexual Orientation, Religion, Political Party, Or Criminal History.

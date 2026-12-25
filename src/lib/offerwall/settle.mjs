@@ -235,6 +235,21 @@ export function rapidoreachPostbackStatus(result) {
 
 export async function lookupListedDiamondsFallback(supabase, { userId, provider, offerId }) {
   if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return 0;
+  // The catalog first: it is what the feed listed. A player's own activity row
+  // only answers for an offer the catalog does not hold.
+  try {
+    const { data: offerRow } = await supabase
+      .from('micro_task_offers')
+      .select('payout_diamonds')
+      .eq('provider', provider)
+      .eq('offer_id', offerId)
+      .gt('payout_diamonds', 0)
+      .limit(1)
+      .maybeSingle();
+    if (Number(offerRow?.payout_diamonds) > 0) {
+      return Math.trunc(Number(offerRow.payout_diamonds));
+    }
+  } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   if (userId) {
     try {
       const { data: actRow } = await supabase
@@ -252,19 +267,6 @@ export async function lookupListedDiamondsFallback(supabase, { userId, provider,
       }
     } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   }
-  try {
-    const { data: offerRow } = await supabase
-      .from('micro_task_offers')
-      .select('payout_diamonds')
-      .eq('provider', provider)
-      .eq('offer_id', offerId)
-      .gt('payout_diamonds', 0)
-      .limit(1)
-      .maybeSingle();
-    if (Number(offerRow?.payout_diamonds) > 0) {
-      return Math.trunc(Number(offerRow.payout_diamonds));
-    }
-  } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   return 0;
 }
 

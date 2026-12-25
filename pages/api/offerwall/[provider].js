@@ -24,6 +24,7 @@ import {
   recordOfferwallActivity,
 } from '../../../src/lib/offerwall/activity.mjs';
 
+import { catalogOfferIdFor } from '../../../src/lib/offerwall/listedTerms.mjs';
 import { payStreakBonuses } from '../../../src/lib/offerwall/streakBonus.mjs';
 
 export const config = {
@@ -124,6 +125,12 @@ export default async function handler(req, res) {
     event = { ...event, transactionId: `held:${event.offerId}:${heldUserId}` };
   }
 
+  // Offerwall.GG calls back with the ad network's offer id. Everything stored
+  // here uses the id the catalog and the player's start use.
+  if (provider.id === 'offerwallgg' && event.offerId) {
+    event = { ...event, offerId: await catalogOfferIdFor(supabase, { provider: provider.id, offerId: event.offerId }) };
+  }
+
   const result = await settleWithDatabase(supabase, {
     ...event,
     provider: provider.id,
@@ -144,7 +151,8 @@ export default async function handler(req, res) {
     await recordOfferwallActivity(supabase, {
       userId: activityUserId,
       provider: provider.id,
-      offerId: offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
+      offerId: (provider.id === 'offerwallgg' && event.offerId)
+        || offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
       event: activityEvent,
       transactionId: event.transactionId,
       diamonds: activityDiamonds(event, result),

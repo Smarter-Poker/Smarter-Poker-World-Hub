@@ -10,6 +10,7 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { recordOfferwallActivity } from '../../../src/lib/offerwall/qualityActivity.mjs';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
+import { listedTermsFor } from '../../../src/lib/offerwall/listedTerms.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,19 +31,24 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(userId) || String(userId).trim();
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const event = body.event === 'click' ? 'click' : 'start';
-  const listedDiamonds = body.listedDiamonds ?? body.listed_diamonds ?? body.payoutDiamonds ?? body.payout_diamonds ?? body.diamonds ?? null;
-  const claimedMinutes = body.claimedMinutes ?? body.claimed_minutes ?? body.estimatedMinutes ?? body.minutes ?? null;
-
-  const recorded = await recordOfferwallActivity(supabase, {
+  // The listed amount is never read from the request: see listedTerms.mjs.
+  const terms = await listedTermsFor(supabase, {
     userId: stableId,
     provider: body.provider,
     offerId: body.offerId || body.offer_id || 'wall',
+    proof: body.listingProof,
+  });
+
+  const recorded = await recordOfferwallActivity(supabase, {
+    userId: stableId,
+    provider: terms.provider,
+    offerId: terms.offerId,
     event,
-    title: body.title || body.name || '',
-    category: body.category || '',
-    claimedMinutes,
-    listedDiamonds,
-    diamonds: body.diamonds ?? listedDiamonds ?? 0,
+    title: terms.title || body.title || body.name || '',
+    category: terms.category || body.category || '',
+    claimedMinutes: terms.claimedMinutes,
+    listedDiamonds: terms.listedDiamonds,
+    diamonds: terms.listedDiamonds ?? 0,
     repeatable: Boolean(body.repeatable),
   });
 

@@ -12,7 +12,7 @@ import {
   statedOfferMinutes,
   normalizeMilestones,
 } from './adapters/contract.mjs';
-import { cleanMicroTaskTitle, describeMicroTask } from './ratings.mjs';
+import { cleanMicroTaskTitle, describeMicroTask, plainPartnerText } from './ratings.mjs';
 import { SCREENOUT_DISCLOSURE } from './screenout.mjs';
 import { dedupeAdjacentOfferArt } from './microTaskArt.mjs';
 
@@ -447,7 +447,7 @@ export function stepsOf(offer) {
   if (Array.isArray(raw)) {
     return raw.map((item) => String(item || '').trim()).filter(Boolean);
   }
-  const text = String(raw || '').trim();
+  const text = plainPartnerText(raw);
   if (text) return [text];
   const description = String(offer?.description || '').trim();
   return description ? [description] : [];
@@ -504,6 +504,8 @@ export function normalizeOfferRow(input, providers = []) {
     provider,
     title: cleanTitle,
     description,
+    details: String(input.details || '').trim(),
+    listingProof: String(input.listingProof || ''),
     image: String(input.image || '').trim(),
     partnerImage: String(input.partnerImage || '').trim(),
     category,
