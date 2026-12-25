@@ -1,6 +1,6 @@
 import { VIP_DISCOUNTED_ADMISSION_DENIALS } from '../src/lib/store/vipDiscountedAdmission.mjs';
 /**
- * ONE $1 MONTH PER CARD, ONE COMEBACK MONTH PER ACCOUNT, executed through the
+ * ONE $1 MONTH PER CARD, executed through the
  * real Stripe webhook subscription pipeline (pages/api/store/webhooks/stripe.js)
  * with the real admission guard (src/lib/store/vipDiscountedAdmission.mjs).
  */
@@ -21,7 +21,6 @@ import vm from 'node:vm';
 
 import { releaseRefundedIntro } from '../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
-import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
 import {
   readInitialInvoiceCardFingerprint,
   readInitialInvoicePaymentInstrument,
@@ -44,6 +43,8 @@ const INVOICE = 'in_first';
 const SESSION = 'cs_first';
 const CUSTOMER = 'cus_new';
 
+const STALE_TEN_DOLLAR_KEY = ['vip', 'comeback', 'offer'].join('_');
+
 function subscription({ userId = USER_A, offer = 'intro' } = {}) {
   return {
     id: SUB,
@@ -58,7 +59,8 @@ function subscription({ userId = USER_A, offer = 'intro' } = {}) {
       checkout_request_id: 'request-1',
       checkout_intent_hash: 'b'.repeat(64),
       ...(offer === 'intro' ? { vip_intro_offer: VIP_INTRO_OFFER.metadataValue } : {}),
-      ...(offer === 'comeback' ? { vip_comeback_offer: VIP_COMEBACK_OFFER.metadataValue } : {}),
+      // The metadata the removed $10 price wrote. No code reads it any more.
+      ...(offer === 'stale_ten_dollar' ? { [STALE_TEN_DOLLAR_KEY]: 'comeback_month_10usd' } : {}),
     },
     items: {
       data: [{
@@ -88,7 +90,6 @@ function harness({
   userId = USER_A,
   offer = 'intro',
   fingerprints = [],
-  redemptions = [],
   fingerprint = 'fp_card_1',
   paymentDetails = null,
   paymentMethodId = 'pm_first',
@@ -97,13 +98,12 @@ function harness({
   previousRefunds = [],
   subscriptionStatus = 'active',
   chargeFails = false,
-  amountPaid = offer === 'comeback' ? 1000 : 100,
+  amountPaid = 100,
 }) {
   const sub = subscription({ userId, offer });
   sub.status = subscriptionStatus;
   const state = {
     fingerprints: fingerprints.map((row) => ({ ...row })),
-    redemptions: redemptions.map((row) => ({ ...row })),
     ledger: null,
     claim: null,
   };
@@ -141,13 +141,6 @@ function harness({
               }
               return { error: null };
             }
-            if (table === 'vip_comeback_redemptions') {
-              assert.equal(options.onConflict, 'user_id');
-              if (!state.redemptions.some((r) => r.user_id === row.user_id)) {
-                state.redemptions.push({ ...row });
-              }
-              return { error: null };
-            }
             throw new Error(`unexpected upsert into ${table}`);
           },
           async maybeSingle() {
@@ -162,9 +155,6 @@ function harness({
             }
             if (table === 'vip_intro_card_fingerprints') {
               return { data: state.fingerprints.find((r) => r.fingerprint === filters.fingerprint) || null, error: null };
-            }
-            if (table === 'vip_comeback_redemptions') {
-              return { data: state.redemptions.find((r) => r.user_id === filters.user_id) || null, error: null };
             }
             throw new Error(`unexpected read of ${table}`);
           },
@@ -333,12 +323,10 @@ test('another account paying $1 with the same card is refunded and ended, never 
    is not paid yet") on every delivery until the member paid. */
 test('a first month whose card was declined waits for payment instead of failing', async () => {
   const unpaid = { status: 'open', paid: false, amount_paid: 0, charge: null };
-  for (const offer of ['intro', 'comeback']) {
-    const h = harness({ offer, subscriptionStatus: 'incomplete', invoiceOverrides: unpaid });
-    await h.run();
-    assert.deepEqual(h.rpcCalls, [], 'not admitted');
-    assert.deepEqual(h.mutations, [], 'not refunded, cancelled or recorded');
-  }
+  const h = harness({ offer: 'intro', subscriptionStatus: 'incomplete', invoiceOverrides: unpaid });
+  await h.run();
+  assert.deepEqual(h.rpcCalls, [], 'not admitted');
+  assert.deepEqual(h.mutations, [], 'not refunded, cancelled or recorded');
   const running = harness({ subscriptionStatus: 'past_due', invoiceOverrides: unpaid });
   await assert.rejects(running.run(), /not paid yet/);
 });
@@ -418,24 +406,16 @@ test('a regular-price subscription is untouched: no card read, no ledger write',
   assert.ok(h.rpcCalls.includes('admit_vip_subscription_checkout'));
 });
 
-test('a comeback month is recorded once per account; a second one is refunded and ended', async () => {
-  const first = harness({ offer: 'comeback' });
-  await first.run();
-  assert.deepEqual(first.state.redemptions, [{ user_id: USER_A, stripe_subscription_id: SUB }]);
-  assert.deepEqual(stripeMutations(first), []);
-  assert.deepEqual(first.reads, [], 'the comeback check reads no card');
-
-  const retry = harness({ offer: 'comeback', redemptions: [{ user_id: USER_A, stripe_subscription_id: SUB }] });
-  await retry.run();
-  assert.deepEqual(stripeMutations(retry), []);
-
-  const second = harness({ offer: 'comeback', redemptions: [{ user_id: USER_A, stripe_subscription_id: 'sub_earlier' }] });
-  await second.run();
-  assert.deepEqual(second.rpcCalls, []);
-  assert.deepEqual(stripeMutations(second), ['refund', 'cancel']);
-  const refund = second.mutations.find((m) => m.kind === 'refund');
-  assert.equal(refund.params.amount, 1000);
-  assert.equal(refund.params.metadata.smarter_poker_reason, 'vip_comeback_already_used');
+/* Dan, 2026-12-25: "THERE IS NO $10 VIP PRICE." The removed price recorded its
+   subscriptions in their own table. The harness throws on any table it does
+   not know, so a read or write of that table fails this test. */
+test('there is no $10 first month: a regular subscription is admitted with no extra ledger', async () => {
+  assert.deepEqual(Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS), ['vip_intro_card_reused']);
+  const h = harness({ offer: 'stale_ten_dollar', amountPaid: 2000 });
+  await h.run();
+  assert.deepEqual(h.reads, [], 'no card is read for a regular subscription');
+  assert.deepEqual(h.mutations, [], 'nothing is recorded, refunded or cancelled');
+  assert.ok(h.rpcCalls.includes('admit_vip_subscription_checkout'));
 });
 
 test('the guard refuses to decide from an unpaid or mismatched first invoice', async () => {
@@ -453,10 +433,12 @@ test('the guard refuses to decide from an unpaid or mismatched first invoice', a
     vipDiscountedAdmissionDecision({ ...base, subscription: intro, paymentContext: { error: new Error('session lookup failed') } }),
     /session lookup failed/
   );
-  const both = { ...intro, metadata: { ...intro.metadata, vip_comeback_offer: VIP_COMEBACK_OFFER.metadataValue } };
-  assert.deepEqual(
-    await vipDiscountedAdmissionDecision({ ...base, subscription: both, paymentContext: null }),
-    { admit: false, reason: 'vip_offers_combined' }
+  // Metadata left by the removed $10 price changes nothing: a $1 subscription
+  // is still held to the $1 rules.
+  const both = { ...intro, metadata: { ...intro.metadata, [STALE_TEN_DOLLAR_KEY]: 'comeback_month_10usd' } };
+  await assert.rejects(
+    vipDiscountedAdmissionDecision({ ...base, subscription: both, paymentContext: null }),
+    /no initial payment context/
   );
 });
 
@@ -494,6 +476,8 @@ test('the ledger migration: two service-only tables, RLS on, no policies, no for
   assert.match(body, /CREATE TABLE public\.vip_intro_card_fingerprints \(\s*fingerprint text PRIMARY KEY/);
   assert.match(body, /first_user_id uuid NOT NULL/);
   assert.match(body, /first_subscription_id text NOT NULL/);
+  // The second table belonged to the $10 price removed on 2026-12-25. The
+  // installed migration is history and stays as written; no code uses the table.
   assert.match(body, /CREATE TABLE public\.vip_comeback_redemptions \(\s*user_id uuid PRIMARY KEY/);
   assert.doesNotMatch(body, /REFERENCES/);
   assert.doesNotMatch(body, /CREATE POLICY/);

@@ -1,32 +1,29 @@
 /**
- * The webhook's last word on a DISCOUNTED first month before it admits a new
- * VIP subscription (pages/api/store/webhooks/stripe.js).
+ * The webhook's last word on the DISCOUNTED first month before it admits a
+ * new VIP subscription (pages/api/store/webhooks/stripe.js). There is one
+ * discounted first month, the $1 one (Dan, 2026-12-25: "THERE IS NO $10 VIP
+ * PRICE").
  *
- * 1. ONE $1 MONTH PER CARD. The $1 first month is once per account, and one
- *    person can open a second account. So the card that paid the first $1
- *    invoice is recorded by its Stripe card fingerprint in
- *    `vip_intro_card_fingerprints`. A $1 subscription whose card already paid
- *    a $1 month for a DIFFERENT account is not admitted: the webhook refunds
- *    the $1 and ends the subscription through its existing denied-subscription
- *    compensation. The same account seen again (a Stripe retry, or a retried
- *    checkout after a refusal) is admitted as before.
+ * ONE $1 MONTH PER CARD. The $1 first month is once per account, and one
+ * person can open a second account. So the card that paid the first $1
+ * invoice is recorded by its Stripe card fingerprint in
+ * `vip_intro_card_fingerprints`. A $1 subscription whose card already paid
+ * a $1 month for a DIFFERENT account is not admitted: the webhook refunds
+ * the $1 and ends the subscription through its existing denied-subscription
+ * compensation. The same account seen again (a Stripe retry, or a retried
+ * checkout after a refusal) is admitted as before.
  *
- *    Limit, stated rather than defeated: Apple Pay and Google Pay pay with a
- *    device token, and Stripe's fingerprint for a wallet payment belongs to
- *    that token, not to the underlying card. The same card through two
- *    different phones, or once by wallet and once typed in, reads as two
- *    cards. The account limit, the verified email and the checkout limits
- *    still apply to those.
+ * Limit, stated rather than defeated: Apple Pay and Google Pay pay with a
+ * device token, and Stripe's fingerprint for a wallet payment belongs to
+ * that token, not to the underlying card. The same card through two
+ * different phones, or once by wallet and once typed in, reads as two
+ * cards. The account limit, the verified email and the checkout limits
+ * still apply to those.
  *
- * 2. ONE COMEBACK MONTH PER ACCOUNT. vip_subscriptions recycles one row per
- *    user, so the comeback subscription is recorded in
- *    `vip_comeback_redemptions` (user_id is the key). A second comeback
- *    subscription for the same account is not admitted.
- *
- *    The ledger key is the paying instrument, not only a card: a card
- *    fingerprint, a hashed Link email, or a bank or Cash App identity (see
- *    readInitialInvoicePaymentInstrument). A paid first month with no such
- *    identity is admitted on the account limit.
+ * The ledger key is the paying instrument, not only a card: a card
+ * fingerprint, a hashed Link email, or a bank or Cash App identity (see
+ * readInitialInvoicePaymentInstrument). A paid first month with no such
+ * identity is admitted on the account limit.
  *
  * Unknown is its own outcome: a charge that cannot be fetched or a failed
  * ledger write THROWS, so Stripe retries the event. A paid charge that carries
@@ -35,12 +32,9 @@
  */
 import { createHash } from 'node:crypto';
 import { isVipIntroSubscription } from './vipIntroOffer.mjs';
-import { isVipComebackSubscription } from './vipComebackOffer.mjs';
 
 export const VIP_DISCOUNTED_ADMISSION_DENIALS = Object.freeze({
   cardReused: 'vip_intro_card_reused',
-  comebackUsed: 'vip_comeback_already_used',
-  combined: 'vip_offers_combined',
 });
 
 function objectId(value) {
@@ -180,7 +174,8 @@ async function recordOnce(table, row, conflictColumn, keyColumn, keyValue, colum
  * is about to admit for the first time. Throws when the answer is unknown.
  * { admit: false, awaitingPayment: true } while Stripe itself holds the
  * subscription incomplete with an open first invoice: neither admit nor deny.
- * A subscription that is neither offer is admitted with no read and no write.
+ * A subscription that is not on the $1 first month is admitted with no read
+ * and no write.
  */
 export async function vipDiscountedAdmissionDecision({
   supabase,
@@ -189,10 +184,7 @@ export async function vipDiscountedAdmissionDecision({
   userId,
   paymentContext,
 }) {
-  const intro = isVipIntroSubscription(subscription);
-  const comeback = isVipComebackSubscription(subscription);
-  if (!intro && !comeback) return { admit: true };
-  if (intro && comeback) return { admit: false, reason: VIP_DISCOUNTED_ADMISSION_DENIALS.combined };
+  if (!isVipIntroSubscription(subscription)) return { admit: true };
 
   const subscriptionId = objectId(subscription);
   if (!subscriptionId || typeof userId !== 'string' || !userId) {
@@ -206,8 +198,8 @@ export async function vipDiscountedAdmissionDecision({
   if (objectId(paymentContext.invoice.subscription) !== subscriptionId) {
     throw new Error('VIP first-month initial invoice does not match its subscription');
   }
-  /* Only a PAID first invoice is recorded: an unpaid attempt must not use up
-     the account's comeback month or claim a card. Stripe sends the payment
+  /* Only a PAID first invoice is recorded: an unpaid attempt must not claim
+     a card. Stripe sends the payment
      events, and the retry reads the paid invoice. */
   if (subscription.status === 'incomplete'
       && paymentContext.invoice.paid === false && paymentContext.invoice.status === 'open') {
@@ -215,20 +207,6 @@ export async function vipDiscountedAdmissionDecision({
   }
   if (paymentContext.invoice.paid !== true || paymentContext.invoice.status !== 'paid') {
     throw new Error('VIP first-month initial invoice is not paid yet; Stripe will retry');
-  }
-
-  if (comeback) {
-    const recorded = await recordOnce(
-      () => supabase.from('vip_comeback_redemptions'),
-      { user_id: userId, stripe_subscription_id: subscriptionId },
-      'user_id',
-      'user_id',
-      userId,
-      'user_id, stripe_subscription_id'
-    );
-    return recorded.stripe_subscription_id === subscriptionId
-      ? { admit: true }
-      : { admit: false, reason: VIP_DISCOUNTED_ADMISSION_DENIALS.comebackUsed };
   }
 
   const instrument = await readInitialInvoicePaymentInstrument(stripe, paymentContext.invoice);
