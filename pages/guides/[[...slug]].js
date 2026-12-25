@@ -16,6 +16,9 @@
 
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { GUIDES_BASE } from '../../src/lib/guides/markdown.mjs';
 
@@ -164,8 +167,30 @@ export default function GuidePage(props) {
               </Link>
             </p>
           )}
+          <AiQuickAnswerBox
+            label="Quick Answer: Smarter.Poker Field Guide (2027)"
+            summary={description || `${title} On Smarter.Poker: Verified Strategy, Tools, And Live Poker Room Reference.`}
+            links={[
+              { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              { href: '/poker-rooms', label: 'Live Poker Rooms' },
+            ]}
+          />
           {blocks.map((block, idx) => <Block key={idx} block={block} />)}
         </article>
+        <div style={{ marginTop: 28 }}>
+          <SmarterAccountUnlockGate
+            variant="study-deck"
+            context={`guide-${String(route || 'index').replace(/^\/+/, '').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}`}
+            redirectPath={route || '/guides'}
+          />
+        </div>
+        <SmarterExitIntentOffer
+          context={`guide-${String(route || 'index').replace(/^\/+/, '').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}`}
+          redirectPath={route || '/guides'}
+          headline="Before You Go: Save This Field Guide & Claim 500 Free Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Bookmark Guides, Track Live Tournaments, And Join KINGS CLUB."
+        />
       </main>
     </div>
   );
