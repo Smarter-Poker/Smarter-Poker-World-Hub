@@ -65,6 +65,15 @@ test('AUTO 1: the feature wire keeps player-facing pull requests and banks only 
     assert.equal(bad({ path: 'https://smarter.poker/hub' }), null, 'the path is an in-app route');
     assert.equal(bad({ summary: 'Too short to say anything.' }), null, 'a summary runs 20 to 40 words');
     assert.equal(bad({ title: 'x'.repeat(70) }), null, 'titles stay under 60 characters');
+    // 2026-12-25: notes explained the machinery, one of them the phone abuse check.
+    for (const line of ['It caches the verdict per SHA-256 phone hash.', 'Lookup errors fail open.', 'Each page carries JSON-LD.', 'Staff can view the VIP funnel by week.', 'It returns voip_not_allowed.', 'Prices come from the server.']) {
+        assert.equal(bad({ writeup: `${goodNote.writeup} ${line}` }), null, line);
+    }
+    assert.equal(W.behindTheScenes({ writeup: 'Tap the card to see your saved hands, notes and VIP price, then share the hand with a friend.' }), '');
+    const machinery = W.releaseNoteVaultRow({ ...clean, writeup: `${clean.writeup} Staff can view the funnel.` });
+    assert.equal(W.releaseNotesFromVault([machinery]).length, 0, 'one already banked does not print');
+    assert.equal(W.releaseNotesFromVault([W.releaseNoteVaultRow(clean)]).length, 1);
+    assert.match(W.buildFeatureWirePrompt([]).system, /Never say how it works behind the scenes/);
 
     const row = W.releaseNoteVaultRow(clean, 'https://smarter.poker');
     assert.equal(row.section, 'platform_highlight');
@@ -556,4 +565,17 @@ test('AUTO 12: the backup covers a missing main key, and the run record names it
     const route = read('pages/api/news/magazine.js');
     assert.match(route, /const backup = takeBackupWriterUses\(\);/);
     assert.match(route, /writer_backup: writerBackup/, 'the daily record names the backup when it carried the work');
+});
+
+test('AUTO 14: a feature told in machinery is told again, from the day it shipped, for one week', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const row = (shippedOn, body_text) => ({ source_id: 'rn-x-7', headline: goodNote.title, deck: goodNote.summary, body_text, metadata_json: { shippedOn, prs: [{ repo: W.FEATURE_WIRE_REPOS[0].key, number: 7 }] } });
+    const run = async (data) => {
+        const q = { select: () => q, eq: () => q, in: () => q, limit: async () => ({ data }) };
+        return W.runFeatureWire({ from: () => q }, { now: new Date('2026-12-25T12:00:00Z'), sinceDay: '2026-12-24', repos: [W.FEATURE_WIRE_REPOS[0]], token: 't', apiKey: 'k', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ items: [], full_name: 'o/r' }) }) });
+    };
+    const machinery = `${goodNote.writeup} Staff can view the funnel.`;
+    assert.equal((await run([row('2026-12-21', machinery)])).since, '2026-12-21');
+    assert.equal((await run([row('2026-12-21', goodNote.writeup)])).since, '2026-12-24', 'a good note stays told');
+    assert.equal((await run([row('2026-12-10', machinery)])).since, '2026-12-24', 'never further back than a week');
 });
