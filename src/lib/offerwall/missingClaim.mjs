@@ -44,7 +44,6 @@ export async function submitMissingDiamondsClaim(supabase, {
   offerId,
   title = '',
   category = '',
-  diamonds = 0,
   now = Date.now(),
 } = {}) {
   const uid = stableOfferwallUserId(userId);
@@ -124,7 +123,10 @@ export async function submitMissingDiamondsClaim(supabase, {
     offer_id: oid,
     event: 'missing_claim',
     transaction_id: claimTxId,
-    diamonds: Math.max(0, Math.floor(Number(diamonds || startRow.diamonds || 0) || 0)),
+    // What the server recorded when the task was started, never the request.
+    diamonds: activity.reduce((most, row) => (
+      row?.event === 'start' || row?.event === 'click' ? Math.max(most, Math.floor(Number(row.diamonds) || 0)) : most
+    ), 0),
     title: String(title || startRow.title || '').trim().slice(0, 200) || null,
     category: String(category || startRow.category || '').trim().slice(0, 60) || null,
     repeatable: Boolean(startRow.repeatable),

@@ -22,6 +22,7 @@ import {
   buildPlayerRatings,
   cleanMicroTaskTitle,
   describeMicroTask,
+  taskDetails,
   playerRatingOf,
   ratingKeyOf,
 } from '../ratings.mjs';
@@ -39,6 +40,7 @@ import {
   getOfferwallAdapter,
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
+import { listingProof } from '../listedTerms.mjs';
 import { CATALOG_SYNC_USER_ID } from '../engine/registry.mjs';
 import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engine/sync.mjs';
 
@@ -271,9 +273,11 @@ function countPaidMilestones(milestones, paidTokens) {
   return milestones.filter((milestone) => isMilestonePaid(milestone, paidTokens)).length;
 }
 
-/** The milestones that pay something. A step worth nothing never keeps an offer open. */
+/** The steps an offer needs. A bonus step, or one worth nothing, never keeps it open. */
 function payingMilestones(milestones) {
-  return (Array.isArray(milestones) ? milestones : []).filter((milestone) => Number(milestone?.payoutDiamonds) > 0);
+  return (Array.isArray(milestones) ? milestones : []).filter(
+    (milestone) => Number(milestone?.payoutDiamonds) > 0 && milestone.optional !== true,
+  );
 }
 
 // CPX allows a survey list to be kept 120 seconds at most.
@@ -602,6 +606,19 @@ export function buildUserOfferHistory({
     }
   }
 
+  // What it was, for the card in the player's history.
+  for (const [key, item] of completedMap) {
+    const catRow = catalogByKey.get(key);
+    const own = isFeaturedPlayerSurvey(item);
+    const category = own ? 'surveys' : String(startedMap.get(key)?.category || catRow?.category || 'other').trim();
+    completedMap.set(key, {
+      ...item,
+      title: cleanMicroTaskTitle(item.title),
+      category,
+      image: withFirstPartyHeroImage({ ...item, category, image: String(catRow?.hero_image || '') }).image,
+    });
+  }
+
   const completed = [...completedMap.values()].sort(
     (a, b) => (Date.parse(b.completedAt || '') || 0) - (Date.parse(a.completedAt || '') || 0),
   );
@@ -617,15 +634,17 @@ export function buildUserOfferHistory({
       id: item.id,
       offerId: item.offerId,
       provider: item.provider,
-      title: item.title,
+      title: cleanMicroTaskTitle(item.title),
       category: item.category,
+      image: withFirstPartyHeroImage({ ...item, image: String(catalogByKey.get(key)?.hero_image || '') }).image,
       payoutDiamonds: item.payoutDiamonds,
       diamonds: item.payoutDiamonds,
       estimatedMinutes: item.estimatedMinutes,
       startedAt: item.startedAt,
       ageHours: Math.round(ageHours * 10) / 10,
       remainingClaimHours,
-      canClaimMissing: ageHours >= MISSING_CLAIM_MIN_HOURS && !claimSubmitted,
+      // Our own survey pays on the spot: no partner is late with it.
+      canClaimMissing: ageHours >= MISSING_CLAIM_MIN_HOURS && !claimSubmitted && !isFeaturedPlayerSurvey(item),
       claimSubmitted,
     });
   }
@@ -826,6 +845,7 @@ export async function buildOfferFeed({
   // return for their own address and country.
   const catalogServesPlayer = !country || country === 'US';
   const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
+  const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
@@ -922,6 +942,10 @@ export async function buildOfferFeed({
           ...withArt,
           title: cleanMicroTaskTitle(withArt.title),
           description: describeMicroTask(withArt),
+          details: isFeaturedPlayerSurvey(withArt) ? '' : taskDetails(withArt),
+          ...(catalogIds.has(withArt.id) || isFeaturedPlayerSurvey(withArt)
+            ? {}
+            : { listingProof: listingProof({ userId, provider: withArt.provider, offerId: withArt.id, diamonds: withArt.payoutDiamonds }, env) }),
           // Replaces the partner's own score, which is not a player rating.
           rating: ratingInfo.rating,
           ratingCount: ratingInfo.ratingCount,

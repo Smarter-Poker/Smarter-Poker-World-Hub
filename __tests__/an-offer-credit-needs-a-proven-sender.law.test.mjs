@@ -69,6 +69,7 @@ async function call({ ip, query = {}, opened = true, env = {} }) {
       },
       real: [
         '../../../src/lib/offerwall/crypto.mjs',
+        '../../../src/lib/offerwall/listedTerms.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/settle.mjs',
       ],

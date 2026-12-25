@@ -162,7 +162,9 @@ export default async function handler(req, res) {
     const typed = typedColumnsFromAnswers(answers);
     const flagged = !quality.passed || (quality.flags || []).length > 0;
 
-    await db.from('player_profile_survey_attempts').update({
+    // A pass is proved from this row later, so a write that failed is an error,
+    // not something to pay past.
+    const { error: scoreError } = await db.from('player_profile_survey_attempts').update({
       answers,
       completed_at: now,
       total_seconds: totalSeconds,
@@ -170,6 +172,7 @@ export default async function handler(req, res) {
       quality_flags: quality.flags,
       quality_passed: quality.passed,
     }).eq('id', attempt.id);
+    if (scoreError) throw scoreError;
 
     if (!quality.passed) {
       return await failAndAnswer(res, db, {

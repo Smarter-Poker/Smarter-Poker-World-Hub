@@ -6,6 +6,8 @@
 
 import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
+import { SURVEY_MINUTES } from '../../playerSurvey/constants.mjs';
+import { fetchOfferwallGgSteps, STEPS_PER_RUN } from '../adapters/offerwallgg.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
@@ -176,7 +178,7 @@ const FEATURED_SURVEY = Object.freeze({
   category: 'surveys',
   payoutDiamonds: 1000,
   payoutUsd: 10,
-  estimatedMinutes: 8,
+  estimatedMinutes: SURVEY_MINUTES,
   devices: [],
   geo: [],
   requirements: 'Answer the player survey once.',
@@ -185,6 +187,37 @@ const FEATURED_SURVEY = Object.freeze({
   kind: 'offer',
   repeatable: false,
 });
+
+function storedSteps(existing, offer) {
+  const steps = Array.isArray(existing?.milestones) ? existing.milestones : [];
+  return steps.length && Number(existing.payout_diamonds) === Number(offer.payoutDiamonds) ? steps : [];
+}
+
+/**
+ * Give each Offerwall.GG multi-step offer its steps. The partner allows 60
+ * single-offer calls a minute, so offers with no steps, or whose reward changed,
+ * go first and the rest take turns by day. Every other offer keeps the steps it
+ * has.
+ */
+export async function attachPartnerSteps(offers, { existingById = new Map(), env = process.env, fetchImpl = fetch, now = new Date() } = {}) {
+  const wanting = [];
+  const known = [];
+  for (const offer of offers) {
+    if (offer?.provider !== 'offerwallgg' || !offer.multiStep || offer.milestones?.length) continue;
+    const kept = storedSteps(existingById.get(offerKey(offer).id), offer);
+    if (kept.length) offer.milestones = kept;
+    (kept.length ? known : wanting).push(offer);
+  }
+  const turn = known.length ? (Math.floor(now.getTime() / 86_400_000) * STEPS_PER_RUN) % known.length : 0;
+  const order = [...wanting, ...known.slice(turn), ...known.slice(0, turn)].slice(0, STEPS_PER_RUN);
+  if (!order.length) return 0;
+  const steps = await fetchOfferwallGgSteps(order.map((offer) => offerKey(offer).offerId), { env, fetchImpl });
+  for (const offer of order) {
+    const found = steps.get(offerKey(offer).offerId);
+    if (found?.length) offer.milestones = found;
+  }
+  return steps.size;
+}
 
 function offerKey(offer) {
   const provider = String(offer.provider || '').trim();
@@ -347,7 +380,7 @@ export async function runMicroTaskSync({
 
   const { data: existingRows } = await supabase
     .from('micro_task_offers')
-    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,previous_payout_diamonds,payout_boosted_at,title');
+    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,previous_payout_diamonds,payout_boosted_at,title,milestones');
   const existingById = new Map((existingRows || []).map((row) => [row.id, row]));
 
   const keptIds = new Set();
@@ -361,6 +394,8 @@ export async function runMicroTaskSync({
     status: 'featured',
     featured: true,
   };
+
+  await attachPartnerSteps(deduped, { existingById, env, fetchImpl, now });
 
   for (const offer of [surveyOffer, ...deduped]) {
     const key = offer.provider === 'smarter'
@@ -402,6 +437,7 @@ export async function runMicroTaskSync({
       claimed_minutes: offer.estimatedMinutes,
       requirements: offer.requirements || '',
       milestones: Array.isArray(offer.milestones) && offer.milestones.length > 0 ? offer.milestones : null,
+      external_offer_id: offer.externalOfferId || null,
       tracking_url: offer.trackingUrl || offer.clickUrl,
       hero_image: microTaskArtSrc({ ...offer, id: key.id }),
       rating: offer.rating,

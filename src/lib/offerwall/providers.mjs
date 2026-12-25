@@ -339,7 +339,7 @@ export const OFFERWALL_PROVIDERS = [
     requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY', 'OFFERWALLGG_PLACEMENT_ID'],
     frameHosts: ['https://offerwall.gg'],
     successBody: 'OK',
-    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}&offerId={offerId}&goalId={goalId}',
     buildWallUrl({ userId, env }) {
       // Docs: https://offerwall.gg/wall/{publicKey}?userId={userId}. The
       // placement id gates the card; the public key is what the wall URL uses.
@@ -371,6 +371,7 @@ export const OFFERWALL_PROVIDERS = [
         userId,
         transactionId,
         referenceId: transactionId,
+        offerId: q(fields, 'offerId', 'offer_id'),
         kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
         diamonds: reversal ? -Math.abs(diamonds) : (credit || screenout) ? Math.max(0, diamonds) : 0,
         listedDiamonds: readListedDiamonds(fields, share),
