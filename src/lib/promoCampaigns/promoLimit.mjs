@@ -40,6 +40,7 @@ export const MESSAGE_RULES = Object.freeze([
     [/^referral-verification:/, 'free'],
     // KINGS CLUB ad offers (acquisition/kingsClubAdOfferPayout.mjs).
     [/^kc-ad-offer-paid:/, 'free'],
+    [/^kc-ad-offer-welcome-sms:/, 'free'],
     [/^kc-offer-verify-nudge:/, 'free'],
     [/^kc-ticket-expiry-warn:/, 'free'],
     [/^kc-offer-first-hand-nudge:/, 'promo', 'ad_offer_first_hand'],

@@ -306,24 +306,24 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, l
     const offerParam = adOffer === 'ticket35' || adOffer === 'chips25' ? `&offer=${encodeURIComponent(adOffer)}` : '';
     const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}${offerParam}`;
     const forwarding = !preview && Boolean(signupHref);
-    const baseHeadline = inviteHeadline(inviter.alias, club.name);
-    const baseDescription = inviteDescription(club.figureLines, club.clubNumber);
-    const headline = adOffer === 'ticket35'
+    const headline = inviteHeadline(inviter.alias, club.name);
+    const description = inviteDescription(club.figureLines, club.clubNumber);
+    const ogTitle = adOffer === 'ticket35'
         ? `Free 35 Ticket For Nightly $35K GTD - ${club.name} On Smarter.Poker`
         : adOffer === 'chips25'
             ? `25 Free Bankroll Builder Chips - ${club.name} On Smarter.Poker`
-            : baseHeadline;
-    const description = adOffer === 'ticket35'
+            : headline;
+    const ogDescription = adOffer === 'ticket35'
         ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Claim Your Free Nightly $35K Tournament Ticket.`
         : adOffer === 'chips25'
             ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Unlock 25 Free Chips.`
-            : baseDescription;
+            : description;
 
     return (
         <>
             <Head>
-                <title>{headline}</title>
-                <meta name="description" content={description} />
+                <title>{ogTitle}</title>
+                <meta name="description" content={ogDescription} />
                 <meta name="robots" content="noindex" />
                 <link rel="preconnect" href="https://www.facebook.com" />
                 <link rel="preconnect" href="https://graph.facebook.com" />
@@ -332,16 +332,16 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, l
                 <meta key="og-type" property="og:type" content="website" />
                 <meta key="og-site-name" property="og:site_name" content="Smarter.Poker" />
                 <meta key="og-url" property="og:url" content={pageUrl} />
-                <meta key="og-title" property="og:title" content={headline} />
-                <meta key="og-description" property="og:description" content={description} />
+                <meta key="og-title" property="og:title" content={ogTitle} />
+                <meta key="og-description" property="og:description" content={ogDescription} />
                 <meta key="og-image" property="og:image" content={ogImage} />
-                <meta key="og-image-alt" property="og:image:alt" content={headline} />
+                <meta key="og-image-alt" property="og:image:alt" content={ogTitle} />
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/png" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
-                <meta key="twitter-title" name="twitter:title" content={headline} />
-                <meta key="twitter-description" name="twitter:description" content={description} />
+                <meta key="twitter-title" name="twitter:title" content={ogTitle} />
+                <meta key="twitter-description" name="twitter:description" content={ogDescription} />
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 
