@@ -86,6 +86,20 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // body (md5 0460265a) gives back exactly dab59ea4. It cannot gain a pin now.
   '20261225152940_low_chips_list_works_out_each_player_once.sql': Object.freeze([
     'public.fn_low_chips_candidates']),
+  // Installed 2026-12-25 2:46 PM Chicago without a declared-new guard: its author
+  // read this law only after the install. Proven from schema_migrations (read
+  // 3:05 PM Chicago, both repositories record there): no migration before this
+  // one ever named fn_magazine_manifest_edit_clears_pdf, so nothing was
+  // replaced. It cannot gain a guard now.
+  '20261225204652_magazine_manifest_edit_clears_pdf.sql': Object.freeze([
+    'public.fn_magazine_manifest_edit_clears_pdf']),
+  // Installed 2026-12-25 3:03 PM Chicago without a pin, by the same author the
+  // same afternoon. Proven from schema_migrations (read 3:05 PM Chicago): the
+  // only earlier migration that ever named fn_magazine_reader_counts is this
+  // repository's 20261225204613, installed 17 minutes before, and the new body
+  // is that body plus the three counting filters. It cannot gain a pin now.
+  '20261225210343_magazine_reader_counts_filters.sql': Object.freeze([
+    'public.fn_magazine_reader_counts']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -240,6 +254,8 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261222020553_hub_tutorial_waits_until_seen.sql',
     '20261223050954_a_poker_avatar_is_first_party_art.sql',
     '20261225152940_low_chips_list_works_out_each_player_once.sql',
+    '20261225204652_magazine_manifest_edit_clears_pdf.sql',
+    '20261225210343_magazine_reader_counts_filters.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {
