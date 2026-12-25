@@ -385,7 +385,7 @@ test('HARDENING: ticket cancel guard, escrow entity parity, Meta webhook ad_name
   assert.equal(taken?.offer, 'ticket35');
   assert.equal(taken?.adId, '120249378908140539');
   assert.equal(taken?.formId, '1175032342182015');
-  assert.match(readRepo('pages/auth/signup.js'), /adId: initialPrefill\?\.adId \|\| null/);
+  assert.match(readRepo('pages/auth/signup.js'), /adId: initialPrefill\?\.adId \|\| (?:resolvedOffer\?\.adId \|\| )?null/);
 
   // 5. verify-phone surfaces reserved Kings Club ad offer before player skips
   assert.match(readRepo('pages/api/sms/send-otp.js'), /pendingAdOffer/);

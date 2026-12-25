@@ -232,11 +232,14 @@ export function bundleIdOf(offer) {
 /** Marks offers whose app the player already launched or finished at any partner. */
 export function markPreviouslyInstalled(offers, activityRows = []) {
   const names = new Set();
+  const bundles = new Set();
   const own = new Set();
   for (const row of Array.isArray(activityRows) ? activityRows : []) {
     if (!['click', 'start', 'credit', 'completion', 'payout'].includes(row?.event)) continue;
     const key = normalizeAppKey(row?.title);
     if (key.length >= 4) names.add(key);
+    const bundle = bundleIdOf(row);
+    if (bundle) bundles.add(bundle);
     const provider = String(row?.provider || '').trim();
     const rawId = String(row?.offer_id || '').trim();
     if (provider && rawId) own.add(`${provider}:${rawId.startsWith(`${provider}:`) ? rawId.slice(provider.length + 1) : rawId}`);
@@ -244,8 +247,11 @@ export function markPreviouslyInstalled(offers, activityRows = []) {
   return (Array.isArray(offers) ? offers : []).map((offer) => {
     if (!offer || offer.kind === 'wall' || offer.repeatable) return offer;
     const key = normalizeAppKey(offer.title);
+    const bundle = bundleIdOf(offer);
     const { provider, id } = offerRef(offer);
-    const sameOfferOtherPartner = key.length >= 4 && names.has(key) && !own.has(`${provider}:${id}`);
+    const matchesName = key.length >= 4 && names.has(key);
+    const matchesBundle = Boolean(bundle) && bundles.has(bundle);
+    const sameOfferOtherPartner = (matchesName || matchesBundle) && !own.has(`${provider}:${id}`);
     const sameOffer = own.has(`${provider}:${id}`) && (offer.inProgress || offer.completed);
     if (sameOfferOtherPartner || sameOffer) return { ...offer, previouslyInstalled: true };
     return offer;
@@ -432,9 +438,30 @@ export function createBaseCatalogCache({ ttlMs = BASE_CATALOG_TTL_MS, now = Date
 }
 
 export const baseCatalogCache = createBaseCatalogCache();
+export const ratingRowsCache = createBaseCatalogCache();
+export const outcomeRowsCache = createBaseCatalogCache();
+
+const sharedFeedCacheClearers = new Set();
+
+export function registerSharedFeedCacheClearer(fn) {
+  if (typeof fn === 'function') sharedFeedCacheClearers.add(fn);
+}
 
 export function clearBaseCatalogCache() {
   baseCatalogCache.clear();
+}
+
+export function clearSharedFeedCaches() {
+  baseCatalogCache.clear();
+  ratingRowsCache.clear();
+  outcomeRowsCache.clear();
+  for (const clearFn of sharedFeedCacheClearers) {
+    try {
+      clearFn();
+    } catch {
+      // Never let one cache callback block clearing the rest.
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -414,13 +414,49 @@ export async function getServerSideProps({ req, res, query }) {
   } catch { /* non-blocking device cookie */ }
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const requestedOffer = inferKingsClubAdOfferFromCampaign({
+    let resolvedOffer = null;
+    try {
+      const [offerMod, adminMod] = await Promise.all([
+        import('../../src/lib/acquisition/kingsClubAdOffers.mjs').catch(() => null),
+        import('../../lib/supabaseAdmin').catch(() => null),
+      ]);
+      const adminDbForOffer = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
+      if (typeof offerMod?.resolveKingsClubAdOfferWithMap === 'function') {
+        resolvedOffer = await Promise.race([
+          offerMod.resolveKingsClubAdOfferWithMap(adminDbForOffer, {
+            offer: query?.offer || initialPrefill?.offer,
+            adId: initialPrefill?.adId || query?.ad_id,
+            utmCampaign: query?.utm_campaign,
+            utmContent: query?.utm_content,
+            utmSource: query?.utm_source,
+            fbclid: query?.fbclid,
+          }),
+          new Promise((resolve) => setTimeout(() => resolve({
+            offerType: inferKingsClubAdOfferFromCampaign({
+              offer: query?.offer || initialPrefill?.offer,
+              utmCampaign: query?.utm_campaign,
+              utmContent: query?.utm_content,
+              utmSource: query?.utm_source,
+              fbclid: query?.fbclid,
+            }),
+            adId: offerMod.extractMetaAdIdFromParams({
+              adId: initialPrefill?.adId || query?.ad_id,
+              utmContent: query?.utm_content,
+            }),
+          }), 1200)),
+        ]);
+      }
+    } catch {
+      resolvedOffer = null;
+    }
+    const requestedOffer = resolvedOffer?.offerType || inferKingsClubAdOfferFromCampaign({
       offer: query?.offer || initialPrefill?.offer,
       utmCampaign: query?.utm_campaign,
       utmContent: query?.utm_content,
       utmSource: query?.utm_source,
       fbclid: query?.fbclid,
     });
+    const requestedAdId = initialPrefill?.adId || resolvedOffer?.adId || null;
     let referral = await binding.readOrPromoteSignupReferral(req, res);
     // The server binds every form a shared link takes, so a referral no longer
     // depends on the browser's follow-up request finishing (2026-12-22).
@@ -428,10 +464,10 @@ export async function getServerSideProps({ req, res, query }) {
     if (linked && !linked.maybePromo) {
       referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
-    if (referral?.kind === 'club' && (requestedOffer || initialPrefill?.adId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
+    if (referral?.kind === 'club' && (requestedOffer || requestedAdId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
       referral = binding.upgradeSignupReferralOffer(req, res, {
         adOffer: requestedOffer,
-        adId: initialPrefill?.adId || null,
+        adId: initialPrefill?.adId || resolvedOffer?.adId || null,
         formId: initialPrefill?.formId || null,
       }) || referral;
     }
@@ -2705,9 +2741,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         {oauthLoading === 'facebook'
                           ? 'Connecting To Facebook…'
                           : iabInfo?.googleBlocked
-                            ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
-                            : 'Continue With Facebook'}
+                            ? `Continue With Facebook (1-Click - Fastest In ${iabInfo.appName || 'App'})`
+                            : 'Continue With Facebook - 1-Click Account'}
                       </button>
+                      {(iabInfo?.isMetaIAB || promoteFacebook) && (
+                        <p className="signup-iab-google-note" data-testid="signup-facebook-oneclick-note" style={{ marginTop: 2, marginBottom: 6 }}>
+                          Uses Your Facebook Name &amp; Email Automatically - 1 Click, No Form To Re-Enter.
+                        </p>
+                      )}
                       {!iabInfo?.googleBlocked ? (
                         <button
                           type="button"
@@ -2767,8 +2808,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                        {oauthLoading === 'facebook'
+                          ? 'Connecting To Facebook…'
+                          : promoteFacebook
+                            ? 'Continue With Facebook - 1-Click Account'
+                            : 'Continue With Facebook'}
                       </button>
+                      {promoteFacebook && (
+                        <p className="signup-iab-google-note" data-testid="signup-facebook-oneclick-note" style={{ marginTop: 2, marginBottom: 6 }}>
+                          Uses Your Facebook Name &amp; Email Automatically - 1 Click, No Form To Re-Enter.
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

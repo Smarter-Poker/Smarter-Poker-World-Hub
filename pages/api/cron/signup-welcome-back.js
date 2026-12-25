@@ -35,14 +35,15 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
-import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { sendBulkEmail as bulkEmail, sendSms as textMessage } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { runWelcomeBack } from '../../../src/lib/welcomeBack/run.mjs';
 import { runRelaunchNotice } from '../../../src/lib/tournamentRelaunch/notice.mjs';
 import { runPlayerAnnouncements } from '../../../src/lib/playerAnnouncements/notice.mjs';
-import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { defaultSendLifecycleEmail, runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
 import { runLowChipsNotices } from '../../../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
-import { notify } from '../../../src/lib/notify';
+import { notify as notifyPlayer } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
 import { runJoinClubReminder } from '../../../src/lib/hub/joinClubReminder.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
@@ -65,6 +66,12 @@ async function handler(req, res) {
     const limit = Math.max(1, Math.min(Number(req.query?.limit) || 50, 60));
     try {
         const sb = createClient();
+        // One promotional message a player a day (2026-12-25). Every sender below
+        // gets these transports, never the real ones, so none has to remember.
+        // The chip notices claim in the database themselves (fn_low_chips_claim).
+        const promoLimit = createPromoLimit(sb, { sendEmail: bulkEmail, sendSms: textMessage, notify: notifyPlayer });
+        const { sendEmail: sendBulkEmail, sendSms, notify } = promoLimit;
+        const { sendEmail: sendLifecycleEmail } = createPromoLimit(sb, { sendEmail: defaultSendLifecycleEmail, sendSms: textMessage, notify: notifyPlayer, summary: promoLimit.summary });
         const summary = await runWelcomeBack(sb, { limit, sendEmail: sendBulkEmail, sendSms, log: (m) => console.log(m) });
 
         // One-time relaunch notice. Its own try: a relaunch failure must never
@@ -150,6 +157,8 @@ async function handler(req, res) {
                 lifecycle = await runLifecycleRetention(sb, {
                     dryRun: false,
                     dailyGate: true,
+                    sendEmailFn: sendLifecycleEmail,
+                    sendSmsFn: sendSms,
                     deadline: startedAt + 290_000,
                 });
             } else {
@@ -168,7 +177,7 @@ async function handler(req, res) {
         try {
             lowChips = await runLowChipsNotices(sb, {
                 dryRun: req.query?.lowChipsDry === '1',
-                notifyFn: notify,
+                notifyFn: notifyPlayer,
                 deadline: startedAt + 291_000,
             });
         } catch (e) {
@@ -204,6 +213,7 @@ async function handler(req, res) {
             kingsClubInvites = await runKingsClubInviteOffers(sb, {
                 sendEmail: sendBulkEmail,
                 sendSms,
+                push: promoLimit.push,
                 log: (m) => console.log(m),
                 deadline: startedAt + 295_000,
             });
@@ -231,7 +241,7 @@ async function handler(req, res) {
         // club (2026-12-22). No email, no text. Isolated try/catch.
         let joinClub = null;
         try {
-            joinClub = await runJoinClubReminder(sb, { deadline: startedAt + 297_500 });
+            joinClub = await runJoinClubReminder(sb, { push: promoLimit.push, deadline: startedAt + 297_500 });
         } catch (e) {
             joinClub = { error: String(e?.message || e) };
             console.error('[join-club-reminder]', joinClub.error);
@@ -263,6 +273,31 @@ async function handler(req, res) {
             console.error('[owed-signup-chips]', owedChipsNotice.error);
         }
 
+        // Kings Club paid ad offer auto-payout sweep (2026-12-20):
+        //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
+        //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
+        //   3. Sends 45-min verification nudges (SMS/email), Day 23/28 ticket expiry warnings,
+        //      24h first-hand activation nudges, and runs the silent auto-payout stall canary.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        // Before the health record below, so an alert covers every sender of this run.
+        let kingsClubAdOffers = null;
+        try {
+            // sendBulkEmail delegates to dailyDigest/delivery.mjs which requires `to` to be an array.
+            const sendAdOfferBulkEmail = (opts = {}) => sendBulkEmail({
+                ...opts,
+                to: Array.isArray(opts.to) ? opts.to : (opts.to ? [opts.to] : []),
+            });
+            kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
+                sendEmail: sendAdOfferBulkEmail,
+                sendSms,
+                notify,
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            kingsClubAdOffers = { error: String(e?.message || e) };
+            console.error('[kings-club-ad-offers]', kingsClubAdOffers.error);
+        }
+
         // Authoritative ticket-queue reconciliation + silent-failure funnel health
         // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
         // records a production alert while CAPI delivery or 24h lead follow-ups stall.
@@ -270,7 +305,7 @@ async function handler(req, res) {
         let funnelReconcile = null;
         try {
             funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
-                recordHealthFn: (health) => recordFunnelHealth(sb, withLowChipsHealth(health, lowChips)),
+                recordHealthFn: (health) => recordFunnelHealth(sb, withLowChipsHealth(health, lowChips, promoLimit.summary)),
             });
         } catch (e) {
             funnelReconcile = { error: String(e?.message || e) };
@@ -286,29 +321,6 @@ async function handler(req, res) {
             console.error('[meta-lead-ad-name-sync]', leadAdNameSync.error);
         }
 
-        // Kings Club paid ad offer auto-payout sweep (2026-12-20):
-        //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
-        //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
-        //   3. Sends 45-min verification nudges (SMS/email), Day 23/28 ticket expiry warnings,
-        //      24h first-hand activation nudges, and runs the silent auto-payout stall canary.
-        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
-        let kingsClubAdOffers = null;
-        try {
-            // sendBulkEmail delegates to dailyDigest/delivery.mjs which requires `to` to be an array.
-            const sendAdOfferBulkEmail = (opts = {}) => sendBulkEmail({
-                ...opts,
-                to: Array.isArray(opts.to) ? opts.to : (opts.to ? [opts.to] : []),
-            });
-            kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
-                sendEmail: sendAdOfferBulkEmail,
-                sendSms,
-                log: (m) => console.log(m),
-            });
-        } catch (e) {
-            kingsClubAdOffers = { error: String(e?.message || e) };
-            console.error('[kings-club-ad-offers]', kingsClubAdOffers.error);
-        }
-
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -317,9 +329,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers, promoLimit: promoLimit.summary });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, lowChips, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, owedChipsNotice, funnelReconcile, leadAdNameSync, kingsClubAdOffers, promoLimit: promoLimit.summary });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

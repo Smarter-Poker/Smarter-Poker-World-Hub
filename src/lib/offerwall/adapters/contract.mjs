@@ -223,6 +223,16 @@ export function normalizeDevices(raw) {
   return devices;
 }
 
+export function normalizeGeo(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[,|/]/);
+  const geo = [];
+  for (const item of list) {
+    const code = String(item || '').trim().toUpperCase();
+    if (code && !geo.includes(code)) geo.push(code);
+  }
+  return geo;
+}
+
 /**
  * True when clickUrl carries our user subid in raw, encoded, or hyphen-free form.
  * RapidoReach UIDs strip hyphens; other walls pass the UUID through.
@@ -288,6 +298,7 @@ export function normalizeOffer(input, env = process.env) {
     payoutDiamonds,
     estimatedMinutes,
     devices: normalizeDevices(input.devices),
+    geo: normalizeGeo(input.geo ?? input.countries ?? input.country),
     repeatable: Boolean(input.repeatable),
     clickUrl,
     kind: input.kind === 'wall' ? 'wall' : 'offer',
@@ -307,6 +318,12 @@ export function normalizeOffer(input, env = process.env) {
   if (input.multiStep === true) normalized.multiStep = true;
   if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
   if (input.createdAt || input.created_at) normalized.createdAt = String(input.createdAt || input.created_at);
+  const rawExpiresAt = input.expiresAt ?? input.expires_at ?? input.endsAt ?? input.ends_at
+    ?? input.metadata?.expiresAt ?? input.metadata?.expires_at;
+  if (rawExpiresAt) {
+    const parsedExpiry = Date.parse(String(rawExpiresAt));
+    if (Number.isFinite(parsedExpiry)) normalized.expiresAt = new Date(parsedExpiry).toISOString();
+  }
   if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;
   return normalized;
 }

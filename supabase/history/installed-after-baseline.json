@@ -3015,10 +3015,28 @@
       "installedName": "micro_task_offers_external_offer_id"
     },
     {
-      "installedName": "hub_navigation_counts_pins",
-      "installedVersion": "20261225180534",
+      "path": "supabase/migrations/20261225164518_promo_messages_one_a_day_table.sql",
+      "sha256": "4d04463d110acdd5592c37b1316ce1471999233b8c6858a9747a6d0514942b09",
+      "installedVersion": "20261225170433",
+      "installedName": "promo_messages_one_a_day_table"
+    },
+    {
+      "path": "supabase/migrations/20261225164550_day_one_notice_and_one_promo_message_a_day.sql",
+      "sha256": "8b588690448f85e7449162078b77bcb6cc794ae7dcb4fde3631ed665b08a1fac",
+      "installedVersion": "20261225170600",
+      "installedName": "day_one_notice_and_one_promo_message_a_day"
+    },
+    {
+      "path": "supabase/migrations/20261225164843_seed_dec24_active_meta_ads_offer_map.sql",
+      "sha256": "6d23f50031faa364f4d3e6cb1d6f767dfc4ffa8de59ca8cd888ccbfff907291a",
+      "installedVersion": "20261225164843",
+      "installedName": "seed_dec24_active_meta_ads_offer_map"
+    },
+    {
       "path": "supabase/migrations/20261225180534_hub_navigation_counts_pins.sql",
-      "sha256": "17a8389ca4d4bf1773977247d1ab0b8d5b6c45402f7b2527223d702cdf86e441"
+      "sha256": "17a8389ca4d4bf1773977247d1ab0b8d5b6c45402f7b2527223d702cdf86e441",
+      "installedVersion": "20261225180534",
+      "installedName": "hub_navigation_counts_pins"
     }
   ]
 }

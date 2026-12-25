@@ -135,12 +135,12 @@ test('FR 5: a compiled issue prints stories on the cover story\'s pages, not hou
     });
     const vaultItems = [
         item('lead', 'cover_candidate', 'Clemen Deng Wins First WSOP Bracelet In Paradise', 'Clemen Deng captured Event 3 of WSOP Paradise after more than twelve hours of play and took the top prize.', 99),
-        item('sec', 'cover_candidate', 'Martin Kabrhel Says Mercier Still Owes Him Money', 'Martin Kabrhel told reporters that a coaching fee was never paid in full, which Mercier disputes.', 98),
+        item('sec', 'cover_candidate', 'Phil Ivey Returns For The Triton Main Event', 'Phil Ivey came back to the Triton tour this month and played the Main Event for the first time in two years.', 98),
         item('rel1', 'news_brief', 'Alex Foxen Wins The WSOP Paradise Super Main Event', long('Alex Foxen'), 60),
         item('rel2', 'news_brief', 'Paradise Closer Goes To A Two-Time WSOP Champion', long('The closer champion'), 59),
         item('rel4', 'news_brief', 'Stake Signs On As The WSOP Paradise Streaming Partner', long('Stake'), 57),
         item('rel5', 'news_brief', 'WSOP Paradise Pro-Am Seats Pros And Amateurs Together', long('The Pro-Am'), 56),
-        item('rel3', 'news_brief', 'Kabrhel Accuses Negreanu Of Seeking His WSOP Ban', long('Kabrhel'), 58),
+        item('rel3', 'news_brief', 'Phil Ivey Talks About His Triton Comeback', long('Phil Ivey'), 58),
         ...Array.from({ length: 24 }, (_, i) => item(`u${i}`, 'news_brief', `Regional Series Number ${i + 1} Posts A Record Field`, long(`Series ${i + 1}`), 90 - i)),
     ];
     const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2026-12', vaultItems });
@@ -155,7 +155,7 @@ test('FR 5: a compiled issue prints stories on the cover story\'s pages, not hou
     assert.ok(coverHeads.includes('Stake Signs On As The WSOP Paradise Streaming Partner'), 'A related story continues the cover package');
     assert.ok(!coverHeads.includes('Alex Foxen Wins The WSOP Paradise Super Main Event'), 'A result already in Final Table is not printed twice');
     assert.equal(page(13).kicker, FEATURE_RELATED_KICKER);
-    assert.equal(page(17).headline, 'Kabrhel Accuses Negreanu Of Seeking His WSOP Ban', 'The second feature continues with its related story');
+    assert.equal(page(17).headline, 'Phil Ivey Talks About His Triton Comeback', 'The second feature continues with its related story');
     const railHeads = manifest.pages
         .filter((p) => p.kind === 'news_rail')
         .flatMap((p) => p.items || [])

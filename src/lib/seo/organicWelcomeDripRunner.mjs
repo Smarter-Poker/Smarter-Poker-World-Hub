@@ -212,6 +212,7 @@ export async function runOrganicWelcomeDrip(
     remindersSent: 0,
     reminderPushesSent: 0,
     skipped: 0,
+    held: 0,
     errors: [],
     tracks: {},
   };
@@ -366,7 +367,9 @@ export async function runOrganicWelcomeDrip(
                 from,
                 headers: unsubscribeHeaders,
               });
-              if (!day1SendRes || day1SendRes.ok === false) {
+              if (day1SendRes?.held) {
+                summary.held += 1;
+              } else if (!day1SendRes || day1SendRes.ok === false) {
                 summary.errors.push(`day1 send ${userId}: ${String(day1SendRes?.error || 'send failed').slice(0, 160)}`);
                 hadError = true;
               } else {
@@ -435,7 +438,9 @@ export async function runOrganicWelcomeDrip(
                 from,
                 headers: unsubscribeHeaders,
               });
-              if (!day3SendRes || day3SendRes.ok === false) {
+              if (day3SendRes?.held) {
+                summary.held += 1;
+              } else if (!day3SendRes || day3SendRes.ok === false) {
                 summary.errors.push(`day3 send ${userId}: ${String(day3SendRes?.error || 'send failed').slice(0, 160)}`);
                 hadError = true;
               } else {
@@ -511,7 +516,9 @@ export async function runOrganicWelcomeDrip(
                 from,
                 headers: unsubscribeHeaders,
               });
-              if (!day7SendRes || day7SendRes.ok === false) {
+              if (day7SendRes?.held) {
+                summary.held += 1;
+              } else if (!day7SendRes || day7SendRes.ok === false) {
                 summary.errors.push(`day7 send ${userId}: ${String(day7SendRes?.error || 'send failed').slice(0, 160)}`);
                 hadError = true;
               } else {
@@ -572,7 +579,9 @@ export async function runOrganicWelcomeDrip(
                 from,
                 headers: unsubscribeHeaders,
               });
-              if (!day21SendRes || day21SendRes.ok === false) {
+              if (day21SendRes?.held) {
+                summary.held += 1;
+              } else if (!day21SendRes || day21SendRes.ok === false) {
                 summary.errors.push(`day21 send ${userId}: ${String(day21SendRes?.error || 'send failed').slice(0, 160)}`);
                 hadError = true;
               } else {
@@ -630,7 +639,9 @@ export async function runOrganicWelcomeDrip(
                 from,
                 headers: unsubscribeHeaders,
               });
-              if (!vipSendRes || vipSendRes.ok === false) {
+              if (vipSendRes?.held) {
+                summary.held += 1;
+              } else if (!vipSendRes || vipSendRes.ok === false) {
                 summary.errors.push(`day25 vip send ${userId}: ${String(vipSendRes?.error || 'send failed').slice(0, 160)}`);
                 hadError = true;
               } else {
@@ -690,7 +701,9 @@ export async function runOrganicWelcomeDrip(
               from,
               headers: unsubscribeHeaders,
             });
-            if (!sendRes || sendRes.ok === false) {
+            if (sendRes?.held) {
+              summary.held += 1;
+            } else if (!sendRes || sendRes.ok === false) {
               summary.errors.push(`send ${userId}: ${String(sendRes?.error || 'send failed').slice(0, 160)}`);
               hadError = true;
             } else {
@@ -756,7 +769,9 @@ export async function runOrganicWelcomeDrip(
               from,
               headers: unsubscribeHeaders,
             });
-            if (!vipSendRes || vipSendRes.ok === false) {
+            if (vipSendRes?.held) {
+              summary.held += 1;
+            } else if (!vipSendRes || vipSendRes.ok === false) {
               summary.errors.push(`day25 vip send ${userId}: ${String(vipSendRes?.error || 'send failed').slice(0, 160)}`);
               hadError = true;
             } else {
@@ -832,7 +847,9 @@ export async function runOrganicWelcomeDrip(
             from,
             headers: unsubscribeHeaders,
           });
-          if (!reminderSendRes || reminderSendRes.ok === false) {
+          if (reminderSendRes?.held) {
+            summary.held += 1;
+          } else if (!reminderSendRes || reminderSendRes.ok === false) {
             summary.errors.push(`reminder send ${userId}: ${String(reminderSendRes?.error || 'send failed').slice(0, 160)}`);
             hadError = true;
           } else {

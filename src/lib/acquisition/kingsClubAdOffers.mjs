@@ -159,3 +159,101 @@ export function describeKingsClubAdOffer(offerType) {
   const key = normalizeKingsClubAdOffer(offerType);
   return key ? KINGS_CLUB_AD_OFFERS[key] : null;
 }
+
+const META_NUMERIC_ID_RE = /^[0-9]{8,24}$/;
+
+/**
+ * Extract a numeric Meta ad ID (8–24 digits) from an explicit `adId` or from
+ * Meta's `utm_content={{ad.id}}` parameter. Rejects non-numeric strings so
+ * arbitrary campaign labels never pollute `club_invite_promo_offers.ad_id`.
+ */
+export function extractMetaAdIdFromParams({ adId = '', utmContent = '' } = {}) {
+  const explicit = cleanStr(adId);
+  if (META_NUMERIC_ID_RE.test(explicit)) return explicit;
+  const content = cleanStr(utmContent);
+  if (META_NUMERIC_ID_RE.test(content)) return content;
+  return null;
+}
+
+/**
+ * Authoritative server-side offer resolver for `/i/[code]` and `/auth/signup`.
+ *
+ * Strict priority order:
+ *   1. Explicit `?offer=chips25|ticket35`
+ *   2. Exact row in `public.club_invite_ad_offer_map` for `[adId, utmContent, utmCampaign]`
+ *      (MUST win before the generic Facebook `chips25` fallback so numeric Meta
+ *      `utm_content={{ad.id}}` clicks on Nightly 35K ads resolve `ticket35`!)
+ *   3. Campaign/ad-name text match (`Nightly 35K` -> `ticket35`, `Bankroll` -> `chips25`)
+ *   4. Generic Facebook/Meta acquisition fallback (`utm_source=fb` / `fbclid` / numeric `adId` -> `chips25`)
+ *   5. Otherwise fail-closed `{ offerType: null, offerSource: null, adId }`
+ */
+export async function resolveKingsClubAdOfferWithMap(
+  supabase,
+  {
+    offer = '',
+    adId = '',
+    adName = '',
+    formName = '',
+    utmCampaign = '',
+    utmContent = '',
+    utmSource = '',
+    fbclid = '',
+    isMetaLead = false,
+  } = {},
+) {
+  const resolvedAdId = extractMetaAdIdFromParams({ adId, utmContent });
+  const explicit = normalizeKingsClubAdOffer(offer);
+  if (explicit) {
+    return { offerType: explicit, offerSource: 'explicit_param', adId: resolvedAdId, label: null };
+  }
+
+  const lookupKeys = [
+    ...new Set(
+      [resolvedAdId, cleanStr(utmContent), cleanStr(utmCampaign)]
+        .filter((v) => v && v.length <= 120)
+    ),
+  ];
+
+  if (supabase && typeof supabase.from === 'function' && lookupKeys.length > 0) {
+    try {
+      const { data } = await supabase
+        .from('club_invite_ad_offer_map')
+        .select('ad_or_campaign_id, offer_type, label')
+        .in('ad_or_campaign_id', lookupKeys.slice(0, 6))
+        .limit(5);
+      const rows = Array.isArray(data) ? data : [];
+      // Prefer an exact ad_id / utm_content match over a broader campaign_id match.
+      const hit = lookupKeys
+        .map((k) => rows.find((r) => String(r?.ad_or_campaign_id || '').trim() === k))
+        .find(Boolean) || rows[0] || null;
+      const mapped = normalizeKingsClubAdOffer(hit?.offer_type);
+      if (mapped) {
+        const hitAdId = extractMetaAdIdFromParams({ adId: hit?.ad_or_campaign_id }) || resolvedAdId;
+        return {
+          offerType: mapped,
+          offerSource: 'ad_offer_map',
+          adId: hitAdId,
+          label: cleanStr(hit?.label) || null,
+        };
+      }
+    } catch {
+      /* non-blocking map lookup; fall through to pure text / source rules */
+    }
+  }
+
+  const textInferred = inferKingsClubAdOfferFromCampaign({
+    adName,
+    formName,
+    utmCampaign,
+    utmContent,
+  });
+  if (textInferred) {
+    return { offerType: textInferred, offerSource: 'utm_campaign', adId: resolvedAdId, label: null };
+  }
+
+  if (resolvedAdId || isFacebookAcquisitionSource({ utmSource, fbclid, isMetaLead })) {
+    return { offerType: 'chips25', offerSource: 'facebook_welcome_default', adId: resolvedAdId, label: null };
+  }
+
+  return { offerType: null, offerSource: null, adId: resolvedAdId, label: null };
+}

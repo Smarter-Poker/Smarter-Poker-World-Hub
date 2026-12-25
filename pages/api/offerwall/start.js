@@ -53,5 +53,8 @@ export default async function handler(req, res) {
   });
 
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.status(200).json({ ok: recorded.ok === true, duplicate: recorded.duplicate === true });
+  if (recorded.ok !== true) {
+    return res.status(500).json({ ok: false, duplicate: false, error: 'Could Not Record Activity' });
+  }
+  return res.status(200).json({ ok: true, duplicate: recorded.duplicate === true });
 }

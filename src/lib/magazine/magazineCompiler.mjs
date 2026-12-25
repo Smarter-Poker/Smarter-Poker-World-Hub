@@ -431,6 +431,150 @@ export function featureRelatedness(leadHeadline, otherHeadline) {
     return shared;
 }
 
+/*
+ * DECKS, THE COVER AND THE FEATURE SLOTS (Dan, 2026-12-25).
+ *
+ * The automatic drafts printed stock decks that described nothing on the page
+ * (a "news digest" line under every Rail page, a line about river sizing under
+ * a photo). A deck now names what the page's own stories are about, taken from
+ * their headlines, or there is none.
+ *
+ * The cover went to the first story by editorial score, so December's draft led
+ * with a $1.75 million bracelet while Alex Foxen's $8 million Super Main and
+ * Player Of The Year title sat in the photo spread. Among the month's top-rated
+ * stories with a photo and our own words, the cover now goes to the biggest.
+ *
+ * The second feature was a payment dispute between two named players. A story
+ * about a personal dispute or an accusation never fills a feature slot; it
+ * still prints as a news brief. An editor's pin overrides both rules.
+ */
+
+/** Words a headline or deck uses for a personal dispute or an accusation. */
+export const PERSONAL_DISPUTE_RE =
+    /\b(?:owes?|owed|owing|accus\w*|alleg\w*|lawsuits?|sues|sued|suing|feuds?|feuding|disputes?|disputed|slams?|blasts?|banned|ban|bans|cheat\w*|scandals?|harass\w*|intimidat\w*|threat\w*|defam\w*|insults?|smears?)\b/i;
+
+/** True when a story is about a personal dispute or an accusation (headline or deck). Pure. */
+export function isPersonalDisputeStory(item) {
+    const text = `${String(item?.headline || '')} ${String(item?.summary || item?.deck || '')}`;
+    return PERSONAL_DISPUTE_RE.test(stripMagazineDashes(text));
+}
+
+/** Stories within this many editorial points of the best one compete for the cover on size. */
+export const COVER_TIER_POINTS = 5;
+
+/** The largest money figure a story states, in dollars ($8M, $1,751,050, $7.1 million). Pure. */
+export function storyPrizeSize(item) {
+    const text = [item?.headline, item?.summary, item?.deck, item?.body_text].map((t) => String(t || '')).join(' ');
+    const re = /\$\s?(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand|mm|bn|m|k)?\b/gi;
+    const scale = { million: 1e6, mm: 1e6, m: 1e6, billion: 1e9, bn: 1e9, thousand: 1e3, k: 1e3 };
+    let best = 0;
+    let m;
+    while ((m = re.exec(text))) {
+        const n = Number(m[1].replace(/,/g, ''));
+        if (!Number.isFinite(n)) continue;
+        const value = n * (scale[String(m[2] || '').toLowerCase()] || 1);
+        if (value > best) best = value;
+    }
+    return best;
+}
+
+/**
+ * Orders the stories that may lead the two features. Pinned stories keep
+ * their place at the front. A dispute never leads unless pinned. Among the
+ * rest, stories within COVER_TIER_POINTS of the best score that have our own
+ * words (`hasCopy`) and a real photo (`hasPhoto`) come first, biggest money
+ * figure first; every other story follows in its given order. Pure.
+ */
+export function rankFeatureLeads(items = [], { isPinned = () => false, hasPhoto = () => true, hasCopy = (it) => featureStoryParagraphs(it).join(' ').length >= FEATURE_PAGE_MIN_CHARS } = {}) {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    const pinned = list.filter((it) => isPinned(it));
+    const open = list.filter((it) => !isPinned(it) && !isPersonalDisputeStory(it));
+    const top = open.reduce((best, it) => Math.max(best, Number(it.editorial_score || 0)), 0);
+    const tier = open
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => Number(item.editorial_score || 0) >= top - COVER_TIER_POINTS && hasCopy(item) && hasPhoto(item))
+        .sort(
+            (a, b) =>
+                storyPrizeSize(b.item) - storyPrizeSize(a.item) ||
+                Number(b.item.editorial_score || 0) - Number(a.item.editorial_score || 0) ||
+                a.idx - b.idx
+        )
+        .map(({ item }) => item);
+    const inTier = new Set(tier);
+    return [...pinned, ...tier, ...open.filter((it) => !inTier.has(it))];
+}
+
+const DECK_VERBS = new Set([
+    'wins', 'win', 'won', 'captures', 'takes', 'took', 'claims', 'leads', 'says', 'said', 'returns', 'opens',
+    'debuts', 'brings', 'joins', 'signs', 'adds', 'hits', 'tops', 'beats', 'denies', 'makes', 'ships', 'books',
+    'bags', 'closes', 'crowns', 'reaches', 'announces', 'launches', 'unveils', 'gets', 'puts', 'is', 'are', 'has',
+    'have', 'will', 'goes', 'heads', 'seeks', 'urges', 'accuses', 'responds', 'wraps', 'sets', 'breaks', 'draws',
+    'drew', 'pays', 'awards', 'names', 'confirms', 'adds', 'cuts', 'keeps', 'stays', 'remains', 'finishes', 'ends',
+    'starts', 'begins', 'enters', 'earns', 'secures', 'outlasts', 'defeats', 'tops', 'shows', 'expands', 'moves',
+    'plans', 'reveals', 'partner', 'partners', 'up', 'needs', 'nears', 'eyes', 'aims', 'can', 'could', 'set',
+    // Base forms (a plural subject) and adverbs that sit before a verb.
+    'take', 'lead', 'return', 'open', 'bring', 'join', 'sign', 'add', 'hit', 'top', 'beat', 'deny', 'make', 'get',
+    'go', 'head', 'seek', 'urge', 'accuse', 'respond', 'wrap', 'break', 'draw', 'pay', 'name', 'confirm', 'cut',
+    'keep', 'stay', 'remain', 'finish', 'end', 'start', 'begin', 'enter', 'earn', 'secure', 'show', 'expand', 'move',
+    'reveal', 'need', 'near', 'aim', 'claim', 'capture', 'crown', 'reach', 'announce', 'launch', 'unveil', 'put',
+    'still', 'now', 'again', 'also', 'just', 'finally', 'officially', 'set', 'was', 'were', 'had', 'would', 'may',
+    'named', 'signed', 'crowned', 'booked', 'ranked', 'inducted', 'honored', 'hired', 'appointed', 'confirmed',
+    'added', 'selected', 'chosen', 'picked', 'awarded', 'eliminated', 'knocked', 'sent', 'elected', 'voted',
+    'posts', 'post', 'sees', 'see', 'hosts', 'host', 'offers', 'offer', 'features', 'feature', 'gives', 'give',
+]);
+const DECK_STOP_BEFORE = new Set(['on', 'in', 'at', 'for', 'with', 'from', 'as', 'after', 'to', 'of', 'vs', 'versus', 'and', 'into', 'by']);
+const DECK_WEAK_SUBJECTS = new Set(['top stories', 'top story', 'the', 'day', 'final table', 'report', 'news', 'poker news', 'players', 'player']);
+
+/**
+ * Who or what a headline is about: the words before its first verb or
+ * preposition ("Alex Foxen" in "Alex Foxen Captures $8M Super Main Event").
+ * Quoted lead-ins and "Top Stories Of 2026; #8:" style prefixes are skipped.
+ * '' when the headline does not start with a short name. Pure.
+ */
+export function headlineSubject(headline) {
+    let h = stripMagazineDashes(String(headline || '')).trim();
+    h = h.replace(/^["'\u2018\u201c][^"'\u2019\u201d]{2,90}["'\u2019\u201d]\s*[-:;,]?\s*/, '');
+    const cut = Math.max(h.lastIndexOf(':'), h.lastIndexOf(';'));
+    if (cut > 0 && h.slice(0, cut).split(/\s+/).length <= 6) h = h.slice(cut + 1).trim();
+    const words = h.split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const raw of words) {
+        const w = raw.replace(/[,.!?]+$/, '');
+        const lower = w.toLowerCase();
+        if (DECK_VERBS.has(lower) || DECK_STOP_BEFORE.has(lower) || /^\$/.test(w)) break;
+        // A number belongs to a name it follows ("Series 5", "WSOP 2026"), never starts one.
+        if (/^\d/.test(w) ? !out.length : !/^[A-Z]/.test(w)) break;
+        out.push(w);
+        if (raw !== w) break;
+        if (out.length > 5) return '';
+    }
+    if (out[0] && out[0].toLowerCase() === 'the') out.shift();
+    const subject = out.join(' ').trim();
+    if (!subject || subject.length < 3 || out.length === words.length || DECK_WEAK_SUBJECTS.has(subject.toLowerCase())) return '';
+    return subject;
+}
+
+/**
+ * A deck naming what a page's stories are about, from their own headlines
+ * ("Alex Foxen, Chenxiang Miao And WSOP Super Circuit Punta Cana"), or '' when
+ * fewer than two headlines name a subject. States nothing the stories do not. Pure.
+ */
+export function storiesDeck(items = [], max = 3) {
+    const subjects = [];
+    const seen = new Set();
+    for (const it of Array.isArray(items) ? items : []) {
+        const s = headlineSubject(it?.headline || it?.title || '');
+        const key = s.toLowerCase();
+        if (!s || seen.has(key)) continue;
+        seen.add(key);
+        subjects.push(s);
+        if (subjects.length >= max) break;
+    }
+    if (subjects.length < 2) return '';
+    const deck = subjects.length === 2 ? `${subjects[0]} And ${subjects[1]}` : `${subjects.slice(0, -1).join(', ')} And ${subjects[subjects.length - 1]}`;
+    return deck.length <= 120 ? deck : '';
+}
+
 /** A story's printable copy as paragraphs: its body, else its deck. Pure. */
 export function featureStoryParagraphs(item) {
     const head = stripMagazineDashes(item?.headline || '');
@@ -783,16 +927,28 @@ export function buildMagazineManifestFromVault({
         (item) => normalizeDedupeKey(item.headline) || String(item.id || `${item.source_type}:${item.source_id}`)
     );
 
-    const leadCoverItem = coverPool[0] || null;
+    // The two features: the month's biggest well-rated story leads, a personal
+    // dispute never does, and an editor's pin always wins (rankFeatureLeads).
+    // A photo-spread story may lead too; the spread then picks another.
+    const featureLeads = rankFeatureLeads(
+        dedupeByKey(
+            [...coverPool, ...bySection('photo_essay').filter((i) => !isPodcastOrVideoStub(i))],
+            (item) => normalizeDedupeKey(item.headline) || String(item.id || `${item.source_type}:${item.source_id}`)
+        ),
+        { isPinned: isItemPinned, hasPhoto: (it) => photos.hasRealPhoto(it) }
+    );
+    const leadCoverItem = featureLeads[0] || coverPool[0] || null;
+    const notLead = (item) => item !== leadCoverItem && normalizeDedupeKey(item?.headline) !== normalizeDedupeKey(leadCoverItem?.headline);
     const secondaryFeatureItem =
-        coverPool.find(
-            (item) =>
-                item !== leadCoverItem &&
-                normalizeDedupeKey(item?.headline) !== normalizeDedupeKey(leadCoverItem?.headline)
-        ) || null;
+        featureLeads.find(notLead) ||
+        coverPool.find((item) => notLead(item) && !isPersonalDisputeStory(item)) ||
+        coverPool.find(notLead) ||
+        null;
     const finalTableItems = dedupeByKey(
         coverPool.filter(
             (item) =>
+                // Final Table is results; a personal dispute prints as a news brief instead.
+                !isPersonalDisputeStory(item) &&
                 item !== leadCoverItem &&
                 item !== secondaryFeatureItem &&
                 normalizeDedupeKey(item?.headline) !== normalizeDedupeKey(leadCoverItem?.headline) &&
@@ -829,7 +985,9 @@ export function buildMagazineManifestFromVault({
             ...sectionPhotoCandidates,
         ],
         (item) => normalizeDedupeKey(item.headline) || String(item.id || item.source_id)
-    );
+    )
+        // The photo spread is a feature page too: a personal dispute prints as a brief.
+        .filter((item) => isItemPinned(item) || !isPersonalDisputeStory(item));
     const distinctPhotoCandidates = rawPhotoCandidates.filter(
         (item) =>
             normalizeDedupeKey(item.headline) !== normalizeDedupeKey(leadCoverItem?.headline) &&
@@ -924,7 +1082,7 @@ export function buildMagazineManifestFromVault({
             ...bySection('feature_story'),
             ...bySection('news_brief'),
             ...bySection('photo_essay'),
-        ].filter((item) => !isPodcastOrVideoStub(item) && !item.weakHeadline),
+        ].filter((item) => !isPodcastOrVideoStub(item) && !item.weakHeadline && !isPersonalDisputeStory(item)),
         (item) => normalizeDedupeKey(item.headline)
     );
     const featureRunKey = (item) => normalizeDedupeKey(item?.headline);
@@ -1494,7 +1652,8 @@ export function buildMagazineManifestFromVault({
                 tocGroup: 'departments',
                 runningHeader: `The Rail • Page ${railIdx + 1} Of 4`,
                 headline: railTitles[railIdx],
-                subheadline: `${periodLabel} Verified World Poker News Digest`,
+                // The deck names what this page's own briefs are about, or there is none.
+                subheadline: storiesDeck(slice),
                 byline: 'Smarter.Poker News Desk',
                 imageUrl: leadImg,
                 masterImageUrl: leadMasterImg,
@@ -1513,7 +1672,8 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'features',
             runningHeader: 'Capture The Moment • Spread I',
             headline: stripMagazineDashes(photoEssayItems[0]?.headline || 'Under The Championship Lights'),
-            subheadline: 'High-Stakes Tension Where Every River Sizing Carries Championship Weight',
+            // No stock deck: the photo's own story speaks below it.
+            subheadline: '',
             byline: 'Smarter.Poker Visual Vault',
             imageUrl: photoLeftImg,
             masterImageUrl: photoLeftMaster,
@@ -1531,7 +1691,7 @@ export function buildMagazineManifestFromVault({
                       })
                     : 'Deep into the final two tables, chip stacks compress, cameras close in, and hours of disciplined preparation converge on a single river decision.',
             ],
-            pullQuote: 'Composure under final-table lights begins hundreds of hands earlier in preparation.',
+            pullQuote: '',
         },
         // p. 11: capture_the_moment_right
         {
@@ -1541,7 +1701,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'features',
             runningHeader: 'Capture The Moment • Spread II',
             headline: stripMagazineDashes(photoEssayItems[1]?.headline || 'The Championship Rail & Trophy Moment'),
-            subheadline: `${periodLabel} Photographic Highlights From Across The Poker World`,
+            subheadline: '',
             byline: 'Smarter.Poker Visual Vault',
             imageUrl: photoRightImg,
             masterImageUrl: photoRightMaster,
@@ -1725,7 +1885,7 @@ export function buildMagazineManifestFromVault({
                     idx === 0
                         ? 'Final Table: Major Circuit Results & Trophy Winners'
                         : 'Final Table: Breakthrough Runs & Championship Storylines',
-                subheadline: `${periodLabel} Live Tournament Recap`,
+                subheadline: storiesDeck(mappedFt),
                 byline: 'Tournament Results Desk',
                 imageUrl: leadFtWeb,
                 masterImageUrl: leadFtMaster,
@@ -1938,7 +2098,8 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'strategy',
             runningHeader: 'AI Personal Assistant • Leak-Busting Column',
             headline: 'Three Silent Positional Leaks Draining Winrates (And How To Fix Them)',
-            subheadline: 'Data-Driven Insights From Smarter.Poker Personal Assistant & EV Heatmaps',
+            // The deck names the three leaks the column covers, nothing more.
+            subheadline: 'Small Blind Flats, Multiway C-Bets And Blockers On Paired Rivers',
             byline: 'Smarter.Poker AI Coaching Column',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
@@ -1959,7 +2120,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'strategy',
             runningHeader: 'AI Personal Assistant • Bankroll Discipline',
             headline: 'Structured Shot-Taking & Downswing Shield Architecture',
-            subheadline: 'Separating Standard Variance From Game-Selection Drift',
+            subheadline: 'A Three-Buy-In Shot Budget, A Stop-Loss Rule And A Five-Minute Warmup',
             byline: 'Smarter.Poker Bankroll Lab',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,

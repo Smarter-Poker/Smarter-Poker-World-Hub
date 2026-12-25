@@ -95,7 +95,10 @@ export function learningDecision(offer, summary) {
 export function pickFeaturedOffers(offers, summariesByKey, { surveyCompleted = false } = {}) {
   const featured = [];
   const survey = (Array.isArray(offers) ? offers : []).find((offer) => (
-    offer?.id === 'smarter:player_profile_survey' || offer?.provider === 'smarter'
+    offer?.id === 'smarterpoker:player-survey'
+    || offer?.id === 'smarter:player_profile_survey'
+    || offer?.provider === 'smarterpoker'
+    || offer?.provider === 'smarter'
   ));
   if (survey && !surveyCompleted) featured.push(survey.id);
 

@@ -139,6 +139,9 @@
 
 .chip,
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 6px 10px;
   border-radius: 999px;
@@ -147,6 +150,7 @@
   color: var(--sd-white-ink, #f2f7ff);
   font-size: 13px;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
 }
