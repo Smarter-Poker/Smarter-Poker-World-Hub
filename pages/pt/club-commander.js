@@ -158,7 +158,7 @@ export default function ClubCommanderPtPage() {
 
         <div style={{ marginTop: 20 }}>
           <SmarterAccountUnlockGate
-            variant="venue-alert"
+            variant="live-venue-intel"
             context="pt-club-commander"
             redirectPath="/pt/club-commander"
           />
