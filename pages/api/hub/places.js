@@ -35,8 +35,11 @@ export default async function handler(req, res) {
     const only = kind => ids.filter(id => placeKind(id) === kind).map(id => id.slice(kind.length + 1));
     const [pageIds, playerIds, roomIds] = ['page', 'player', 'room'].map(only);
     const [pages, players, rooms] = await Promise.all([
+      // in-list: bounded, MAX (20) ids for the whole request, checked above
       pageIds.length ? rows(db.from('social_pages').select('id, name, avatar_url, is_public, owner_id, page_type, linked_venue_id, linked_entity_type, linked_entity_id, metadata').in('id', pageIds)) : [],
+      // in-list: bounded, MAX (20) ids for the whole request, checked above
       playerIds.length ? rows(db.from('profiles').select('id, username, display_name, avatar_url, arena_avatar_url, use_avatar_as_profile_pic, status').in('id', playerIds)) : [],
+      // in-list: bounded, MAX (20) ids for the whole request, checked above
       roomIds.length ? rows(db.from('poker_venues').select('id, name, profile_photo_url, logo_url, is_active, is_suppressed, commander_enabled').in('id', roomIds.map(Number))) : [],
     ]);
     // The same people and places anyone may open; a private page answers only its owner.
@@ -49,6 +52,7 @@ export default async function handler(req, res) {
     const [live, atRooms, posts] = await Promise.all([
       openPages.length ? quiet(fetchLiveSnapshotsForPages(db, openPages)) : null,
       openRooms.length ? quiet(fetchLiveSummariesForVenues(db, openRooms)) : null,
+      // in-list: bounded, a subset of the MAX (20) pages read above
       openPages.length ? quiet(rows(db.from('social_page_posts').select('page_id, created_at').in('page_id', openPages.map(page => page.id))
         .eq('is_approved', true).or('visibility.eq.public,visibility.is.null')
         .gte('created_at', new Date(Date.now() - POST_DAYS * 86400000).toISOString())
