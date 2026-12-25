@@ -8,7 +8,7 @@
  * unsettled is settled by the player's next feed load or next message.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { ogadsAffSub4 } from '../src/lib/offerwall/crypto.mjs';
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS, holdDaysFor, releaseDueHolds } from '../src/lib/offerwall/payoutHold.mjs';
@@ -23,7 +23,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const PLAYER = '8cc877ee-af19-488d-b28d-216fb866b996';
 const LINKED = '11111111-2222-4333-8444-555555555555';
 const OWNER = '22222222-2222-4333-8444-555555555555';
-const HOLD_SQL = read('supabase/migrations/20261225183830_offerwall_postback_inbox_and_held_large_rewards.sql');
+const HOLD_SQL = read('supabase/migrations/20261225183831_offerwall_settle_holds_large_rewards.sql');
 
 /** Tables as arrays, with the few query steps this code uses. */
 function database({ tables = {}, rpc = {} } = {}) {
@@ -296,4 +296,18 @@ test('a one-time task pays one person once, and our own failure never stops a pl
 test('nothing new runs on a clock', () => {
   assert.doesNotMatch(HOLD_SQL, /cron\./);
   assert.doesNotMatch(read('scripts/openclaw-cron-dispatcher.py'), /postback.?inbox|release.?holds/i);
+});
+
+test('an offerwall migration never carries table DDL in one message with a live table', () => {
+  // On 2026-12-25 production refused this change whole: its functions name the
+  // player table, and its indexes were in the same message.
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const live = /(^|[^a-z0-9_$.])(public\s*\.\s*)?(profiles|tables|clubs|club_members|table_seats|tournaments|wallets)([^a-z0-9_$]|$)|smarter_private\s*\./;
+  const guarded = /\b(create\s+table|alter\s+table|drop\s+table|create\s+(unique\s+)?index|drop\s+index|create\s+(trigger|policy)|drop\s+(trigger|policy))\b/;
+  const files = readdirSync(dir).filter((name) => name >= '20261225183' && /offerwall|micro_task/.test(name));
+  assert.ok(files.length >= 3);
+  for (const name of files) {
+    const code = readFileSync(new URL(name, dir), 'utf8').replace(/--[^\n]*/g, ' ').toLowerCase();
+    assert.ok(!(guarded.test(code) && live.test(code)), `${name} mixes table DDL with a live table name`);
+  }
 });

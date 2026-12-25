@@ -97,7 +97,7 @@ test('the browser step holds no password or service credential, guards before it
   assert.match(main, /signOut\(\{ scope: 'local' \}\)/);
   assert.match(proof, /location\.origin !== origin \|\| window\.top !== window/, 'no other site is handed the session');
   assert.match(main, /games\?\.club\?\.id/, 'the club is the server\'s answer');
-  assert.match(main, /'could-not-tell', 'fixture-has-no-club/);
+  assert.match(main, /\/hub\/club-arena\/promotions`/, 'a player with no club still gets Micro Tasks');
   assert.deepEqual([...PHONE_WIDTHS], [393, 375]);
   assert.equal(FEED_LIMIT_MS, 10_000);
 });

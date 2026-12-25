@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS } from '../src/lib/offerwall/payoutHold.mjs';
-import { HOLD_MIGRATION, POSTGRES_READY, readMigration, startOfferwallPostgres } from './helpers/offerwall-ledger-postgres.mjs';
+import { HOLD_MIGRATION, HOLD_SCHEMA_MIGRATION, POSTGRES_READY, readMigration, startOfferwallPostgres } from './helpers/offerwall-ledger-postgres.mjs';
 
 const PLAYER = '8cc877ee-af19-488d-b28d-216fb866b996';
 const SECOND = '11111111-2222-4333-8444-555555555555';
@@ -37,7 +37,10 @@ test('held rewards on PostgreSQL', { timeout: 180000, skip: !POSTGRES_READY && '
   const grants = `SELECT proacl::text FROM pg_proc WHERE proname = 'fn_offerwall_settle'`;
   const grantsBefore = sql(grants);
   const migration = readMigration(HOLD_MIGRATION);
+  const schema = readMigration(HOLD_SCHEMA_MIGRATION);
+  sql(schema);
   sql(migration);
+  assert.throws(() => sql(schema), /already exists/);
   assert.equal(sql(grants), grantsBefore);
   assert.throws(() => sql(migration), /already exists|changed since it was read/);
   assert.equal(row('before-install'), 'credited 9000 0', 'credited rows are left alone');

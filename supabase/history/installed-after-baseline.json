@@ -3031,6 +3031,24 @@
       "sha256": "6d23f50031faa364f4d3e6cb1d6f767dfc4ffa8de59ca8cd888ccbfff907291a",
       "installedVersion": "20261225164843",
       "installedName": "seed_dec24_active_meta_ads_offer_map"
+    },
+    {
+      "path": "supabase/migrations/20261225183830_offerwall_postback_inbox_and_held_large_rewards.sql",
+      "sha256": "4fc68c01fa4fb31c6bacc36ba991e2db0207dd03317ab7794c7d8e8f4adfc8a8",
+      "installedVersion": "20261225190742",
+      "installedName": "offerwall_postback_inbox_and_held_large_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261225183831_offerwall_settle_holds_large_rewards.sql",
+      "sha256": "13f57c2a091ea6824ebea719eca8c54f7ac65b4612626f662292812917ed0ec7",
+      "installedVersion": "20261225190858",
+      "installedName": "offerwall_settle_holds_large_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261225184200_micro_task_funnel.sql",
+      "sha256": "cf8a6df67287958ea2e4d2ffa3f86acad077e1b5d62cb4d46d4a2df0af39778e",
+      "installedVersion": "20261225191101",
+      "installedName": "micro_task_funnel"
     }
   ]
 }

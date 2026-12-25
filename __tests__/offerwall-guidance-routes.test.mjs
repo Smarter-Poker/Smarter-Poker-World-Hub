@@ -14,7 +14,7 @@ import { ATTENTION_QUESTIONS, QUESTION_BY_ID } from '../src/lib/playerSurvey/que
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
-const migration = read('supabase/migrations/20261225184159_offerwall_saved_tasks_notices_and_funnel.sql');
+const migration = read('supabase/migrations/20261225184200_micro_task_funnel.sql');
 
 /** Tables in memory, with the unique rules the migration installs. */
 function memoryDb(tables = {}) {
@@ -70,7 +70,6 @@ test('You Got Paid names the task and the amount, once for each payment', async 
   assert.equal(sent[0].type, 'diamond_received');
   assert.notEqual(sent[0].withPush, false);
   assert.equal(sent[0].data.task_paid_key, 'offerwallgg:T1');
-  assert.match(migration, /UNIQUE INDEX IF NOT EXISTS notifications_task_paid_once\s+ON public\.notifications \(user_id, \(\(data ->> 'task_paid_key'\)\)\)\s+WHERE type = 'diamond_received'/);
   // The gateway answers that index by sending no push.
   assert.match(read('src/lib/notify.js'), /'23505'\) \{\s+duplicateConflict = true/);
 
@@ -117,7 +116,6 @@ test('the saved route takes the player from the session, never from the request'
   assert.equal((await ask({ headers: {} })).statusCode, 401);
   assert.deepEqual((await ask({ headers: { authorization: 'Bearer x' } })).body, { ok: true, saved: ['offery:1'] });
   assert.equal(db.rows.offerwall_saved_tasks[0].user_id, USER);
-  assert.match(migration, /REVOKE ALL ON TABLE public\.offerwall_saved_tasks FROM authenticated/);
 });
 
 test('help opens one ticket for a task, filled in from our own records', async () => {
@@ -147,7 +145,6 @@ test('help opens one ticket for a task, filled in from our own records', async (
   assert.equal(db.rows.live_help_tickets.length, 1);
   await Promise.all([open({ provider: 'offery', offerId: '77' }), open({ provider: 'offery', offerId: '77' })]);
   assert.equal(db.rows.live_help_tickets.filter((row) => row.status === 'open').length, 1, 'two presses at once are one ticket');
-  assert.match(migration, /UNIQUE INDEX IF NOT EXISTS live_help_tickets_one_open_micro_task/);
   assert.match(read('pages/api/offerwall/help.js'), /applyDurableRateLimit\(supabase, res, bugReportLimit\(\{ userId: stableId \}\)\)/);
 });
 

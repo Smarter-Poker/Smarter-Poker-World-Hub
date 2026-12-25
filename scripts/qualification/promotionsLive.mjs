@@ -345,11 +345,11 @@ async function main() {
     } catch (error) {
       throw new Named('could-not-tell', `the fixture's club could not be read from /api/hub/my-games: ${error.message}`);
     }
-    if (!games?.club?.id) {
-      throw new Named('could-not-tell', 'fixture-has-no-club: vip-menu(at)probe.smarter.poker needs one ordinary active club membership before Promotions can be judged; nothing was changed');
-    }
-    report.club = games.club;
-    const url = `${base}/hub/club-arena/clubs/${encodeURIComponent(games.club.id)}/promotions`;
+    // Micro Tasks belong to the account, so the page works with no club too.
+    report.club = games?.club?.id ? games.club : null;
+    const url = report.club
+      ? `${base}/hub/club-arena/clubs/${encodeURIComponent(report.club.id)}/promotions`
+      : `${base}/hub/club-arena/promotions`;
 
     browser = await chromium.launch();
     for (const width of PHONE_WIDTHS) {
