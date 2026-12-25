@@ -2983,6 +2983,18 @@
       "sha256": "5f3d12e71ca058ee635d182118bd8ad4a54ac5a6dfaa68589ffe388ffffdb2db",
       "installedVersion": "20261225000604",
       "installedName": "trivia_silent_horse_alarm_waits_for_each_due_time"
+    },
+    {
+      "path": "supabase/migrations/20261225023000_low_chips_notice_tables.sql",
+      "sha256": "e59965cccc384f3fcd2ca35553e605840369b8fadcd3624e9ced2a73fd150703",
+      "installedVersion": "20261225023000",
+      "installedName": "low_chips_notice_tables"
+    },
+    {
+      "path": "supabase/migrations/20261225023108_low_chips_notice_functions.sql",
+      "sha256": "5ef99121a7ea8c2daf36fdd93b8b245d86426e612492385a31a8630d6a67362b",
+      "installedVersion": "20261225023108",
+      "installedName": "low_chips_notice_functions"
     }
   ]
 }
