@@ -64,6 +64,7 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
+import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryReturn.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -290,14 +291,19 @@ export default function AuthCallback() {
                         ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
                         : 'Please Try Again Or Continue With Email Below.';
                     let retryOrigin = '/auth/login';
+                    let savedRecoverySearch = '';
                     try {
                         const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
                         if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                        savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
                     } catch (_e) { /* private mode */ }
+                    const recoverySignupHref = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
+                    const retryHref = retryOrigin === '/auth/signup' ? recoverySignupHref : retryOrigin;
                     setOauthErrorRecovery({
                         headline: friendlyHeadline,
                         detail: friendlyDetail,
-                        retryHref: retryOrigin,
+                        retryHref,
+                        emailHref: recoverySignupHref,
                     });
                     if (wasCanceled) {
                         return goLogin('Sign-in was canceled. Please try again.', 'canceled');
@@ -926,13 +932,18 @@ export default function AuthCallback() {
 
     const handleCancelNoEmailSession = async () => {
         setRecoveryBusy(true);
+        let savedRecoverySearch = '';
+        try {
+            savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
+        } catch {
+            /* storage unavailable */
+        }
         try {
             await supabase.auth.signOut({ scope: 'local' });
         } catch {
             /* best effort */
         }
-        const iab = typeof window !== 'undefined' ? detectInAppBrowser(window.navigator?.userAgent || '') : detectInAppBrowser('');
-        const target = iab.isMetaIAB ? '/auth/signup' : '/auth/signup';
+        const target = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
         router.replace(target);
     };
 
@@ -1021,7 +1032,7 @@ export default function AuthCallback() {
                             Try Again
                         </a>
                         <a
-                            href="/auth/signup"
+                            href={oauthErrorRecovery.emailHref || '/auth/signup'}
                             style={{
                                 display: 'block',
                                 textAlign: 'center',

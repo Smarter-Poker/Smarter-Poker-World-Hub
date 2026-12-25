@@ -233,6 +233,8 @@ export default async function handler(req, res) {
         { data: members, error: fhMemErr },
         { data: capiRows, error: fhCapiErr },
         { data: adMapRows, error: fhAdMapErr },
+        { data: unionWalletRow, error: fhWalletErr },
+        { data: floorSettingRow, error: fhFloorErr },
       ] = await Promise.all([
         supabase
           .from('club_members')
@@ -249,10 +251,25 @@ export default async function handler(req, res) {
           .from('club_invite_ad_offer_map')
           .select('ad_or_campaign_id, offer_type, label')
           .limit(200),
+        supabase
+          .from('union_wallets')
+          .select('promo_wallet')
+          .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
+          .maybeSingle(),
+        supabase
+          .from('sp_digest_settings')
+          .select('value')
+          .eq('key', 'kings_club_ad_offer_min_promo_wallet')
+          .maybeSingle(),
       ]);
       if (fhMemErr || fhCapiErr || fhAdMapErr) {
         return res.status(503).json({ ok: false, error: 'Failed to read funnel health data' });
       }
+      const promoWalletChips = !fhWalletErr && unionWalletRow?.promo_wallet != null
+        ? Math.floor(Number(unionWalletRow.promo_wallet))
+        : null;
+      const parsedFloor = !fhFloorErr && floorSettingRow?.value != null ? Number(floorSettingRow.value) : NaN;
+      const promoWalletFloor = Number.isFinite(parsedFloor) && parsedFloor > 0 ? parsedFloor : 5000;
 
       const adMetaById = new Map();
       for (const r of adMapRows || []) {
@@ -304,6 +321,7 @@ export default async function handler(req, res) {
       let firstHandCount = 0;
       let purchaseCount = 0;
       let manualReviewCount = 0;
+      let pendingDualVerifiedCount = 0;
       const byAd = {};
 
       for (const p of realProfiles) {
@@ -318,6 +336,7 @@ export default async function handler(req, res) {
         if (pu) purchaseCount += 1;
         const o = offerByUser.get(p.id) || null;
         if (o?.status === 'manual_review') manualReviewCount += 1;
+        if (pv && ev && o?.status === 'pending') pendingDualVerifiedCount += 1;
         const adKey = o?.ad_id ? String(o.ad_id) : 'unattributed';
         if (!byAd[adKey]) {
           const meta = adMetaById.get(adKey) || {};
@@ -351,6 +370,9 @@ export default async function handler(req, res) {
           firstHand: firstHandCount,
           purchases: purchaseCount,
           manualReview: manualReviewCount,
+          pendingDualVerified: pendingDualVerifiedCount,
+          promoWalletChips,
+          promoWalletFloor,
           capiSent,
           capiFailed,
         },

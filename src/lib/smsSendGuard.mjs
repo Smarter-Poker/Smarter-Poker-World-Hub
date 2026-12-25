@@ -57,7 +57,7 @@ export const BLOCKED_TWILIO_VOIP_TYPES = Object.freeze([
 ]);
 
 export const VOIP_REFUSAL_MESSAGE =
-    'VoIP and virtual app numbers cannot be used for phone verification. Please use a personal mobile carrier number.';
+    'Free bonus chips and tickets require a standard mobile carrier number (Google Voice, TextNow, and VoIP app numbers cannot be used). Please enter your regular cell number to claim instantly.';
 
 export function isBlockedVoipLineType(lineType) {
     if (typeof lineType !== 'string') return false;
