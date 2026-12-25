@@ -148,6 +148,26 @@ test('a new player who lands on the World Hub goes to the screens for their lane
   expect(await shownSoFar(page)).not.toContain('offer');
 });
 
+test('a World Hub that restarts its check while the account is still answering keeps the welcome', async ({ page, context }) => {
+  // 2026-12-25, live only: the welcome was marked as shown before the account had
+  // answered. The page settled its sign-in meanwhile, started again, read
+  // "already shown" and left the player on the Hub. Every answer here is slow.
+  await stage(context, newSession());
+  await context.route(/\/api\/hub\/welcome-progress/, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.fulfill({ json: { steps: [] } });
+  });
+  let asked = 0;
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || !/welcome-progress/.test(request.url())) return;
+    asked += 1;
+    // The restart, exactly as a settled profile causes it, mid-answer.
+    if (asked === 1) void page.evaluate(() => { window.dispatchEvent(new CustomEvent('profile-updated')); }).catch(() => {});
+  });
+  await page.goto('/hub');
+  await page.waitForURL(/\/hub\/welcome/);
+});
+
 test('an email signup with no code: the form, the opening, the tutorial, the card, and no old success card', async ({ page, context }) => {
   await stage(context, newSession(), false);
   await page.goto('/auth/signup');

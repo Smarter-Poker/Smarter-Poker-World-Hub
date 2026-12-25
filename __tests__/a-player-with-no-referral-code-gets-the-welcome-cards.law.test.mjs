@@ -312,3 +312,14 @@ test('without the art both cards draw the same buttons, in the same order, with 
         }
     } finally { artMissing = false; }
 });
+
+test('the World Hub marks the welcome as shown only when it sends the player there', () => {
+    const hub = read('pages/hub/index.js');
+    const check = hub.slice(hub.indexOf('const checkPhoneWelcome'), hub.indexOf('void checkPhoneWelcome()'));
+    const marks = [...check.matchAll(/setItem\('phone_prompt_shown'/g)];
+    assert.equal(marks.length, 1);
+    const mark = marks[0].index;
+    assert.ok(check.lastIndexOf('await ') < mark, 'nothing is awaited between the mark and the move');
+    assert.ok(check.indexOf('if (cancelled || request !== generation) return;', check.indexOf('hubFirstScreen(')) < mark);
+    assert.ok(mark < check.indexOf('router.replace(firstScreen)'));
+});

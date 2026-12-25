@@ -145,9 +145,6 @@ export default function HubPage() {
                 let shownThisSession = false;
                 try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
                 if (!dismissed && !skippedThisSession && !shownThisSession) {
-                    // Once per session: leaving the welcome screen by any route
-                    // (header, back button) does not bounce the player back.
-                    try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
                     setRedirectingToWelcome(true);
                     // A new player with no referral gets the tutorial and the
                     // welcome cards, once per account, never the referral offer card.
@@ -156,7 +153,14 @@ export default function HubPage() {
                         storage: window.localStorage,
                         readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
                     });
-                    if (cancelled) return;
+                    // A newer check has taken over (the profile settled while the
+                    // account answered): it decides. Nothing may be marked as
+                    // shown before this line, or the newer check reads "already
+                    // shown" and the player gets no welcome (live, 2026-12-25).
+                    if (cancelled || request !== generation) return;
+                    // Once per session: leaving the welcome screen by any route
+                    // (header, back button) does not bounce the player back.
+                    try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
                     if (firstScreen) router.replace(firstScreen);
                     else setRedirectingToWelcome(false);
                 }
