@@ -3013,6 +3013,12 @@
       "sha256": "1ddf1cb84d640e75fff78c0f8562230da00c4e0383502d46eb784f486e65b2dd",
       "installedVersion": "20261225161309",
       "installedName": "micro_task_offers_external_offer_id"
+    },
+    {
+      "path": "supabase/migrations/20261225164843_seed_dec24_active_meta_ads_offer_map.sql",
+      "sha256": "6d23f50031faa364f4d3e6cb1d6f767dfc4ffa8de59ca8cd888ccbfff907291a",
+      "installedVersion": "20261225164843",
+      "installedName": "seed_dec24_active_meta_ads_offer_map"
     }
   ]
 }

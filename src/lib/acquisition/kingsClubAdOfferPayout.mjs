@@ -28,6 +28,7 @@ import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
 import {
   KINGS_CLUB_AD_OFFER_DAILY_CAP,
   describeKingsClubAdOffer,
+  extractMetaAdIdFromParams,
   inferKingsClubAdOfferFromCampaign,
   isFacebookAcquisitionSource,
   normalizeKingsClubAdOffer,
@@ -178,7 +179,7 @@ async function lookupOfferInAdMap(supabase, candidates = []) {
  */
 export async function resolveUserKingsClubAdOffer(
   supabase,
-  { userId, explicitOffer = null, email = '', phone = '', utmCampaign = '', utmContent = '' } = {},
+  { userId, explicitOffer = null, explicitAdId = null, email = '', phone = '', utmCampaign = '', utmContent = '' } = {},
 ) {
   if (!supabase || !userId) return null;
 
@@ -205,7 +206,7 @@ export async function resolveUserKingsClubAdOffer(
 
   let offerType = normalizeKingsClubAdOffer(explicitOffer);
   let inviteCode = 'ZG9YGMZ';
-  let adId = null;
+  let adId = extractMetaAdIdFromParams({ adId: explicitAdId, utmContent }) || cleanShort(explicitAdId, 64) || null;
   let formId = null;
   let resolvedCampaign = cleanShort(utmCampaign, 120) || null;
   let resolvedContent = cleanShort(utmContent, 120) || null;
@@ -215,24 +216,32 @@ export async function resolveUserKingsClubAdOffer(
   let offerSource = offerType ? 'explicit_param' : null;
   let resolvedEmail = cleanShort(email, 254);
 
-  if (!offerType && typeof supabase.auth?.admin?.getUserById === 'function') {
+  if ((!offerType || !adId || !resolvedCampaign) && typeof supabase.auth?.admin?.getUserById === 'function') {
     try {
       const { data: authRes } = await supabase.auth.admin.getUserById(userId);
       const u = authRes?.user;
       if (u) {
         if (!resolvedEmail && typeof u.email === 'string') resolvedEmail = u.email.trim();
         const appRef = u.app_metadata?.signup_referral;
-        adId = cleanShort(appRef?.adId || u.user_metadata?.club_invite_ad_id, 64) || adId;
-        formId = cleanShort(appRef?.formId || u.user_metadata?.club_invite_form_id, 64) || formId;
-        resolvedCampaign = cleanShort(u.user_metadata?.acquisition_utm_campaign || resolvedCampaign, 120) || null;
-        resolvedContent = cleanShort(u.user_metadata?.acquisition_utm_content || resolvedContent, 120) || null;
+        resolvedCampaign = cleanShort(resolvedCampaign || u.user_metadata?.acquisition_utm_campaign, 120) || null;
+        resolvedContent = cleanShort(resolvedContent || u.user_metadata?.acquisition_utm_content, 120) || null;
+        adId = cleanShort(
+          adId
+            || appRef?.adId
+            || u.user_metadata?.club_invite_ad_id
+            || extractMetaAdIdFromParams({ utmContent: resolvedContent }),
+          64,
+        ) || null;
+        formId = cleanShort(formId || appRef?.formId || u.user_metadata?.club_invite_form_id, 64) || null;
         resolvedSource = cleanShort(u.user_metadata?.acquisition_utm_source || u.user_metadata?.utm_source, 64) || resolvedSource;
         resolvedFbclid = cleanShort(u.user_metadata?.acquisition_fbclid || u.user_metadata?.fbclid, 120) || resolvedFbclid;
-        const metaOffer = normalizeKingsClubAdOffer(appRef?.adOffer || u.user_metadata?.club_invite_offer);
-        if (metaOffer) {
-          offerType = metaOffer;
-          offerSource = appRef?.adOffer ? 'signed_referral' : 'user_metadata';
-          inviteCode = cleanShort(appRef?.code || u.user_metadata?.club_invite_code || 'ZG9YGMZ', 24).toUpperCase() || 'ZG9YGMZ';
+        if (!offerType) {
+          const metaOffer = normalizeKingsClubAdOffer(appRef?.adOffer || u.user_metadata?.club_invite_offer);
+          if (metaOffer) {
+            offerType = metaOffer;
+            offerSource = appRef?.adOffer ? 'signed_referral' : 'user_metadata';
+            inviteCode = cleanShort(appRef?.code || u.user_metadata?.club_invite_code || 'ZG9YGMZ', 24).toUpperCase() || 'ZG9YGMZ';
+          }
         }
         if (!offerType) {
           const inferredMeta = inferKingsClubAdOfferFromCampaign({
@@ -246,6 +255,10 @@ export async function resolveUserKingsClubAdOffer(
         }
       }
     } catch { /* non-blocking auth read */ }
+  }
+
+  if (!adId && resolvedContent) {
+    adId = extractMetaAdIdFromParams({ utmContent: resolvedContent }) || null;
   }
 
   if (!offerType) {
@@ -406,6 +419,7 @@ export async function seedKingsClubAdOffer(
   const resolved = await resolveUserKingsClubAdOffer(supabase, {
     userId,
     explicitOffer: offerType,
+    explicitAdId: adId,
     email,
     phone,
     utmCampaign,
@@ -431,7 +445,7 @@ export async function seedKingsClubAdOffer(
         offer_type: canonical.key,
         amount: canonical.amount,
         status: 'pending',
-        ad_id: cleanShort(adId || resolved.adId, 64) || null,
+        ad_id: cleanShort(adId || resolved.adId || extractMetaAdIdFromParams({ utmContent }), 64) || null,
         form_id: cleanShort(formId || resolved.formId, 64) || null,
         utm_campaign: cleanShort(utmCampaign || resolved.utmCampaign, 120) || null,
         offer_source: cleanShort(offerSource || resolved.offerSource, 64) || null,

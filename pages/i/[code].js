@@ -123,25 +123,49 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // Share previews use the clicked club. Attribution for a new account uses
     // the first verified referral, including a still-live pre-upgrade club invite.
     let clickedOffer = null;
+    let clickedAdId = null;
     try {
-        const offerMod = await import('../../src/lib/acquisition/kingsClubAdOffers.mjs');
-        clickedOffer = offerMod.inferKingsClubAdOfferFromCampaign({
-            offer: query?.offer,
-            utmCampaign: query?.utm_campaign,
-            utmContent: query?.utm_content,
-            utmSource: query?.utm_source,
-            fbclid: query?.fbclid,
-        });
+        const [offerMod, adminMod] = await Promise.all([
+            import('../../src/lib/acquisition/kingsClubAdOffers.mjs'),
+            import('../../lib/supabaseAdmin').catch(() => null),
+        ]);
+        const adminDb = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
+        const resolvedOffer = await Promise.race([
+            offerMod.resolveKingsClubAdOfferWithMap(adminDb, {
+                offer: query?.offer,
+                adId: query?.ad_id,
+                utmCampaign: query?.utm_campaign,
+                utmContent: query?.utm_content,
+                utmSource: query?.utm_source,
+                fbclid: query?.fbclid,
+            }),
+            new Promise((resolve) => setTimeout(() => resolve({
+                offerType: offerMod.inferKingsClubAdOfferFromCampaign({
+                    offer: query?.offer,
+                    utmCampaign: query?.utm_campaign,
+                    utmContent: query?.utm_content,
+                    utmSource: query?.utm_source,
+                    fbclid: query?.fbclid,
+                }),
+                adId: offerMod.extractMetaAdIdFromParams({
+                    adId: query?.ad_id,
+                    utmContent: query?.utm_content,
+                }),
+            }), 1200)),
+        ]);
+        clickedOffer = resolvedOffer?.offerType || null;
+        clickedAdId = resolvedOffer?.adId || null;
     } catch {
         clickedOffer = null;
+        clickedAdId = null;
     }
     const clickedReferral = referralFromResolvedClub(invite);
     let referral = clickedReferral;
     if (!bot && clickedReferral) {
         const bound = readSignupReferralBinding(req);
         if (bound) {
-            referral = (clickedOffer && bound.code === code && typeof upgradeSignupReferralOffer === 'function')
-                ? upgradeSignupReferralOffer(req, res, { adOffer: clickedOffer })
+            referral = ((clickedOffer || clickedAdId) && bound.code === code && typeof upgradeSignupReferralOffer === 'function')
+                ? upgradeSignupReferralOffer(req, res, { adOffer: clickedOffer, adId: clickedAdId })
                 : bound;
         } else {
             const hasLegacy = isInviteFresh(existing);
@@ -151,7 +175,13 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             }
             const firstSeen = hasLegacy && existing.code === referral.code ? existing.firstSeen : Date.now();
             const enriched = typeof enrichClubReferralHost === 'function' ? await enrichClubReferralHost(referral) : referral;
-            const withOffer = clickedOffer ? { ...(enriched || referral), adOffer: clickedOffer } : enriched;
+            const withOffer = (clickedOffer || clickedAdId)
+                ? {
+                    ...(enriched || referral),
+                    ...(clickedOffer ? { adOffer: clickedOffer } : {}),
+                    ...(clickedAdId ? { adId: clickedAdId } : {}),
+                }
+                : enriched;
             referral = bindResolvedSignupReferral(req, res, withOffer, firstSeen);
         }
     }
