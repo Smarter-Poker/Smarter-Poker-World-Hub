@@ -177,7 +177,7 @@ test('it is a second job of the menu check: no new schedule, one credential step
   assert.equal(step('Close the Promotions').if, 'success()');
   assert.match(step('Close the Promotions').run, /gh issue close/);
   assert.equal(step('Keep the evidence').with.path, 'promotions-phone-check', 'the session is never in the evidence folder');
-  assert.doesNotMatch(JSON.stringify(job), /identity_setup|vercel|deploy|gh workflow|gh run rerun/i, 'it never sets up, releases or repairs');
+  assert.doesNotMatch(JSON.stringify(job), /identity_setup|hub-vanguard|deploy|gh workflow|gh run rerun/i, 'it never sets up, releases or repairs');
   const claude = read('CLAUDE.md');
   const entry = claude.slice(claude.indexOf('- `vip-menu-nightly-live-check.yml`'), claude.indexOf('These are the ONLY permitted GitHub Actions'));
   assert.match(entry, /second job,\s+`promotions`/, 'recorded in CLAUDE.md 11.4 with the schedule it shares');
