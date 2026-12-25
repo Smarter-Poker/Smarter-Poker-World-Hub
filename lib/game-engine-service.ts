@@ -268,6 +268,7 @@ export async function getNextQuestion(
 
         // Call database function
         const { data, error } = await supabase
+            // second-writer-exempt: nothing imports this module (2026-12-25); the function is service_role only and this client is the public one. Give it a server client before using it.
             .rpc('get_next_training_question', {
                 p_user_id: userId,
                 p_level_id: levelId

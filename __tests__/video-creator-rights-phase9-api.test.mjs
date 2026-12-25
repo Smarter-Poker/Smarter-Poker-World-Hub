@@ -19,7 +19,7 @@ test('creator portal is bearer-bound, account-exact and exposes real Phase 9 ope
   for (const action of ['submit_claim', 'reserve_upload', 'submit_submission', 'request_attribution_update', 'review_clip', 'request_takedown']) {
     assert.match(portal, new RegExp(`['"]${action}['"]`));
   }
-  assert.match(portal, /fn_submit_video_creator_clip_review|VIDEO_RIGHTS_ACTIONS/);
+  assert.match(portal, /fn_submit_video_creator_clip_review|VIDEO_CREATOR_ACTIONS/);
   assert.match(portal, /creator_review/);
   assert.match(portal, /video-source-masters/);
   assert.match(portal, /createSignedUploadUrl/);
