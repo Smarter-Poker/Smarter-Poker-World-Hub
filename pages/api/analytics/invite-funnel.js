@@ -37,6 +37,14 @@ const ALLOWED_STEPS = new Set([
 
 const ALLOWED_PROVIDERS = new Set(['google', 'facebook', 'email', 'apple', 'other']);
 
+const SYNTHETIC_UA_RE = /(headlesschrome|playwright|puppeteer|phantomjs|selenium|webdriver|curl\/|wget\/|python-requests|python-urllib|node-fetch|undici|facebookexternalhit|facebot|meta-externalagent|slackbot|discordbot|whatsapp|telegrambot|twitterbot|linkedinbot|bingbot|googlebot|duckduckbot|bytespider|ahrefsbot|semrushbot|uptime|datadog|pingdom|statuscake)/i;
+
+export function isSyntheticFunnelUserAgent(userAgent) {
+  const ua = typeof userAgent === 'string' ? userAgent.trim() : '';
+  if (!ua) return true;
+  return SYNTHETIC_UA_RE.test(ua);
+}
+
 function cleanTag(raw, max = 120) {
   if (typeof raw !== 'string') return null;
   const cleaned = raw.trim().replace(/[^A-Za-z0-9._:@/-]/g, '').slice(0, max);
@@ -70,6 +78,12 @@ export default async function handler(req, res) {
     ? createHash('sha256').update(rawSession).digest('hex').slice(0, 24)
     : null;
   const sessionHash = encodeFunnelBrowserSessionHash(req.headers['user-agent'], rawHash);
+
+  // Filter out headless test harnesses, link-preview scrapers, and synthetic
+  // probes so conversion rates reflect real human visitors only.
+  if (isSyntheticFunnelUserAgent(req.headers['user-agent'])) {
+    return res.status(200).json({ ok: true, recorded: false });
+  }
 
   // Only the production site keeps funnel events. CI builds and preview
   // deployments hold the same database key, so their browser tests were being

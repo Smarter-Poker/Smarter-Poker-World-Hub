@@ -560,6 +560,27 @@ ${nextEventLine ? `<p style="margin:0 0 14px;padding:10px 12px;background:#0b132
 }
 
 /**
+ * Concise, personal host welcome SMS sent right when a player's Kings Club
+ * ad offer (25 Free Chips or 35 Free Tournament Ticket) auto-issues.
+ */
+export function buildAutoPayoutWelcomeSms({
+  offerType,
+  offerSource = null,
+  username = '',
+  nextTournament35 = null,
+}) {
+  const offer = describeKingsClubAdOffer(offerType);
+  if (!offer) return '';
+  const alias = cleanShort(username, 40) || 'Player';
+  if (offer.key === 'ticket35') {
+    const tourneyUrl = nextTournament35?.url || `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`;
+    return `Hey ${alias}, it is Dan from KINGS CLUB on Smarter.Poker! Your 35 Free Nightly 35K Tournament Ticket is live in your account. Enter here: ${tourneyUrl} Reply STOP to opt out.`;
+  }
+  const chipsLabel = chips25OfferLabel(offerSource);
+  return `Hey ${alias}, it is Dan from KINGS CLUB on Smarter.Poker! Your ${chipsLabel} are live in your wallet. Pick a table and jump in: https://smarter.poker/hub/club-arena/?welcome=chips Reply STOP to opt out.`;
+}
+
+/**
  * Attempt atomic auto-payout of a player's bound Kings Club ad offer
  * (`chips25` or `ticket35`) from the Midway Union promo wallet.
  *
@@ -578,6 +599,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
     carrierType = null,
     adminOverride = false,
     sendEmail = sendTransactionalEmail,
+    sendSms = null,
     sendCapi = sendMetaActivationEvent,
     notifyPlayer = null,
   } = {},
@@ -675,19 +697,46 @@ export async function attemptKingsClubAdOfferAutoPayout(
     let playerEmail = cleanShort(email, 254);
     let playerPhone = cleanShort(phone, 32);
     let username = '';
+    let smsOptOut = false;
     try {
       const [{ data: prof }, authLookup] = await Promise.all([
-        supabase.from('profiles').select('username, phone').eq('id', userId).maybeSingle(),
+        supabase.from('profiles').select('username, phone, sms_opt_out').eq('id', userId).maybeSingle(),
         playerEmail || typeof supabase.auth?.admin?.getUserById !== 'function'
           ? Promise.resolve({ data: null })
           : supabase.auth.admin.getUserById(userId).catch(() => ({ data: null })),
       ]);
       username = prof?.username || '';
+      smsOptOut = prof?.sms_opt_out === true;
       if (!playerPhone && typeof prof?.phone === 'string') playerPhone = prof.phone.trim();
       if (!playerEmail && authLookup?.data?.user?.email) {
         playerEmail = authLookup.data.user.email.trim();
       }
     } catch { /* non-blocking lookup */ }
+
+    if (playerPhone && !smsOptOut && sendSms !== false) {
+      try {
+        const dispatchSms = typeof sendSms === 'function'
+          ? sendSms
+          : await import('../dailyDigest/delivery.mjs')
+            .then((m) => (typeof m?.sendSms === 'function' ? m.sendSms : null))
+            .catch(() => null);
+        if (typeof dispatchSms === 'function') {
+          const smsBody = buildAutoPayoutWelcomeSms({
+            offerType,
+            offerSource: resolved.offerSource || null,
+            username,
+            nextTournament35,
+          });
+          if (smsBody) {
+            await dispatchSms(smsBody, {
+              to: playerPhone,
+              sb: supabase,
+              messageKey: `kc-ad-offer-welcome-sms:${userId}:${offerType}`,
+            });
+          }
+        }
+      } catch { /* non-blocking personal host welcome SMS */ }
+    }
 
     if (playerEmail && typeof sendEmail === 'function') {
       try {

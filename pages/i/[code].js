@@ -226,6 +226,10 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // out, they go to Sign In with the club kept, never to Create Account.
     const forMember = [].concat(query?.member)[0] === '1';
 
+    const resolvedCardOffer = (referral?.adOffer === 'ticket35' || referral?.adOffer === 'chips25')
+        ? referral.adOffer
+        : ((clickedOffer === 'ticket35' || clickedOffer === 'chips25') ? clickedOffer : null);
+
     return {
         props: {
             code,
@@ -234,6 +238,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             loginHref,
             entryHref: forMember ? loginHref : signupHref,
             forwardAttrSearch,
+            adOffer: resolvedCardOffer,
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
@@ -254,7 +259,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     };
 }
 
-export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref: rawEntryHref, signupClubCode, forwardAttrSearch = '' }) {
+export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref: rawEntryHref, signupClubCode, forwardAttrSearch = '', adOffer = null }) {
     const entryHref = mergeSafeInviteAttribution(rawEntryHref, forwardAttrSearch);
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
@@ -298,10 +303,21 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, l
 
     const { club, inviter } = invite;
     const pageUrl = `${ORIGIN}/i/${code}`;
-    const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}`;
+    const offerParam = adOffer === 'ticket35' || adOffer === 'chips25' ? `&offer=${encodeURIComponent(adOffer)}` : '';
+    const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}${offerParam}`;
     const forwarding = !preview && Boolean(signupHref);
-    const headline = inviteHeadline(inviter.alias, club.name);
-    const description = inviteDescription(club.figureLines, club.clubNumber);
+    const baseHeadline = inviteHeadline(inviter.alias, club.name);
+    const baseDescription = inviteDescription(club.figureLines, club.clubNumber);
+    const headline = adOffer === 'ticket35'
+        ? `Free 35 Ticket For Nightly $35K GTD - ${club.name} On Smarter.Poker`
+        : adOffer === 'chips25'
+            ? `25 Free Bankroll Builder Chips - ${club.name} On Smarter.Poker`
+            : baseHeadline;
+    const description = adOffer === 'ticket35'
+        ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Claim Your Free Nightly $35K Tournament Ticket.`
+        : adOffer === 'chips25'
+            ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Unlock 25 Free Chips.`
+            : baseDescription;
 
     return (
         <>
@@ -309,6 +325,9 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, l
                 <title>{headline}</title>
                 <meta name="description" content={description} />
                 <meta name="robots" content="noindex" />
+                <link rel="preconnect" href="https://www.facebook.com" />
+                <link rel="preconnect" href="https://graph.facebook.com" />
+                <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
                 <link key="canonical" rel="canonical" href={pageUrl} />
                 <meta key="og-type" property="og:type" content="website" />
                 <meta key="og-site-name" property="og:site_name" content="Smarter.Poker" />

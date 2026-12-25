@@ -3031,6 +3031,12 @@
       "sha256": "6d23f50031faa364f4d3e6cb1d6f767dfc4ffa8de59ca8cd888ccbfff907291a",
       "installedVersion": "20261225164843",
       "installedName": "seed_dec24_active_meta_ads_offer_map"
+    },
+    {
+      "path": "supabase/migrations/20261225191907_protect_ticket35_from_december_chip_trigger.sql",
+      "sha256": "0b112d3e008a1112da5a6fc19e706db0c1c76d2edd008b6c99fd9fb91fd8f946",
+      "installedVersion": "20261225191907",
+      "installedName": "protect_ticket35_from_december_chip_trigger"
     }
   ]
 }
