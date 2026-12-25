@@ -219,6 +219,6 @@ test('the funnel check has no path to the owner', () => {
   const at = cron.indexOf('await runTicketQueueReconcileAndAlerts(');
   assert.ok(at > 0);
   const call = cron.slice(at, cron.indexOf('} catch', at));
-  assert.match(call, /recordFunnelHealth\(sb, health\)/);
+  assert.match(call, /recordFunnelHealth\(sb, withLowChipsHealth\(health, lowChips\)\)/);
   assert.doesNotMatch(call, /notify|withPush/);
 });
