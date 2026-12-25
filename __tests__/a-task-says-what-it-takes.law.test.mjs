@@ -128,6 +128,11 @@ test('starters are easy, free, on this device, not held, not started, and never 
   ];
   assert.deepEqual(pickStarters(offers, { startedIds: ['open'] }), ['proven', 'big', 'small']);
   assert.deepEqual(pickStarters([]), []);
+  // A first task never sends a new player to a credit, bank or identity form.
+  const plain = { id: 'plain', effort: 'easy', payoutDiamonds: 5, title: 'Install And Open', description: 'Install and open the app.' };
+  for (const words of ['Credit Karma: check your credit score', 'Open a bank account', 'Get a car insurance quote', 'Verify your identity', 'Join Coinbase']) {
+    assert.deepEqual(pickStarters([{ ...plain, id: 'finance', payoutDiamonds: 300, title: words, description: words }, plain]), ['plain'], words);
+  }
 });
 
 test('the goal is a real price the player cannot pay yet, and tasks that cover it', () => {

@@ -54,7 +54,7 @@ import {
   stageOf,
   warningsOf,
 } from '../guidance.mjs';
-import { holdDaysFor } from '../payoutHold.mjs';
+import { holdDaysFor } from '../holdPolicy.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;

@@ -207,11 +207,20 @@ function isOpenToPlayer(offer) {
 
 export const MAX_STARTERS = 3;
 
+// A first task never asks for credit, banking, insurance or identity papers. Such
+// a task stays on the list; it is simply not the one a new player is pointed to.
+const PERSONAL_FINANCE_RE = /\b(?:credit|banks?|banking|loans?|lend(?:er|ing)|debts?|mortgages?|insurance|insured|quotes?|ssn|social\s+security|identity|kyc|tax(?:es)?|crypto|bitcoin|coinbase|broker(?:age)?|invest(?:ing|ment)?|financ(?:e|es|ial|ing)|settlements?|unclaimed)\b/i;
+
+export function asksForPersonalFinance(offer) {
+  return /financ/i.test(String(offer?.category || '')) || PERSONAL_FINANCE_RE.test(`${offer?.title || ''} . ${instructionsOf(offer)}`);
+}
+
 /** Up to three offers for a first win. `startedIds` are already open for this player. */
 export function pickStarters(offers, { startedIds = [] } = {}) {
   const started = new Set(startedIds);
   return (Array.isArray(offers) ? offers : [])
-    .filter((offer) => isOpenToPlayer(offer) && offer.effort === 'easy' && !started.has(offer.id))
+    .filter((offer) => isOpenToPlayer(offer) && offer.effort === 'easy'
+      && !asksForPersonalFinance(offer) && !started.has(offer.id))
     .sort(compareByEffort)
     .slice(0, MAX_STARTERS)
     .map((offer) => offer.id);
@@ -224,7 +233,7 @@ export function pickStarters(offers, { startedIds = [] } = {}) {
 export function offersCovering(offers, need, { startedIds = [] } = {}) {
   const started = new Set(startedIds);
   const open = (Array.isArray(offers) ? offers : [])
-    .filter((offer) => isOpenToPlayer(offer) && !started.has(offer.id))
+    .filter((offer) => isOpenToPlayer(offer) && !asksForPersonalFinance(offer) && !started.has(offer.id))
     .sort(compareByEffort);
   const alone = (effort) => open.filter((offer) => offer.effort === effort && diamondsOf(offer) >= need);
   const easyAlone = alone('easy');
