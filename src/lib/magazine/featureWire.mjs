@@ -193,9 +193,10 @@ export async function routeIsLive(url, { fetchImpl = fetch } = {}) {
 export const FEATURE_WIRE_MODEL = 'claude-haiku-4-5-20251001';
 
 /**
- * Used only when the main writer turns work away. This model can answer without
- * a reasoning step; grok-4.7 cannot, and on its first live run (2026-12-24)
- * every desk ran out of time waiting for it.
+ * Used only when the main writer turns work away. On the first live runs
+ * (2026-12-24) grok-4.7 ran every desk out of time, and this model with no
+ * reasoning step kept to the time and not to the lengths asked for. A short
+ * step on one or two pieces a call does both.
  */
 export const BACKUP_WRITER_MODEL = 'grok-4.3';
 
@@ -573,7 +574,7 @@ async function callBackupWriter({ system, user, apiKey, fetchImpl }) {
             model: BACKUP_WRITER_MODEL,
             max_tokens: 8000,
             temperature: 0.2,
-            reasoning_effort: 'none',
+            reasoning_effort: 'low',
             messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         }),
     });

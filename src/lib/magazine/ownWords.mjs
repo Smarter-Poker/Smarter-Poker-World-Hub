@@ -104,7 +104,7 @@ export function checkOurWords(item, raw) {
     if (dw < 14 || dw > 55) return no(`deck is ${dw} words, allowed 20 to 45`);
     const range = ownWordsBodyRange(item);
     const bw = wordCount(body);
-    if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max}`);
+    if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max} (${bodySentences(range)} sentences)`);
     if (!range && bw > 480) return no(`body is ${bw} words, leave it empty`);
     if ([headline, deck, body].some(hasForbiddenMarks)) return no('a dash used as punctuation, a link or an emoji');
     const runs = wordRuns(`${str(item.headline)}\n${str(item.deck || item.summary)}\n${str(item.body_text)}`);
@@ -164,6 +164,12 @@ export function printableVaultItems(rows = []) {
     });
 }
 
+/** The same length as a count of sentences, which a writer keeps to better than a count of words. Pure. */
+function bodySentences({ min, max }) {
+    const least = Math.ceil((min + 10) / 16);
+    return `${least} to ${Math.max(least + 1, Math.floor(max / 18))}`;
+}
+
 export function buildOwnWordsPrompt(items = []) {
     const system = [
         'You are the news desk of Smarter.Poker Magazine. Retell each poker news story below in your own words for our readers.',
@@ -171,14 +177,14 @@ export function buildOwnWordsPrompt(items = []) {
         'Never copy the source wording: no phrase longer than six words may match the source. Quote nobody directly; report what they said in your own words.',
         'headline: Title Case, 12 to 100 characters, a fresh headline, not the source headline.',
         'deck: one or two sentences, 20 to 45 words, saying what happened and why it matters to a poker player.',
-        'body: only when "bodyWords" is given, and that many words. Short paragraphs separated by a blank line, written as a magazine news story that covers every fact in the source. Otherwise an empty string.',
+        'body: only when "bodyWords" is given: write "bodySentences" full sentences of 15 to 20 words each, so the body reaches "bodyWords" words. A shorter body is refused. Short paragraphs separated by a blank line, written as a magazine news story that covers every fact in the source. Otherwise an empty string.',
         'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links. Write amounts as the source does.',
         'Answer with JSON only: {"stories":[{"id":"","headline":"","deck":"","body":""}]}.',
     ].join(' ');
     const lines = items.map((it) =>
         JSON.stringify({
             id: str(it.id),
-            ...(ownWordsBodyRange(it) ? { bodyWords: `${ownWordsBodyRange(it).min} to ${ownWordsBodyRange(it).max}` } : {}),
+            ...(ownWordsBodyRange(it) ? { bodyWords: `${ownWordsBodyRange(it).min} to ${ownWordsBodyRange(it).max}`, bodySentences: bodySentences(ownWordsBodyRange(it)) } : {}),
             outlet: str(it?.metadata_json?.byline || it.author_byline),
             headline: str(it.headline),
             summary: str(it.deck || it.summary).slice(0, 900),
@@ -239,7 +245,7 @@ export function ownWordsQueue(rows = [], limit = 36) {
  */
 export async function runOwnWordsDesk(
     sb,
-    { period, limit = 36, batch = 6, lanes = 3, startWithinMs = 120_000, clock = Date.now, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
+    { period, limit = 36, batch = 2, lanes = 8, startWithinMs = 120_000, clock = Date.now, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
 ) {
     const summary = { period, queued: 0, retold: 0, rejected: 0, rejections: [], errors: [] };
     let rows = [];
