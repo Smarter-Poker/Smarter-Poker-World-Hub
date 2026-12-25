@@ -801,6 +801,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
           p_severity: 'warning',
           p_payload: {
             target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+            problem_key: `kc_ad_offer_breaker:${breakerReason}`,
             summary: summaryText,
             status: breakerReason,
             rpc_status: status,
@@ -1471,6 +1472,7 @@ export async function runKingsClubAdOfferSweep(
               p_severity: 'critical',
               p_payload: {
                 target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+                problem_key: 'kc_ad_offer_stall',
                 summary: `${dualSet.size} dual-verified ad-offer players pending (${staleDualCount} older than 15m, ${paid24h} paid in 24h). Check pause switches, promo wallet floor, or RPC health.`,
                 dual_verified_pending: dualSet.size,
                 stale_dual_pending: staleDualCount,
@@ -1510,6 +1512,7 @@ export async function runKingsClubAdOfferSweep(
         p_severity: 'warning',
         p_payload: {
           target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+          problem_key: 'midway_promo_wallet_low',
           summary: `Midway Union promo wallet is at ${promoBal.toFixed(2)} chips (below ${MIDWAY_PROMO_WALLET_WARN_THRESHOLD} warning threshold). Top up before hitting the 5,000 reserve floor.`,
           promo_wallet: promoBal,
           warn_threshold: MIDWAY_PROMO_WALLET_WARN_THRESHOLD,
