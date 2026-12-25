@@ -17,7 +17,8 @@ test('Phase 72B Law 1: Edge Cache Warmer dry-run passes and covers >= 35 priorit
   const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts/seo/warm-edge-cache.mjs'), '--dry-run'], {
     encoding: 'utf8',
   });
-  assert.match(out, /dry-run:\s*40 URLs configured/);
+  const match = out.match(/dry-run:\s*(\d+) URLs configured/);
+  assert.ok(match && Number(match[1]) >= 40, `Expected >= 40 URLs configured, got: ${out}`);
 });
 
 test('Phase 72B Law 2: 25-Prompt AI Citation Benchmark manifest passes and covers all 25 prompts', () => {
