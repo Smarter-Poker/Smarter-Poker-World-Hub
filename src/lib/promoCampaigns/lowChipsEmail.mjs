@@ -6,9 +6,9 @@
  * colour buttons. Buttons are hosted pictures of bevelled metal inside a real
  * link; with pictures off the same words show as text on a dark blue pill.
  */
+import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
+
 export const SUPPORT_TEXT_LINE = '708-886-3172';
-/** Dan's own words, 2026-12-17. */
-const POSTAL_ADDRESS = 'PO Box 1635, 9249 Cicero Ave, Oak Lawn, IL 60453';
 export const LOW_CHIPS_REPLY_TO = 'Support@Smarter.Poker';
 
 export const BUTTONS = Object.freeze({

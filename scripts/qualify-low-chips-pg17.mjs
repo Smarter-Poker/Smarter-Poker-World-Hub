@@ -1,5 +1,5 @@
 /**
- * Proves 20261224203247_low_chips_notice.sql on a throwaway PostgreSQL 17:
+ * Proves the two low_chips_notice migrations on a throwaway PostgreSQL 17:
  * both stages, every exclusion, the caps, and two claims at the same instant.
  * Usage: TMPDIR=<scratch> node scripts/qualify-low-chips-pg17.mjs
  */
@@ -19,7 +19,9 @@ const args = ['-h', '127.0.0.1', '-p', port, '-U', 'postgres', '-d', 'postgres',
 const env = { ...process.env, LC_ALL: 'C', PGOPTIONS: '-c client_min_messages=warning' };
 const sql = (q) => execFileSync(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env }).trim();
 const sqlAsync = async (q) => (await promisify(execFile)(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env })).stdout.trim();
-const migration = fs.readFileSync(new URL('../supabase/migrations/20261224203247_low_chips_notice.sql', import.meta.url), 'utf8');
+const migrations = new URL('../supabase/migrations/', import.meta.url);
+const migration = ['_low_chips_notice_tables.sql', '_low_chips_notice_functions.sql']
+    .map((name) => fs.readFileSync(new URL(fs.readdirSync(migrations).find((f) => f.endsWith(name)), migrations), 'utf8')).join('\n');
 
 const CLUB = 'c0000000-0000-4000-8000-000000000001';
 const id = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

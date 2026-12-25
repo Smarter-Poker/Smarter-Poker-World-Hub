@@ -1,106 +1,17 @@
--- =======================================================================
--- 20261224203247_low_chips_notice.sql
--- =======================================================================
--- TIER:        2
--- AUTHOR:      World Hub lifecycle notices
--- AFFECTS:     public.low_chip_notices (new), public.fn_low_chips_candidates,
---              public.fn_low_chips_claim, public.fn_low_chips_finish,
---              public.fn_low_chips_host, public.fn_low_chips_open (new),
---              public.player_text_choices, public.fn_player_text_choice,
---              public.fn_set_player_text_choice (new)
--- IRREVERSIBLE: no
---
--- WHY:
---   Dan, 2026-12-24: "you should send an email and text if they are out of
---   chips, or very low to re up and or deposit to get more chips."
---
--- HOW:
---   Read only over every chip table. It decides who is out or low; the
---   lifecycle engine (src/lib/promoCampaigns/lowChipsNotice.mjs) sends.
---   Nothing here moves a chip.
---
---   OUT = nothing in any club wallet and nothing on any table.
---   LOW = under 5 chips, or under 10 percent of the last real deposit, a day
---         after the player last played and not seated.
---   WHY 5, measured on production 2026-12-24: the cheapest cash table running
---   has a 5 chip minimum buy-in (the next is 12.50; 95 of 113 open tables need
---   50), and 5 is also the 10th percentile of every human buy-in in 30 days
---   (median 25). Under 5 there is no cash seat to buy.
---
---   Both need the last thing the player did with their chips to be PLAYING
---   them. Someone who cashed out is not out of chips by accident.
---
---   PROMO (approved the same day) = holds locked promo chips and has not played
---   for 7 days. Never someone who is out or low, never an expired promo, once
---   per promo spell. It is listed here so that every skip and cap below is
---   shared: nobody gets two kinds in one week.
---
---   One row per notice. UNIQUE (user_id, stage, bust_key) plus the claim's
---   per-player lock make a retry or two overlapping runs send once. bust_key is
---   the last wallet-to-game ledger row, so a new spell needs new chips played;
---   for a promo it names the club and the start of the promo cycle.
---
---   Each notice has a short code, smarter.poker/go/c/<code>, so no text carries
---   a raw id. It opens a message to the agent or owner who published a number
---   for the First Deposit Bonus, read again when the link is opened.
---
---   TEXTS need the player's own yes, asked for in Notification Settings and
---   kept in player_text_choices with the time, the wording version and the
---   number it was given for. A new number needs a new yes. The published terms
---   promise promotional texts only "With Separate Opt-In".
---
---   No foreign key: an orphan row in a notice log is harmless, a lock on
---   profiles or clubs is not.
---
--- ROLLBACK:
---   DROP FUNCTION public.fn_low_chips_finish(uuid, jsonb);
---   DROP FUNCTION public.fn_low_chips_claim(uuid, text, uuid);
---   DROP FUNCTION public.fn_low_chips_candidates(uuid);
---   DROP FUNCTION public.fn_low_chips_open(text);
---   DROP FUNCTION public.fn_low_chips_host(uuid, uuid);
---   DROP FUNCTION public.fn_set_player_text_choice(uuid, text, boolean, text);
---   DROP FUNCTION public.fn_player_text_choice(uuid, text);
---   DROP TABLE public.low_chip_notices;
---   Keep player_text_choices: it is the record of who agreed to be texted.
--- =======================================================================
-
+-- LOW CHIPS NOTICE, 2 OF 2: who is out or low, and one notice each (Dan, 2026-12-24).
+-- Reads every chip table, moves nothing, creates only its own functions.
+-- OUT: nothing in any wallet or on any table. LOW: under 5 chips (the cheapest
+-- cash seat, measured that day) or under 10 percent of the last real deposit, a
+-- day after play. PROMO: locked promo chips unplayed for 7 days. The first two
+-- need the last thing done with the chips to be playing them.
+-- One notice per spell, one per 7 days, two per 30 days, all kinds together.
+-- Texts need the player's own yes, kept in player_text_choices with the wording
+-- version and the number it was given for.
+-- ROLLBACK: drop the seven functions, then low_chip_notices. Keep
+-- player_text_choices: it is the record of who agreed to be texted.
 BEGIN;
-
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
-
-CREATE TABLE public.low_chip_notices (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     uuid NOT NULL,
-  club_id     uuid NOT NULL,
-  stage       text NOT NULL CHECK (stage IN ('out', 'low', 'promo')),
-  bust_key    uuid NOT NULL,
-  -- 48 random bits: short enough for a text, far too many to guess.
-  code        text NOT NULL UNIQUE DEFAULT left(replace(gen_random_uuid()::text, '-', ''), 12),
-  channels    jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  finished_at timestamptz,
-  UNIQUE (user_id, stage, bust_key)
-);
-CREATE INDEX low_chip_notices_user_created ON public.low_chip_notices (user_id, created_at DESC);
-ALTER TABLE public.low_chip_notices ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.low_chip_notices FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT ON public.low_chip_notices TO service_role;
-
-CREATE TABLE public.player_text_choices (
-  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id         uuid NOT NULL,
-  topic           text NOT NULL CHECK (topic IN ('low_chips')),
-  opted_in        boolean NOT NULL,
-  wording_version text NOT NULL CHECK (length(wording_version) BETWEEN 1 AND 40),
-  phone           text,
-  created_at      timestamptz NOT NULL DEFAULT now(),
-  CHECK (NOT opted_in OR phone IS NOT NULL)
-);
-CREATE INDEX player_text_choices_latest ON public.player_text_choices (user_id, topic, id DESC);
-ALTER TABLE public.player_text_choices ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.player_text_choices FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT ON public.player_text_choices TO service_role;
 
 -- What the player last chose. A yes given for another number is not a yes now.
 CREATE FUNCTION public.fn_player_text_choice(p_user uuid, p_topic text)
@@ -219,7 +130,7 @@ AS $function$
   ), idle AS MATERIALIZED (
     -- PROMO: locked promo chips, nothing played for 7 days, and not out or low,
     -- which has its own notice. The figures are the wallet's own summary; until
-    -- it names the next quarter (Club Arena #14337) nobody is listed.
+    -- it names the next quarter (Club Arena #14360) nobody is listed.
     SELECT DISTINCT ON (l.user_id) l.*, f.s
       FROM (SELECT * FROM levelled x WHERE x.promo AND x.level IS NULL AND x.last_touch <= now() - interval '7 days') l
       CROSS JOIN LATERAL (SELECT public.fn_ca_promo_play_through_summary(l.club_id, l.user_id) AS s) f

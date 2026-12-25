@@ -219,7 +219,7 @@ test('the look and the words: official logo, his address, a real link behind eve
         assert.doesNotMatch(all, /[\u2013\u2014]|\$|dollar|cash|money|yellow|gold|#4fc1b3|undefined|null/i);
         for (const line of [mail.subject, copy.headline, copy.offer, copy.how, copy.main.label]) assert.doesNotMatch(line, /(^|\s)[a-z]/, line);
         for (const part of [mail.html, mail.text]) {
-            assert.match(part, /PO Box 1635, 9249 Cicero Ave, Oak Lawn, IL 60453/);
+            assert.match(part, /PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453/);
             assert.match(part, /708-886-3172/);
             assert.match(part, /Just Reply To This Email/);
             assert.match(part, /Unsubscribe/);
