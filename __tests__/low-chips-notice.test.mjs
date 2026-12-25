@@ -293,6 +293,14 @@ test('the text choice says what the law asks for and is never made for the playe
     assert.match(readFileSync(new URL('../pages/hub/settings/notifications.js', import.meta.url), 'utf8'), /<LowChipTextsCard /);
 });
 
+test('the route hands out the exact words with the version it accepts, from the one file that holds them', () => {
+    const route = readFileSync(new URL('../pages/api/notifications/low-chip-texts.js', import.meta.url), 'utf8');
+    assert.match(route, /import \{ LOW_CHIP_TEXTS_LABEL, LOW_CHIP_TEXTS_TERMS, LOW_CHIP_TEXTS_VERSION \} from '[^']+lowChipTexts\.mjs'/);
+    assert.match(route, /const wording = \{ version: LOW_CHIP_TEXTS_VERSION, label: LOW_CHIP_TEXTS_LABEL, terms: LOW_CHIP_TEXTS_TERMS \};/);
+    assert.match(route, /status\(200\)\.json\(\{[^}]*\bwording \}\)/);
+    assert.match(route, /if \(on && wordingVersion !== LOW_CHIP_TEXTS_VERSION\) return res\.status\(409\)/);
+});
+
 test('signup states the quarter unlock rule in the words Club Arena uses', () => {
     const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
     assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));

@@ -73,7 +73,8 @@ test('refund reconciliation is cumulative and provider-aware', async () => {
     ),
   ]);
 
-  assert.match(webhook, /reconcile_diamond_purchase_refund/);
+  assert.match(webhook, /rpc\('fn_diamond_purchase_refund'/);
+  assert.doesNotMatch(webhook, /reconcile_diamond_purchase_refund/, 'the old name was dropped from the database');
   assert.match(webhook, /cancelPrintfulOrder/);
   assert.match(webhook, /refunded_amount_cents/);
   assert.match(migration, /refunded_amount_cents/);
