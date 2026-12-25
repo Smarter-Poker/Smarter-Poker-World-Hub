@@ -161,7 +161,11 @@ export async function getServerSideProps({ params, query, res }) {
 
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
-        const sb = createClient();
+        // PREVIEW BRANCH ONLY (never merged): preview builds have no service role, so the design
+        // preview reads published issues with the public key (row security: published only).
+        const sb = process.env.VERCEL_ENV === 'preview' && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            ? createClient(undefined, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+            : createClient();
 
         let queryBuilder = sb
             .from('magazine_issues')
