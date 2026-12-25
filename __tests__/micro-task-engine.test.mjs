@@ -8,7 +8,9 @@ import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs'
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
 import { loadAdapterModule, loadRegisteredAdapters } from '../src/lib/offerwall/engine/loadAdapters.mjs';
+import { recordCanaryAlerts, recordProviderSyncAlerts, recordSyncStoppedAlert } from '../src/lib/offerwall/engine/syncAlerts.mjs';
 import offerwallGgAdapter from '../src/lib/offerwall/adapters/offerwallgg.mjs';
+import { ALERT_TASK_ID, withDestination } from '../src/lib/operationalAlerts.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
 import {
   OFFERWALL_ADAPTERS,
@@ -139,6 +141,115 @@ test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAd
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);
   }
+});
+
+// Alert 463165 (2026-12-23): the row said only "offerwallgg_http_403". The
+// partner's reason was thrown away, and no later good sync closed the row.
+const OFFERWALLGG_ENV = {
+  OFFERWALLGG_PUBLIC_KEY: 'pub-123',
+  OFFERWALLGG_SECRET_KEY: 'sec-456',
+  OFFERWALLGG_PLACEMENT_ID: '10149',
+};
+
+async function refusal(body) {
+  // The adapter is imported directly: loading the registry here would leave it
+  // filled for every later test in the shared run.
+  const provider = { id: 'offerwallgg' };
+  const fetchImpl = async () => new Response(body, { status: 403 });
+  return fetchProviderCatalog({ provider, adapter: offerwallGgAdapter, env: OFFERWALLGG_ENV, fetchImpl })
+    .then(() => assert.fail('a refused catalog must throw'), (error) => error.message);
+}
+
+test('a refused catalog says why, and never repeats our keys', async () => {
+  assert.equal(
+    await refusal(JSON.stringify({ success: false, error: { code: 'ip_blocked', message: 'Bad ip for pub-123 / sec-456' } })),
+    'offerwallgg_http_403: ip_blocked Bad ip for [key] / [key]',
+  );
+  assert.equal(await refusal('{"error":"Placement not approved"}'), 'offerwallgg_http_403: Placement not approved');
+  assert.equal(await refusal('<style>a{}</style><h1>Access\n denied</h1>'), 'offerwallgg_http_403: Access denied');
+  assert.equal(await refusal(''), 'offerwallgg_http_403');
+  assert.ok((await refusal('x'.repeat(5000))).length < 230);
+});
+
+test('a provider failure opens an alert and its next good sync closes that alert', async () => {
+  const sent = [];
+  const deps = {
+    now: new Date('2026-12-24T10:07:00Z'),
+    record: async (events) => { sent.push(...events); },
+    openIds: async ({ source, alertname, field, value }) => {
+      if (alertname === 'MicroTaskSyncFailed') return [];
+      assert.deepEqual([source, alertname, field], ['micro-task-engine', 'MicroTaskProviderSyncFailed', 'provider']);
+      return value === 'offerwallgg' ? [463165] : [];
+    },
+  };
+  await recordProviderSyncAlerts([{ id: 'offerwallgg', enabled: true, ok: false, error: 'offerwallgg_http_403: x' }], deps);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].status, 'firing');
+  assert.equal(sent[0].payload.error, 'offerwallgg_http_403: x');
+  assert.equal(withDestination(sent[0].payload).target_task_id, ALERT_TASK_ID);
+
+  sent.length = 0;
+  await assert.rejects(recordProviderSyncAlerts([
+    { id: 'ogads', enabled: true, ok: true },
+    { id: 'offerwallgg', enabled: true, ok: false, error: 'x' },
+  ], { ...deps, openIds: async () => { throw new Error('lookup refused'); } }), /lookup refused/);
+  assert.equal(sent.length, 1, 'a failed recovery lookup never loses a failure');
+
+  sent.length = 0;
+  await recordProviderSyncAlerts([
+    { id: 'offerwallgg', enabled: true, ok: true, rawCount: 12 },
+    { id: 'ogads', enabled: true, ok: true, rawCount: 6 },
+  ], deps);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].status, 'resolved');
+  assert.deepEqual(sent[0].payload.resolves_event_ids, [463165]);
+
+  sent.length = 0;
+  await recordProviderSyncAlerts([{ id: 'offerwallgg', enabled: false, ok: true }], deps);
+  assert.equal(sent.length, 0, 'a provider that was not asked is not a recovery');
+});
+
+test('a sync that stopped opens an alert and the next finished sync closes it', async () => {
+  const sent = [];
+  const deps = {
+    now: new Date('2026-12-24T10:07:00Z'),
+    record: async (events) => { sent.push(...events); },
+    openIds: async ({ alertname, field, value }) => (
+      alertname === 'MicroTaskSyncFailed' && field === 'job' && value === 'micro-task-sync' ? [77] : []
+    ),
+  };
+  await recordSyncStoppedAlert('sync_failed', deps);
+  assert.equal(sent[0].status, 'firing');
+  assert.equal(sent[0].payload.job, 'micro-task-sync', 'the recovery lookup finds the row by this field');
+  sent.length = 0;
+  await recordProviderSyncAlerts([], deps);
+  assert.deepEqual(sent.map((e) => [e.alertname, e.status, e.payload.resolves_event_ids]), [['MicroTaskSyncFailed', 'resolved', [77]]]);
+});
+
+test('a failed postback check opens an alert and that partner passing again closes it', async () => {
+  const sent = [];
+  const asked = [];
+  const deps = {
+    now: new Date('2026-12-24T10:07:00Z'),
+    record: async (events) => { sent.push(...events); },
+    openIds: async ({ alertname, field, value }) => {
+      asked.push([alertname, field, value]);
+      return value === 'offery' ? [88] : [];
+    },
+  };
+  await recordCanaryAlerts([{ id: 'offery', ok: false, live: false, liveStatus: 503 }], deps);
+  assert.deepEqual(sent.map((e) => [e.alertname, e.status, e.payload.provider, e.payload.liveStatus]), [['MicroTaskPostbackCanaryFailed', 'firing', 'offery', 503]]);
+  assert.equal(asked.length, 0, 'a failing partner is not a recovery');
+
+  sent.length = 0;
+  await recordCanaryAlerts([{ id: 'offery', ok: true }, { id: 'ogads', ok: true }], deps);
+  assert.deepEqual(asked[0], ['MicroTaskPostbackCanaryFailed', 'provider', 'offery']);
+  assert.deepEqual(sent.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [88]]]);
+
+  sent.length = 0;
+  await assert.rejects(recordCanaryAlerts([{ id: 'ogads', ok: true }, { id: 'offery', ok: false }],
+    { ...deps, openIds: async () => { throw new Error('lookup refused'); } }), /lookup refused/);
+  assert.equal(sent.length, 1, 'a failed recovery lookup never loses a failure');
 });
 
 test('fetchProviderCatalog omits synthetic 8.8.8.8 IP and bot UA for Offerwall.GG when MICRO_TASK_SYNC_IP is unset', async () => {

@@ -242,6 +242,15 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
+      - name: A Refused Club Commander Save Is An Alert
+        # 27 refused check-outs were logged by Commander and paged nobody.
+        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
+
+      # What the hourly signup funnel check reports, and where it sends it. No
+      # workflow ran this file until 2026-12-24. Needs no node_modules.
+      - name: Signup Funnel Alerts Are True And Go To The Store
+        run: node --test __tests__/signup-funnel-alerts-go-to-the-store.law.test.mjs
+
       - &restore-node-modules
         name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
@@ -511,7 +520,7 @@ jobs:
       # repositories' tests passed alone. Contract shared byte-for-byte with Club
       # Arena tests/the-world-hub-join-contract-holds.law.test.ts.
       - name: An Invite Signup Reaches The Club Join
-        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
+        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/signup-referral-binding.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
       # Found by name, so a new test cannot be left out of the gate.
       - name: Every Referral, Invite And Signup Test
@@ -1861,6 +1870,7 @@ jobs:
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
+            __tests__/spin-sweep-failure-names-its-reason.test.mjs \
             __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
             __tests__/trivia-money-watch.law.test.mjs \
@@ -2055,6 +2065,7 @@ jobs:
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
+            __tests__/the-server-reads-the-ledger-it-checks.law.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \

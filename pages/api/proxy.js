@@ -401,10 +401,17 @@ export default async function handler(req, res) {
       }
 
       if (!response?.ok) {
+          // Name what the publisher answered. Without it a 502 here cannot be
+          // told apart from a dead site, a refused connection or a bad gateway
+          // (alert 463220, 2026-12-23). Host only: a story URL is not logged.
+          const reason = /^HTTP \d{3}$/.test(lastError?.message) ? lastError.message
+              : String(lastError?.cause?.code || lastError?.code || lastError?.name || 'unknown');
+          console.warn(`[Proxy] ${imageTarget.hostname} did not answer after ${CONFIG.MAX_RETRIES} attempts: ${reason}`);
           return res.status(502).json({
               error: 'FETCH_FAILED',
               message: 'Failed to fetch external content after retries',
-              attempts: CONFIG.MAX_RETRIES
+              attempts: CONFIG.MAX_RETRIES,
+              reason
           });
       }
 

@@ -137,3 +137,10 @@ test('the notes card and the saved hands page wear the steel kit, never the old 
   // A failed read is told apart from an empty note, which could be written over.
   assert.match(read('src/components/poker/PlayerNotes.js'), /loadFailed \? \(/);
 });
+
+test('a saved note is shown as it was typed, not in Title Case', () => {
+  // WorldCopyPolicy capitalizes every word on World Hub pages except players' own words.
+  assert.match(read('src/components/ui/WorldCopyPolicy.jsx'), /'\[data-user-content\]'/);
+  assert.match(read('src/components/poker/PlayerNotes.js'), /<p data-user-content="true">\{note\.note_content\}<\/p>/);
+  assert.match(read('src/components/poker/PlayerQuickView.jsx'), /<div data-user-content="true"[^>]*>\s*\{note\.notes\}/);
+});

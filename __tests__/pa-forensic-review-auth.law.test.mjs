@@ -445,6 +445,7 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
         if (name.endsWith('/clubInvite')) return { isSafeRelativePath, safeClubArenaPath: (p) => (p?.startsWith('/hub/club-arena/') ? p : null), fetchPendingJoinPath: async () => null };
         if (name.endsWith('/phoneWelcome')) return { shouldOfferPhoneWelcome: () => true };
         if (name.endsWith('/pendingPhoneVerification.mjs')) return { readPendingPhoneVerification: () => null, savePendingPhoneVerification: () => {}, clearPendingPhoneVerification: () => {} };
+        if (name.endsWith('/decemberSignupChips.mjs')) return { isDecemberSignup: () => false };
         if (name.endsWith('/EventBus')) return { busEmit: { diamondsEarned: () => {} } };
         return {};
       },

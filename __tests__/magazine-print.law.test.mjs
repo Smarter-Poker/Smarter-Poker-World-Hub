@@ -183,7 +183,7 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     const api = read('pages/api/news/magazine.js');
     const calls = api.match(/buildMagazineManifestFromVault\(\{[\s\S]*?vaultItems[^,\n]*/g) || [];
     assert.ok(calls.length >= 1 && calls.every((c) => /vaultItems: printableVaultItems\(vaultItems\)/.test(c)), 'the email preview builds from printable text too');
-    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48 \}\);/);
+    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48, startWithinMs: 50_000 \}\);/);
     for (const dir of ['src', 'pages', 'scripts']) {
         const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.(m?js|jsx?|tsx?)$/.test(e.name) ? [`${d}/${e.name}`] : []));
         const files = walk(dir);
@@ -205,7 +205,12 @@ test('OWN 3: every production compile reads printable text, and the daily refres
         }),
     };
     const writer = async ({ user }) => {
-        assert.match(user, /"needsBody":true/);
+        if (/These versions were refused/.test(user)) {
+            assert.match(user, /"id":"v2","problem":"headline is 1 characters, allowed 12 to 100"/, 'it is told what to correct');
+            assert.doesNotMatch(user, /"id":"v1"/, 'a story that passed is not asked for again');
+            return '{"stories":[]}';
+        }
+        assert.match(user, /"bodyWords":"45 to 85"/, 'a body as long as the source can carry');
         return JSON.stringify({ stories: [{ id: 'v1', ...retelling }, { id: 'v2', headline: 'x', deck: 'y', body: '' }] });
     };
     const out = await O.runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', writer });
@@ -213,8 +218,45 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     assert.equal(updates[0][0], 'v1');
     assert.equal(updates[0][1].metadata_json.ourWords.headline, retelling.headline);
     assert.equal(updates[0][1].metadata_json.byline, 'PokerNews', 'the row keeps its other metadata');
+    assert.equal(updates[1][0], 'v2');
+    assert.equal(updates[1][1].metadata_json.ourWordsRefused.times, 1);
+    assert.match(updates[1][1].metadata_json.ourWordsRefused.reason, /headline is/, 'the row says why it was refused');
     const noKey = await O.runOwnWordsDesk(sb, { period: '2026-12', apiKey: '', writer });
     assert.deepEqual(noKey.errors, ['writer key missing'], 'a missing key is a failed run, so the owner hears about it');
+});
+
+// OWN 5 (2026-12-25). Why it broke: every full story was asked for 140 words,
+// also from a source of one sentence; a refused story was dropped with no reason
+// kept and went first again, so 51 of them held back 169 that were never tried.
+test('OWN 5: a story is asked for what its source can carry, says why it was refused, and waits its turn', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const text = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+    const full = (id, n, extra = {}) => ({ ...outletStory, id, headline: `Outlet Headline ${id}`, body_text: text(n), ...extra });
+    assert.equal(O.ownWordsBodyRange(full('a', 12)), null, 'one sentence is printed as a brief, never padded');
+    assert.equal(O.ownWordsBodyRange({ ...full('b', 300), section: 'news_brief' }), null);
+    for (const n of [40, 60, 100, 150, 200, 330, 900]) {
+        const r = O.ownWordsBodyRange(full('c', n));
+        assert.ok(r.floor < r.min && r.min + 40 <= r.max, `${n} words: what is asked for is accepted, with room (${JSON.stringify(r)})`);
+        assert.ok(r.min <= Math.max(45, n), `${n} words: never more than the source says`);
+        assert.ok(r.floor >= 30 && r.max <= 480);
+    }
+    const brief = O.checkOurWords(full('d', 12), { ...retelling, body: '' });
+    assert.ok(brief.words, brief.reason);
+    assert.equal(brief.words.body, '');
+    assert.ok(O.currentOurWords({ ...full('d', 12), metadata_json: { ourWords: { ...brief.words } } }), 'and it prints');
+    assert.match(O.checkOurWords(outletStory, { ...retelling, body: 'Too short.' }).reason, /body is 2 words, write 45 to 85/);
+    assert.match(O.checkOurWords(outletStory, { ...retelling, body: outletStory.body_text }).reason, /copies the source: "/);
+
+    const tried = full('old', 200);
+    tried.metadata_json = { ourWordsRefused: { source: O.sourceFingerprint(tried), times: 1 } };
+    const changed = full('new', 200);
+    changed.metadata_json = { ourWordsRefused: { source: 'an older version', times: 9 } };
+    const small = full('small', 0, { section: 'news_brief' });
+    assert.deepEqual(O.ownWordsQueue([tried, small, changed], 9).map((r) => r.id), ['new', 'small', 'old']);
+    const { mergePreservedFlags } = await import('../src/lib/magazine/vaultHarvester.mjs');
+    const prev = { ...tried, source_id: 's' };
+    const again = mergePreservedFlags({ ...prev, metadata_json: {} }, new Map([['poker_news::s', prev]]));
+    assert.equal(again.metadata_json.ourWordsRefused.times, 1, 'a re-harvest does not send it to the front again');
 });
 
 test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {
