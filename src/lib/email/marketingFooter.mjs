@@ -1,6 +1,5 @@
 /**
- * Every promotional email says who sent it, where they are, and how to stop it
- * (Dan's mailing address, 2026-12-17). The KINGS CLUB ad offer reminders went
+ * Every promotional email says who sent it, where they are, and how to stop it. The KINGS CLUB ad offer reminders went
  * out with none of the three until 2026-12-24.
  *
  * The link stops all of them at once: it writes email_preferences.unsubscribed_at,
@@ -8,8 +7,9 @@
  * throws, so a reminder waits an hour rather than reach someone who said stop.
  */
 import { unsubscribeUrl } from '../retention/weeklyHandBreakdown.mjs';
+import { POSTAL_ADDRESS as MAILING_ADDRESS } from './postalAddress.mjs';
 
-export const POSTAL_ADDRESS = 'Smarter.Poker, PO Box 1635, 9249 Cicero Ave, Oak Lawn, IL 60453';
+export const POSTAL_ADDRESS = `Smarter.Poker, ${MAILING_ADDRESS}`;
 const SETTINGS_URL = 'https://smarter.poker/hub/settings';
 
 /** The two ends of a promotional email: `text` to append, `html` to append. */
