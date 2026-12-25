@@ -209,7 +209,8 @@ test('every player-targeted sendSms caller passes sb explicitly so carrier suppr
     ];
     for (const rel of callers) {
         const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
-        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{([^}]*)\}\)/g)];
+        // A template such as `key:${id}` inside the object does not end it.
+        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{((?:[^{}]|\$\{[^}]*\})*)\}\)/g)];
         assert.ok(matches.length > 0, `${rel} should call sendSms with an options object`);
         for (const m of matches) {
             assert.match(m[1], /\bsb\b/, `${rel} sendSms call must pass sb explicitly: ${m[0]}`);

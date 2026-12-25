@@ -1090,13 +1090,20 @@ test('MAG LAW 13: magazineCompiler.mjs and MagazineSpreadRenderer.js guarantee z
     const pageByNum = (n) => manifest.pages.find((p) => p.pageNumber === n);
 
     // 1. Zero duplicate paragraphs on Cover Story (pp. 12-15) and Secondary Feature (pp. 16-17)
+    // (amended 2026-12-25) Features carry the lead story's own words and then other real
+    // stories of the month, never a fixed count padded with house copy (feature-runs law).
     const coverParas = [12, 13, 14, 15].flatMap((n) => pageByNum(n)?.paragraphs || []);
-    assert.equal(coverParas.length, 8, 'Cover story pp. 12-15 must carry 8 total paragraphs');
-    assert.equal(new Set(coverParas).size, 8, 'Cover story pp. 12-15 must contain zero duplicate paragraphs');
+    for (const n of [12, 13, 14, 15]) assert.ok((pageByNum(n)?.paragraphs || []).length >= 1, `Cover story p. ${n} must print copy`);
+    assert.equal(new Set(coverParas).size, coverParas.length, 'Cover story pp. 12-15 must contain zero duplicate paragraphs');
 
     const secondaryParas = [16, 17].flatMap((n) => pageByNum(n)?.paragraphs || []);
-    assert.equal(secondaryParas.length, 4, 'Secondary feature pp. 16-17 must carry 4 total paragraphs');
-    assert.equal(new Set(secondaryParas).size, 4, 'Secondary feature pp. 16-17 must contain zero duplicate paragraphs');
+    for (const n of [16, 17]) assert.ok((pageByNum(n)?.paragraphs || []).length >= 1, `Secondary feature p. ${n} must print copy`);
+    assert.equal(new Set(secondaryParas).size, secondaryParas.length, 'Secondary feature pp. 16-17 must contain zero duplicate paragraphs');
+    assert.equal(
+        [...coverParas, ...secondaryParas].filter((p) => coverParas.includes(p) && secondaryParas.includes(p)).length,
+        0,
+        'No paragraph prints in both features'
+    );
 
     // 2. Deduplicated Poker Rooms Directory (pp. 44-45) and Feature Spotlight steps (pp. 18-19)
     const dirNames = [44, 45]

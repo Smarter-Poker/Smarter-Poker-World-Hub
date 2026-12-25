@@ -32,6 +32,9 @@ import { hasHubGraphics } from './hubGraphics';
 import { hubReturnCard, rememberHubCard } from './hubReturnPosition.mjs';
 import { HubCardNavigation } from './HubCardNavigation';
 import usePokerNights from '../components/home-games/usePokerNights';
+import dynamic from 'next/dynamic';
+import { useHubShortcuts } from '../hooks/useHubShortcuts';
+import { describePlace, isPagePlace, rowHeading, rowIds } from '../lib/hub/shortcuts.mjs';
 import { RecentWorldCards } from './RecentWorldCards';
 import { useHubGames } from '../hooks/useHubGames';
 import { useHubSwitches } from '../hooks/useHubSwitches';
@@ -48,6 +51,9 @@ import { HUB_VIEW_CHANGED, readHubView, saveHubView } from './hubViewPreference.
 import NightlyHubCountdown from '../components/trivia/NightlyHubCountdown';
 import HubFirstMatchFreeBadge from '../components/trivia/HubFirstMatchFreeBadge';
 import styles from './WorldHubLayout.module.css';
+
+// Opened by choice, so it is not part of the Hub's first download.
+const HubShortcutsPanel = dynamic(() => import('./HubShortcutsPanel'), { ssr: false });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 📱 MOBILE DETECTION HOOK
@@ -500,18 +506,33 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
         return [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, COMMANDER_ORB]
             .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
     }, [avatarUser?.id]);
-    const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
-    const { cardIds: recentCardIds, heading: recentHeading, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
+    // The player's own pins and blue boxes, and the pages they opened by name.
+    const { shortcuts } = useHubShortcuts(avatarUser?.id ?? null, { sync: true });
+    const recentWorldIds = useMemo(() => [...recentWorldOptions.map((orb) => orb.id), ...Object.keys(shortcuts.places).filter(isPagePlace)], [recentWorldOptions, shortcuts.places]);
+    const [editingShortcuts, setEditingShortcuts] = useState(false);
+    useEffect(() => {
+        const open = () => setEditingShortcuts(true);
+        window.addEventListener('hub-open-shortcuts', open);
+        return () => window.removeEventListener('hub-open-shortcuts', open);
+    }, []);
+    const { cardIds: recentCardIds, heading: suggestedHeading, recentIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
     const gamesFor = section || !isOn('live-games') ? null : avatarUser?.id;
     const liveGames = useHubGames(gamesFor);
-    const games = gamesFor ? gamesStrip(liveGames) : null;
+    const games = gamesFor ? gamesStrip(liveGames, new Date(), {
+        left: describePlace(shortcuts.left, shortcuts.places),
+        right: shortcuts.right === 'none' ? 'none' : describePlace(shortcuts.right, shortcuts.places),
+    }) : null;
     // One slot under the cards. A held seat, or a home game that is tonight or
     // needs an answer, comes first; a later home game yields to games running now.
+    // Boxes the player chose yield only to a seat offer or a game under way.
     const night = nights?.[0];
     const nightCard = night && hubNightCard(night);
-    const nextNight = night && (!games || games.kind === 'arena' || (games.kind !== 'seat' && (nightCard?.tonight || night.queue === 'offered' || night.status === 'in_progress'))) ? night : undefined;
-    const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
+    const nextNight = night && (!games || (games.kind === 'arena' && !games.custom) || (games.kind !== 'seat' && ((nightCard?.tonight && !games.custom) || night.queue === 'offered' || night.status === 'in_progress'))) ? night : undefined;
+    // A pinned card opens like any card; a page, club or feature opens as a link.
+    const recentCards = rowIds(shortcuts.pins, recentCardIds)
+        .map((id) => [...recentWorldOptions, ...POKER_IQ_ORBS].find((orb) => orb.id === id) ?? describePlace(id, shortcuts.places)).filter(Boolean);
+    const recentHeading = rowHeading(shortcuts.pins, suggestedHeading);
 
     // Fetch user profile data including avatar + Commander account detection via Supabase
     useEffect(() => {
@@ -943,7 +964,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={avatarUser?.id ? () => setEditingShortcuts(true) : null} />
                 {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} />}
                 </>}
 
@@ -1076,6 +1097,12 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 <HubErrorBoundary name="Search Overlay" fallback={<></>}>
                     <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} startQuery={startQuery} onExplain={() => setExplaining(true)} />
                 </HubErrorBoundary>
+
+                {editingShortcuts && avatarUser?.id && (
+                    <HubErrorBoundary name="My Shortcuts" fallback={<></>}>
+                        <HubShortcutsPanel userId={avatarUser.id} clubs={liveGames?.clubs ?? []} recentIds={recentIds} onClose={() => setEditingShortcuts(false)} />
+                    </HubErrorBoundary>
+                )}
 
                 {/* Live Help Panel - DISABLED per user request (no Jarvis/Geeves popups)
                 <LiveHelpPanel

@@ -6,6 +6,7 @@ import { stableOfferwallUserId } from './providers.mjs';
 import {
   MISSING_CLAIM_QUARANTINE_THRESHOLD,
   UNPAID_CLAIMS_REASON,
+  clearSharedFeedCaches,
   parseClickReceipt,
   quarantineOffer,
 } from './feedIntelligence.mjs';
@@ -35,7 +36,9 @@ export async function quarantineUnpaidOffer(supabase, { provider, offerId }) {
   if (error || !Array.isArray(data)) return false;
   if (data.some((row) => row.event !== 'missing_claim')) return false;
   if (new Set(data.map((row) => row.user_id)).size < MISSING_CLAIM_QUARANTINE_THRESHOLD) return false;
-  return (await quarantineOffer(supabase, { provider, offerId, reason: UNPAID_CLAIMS_REASON })).ok;
+  const quarantined = await quarantineOffer(supabase, { provider, offerId, reason: UNPAID_CLAIMS_REASON });
+  if (quarantined.ok) clearSharedFeedCaches();
+  return quarantined.ok;
 }
 
 export async function submitMissingDiamondsClaim(supabase, {

@@ -35,7 +35,7 @@ export function jobWatchEvents(conditions, openRows, nowMs, source = JOB_WATCH_S
   const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   const firing = conditions.filter((c) => !open.has(key(c.alertname, c.subject))).map((c) => ({
     source, event_key: `${key(c.alertname, c.subject)}:${day}`, alertname: c.alertname,
-    status: 'firing', severity: 'warning', payload: { subject: c.subject, summary: c.summary, detail: c.detail },
+    status: 'firing', severity: 'warning', payload: { problem_key: key(c.alertname, c.subject), subject: c.subject, summary: c.summary, detail: c.detail },
   }));
   const ended = openRows.filter((r) => !now.has(key(r.alertname, r.payload?.subject))).map((r) => ({
     source, event_key: `${r.alertname}:resolved:${r.id}`, alertname: r.alertname,

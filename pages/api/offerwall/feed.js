@@ -15,13 +15,14 @@ import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import {
   applyForYouRanking,
   baseCatalogCache,
-  createBaseCatalogCache,
   computeOfferSignals,
   filterOffersByGeo,
   geoBucketOf,
   markPreviouslyInstalled,
   normalizeGeoBucket,
+  outcomeRowsCache,
   priorListedPayouts,
+  ratingRowsCache,
   scrubOfferCopy,
 } from '../../../src/lib/offerwall/feedIntelligence.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
@@ -96,14 +97,7 @@ async function loadCatalogRowsUncached(supabase) {
   }
 }
 
-/**
- * Rows every player shares. Kept 60 seconds beside the catalog, so a warm
- * request reads only the signed-in player's own rows.
- */
-const ratingRowsCache = createBaseCatalogCache();
-const outcomeRowsCache = createBaseCatalogCache();
-
-/** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync. */
+/** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync or quarantine. */
 function loadCatalogRows(supabase) {
   return baseCatalogCache.get(() => loadCatalogRowsUncached(supabase));
 }

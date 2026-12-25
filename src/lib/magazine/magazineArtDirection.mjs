@@ -552,10 +552,10 @@ function applyEditorialHygiene(pages, runIndex) {
         const start = idx - ri;
         let end = idx;
         while (pages[end + 1] && pages[end + 1].kind === p.kind && (runIndex.get(pages[end + 1]) || 0) > 0) end += 1;
-        const storyText = pages
-            .slice(start, end + 1)
-            .flatMap((page) => page.paragraphs || [])
-            .join(' ');
+        // A page that carries another story of the month (it has a kicker of its own)
+        // is its own story: its quote never comes from the lead, nor the lead's from it.
+        const storyPages = p.kicker ? [p] : pages.slice(start, end + 1).filter((page) => !page.kicker);
+        const storyText = storyPages.flatMap((page) => page.paragraphs || []).join(' ');
         const storyKey = normalizeQuoteKey(storyText);
         const current = stripMagazineDashes(p.pullQuote || '');
         const currentKey = normalizeQuoteKey(current);
@@ -568,7 +568,7 @@ function applyEditorialHygiene(pages, runIndex) {
         }
         p.pullQuote = '';
         if (!wantsQuote) return;
-        const otherPages = pages.slice(start, end + 1).filter((page) => page !== p);
+        const otherPages = storyPages.filter((page) => page !== p);
         const pick = pickStoryPullQuote(
             otherPages.flatMap((page) => page.paragraphs || []),
             usedQuotes

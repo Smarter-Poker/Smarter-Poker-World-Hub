@@ -18,13 +18,14 @@ const row = (over = {}) => ({
     sms_consent: true, marketing_off: false, host_kind: 'agent', reload_pushed: false, timezone: null, bonus_percent: null, bonus_max: null, blocked: null, ...over,
 });
 
-function world({ rows = [row()], subscribers = [], fail = {} } = {}) {
+function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {} } = {}) {
     const claimed = new Set();
     const w = { emails: [], texts: [], pushes: [], finished: [], claims: 0 };
     w.sb = {
         async rpc(name, args) {
             if (fail[name]) return { data: null, error: { message: 'down' } };
             if (name === 'fn_low_chips_candidates') return { data: rows, error: null };
+            if (name === 'fn_first_play_candidates') return { data: firstPlay, error: null };
             if (name === 'fn_low_chips_claim') {
                 w.claims += 1;
                 const key = `${args.p_user}:${args.p_stage}:${args.p_bust_key}`;
@@ -60,7 +61,7 @@ test('a player who is out gets one email, one text and one push, and a retry sen
     assert.match(w.emails[0].headers['List-Unsubscribe'], /^<https:\/\/smarter\.poker\/api\/news\/subscribe\?unsubscribe=.+>$/);
     assert.equal(w.texts[0].to, '+13122340100');
     assert.equal(w.pushes[0].type, 'bonus');
-    assert.equal(w.pushes[0].url, '/go/c/abcdef012345');
+    assert.equal(w.pushes[0].url, '/go/c/abcdef012345?via=push');
     assert.equal(w.emails[0].replyTo, 'Support@Smarter.Poker');
     assert.match(w.emails[0].html, /href="https:\/\/smarter\.poker\/go\/c\/abcdef012345[?"]/);
     assert.deepEqual(w.finished[0].p_channels, { email: 'sent', sms: 'sent', push: 'sent' });
@@ -80,7 +81,7 @@ test('the low stage says how many chips are left', async () => {
 test('a dry run counts and sends and claims nothing', async () => {
     const w = world({ rows: [row({ bonus_percent: 25, bonus_max: 250 }), row({ user_id: 'b', stage: 'low', sms_consent: false }), row({ user_id: 'c', blocked: 'capped' })] });
     const out = await w.run({ dryRun: true });
-    assert.deepEqual(out.due, { out: 1, low: 1, promo: 0 });
+    assert.deepEqual(out.due, { out: 1, low: 1, promo: 0, first_play: 0 });
     assert.deepEqual([out.withEmail, out.withText, out.withBonus], [2, 1, 1]);
     assert.deepEqual(out.skipped, { capped: 1 });
     assert.deepEqual([w.claims, w.emails.length, w.texts.length, w.pushes.length], [0, 0, 0, 0]);
@@ -130,12 +131,13 @@ test('sends run from 9 AM to 8 PM on the player clock, Chicago when unknown', ()
     assert.equal(decideLowChips(row(), { emails: new Set(), users: new Set(), phones: new Set() }, new Date('2026-12-24T08:00:00Z')).skip, 'quiet_hours');
 });
 
-test('an unreadable player list or unsubscribe list sends to nobody', async () => {
-    for (const fail of [{ fn_low_chips_candidates: true }, { subscribers: true }]) {
-        const w = world({ fail });
-        await assert.rejects(w.run(), /unreadable/);
-        assert.deepEqual([w.claims, w.emails.length, w.texts.length], [0, 0, 0]);
-    }
+test('an unreadable player list or unsubscribe list sends to nobody, and says so', async () => {
+    const off = world({ fail: { subscribers: true } });
+    await assert.rejects(off.run(), /unreadable/);
+    assert.deepEqual([off.claims, off.emails.length, off.texts.length], [0, 0, 0]);
+    const none = world({ fail: { fn_low_chips_candidates: true, fn_first_play_candidates: true } });
+    assert.match((await none.run()).error, /low chips players unreadable: down; first play players unreadable: down/);
+    assert.equal(none.claims, 0);
     const w = world({ fail: { fn_low_chips_claim: true } });
     assert.deepEqual((await w.run()).skipped, { claim_failed: 1 });
     assert.equal(w.emails.length, 0);
@@ -166,16 +168,20 @@ test('a player the Kings Club reload push just reached is not rung a second time
 });
 
 const PROMO = { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2027-01-04T03:00:00Z' };
-const CASES = [{ stage: 'promo', promo: PROMO }, { stage: 'promo', promo: { ...PROMO, locked: 1234.56, next_fees: 1204.44, next_chips: 301.11, open_grants: 3 } }, { stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
+const CASES = [{ stage: 'first_play', chips: 25, promo: PROMO }, { stage: 'first_play', chips: 1234.56, promo: null }, { stage: 'promo', promo: PROMO }, { stage: 'promo', promo: { ...PROMO, locked: 1234.56, next_fees: 1204.44, next_chips: 301.11, open_grants: 3 } }, { stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
     .flatMap((c) => [null, 'agent', 'club'].map((hostKind) => ({ clubId: CLUB, clubName: 'KINGS CLUB', code: 'abcdef012345', hostKind, ...c })));
 
 test('the main button texts the agent or owner who published a number; otherwise it opens the bonus or the wallet', () => {
     const of = (c) => { const x = buildLowChipsCopy({ clubId: CLUB, clubName: 'KINGS CLUB', code: 'abcdef012345', ...c }); return [x.main.label, x.mainPath, x.second?.label ?? null]; };
     const wallet = `/hub/club-arena/wallet?club=${CLUB}`;
-    assert.deepEqual(of({ hostKind: 'agent' }), ['Text My Agent', '/go/c/abcdef012345', 'Open My Club Wallet']);
-    assert.deepEqual(of({ hostKind: 'club' }), ['Text My Club Owner', '/go/c/abcdef012345', 'Open My Club Wallet']);
-    assert.deepEqual(of({}), ['Open My Club Wallet', wallet, null]);
-    assert.deepEqual(of({ bonusPercent: 25 }), ['See My First Deposit Bonus', `/hub/club-arena/clubs/${CLUB}/promotions`, 'Open My Club Wallet']);
+    const link = '/go/c/abcdef012345?via=email';
+    assert.deepEqual(of({ hostKind: 'agent' }), ['Text My Agent', link, 'Open My Club Wallet']);
+    assert.deepEqual(of({ hostKind: 'club' }), ['Text My Club Owner', link, 'Open My Club Wallet']);
+    // The link decides where to go when it is tapped, and counts the tap.
+    assert.deepEqual(of({}), ['Open My Club Wallet', link, null]);
+    assert.deepEqual(of({ bonusPercent: 25 }), ['See My First Deposit Bonus', link, 'Open My Club Wallet']);
+    assert.deepEqual(of({ code: null }), ['Open My Club Wallet', wallet, null], 'without a code, straight there');
+    assert.deepEqual(of({ code: null, bonusPercent: 25 })[1], `/hub/club-arena/clubs/${CLUB}/promotions`);
     assert.equal(hostMessage({ stage: 'out', bonusPercent: 25, playerNumber: '777' }), 'Hi, I Would Like To Make My First Deposit And Get The 25% First Deposit Bonus. I Am Player 777 On Smarter.Poker.');
     assert.equal(hostMessage({ stage: 'low' }), 'Hi, I Am Low On Chips And Would Like To Re-Up.');
 });
@@ -188,13 +194,61 @@ test('the promo reminder uses the wallet figures and the real date, and opens th
     assert.equal(subject, 'You Have 25 Free Chips Waiting In KINGS CLUB');
     assert.match(html, /Every 25 You Pay In Fees Unlocks 6\.25\./);
     assert.match(html, /They Expire January 3, 2027\./, 'the player calendar, not UTC');
-    assert.match(html, new RegExp(`<a href="https://smarter\\.poker/hub/club-arena/clubs/${CLUB}[?"][^>]*><img [^>]*alt="Play Now"`));
+    assert.match(html, /<a href="https:\/\/smarter\.poker\/go\/c\/abcdef012345\?via=email[^>]*><img [^>]*alt="Play Now"/);
     assert.equal(w.pushes[0].title, 'You Have 25 Free Chips Waiting');
 
     const started = buildLowChipsCopy({ stage: 'promo', clubId: CLUB, clubName: 'KINGS CLUB', promo: { ...PROMO, locked: 18.75, next_fees: 10.5, fee_progress: 39.5, expires_at: null } });
-    assert.equal(started.offer, 'Pay 10.50 More In Fees To Unlock 6.25.', '"Every" would be false once a quarter is started');
+    assert.equal(started.offer, 'Pay 10.50 More In Fees To Unlock 6.25.', '"Every" would be false once a step is started');
+    // The wallet says how big a step is: 20 of them for a promo of 5 or more (Club Arena 20261225164854), 4 below.
+    const every = (promo) => buildLowChipsCopy({ stage: 'promo', clubId: CLUB, promo: { ...PROMO, ...promo } }).offer;
+    assert.equal(every({ next_fees: 5, next_chips: 1.25 }), 'Every 5 You Pay In Fees Unlocks 1.25.');
+    assert.equal(every({ locked: 10.62, fee_target: 42.48, next_fees: 2.124, next_chips: 0.53 }), 'Every 2.12 You Pay In Fees Unlocks 0.53.');
+    assert.equal(every({ next_fees: 5, next_chips: 6.25 }), 'Pay 5 More In Fees To Unlock 6.25.', 'steps that do not add up are not called even');
+    assert.doesNotMatch(readFileSync(new URL('../src/lib/promoCampaigns/lowChipsEmail.mjs', import.meta.url), 'utf8'), /quarter/i);
     assert.doesNotMatch(started.how, /Expire/, 'no date is made up');
     assert.equal(buildLowChipsCopy({ stage: 'promo', clubId: CLUB, promo: { ...PROMO, open_grants: 2 } }).how, 'The First Of Them Expire January 3, 2027.');
+});
+
+test('day one: the exact chips, the end date, one tap to a table, on every channel the player allows', async () => {
+    const player = row({ stage: 'first_play', chips: '10.62', host_kind: null, promo: { locked: 10.62, expires_at: '2027-01-04T03:00:00Z' }, sms_consent: false });
+    const w = world({ rows: [], firstPlay: [player] });
+    const out = await w.run();
+    assert.deepEqual([out.due.first_play, out.emailed, out.texted, out.pushed, out.error], [1, 1, 0, 1, undefined], 'no recorded yes, no text');
+    assert.equal(w.emails[0].subject, 'Your 10.62 Free Chips Are Ready To Play In KINGS CLUB');
+    assert.match(w.emails[0].html, /Your Chips Expire January 3, 2027\./);
+    assert.match(w.emails[0].html, /<a href="https:\/\/smarter\.poker\/go\/c\/abcdef012345\?via=email[^>]*><img [^>]*alt="Play Now"/);
+    assert.equal(w.pushes[0].url, '/go/c/abcdef012345?via=push');
+    const said = world({ rows: [], firstPlay: [{ ...player, sms_consent: true }] });
+    await said.run();
+    assert.match(said.texts[0].body, /^Smarter\.Poker: Your 10\.62 Free Chips Are Ready To Play In KINGS CLUB\. They Expire Jan 3\. Play Now: https:\/\/smarter\.poker\/go\/c\/abcdef012345 Reply STOP To Opt Out$/);
+    const stopped = world({ rows: [], firstPlay: [{ ...player, marketing_off: true }] });
+    assert.deepEqual((await stopped.run()).skipped, { marketing_off: 1 });
+    const both = world({ rows: [row()], firstPlay: [player] });
+    assert.deepEqual([(await both.run()).emailed, both.emails.length], [1, 1], 'a player on both lists is told once');
+    // No date known: none is made up.
+    assert.doesNotMatch(buildLowChipsCopy({ stage: 'first_play', chips: 25, clubId: CLUB }).how, /Expire/);
+});
+
+test('one list that cannot be read does not stop the other, and still opens the alert', async () => {
+    for (const [broken, rest] of [['fn_first_play_candidates', { rows: [row()] }], ['fn_low_chips_candidates', { firstPlay: [row({ stage: 'first_play', chips: 25 })] }]]) {
+        const w = world({ ...rest, fail: { [broken]: true } });
+        const out = await w.run();
+        assert.equal(out.emailed, 1, broken);
+        assert.equal(withLowChipsHealth({ issues: [] }, out).issues[0].code, 'low_chips_notice_failed');
+    }
+    // One stage whose every send fails, while another stage goes out.
+    const w = world({ rows: [row()], firstPlay: [row({ user_id: 'b', stage: 'first_play', chips: 25, email: 'new@gmail.com', sms_consent: false })] });
+    const refuse = (m) => ({ ok: !/Ready To Play/.test(m.subject || m.title), error: 'refused' });
+    const out = await w.run({ sendEmailFn: async (m) => refuse(m), notifyFn: async (_sb, n) => refuse(n) });
+    assert.deepEqual([out.emailed, out.failedStages], [1, ['first_play']]);
+    assert.match(withLowChipsHealth({ issues: [] }, out).issues[0].message, /every send failed for: first_play/);
+});
+
+test('the link page picks the table when it is tapped and falls back to the club lobby', () => {
+    const page = readFileSync(new URL('../pages/go/c/[code].js', import.meta.url), 'utf8');
+    assert.match(page, /rpc\('fn_low_chips_visit'/);
+    assert.ok(page.indexOf("notice.stage === 'first_play' && notice.table_id") < page.indexOf("notice.stage === 'promo' || notice.stage === 'first_play'"));
+    assert.ok(page.indexOf('isLinkPreviewBot(req') < page.indexOf("'fn_low_chips_visit'"), 'a preview is not an open');
 });
 
 test('chips read with two decimals unless they are whole', () => {
@@ -239,6 +293,14 @@ test('the text choice says what the law asks for and is never made for the playe
     assert.match(readFileSync(new URL('../pages/hub/settings/notifications.js', import.meta.url), 'utf8'), /<LowChipTextsCard /);
 });
 
+test('the route hands out the exact words with the version it accepts, from the one file that holds them', () => {
+    const route = readFileSync(new URL('../pages/api/notifications/low-chip-texts.js', import.meta.url), 'utf8');
+    assert.match(route, /import \{ LOW_CHIP_TEXTS_LABEL, LOW_CHIP_TEXTS_TERMS, LOW_CHIP_TEXTS_VERSION \} from '[^']+lowChipTexts\.mjs'/);
+    assert.match(route, /const wording = \{ version: LOW_CHIP_TEXTS_VERSION, label: LOW_CHIP_TEXTS_LABEL, terms: LOW_CHIP_TEXTS_TERMS \};/);
+    assert.match(route, /status\(200\)\.json\(\{[^}]*\bwording \}\)/);
+    assert.match(route, /if \(on && wordingVersion !== LOW_CHIP_TEXTS_VERSION\) return res\.status\(409\)/);
+});
+
 test('signup states the quarter unlock rule in the words Club Arena uses', () => {
     const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
     assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));
@@ -267,5 +329,5 @@ test('a send that reaches nobody opens one critical alert, and the next good run
     const open = [{ id: 7, payload: { subject: 'low_chips_notice_failed' } }];
     assert.deepEqual(funnelHealthEvents(withLowChipsHealth(healthy, good), open, at).map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [7]]]);
     assert.equal(withLowChipsHealth(healthy, null), healthy);
-    assert.match(readFileSync(new URL('../pages/api/cron/signup-welcome-back.js', import.meta.url), 'utf8'), /recordFunnelHealth\(sb, withLowChipsHealth\(health, lowChips\)\)/);
+    assert.match(readFileSync(new URL('../pages/api/cron/signup-welcome-back.js', import.meta.url), 'utf8'), /recordFunnelHealth\(sb, withLowChipsHealth\(health, lowChips, promoLimit\.summary\)\)/);
 });

@@ -23,6 +23,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { recordOfferwallActivity } from '../../../src/lib/offerwall/activity.mjs';
 import {
   buildClickReceipt,
+  clearSharedFeedCaches,
   detectDeviceOs,
   isDeadLaunchStatus,
   LAUNCH_FAILED_REASON,
@@ -156,7 +157,7 @@ async function resolveExtraCatalogClickHosts(supabase, provider, offerId) {
   }
 }
 
-async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []) {
+async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = [], { allowAttributedUrl = true } = {}) {
   const authHeader = String(req?.headers?.authorization || '').trim();
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
@@ -171,6 +172,10 @@ async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []
     const { data, error } = await supabase.auth.getUser(cookieToken);
     const id = !error && data?.user?.id ? stableOfferwallUserId(data.user.id) : '';
     if (id) return { userId: id, source: 'cookie' };
+  }
+
+  if (!allowAttributedUrl) {
+    return { userId: '', source: 'none' };
   }
 
   const embeddedUid = extractAttributedUserUuidFromPartnerUrl(clickUrl, extraHosts);
@@ -259,7 +264,9 @@ export default async function handler(req, res) {
     }
   }
 
-  const auth = await authenticateLaunchCaller(req, supabase, clickUrl, extraHosts);
+  const auth = await authenticateLaunchCaller(req, supabase, clickUrl, extraHosts, {
+    allowAttributedUrl: !jsonMode,
+  });
   if (!auth.userId) {
     return res.status(401).json({ error: 'Auth required' });
   }
@@ -276,10 +283,11 @@ export default async function handler(req, res) {
     });
   }
   if (reversals >= CHARGEBACK_REVERSAL_LIMIT) {
+    const verifiedSession = auth.source === 'bearer' || auth.source === 'cookie';
     return res.status(403).json({
       error: 'Offer Launch Restricted Due To Multiple Chargeback Reversals.',
       code: 'chargeback_restricted',
-      reversals,
+      ...(verifiedSession ? { reversals } : {}),
     });
   }
 
@@ -298,6 +306,7 @@ export default async function handler(req, res) {
   // Dead partner link (404, 410 or 5xx): hide the offer from every player and do not launch it.
   if (isDeadLaunchStatus(inspected.partnerStatus) && provider && offerId) {
     await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
+    clearSharedFeedCaches();
     clearOfferFeedCache();
     return res.status(502).json({
       ok: false,

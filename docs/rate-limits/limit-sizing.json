@@ -58,6 +58,9 @@
     "pages/api/admin/micro-task-claim-resolve.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health resolving a Missing Diamonds claim by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-health.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-health viewing provider health, catalog counts, P&L scorecard, and open Missing Diamonds claims by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/micro-task-sync.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
@@ -870,7 +873,7 @@
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/notifications/low-chip-texts.js": {
-      "{ max: 30, windowMs: 60_000, scope: 'low-chip-texts' }": "Sized for one signed-in player on Notification Settings: one read when the page opens and one save per press of Save My Choice; 30 a minute leaves room for reloads and a change of mind; no timer, keystroke or per-item caller in this repository."
+      "{ max: 30, windowMs: 60_000, scope: 'low-chip-texts' }": "Sized for one signed-in player on Notification Settings, the Club Arena wallet or its out-of-chips popup: one read when the page or popup opens and one save per press of Save My Choice; 30 a minute leaves room for reloads and a change of mind; no timer, keystroke or per-item caller in either repository."
     },
     "pages/api/notifications/push-types.js": {
       "{ max: 60, windowMs: 60_000, scope: 'push-types' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 60, windowMs: 60_000, scope: 'push-types' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

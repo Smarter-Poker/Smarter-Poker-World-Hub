@@ -870,6 +870,19 @@ jobs:
           fi
           node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
 
+      - name: "CHECK 26b: Every RPC call fits the live function it names"
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+        run: |
+          # CHECK 26 asks for the name. PostgREST also matches the parameter
+          # names, and then the role must be allowed to execute it. Two routes
+          # were refused on every call for a week with their names spelled
+          # right (Club Arena #13720), seen only by that repository's audit,
+          # after release. Read only: it asks fn_ca_second_writer_check.
+          node --test __tests__/an-rpc-call-fits-the-live-function.law.test.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-rpc-contract.mjs
+
       - name: "CHECK 26a: Message RPC contract is installed"
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1800,6 +1813,7 @@ jobs:
             __tests__/twilio-status-webhook.test.mjs \
             __tests__/sms-carrier-refused-numbers.test.mjs \
             __tests__/low-chips-notice.test.mjs \
+            __tests__/one-promotional-message-a-day.law.test.mjs \
             __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
             __tests__/push-dedicated-worker.test.mjs \
             __tests__/push-service-worker.test.mjs \

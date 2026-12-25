@@ -205,8 +205,18 @@ function enrichArticleNodeImage(node, defaultImage, imageMetadata) {
     image: {
       '@type': 'ImageObject',
       url: fallbackUrl,
+      contentUrl: fallbackUrl,
       width: imageMetadata?.width || 1200,
       height: imageMetadata?.height || 630,
+      license: 'https://smarter.poker/terms',
+      acquireLicensePage: 'https://smarter.poker/terms',
+      creditText: 'Smarter.Poker',
+      copyrightNotice: 'Copyright Smarter Software Inc.',
+      creator: {
+        '@type': 'Organization',
+        '@id': 'https://smarter.poker/#organization',
+        name: 'Smarter.Poker',
+      },
     },
   };
 }

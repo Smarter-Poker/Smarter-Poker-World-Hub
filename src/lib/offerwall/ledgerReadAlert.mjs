@@ -20,6 +20,7 @@ export async function reportLedgerUnreadable(error, reader, { now = new Date(), 
     status: 'firing',
     severity: 'error',
     payload: {
+      problem_key: LEDGER_ALERT,
       summary: 'The server cannot read the Earn Diamonds ledger, so the chargeback check cannot run',
       reader,
       code: error?.code || null,

@@ -1,14 +1,20 @@
 /**
- * GET  /api/notifications/low-chip-texts -> { on, phoneVerified, phoneEnding }
+ * GET  /api/notifications/low-chip-texts -> { on, phoneVerified, phoneEnding, wording }
  * POST /api/notifications/low-chip-texts  { on, wordingVersion } -> the same
  *
  * The player's own yes or no to low chips texts. Each choice is a new row with
  * its time, wording version and number (fn_set_player_text_choice).
+ *
+ * `wording` is the exact label and terms with their version, from the one file
+ * that holds them. Club Arena shows these and keeps no copy, so what a player
+ * reads there and the version recorded for it cannot differ.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { LOW_CHIP_TEXTS_VERSION } from '../../../src/config/lowChipTexts.mjs';
+import { LOW_CHIP_TEXTS_LABEL, LOW_CHIP_TEXTS_TERMS, LOW_CHIP_TEXTS_VERSION } from '../../../src/config/lowChipTexts.mjs';
+
+const wording = { version: LOW_CHIP_TEXTS_VERSION, label: LOW_CHIP_TEXTS_LABEL, terms: LOW_CHIP_TEXTS_TERMS };
 
 export default async function handler(req, res) {
     if (!['GET', 'POST'].includes(req.method)) {
@@ -38,7 +44,7 @@ export default async function handler(req, res) {
             return res.status(503).json({ error: 'Could Not Reach Your Settings. Try Again.' });
         }
         if (data.error === 'verify_phone') return res.status(409).json({ error: 'Verify Your Phone Number First' });
-        return res.status(200).json({ on: data.opted_in === true, phoneVerified: data.phone_verified === true, phoneEnding: data.phone_ending || null });
+        return res.status(200).json({ on: data.opted_in === true, phoneVerified: data.phone_verified === true, phoneEnding: data.phone_ending || null, wording });
     } catch (err) {
         console.warn('[low-chip-texts]', err?.message || err);
         return res.status(500).json({ error: 'Could Not Reach Your Settings. Try Again.' });

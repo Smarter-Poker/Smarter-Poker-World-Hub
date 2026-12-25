@@ -302,7 +302,7 @@ export function magazineWatchEvents(conditions, openRows, nowMs) {
             alertname: 'MagazineUpdateMissed',
             status: 'firing',
             severity: c.severity || 'critical',
-            payload: { subject: c.subject, summary: c.title, detail: c.detail },
+            payload: { problem_key: `MagazineUpdateMissed:${c.subject}`, subject: c.subject, summary: c.title, detail: c.detail },
         }));
     const ended = openRows
         .filter((r) => !now.has(problemOf(r.payload?.subject)))

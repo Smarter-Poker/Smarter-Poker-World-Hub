@@ -123,7 +123,7 @@ export async function runStep2AbandonmentRecovery(
   if (!sb?.auth?.admin || typeof sendEmail !== 'function') {
     return { checked: 0, sent: 0, skipped: 0, errors: 0 };
   }
-  const summary = { checked: 0, sent: 0, skipped: 0, errors: 0 };
+  const summary = { checked: 0, sent: 0, skipped: 0, held: 0, errors: 0 };
 
   const processUser = async (user) => {
     summary.checked += 1;
@@ -157,8 +157,8 @@ export async function runStep2AbandonmentRecovery(
       if (sendRes && sendRes.ok === false) {
         // Delivery adapter returned explicit failure (never threw): roll back the
         // marker so the next hourly sweep can retry instead of burning the nudge.
-        summary.errors += 1;
-        log(`[step2-recovery] send failed for ${user.id}: ${sendRes.error || 'unknown_error'}`);
+        if (sendRes.held) summary.held += 1; else summary.errors += 1;
+        log(`[step2-recovery] not sent for ${user.id}: ${sendRes.error || 'unknown_error'}`);
         try {
           await sb.auth.admin.updateUserById(user.id, {
             user_metadata: {

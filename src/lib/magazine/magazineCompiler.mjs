@@ -38,6 +38,7 @@ import {
     buildSpotCardImageUrl,
 } from '../newsletter/emailImageProxy.mjs';
 import {
+    MAGAZINE_FREE_TOOL_COUNT,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_STORAGE_BUCKET,
@@ -324,6 +325,174 @@ export function splitParagraphs(bodyText, summaryText, fallbackParagraphs = [], 
     }
 
     return out;
+}
+
+/*
+ * FEATURES FILL THEIR PAGES WITH STORIES, NEVER HOUSE COPY (Dan, 2026-12-25).
+ *
+ * The cover story has four fixed pages and the second feature two. A retold
+ * outlet story is often one paragraph, so the December draft printed the
+ * Clemen Deng story on page 12 and then three pages of house promotion ("Planning
+ * to make the trip? Poker Near Me...") under "Continued", and the Kabrhel story
+ * continued with unrelated strategy filler. A long retelling had the opposite
+ * fault: the gate cut it at the page budget and the rest was lost.
+ *
+ * Now the lead story flows across its pages by whole sentences, and when it
+ * runs out each remaining page carries another real story from the month,
+ * related ones first (they share a name or an event with the lead), with its
+ * own headline and a kicker that says what it is. House copy is the last
+ * resort, only when the month has no story left to print.
+ */
+
+/** Most paragraph characters a feature page is given (under the gate's 960 and 880 budgets). */
+export const FEATURE_PAGE_CHARS = Object.freeze({ cover_feature: 900, secondary_feature: 840 });
+
+/** Kicker words on a feature page that carries another story. */
+export const FEATURE_RELATED_KICKER = 'Related Story';
+export const FEATURE_MORE_KICKER = 'Also This Month';
+
+/** The Rail's twelve briefs (pp. 6-9) come first among stories unrelated to a feature. */
+export const FEATURE_RAIL_RESERVE = 12;
+
+/** Shortest copy a story needs before it may fill a feature page. */
+export const FEATURE_PAGE_MIN_CHARS = 150;
+
+const TOPIC_STOPWORDS = new Set([
+    'the', 'and', 'for', 'with', 'from', 'into', 'after', 'over', 'says', 'said', 'his', 'her', 'their',
+    'new', 'event', 'events', 'main', 'day', 'final', 'title', 'wins', 'win', 'won', 'takes', 'take',
+    'captures', 'claims', 'still', 'owes', 'him', 'big', 'top', 'more', 'first', 'second', 'third',
+    'last', 'year', 'month', 'week', 'poker', 'players', 'player', 'table', 'series', 'how', 'why', 'what',
+    'who', 'are', 'was', 'has', 'have', 'its', 'not', 'but', 'all', 'one', 'two', 'out', 'off',
+]);
+
+/** Sentences of a paragraph, split the way pull quotes are. Pure. */
+function featureSentences(paragraph) {
+    return String(paragraph || '')
+        .split(/(?<=[.!?])\s+(?=[A-Z0-9"\u201c])/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+}
+
+/**
+ * Pours paragraphs into page-sized portions by whole sentences, keeping the
+ * paragraph breaks, so a long story flows on to its next page instead of
+ * being cut. A single sentence longer than a page gets a page of its own (the
+ * gate clips it). Returns an array of portions, each an array of paragraphs. Pure.
+ */
+export function flowStoryText(paragraphs, pageChars = 900) {
+    const limit = Math.max(200, Number(pageChars) || 900);
+    const portions = [];
+    let page = [];
+    let used = 0;
+    let para = '';
+    const closePara = () => {
+        if (para) {
+            page.push(para);
+            used += para.length;
+        }
+        para = '';
+    };
+    const closePage = () => {
+        closePara();
+        if (page.length) portions.push(page);
+        page = [];
+        used = 0;
+    };
+    for (const raw of Array.isArray(paragraphs) ? paragraphs : []) {
+        for (const sentence of featureSentences(raw)) {
+            const add = para ? sentence.length + 1 : sentence.length;
+            if (used + para.length + add > limit && (para || page.length)) closePage();
+            para = para ? `${para} ${sentence}` : sentence;
+        }
+        closePara();
+    }
+    closePage();
+    return portions;
+}
+
+/** Names and events a headline mentions: capitalised words, lower-cased, stopwords out. Pure. */
+export function featureTopicTokens(headline) {
+    const out = new Set();
+    const words = stripMagazineDashes(String(headline || '')).match(/[A-Za-z][A-Za-z0-9.'\u2019]*/g) || [];
+    for (const word of words) {
+        if (!/^[A-Z]/.test(word)) continue;
+        const token = word.toLowerCase().replace(/['\u2019]s$/, '').replace(/[.'\u2019]+$/g, '');
+        if (token.length < 3 || TOPIC_STOPWORDS.has(token)) continue;
+        out.add(token);
+    }
+    return out;
+}
+
+/** How many names or events two headlines share. Pure. */
+export function featureRelatedness(leadHeadline, otherHeadline) {
+    const lead = featureTopicTokens(leadHeadline);
+    let shared = 0;
+    for (const t of featureTopicTokens(otherHeadline)) if (lead.has(t)) shared += 1;
+    return shared;
+}
+
+/** A story's printable copy as paragraphs: its body, else its deck. Pure. */
+export function featureStoryParagraphs(item) {
+    const head = stripMagazineDashes(item?.headline || '');
+    const body = String(item?.body_text || '')
+        .split(/\n{2,}/)
+        .map((p) => stripMagazineDashes(stripScraperBylinePrefix(p)).trim())
+        .filter((p) => p.length >= 25 && !isEchoingOrEmptyBlurb(head, p));
+    if (body.length) return body;
+    const deck = stripMagazineDashes(stripScraperBylinePrefix(item?.summary || item?.deck || '')).trim();
+    return deck && !isEchoingOrEmptyBlurb(head, deck) ? [deck] : [];
+}
+
+/**
+ * Plans the pages of one feature run. Returns `pageCount` entries of
+ * { paragraphs, item, kicker }: the lead's own portions first, then one story
+ * per remaining page from `pool` (related to the lead first, then the pool's
+ * own order), then `fallbackParagraphs` two at a time only when the pool is
+ * spent. `taken` is a Set of normalized headlines already printed; stories this
+ * run prints are added to it. Pure apart from adding to `taken`.
+ */
+export function planFeatureRun({
+    leadParagraphs = [],
+    leadHeadline = '',
+    pageCount = 4,
+    pageChars = 900,
+    pool = [],
+    taken = new Set(),
+    fallbackParagraphs = [],
+    keyOf = (item) => String(item?.headline || '').toLowerCase(),
+    reserveUnrelated = 0,
+} = {}) {
+    const portions = flowStoryText(leadParagraphs, pageChars).slice(0, pageCount);
+    const pages = portions.map((paragraphs) => ({ paragraphs, item: null, kicker: '' }));
+    // The opener is always the lead's page, even when the lead has no copy.
+    if (!pages.length && pageCount > 0) pages.push({ paragraphs: [], item: null, kicker: '' });
+    const ranked = (Array.isArray(pool) ? pool : [])
+        .map((item, idx) => ({ item, idx, score: featureRelatedness(leadHeadline, item?.headline) }))
+        .sort((a, b) => b.score - a.score || a.idx - b.idx);
+    // The best unrelated stories stay for the news rail (`reserveUnrelated`), so a
+    // thin month never empties The Rail to fill a feature; related ones belong here.
+    let reserved = 0;
+    for (const { item, score } of ranked) {
+        if (pages.length >= pageCount) break;
+        const key = keyOf(item);
+        if (!key || taken.has(key)) continue;
+        const paras = featureStoryParagraphs(item);
+        if (paras.join(' ').length < FEATURE_PAGE_MIN_CHARS) continue;
+        const first = flowStoryText(paras, pageChars)[0] || [];
+        if (!first.length) continue;
+        if (score <= 0 && reserved < reserveUnrelated) {
+            reserved += 1;
+            continue;
+        }
+        taken.add(key);
+        pages.push({ paragraphs: first, item, kicker: score > 0 ? FEATURE_RELATED_KICKER : FEATURE_MORE_KICKER });
+    }
+    let fb = 0;
+    while (pages.length < pageCount) {
+        pages.push({ paragraphs: (fallbackParagraphs || []).slice(fb, fb + 2), item: null, kicker: '' });
+        fb += 2;
+    }
+    return pages;
 }
 
 export function isEditoriallyLockedIssue(issue) {
@@ -686,6 +855,122 @@ export function buildMagazineManifestFromVault({
     ).slice(0, 2);
     const photoEssayHeadlines = new Set(photoEssayItems.map((it) => normalizeDedupeKey(it.headline)));
 
+    // Cover imagery & headlines (clamped <= 240 chars, guaranteed non-echoing subheadline)
+    // The front cover never prints a plate: the lead story's real photo (its own
+    // or one from the same story or set); with none, the fallback lets art
+    // direction place another real photo, and the quality gate blocks a cover
+    // left without one.
+    const leadCoverPhoto = photos.resolve(leadCoverItem, { allowPlate: false });
+    const overrideCoverUrl =
+        overrides?.coverImageUrl && !photos.isPlateUrl(overrides.coverImageUrl) ? overrides.coverImageUrl : '';
+    const coverWebImage = ensureFirstPartyMagazineImageUrl(
+        overrideCoverUrl || leadCoverPhoto?.web || IMAGE_VAULT_FALLBACK_URL
+    );
+    const coverMasterImage = ensureFirstPartyMagazineImageUrl(leadCoverPhoto?.master || coverWebImage);
+    const overrideCoverRejected = Boolean(overrides?.coverImageUrl) && !overrideCoverUrl;
+    const coverImageStoragePath =
+        (!overrideCoverRejected && overrides?.coverImageStoragePath) || leadCoverPhoto?.storagePath || null;
+
+    const rawCoverHeadline = stripMagazineDashes(
+        overrides?.coverHeadline ||
+            leadCoverItem?.headline ||
+            `${periodLabel} Championship Report: Inside High-Stakes Strategy & The Global POY Race`
+    );
+    const coverHeadline = (rawCoverHeadline || 'Inside The Month In Poker').slice(0, 240);
+    const leadCoverParas = String(leadCoverItem?.body_text || '')
+        .split(/\n{2,}/)
+        .map((p) => stripScraperBylinePrefix(p))
+        .filter((p) => p.length >= 32 && !isEchoingOrEmptyBlurb(coverHeadline, p));
+    const explicitCoverSub = stripMagazineDashes(overrides?.coverSubheadline || '');
+    const coverSubheadline =
+        explicitCoverSub && !isEchoingOrEmptyBlurb(coverHeadline, explicitCoverSub)
+            ? explicitCoverSub
+            : leadCoverItem
+              ? buildCleanNonEchoingDeck({
+                    title: coverHeadline,
+                    rawSummary: leadCoverItem.summary || '',
+                    paragraphs: leadCoverParas,
+                    sourceName: readItemMeta(leadCoverItem).byline || leadCoverItem.author_byline || 'Smarter.Poker Feature Desk',
+                    category: readItemMeta(leadCoverItem).category || 'Championship Feature',
+                })
+              : 'Exclusive Solver Breakdowns, Top 25 Player Of The Year Standings, Kings Club 25450 Champions & 60-Day Live Tour Radar';
+
+    // Last resort for a feature page when the month has no story left to print.
+    const featureHouseParagraphs = [
+        'Planning to make the trip? Poker Near Me on Smarter.Poker lists US cardrooms, daily tournament structures, and the full schedule for every major series stop on the calendar.',
+        'The Live Series Radar beginning on Page 42 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
+        'Before your next deep run, drill the exact No-Limit Hold\'em, ICM and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
+        'Every spot in the Strategy Lab opens in the free Smarter.Poker Hand Lab, where you can replay the decision and compare your line against the solver.',
+        'Kings Club (Club Code 25450) on Club Arena runs nightly online tournaments in Chips, so you can keep your game sharp between live stops.',
+        'Flip forward to The Smarter.Poker Test on Page 34 to check your tournament IQ against this month\u2019s solver questions.',
+        'Bankroll planning for a festival run starts on Page 33, with the shot-taking budget and downswing rules our coaching desk recommends.',
+        'Every calculator in the Smarter.Poker tools directory is free and runs on your phone, from ICM and push or fold charts to pot odds and side pots.',
+    ];
+    const secondaryHeadline = stripMagazineDashes(
+        secondaryFeatureItem?.headline || 'Major Circuit Deep Dive: How Mid-Stakes Grinders Are Conquering Record Fields'
+    );
+    // The lead story's own words only: no house copy is mixed in (planFeatureRun).
+    const coverStoryParagraphs = splitParagraphs(leadCoverItem?.body_text, leadCoverItem?.summary, [], 1, coverHeadline);
+    const secondaryParagraphs = splitParagraphs(secondaryFeatureItem?.body_text, secondaryFeatureItem?.summary, [], 1, secondaryHeadline);
+    // Stories a feature page may carry: this month's real stories that print nowhere else.
+    const featureRunTaken = new Set(
+        [leadCoverItem?.headline, secondaryFeatureItem?.headline, ...finalTableHeadlines, ...photoEssayHeadlines]
+            .map((h) => normalizeDedupeKey(h))
+            .filter(Boolean)
+    );
+    const featureRunPool = dedupeByKey(
+        [
+            ...bySection('cover_candidate'),
+            ...bySection('feature_story'),
+            ...bySection('news_brief'),
+            ...bySection('photo_essay'),
+        ].filter((item) => !isPodcastOrVideoStub(item) && !item.weakHeadline),
+        (item) => normalizeDedupeKey(item.headline)
+    );
+    const featureRunKey = (item) => normalizeDedupeKey(item?.headline);
+    // pp. 12-15 and 16-17 (MAG LAW 38).
+    // A story at least as close to the second feature as to the cover waits for the second feature.
+    const coverRunPool = featureRunPool.filter((item) => {
+        const toSecondary = featureRelatedness(secondaryHeadline, item.headline);
+        return toSecondary === 0 || toSecondary < featureRelatedness(coverHeadline, item.headline);
+    });
+    const coverRun = planFeatureRun({
+        leadParagraphs: coverStoryParagraphs,
+        leadHeadline: coverHeadline,
+        pageCount: 4,
+        pageChars: FEATURE_PAGE_CHARS.cover_feature,
+        pool: coverRunPool,
+        taken: featureRunTaken,
+        fallbackParagraphs: featureHouseParagraphs,
+        keyOf: featureRunKey,
+        reserveUnrelated: FEATURE_RAIL_RESERVE,
+    });
+    const secondaryRun = planFeatureRun({
+        leadParagraphs: secondaryParagraphs,
+        leadHeadline: secondaryHeadline,
+        pageCount: 2,
+        pageChars: FEATURE_PAGE_CHARS.secondary_feature,
+        pool: featureRunPool,
+        taken: featureRunTaken,
+        // Never the same house line twice in one issue.
+        fallbackParagraphs: featureHouseParagraphs.filter((line) => !coverRun.some((pg) => pg.paragraphs.includes(line))),
+        keyOf: featureRunKey,
+        reserveUnrelated: FEATURE_RAIL_RESERVE,
+    });
+    const featureRunHeadlines = new Set(
+        [...coverRun, ...secondaryRun].filter((pg) => pg.item).map((pg) => featureRunKey(pg.item))
+    );
+
+    const secondaryDeck = secondaryFeatureItem
+        ? buildCleanNonEchoingDeck({
+              title: secondaryHeadline,
+              rawSummary: secondaryFeatureItem.summary || '',
+              paragraphs: secondaryParagraphs,
+              sourceName: readItemMeta(secondaryFeatureItem).byline || secondaryFeatureItem.author_byline || 'Smarter.Poker Tour Desk',
+              category: readItemMeta(secondaryFeatureItem).category || 'Circuit Feature',
+          })
+        : '';
+
     // News briefs (12 unique stories across pp. 6-9, disjoint from Cover, Secondary, Photo Spread & Final Table)
     const vaultNewsBriefs = [...bySection('news_brief'), ...bySection('feature_story'), ...bySection('cover_candidate')]
         .filter((item) => {
@@ -696,7 +981,8 @@ export function buildMagazineManifestFromVault({
                 normH !== normalizeDedupeKey(leadCoverItem?.headline) &&
                 normH !== normalizeDedupeKey(secondaryFeatureItem?.headline) &&
                 !finalTableHeadlines.has(normH) &&
-                !photoEssayHeadlines.has(normH)
+                !photoEssayHeadlines.has(normH) &&
+                !featureRunHeadlines.has(normH)
             );
         })
         .map((item) => {
@@ -742,91 +1028,6 @@ export function buildMagazineManifestFromVault({
         vaultBriefsByCopy,
         (item) => normalizeDedupeKey(item.headline)
     ).slice(0, 12);
-
-    // Cover imagery & headlines (clamped <= 240 chars, guaranteed non-echoing subheadline)
-    // The front cover never prints a plate: the lead story's real photo (its own
-    // or one from the same story or set); with none, the fallback lets art
-    // direction place another real photo, and the quality gate blocks a cover
-    // left without one.
-    const leadCoverPhoto = photos.resolve(leadCoverItem, { allowPlate: false });
-    const overrideCoverUrl =
-        overrides?.coverImageUrl && !photos.isPlateUrl(overrides.coverImageUrl) ? overrides.coverImageUrl : '';
-    const coverWebImage = ensureFirstPartyMagazineImageUrl(
-        overrideCoverUrl || leadCoverPhoto?.web || IMAGE_VAULT_FALLBACK_URL
-    );
-    const coverMasterImage = ensureFirstPartyMagazineImageUrl(leadCoverPhoto?.master || coverWebImage);
-    const overrideCoverRejected = Boolean(overrides?.coverImageUrl) && !overrideCoverUrl;
-    const coverImageStoragePath =
-        (!overrideCoverRejected && overrides?.coverImageStoragePath) || leadCoverPhoto?.storagePath || null;
-
-    const rawCoverHeadline = stripMagazineDashes(
-        overrides?.coverHeadline ||
-            leadCoverItem?.headline ||
-            `${periodLabel} Championship Report: Inside High-Stakes Strategy & The Global POY Race`
-    );
-    const coverHeadline = (rawCoverHeadline || 'Inside The Month In Poker').slice(0, 240);
-    const leadCoverParas = String(leadCoverItem?.body_text || '')
-        .split(/\n{2,}/)
-        .map((p) => stripScraperBylinePrefix(p))
-        .filter((p) => p.length >= 32 && !isEchoingOrEmptyBlurb(coverHeadline, p));
-    const explicitCoverSub = stripMagazineDashes(overrides?.coverSubheadline || '');
-    const coverSubheadline =
-        explicitCoverSub && !isEchoingOrEmptyBlurb(coverHeadline, explicitCoverSub)
-            ? explicitCoverSub
-            : leadCoverItem
-              ? buildCleanNonEchoingDeck({
-                    title: coverHeadline,
-                    rawSummary: leadCoverItem.summary || '',
-                    paragraphs: leadCoverParas,
-                    sourceName: readItemMeta(leadCoverItem).byline || leadCoverItem.author_byline || 'Smarter.Poker Feature Desk',
-                    category: readItemMeta(leadCoverItem).category || 'Championship Feature',
-                })
-              : 'Exclusive Solver Breakdowns, Top 25 Player Of The Year Standings, Kings Club 25450 Champions & 60-Day Live Tour Radar';
-
-    // Cover Story 4-page paragraphs (pp. 12-15: 8 unique paragraphs, 2 per page)
-    const coverStoryParagraphs = splitParagraphs(
-        leadCoverItem?.body_text,
-        leadCoverItem?.summary,
-        [
-            'Planning to make the trip? Poker Near Me on Smarter.Poker lists US cardrooms, daily tournament structures, and the full schedule for every major series stop on the calendar.',
-            'The Live Series Radar beginning on Page 42 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
-            'Want to see who is leading the season? The Global Player Of The Year standings on Page 20 rank the Top 25 contenders heading into the final stretch.',
-            'Before your next deep run, drill the exact No-Limit Hold\'em, ICM and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
-            'Every spot in the Strategy Lab opens in the free Smarter.Poker Hand Lab, where you can replay the decision and compare your line against the solver.',
-            'Bankroll planning for a festival run starts on Page 33, with the shot-taking budget and downswing rules our coaching desk recommends.',
-            'Kings Club (Club Code 25450) on Club Arena runs nightly online tournaments in Chips, so you can keep your game sharp between live stops.',
-            'Flip forward to The Smarter.Poker Test on Page 34 to check your tournament IQ against this month\u2019s solver questions.',
-        ],
-        8,
-        coverHeadline
-    );
-
-    // Secondary Feature paragraphs (pp. 16-17: 4 unique paragraphs, 2 per page)
-    const secondaryHeadline = stripMagazineDashes(
-        secondaryFeatureItem?.headline || 'Major Circuit Deep Dive: How Mid-Stakes Grinders Are Conquering Record Fields'
-    );
-    const secondaryParagraphs = splitParagraphs(
-        secondaryFeatureItem?.body_text,
-        secondaryFeatureItem?.summary,
-        [
-            'Record-breaking regional flights have transformed weekend circuit stops into marathon tests of late-registration math, big-blind ante defense, and Day 2 stack leverage.',
-            'Players who map out 15-to-25 big blind reshove zones before sitting down avoid bleeding chips in passive multiway flats and arrive at final-table bubbles commanding fold equity.',
-            'Studying blind-versus-blind limp-stab and check-raise frequencies yields immediate non-showdown gains across long Day 1 levels when opponents over-fold unpaired air.',
-            'Pair pre-session quick warmups with real-time ICM chop comparisons so every deep run converts maximum long-term tournament equity.',
-        ],
-        4,
-        secondaryHeadline
-    );
-
-    const secondaryDeck = secondaryFeatureItem
-        ? buildCleanNonEchoingDeck({
-              title: secondaryHeadline,
-              rawSummary: secondaryFeatureItem.summary || '',
-              paragraphs: secondaryParagraphs,
-              sourceName: readItemMeta(secondaryFeatureItem).byline || secondaryFeatureItem.author_byline || 'Smarter.Poker Tour Desk',
-              category: readItemMeta(secondaryFeatureItem).category || 'Circuit Feature',
-          })
-        : '';
 
     // Platform Highlights (pp. 18-19) - deduplicated by normalized headline
     // Release notes banked by the feature wire print on the New On pages, not here.
@@ -1196,7 +1397,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'departments',
             runningHeader: 'Smarter.Poker & Kings Club 25450',
             headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
-            subheadline: 'Join Kings Club (Club Code 25450) On Club Arena & Train With 42 Free Pro Poker Tools',
+            subheadline: `Join Kings Club (Club Code 25450) On Club Arena & Train With ${MAGAZINE_FREE_TOOL_COUNT} Free Pro Poker Tools`,
             byline: 'Exclusive Reader Welcome Offer',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
@@ -1359,52 +1560,75 @@ export function buildMagazineManifestFromVault({
                     : 'From packed Day 1 cardroom floors to the final river showdown, live poker continues drawing surging fields across every major stop.',
             ],
         },
-        // pp. 12-15: cover_feature (4 pages, strictly non-overlapping slices)
-        ...[0, 1, 2, 3].map((partIdx) => {
-            const pSlice = coverStoryParagraphs.slice(partIdx * 2, partIdx * 2 + 2);
-            // Only the opener carries a deck. Continuation pages are marked "Continued" by the
-            // renderer; invented strategy subtitles on a news story read as filler.
-            const subTitles = [coverSubheadline, '', '', ''];
+        // pp. 12-15: cover_feature. The lead story flows across its pages; a page it
+        // does not fill carries another real story of the month (planFeatureRun).
+        ...coverRun.map((planned, partIdx) => {
+            const other = planned.item;
+            const otherMeta = readItemMeta(other);
             return {
                 pageNumber: 12 + partIdx,
                 kind: 'cover_feature',
                 department: 'Features & Cover Stories',
                 tocGroup: 'features',
                 runningHeader: `Cover Story • Part ${partIdx + 1} Of 4`,
-                headline: partIdx === 0 ? coverHeadline : `${coverHeadline} (Continued)`,
-                subheadline: subTitles[partIdx],
-                byline: stripMagazineDashes(readItemMeta(leadCoverItem).byline || 'Smarter.Poker Feature Desk'),
+                headline: other
+                    ? stripMagazineDashes(other.headline)
+                    : partIdx === 0
+                      ? coverHeadline
+                      : `${coverHeadline} (Continued)`,
+                // Only the opener carries a deck. Continuation pages are marked "Continued" by the
+                // renderer; invented strategy subtitles on a news story read as filler.
+                subheadline: partIdx === 0 && !other ? coverSubheadline : '',
+                kicker: planned.kicker,
+                byline: stripMagazineDashes(
+                    other
+                        ? otherMeta.reportedBy || otherMeta.byline || other.author_byline || 'Smarter.Poker News Desk'
+                        : readItemMeta(leadCoverItem).byline || 'Smarter.Poker Feature Desk'
+                ),
                 imageUrl: coverWebImage,
                 masterImageUrl: coverMasterImage,
                 ctaLabel: 'Train Championship Spots',
                 ctaUrl: '/hub/training/hand-lab',
                 qrUrl: `${siteOrigin}/hub/training/hand-lab`,
-                paragraphs: pSlice,
+                paragraphs: planned.paragraphs,
                 // Pull quotes are lifted from the story itself by finalizeMagazineIssueManifest,
                 // and the issue stats already print on the editor page.
                 pullQuote: '',
                 stats: [],
             };
         }),
-        // pp. 16-17: secondary_feature (2 pages, strictly non-overlapping slices)
-        ...[0, 1].map((idx) => ({
-            pageNumber: 16 + idx,
-            kind: 'secondary_feature',
-            department: 'Features & Cover Stories',
-            tocGroup: 'features',
-            runningHeader: `Circuit Feature • Page ${idx + 1} Of 2`,
-            headline: idx === 0 ? secondaryHeadline : `${secondaryHeadline} (Continued)`,
-            subheadline: idx === 0 ? secondaryDeck : '',
-            byline: 'Smarter.Poker Tour Desk',
-            imageUrl: secondaryImg,
-            masterImageUrl: secondaryMaster,
-            ctaLabel: 'Open Push/Fold Tool',
-            ctaUrl: '/tools/push-fold-calculator',
-            qrUrl: `${siteOrigin}/tools/push-fold-calculator`,
-            paragraphs: secondaryParagraphs.slice(idx * 2, idx * 2 + 2),
-            pullQuote: '',
-            stats: [],
-        })),
+        // pp. 16-17: secondary_feature, planned the same way.
+        ...secondaryRun.map((planned, idx) => {
+            const other = planned.item;
+            const otherMeta = readItemMeta(other);
+            return {
+                pageNumber: 16 + idx,
+                kind: 'secondary_feature',
+                department: 'Features & Cover Stories',
+                tocGroup: 'features',
+                runningHeader: `Circuit Feature • Page ${idx + 1} Of 2`,
+                headline: other
+                    ? stripMagazineDashes(other.headline)
+                    : idx === 0
+                      ? secondaryHeadline
+                      : `${secondaryHeadline} (Continued)`,
+                subheadline: idx === 0 && !other ? secondaryDeck : '',
+                kicker: planned.kicker,
+                byline: stripMagazineDashes(
+                    other
+                        ? otherMeta.reportedBy || otherMeta.byline || other.author_byline || 'Smarter.Poker News Desk'
+                        : 'Smarter.Poker Tour Desk'
+                ),
+                imageUrl: secondaryImg,
+                masterImageUrl: secondaryMaster,
+                ctaLabel: 'Open Push/Fold Tool',
+                ctaUrl: '/tools/push-fold-calculator',
+                qrUrl: `${siteOrigin}/tools/push-fold-calculator`,
+                paragraphs: planned.paragraphs,
+                pullQuote: '',
+                stats: [],
+            };
+        }),
         // pp. 18-19: Feature Spotlight, one Smarter.Poker feature per issue in a
         // never-repeat rotation (it replaced the Inside Smarter.Poker list).
         ...buildFeatureSpotlightPages({ spotlight: featureSpotlight, siteOrigin, startPage: 18 }),
@@ -1818,13 +2042,13 @@ export function buildMagazineManifestFromVault({
             kind: 'video_tool_spotlight',
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
-            runningHeader: 'Pro Tool Spotlight • 42 Free Utilities',
+            runningHeader: `Pro Tool Spotlight • ${MAGAZINE_FREE_TOOL_COUNT} Free Utilities`,
             headline: 'Essential Pro Poker Calculators Of The Month',
             subheadline: 'Bookmark On Your Phone For Instant Table-Side & Post-Session Math',
             byline: 'Smarter.Poker Tools Suite',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            ctaLabel: 'Explore All 42 Tools',
+            ctaLabel: `Explore All ${MAGAZINE_FREE_TOOL_COUNT} Tools`,
             ctaUrl: '/tools',
             qrUrl: `${siteOrigin}/tools`,
             items: toolItems,
@@ -2011,7 +2235,7 @@ export function buildMagazineManifestFromVault({
             tocGroup: 'departments',
             runningHeader: MAGAZINE_MASTHEAD,
             headline: 'Train Smarter. Find Live Action. Conquer Every Street.',
-            subheadline: 'GTO Hand Lab • 42 Pro Calculators • Poker Near Me • Kings Club 25450',
+            subheadline: `GTO Hand Lab • ${MAGAZINE_FREE_TOOL_COUNT} Pro Calculators • Poker Near Me • Kings Club 25450`,
             byline: 'smarter.poker',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,

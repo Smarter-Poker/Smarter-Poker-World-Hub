@@ -238,6 +238,7 @@ test('only a player who opened or finished the task can rate it, and the answer 
     real: [
       '../../../src/lib/offerwall/providers.mjs',
       '../../../src/lib/offerwall/feed/aggregate.mjs',
+      '../../../src/lib/offerwall/feedIntelligence.mjs',
       '../../../src/lib/offerwall/ratings.mjs',
       '../../../src/lib/playerSurvey/constants.mjs',
     ],

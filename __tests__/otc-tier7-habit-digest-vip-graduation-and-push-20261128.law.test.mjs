@@ -831,7 +831,7 @@ test('OTC TIER 7 LAW 5 - Phase D Web Push Mirror tracks reminderPushesSent on su
 
 test('OTC TIER 7 LAW 6 - signup-welcome-back.js wires Phase E/F caps & windows + non-blocking Web Push mirror with ZERO net-new cron routes and clean hygiene', () => {
   const cronSrc = read('pages/api/cron/signup-welcome-back.js');
-  assert.match(cronSrc, /import \{ notify \} from '\.\.\/\.\.\/\.\.\/src\/lib\/notify'/);
+  assert.match(cronSrc, /import \{ notify as notifyPlayer \} from '\.\.\/\.\.\/\.\.\/src\/lib\/notify'/);
   assert.match(cronSrc, /sendPush:\s*sendSeriesReminderPush/);
   assert.match(cronSrc, /maxDay7Sends:\s*20/);
   assert.match(cronSrc, /maxDay21Sends:\s*20/);

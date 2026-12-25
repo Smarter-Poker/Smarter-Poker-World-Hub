@@ -4,7 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
 import { QUESTION_BY_ID, QUESTIONS } from '../../../src/lib/playerSurvey/questions.mjs';
-import { typedColumnsFromAnswers } from '../../../src/lib/playerSurvey/quality.mjs';
+import { sanitizeValue, typedColumnsFromAnswers } from '../../../src/lib/playerSurvey/quality.mjs';
 
 function getDb() {
   return createClient(
@@ -44,7 +44,8 @@ export default async function handler(req, res) {
     const next = { ...(row.answers || {}) };
     for (const [id, value] of Object.entries(incoming)) {
       if (!QUESTION_BY_ID[id] || QUESTION_BY_ID[id].attention) continue;
-      next[id] = value;
+      const sanitized = sanitizeValue(QUESTION_BY_ID[id], value);
+      if (sanitized !== null) next[id] = sanitized;
     }
     const typed = typedColumnsFromAnswers(next);
     const { error } = await db.from('player_profile_survey').update({

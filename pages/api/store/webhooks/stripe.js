@@ -2619,20 +2619,15 @@ async function handleDispute(dispute, eventType) {
     });
 }
 
-// The live Stripe refund handler is `fn_diamond_purchase_refund` (renamed 2026-09-07 from
-// `reconcile_diamond_purchase_refund`: it is not a reconciler, CLAUDE.md 10.12). The old name is
-// still callable until the drop migration lands; fall back to it only when PostgREST says the
-// new one does not exist, never on a business error.
+// One door. The function's old name was dropped, so a second try under it could only replace the
+// real refusal with "no such function". A refusal is thrown and Stripe sends the event again.
 async function applyDiamondRefund(purchaseId, chargeAmount, cumulativeRefund) {
     const args = {
         p_purchase_id: purchaseId,
         p_charge_amount_cents: chargeAmount,
         p_refunded_amount_cents: cumulativeRefund,
     };
-    let { data: result, error: refundError } = await getSupabase().rpc('fn_diamond_purchase_refund', args);
-    if (refundError && (refundError.code === 'PGRST202' || refundError.code === '42883')) {
-        ({ data: result, error: refundError } = await getSupabase().rpc('reconcile_diamond_purchase_refund', args));
-    }
+    const { data: result, error: refundError } = await getSupabase().rpc('fn_diamond_purchase_refund', args);
     if (refundError) throw refundError;
     if (!result?.success) {
         throw new Error(`Diamond refund failed: ${result?.error || 'unknown_error'}`);

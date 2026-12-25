@@ -25,6 +25,7 @@
 // failed fetch can never read as "everything was removed". No token, key or
 // secret is ever placed in an item, an event, a log line or a response.
 
+import { createHash } from 'node:crypto';
 import { alertEventKey, withDestination } from '../operationalAlerts.mjs';
 
 export const COVERAGE_GAP_ALERT_SOURCE = 'worldhub.provider-account-watch';
@@ -459,8 +460,10 @@ export function isProviderConfigured(provider, env = {}) {
 /**
  * Build deduplicated Production Alerts whenever a CONFIGURED provider returns
  * HTTP 401 or 403 on one or more watched endpoints so blind spots never go
- * silent. Grouped by (provider, http_status) and deduplicated per UTC day +
- * exact failing endpoint set. Never includes tokens, keys, or secrets.
+ * silent. Grouped by (provider, http_status). payload.problem_key names the
+ * problem (that pair and the exact failing endpoints), so the alert store keeps
+ * one open row while it lasts, not one a day. Never includes tokens, keys, or
+ * secrets.
  */
 export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } = {}) {
   const endpoints = coverage?.endpoints && typeof coverage.endpoints === 'object' ? coverage.endpoints : {};
@@ -505,6 +508,7 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
       status: 'firing',
       severity: status === 401 ? 'critical' : 'warning',
       payload: withDestination({
+        problem_key: `coverage-gap:${provider}:${status}:${createHash('sha256').update(sortedEndpoints.join(',')).digest('hex')}`,
         summary: `Provider account watch received HTTP ${status} from configured ${provider} credential on ${sortedEndpoints.length} endpoint(s)`,
         provider,
         http_status: status,
@@ -557,6 +561,7 @@ export function buildExpiringTokenAlerts({ items = [], now = Date.now(), warning
       status: 'firing',
       severity: 'warning',
       payload: withDestination({
+        problem_key: `token-expiring:vercel:${item.key || tokenName}:${expiresAtIso}`,
         summary: `Manual Vercel token "${tokenName}" expires in ${daysRemaining} day(s) (${expiresAtIso.slice(0, 10)})`,
         provider: 'vercel',
         token_id: String(item.key || ''),

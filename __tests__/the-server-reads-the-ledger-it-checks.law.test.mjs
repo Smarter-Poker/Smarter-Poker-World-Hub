@@ -95,6 +95,7 @@ test('the admin P&L is absent, not zero, when the ledger is refused', async () =
   const route = await loadRoute('pages/api/admin/micro-task-health.js', {
     doubles: {
       '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (fn) => fn },
+      '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
       '../../../src/lib/supabaseServerClient': {
         createClient: () => ({ from: (table) => query(table === 'offerwall_ledger' ? REFUSED : { data: [], error: null }) }),
       },

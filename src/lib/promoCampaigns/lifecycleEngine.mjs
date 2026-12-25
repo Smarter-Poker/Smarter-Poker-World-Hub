@@ -1007,6 +1007,7 @@ export async function runLifecycleRetention(
     let emailFailed = 0;
     let smsSent = 0;
     let smsFailed = 0;
+    let held = 0;
     let stoppedAtDeadline = false;
     const recordedMarkers = [];
     const errors = [];
@@ -1039,6 +1040,8 @@ export async function runLifecycleRetention(
             html: rendered.html,
             text: rendered.text,
             from: process.env.NEWS_DIGEST_FROM || DEFAULT_PROMO_FROM,
+            messageKey: `lifecycle:${candidate.trigger}:${candidate.userId}`,
+            userId: candidate.userId,
             idempotencyKey: `lifecycle-${candidate.markerUuid}-${new Date(nowMs).toISOString().slice(0, 10)}`,
             headers: {
                 'List-Unsubscribe': `<${unsubUrl}>`,
@@ -1047,6 +1050,12 @@ export async function runLifecycleRetention(
             tags: campaignId ? [{ name: 'campaign_id', value: String(campaignId) }] : undefined,
         });
 
+        // One promotional message a day (promoLimit.mjs). No marker is kept, so
+        // tomorrow's run finds this player again.
+        if (emailRes?.held) {
+            held += 1;
+            continue;
+        }
         if (emailRes?.ok) {
             emailSent += 1;
             deliveredAny = true;
@@ -1058,11 +1067,13 @@ export async function runLifecycleRetention(
         }
 
         if (candidate.trigger === 'welcome_back_21d' && candidate.phone && (smsConfigured || sendSmsFn !== defaultSendSms)) {
-            const smsRes = await sendSmsFn(smsText, { to: candidate.phone, sb: supabase });
+            const smsRes = await sendSmsFn(smsText, {
+                to: candidate.phone, sb: supabase, messageKey: `lifecycle:${candidate.trigger}:${candidate.userId}`, userId: candidate.userId,
+            });
             if (smsRes?.ok) {
                 smsSent += 1;
                 deliveredAny = true;
-            } else if (!smsRes?.suppressed) {
+            } else if (!smsRes?.suppressed && !smsRes?.held) {
                 smsFailed += 1;
                 if (smsRes?.error && errors.length < 5) {
                     errors.push(`sms: ${smsRes.error}`);
@@ -1118,6 +1129,7 @@ export async function runLifecycleRetention(
         emailSent,
         smsSent,
         failed: totalFailed,
+        held,
         recordedMarkersCount: recordedMarkers.length,
         stoppedAtDeadline,
         errors: errors.length > 0 ? errors : undefined,

@@ -131,11 +131,17 @@ export function summarySchema(page, entry) {
 
   if (page === 'help') {
     // Help displays support resources, not an image-license acquisition flow.
-    // Keep its share image without inheriting unsupported licensing claims.
+    // Keep its plain share image (url + caption) and strip licensable Image Metadata
+    // fields (contentUrl/license/acquireLicensePage/creditText/copyrightNotice/creator)
+    // so Google Search Console does not flag Missing field "license" / "acquireLicensePage".
     const image = nodes.find((node) => node['@type'] === 'ImageObject');
     if (image) {
+      delete image.contentUrl;
       delete image.license;
       delete image.acquireLicensePage;
+      delete image.creditText;
+      delete image.copyrightNotice;
+      delete image.creator;
     }
   }
 
