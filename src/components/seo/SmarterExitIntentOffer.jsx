@@ -15,8 +15,8 @@ const MIN_ENGAGEMENT_MS = 6000;
 export default function SmarterExitIntentOffer({
   context = 'organic-hub',
   redirectPath = '/hub',
-  headline = 'Before You Go: Claim 500 Free Diamonds & Free Poker Tools',
-  subline = 'Save Favorite Poker Rooms, Nightly Tournament Alerts, 107 GTO Games & Play KINGS CLUB Free Forever.',
+  headline = 'Before You Go: Claim 500 Free Diamonds & Save Your Poker Tools',
+  subline = 'Create Your Free Account To Save Favorite Poker Rooms, Nightly Tournament Alerts & Join KINGS CLUB.',
 }) {
   const [open, setOpen] = useState(false);
   const readyAtRef = useRef(0);
@@ -135,7 +135,7 @@ export default function SmarterExitIntentOffer({
             marginBottom: 8,
           }}
         >
-          100% Free Smarter.Poker Account
+          Free Smarter.Poker Account
         </div>
         <h2
           id="sp-exit-intent-heading"

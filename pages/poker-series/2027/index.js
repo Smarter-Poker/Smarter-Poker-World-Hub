@@ -127,7 +127,7 @@ export default function PokerSeries2027IndexPage() {
           context="poker-series-2027-hub"
           redirectPath="/poker-series/2027"
           headline="Before You Go: Unlock 2027 Poker Series Alerts & 500 Free Diamonds"
-          subline="Save Custom Stop Schedules, Sync Calendar Feeds & Join KINGS CLUB Free Forever."
+          subline="Save Custom Stop Schedules, Sync Calendar Feeds & Join KINGS CLUB With Your Free Account."
         />
 
         <SmarterScheduleAlertBar

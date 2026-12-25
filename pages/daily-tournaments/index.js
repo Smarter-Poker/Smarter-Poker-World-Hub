@@ -276,7 +276,7 @@ export default function UsDailyTournamentsDirectory({
           context="daily-tournaments-hub"
           redirectPath="/daily-tournaments"
           headline="Before You Go: Save Nightly Tournament Alerts & Claim 500 Free Diamonds"
-          subline="Track U.S. Daily Guarantees, Save Favorite Rooms & Play KINGS CLUB Free Forever."
+          subline="Track U.S. Daily Guarantees, Save Favorite Rooms & Join KINGS CLUB With Your Free Account."
         />
 
         <SmarterScheduleAlertBar
