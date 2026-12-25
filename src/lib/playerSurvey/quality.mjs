@@ -6,15 +6,14 @@ import {
   ATTENTION_MISS_FAIL,
   FAKE_POKER_SITE_ID,
   MEDIAN_FLOOR_SECONDS,
-  MIN_READ_FLOOR_MS,
   MIN_TOTAL_SECONDS,
-  MS_PER_WORD,
   QUALITY_FAIL_FINAL_MESSAGE,
   QUALITY_FAIL_MESSAGE,
   SPEED_MEDIAN_FRACTION,
   TOO_FAST_RATIO,
 } from './constants.mjs';
-import { ATTENTION_QUESTIONS, QUESTION_BY_ID, wordCount } from './questions.mjs';
+import { ATTENTION_QUESTIONS, QUESTION_BY_ID } from './questions.mjs';
+import { minReadMs } from './readingFloor.mjs';
 import { zipAgreesWithState } from './zipState.mjs';
 
 const AGE_BIRTH = {
@@ -45,10 +44,7 @@ const YEARS_MIN = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
 
-/** Time to read the question itself. Nobody reads fifty states to find their own. */
-export function minReadMs(question) {
-  return Math.max(MIN_READ_FLOOR_MS, wordCount(question.prompt) * MS_PER_WORD);
-}
+export { minReadMs };
 
 export function medianFloorSeconds(observedMedianSeconds) {
   const observed = Number(observedMedianSeconds);

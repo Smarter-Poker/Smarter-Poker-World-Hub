@@ -104,7 +104,7 @@
     },
     "worldhub.offerwall-settlement": {
       "kind": "twin-event",
-      "via": "src/lib/offerwall/settlementAlert.mjs (called by pages/api/offerwall/[provider].js) posts a resolved event naming the open firing row when the provider's retry of the same transaction settles, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
+      "via": "src/lib/offerwall/settlementAlert.mjs (called by src/lib/offerwall/postbackInbox.mjs and payoutHold.mjs) posts a resolved event naming the open firing row when the same message settles, on the partner's retry or later from the stored copy, or when a held reward whose release failed is released, and closes PlayerSurveyRewardNotPaid when that player's survey reward is paid"
     },
     "worldhub.offerwall-ledger": {
       "kind": "twin-event",

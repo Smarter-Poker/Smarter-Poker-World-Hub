@@ -219,6 +219,10 @@ const EXPECTED_PG17_SUITES = [
     name: 'VIP Card Signup Over Any Running Term PostgreSQL 17',
     commandMatch: /node --test __tests__\/vip-card-signup-over-any-running-term\.test\.mjs/,
   },
+  {
+    name: 'Partner Payout Holds And Stored Messages PostgreSQL 17',
+    commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs/,
+  },
 ];
 
 test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {

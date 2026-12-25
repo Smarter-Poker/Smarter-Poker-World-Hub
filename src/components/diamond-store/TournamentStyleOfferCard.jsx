@@ -1,4 +1,5 @@
 import {
+  EFFORT_LABELS,
   SURVEY_DISCLOSURE,
   categoryLabel,
   isFeaturedPlayerSurvey,
@@ -79,6 +80,12 @@ export default function TournamentStyleOfferCard({
               <span className={styles.diamonds}>
                 {offer.payoutDiamonds.toLocaleString()} Diamonds
               </span>
+              {EFFORT_LABELS[offer.effort] ? (
+                <span className={styles.tagMilestone}>{EFFORT_LABELS[offer.effort]}</span>
+              ) : null}
+              {(offer.warnings || []).map((warning) => (
+                <span key={warning} className={styles.tagPrevious}>{warning}</span>
+              ))}
               {offer.fastCredit ? (
                 <span className={styles.tagFastCredit}>Fast Credit</span>
               ) : null}
@@ -98,6 +105,11 @@ export default function TournamentStyleOfferCard({
                 <span className={styles.tagPrevious}>Previously Installed</span>
               ) : null}
             </span>
+            {offer.firstPayout ? (
+              <span className={styles.disclosure}>
+                First {offer.firstPayout.diamonds.toLocaleString()} Diamonds: {offer.firstPayout.title}
+              </span>
+            ) : null}
             {status === 'In Progress' && milestoneCount >= 2 ? (
               <span
                 className={styles.milestoneBar}

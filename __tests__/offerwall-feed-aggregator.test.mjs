@@ -18,6 +18,10 @@ import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harne
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 
+const FEED_PARTS = [
+  'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
+].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
+
 /** The local token check and the live session check, as the route uses them. */
 function signedIn(session = 'alive') {
   return {
@@ -495,6 +499,7 @@ test('feed route identity comes from the session JWT, never query.userId', async
         '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
       ],
     });
 
@@ -572,6 +577,7 @@ test('completed player surveys disappear from the feed and do not collide in the
         '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
       ],
     });
     const res = fakeRes();
@@ -643,6 +649,7 @@ test('a revoked or uncheckable session gets no feed', async () => {
         '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
       ],
     });
     const res = fakeRes();

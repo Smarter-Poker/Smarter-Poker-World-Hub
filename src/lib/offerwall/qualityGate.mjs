@@ -15,10 +15,15 @@
  *    success is under 80%, and hide any offer or category that hits
  *    a reversal.
  *
+ * 5. Poker rooms, casinos, sportsbooks and sweepstakes casinos are never
+ *    listed (competitors.mjs).
+ *
  * Offerwall.GG is served as a native API list. Hosted iframes stay off
  * until a provider can filter categories server-side. This file does
  * not own the adapter contract or settlement.
  */
+
+import { isCompetitorOffer } from './competitors.mjs';
 
 export const MIN_RATING = 4.0;
 export const MIN_CONVERSION = 0.80;
@@ -260,6 +265,8 @@ export function evaluateOfferQuality(offer, options = {}) {
     reasons.push('sketchy_category');
   }
 
+  if (isCompetitorOffer(offer)) reasons.push('competitor');
+
   if (THIRD_PARTY_ADS.test(fullText)) {
     reasons.push('third_party_ad');
   }
@@ -355,6 +362,7 @@ export function offerRequiresBlockedAction(offer) {
   if (!offer || typeof offer !== 'object') return false;
   const fullText = titleText(offer);
   return requiresPayment(offer)
+    || isCompetitorOffer(offer)
     || SKETCHY_CATEGORY.test(fullText)
     || BLOCKED_CATEGORY.test(fullText)
     || THIRD_PARTY_ADS.test(fullText);

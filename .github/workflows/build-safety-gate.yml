@@ -1910,6 +1910,7 @@ jobs:
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
             __tests__/offerwall-settle-uncap-and-journal.test.mjs \
+            __tests__/a-partner-payout-is-never-lost.law.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
@@ -2056,6 +2057,11 @@ jobs:
               node --test scripts/qualification/playerControlLockPreflight.test.mjs
               node scripts/qualify-player-control-pg17.mjs
               node scripts/qualify-operator-export-artifacts-pg17.mjs
+
+          - name: Partner Payout Holds And Stored Messages PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/offerwall-payout-safety-postgres.test.mjs
 
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:

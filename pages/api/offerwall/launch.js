@@ -7,7 +7,9 @@
  *   2. Checks `offerwall_ledger` for chargeback abuse (`>= 3` confirmed
  *      `reversed` rows) while keeping honest players 100% uncapped. A ledger
  *      that cannot be read answers 503 `ledger_unreadable`, never "zero".
- *   3. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
+ *   3. Refuses a one-time task that a linked account of the same person already
+ *      finished (samePerson.mjs). A check that cannot be read never refuses.
+ *   4. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
  *      3.5s budget, forwarding client `User-Agent` and `X-Forwarded-For` for
  *      partner MMP attribution):
  *        - If any hop lands on an allowed App Store / Google Play URL,
@@ -41,6 +43,7 @@ import {
   isAllowedPartnerClickHost,
   isSafePublicHttpUrl,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
+import { linkedAccountFinished } from '../../../src/lib/offerwall/samePerson.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
@@ -288,6 +291,14 @@ export default async function handler(req, res) {
       error: 'Offer Launch Restricted Due To Multiple Chargeback Reversals.',
       code: 'chargeback_restricted',
       ...(verifiedSession ? { reversals } : {}),
+    });
+  }
+
+  if (await linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId })) {
+    return res.status(403).json({
+      ok: false,
+      code: 'finished_on_linked_account',
+      error: 'Another Account Of Yours Was Already Paid For This Task. Each Person Can Do It Once.',
     });
   }
 
