@@ -5,6 +5,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../src/components/seo/SmarterExitIntentOffer';
 import SmarterShareableResultCard from '../src/components/seo/SmarterShareableResultCard';
 import SmarterPokerLeakQuiz from '../src/components/seo/SmarterPokerLeakQuiz';
 import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
@@ -564,6 +565,13 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
           variant="solver-matrix"
           context="daily-gto-spot"
           redirectPath="/daily-spot"
+        />
+
+        <SmarterExitIntentOffer
+          context="daily-gto-spot"
+          redirectPath="/daily-spot"
+          headline="Before You Go: Save Your Daily GTO Streak & Claim 500 Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Save Daily GTO Results, Track Leak Quiz Grades, And Join KINGS CLUB."
         />
       </main>
     </div>

@@ -554,25 +554,32 @@ export default function AuthCallback() {
                         };
                         const ftMeta = firstTouchMetadata(window, nowMs) || {};
                         const seoFunnelSid = getSeoFunnelSessionId();
-                        trackSeoFunnelEvent('seo_signup_completed', {
-                            user_id: user.id,
-                            auth_method: oauthProvider,
-                            seo_funnel_sid: seoFunnelSid,
-                            ...ftMeta,
-                        });
                         const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
                         const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
                         let fallbackExpVariant = null;
                         if (!existingMeta.experiment_variant && !ftMeta.experiment_variant) {
                             try {
                                 const expMod = await import('../../src/lib/seo/seoExperiment');
-                                fallbackExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+                                const expVal = expMod?.getSeoOfferExperiment?.();
+                                fallbackExpVariant = (typeof expVal === 'string' ? expVal : expVal?.variant) || null;
                             } catch { /* non-blocking */ }
                         }
+                        const resolvedUnlockKey = cleanTag(rawUnlock) || ftMeta.unlock_key || null;
+                        const resolvedSeoSource = cleanTag(rawSrc) || ftMeta.seo_source || null;
+                        const resolvedExpVariant = ftMeta.experiment_variant || fallbackExpVariant || null;
+                        trackSeoFunnelEvent('seo_signup_completed', {
+                            user_id: user.id,
+                            auth_method: oauthProvider,
+                            seo_funnel_sid: seoFunnelSid,
+                            ...ftMeta,
+                            ...(resolvedUnlockKey ? { unlock_key: resolvedUnlockKey } : {}),
+                            ...(resolvedSeoSource ? { seo_source: resolvedSeoSource } : {}),
+                            ...(resolvedExpVariant ? { experiment_variant: resolvedExpVariant } : {}),
+                        });
                         const candidates = {
-                            unlock_key: cleanTag(rawUnlock) || ftMeta.unlock_key || null,
-                            seo_source: cleanTag(rawSrc) || ftMeta.seo_source || null,
-                            experiment_variant: ftMeta.experiment_variant || fallbackExpVariant || null,
+                            unlock_key: resolvedUnlockKey,
+                            seo_source: resolvedSeoSource,
+                            experiment_variant: resolvedExpVariant,
                             acquisition_ai_engine: ftMeta.acquisition_ai_engine || null,
                             acquisition_landing_path: ftMeta.acquisition_landing_path || null,
                         };

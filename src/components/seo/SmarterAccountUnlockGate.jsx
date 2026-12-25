@@ -228,8 +228,8 @@ export default function SmarterAccountUnlockGate({
     return (
       <aside
         className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frame} ${styles.unlockBay} ${className}`}
-        data-smarter-unlock-gate={context}
-        data-smarter-conversion-cta={context}
+        data-smarter-unlock-gate={resolvedContext}
+        data-smarter-conversion-cta={resolvedContext}
       >
         <div className={styles.unlockHeader}>
           <div>
@@ -251,8 +251,8 @@ export default function SmarterAccountUnlockGate({
     <aside
       className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frameActive} ${styles.unlockBay} ${className}`}
       aria-label={resolvedTitle}
-      data-smarter-unlock-gate={context}
-      data-smarter-conversion-cta={context}
+      data-smarter-unlock-gate={resolvedContext}
+      data-smarter-conversion-cta={resolvedContext}
     >
       <div className={styles.unlockHeader}>
         <div>
@@ -291,7 +291,7 @@ export default function SmarterAccountUnlockGate({
           rel="nofollow"
           onClick={handleOpenQuickSheet}
           className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}
-          data-testid={`unlock-gate-cta-${context}`}
+          data-testid={`unlock-gate-cta-${resolvedContext}`}
         >
           <span>{resolvedCta}</span>
         </a>

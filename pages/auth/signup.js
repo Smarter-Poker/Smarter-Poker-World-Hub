@@ -1680,7 +1680,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (!signupExpVariant) {
         try {
           const expMod = await import('../../src/lib/seo/seoExperiment');
-          signupExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+          const expVal = expMod?.getSeoOfferExperiment?.();
+          signupExpVariant = (typeof expVal === 'string' ? expVal : expVal?.variant) || null;
         } catch { /* non-blocking */ }
       }
 
@@ -1803,21 +1804,28 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (authData?.user?.id) {
           const seoFunnelSid = getSeoFunnelSessionId();
           const ftProps = firstTouchMetadata();
+          const queryAttrProps = {
+            ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
+            ...(querySeoSource ? { seo_source: querySeoSource } : {}),
+            ...(signupExpVariant ? { experiment_variant: signupExpVariant } : {}),
+          };
           capture(FunnelEvents.SIGNUP, {
             has_referral: Boolean(selectedReferral),
             has_promo: Boolean(formData.promoCode),
             phone_verified: false,
             seo_funnel_sid: seoFunnelSid,
             ...ftProps,
+            ...queryAttrProps,
           });
           trackSeoFunnelEvent('seo_signup_completed', {
             user_id: authData.user.id,
             auth_method: 'email',
             seo_funnel_sid: seoFunnelSid,
             ...ftProps,
+            ...queryAttrProps,
           });
           try {
-            writeRecentSignupHint(window.localStorage, { provider: 'email', alias: formData.username || formData.email });
+            writeRecentSignupHint(window.localStorage, { provider: 'email', alias: formData.pokerAlias || formData.email });
           } catch { /* storage unavailable */ }
           // For auto-confirmed signups (session present), defer reportSignupConversion
           // until AFTER resolveSignupClubPath claims & joins the club so

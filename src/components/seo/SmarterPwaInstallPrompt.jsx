@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
-const VISIT_COUNT_KEY = 'sp_seo_visit_count_v1';
+const VISIT_COUNT_KEY = 'sp_visit_count_v1';
+const SESSION_VISIT_BUMPED_KEY = 'sp_pwa_visit_bumped_v1';
 const PWA_DISMISS_UNTIL_KEY = 'sp_pwa_prompt_dismissed_until_v1';
 const PWA_DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -20,7 +22,12 @@ export default function SmarterPwaInstallPrompt({ label = 'Add Smarter.Poker To 
     try {
       const dismissedUntil = Number(window.localStorage.getItem(PWA_DISMISS_UNTIL_KEY) || 0);
       if (dismissedUntil > Date.now()) return undefined;
-      const visits = Number(window.localStorage.getItem(VISIT_COUNT_KEY) || 0);
+      let visits = Number(window.localStorage.getItem(VISIT_COUNT_KEY) || 0);
+      if (!window.sessionStorage.getItem(SESSION_VISIT_BUMPED_KEY) && visits === 0) {
+        visits = 1;
+        window.localStorage.setItem(VISIT_COUNT_KEY, '1');
+        window.sessionStorage.setItem(SESSION_VISIT_BUMPED_KEY, '1');
+      }
       if (visits < 2) return undefined;
     } catch (_e) {
       return undefined;
@@ -30,6 +37,7 @@ export default function SmarterPwaInstallPrompt({ label = 'Add Smarter.Poker To 
       event.preventDefault();
       setDeferredPrompt(event);
       setVisible(true);
+      trackSeoFunnelEvent('seo_pwa_prompt_shown', { label });
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
@@ -37,9 +45,10 @@ export default function SmarterPwaInstallPrompt({ label = 'Add Smarter.Poker To 
 
   if (!visible || !deferredPrompt) return null;
 
-  const dismiss = () => {
+  const dismiss = (reason = 'dismissed') => {
     setVisible(false);
     setDeferredPrompt(null);
+    trackSeoFunnelEvent('seo_pwa_prompt_dismissed', { label, reason });
     try {
       window.localStorage.setItem(PWA_DISMISS_UNTIL_KEY, String(Date.now() + PWA_DISMISS_COOLDOWN_MS));
     } catch (_e) {
@@ -51,11 +60,12 @@ export default function SmarterPwaInstallPrompt({ label = 'Add Smarter.Poker To 
     if (!deferredPrompt) return;
     try {
       deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
+      const choice = await deferredPrompt.userChoice;
+      trackSeoFunnelEvent('seo_pwa_prompt_choice', { label, outcome: choice?.outcome || 'unknown' });
     } catch (_e) {
       // Ignore prompt cancellation
     } finally {
-      dismiss();
+      dismiss('installed');
     }
   };
 
@@ -97,7 +107,7 @@ export default function SmarterPwaInstallPrompt({ label = 'Add Smarter.Poker To 
         </button>
         <button
           type="button"
-          onClick={dismiss}
+          onClick={() => dismiss('not-now')}
           aria-label="Dismiss Install Prompt"
           style={{
             background: 'transparent',

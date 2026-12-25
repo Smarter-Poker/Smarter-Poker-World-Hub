@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 const LEAK_SPOTS = [
   {
@@ -69,6 +70,13 @@ function gradeForScore(score) {
 export default function SmarterPokerLeakQuiz() {
   const [answers, setAnswers] = useState({});
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const answeredCount = Object.keys(answers).length;
   const completed = answeredCount === LEAK_SPOTS.length;
@@ -77,15 +85,22 @@ export default function SmarterPokerLeakQuiz() {
 
   const handleSelect = (spotId, isCorrect) => {
     setAnswers((prev) => ({ ...prev, [spotId]: isCorrect }));
+    trackSeoFunnelEvent('seo_leak_quiz_answered', { spot_id: spotId, correct: isCorrect });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sp:seo-tool-engaged', { detail: { tool: 'poker-leak-quiz', spotId } }));
+    }
   };
 
   const handleUnlockPlan = () => {
     if (typeof window === 'undefined') return;
+    const tag = `leak-quiz-score-${score}`;
+    trackSeoFunnelEvent('seo_leak_quiz_cta_clicked', { score, grade: result.grade, unlock_key: tag });
     window.dispatchEvent(
       new CustomEvent('sp:open-quick-signup', {
         detail: {
           source: 'poker-leak-diagnostic-quiz',
-          context: `leak-quiz-score-${score}`,
+          unlockKey: tag,
+          context: tag,
           redirectPath: '/daily-spot',
           title: `Grade ${result.grade} (${score}/5): Unlock Your Study Plan & 500 Free Diamonds`,
         },
@@ -99,9 +114,18 @@ export default function SmarterPokerLeakQuiz() {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
+      } else if (typeof document !== 'undefined') {
+        const input = document.createElement('input');
+        input.value = text;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
       }
+      setCopied(true);
+      trackSeoFunnelEvent('seo_leak_quiz_grade_copied', { score, grade: result.grade });
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } catch (_e) {
       // Clipboard unavailable
     }

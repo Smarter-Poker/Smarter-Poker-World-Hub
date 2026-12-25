@@ -387,7 +387,19 @@ export function buildStoryJsonLd({ manifest, story, publishedAt = null, descript
                     '@type': 'Organization',
                     name: 'Smarter.Poker',
                     url: `${MAGAZINE_SITE_URL}/`,
-                    logo: { '@type': 'ImageObject', url: `${MAGAZINE_SITE_URL}${MAGAZINE_STORY_PUBLISHER_LOGO}` },
+                    logo: {
+                        '@type': 'ImageObject',
+                        url: `${MAGAZINE_SITE_URL}${MAGAZINE_STORY_PUBLISHER_LOGO}`,
+                        license: `${MAGAZINE_SITE_URL}/terms`,
+                        acquireLicensePage: `${MAGAZINE_SITE_URL}/terms`,
+                        creditText: 'Smarter.Poker',
+                        copyrightNotice: 'Copyright Smarter Software Inc.',
+                        creator: {
+                            '@type': 'Organization',
+                            '@id': `${MAGAZINE_SITE_URL}/#organization`,
+                            name: 'Smarter.Poker',
+                        },
+                    },
                 },
                 isPartOf: {
                     '@type': 'PublicationIssue',

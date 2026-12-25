@@ -19,7 +19,13 @@ export default function QuickSignupOnDemand() {
         .then((m) => live && setSheet(() => m.default))
         .catch(() => {
           if (!live || !takeHeldQuickSignup()) return;
-          window.location.assign(buildSignupUrl({ ...detail, redirectPath: detail.redirectPath || window.location.pathname }));
+          window.location.assign(
+            buildSignupUrl({
+              ...detail,
+              unlockKey: detail.unlockKey || detail.context || 'free-account',
+              redirectPath: detail.redirectPath || window.location.pathname,
+            })
+          );
         });
     };
     window.addEventListener(QUICK_SIGNUP_EVENT, onOpen);

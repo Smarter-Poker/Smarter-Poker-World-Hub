@@ -48,12 +48,52 @@ const ORGANIC_LANDERS = [
   {
     route: '/freerolls',
     file: 'pages/freerolls.js',
-    required: ['SEOHead'],
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
   },
   {
     route: '/club-commander/[slug]',
     file: 'pages/club-commander/[slug].js',
-    required: ['SEOHead', 'AiQuickAnswerBox'],
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/compare',
+    file: 'pages/compare/index.js',
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/tools/embeds',
+    file: 'pages/tools/embeds.js',
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterConversionCta', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/tools/poker-odds-calculator',
+    file: 'pages/tools/poker-odds-calculator.js',
+    required: ['SmarterAccountUnlockGate', 'SmarterShareableResultCard', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/tools/icm-calculator',
+    file: 'pages/tools/icm-calculator.js',
+    required: ['SmarterAccountUnlockGate', 'SmarterShareableResultCard', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/es/herramientas-poker',
+    file: 'pages/es/herramientas-poker.js',
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterShareableResultCard', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/pt/ferramentas-poker',
+    file: 'pages/pt/ferramentas-poker.js',
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterShareableResultCard', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/es/club-commander',
+    file: 'pages/es/club-commander.js',
+    required: ['SEOHead', 'SmarterConversionCta', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
+  },
+  {
+    route: '/pt/club-commander',
+    file: 'pages/pt/club-commander.js',
+    required: ['SEOHead', 'SmarterConversionCta', 'SmarterAccountUnlockGate', 'SmarterExitIntentOffer'],
   },
   {
     route: '/guides/how-to-run-a-poker-home-game-league',
