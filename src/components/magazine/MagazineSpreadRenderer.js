@@ -1025,7 +1025,10 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 <SectionHead kicker={kicker} headline={headline} size="opener" deck={deck} byline={page?.byline} />
             ) : (
                 <div className="spm-head">
-                    <div className="spm-continued">{isStory ? `${kicker} • Continued` : kicker}</div>
+                    {/* A page that carries another story of the month says so (page.kicker, MAG LAW 38). */}
+                    <div className="spm-continued">
+                        {isStory ? `${kicker} • ${cleanText(page?.kicker) || 'Continued'}` : kicker}
+                    </div>
                     <h3 className={`spm-headline${isStory ? ' spm-headline--sm' : ' spm-headline--md'}`}>{headline}</h3>
                     {deck ? <p className="spm-deck">{cleanText(deck)}</p> : null}
                 </div>

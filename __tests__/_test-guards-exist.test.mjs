@@ -185,6 +185,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-screen-images.law.test.mjs',
     '__tests__/magazine-house-sections.law.test.mjs',
     '__tests__/magazine-critical-css.law.test.mjs',
+    '__tests__/magazine-feature-runs.law.test.mjs',
     '__tests__/merge-check-names-the-pr-head.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',

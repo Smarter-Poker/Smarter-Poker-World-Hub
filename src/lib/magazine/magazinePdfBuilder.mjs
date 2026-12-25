@@ -1670,7 +1670,9 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
         ? 'Advertisement'
         : (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker
           ? page.kicker
-          : page?.department;
+          : (kind === 'cover_feature' || kind === 'secondary_feature') && page?.kicker
+            ? `${page?.department || 'Features'} • ${page.kicker}`
+            : page?.department;
     doc.text(toPdfSafeText(sectionLabel, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
 
     doc.setFont('times', 'bold');

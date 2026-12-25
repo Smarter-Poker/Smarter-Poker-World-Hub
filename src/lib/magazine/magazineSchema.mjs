@@ -8,6 +8,14 @@
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 
 export const MAGAZINE_MASTHEAD = 'Smarter.Poker Magazine';
+
+/**
+ * How many free tools the Smarter.Poker tools directory lists (/tools, "All 52
+ * Tools"). Every page that counts the tools prints this number; the December
+ * draft printed 42 on three pages while the site said 52 (2026-12-25).
+ * __tests__/magazine-feature-runs.law.test.mjs fails when the directory's count moves.
+ */
+export const MAGAZINE_FREE_TOOL_COUNT = 52;
 export const MAGAZINE_TAGLINE = 'Strategy, Tournaments, Live Series & The Modern Poker Ecosystem';
 export const MAGAZINE_SITE_URL = 'https://smarter.poker';
 export const MAGAZINE_STORAGE_BUCKET = 'magazine-assets';
