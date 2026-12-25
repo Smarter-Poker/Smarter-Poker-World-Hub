@@ -34,7 +34,7 @@ function usePageSearch(words) {
 }
 
 /** Choose what the two blue boxes show and which places stay in the bottom row. */
-export default function HubShortcutsPanel({ userId, clubs = [], manages = false, recentIds = [], words = null, display, onClose }) {
+export default function HubShortcutsPanel({ userId, clubs = null, manages = false, recentIds = [], words = null, display, onClose }) {
     const dialog = useRef(null);
     const { shortcuts, change } = useHubShortcuts(userId);
     const [query, setQuery] = useState('');
@@ -43,17 +43,34 @@ export default function HubShortcutsPanel({ userId, clubs = [], manages = false,
     const typed = query.trim();
     const pages = usePageSearch(typed);
     useModalHistory(true, onClose);
-    useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, []);
+    useEffect(() => {
+        const opener = document.activeElement;
+        if (dialog.current && !dialog.current.open) dialog.current.showModal();
+        // Back to the button that opened this, or the row it edits.
+        return () => { setTimeout(() => {
+            const back = opener !== document.body && opener?.isConnected ? opener : document.querySelector('[data-hub-customize]');
+            if (!document.activeElement || document.activeElement === document.body) back?.focus({ preventScroll: true });
+        }); };
+    }, []);
 
     const { pins, places } = shortcuts;
     const full = pins.length >= MAX_PINS;
+    // A row that moved or left takes its button with it. The heading says the new count.
+    const rowTitle = useRef(null);
+    const pinned = useRef(pins);
+    useEffect(() => {
+        if (pinned.current === pins) return;
+        pinned.current = pins;
+        const at = document.activeElement;
+        if (!at || at === document.body || at === dialog.current || at.disabled) rowTitle.current?.focus();
+    }, [pins]);
     const save = async edit => {
         setProblem(false);
         const result = await change(edit);
         if (!result?.ok) setProblem(true);
     };
 
-    const clubPlaces = clubs.map(club => ({ id: clubPlaceId(club.id), kind: 'club', label: club.name, image: club.image ?? null }));
+    const clubPlaces = (clubs ?? []).map(club => ({ id: clubPlaceId(club.id), kind: 'club', label: club.name, image: club.image ?? null }));
     // A club or page is saved with its name, so it can be shown before anything loads.
     const named = place => all => (place.kind === 'club' || place.found ? withPlace(all, { id: place.id, name: place.label, image: place.image }) : all);
     const pin = place => save(all => togglePin(named(place)(all), place.id));
@@ -69,6 +86,8 @@ export default function HubShortcutsPanel({ userId, clubs = [], manages = false,
         const offered = ['auto', 'none', ...(manages ? [REQUESTS] : []), ...clubPlaces.map(place => place.id), ...known.map(place => place.id), ...FEATURES.map(entry => entry.id)];
         // Never let the list show something other than what is saved.
         const missing = offered.includes(value) ? null : describePlace(value, places);
+        // Only a real answer says a club is gone. Until the clubs arrive, its name is enough.
+        const isGone = missing && (missing.gone || (clubs && missing.kind === 'club') || (clubs && missing.id === REQUESTS));
         return (
             <label className={styles.box}>
                 <span>{title}</span>
@@ -76,7 +95,7 @@ export default function HubShortcutsPanel({ userId, clubs = [], manages = false,
                     <option value="auto">{automatic}</option>
                     {side === 'right' && <option value="none">{t('cutNone')}</option>}
                     {manages && <option value={REQUESTS}>{t('cutRequests')}</option>}
-                    {missing && <option value={missing.id}>{missing.label} ({t('cutGone')})</option>}
+                    {missing && <option value={missing.id}>{missing.id === REQUESTS ? t('cutRequests') : missing.label}{isGone ? ` (${t('cutGone')})` : ''}</option>}
                     {clubPlaces.length > 0 && <optgroup label={t('cutClubs')}>
                         {clubPlaces.map(place => <option key={place.id} value={place.id}>{place.label}</option>)}
                     </optgroup>}
@@ -137,7 +156,7 @@ export default function HubShortcutsPanel({ userId, clubs = [], manages = false,
                 </div>
                 <p className={directory.hint}>{t('cutSeat')}</p>
 
-                <h3>{t('cutRow', pins.length, MAX_PINS)}</h3>
+                <h3 ref={rowTitle} tabIndex={-1}>{t('cutRow', pins.length, MAX_PINS)}</h3>
                 {pins.length ? <ul>{pins.map((id, index) => {
                     const place = describePlace(id, places);
                     return place && row(place, <>

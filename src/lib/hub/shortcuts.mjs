@@ -3,12 +3,14 @@
 // player or poker room by its own id. Addresses are always built here and never
 // stored, so saved data cannot become a link to somewhere else.
 import { getHubDestination } from './navigation.mjs';
+import { phrase } from './words.mjs';
 
 export const MAX_PINS = 4;
 export const SHORTCUTS_CHANGED = 'sp:hub-shortcuts-changed';
 export const GAMES_STALE = 'sp:hub-games-stale';
 
 const PREFIX = 'sp:hub-shortcuts:v1:user:';
+const BASE_PREFIX = 'sp:hub-shortcuts-account:v1:user:';
 const KEPT_PLACES = 16;
 const PLACE = /^(?:(page|club|player):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|(room):([1-9]\d{0,9}))$/;
 const USERNAME = /^[^\s/?#\u0000-\u001f\u007f]{1,64}$/;
@@ -75,9 +77,22 @@ export function cleanShortcuts(saved) {
 }
 
 const store = () => globalThis.window?.localStorage;
+// Full or blocked storage must not make the next choice start from old ones.
+const thisVisit = new Map();
+function load(key, storage) {
+  if (thisVisit.has(key)) return thisVisit.get(key);
+  try { return JSON.parse(storage?.getItem(key) || 'null'); } catch { return null; }
+}
+function keep(key, value, storage) {
+  try {
+    if (!storage) throw new Error('no storage');
+    storage.setItem(key, JSON.stringify(value));
+    thisVisit.delete(key);
+  } catch { thisVisit.set(key, value); }
+}
 export function readShortcuts(userId, storage = store()) {
   if (!userId) return EMPTY_SHORTCUTS;
-  try { return cleanShortcuts(JSON.parse(storage?.getItem(PREFIX + userId) || 'null')); } catch { return EMPTY_SHORTCUTS; }
+  return cleanShortcuts(load(PREFIX + userId, storage));
 }
 
 const inUse = ({ left, right, pins }) => new Set([left, right, ...pins]);
@@ -89,9 +104,34 @@ export function writeShortcuts(userId, next, storage = store()) {
   const used = inUse(clean);
   const spare = Object.keys(clean.places).filter(id => !used.has(id)).slice(-KEPT_PLACES);
   const kept = { ...clean, places: Object.fromEntries(Object.entries(clean.places).filter(([id]) => used.has(id) || spare.includes(id))) };
-  try { storage?.setItem(PREFIX + userId, JSON.stringify(kept)); } catch { /* This visit only. */ }
+  keep(PREFIX + userId, kept, storage);
   globalThis.window?.dispatchEvent?.(new CustomEvent(SHORTCUTS_CHANGED, { detail: { userId, shortcuts: kept } }));
   return kept;
+}
+
+export const choicesOf = ({ left, right, pins }) => ({ left, right, pins: [...pins] });
+export const sameChoices = (a, b) => JSON.stringify(choicesOf(a)) === JSON.stringify(choicesOf(b));
+
+/** The choices the account held when this device last heard from it, or null if it never has. */
+export function readAccountChoices(userId, storage = store()) {
+  const saved = load(BASE_PREFIX + userId, storage);
+  return Array.isArray(saved?.pins) ? choicesOf(saved) : null;
+}
+export function writeAccountChoices(userId, shortcuts, storage = store()) {
+  keep(BASE_PREFIX + userId, choicesOf(shortcuts), storage);
+}
+
+/** What this device changed since `base`, applied to what the account holds now.
+ *  A device that has not heard from the account can add to it, never wipe it. */
+export function mergeShortcuts(base, device, account) {
+  const was = base ?? EMPTY_SHORTCUTS;
+  const same = JSON.stringify(was.pins) === JSON.stringify(account.pins);
+  const pins = same ? device.pins : [
+    ...account.pins.filter(id => device.pins.includes(id) || !was.pins.includes(id)),
+    ...device.pins.filter(id => !was.pins.includes(id) && !account.pins.includes(id)),
+  ];
+  const side = name => (device[name] === was[name] ? account[name] : device[name]);
+  return cleanShortcuts({ left: side('left'), right: side('right'), pins, places: { ...account.places, ...device.places } });
 }
 
 /** The account copy holds the choices, never the list of pages visited. */
@@ -147,13 +187,14 @@ export function describePlace(id, places = {}) {
   return entry?.href ? { id, kind: 'feature', label: entry.label, image: null, href: entry.href } : null;
 }
 
-const many = (count, one) => `${count} ${one}${count === 1 ? '' : 's'}`;
 /** What is happening at a page or room now: live tables first, then posts since the last visit. */
-export function placeActivity(now, seen) {
-  if (now?.tables > 0) return { short: `${now.tables} Live`, long: many(now.tables, 'Table') + ' Live' };
+export function placeActivity(now, seen, words = null) {
+  const say = (name, ...values) => phrase(words, name, ...values);
+  if (now?.tables > 0) return { short: say('gLiveShort', now.tables), long: say(now.tables === 1 ? 'gLive1' : 'gLive', now.tables) };
   const since = Date.parse(seen);
   const posts = Number.isFinite(since) ? (now?.posts ?? []).filter(at => Date.parse(at) > since).length : 0;
-  return posts ? { short: `${posts > 9 ? '9+' : posts} New`, long: posts > 9 ? '9+ New Posts' : many(posts, 'New Post') } : null;
+  const shown = posts > 9 ? '9+' : posts;
+  return posts ? { short: say('gNewShort', shown), long: say(posts === 1 ? 'gPost1' : 'gPosts', shown) } : null;
 }
 
 /** Pins first and in the player's order, then what the row would show anyway. */

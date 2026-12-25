@@ -2917,7 +2917,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <button type="button" className={isSaved ? 'is-active' : ''} onClick={handleSaveVenue}>
                     {isSaved ? 'Saved' : 'Save Venue'}
                   </button>
-                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={getAuthUser()?.id} starColor="#86daff" />}
+                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={clientAuthUser?.id} starColor="#86daff" />}
                   {!locationConflict && <button type="button" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
                 </>
               )}

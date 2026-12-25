@@ -570,7 +570,7 @@
       "{ max: 600, windowMs: 60000, scope: 'hub-navigation', sampled: true }": "Sized for a card room of 200 players on one address, each opening three Hub features a minute. Nobody waits on a count, so past the cap it is sampled (202, not stored), never refused."
     },
     "pages/api/hub/places.js": {
-      "{ max: 600, windowMs: 60000, scope: 'hub-places' }": "Sized for a card room of 200 players on one address, each opening or returning to the Hub up to three times a minute: one read per opening, at most one a minute while it stays open (useHubShortcuts FRESH_MS). A refused read keeps the saved names."
+      "{ max: 600, windowMs: 60000, scope: 'hub-places' }": "Sized for a card room of 200 players on one address, each with the Hub on screen: one read a minute by timer (useHubShortcuts FRESH_MS), plus one when it is opened and one for each pin changed. A refused read keeps the saved names."
     },
     "pages/api/hub/switches.js": {
       "{ max: 600, windowMs: 60000, scope: 'hub-switches' }": "Sized for a card room of 200 players on one address opening the Hub three times a minute; one read per page load, answered at the edge for 15 seconds. A refused read leaves every feature on."

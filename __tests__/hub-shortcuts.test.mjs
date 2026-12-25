@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   EMPTY_SHORTCUTS, MAX_PINS, accountCopy, cleanShortcuts, describePlace, isPlace, movePinUp, pagePlaceId, readShortcuts,
-  countedAs, isRemembered, placeActivity, playerPlace, roomPlace, rowHeading, rowIds, togglePin, withAnswer, withPlace, writeShortcuts,
+  countedAs, isRemembered, mergeShortcuts, placeActivity, playerPlace, roomPlace, rowHeading, rowIds, togglePin, withAnswer, withPlace, writeShortcuts,
 } from '../src/lib/hub/shortcuts.mjs';
 import { navigationReport } from '../src/lib/admin/hubNavigation.mjs';
 import { validCount } from '../src/lib/hub/navigationCounts.mjs';
-import { gamesStrip } from '../src/lib/hub/myGames.mjs';
+import { gamesStrip, leftClub } from '../src/lib/hub/myGames.mjs';
 import { RECENT_WORLD_CARD_IDS, normalizeRecentWorldVisits, resolveRecentWorldCardId, selectRecentWorldCards } from '../src/state/recentWorldVisits.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -182,8 +182,71 @@ test('pins are counted by kind, and only from places and spots on the list', () 
 
 test('saving goes through the shared preference writer and refreshes the live games', () => {
   const hook = read('src/hooks/useHubShortcuts.js');
-  assert.match(hook, /saveHubPreferences\(supabase, userId, \{ shortcuts: accountCopy\(next\) \}\)/);
+  assert.match(hook, /saveHubPreferences\(supabase, userId, current => \{/, 'built on what the account holds at that moment');
+  assert.equal(hook.match(/saveHubPreferences\(/g).length, 1, 'one way to save');
   assert.match(hook, /dispatchEvent\(new Event\(GAMES_STALE\)\)/);
   assert.match(read('src/hooks/useHubGames.js'), /addEventListener\(GAMES_STALE, again\)/);
   assert.match(read('src/world/WorldHub.tsx'), /dynamic\(\(\) => import\('\.\/HubShortcutsPanel'\)/);
+});
+
+test('two devices add to one account and neither wipes the other', () => {
+  const has = (pins, more) => ({ ...EMPTY_SHORTCUTS, pins, ...more });
+  const merged = (base, device, account) => mergeShortcuts(base, device, account);
+  assert.deepEqual(merged(null, has(['news']), has(['trivia', 'training'], { left: 'news' })), has(['trivia', 'training', 'news'], { left: 'news', places: {} }), 'a new device adds, never erases');
+  assert.deepEqual(merged(has(['news', 'trivia']), has(['trivia']), has(['news', 'trivia', 'training'])).pins, ['trivia', 'training'], 'a removal here stands beside a pin added there');
+  assert.deepEqual(merged(has(['news']), has(['news', 'trivia']), has([])).pins, ['trivia'], 'a removal there stands beside a pin added here');
+  assert.deepEqual(merged(has(['news', 'trivia']), has(['trivia', 'news']), has(['news', 'trivia'])).pins, ['trivia', 'news'], 'the order chosen here is kept');
+  assert.equal(merged(has([], { right: 'none' }), has([], { right: 'none' }), has([], { right: 'news' })).right, 'news', 'an untouched box follows the account');
+  assert.equal(merged(has([]), has(['news', 'trivia', 'training', 'messenger', 'tournaments'].slice(0, 1)), has(['trivia', 'training', 'messenger', 'tournaments'])).pins.length, MAX_PINS);
+});
+
+test('a choice survives a save that failed, and full storage never brings back an old one', () => {
+  const box = storage();
+  writeShortcuts('u', { ...EMPTY_SHORTCUTS, pins: ['news'] }, box);
+  const full = { ...box, setItem: () => { throw new Error('QuotaExceededError'); } };
+  writeShortcuts('u', { ...EMPTY_SHORTCUTS, pins: ['news', 'trivia'] }, full);
+  assert.deepEqual(readShortcuts('u', full).pins, ['news', 'trivia']);
+  writeShortcuts('u', { ...EMPTY_SHORTCUTS, pins: ['trivia'] }, box);
+  assert.deepEqual(readShortcuts('u', box).pins, ['trivia']);
+  const hook = read('src/hooks/useHubShortcuts.js');
+  assert.match(hook, /if \(!sameChoices\(merged, account\)\) await saveToAccount\(userId\)/, 'what never reached the account is sent on the next visit');
+});
+
+test('a club the player left is marked, and an unread answer never says so', () => {
+  assert.equal(leftClub('club:' + CLUB, { clubs: [] }), true);
+  for (const games of [null, {}, { clubs: [{ id: CLUB }] }]) assert.equal(leftClub('club:' + CLUB, games), false);
+  assert.equal(leftClub(page, { clubs: [] }), false);
+  const panel = read('src/world/HubShortcutsPanel.jsx');
+  assert.match(panel, /clubs = null/);
+  assert.match(panel, /const isGone = missing && \(missing\.gone \|\| \(clubs && /);
+  assert.match(read('src/world/WorldHub.tsx'), /clubs=\{liveGames\?\.clubs \?\? null\}/);
+});
+
+test('an agent opens their own cash out queue; management opens the cashier', () => {
+  const games = staff => ({ club: { id: CLUB, name: 'KINGS CLUB' }, clubs: [{ id: CLUB }], requests: { toMe: 1, waiting: 1, clubId: CLUB, staff } });
+  assert.equal(gamesStrip(games(false)).side.href, `/hub/club-arena/agent-dashboard?club=${CLUB}&tab=cashouts`);
+  assert.equal(gamesStrip(games(true)).side.href, `/hub/club-arena/clubs/${CLUB}/cashier`);
+});
+
+test('a tournament bagged for another day is kept but never leads', () => {
+  const strip = gamesStrip({ club: { id: CLUB, name: 'KINGS CLUB' }, entered: { id: 't', startsAt: '2026-12-20T10:00:00Z', live: false, bagged: true } });
+  assert.deepEqual([strip.kind, strip.side.title, strip.side.detail], ['club', 'Your Tournament', 'Chips Bagged For The Next Day']);
+});
+
+test('the strip speaks the chosen language, with that language\'s clock and numbers', async () => {
+  const { loadTranslation } = await import('../src/lib/hub/display.mjs');
+  const now = new Date(2026, 11, 25, 12, 0);
+  const games = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { tables: 14, seats: 1, unionTables: 14 } }, freeBuy: { id: 'f', startsAt: new Date(2026, 11, 25, 19, 30) } };
+  const english = JSON.stringify(gamesStrip(games, now));
+  for (const language of ['es', 'pt', 'fr', 'de']) {
+    const words = await loadTranslation(language);
+    const { main, side } = gamesStrip(games, now, { words, language });
+    assert.match(side.detail, /^19:30$/, language);
+    for (const text of [main.detail, main.brief, side.title]) assert.doesNotMatch(text, /Tables|Seat|Open|Next|undefined|\{\d\}/, language + ': ' + text);
+    assert.notEqual(JSON.stringify({ main, side }), english);
+  }
+});
+
+test('a long name in the second box can never take more than half of the strip', () => {
+  assert.match(read('src/world/HubGames.module.css'), /grid-auto-columns: fit-content\(50%\)/);
 });

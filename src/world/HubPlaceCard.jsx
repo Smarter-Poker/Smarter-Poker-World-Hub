@@ -5,7 +5,7 @@ import FeatureIcon from './components/FeatureIcon';
 import styles from './HubPlaceCard.module.css';
 
 /** A saved page, club, player, room or feature that has no card art of its own. */
-export function HubPlaceCard({ place, goneText = 'No Longer Here', onGone }) {
+export function HubPlaceCard({ place, goneText = 'No Longer Here', openText = 'Open', onGone }) {
     const inside = <>
         <span className={styles.picture} aria-hidden="true">
             {place.kind === 'feature' ? <FeatureIcon id={place.id} /> : <b>{place.label.slice(0, 1).toUpperCase()}</b>}
@@ -21,7 +21,7 @@ export function HubPlaceCard({ place, goneText = 'No Longer Here', onGone }) {
         style: { '--longest': longest },
         className: `${styles.card} ${place.gone ? styles.gone : ''} sp-no-press`,
         'data-hub-place': place.id,
-        'aria-label': place.gone ? `${place.label}: ${goneText}` : `Open ${place.label}${place.activity ? `, ${place.activity.long}` : ''}`,
+        'aria-label': place.gone ? `${place.label}: ${goneText}` : `${openText} ${place.label}${place.activity ? `, ${place.activity.long}` : ''}`,
     };
     // A page that no longer exists opens the editor, never a dead link.
     if (place.gone) return <button type="button" {...common} onClick={onGone}>{inside}</button>;

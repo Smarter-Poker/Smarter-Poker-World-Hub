@@ -2,21 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 import * as shortcuts from '../src/lib/hub/shortcuts.mjs';
+import * as privatePageViewer from '../src/lib/social/privatePageViewer.mjs';
 
 const ME = '00000000-0000-4000-8000-00000000000a';
 const [OPEN, PRIVATE, MINE, LOST] = [1, 2, 3, 4].map(n => '00000000-0000-4000-8000-00000000000' + n);
 const TABLES = {
   social_pages: [
     { id: OPEN, name: 'Club JAQK', avatar_url: null, is_public: true, owner_id: 'x' },
-    { id: PRIVATE, name: 'Secret', is_public: false, owner_id: 'x' }, { id: MINE, name: 'My Draft', is_public: false, owner_id: ME },
+    { id: PRIVATE, name: 'Secret', is_public: false, owner_id: 'x', linked_entity_type: 'club', linked_entity_id: 'c' }, { id: MINE, name: 'My Draft', is_public: false, owner_id: ME },
   ],
   profiles: [{ id: OPEN, username: 'dan', display_name: 'Dan', status: 'active' }, { id: PRIVATE, username: 'bad', status: 'Banned' }],
   poker_venues: [{ id: 7, name: 'Room', is_active: true }, { id: 8, name: 'Shut', is_active: false }],
   social_page_posts: [{ page_id: OPEN, created_at: '2026-12-25T10:00:00Z' }],
 };
-function database(broken = []) {
+function database(broken = [], more = {}) {
   return { from: table => {
-    const answer = broken.includes(table) ? { data: null, error: new Error('offline') } : { data: TABLES[table], error: null };
+    const answer = broken.includes(table) ? { data: null, error: new Error('offline') } : { data: more[table] ?? TABLES[table] ?? [], error: null };
     const query = { then: (done, fail) => Promise.resolve(answer).then(done, fail) };
     for (const step of ['select', 'in', 'eq', 'or', 'gte', 'order', 'limit']) query[step] = () => query;
     return query;
@@ -27,7 +28,7 @@ async function ask(ids, { db = database(), session = { user: { id: ME, role: 'au
   res.end = () => { res.headersSent = true; };
   const route = await loadModule('pages/api/hub/places.js', {
     serverAuth: { getServerUserWithFallback: async () => session }, apiSupabase: { getServiceSupabase: () => db },
-    apiRateLimit: { applyRateLimit: () => true, LIMITS: {} }, shortcuts,
+    apiRateLimit: { applyRateLimit: () => true, LIMITS: {} }, shortcuts, privatePageViewer,
     clubLiveSnapshot: { fetchLiveSnapshotsForPages: live, fetchLiveSummariesForVenues: async () => ({ liveByVenueId: new Map() }) },
   }, createRouteContext());
   await route.namespace.default({ method: 'GET', headers: {}, query: { ids: ids.join(',') } }, res);
@@ -44,6 +45,9 @@ test('open pages, players and rooms answer; private, banned, closed and missing 
   assert.deepEqual(plain(body.found['player:' + OPEN]), { name: 'Dan', image: null, slug: 'dan' });
   assert.ok(body.found['page:' + MINE], 'an owner keeps their own private page');
   assert.ok(!JSON.stringify(body).includes('Secret'));
+  const asMember = await ask(['page:' + PRIVATE], { db: database([], { club_members: [{ club_id: 'c' }] }) });
+  assert.equal(asMember.body.found['page:' + PRIVATE].name, 'Secret', 'a member of the linked club can open it, so it is not gone');
+  assert.equal((await ask(['page:' + PRIVATE], { db: database(['club_members']) })).statusCode, 503, 'membership that could not be read is not a no');
 });
 
 test('a failed read never calls a pin gone, and a failed live count never hides one', async () => {
