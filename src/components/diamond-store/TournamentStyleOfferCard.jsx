@@ -72,7 +72,15 @@ export default function TournamentStyleOfferCard({
         </span>
         <span className={styles.strip}>
           <span className={styles.copy}>
-            <span className={styles.description}>{offer.description}</span>
+            {(offer.toDo || []).length > 0 ? (
+              <span className={styles.toDo}>
+                {offer.toDo.map((step, index) => (
+                  <span key={step}><b>{index + 1}.</b> {step}</span>
+                ))}
+              </span>
+            ) : (
+              <span className={styles.description}>{offer.description}</span>
+            )}
             <span className={styles.metaRow}>
               <span className={styles.meta}>
                 {categoryLabel(offer.category)}{timeValue ? ` · ${timeValue}` : ''}

@@ -1249,6 +1249,11 @@ export default function UnifiedEarnFeed() {
             <p className={styles.trackingHeadsUp}>
               Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion
             </p>
+            {(selected.toDo || []).length > 0 ? (
+              <ol role="list" aria-label="What You Do">
+                {selected.toDo.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+            ) : null}
             {(selected.warnings || []).length > 0 ? (
               <p className={styles.disclosure}>Before You Start: {selected.warnings.join(', ')}</p>
             ) : null}
