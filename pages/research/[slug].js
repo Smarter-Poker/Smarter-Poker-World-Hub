@@ -103,6 +103,11 @@ function reportJsonLd(report) {
         url: ogImageUrl,
         contentUrl: ogImageUrl,
         caption: `${report.title} - Smarter.Poker Research`,
+        license: 'https://creativecommons.org/licenses/by/4.0/',
+        acquireLicensePage: url,
+        creditText: 'Smarter.Poker Research Division',
+        copyrightNotice: 'Copyright Smarter Software Inc.',
+        creator: { '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'Smarter.Poker Research Division' },
       },
       about: { '@id': `${url}#dataset` },
       speakable: {
