@@ -198,7 +198,7 @@ export function buildStrategyDeskPrompt(spots = []) {
         'Say "solver" only when the verdict starts with "Solver Verdict", and "Nash" only when it starts with "Nash Verdict". Do not copy sentences from the explanation.',
         `headline: Title Case (every word capitalised), 16 to ${STRATEGY_HEADLINE_MAX} characters, a fresh headline about the lesson, not the spot title.`,
         'lead: one or two sentences, 12 to 40 words, telling the reader what to weigh before choosing, without giving the answer away. Use an empty string when "leadRoom" is under 80.',
-        `analysis: one or two short paragraphs, 40 to ${STRATEGY_ANALYSIS_AIM_WORDS} words in all and never more than ${STRATEGY_ANALYSIS_MAX_CHARS} characters, explaining the verdict.`,
+        `analysis: two short paragraphs of two sentences each, 45 to ${STRATEGY_ANALYSIS_AIM_WORDS} words in all and never more than ${STRATEGY_ANALYSIS_MAX_CHARS} characters, explaining the verdict: first why the correct option is right, then why the tempting alternative costs more.`,
         `takeaway: one sentence, 8 to 24 words, at most ${STRATEGY_TAKEAWAY_MAX_CHARS} characters, a rule the reader can take to the table.`,
         'answerKey: the key of the correct option, exactly as given.',
         'No em dashes, no en dashes, no hyphens used as dashes, no arrows, no tildes, no dollar signs, no emoji, no links.',
@@ -209,7 +209,7 @@ export function buildStrategyDeskPrompt(spots = []) {
 }
 
 /**
- * The second and last ask: each refused write-up goes back with what was wrong
+ * A further ask: each refused write-up goes back with what was wrong
  * with it. Same rules, same checks. Pure.
  */
 export function buildStrategyCorrectionPrompt(refused = []) {
@@ -278,13 +278,16 @@ export async function runStrategyDesk(
     }
     const bySlug = new Map(written.map((w) => [str(w?.slug), w]));
     // On 2026-12-24 all three were refused for length, and the writer was never
-    // told. A refused write-up is asked for once more with its problem, when the
+    // told. A refused write-up is asked for again with its problem, at most twice, when the
     // first answer came quickly enough to leave the refresh time for a second.
-    const refused = queue
-        .map((spot) => ({ spot, raw: bySlug.get(spot.slug), ...checkStrategyWriteup(spot, bySlug.get(spot.slug)) }))
-        .filter((r) => !r.writeup);
-    if (refused.length && clock() - askedAt <= correctWithinMs) {
-        summary.corrected = refused.length;
+    const stillRefused = () =>
+        queue
+            .map((spot) => ({ spot, raw: bySlug.get(spot.slug), ...checkStrategyWriteup(spot, bySlug.get(spot.slug)) }))
+            .filter((r) => !r.writeup);
+    for (let ask = 0; ask < 2; ask += 1) {
+        const refused = stillRefused();
+        if (!refused.length || clock() - askedAt > correctWithinMs) break;
+        summary.corrected = (summary.corrected || 0) + refused.length;
         try {
             const { system, user } = buildStrategyCorrectionPrompt(refused);
             for (const w of parseSpots(await writer({ system, user, apiKey, fetchImpl }))) {
@@ -293,6 +296,7 @@ export async function runStrategyDesk(
             }
         } catch (err) {
             summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+            break;
         }
     }
     for (const spot of queue) {

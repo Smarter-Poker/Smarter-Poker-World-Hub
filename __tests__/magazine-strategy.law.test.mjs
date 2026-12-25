@@ -338,7 +338,7 @@ test('STRAT 6: the daily refresh runs the Strategy Desk, banks what passes and r
 
 test('STRAT 8: the desk asks for what fits, and a refused write-up goes back once with what to correct', async () => {
     // On 2026-12-24 the desk asked for up to 90 words in 410 characters, and refused all three it got.
-    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/40 to (\d+) words in all/)[1]);
+    const longest = Number(desk.buildStrategyDeskPrompt([]).system.match(/45 to (\d+) words in all/)[1]);
     assert.ok(longest * 6.5 <= desk.STRATEGY_ANALYSIS_MAX_CHARS, 'the words asked for fit the characters allowed');
     assert.ok(longest >= 50);
 
@@ -355,7 +355,9 @@ test('STRAT 8: the desk asks for what fits, and a refused write-up goes back onc
         return JSON.stringify({ spots: [{ slug: icm.slug, ...(asks.length === 1 ? long : VALID) }] });
     };
     const out = await desk.runStrategyDesk(sb, { period: '2026-12', apiKey: 'k', writer: writer() });
-    assert.equal(asks.length, 2, 'asked once more, and only once');
+    // The other two spots are never answered, so the desk asks its last time and stops.
+    assert.equal(asks.length, 3, 'two corrections at most');
+    assert.doesNotMatch(asks[2], new RegExp(icm.slug), 'the corrected one is done');
     assert.match(asks[1], /analysis length: \d+ words and \d+ characters, allowed 35 to 95 words and at most \d+ characters/, 'it is told what to correct');
     assert.equal(out.written, 1);
     assert.deepEqual(banked, ['row']);

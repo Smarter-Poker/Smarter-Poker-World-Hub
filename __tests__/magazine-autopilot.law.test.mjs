@@ -496,15 +496,16 @@ test('AUTO 13: a refresh written by the backup finishes inside the five minutes 
     assert.ok(callMs + startMs + callMs + correctMs + callMs + 40_000 < limitMs, 'the slowest refresh still finishes');
 
     const { runOwnWordsDesk } = await import('../src/lib/magazine/ownWords.mjs');
-    const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_briefs', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
-    const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: rows, error: null }) };
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, issue_period: '2026-12', section: 'news_brief', source_type: 'poker_news', headline: `Outlet Story ${i}`, deck: 'x', body_text: 'x', metadata_json: { byline: 'An Outlet' } }));
+    const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: rows, error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
     const sb = { from: () => chain };
     const run = async (writer, opts = {}) => runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', limit: 30, writer, ...opts });
 
     let open = 0;
     let most = 0;
     let calls = 0;
-    const seen = await run(async () => {
+    const seen = await run(async ({ user }) => {
+        if (/These versions were refused/.test(user)) return '{"stories":[]}';
         calls += 1;
         most = Math.max(most, ++open);
         await new Promise((r) => setTimeout(r, 5));
@@ -517,7 +518,7 @@ test('AUTO 13: a refresh written by the backup finishes inside the five minutes 
 
     let now = 0;
     const late = await run(async () => { now += 30_000; return '{"stories":[]}'; }, { lanes: 1, startWithinMs: 50_000, clock: () => now });
-    assert.equal(late.waiting, 18, 'two batches ran; the rest wait for the next run');
+    assert.equal(late.waiting, 24, 'one batch and its correction ran; the rest wait for the next run');
     assert.deepEqual(late.errors, []);
 
     const refused = await run(async () => { throw new Error('feature wire writer answered 400'); });
