@@ -222,3 +222,11 @@ test('the survey says one length everywhere, and a pass that was not saved is no
   }
   assert.match(read('pages/api/player-survey/complete.js'), /error: scoreError[\s\S]{0,400}if \(scoreError\) throw scoreError;/);
 });
+
+test('the feed keeps the names Club Arena reads', () => {
+  // Club Arena: tests/promotions-keep-their-wiring.law.test.tsx reads the same names.
+  // Until 2026-12-25 it looked for others, so its Referral Progress card never showed.
+  assert.match(read('pages/api/offerwall/feed.js'), /const empty = \{ totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 \}/);
+  const aggregate = read('src/lib/offerwall/feed/aggregate.mjs');
+  for (const name of ['details', 'listingProof', 'canClaimMissing', 'claimSubmitted']) assert.match(aggregate, new RegExp(`\\b${name}\\b`));
+});
