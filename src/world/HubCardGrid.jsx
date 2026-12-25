@@ -25,11 +25,11 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
         <nav ref={scroller} className={styles.grid} aria-label="All Hub Cards" data-hub-grid={simple ? 'simple' : 'cards'}
             lang={display?.language} {...(display ? displayAttributes(display) : {})}
             onScroll={event => saveGridScroll(section, event.currentTarget.scrollTop)}>
-            <HubGames strip={games} inGrid />
+            <HubGames strip={games} inGrid label={phrase(words, 'gGames')} />
             {onCustomize && <section className={styles.shortcuts} aria-labelledby="hub-grid-shortcuts" data-hub-grid-shortcuts>
                 <h2 id="hub-grid-shortcuts">{phrase(words, 'rowMine')}</h2>
                 <button type="button" aria-haspopup="dialog" data-hub-customize onClick={onCustomize}>{phrase(words, pins.length ? 'cutEdit' : 'add')}</button>
-                {pins.length > 0 && <WorldCardList cards={pins} onOrbSelect={onOrbSelect} goneText={phrase(words, 'cutGone')} onGone={onCustomize} />}
+                {pins.length > 0 && <WorldCardList cards={pins} onOrbSelect={onOrbSelect} goneText={phrase(words, 'cutGone')} openText={phrase(words, 'openIt')} onGone={onCustomize} />}
             </section>}
             <div className={simple ? styles.rows : styles.cells}>
                 {[...orbs].sort((a, b) => rank(a.id) - rank(b.id)).map((orb, index) => (

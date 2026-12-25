@@ -58,6 +58,7 @@ const ALLOWED = {
     'pages/api/poker/engine/tables.js': { cap: 60, worst: 8, how: 'lobby list every 8 s' },
     'pages/api/poker/leaderboards.js': { cap: READ, worst: 1, how: 'refresh every 60 s' },
     'pages/api/vip/check-status.js': { cap: READ, worst: 5, how: 'AvatarContext asks once per session start; only when the server does not answer does it ask again after 2, 5, 10, 20 and then every 30 s (calls at 0, 2, 7, 17, 37 s in the worst first minute, 2 a minute after), and it stops at the first answer' },
+    'pages/api/hub/places.js': { cap: 600, worst: 2, how: 'names and live counts for pinned places once a minute while the Hub is on screen (FRESH_MS), and once more when a pin is changed' },
     'pages/api/hub/my-games.js': { cap: 600, worst: 2, how: 'Hub games strip once a minute while the Hub is on screen (FRESH_MS), and once on return after a minute away' },
     'pages/api/poker/live-tables.js': { cap: READ, worst: 9, how: 'live feed every 2 min, lobby map every 15 min, one read per compared room (4 at most), one per submitted search' },
     'pages/api/poker/platform-counts.js': { cap: READ, worst: 61, how: 'live count re-read at most once a second after a live update (60), lobby every 5 min (1)' },

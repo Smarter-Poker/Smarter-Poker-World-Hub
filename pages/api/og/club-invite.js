@@ -48,8 +48,14 @@ export default async function handler(req) {
 
     const clubName = invite?.club?.name || 'Smarter.Poker Club Arena';
     const alias = invite?.inviter?.alias || 'A Friend';
+    const rawOffer = String(searchParams.get('offer') || '').trim().toLowerCase();
+    const offerBadge = rawOffer === 'ticket35'
+        ? { label: 'NIGHTLY $35,000 GTD - FREE TICKET INCLUDED', color: '#38bdf8', border: 'rgba(56,189,248,0.75)', bg: 'rgba(56,189,248,0.14)' }
+        : rawOffer === 'chips25'
+            ? { label: '25 FREE BANKROLL BUILDER CHIPS', color: '#34d399', border: 'rgba(52,211,153,0.75)', bg: 'rgba(16,185,129,0.14)' }
+            : null;
     const lines = inviteFigureLines(invite?.club);
-    const logoSize = lines.length > 2 ? 110 : 180;
+    const logoSize = (lines.length > 2 || offerBadge) ? 120 : 180;
     const clubNumber = invite?.club?.club_id;
     const logo = await embeddableLogo(invite?.club?.logo_url, { types: LOGO_TYPES, origin: SITE, maxBytes: CLUB_LOGO_MAX_BYTES });
 
@@ -71,6 +77,24 @@ export default async function handler(req) {
                 <div style={{ display: 'flex', fontSize: 26, fontWeight: 800, color: '#f5c542', letterSpacing: 2 }}>
                     SMARTER.POKER CLUB ARENA
                 </div>
+                {offerBadge ? (
+                    <div
+                        style={{
+                            display: 'flex',
+                            marginTop: 14,
+                            fontSize: 24,
+                            fontWeight: 800,
+                            color: offerBadge.color,
+                            border: `2px solid ${offerBadge.border}`,
+                            background: offerBadge.bg,
+                            borderRadius: 999,
+                            padding: '8px 24px',
+                            letterSpacing: 1,
+                        }}
+                    >
+                        {offerBadge.label}
+                    </div>
+                ) : null}
                 <div
                     style={{
                         display: 'flex',

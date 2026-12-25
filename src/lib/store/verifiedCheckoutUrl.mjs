@@ -1,4 +1,3 @@
-import { VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { normalizeVipReceipt } from './vipSignupReceipt.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 const MAX_CHECKOUT_URL_LENGTH = 4096;
@@ -192,13 +191,6 @@ export function subscriptionCheckoutOfferConfirmation(accountIdValue, rawPlan) {
      is then part of the reviewed terms, and the API refuses the checkout if
      its own decision differs. Absent means the regular price. */
   const introCents = rawPlan.introCents;
-  const comebackCents = rawPlan.comebackCents;
-  if (comebackCents != null) {
-    if (introCents != null || plan !== VIP_COMEBACK_OFFER.plan ||
-        unitCents !== VIP_COMEBACK_OFFER.regularCents || comebackCents !== VIP_COMEBACK_OFFER.firstPeriodCents) return null;
-    return Object.freeze({ version: 1, accountId, type: 'subscription', currency: 'usd',
-      plan, interval, quantity: 1, unitCents, totalCents: comebackCents, comebackCents });
-  }
   if (introCents !== undefined && introCents !== null) {
     if (
       plan !== VIP_INTRO_OFFER.plan ||

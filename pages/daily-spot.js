@@ -6,6 +6,7 @@ import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertB
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import SmarterShareableResultCard from '../src/components/seo/SmarterShareableResultCard';
+import SmarterPokerLeakQuiz from '../src/components/seo/SmarterPokerLeakQuiz';
 import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
@@ -541,6 +542,8 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
             </div>
           )}
         </section>
+
+        <SmarterPokerLeakQuiz />
 
         <SmarterShareableResultCard
           path="/daily-spot"

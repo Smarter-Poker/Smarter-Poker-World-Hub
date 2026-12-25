@@ -64,7 +64,7 @@ test('the charge is the member\'s own record: first after the $1 month, next aft
   const ask = (input) => readVipNextCharge(database(input), ME, now);
   assert.deepEqual(await ask({ row: CARD, signup: SIGNUP }), CHARGE);
   assert.equal((await ask({ row: CARD, signup: SIGNUP, renewals: [{ stripe_subscription_id: 'sub_1' }] })).first, false);
-  // A comeback subscription is not the one the $1 was paid on.
+  // A later subscription is not the one the $1 was paid on.
   assert.equal((await ask({ row: { ...CARD, stripe_subscription_id: 'sub_2' }, signup: SIGNUP })).first, false);
   assert.equal((await ask({ row: CARD, signup: SIGNUP, errors: { vip_renewal_promo_awards: {} } })).first, false);
   assert.equal((await ask({ row: { ...CARD, price_usd: null }, signup: SIGNUP })).cents, null);

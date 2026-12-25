@@ -14,6 +14,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { CURRENT_MEMBER } from '../../../src/lib/clubMembership.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -63,7 +64,8 @@ export default async function handler(req, res) {
                   .eq('club_id', clubId),
               getSupabase().from('club_members')
                   .select('user_id, chip_balance, status')
-                  .eq('club_id', clubId).eq('status', 'active'),
+                  // in-list: bounded, two words
+                  .eq('club_id', clubId).in('status', CURRENT_MEMBER),
               getSupabase().from('chip_transactions')
                   .select('amount, created_at, transaction_type')
                   .eq('club_id', clubId)

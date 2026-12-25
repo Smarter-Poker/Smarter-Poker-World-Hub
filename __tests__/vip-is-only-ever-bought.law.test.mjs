@@ -6,9 +6,9 @@
  * that doesn't exist anymore, its $1 VIP Only." and "they can still get 500
  * diamonds for verifying there phone number".
  *
- * The only ways to hold VIP are to buy it WITH MONEY: the $1 first month, the
- * $10 comeback and $20 monthly Card subscription, card-paid gift terms, and
- * Lifetime by card. DIAMONDS DO NOT BUY VIP (Dan, 2026-12-22; section 7
+ * The only ways to hold VIP are to buy it WITH MONEY: the $1 first month and
+ * the $20 monthly Card subscription (there is no $10 price: Dan, 2026-12-25),
+ * card-paid gift terms, and Lifetime by card. DIAMONDS DO NOT BUY VIP (Dan, 2026-12-22; section 7
  * below): the first version of this law listed "paid Diamond terms" as a
  * purchase and allowlisted the Diamond route by name, which is how a Diamond
  * route survived an audit called "VIP is only ever bought". No promotion, signup bonus, welcome-back
@@ -208,7 +208,7 @@ test('law: the scanner sees a profile VIP write (it cannot pass by being blind)'
 // tools that are not purchases are listed with no app caller: naming one
 // anywhere in pages/ or src/ fails this law.
 const VIP_GRANTING_FUNCTIONS = Object.freeze({
-    // Stripe card: $1 first month, $10 comeback, $20 monthly, yearly; Lifetime by card.
+    // Stripe card: $1 first month, $20 monthly, yearly; Lifetime by card.
     apply_vip_subscription_projection: ['pages/api/store/webhooks/stripe.js'],
     settle_vip_lifetime_card_purchase_atomic: ['pages/api/store/webhooks/stripe.js'],
     reconcile_vip_lifetime_card_reversal_atomic: ['pages/api/store/webhooks/stripe.js'],

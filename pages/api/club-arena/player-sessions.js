@@ -10,6 +10,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { CURRENT_MEMBER } from '../../../src/lib/clubMembership.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -62,7 +63,8 @@ export default async function handler(req, res) {
                       profiles:user_id ( display_name, avatar_url, last_sign_in_at )
                   `)
                   .eq('club_id', clubId)
-                  .eq('status', 'active')
+                  // in-list: bounded, two words
+                  .in('status', CURRENT_MEMBER)
                   .order('chip_balance', { ascending: false })
                   .limit(100),
 

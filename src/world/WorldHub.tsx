@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { CarouselEngine } from './carousel/CarouselEngine';
 import { triggerHaptic, getHiddenCardIds, hydrateHiddenCardIds } from '../state/userPreferences';
 import { useRecentWorldVisits } from '../hooks/useRecentWorldVisits';
-import { getAuthUser } from '../lib/authUtils';
+import { getAuthUser, getAuthUserId } from '../lib/authUtils';
 import { openClubCommander } from '../lib/commander/openClubCommander';
 import { getOwnerOnlyHiddenCardIds, getRecentWorldHiddenCardIds } from '../config/ownerOnlyHubCards';
 import { useWorldStore } from '../state/worldStore';
@@ -39,7 +39,7 @@ import { phrase } from '../lib/hub/words.mjs';
 import { RecentWorldCards } from './RecentWorldCards';
 import { useHubGames } from '../hooks/useHubGames';
 import { useHubSwitches } from '../hooks/useHubSwitches';
-import { gamesStrip } from '../lib/hub/myGames.mjs';
+import { gamesStrip, leftClub } from '../lib/hub/myGames.mjs';
 import { OPEN_SEARCH } from '../lib/hub/openSearch.mjs';
 import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 import { HubTools, ExploreButton } from './HubTools';
@@ -403,7 +403,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
         // a first load Next is still settling and that promise can outlive us.
         if (!pendingPanel) return;
         if (pendingPanel === 'shortcuts') {
-            window.dispatchEvent(new Event('hub-open-shortcuts'));
+            openShortcuts();
         } else {
             setOpenPanel(pendingPanel === 'search' ? null : pendingPanel);
             setIsSearchOpen(true);
@@ -512,26 +512,39 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
             .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
     }, [avatarUser?.id]);
     // The player's own pins and blue boxes, and the pages they opened by name.
-    const { shortcuts, activity } = useHubShortcuts(avatarUser?.id ?? null, { sync: true });
+    const { shortcuts, activity } = useHubShortcuts(avatarUser?.id ?? null, { sync: true, words });
     const recentWorldIds = useMemo(() => [...recentWorldOptions.map((orb) => orb.id), ...Object.keys(shortcuts.places).filter((id) => isRemembered(id) && !shortcuts.places[id].gone)], [recentWorldOptions, shortcuts.places]);
     const [editingShortcuts, setEditingShortcuts] = useState(false);
+    // Shortcuts belong to an account, so a guest signs in first and lands back in the editor.
+    const openShortcuts = () => {
+        if (getAuthUserId()) setEditingShortcuts(true);
+        else router.push('/auth/login?redirect=' + encodeURIComponent('/hub?panel=shortcuts'));
+    };
+    const openLatest = useRef(openShortcuts);
+    openLatest.current = openShortcuts;
     useEffect(() => {
-        const open = () => setEditingShortcuts(true);
+        const open = () => openLatest.current();
         window.addEventListener('hub-open-shortcuts', open);
         return () => window.removeEventListener('hub-open-shortcuts', open);
     }, []);
     const { cardIds: recentCardIds, heading: suggestedHeading, recentIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const gamesFor = section || !isOn('live-games') ? null : avatarUser?.id;
-    const liveGames = useHubGames(gamesFor);
-    const clubPictures = new Map((liveGames?.clubs ?? []).map((club: any) => ['club:' + club.id, club.image]));
+    // The editor needs the player's clubs in every view, even where the strip is not shown.
+    const liveGames = useHubGames(gamesFor ?? (editingShortcuts && isOn('live-games') ? avatarUser?.id : null));
+    const liveClubs = new Map<string, any>((liveGames?.clubs ?? []).map((club: any) => ['club:' + club.id, club]));
     const placeOf = (id: string): any => {
         const place = describePlace(id, shortcuts.places);
-        return place && { ...place, image: place.image ?? clubPictures.get(id) ?? null, activity: activity[id] };
+        const club = liveClubs.get(id);
+        return place && {
+            ...place, label: club?.name || place.label, image: club?.image ?? place.image ?? null, activity: activity[id],
+            ...(leftClub(id, liveGames) ? { gone: true } : {}),
+        };
     };
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
     const games = gamesFor ? gamesStrip(liveGames, new Date(), {
         left: placeOf(shortcuts.left),
         right: shortcuts.right === 'none' ? 'none' : placeOf(shortcuts.right),
+        words, language: display.language,
     }) : null;
     // One slot under the cards. A held seat, or a home game that is tonight or
     // needs an answer, comes first; a later home game yields to games running now.
@@ -977,7 +990,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={customize} editText={phrase(words, 'cutEdit')} goneText={phrase(words, 'cutGone')} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={customize} editText={phrase(words, 'cutEdit')} goneText={phrase(words, 'cutGone')} openText={phrase(words, 'openIt')} gamesLabel={phrase(words, 'gGames')} />
                 {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} />}
                 </>}
 
@@ -1113,7 +1126,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
 
                 {editingShortcuts && avatarUser?.id && (
                     <HubErrorBoundary name="My Shortcuts" fallback={<></>}>
-                        <HubShortcutsPanel userId={avatarUser.id} clubs={liveGames?.clubs ?? []} manages={Boolean(liveGames?.requests)} recentIds={recentIds} words={words} display={display} onClose={() => setEditingShortcuts(false)} />
+                        <HubShortcutsPanel userId={avatarUser.id} clubs={liveGames?.clubs ?? null} manages={Boolean(liveGames?.requests)} recentIds={recentIds} words={words} display={display} onClose={() => setEditingShortcuts(false)} />
                     </HubErrorBoundary>
                 )}
 

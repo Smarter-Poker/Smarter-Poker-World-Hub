@@ -3055,6 +3055,12 @@
       "sha256": "cf8a6df67287958ea2e4d2ffa3f86acad077e1b5d62cb4d46d4a2df0af39778e",
       "installedVersion": "20261225191101",
       "installedName": "micro_task_funnel"
+    },
+    {
+      "path": "supabase/migrations/20261225191907_protect_ticket35_from_december_chip_trigger.sql",
+      "sha256": "a82a76bc73a3c0b751bfed2fd8a2e117751c0a0cced4d27fb34ecce53942a3c7",
+      "installedVersion": "20261225191907",
+      "installedName": "protect_ticket35_from_december_chip_trigger"
     }
   ]
 }

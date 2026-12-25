@@ -7,6 +7,7 @@ import { useSignInOpening } from '../../src/world/components/CinematicIntro';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useState, useEffect, useRef } from 'react';
+import Head from 'next/head';
 import useSignupReferral from '../../src/components/auth/useSignupReferral';
 import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
@@ -26,6 +27,11 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import {
+  writeRecentSignupHint,
+  readRecentSignupHint,
+  clearRecentSignupHint,
+} from '../../src/lib/acquisition/recentSignupHint.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { validateSignupEmail, needsEmailRepair } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
@@ -636,6 +642,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     if (clubCompletion && !fired.has('completed')) {
       fired.add('completed');
       try {
+        writeRecentSignupHint(window.localStorage, { provider: 'account', alias: clubCompletion.alias || '' });
+      } catch { /* storage unavailable */ }
+      try {
         if (typeof capture === 'function') capture('invite_signup_completed', { ...baseProps, alias: clubCompletion.alias });
       } catch { /* analytics never blocks signup */ }
       return;
@@ -841,6 +850,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [resendNote, setResendNote] = useState('');
   const [signupClubPath, setSignupClubPath] = useState(null);
   const [existingAccount, setExistingAccount] = useState(false);
+  const [recentSignupHint, setRecentSignupHint] = useState(null);
+  useEffect(() => {
+    try {
+      const hint = readRecentSignupHint(window.localStorage);
+      if (hint) setRecentSignupHint(hint);
+    } catch { /* storage may be unavailable */ }
+  }, []);
+  const dismissRecentSignupHint = () => {
+    setRecentSignupHint(null);
+    try { clearRecentSignupHint(window.localStorage); } catch { /* storage may be unavailable */ }
+  };
   const signInToExistingAccount = () => {
     try { sessionStorage.setItem('login_email_prefill', formData.email.trim().toLowerCase()); } catch { /* storage may be unavailable */ }
     router.push(authSwitchHref('/auth/login', router.query));
@@ -1440,6 +1460,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const { data, error } = oauthResp || {};
       if (error) throw error;
       if (!data?.url) throw new Error('Unable To Start Sign In.');
+      try {
+        writeRecentSignupHint(window.localStorage, { provider, alias: formData?.email || '' });
+      } catch { /* storage unavailable */ }
       await opening;
       window.location.assign(data.url);
     } catch (err) {
@@ -1788,6 +1811,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             seo_funnel_sid: seoFunnelSid,
             ...ftProps,
           });
+          try {
+            writeRecentSignupHint(window.localStorage, { provider: 'email', alias: formData.username || formData.email });
+          } catch { /* storage unavailable */ }
           // For auto-confirmed signups (session present), defer reportSignupConversion
           // until AFTER resolveSignupClubPath claims & joins the club so
           // /api/meta/complete-registration sees club_invite_attributions + club_members.
@@ -2421,6 +2447,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   return (
     <>
       {OpeningComponent}
+      {typeof Head === 'function' && (
+        <Head>
+          <link rel="preconnect" href="https://www.facebook.com" />
+          <link rel="preconnect" href="https://graph.facebook.com" />
+          <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
+        </Head>
+      )}
       <SEOHead
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
@@ -2682,6 +2715,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
               We Filled In The Details You Already Gave Us. Check Them, Then Choose A Password.
             </p>
+          )}
+          {formStep === 1 && recentSignupHint && (
+            <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-returning-device-hint">
+              <strong>Already Created An Account On This Device?</strong>{' '}
+              <span>
+                You Recently Started Signing Up With {recentSignupHint.providerLabel}
+                {recentSignupHint.maskedAlias ? ` (${recentSignupHint.maskedAlias})` : ''}. Sign In Instead So You Keep Your Free Bonus Eligibility.
+              </span>{' '}
+              <button type="button" className="bridge-link" data-testid="signup-returning-device-signin" onClick={signInToExistingAccount}>
+                Sign In To Your Account
+              </button>{' '}
+              ·{' '}
+              <button type="button" className="bridge-link" data-testid="signup-returning-device-dismiss" onClick={dismissRecentSignupHint}>
+                Dismiss
+              </button>
+            </div>
           )}
           {formStep === 1 && (() => {
             const facebookFirst = clubReferral ? Boolean(iabInfo.googleBlocked) : promoteFacebook;
