@@ -1481,13 +1481,14 @@ export default function VerifyPhonePage() {
             ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}
+                    signedUpAt={user?.created_at}
                     busy={busy}
                     onChooseVip={() => pickWelcome('vip')}
                     onChoosePhone={() => pickWelcome('phone')}
                     onSkip={skip}
                 />
             ) : (
-            <VerificationConsole checking={checking} alreadyVerified={alreadyVerified} stage={stage}
+            <VerificationConsole signedUpAt={user?.created_at} checking={checking} alreadyVerified={alreadyVerified} stage={stage}
                 balance={currentRewards?.diamond_balance}
                 wheelPath={wheelPath}
                 returningToRewards={fromRewards && !nextPath && !promoChips}
