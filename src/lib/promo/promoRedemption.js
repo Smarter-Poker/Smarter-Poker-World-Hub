@@ -115,8 +115,8 @@ export async function recordRewardApplied(db, redemptionId, reward) {
 
 /**
  * Promo codes never grant VIP (Dan, 2026-12-17, verbatim: "$1 VIP ONLY COVERS
- * EVERYTHING"). VIP is only ever bought: the $1 first month, the $10 comeback
- * and $20 monthly Card subscription, the paid Diamond and gift terms and
+ * EVERYTHING"). VIP is only ever bought: the $1 first month and the
+ * $20 monthly Card subscription, the paid Diamond and gift terms and
  * Lifetime. These reward types used to write is_vip / vip_expires_at through
  * grantVipUntil (deleted with this change): `vip_days` (VIP30), `vip_trial`,
  * `free_trial` and `lifetime_commander_club_vip` (TODDERFORLIFE). A code that

@@ -74,7 +74,7 @@ for (const width of opts.widths) {
     const status = { success: true, phoneOffer: { eligible: false, reason: 'claimed' },
       menuOffer: { version: 1, state: s.membership.renewalFailed ? 'update_card' : 'member', regularCents: 2000, firstPeriodCents: null, termEndsAt: null, afterTermState: null },
       introOffer: { firstPeriodCents: 100, regularCents: 2000, interval: 'month', eligible: false, reason: 'already_subscribed', checkoutOpensAt: null, bankrollChallenge: null },
-      comebackOffer: { eligible: false, firstPeriodCents: 1000, regularCents: 2000, reason: 'never_lapsed' }, membership: s.membership };
+      membership: s.membership };
     await ctx.route('**/api/store/vip-membership-status**', (r) => r.fulfill({ json: status }));
     await ctx.route('**/api/store/vip-wall**', (r) => r.fulfill({ json: s.wall || wall }));
     await ctx.route('**/api/store/cancel-vip', (r) => r.fulfill({ json: { success: true, message: 'Subscription Will Cancel At The End Of Your Billing Period' } }));

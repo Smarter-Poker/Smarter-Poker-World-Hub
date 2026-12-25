@@ -27,7 +27,7 @@
  *
  * VIP IS NOT PART OF THE OFFER (Dan, 2026-12-17: "$1 VIP ONLY COVERS
  * EVERYTHING"). Until then step 4 activated 30 days of VIP on
- * `public.profiles`. VIP is only ever bought ($1 first month, $10 comeback,
+ * `public.profiles`. VIP is only ever bought ($1 first month,
  * $20 monthly, Diamond/gift terms, Lifetime). The chips and Diamonds stay.
  * Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
  */

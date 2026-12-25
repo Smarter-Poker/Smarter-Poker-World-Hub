@@ -23,7 +23,6 @@
  */
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import stripeRuntimeMode from './stripeRuntimeMode.js';
-import { isVipComebackSubscription, VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { VIP_COMPENSATED_REFUND_REASONS as VIP_COMPENSATED_REFUND_REASON_LIST } from './vipCompensatedRefundReasons.mjs';
 import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
 import { isVipIntroSubscription, VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
@@ -187,9 +186,6 @@ export function vipMembershipPaymentMatches(subscription, invoice, userId, tier)
   if (invoice.billing_reason === 'subscription_create') {
     if (isVipIntroSubscription(subscription)) {
       return tier === VIP_INTRO_OFFER.plan && invoice.amount_paid === VIP_INTRO_OFFER.firstPeriodCents;
-    }
-    if (isVipComebackSubscription(subscription)) {
-      return tier === VIP_COMEBACK_OFFER.plan && invoice.amount_paid === VIP_COMEBACK_OFFER.firstPeriodCents;
     }
   } else if (invoice.billing_reason !== 'subscription_cycle') return false;
   return fullVipPrice(tier, subscription, invoice.amount_paid);

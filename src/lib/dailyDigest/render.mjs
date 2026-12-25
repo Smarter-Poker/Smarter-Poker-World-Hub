@@ -760,10 +760,8 @@ export function vipSignupsRenewalsRow(m) {
     const newCount = Number(vipNew.count) || 0;
     const newUsd = Number(vipNew.usd) || 0;
     const promoCount = Number(vipNew.promo_count) || 0;
-    const comebackCount = Number(vipNew.comeback_count) || 0;
     const promoNotes = [];
     if (promoCount > 0) promoNotes.push(`${fmtInt(promoCount)} $1 promo`);
-    if (comebackCount > 0) promoNotes.push(`${fmtInt(comebackCount)} $10 comeback`);
     const signupPart = `${plural(newCount, 'signup')} (${fmtUsd(newUsd)}${promoNotes.length ? `; ${promoNotes.join(', ')}` : ''})`;
 
     const renewalsObj = sales.vip_renewals;
