@@ -794,6 +794,31 @@ address in full. Pinned by
 `__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
 the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
 
+## 10.73 THE SPADE BOOM IS FIRST (Dan, 2026-12-25, BINDING)
+
+Dan, verbatim: "the first thing any player see's when they sign in for the
+first time is the smarter poker 'spade boom animation'. thats ALWAYS THE VERY
+FIRST THING ANY PLAYER MUST SEE BEFORE ANYTHING ELSE APPEARS. THEN THE WELCOME
+GIFT POP UP, THEN THE TUTORIAL. IN THAT ORDER."
+
+The order for a first sign-in is: the opening (`CinematicIntro`), then the
+welcome gift (`/hub/verify-phone?welcome=1`), then the tutorial (the First Table
+tour the landing page starts). One file answers "has this account been shown
+the opening": `src/lib/firstSignInOpening.mjs`. Signup plays it before any
+first screen it draws (the club welcome card, the hand-off to the gift) through
+`playFirstSignInOpening` in `pages/auth/signup.js`. The gift page holds itself
+on its loading state until `useFirstSignInOpening`
+(`src/world/components/FirstSignInOpening.tsx`) has settled, because the gate
+is part of that page's `checking`. A new first screen for new players asks the
+same file before it draws; it does not play `CinematicIntro` itself, and it
+never clears `signin_opening_played`.
+
+Why it broke: the opening was wired only to the Login button, the Google and
+Facebook buttons and the World Hub. An email signup signs the player in with no
+button opening and lands on the gift page, never on the Hub, so a brand-new
+player met the gift (or the club card) with no opening at all. Pinned by
+`__tests__/the-spade-boom-is-first-on-first-sign-in.law.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.

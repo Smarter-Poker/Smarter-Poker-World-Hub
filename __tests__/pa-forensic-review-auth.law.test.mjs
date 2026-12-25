@@ -437,6 +437,7 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
         // 2026-12-14: the page opens on the pick-one welcome (1 USD VIP, phone
         // only, or skip) unless ?choice= names a pick. Its Skip is the same skip.
         if (name.endsWith('/VerifyWelcomeChoice')) return { default: (props) => React.createElement('div', { id: 'choice', ...props }) };
+        if (name.endsWith('/FirstSignInOpening')) return { useFirstSignInOpening: () => ({ openingSettled: true, OpeningComponent: null }) };
         if (name.endsWith('/useVipIntroOffer')) return { useVipIntroPrompt: () => ({ state: 'regular', copy: null, accountId: null, phoneOffer: null }) };
         if (name.endsWith('/vipIntroPrompt.mjs')) return { VIP_MONTHLY_PURCHASE_PATH: '/hub/vip-membership/monthly' };
         if (name.endsWith('/SEOHead')) return { default: () => null };

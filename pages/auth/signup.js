@@ -1,4 +1,5 @@
 import { useSignInOpening } from '../../src/world/components/CinematicIntro';
+import { browserFirstSignInOpeningDue, browserRecordFirstSignInOpening } from '../../src/lib/firstSignInOpening.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — SIGN UP REGISTRATION NODE
    Email/Password Registration with Supabase OTP Email Verification
@@ -513,6 +514,18 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
+  // THE SPADE BOOM IS FIRST (Dan, 2026-12-25; CLAUDE.md 10.73). The opening
+  // plays before the first screen a brand-new player is shown, whichever
+  // screen that is (the club welcome card, the welcome gift). An email signup
+  // ignores the sign-in flag: no button opening can have covered it, so a
+  // stale flag in this tab never hides it. Never throws, never blocks signup.
+  const playFirstSignInOpening = async (userId, { honorSignInFlag = false } = {}) => {
+    try {
+      if (!userId) return;
+      if (browserFirstSignInOpeningDue(userId, { honorSignInFlag })) await beginOpening();
+      browserRecordFirstSignInOpening(userId);
+    } catch { /* presentation never blocks signup */ }
+  };
 
   // Step: 'info' → 'email_pending' → 'success' → redirect
   const [step, setStep] = useState('info');
@@ -925,6 +938,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
       if (enrollment.completed) {
+        // A Google or Facebook button plays the opening as its sign-in
+        // gesture; it plays here only when that one did not.
+        await playFirstSignInOpening(account.id, { honorSignInFlag: true });
+        if (!current) return;
         const completedClubRef = enrollment.referral?.kind === 'club' ? enrollment.referral : clubReferral;
         const completedDest = enrollment.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(enrollment.next)
           ? enrollment.next
@@ -1034,6 +1051,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
       if (clubReferral) {
         setClubCompletion({
           alias: pokerAlias,
@@ -1821,6 +1839,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // everything code confirmation gives: promo/referral codes redeemed,
         // player number shown, and the same invitation path.
         const session = authData.session;
+        // Starts now, alongside the redemptions below, and is awaited before
+        // any first screen is drawn.
+        const firstOpening = playFirstSignInOpening(authData?.user?.id);
         const fetchPlayerNumber = async () => {
           if (!authData?.user) return;
           try {
@@ -1871,16 +1892,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         } catch { /* conversion telemetry never blocks signup */ }
         const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
         const next = commanderClaimDest || signupContinueNext(clubNext, authData?.user?.user_metadata);
+        await firstOpening;
         setSignupClubPath(next);
         setStep('success');
         const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
         if (typeof promotePendingSeoUnlock === 'function') {
           promotePendingSeoUnlock(rawAutoUnlock);
         }
-        try {
-          sessionStorage.removeItem('signin_opening_played');
-          sessionStorage.removeItem('sp_welcome_spade_burst_played');
-        } catch { /* storage unavailable */ }
         if (clubReferral) {
           const autoPt = typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : '';
           setClubCompletion({
@@ -2019,6 +2037,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (verifyError) throw verifyError;
 
       console.log('Email verified:', data);
+      // The code signs this browser in: the opening starts now and is awaited
+      // before any first screen is drawn.
+      const firstOpening = playFirstSignInOpening(data?.user?.id);
 
       // Everything after the code is independent, so it runs at once: the
       // player waited for each of these in turn before reaching Club Arena.
@@ -2062,6 +2083,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       ]);
       const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
       const next = commanderClaimDest || signupContinueNext(clubNext, data?.user?.user_metadata);
+      await firstOpening;
       setSignupClubPath(next);
       setStep('success');
       const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -2069,10 +2091,6 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         promotePendingSeoUnlock(rawOtpUnlock);
       }
       emitOtpSignupConversion(data);
-      try {
-        sessionStorage.removeItem('signin_opening_played');
-        sessionStorage.removeItem('sp_welcome_spade_burst_played');
-      } catch { /* storage unavailable */ }
       if (clubReferral) {
         setClubCompletion(buildClubVerifyCompletion(next));
       } else {

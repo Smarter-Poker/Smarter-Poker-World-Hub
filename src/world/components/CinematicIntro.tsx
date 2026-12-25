@@ -6,6 +6,12 @@ const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const source = () =>
     window.matchMedia?.('(orientation: portrait)').matches ? '/intro/vortex-tall.mp4' : '/intro/vortex-wide.mp4';
 
+// When an opening last finished in this document. The first-sign-in gate reads
+// it so the World Hub's opening and the welcome gift's never both play for one
+// sign-in (src/lib/firstSignInOpening.mjs). Memory only: a new document starts at 0.
+let openingFinishedAt = 0;
+export const lastOpeningFinishedAt = () => openingFinishedAt;
+
 interface CinematicIntroProps {
     onComplete: () => void;
     duration?: number;
@@ -26,6 +32,7 @@ export function CinematicIntro({
     useEffect(() => {
         const movie = videoRef.current;
         if (reduced()) {
+            openingFinishedAt = Date.now();
             complete.current();
             return;
         }
@@ -34,6 +41,7 @@ export function CinematicIntro({
         const finish = () => {
             if (done) return;
             done = true;
+            openingFinishedAt = Date.now();
             window.clearTimeout?.(deadline);
             cancelAnimationFrame(frame);
             movie?.pause();
