@@ -52,14 +52,17 @@ export function inSendHours(timezone, now = new Date()) {
     return hour >= SEND_FROM_HOUR && hour < SEND_UNTIL_HOUR;
 }
 
-const LISTS = [['low chips', 'fn_low_chips_candidates'], ['first play', 'fn_first_play_candidates']];
+const LISTS = [
+    ['low chips', (sb) => sb.rpc('fn_low_chips_candidates')],
+    ['first play', (sb) => sb.rpc('fn_first_play_candidates')],
+];
 
 /** Both lists; one that cannot be read is named, and the other still goes out. */
 async function loadCandidates(sb) {
     const rows = [];
     const unreadable = [];
-    for (const [name, fn] of LISTS) {
-        const { data, error } = await sb.rpc(fn);
+    for (const [name, read] of LISTS) {
+        const { data, error } = await read(sb);
         if (error || !Array.isArray(data)) unreadable.push(`${name} players unreadable: ${error?.message || 'no rows returned'}`);
         else rows.push(...data);
     }
