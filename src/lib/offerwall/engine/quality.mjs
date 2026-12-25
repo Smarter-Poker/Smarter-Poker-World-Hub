@@ -3,8 +3,11 @@
  * Rules follow the curated Earn Diamonds list: 4-star / 80 percent when
  * those fields exist, exclude purchase, deposit, wager, credit card, loan,
  * insurance, paid trial, and gambling, no third-party ads, and no external
- * exits except app-store installs.
+ * exits except app-store installs. Poker rooms, casinos and sportsbooks are
+ * never listed (competitors.mjs).
  */
+
+import { isCompetitorOffer } from '../competitors.mjs';
 
 export const MIN_RATING = 4.0;
 export const MIN_CONVERSION = 0.80;
@@ -57,6 +60,7 @@ export function evaluateCatalogQuality(offer) {
   const conversion = readConversion(offer);
   if (rating !== null && rating < MIN_RATING) reasons.push('rating_below_min');
   if (BLOCKED.test(textOf(offer))) reasons.push('blocked_category');
+  if (isCompetitorOffer(offer)) reasons.push('competitor');
   if (ADS.test(textOf(offer))) reasons.push('third_party_ad');
   if (offer.kind === 'wall') reasons.push('hosted_wall');
   const click = String(offer.clickUrl || offer.trackingUrl || '');

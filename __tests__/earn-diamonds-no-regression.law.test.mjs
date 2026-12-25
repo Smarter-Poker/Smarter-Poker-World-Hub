@@ -506,6 +506,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/adapters/offery.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
+        '../../../src/lib/offerwall/samePerson.mjs',
       ],
     });
 
@@ -1581,6 +1582,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/adapters/offery.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
+        '../../../src/lib/offerwall/samePerson.mjs',
       ],
     });
     const unauthJsonRes = fakeRes();

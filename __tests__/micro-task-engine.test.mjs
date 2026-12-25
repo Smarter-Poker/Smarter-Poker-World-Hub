@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { isChicagoDailySyncWindow, chicagoClock } from '../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { MICRO_TASK_PROVIDERS, providerEnabled } from '../src/lib/offerwall/engine/registry.mjs';
 import { fetchProviderCatalog } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
+import { isCompetitorOffer } from '../src/lib/offerwall/competitors.mjs';
+import { evaluateOfferQuality } from '../src/lib/offerwall/qualityGate.mjs';
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
@@ -94,18 +96,84 @@ test('dedupe keeps the higher Diamond payout', () => {
 
 test('learning hides low success and slow offers, and keeps the survey featured', () => {
   const summaries = summarizeOfferActivity([
-    ...Array.from({ length: 10 }, () => ({ provider: 'ogads', offer_id: 'slow', event: 'start' })),
+    // Ten players. Ten rows of nobody used to pass for ten starts.
+    ...Array.from({ length: 10 }, (_, i) => ({ provider: 'ogads', offer_id: 'slow', event: 'start', user_id: `p${i}`, created_at: '2026-12-01T00:00:00Z' })),
     ...Array.from({ length: 5 }, () => ({ provider: 'ogads', offer_id: 'slow', event: 'credit', diamonds: 20, duration_seconds: 1800 })),
     ...Array.from({ length: 5 }, () => ({ provider: 'ogads', offer_id: 'slow', event: 'screened_out' })),
   ]);
   const decision = learningDecision({ estimatedMinutes: 8 }, summaries[0]);
   assert.equal(decision.hide, true);
+  assert.deepEqual(decision.reasons, ['success_below_min', 'time_over_claimed']);
 
   const featured = pickFeaturedOffers([
     { id: 'smarter:player_profile_survey', provider: 'smarter', status: 'featured', payoutDiamonds: 1000, estimatedMinutes: 8 },
     { id: 'ogads:best', provider: 'ogads', status: 'live', payoutDiamonds: 400, estimatedMinutes: 4 },
   ], new Map(), { surveyCompleted: false });
   assert.equal(featured[0], 'smarter:player_profile_survey');
+});
+
+test('a launch is one start, and nobody is judged in the middle of a long game', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const daysAgo = (days) => new Date(now - days * 86_400_000).toISOString();
+  // What production writes for one launch: a start and a click, with and without the prefix.
+  const launches = (players, days) => players.flatMap((player) => [
+    { user_id: player, provider: 'offerwallgg', offer_id: 'offerwallgg:9', event: 'start', created_at: daysAgo(days) },
+    { user_id: player, provider: 'offerwallgg', offer_id: '9', event: 'click', created_at: daysAgo(days) },
+  ]);
+  const people = (count, name = 'p') => Array.from({ length: count }, (_, i) => `${name}${i}`);
+  const decide = (offer, rows) => {
+    const [summary] = summarizeOfferActivity(rows);
+    return { ...learningDecision(offer, summary, { now }), starts: summary.starts, successRate: summary.successRate };
+  };
+  const steps = { milestones: [{ id: 1 }, { id: 2 }] };
+
+  assert.equal(decide(steps, launches(['one'], 9)).starts, 1);
+  const midGame = decide(steps, launches(people(12), 3));
+  assert.deepEqual([midGame.hide, midGame.demote, midGame.successRate], [false, false, null]);
+  assert.equal(decide({ multiStep: true }, launches(people(12), 3)).hide, false);
+  assert.equal(decide({}, launches(people(12), 0.5)).demote, false);
+
+  assert.deepEqual(decide(steps, launches(people(4), 8)).reasons, []);
+  const five = decide(steps, launches(people(5), 8));
+  assert.deepEqual([five.demote, five.hide, five.reasons], [true, false, ['no_payout']]);
+  assert.equal(decide(steps, launches(people(10), 8)).hide, true);
+  assert.equal(decide({}, launches(people(10), 2)).hide, true);
+  // Coming back later does not restart the clock, and new players do not hide old ones.
+  assert.equal(decide(steps, [...launches(people(10), 8), ...launches(people(10), 1)]).hide, true);
+  const paid = decide(steps, [...launches(people(10), 8), { user_id: 'p1', provider: 'offerwallgg', offer_id: '9', event: 'credit', diamonds: 5 }]);
+  assert.deepEqual([paid.hide, paid.demote], [false, false]);
+});
+
+test('a poker room, casino or sportsbook is never listed, and an ordinary card game is', () => {
+  const click = 'https://example.test/click';
+  for (const offer of [
+    { title: 'Video Poker Master - Android - CPI - US', category: 'games' },
+    { title: 'Zynga Texas Holdem' },
+    { title: 'Big Win', description: 'Play social casino games with friends' },
+    { title: 'Lucky Spin', requirements: 'Win 5 rounds of blackjack' },
+    { title: 'Fun App', category: 'Casino' },
+    { title: 'Cash Slots' },
+    { title: 'Epic Spins', description: 'Spin the slot machines' },
+    { title: 'WorldWinner - iPhone/iPad - CPI - US' },
+    { title: 'Modern Spin Quest' },
+    { title: 'OG.com', description: 'Register to OG.COM and complete your first trade' },
+    { title: 'FanDuel', category: 'signups' },
+    { title: 'Sports App', description: 'Place your first bet to earn' },
+  ]) {
+    assert.equal(isCompetitorOffer(offer), true, offer.title);
+    assert.ok(evaluateCatalogQuality({ ...offer, clickUrl: click }).reasons.includes('competitor'), offer.title);
+    assert.ok(evaluateOfferQuality({ category: 'games', ...offer, provider: 'offerwallgg', clickUrl: click }).reasons.includes('competitor'), offer.title);
+  }
+  for (const offer of [
+    { title: 'Solitaire - Classic Card Game' },
+    { title: 'Crazy Eights: Card Games', description: 'Dive into classic card fun' },
+    { title: 'Spades Stars - Card Game' },
+    { title: 'Yatzy - The Classic Dice Game' },
+    { title: 'Goods Sorting', description: 'Match the cards and fill the empty slots' },
+    { title: 'Match Puzzle', description: 'Flip cards to find pairs' },
+    { title: 'Idle Coin Flip: Merge Coins' },
+    { title: 'Smarter.Poker Survey', category: 'surveys', description: 'Tell Smarter.Poker how you play' },
+  ]) assert.equal(isCompetitorOffer(offer), false, offer.title);
 });
 
 test('survey art and category assignment stay on the featured mapping', () => {

@@ -6,6 +6,14 @@ Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_US
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
+## Payout safety
+
+- Every verified, non-test partner message is stored in `offerwall_postback_inbox` before it is settled. If settling fails, the partner still gets the failure and retries, and the stored message settles when that player's feed loads or another message for them arrives (`src/lib/offerwall/postbackInbox.mjs`). A reversal waits for an unsettled credit from the same partner.
+- A partner reward of 5,000 Diamonds or more is written as `held` and credited 7 days later (`holdPolicy.mjs`, `payoutHold.mjs`, `fn_offerwall_release_due_holds`). The release happens on the player's feed load or in the daily Micro Task sync. A reversal in that time cancels it and takes nothing. An offer the player opened before `offerwall_hold_policy.holds_began_at` credits at once.
+- `/api/offerwall/launch` does not open a one-time task that a linked account of the same person was already paid for (`samePerson.mjs`). It never refuses a payout the partner sent.
+- A task is judged by distinct players who had time to finish: 7 days with steps, 24 hours without. Five such players and no payout keeps it out of Featured; ten hides it (`engine/learn.mjs`).
+- Poker rooms, casinos, sportsbooks and sweepstakes casinos are never listed (`competitors.mjs`).
+
 ## Survey screen-out
 
 Survey entries show `SCREENOUT_DISCLOSURE` from `src/lib/offerwall/screenout.mjs`: `You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.` It is not a guarantee: a partner that sends no screen-out callback pays nothing for one.
