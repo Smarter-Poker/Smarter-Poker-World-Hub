@@ -225,7 +225,9 @@ export function magazineWatchConditions({ daily, release, releasedIssue, nowMs }
         } else if (daily?.last_status === 'error' && daily?.last_run_at) {
             out.push({
                 subject: 'daily-refresh-failed',
-                dedupe_key: `magazine_daily_failed:${daily.last_run_at}`,
+                // One page for the whole failing streak, never one per run: on 2026-12-24
+                // four retries of one fault messaged the owner four times in an hour.
+                dedupe_key: `magazine_daily_failed:${new Date(lastSuccessMs).toISOString()}`,
                 rule: 'magazine_daily_failed',
                 title: `The magazine's daily refresh at ${centralLabel(Date.parse(daily.last_run_at))} Central did not finish its work: ${String(daily.error_message || 'no error text').slice(0, 200)}`,
                 detail: { last_run_at: daily.last_run_at, error: daily.error_message || null },
