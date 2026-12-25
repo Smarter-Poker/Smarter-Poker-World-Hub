@@ -10,7 +10,7 @@
 
 import { SURVEY_MINUTES } from '../playerSurvey/constants.mjs';
 
-const TRACKING_SUFFIX_RE = /(?:\s*[-\u2013\u2014|]\s*(?:android|ios|iphone|ipad|desktop|web|mobile|cpi|cpa|cpe|cpl|us|usa|uk|ca|au|global|intl|tier\s*\d+|incent|non[\s-]?incent|free|v\d+))+$/i;
+const TRACKING_SUFFIX_RE = /(?:\s*[-\u2013\u2014|]\s*(?:(?:android|ios|iphone|ipad|desktop|windows|mac(?:\s*os)?|web|mobile)(?:\/(?:android|ios|iphone|ipad|desktop|windows|mac(?:\s*os)?))*|cpi|cpa|cpe|cpl|soi|doi|us|usa|uk|ca|au|[a-z]{2}(?:,\s*[a-z]{2})+|global|intl|tier\s*\d+|incent|non[\s-]?incent|free|v\d+))+\s*[-\u2013\u2014|]?\s*$/i;
 const PAREN_NOISE_RE = /\s*\((?:android|ios|iphone|ipad|cpi|cpa|cpe|us|usa|incent|desktop|mobile)(?:[^)]{0,24})\)\s*$/i;
 const HTML_TAG_RE = /<[^>]+>/g;
 const MULTI_SPACE_RE = /\s+/g;

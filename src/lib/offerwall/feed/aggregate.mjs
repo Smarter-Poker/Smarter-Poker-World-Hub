@@ -1079,7 +1079,7 @@ export async function buildOfferFeed({
           ...withArt,
           effort: effortOf(withArt, warnings),
           firstPayout,
-          toDo: whatToDo({ ...withArt, milestones }, { device: clientDevice, firstStep: firstPayout, ownSurvey: isFeaturedPlayerSurvey(withArt) }),
+          toDo: whatToDo({ ...withArt, milestones }, { device: clientDevice, ownSurvey: isFeaturedPlayerSurvey(withArt) }),
           warnings,
           moneyTask: isMoneyTask(warnings),
           holdDays: isFeaturedPlayerSurvey(withArt) ? null : holdDaysFor(largestPayment) || null,

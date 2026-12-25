@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { cleanMicroTaskTitle } from '../src/lib/offerwall/ratings.mjs';
 import { instructionOf, whatToDo } from '../src/lib/offerwall/whatToDo.mjs';
 import { fillMissingSteps, resetMissingSteps, STEPS_PER_READ, tasksMissingSteps } from '../src/lib/offerwall/engine/missingSteps.mjs';
 
@@ -51,10 +52,15 @@ test('the store advert is never an instruction', () => {
   assert.doesNotMatch(whatToDo(offer).join(' '), /ninja|Hana/i);
 });
 
-test('known goals are named: the first one, and how many more pay', () => {
-  const milestones = [1, 2, 3].map((n) => ({ title: `Reach Level ${n * 5}`, payoutDiamonds: 40 }));
-  assert.deepEqual(whatToDo({ category: 'games', devices: ['android'], milestones }, { firstStep: { title: 'Reach Level 5' } }),
-    ['Install The Game On Your Android Phone', 'Reach Level 5', 'Keep Going: 2 More Goals Pay Too']);
+test('known goals are named with what they pay', () => {
+  // Word Tower and AppKarma, as the partner sent them on 2026-12-25.
+  const goals = (...rows) => rows.map(([title, payoutDiamonds, paid]) => ({ title, payoutDiamonds, ...(paid ? { paid } : {}) }));
+  const game = { category: 'games', devices: ['android'], milestones: goals(['Complete Level 500.', 198], ['Install and open.', 1], ['Complete Level 50.', 29], ['Complete Level 100.', 40]) };
+  assert.deepEqual(whatToDo(game), ['Install The Game On Your Android Phone', 'Complete Level 50 For 29 Diamonds', '2 More Goals Pay Up To 198 Diamonds Each']);
+  assert.deepEqual(whatToDo({ category: 'signups', milestones: goals(['Install and open.', 1], ['Register.', 11], ['Download 3 games (Play 10 minutes each).', 336]) }),
+    ['Install The App', 'Register For 11 Diamonds', '1 More Goal Pays 336 Diamonds']);
+  assert.deepEqual(whatToDo({ ...game, milestones: goals(['Install and open.', 1, true], ['Complete Level 50.', 29, true], ['Complete Level 100.', 40]) }),
+    ['Install The Game On Your Android Phone', 'Complete Level 100 For 40 Diamonds'], 'a goal already paid is behind the player');
 });
 
 test('missing goals arrive while players read the list, a few at a time, and are kept', async () => {
@@ -81,4 +87,11 @@ test('the feed sends the steps, fills missing goals after it answers, and both c
   assert.match(read('src/components/diamond-store/TournamentStyleOfferCard.jsx'), /offer\.toDo\.map/);
   const css = read('src/components/diamond-store/TournamentStyleOfferCard.module.css');
   assert.doesNotMatch(css.slice(css.indexOf('.toDo {'), css.indexOf('}', css.indexOf('.toDo {'))), /line-clamp|ellipsis|max-height/);
+});
+
+test('a title carries the name of the task and none of the partner codes', () => {
+  for (const [raw, name] of [['Rextrix - iPhone/iPad - CPE - US,BR,MX', 'Rextrix'], ['DoxWave - Desktop/Windows/Mac OS - CPI - US', 'DoxWave'],
+    ['Gravy Pass - SOI', 'Gravy Pass'], ['TikTok - Videos, Shop & LIVE', 'TikTok - Videos, Shop & LIVE'], ['Backgammon - Board Game', 'Backgammon - Board Game']]) {
+    assert.equal(cleanMicroTaskTitle(raw), name);
+  }
 });
