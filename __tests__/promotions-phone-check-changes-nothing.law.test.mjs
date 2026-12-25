@@ -183,3 +183,17 @@ test('it is a second job of the menu check: no new schedule, one credential step
   assert.match(entry, /second job,\s+`promotions`/, 'recorded in CLAUDE.md 11.4 with the schedule it shares');
   assert.match(entry, /promotions-phone-check/);
 });
+
+test('the check never agrees to the terms, and new terms never hide the page from it', async () => {
+  const { pastTheTerms, readsTheTerms } = await import('../scripts/qualification/promotionsLiveExpectations.mjs');
+  const db = 'https://kuklfnapbkmacvwxktbh.supabase.co/rest/v1/';
+  assert.ok(readsTheTerms(`${db}rpc/get_my_full_profile?id=eq.1`) && readsTheTerms(`${db}profiles?select=id`));
+  assert.ok(!readsTheTerms(`${db}notifications`) && !readsTheTerms('https://example.com/rest/v1/profiles'));
+  const row = { id: 'a', club_arena_tos_accepted_at: null, club_arena_tos_revision: '2026-12-01-0000000000000000' };
+  assert.equal(pastTheTerms([row])[0].id, 'a');
+  assert.match(pastTheTerms(row).club_arena_tos_revision, /^9999-12-31-[0-9a-f]{16}$/);
+  assert.equal(row.club_arena_tos_accepted_at, null);
+  assert.deepEqual(pastTheTerms({ id: 'b' }), { id: 'b' }, 'a read without the terms is left as it is');
+  const script = readFileSync(new URL('../scripts/qualification/promotionsLive.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(script, /accept-tos|accept_terms/);
+});
