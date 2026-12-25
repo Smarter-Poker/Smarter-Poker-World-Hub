@@ -1800,6 +1800,7 @@ jobs:
             __tests__/twilio-status-webhook.test.mjs \
             __tests__/sms-carrier-refused-numbers.test.mjs \
             __tests__/low-chips-notice.test.mjs \
+            __tests__/one-promotional-message-a-day.law.test.mjs \
             __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
             __tests__/push-dedicated-worker.test.mjs \
             __tests__/push-service-worker.test.mjs \

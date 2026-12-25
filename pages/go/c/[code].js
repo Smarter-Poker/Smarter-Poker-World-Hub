@@ -4,8 +4,10 @@
  * With an agent or club owner who published a number for deposits, it opens
  * the player's own messages app with the request already written, exactly as
  * the promotions page does. Mail apps drop sms: links, so the hop is here.
- * Without one it goes straight to the club wallet or the bonus page, and a
- * promo reminder goes to the club lobby. The
+ * Without one it goes straight to the club wallet or the bonus page, a promo
+ * reminder goes to the club lobby, and a first play notice to a table that is
+ * open at that moment and takes the player's chips, or else the lobby. The
+ * visit is remembered once a channel (?via=), to show whether notices work. The
  * number is read now, not when the notice was sent, and is never shown to a
  * link-preview crawler.
  */
@@ -18,7 +20,7 @@ import styles from '../../../styles/LowChips.module.css';
 const HOME = '/hub/club-arena/';
 const go = (destination) => ({ redirect: { destination, permanent: false } });
 
-export async function getServerSideProps({ params, req, res }) {
+export async function getServerSideProps({ params, query, req, res }) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     const code = String(params?.code || '').toLowerCase();
@@ -26,11 +28,14 @@ export async function getServerSideProps({ params, req, res }) {
     let notice = null;
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
-        ({ data: notice } = await createClient().rpc('fn_low_chips_open', { p_code: code }));
+        ({ data: notice } = await createClient().rpc('fn_low_chips_visit', {
+            p_code: code, p_via: ['email', 'push'].includes(query?.via) ? query.via : null,
+        }));
     } catch { /* an unreadable notice still opens Club Arena */ }
     if (!notice?.club_id) return go(HOME);
     const bonusPercent = Number(notice.bonus_percent) || 0;
-    if (notice.stage === 'promo') return go(`/hub/club-arena/clubs/${notice.club_id}`);
+    if (notice.stage === 'first_play' && notice.table_id) return go(`/hub/club-arena/table/${notice.table_id}`);
+    if (notice.stage === 'promo' || notice.stage === 'first_play') return go(`/hub/club-arena/clubs/${notice.club_id}`);
     const wallet = `/hub/club-arena/wallet?club=${notice.club_id}`;
     const phone = notice.host?.phone;
     if (!/^\+[1-9][0-9]{7,14}$/.test(String(phone))) return go(bonusPercent > 0 ? `/hub/club-arena/clubs/${notice.club_id}/promotions` : wallet);

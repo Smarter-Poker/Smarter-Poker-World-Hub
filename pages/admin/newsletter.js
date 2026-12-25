@@ -16,6 +16,7 @@ import {
 } from '../../src/lib/magazine/magazineImposition.mjs';
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
 import RemovePicturePanel from '../../src/components/news/RemovePicturePanel';
+import PromoNoticeResults from '../../src/components/admin/PromoNoticeResults';
 import MagazineOutreachPanel from '../../src/components/admin/MagazineOutreachPanel';
 import MagazineReaderHandsPanel from '../../src/components/admin/MagazineReaderHandsPanel';
 
@@ -91,6 +92,7 @@ const LIFECYCLE_PREVIEW_TABS = [
     { key: 'welcome_back_21d', label: '21d Welcome-Back' },
     { key: 'vip_diamond_nudge', label: 'VIP Diamond Nudge' },
     { key: 'low_chips', label: 'Out Of Chips' },
+    { key: 'first_play', label: 'First Play' },
 ];
 
 const WIRE_SEGMENT_TABS = [
@@ -2882,10 +2884,13 @@ export default function NewsletterOperations() {
                                         <div><dt>VIP And Diamonds</dt><dd>{lifecyclePreview.counts?.vip_diamond_nudge || 0}</dd></div>
                                         <div><dt>Out Of Chips (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.out || 0}</dd></div>
                                         <div><dt>Low On Chips (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.low || 0}</dd></div>
+                                        <div><dt>Free Chips Unplayed 7 Days (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.promo || 0}</dd></div>
+                                        <div><dt>Free Chips, Never Played (Hourly)</dt><dd>{lifecyclePreview.lowChips?.error ? 'Could Not Read' : lifecyclePreview.lowChips?.due?.first_play || 0}</dd></div>
                                         <div><dt>Eligible SMS</dt><dd>{lifecyclePreview.smsCandidates || 0}</dd></div>
                                         <div><dt>Suppressed Emails</dt><dd>{lifecyclePreview.suppressedEmails || 0}</dd></div>
                                         <div><dt>Daily Gate</dt><dd>{lifecyclePreview.alreadyRanToday ? 'Ran Today' : 'Open'}</dd></div>
                                     </dl>
+                                    <PromoNoticeResults results={lifecyclePreview.promoResults} tableClass={styles.tableWrap} />
                                     {lifecycleHtml && (
                                         <div>
                                             <p className={styles.previewLabel} style={{ marginTop: 14 }}>Live Lifecycle Email Preview</p>

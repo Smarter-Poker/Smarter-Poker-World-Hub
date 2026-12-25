@@ -5,10 +5,16 @@
  * Also the promo reminder approved the same day: locked promo chips and no play
  * for 7 days. It is one more stage of the same list, so skips and caps are shared.
  *
+ * FIRST_PLAY (2026-12-25): promo chips in the wallet and never one buy-in, 3 to 72
+ * hours after they arrive. Its own list (fn_first_play_candidates), same skips,
+ * same caps, once ever. If one list cannot be read the other is still sent, and
+ * the run says so and opens the store alert (funnelHealthAlerts.mjs).
+ *
  * The database decides who is OUT, LOW or holding a PROMO, who may not be contacted and whether
  * the First Deposit Bonus is theirs (fn_low_chips_candidates), and hands out
  * each notice once (fn_low_chips_claim: one per spell, one per 7 days, two per
- * 30 days, all channels together). This module sends it.
+ * 30 days, all channels together; none within 24 hours of any other promotional
+ * message, promoLimit.mjs). This module sends it.
  *
  * Unlike the daily triggers it runs on every hourly fire, so a bust is caught
  * the same day, and it keeps its receipts in public.low_chip_notices, so it
@@ -46,10 +52,18 @@ export function inSendHours(timezone, now = new Date()) {
     return hour >= SEND_FROM_HOUR && hour < SEND_UNTIL_HOUR;
 }
 
+const LISTS = [['low chips', 'fn_low_chips_candidates'], ['first play', 'fn_first_play_candidates']];
+
+/** Both lists; one that cannot be read is named, and the other still goes out. */
 async function loadCandidates(sb) {
-    const { data, error } = await sb.rpc('fn_low_chips_candidates');
-    if (error || !Array.isArray(data)) throw new Error(`low chips players unreadable: ${error?.message || 'no rows returned'}`);
-    return data;
+    const rows = [];
+    const unreadable = [];
+    for (const [name, fn] of LISTS) {
+        const { data, error } = await sb.rpc(fn);
+        if (error || !Array.isArray(data)) unreadable.push(`${name} players unreadable: ${error?.message || 'no rows returned'}`);
+        else rows.push(...data);
+    }
+    return { rows, unreadable };
 }
 
 /** Who asked, on the newsletter list, not to be mailed (unsubscribed, wire only, snoozed). */
@@ -84,7 +98,7 @@ export function decideLowChips(row, suppressed, now = new Date()) {
     const off = row.marketing_off === true ? 'marketing_off' : listed ? 'unsubscribed' : null;
     if (off && !phone) return { skip: off };
     if (!inSendHours(row.timezone, now)) return { skip: 'quiet_hours' };
-    return { email: off ? null : email, phone, push: !off && (row.stage === 'promo' || row.reload_pushed !== true) };
+    return { email: off ? null : email, phone, push: !off && (row.stage === 'promo' || row.stage === 'first_play' || row.reload_pushed !== true) };
 }
 
 const bump = (map, key) => { map[key] = (map[key] || 0) + 1; };
@@ -99,14 +113,19 @@ export async function runLowChipsNotices(sb, {
     sendSmsFn = defaultSendSms,
     notifyFn = null,
 } = {}) {
-    const rows = await loadCandidates(sb);
+    const { rows, unreadable } = await loadCandidates(sb);
     const suppressed = rows.length ? await loadSuppressions(sb, now.getTime()) : null;
-    const out = { dryRun, due: { out: 0, low: 0, promo: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0 };
+    const out = { dryRun, due: { out: 0, low: 0, promo: 0, first_play: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0, failedStages: [] };
+    if (unreadable.length) out.error = unreadable.join('; ');
 
     const due = [];
+    const seen = new Set();
     for (const row of rows) {
         const plan = decideLowChips(row, suppressed, now);
         if (plan.skip) { bump(out.skipped, plan.skip); continue; }
+        // On both lists: the first one is about the chips they have been playing.
+        if (seen.has(row.user_id)) { bump(out.skipped, 'on_both_lists'); continue; }
+        seen.add(row.user_id);
         due.push({ row, plan });
         out.due[row.stage] += 1;
         if (plan.email) out.withEmail += 1;
@@ -117,6 +136,7 @@ export async function runLowChipsNotices(sb, {
     if (dryRun) return out;
 
     const site = String(siteUrl).replace(/\/+$/, '');
+    const byStage = {};
     for (const { row, plan } of due.slice(0, limit)) {
         if (Date.now() >= deadline) { out.stoppedAtDeadline = true; break; }
         const { data: claim, error } = await sb.rpc('fn_low_chips_claim', {
@@ -159,10 +179,15 @@ export async function runLowChipsNotices(sb, {
             }));
             if (channels.push === 'sent') out.pushed += 1;
         }
-        out.failed += Object.values(channels).filter((c) => c !== 'sent').length;
+        const lost = Object.values(channels).filter((c) => c !== 'sent').length;
+        out.failed += lost;
+        const tally = byStage[row.stage] ||= { sent: 0, failed: 0 };
+        tally.sent += Object.keys(channels).length - lost;
+        tally.failed += lost;
         const { error: finishError } = await sb.rpc('fn_low_chips_finish', { p_id: claim.id, p_channels: channels });
         if (finishError) bump(out.skipped, 'receipt_not_saved');
     }
+    out.failedStages = Object.keys(byStage).filter((stage) => byStage[stage].failed > 0 && byStage[stage].sent === 0);
     return out;
 }
 
