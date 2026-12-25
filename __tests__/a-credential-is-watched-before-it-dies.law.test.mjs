@@ -56,6 +56,7 @@ test('one credential is one alert, the same one every day, and it closes itself'
   const [ending] = at('expiring', new Set(), { expiresAt: NOW + 3 * DAY });
   assert.deepEqual([ending.event_key, ending.payload.problem_key], [first.event_key, first.payload.problem_key]);
   assert.match(ending.payload.summary, /expires on 2026-12-28/);
+  assert.deepEqual([first.severity, ending.severity], ['critical', 'warning']);
   const [closed] = at('accepted', new Set([first.payload.problem_key]));
   assert.deepEqual([closed.status, closed.event_key], ['resolved', first.event_key]);
   assert.deepEqual(at('accepted'), [], 'a healthy credential writes nothing');

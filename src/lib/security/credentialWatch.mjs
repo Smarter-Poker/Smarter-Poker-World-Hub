@@ -118,7 +118,8 @@ export function credentialAlerts(answers, open) {
     const event = { source: CREDENTIAL_ALERT_SOURCE, event_key: `${problem_key}:open`, alertname: CREDENTIAL_ALERT_NAME };
     const until = expiresAt ? new Date(expiresAt).toISOString() : null;
     if (verdict === 'rejected' || verdict === 'expiring') {
-      events.push({ ...event, status: 'firing', severity: 'warning', payload: withDestination({
+      // A dead one was already critical as a 401 coverage gap; it stays critical here.
+      events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? 'critical' : 'warning', payload: withDestination({
         problem_key, variable: name, provider, state: verdict, http_status: status,
         ...(until ? { expires_at: until } : {}),
         summary: verdict === 'rejected'
