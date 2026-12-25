@@ -39,6 +39,7 @@ import {
 } from '../newsletter/emailImageProxy.mjs';
 import {
     MAGAZINE_FREE_TOOL_COUNT,
+    MAGAZINE_WELCOME_OFFER,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_STORAGE_BUCKET,
@@ -1554,23 +1555,17 @@ export function buildMagazineManifestFromVault({
             department: 'Inside Front Cover',
             tocGroup: 'departments',
             runningHeader: 'Smarter.Poker & Kings Club 25450',
-            headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
-            subheadline: `Join Kings Club (Club Code 25450) On Club Arena & Train With ${MAGAZINE_FREE_TOOL_COUNT} Free Pro Poker Tools`,
-            byline: 'Exclusive Reader Welcome Offer',
+            headline: MAGAZINE_WELCOME_OFFER.headline,
+            subheadline: MAGAZINE_WELCOME_OFFER.subheadline,
+            byline: MAGAZINE_WELCOME_OFFER.byline,
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            ctaLabel: 'Claim Your 500 Free Diamonds',
+            ctaLabel: MAGAZINE_WELCOME_OFFER.ctaLabel,
             ctaUrl: promoSignupUrl,
             qrUrl: promoSignupUrl,
-            paragraphs: [
-                'Create your free account via the QR code or link on this page and verify your phone for 500 free Diamonds. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
-                'Take a seat in 24/7 No-Limit Holdem, PLO4, PLO5, private 1v1 Heads-Up matches, and 3-handed Spin games with sub-second dealing and live Bad Beat Jackpot pools.',
-            ],
-            stats: [
-                { label: 'Kings Club Bonus', value: formatChipsOnly(25), detail: 'With $1 VIP, Club Code 25450' },
-                { label: 'Phone Verify', value: '500 Diamonds', detail: 'Free, Once Per Account' },
-                { label: 'Diamond Vault', value: '500 Diamonds', detail: 'With $1 First Month Of VIP' },
-            ],
+            // The offer copy lives in one place (magazineSchema.mjs), so a new offer reaches every issue.
+            paragraphs: [...MAGAZINE_WELCOME_OFFER.paragraphs],
+            stats: MAGAZINE_WELCOME_OFFER.stats.map((st) => ({ ...st })),
         },
         // p. 3: editor_first_hand
         {

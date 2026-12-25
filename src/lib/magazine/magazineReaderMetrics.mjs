@@ -9,6 +9,8 @@
  * dwell, so it never competes with the first paint of the issue.
  */
 
+import { sendMagazineReaderCount } from './magazineReaderCounts.mjs';
+
 export const MAGAZINE_WORDS_PER_MINUTE = 230;
 export const MAGAZINE_MIN_READ_WORDS = 150;
 export const MAGAZINE_PAGE_VIEW_DWELL_MS = 2000;
@@ -64,9 +66,14 @@ export function magazinePageViewProperties({ issueSlug, page, view }) {
     };
 }
 
-/** Sends one magazine event through the analytics wrapper, loaded on demand. */
+/**
+ * Sends one magazine event. Our own count goes first (magazineReaderCounts.mjs):
+ * it is what Readers' Favorites ranks on, and it needs no analytics key. The
+ * analytics wrapper, loaded on demand, still gets the event when it is set up.
+ */
 export function sendMagazineEvent(event, properties) {
     if (typeof window === 'undefined') return;
+    sendMagazineReaderCount(event, properties);
     import('../analytics.js')
         .then(({ capture }) => {
             if (typeof capture === 'function') capture(event, properties);
