@@ -7,6 +7,7 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallPrompt';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
@@ -269,6 +270,8 @@ export default function UsDailyTournamentsDirectory({
           ) : null}
         </header>
 
+
+        <SmarterPwaInstallPrompt label="Add Daily Poker Schedules To Home Screen" />
 
         <SmarterGeoNearYouStrip mode="daily-tournaments" />
 
