@@ -114,6 +114,24 @@ test('SAFE 2: the daily refresh going stale or failing pages the owner once per 
     assert.deepEqual(recorded.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [9]]]);
 });
 
+test('SAFE 2: retries of one failing refresh page the owner once; a new failure after a clean run pages again', async () => {
+    const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const base = Date.parse('2026-12-24T23:20:00Z');
+    const at = (minutes) => new Date(base + minutes * MIN).toISOString();
+    const failed = (run, clean) => ({ cron_name: W.DAILY_JOB, last_run_at: at(run), last_status: 'error', error_message: 'strategy desk: all 3 write-ups refused', metadata: { last_success_at: at(clean) } });
+    const pages = new Set();
+    const watch = async (row, minutes) => {
+        const db = fakeDb({ health: [row], open: [{ id: 9, payload: { subject: 'daily-refresh-failed' } }] });
+        await W.watchMagazine(db, { nowMs: base + minutes * MIN, record: async () => {} });
+        for (const key of db.pages.keys()) pages.add(key);
+    };
+    // Pages 906, 911, 912 and 917: the runs of 00:41, 01:09, 01:12 and 01:37 UTC, one fault.
+    for (const run of [81, 109, 112, 137]) await watch(failed(run, 0), run + 4);
+    assert.equal(pages.size, 1, 'four failed runs of one fault are one page');
+    await watch(failed(900, 200), 904);
+    assert.equal(pages.size, 2, 'a failure after a clean refresh is a new problem');
+});
+
 test('SAFE 2: a failed refresh that goes stale is not a recovery; one clean refresh closes both alerts', async () => {
     const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
     const from = Date.parse(W.MAGAZINE_WATCH_FROM);
