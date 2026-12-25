@@ -15,6 +15,8 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -573,6 +575,21 @@ function PokerMarketCityGuidePage({ guide }) {
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <AiQuickAnswerBox
+            label={`Quick Answer (2027) - ${guide.regionName} Live Poker Guide`}
+            summary={`Explore ${guide.regionName} (${guide.stateCode}) Live Cash Game Rake Caps, Peak Hours, Listed Poker Rooms, And Nightly Tournament Action On Smarter.Poker.`}
+            links={[
+              { label: 'U.S. Daily Tournaments', href: '/daily-tournaments' },
+              { label: 'Club Commander Room Software', href: '/club-commander/best-poker-room-management-software' },
+              { label: 'Live Cash Rake Calculator', href: '/tools/rake-calculator' },
+            ]}
+          />
+          <SmarterExitIntentOffer
+            context={`poker-rooms-guide-${guide.slug}`}
+            redirectPath={canonicalPath}
+            headline={`Before You Go: Save ${guide.regionName} Rooms & 500 Free Diamonds`}
+            subline={`Create Your Free Account To Save ${guide.regionName} Cardrooms, Track Live Schedules & Join KINGS CLUB.`}
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-guide-${guide.slug}`}

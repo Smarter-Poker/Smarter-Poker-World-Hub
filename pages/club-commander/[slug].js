@@ -6,6 +6,9 @@ import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmb
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import CommanderEmbedBuilder from '../../src/components/commander/CommanderEmbedBuilder';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CarriedComparison from '../../src/components/seo/CarriedComparison';
 import { carriedComparisonFor, carriedComparisonMarkdown } from '../../src/lib/seo/carriedComparison.mjs';
 import {
@@ -317,6 +320,31 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
             ))}
           </div>
         </section>
+
+        <div style={{ margin: '24px 0' }}>
+          <SmarterConversionCta
+            eyebrow="Club Commander Poker Room Software"
+            title={`Run ${page.title} In Any Browser With Zero Proprietary Hardware`}
+            description="Claim Your Venue Listing Free, Test Digital Waitlists And Tournament Clocks, And Onboard Floor Staff In Minutes."
+            primaryLabel="Claim Your Poker Room Free"
+            primaryHref="/hub/poker-near-me/claim-venue"
+            secondaryLabel="Try Interactive Demo"
+            secondaryHref="/club-commander/demo"
+            highlights={['Browser-Based OS', 'SMS Waitlist Alerts', 'TV Clock Sync']}
+          />
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context={`club-commander-${page.slug}`}
+            title={`Save Club Commander Specs & Launch Your Free Room Account`}
+            redirectPath={`/club-commander/${page.slug}`}
+          />
+          <SmarterExitIntentOffer
+            context={`club-commander-${page.slug}`}
+            redirectPath={`/club-commander/${page.slug}`}
+            headline="Before You Go: Claim Your Poker Room Listing & Test Club Commander"
+            subline="Create Your Free Smarter.Poker Account To Claim Your Venue, Preview Waitlists & Explore Club Commander."
+          />
+        </div>
       </main>
     </div>
   );

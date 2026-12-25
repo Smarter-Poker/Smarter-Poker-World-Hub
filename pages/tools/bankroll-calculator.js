@@ -17,6 +17,8 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -290,6 +292,19 @@ export default function BankrollCalculatorPage({
           ctaLabel="Save Bankroll Plan Free"
           summaryText={`${stats.bi} Buy-Ins ($${stats.totalBankrollDollars}) At ${stats.wr} BB/100 (${stats.sd} SD): Risk Of Ruin ${stats.rorPct}%, 1% Threshold ${stats.buyInsForOnePctRor} Buy-Ins`}
           redirectPath={canonicalPath}
+        />
+        <SmarterShareableResultCard
+          path="/tools/bankroll-calculator"
+          campaignSlug="bankroll-calculator"
+          title="Share This Poker Bankroll & Risk Of Ruin Plan"
+          shareText="Calculate Your Poker Bankroll Buy-In Requirements & Risk Of Ruin On Smarter.Poker!"
+          ctaLabel="Save Bankroll Plan & Get 500 Free Diamonds"
+        />
+        <SmarterExitIntentOffer
+          context="tools-bankroll-calculator"
+          redirectPath={canonicalPath}
+          headline="Before You Go: Save Your Bankroll Plan & Claim 500 Free Diamonds"
+          subline="Create Your Free Account To Sync Bankroll Plans, Track Sessions & Join KINGS CLUB."
         />
         <SmarterAccountUnlockGate
           variant="calculator-pro"

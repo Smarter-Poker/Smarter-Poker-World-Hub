@@ -21,6 +21,8 @@ import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { capture } from '../../../src/lib/analytics';
@@ -875,7 +877,23 @@ export default function StartingHandDetailPage({ hand }) {
           )}
         </section>
 
+        <AiQuickAnswerBox
+          label={`Quick Answer (2027) - How To Play ${hand.name} (${hand.code})`}
+          summary={`${hand.summary} Simulate ${hand.code} Equity Matchups, Compare Preflop Charts, And Practice Spots On Smarter.Poker.`}
+          links={[
+            { label: 'Best Free GTO Trainers (2027)', href: '/compare/best-free-gto-poker-trainers-2027' },
+            { label: 'Free Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
+            { label: 'Daily U.S. Tournaments', href: '/daily-tournaments' },
+          ]}
+        />
+
         <AcademyContextualBridge topic="hands" />
+        <SmarterExitIntentOffer
+          context={`learn-hand-${hand.slug}`}
+          redirectPath={path}
+          headline={`Before You Go: Save ${hand.code} Preflop Charts & 500 Free Diamonds`}
+          subline="Create Your Free Account To Save Preflop Charts, Practice Spots & Join KINGS CLUB."
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-hand-${hand.slug}`}

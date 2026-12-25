@@ -15,6 +15,8 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
@@ -549,6 +551,21 @@ export default function USStatePokerDetailPage({
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <AiQuickAnswerBox
+            label={`Quick Answer (2027) - ${stateGuide.name} Live Poker Rooms`}
+            summary={`Compare Listed ${stateGuide.name} Live Poker Rooms, Legal Gambling Age, State Tax Rules, And Nightly Tournament Schedules On Smarter.Poker.`}
+            links={[
+              { label: `${stateGuide.name} Daily Tournaments`, href: `/daily-tournaments/${stateGuide.slug}` },
+              { label: 'Club Commander Room Software', href: '/club-commander/best-poker-room-management-software' },
+              { label: 'Live Cash Rake Calculator', href: '/tools/rake-calculator' },
+            ]}
+          />
+          <SmarterExitIntentOffer
+            context={`poker-rooms-state-${stateGuide.slug}`}
+            redirectPath={canonicalPath}
+            headline={`Before You Go: Save ${stateGuide.name} Poker Rooms & 500 Free Diamonds`}
+            subline={`Create Your Free Account To Track ${stateGuide.name} Cardrooms, Nightly Schedules & Join KINGS CLUB.`}
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-state-${stateGuide.slug}`}
