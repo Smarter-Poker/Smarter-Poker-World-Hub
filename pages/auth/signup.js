@@ -414,35 +414,48 @@ export async function getServerSideProps({ req, res, query }) {
   } catch { /* non-blocking device cookie */ }
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const [offerMod, adminMod] = await Promise.all([
-      import('../../src/lib/acquisition/kingsClubAdOffers.mjs'),
-      import('../../lib/supabaseAdmin').catch(() => null),
-    ]);
-    const adminDbForOffer = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
-    const resolvedOffer = await Promise.race([
-      offerMod.resolveKingsClubAdOfferWithMap(adminDbForOffer, {
-        offer: query?.offer || initialPrefill?.offer,
-        adId: initialPrefill?.adId || query?.ad_id,
-        utmCampaign: query?.utm_campaign,
-        utmContent: query?.utm_content,
-        utmSource: query?.utm_source,
-        fbclid: query?.fbclid,
-      }),
-      new Promise((resolve) => setTimeout(() => resolve({
-        offerType: inferKingsClubAdOfferFromCampaign({
-          offer: query?.offer || initialPrefill?.offer,
-          utmCampaign: query?.utm_campaign,
-          utmContent: query?.utm_content,
-          utmSource: query?.utm_source,
-          fbclid: query?.fbclid,
-        }),
-        adId: offerMod.extractMetaAdIdFromParams({
-          adId: initialPrefill?.adId || query?.ad_id,
-          utmContent: query?.utm_content,
-        }),
-      }), 1200)),
-    ]);
-    const requestedOffer = resolvedOffer?.offerType || null;
+    let resolvedOffer = null;
+    try {
+      const [offerMod, adminMod] = await Promise.all([
+        import('../../src/lib/acquisition/kingsClubAdOffers.mjs').catch(() => null),
+        import('../../lib/supabaseAdmin').catch(() => null),
+      ]);
+      const adminDbForOffer = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
+      if (typeof offerMod?.resolveKingsClubAdOfferWithMap === 'function') {
+        resolvedOffer = await Promise.race([
+          offerMod.resolveKingsClubAdOfferWithMap(adminDbForOffer, {
+            offer: query?.offer || initialPrefill?.offer,
+            adId: initialPrefill?.adId || query?.ad_id,
+            utmCampaign: query?.utm_campaign,
+            utmContent: query?.utm_content,
+            utmSource: query?.utm_source,
+            fbclid: query?.fbclid,
+          }),
+          new Promise((resolve) => setTimeout(() => resolve({
+            offerType: inferKingsClubAdOfferFromCampaign({
+              offer: query?.offer || initialPrefill?.offer,
+              utmCampaign: query?.utm_campaign,
+              utmContent: query?.utm_content,
+              utmSource: query?.utm_source,
+              fbclid: query?.fbclid,
+            }),
+            adId: offerMod.extractMetaAdIdFromParams({
+              adId: initialPrefill?.adId || query?.ad_id,
+              utmContent: query?.utm_content,
+            }),
+          }), 1200)),
+        ]);
+      }
+    } catch {
+      resolvedOffer = null;
+    }
+    const requestedOffer = resolvedOffer?.offerType || inferKingsClubAdOfferFromCampaign({
+      offer: query?.offer || initialPrefill?.offer,
+      utmCampaign: query?.utm_campaign,
+      utmContent: query?.utm_content,
+      utmSource: query?.utm_source,
+      fbclid: query?.fbclid,
+    });
     const requestedAdId = initialPrefill?.adId || resolvedOffer?.adId || null;
     let referral = await binding.readOrPromoteSignupReferral(req, res);
     // The server binds every form a shared link takes, so a referral no longer
