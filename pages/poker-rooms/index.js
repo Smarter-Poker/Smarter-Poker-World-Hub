@@ -25,6 +25,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -445,6 +446,12 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
 
         <div style={{ margin: '24px 0' }}>
           <SmarterGeoNearYouStrip mode="poker-rooms" />
+          <SmarterExitIntentOffer
+            context="poker-rooms-hub"
+            redirectPath="/poker-rooms"
+            headline="Before You Go: Save Your Favorite Live Poker Rooms Free"
+            subline="Track Listed U.S. Cardrooms, Live Cash Games, Bankroll Results & Claim 500 Free Diamonds."
+          />
           <SmarterScheduleAlertBar
             variant="map"
             label="US Poker Rooms"
