@@ -287,10 +287,19 @@ export default async function handler(req, res) {
                         try {
                             const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
                             const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
-                            const { claimMetaConversionReceipt, markMetaConversionReceiptSent } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                            const { claimMetaConversionReceipt, markMetaConversionReceiptSent, lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
                             const metaCtx = readMetaReq(req);
                             const kcEventId = `kc_join_${caller.id}_25450`;
-                            const kcLeadId = metaCtx?.attr?.leadId || '';
+                            let kcLeadId = metaCtx?.attr?.leadId || '';
+                            if (!kcLeadId && typeof lookupAndMatchLeadId === 'function') {
+                                try {
+                                    kcLeadId = await lookupAndMatchLeadId(db, {
+                                        email: account.email || '',
+                                        phone: account.phone || profile?.phone || '',
+                                        userId: caller.id,
+                                    }) || '';
+                                } catch { /* non-blocking lead_id lookup */ }
+                            }
                             const kcClaim = await claimMetaConversionReceipt(db, {
                                 userId: caller.id,
                                 eventName: 'KingsClubJoined',

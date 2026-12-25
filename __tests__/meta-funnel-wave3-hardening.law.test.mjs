@@ -151,7 +151,11 @@ test('LAW: VoIP refusal copy guides real mobile users and lead-feed exposes Midw
   assert.match(feedSrc, /meta_lead_ads_intake/);
   assert.match(feedSrc, /leadIntakeByUser/);
 
-  // Same-evening 2h first-hand activation nudge
+  // Same-evening 2h first-hand activation nudge + lead_id forwarded on OfferAutoIssued, FirstHandPlayed, KingsClubJoined
   const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
   assert.match(payoutSrc, /cutoff2hIso/);
+  assert.match(payoutSrc, /leadId:\s*offerLeadId/);
+  assert.match(payoutSrc, /leadId:\s*leadIdByUser\.get/);
+  const detailsSrc = readRepo('pages/api/profile/signup-details.js');
+  assert.match(detailsSrc, /lookupAndMatchLeadId/);
 });
