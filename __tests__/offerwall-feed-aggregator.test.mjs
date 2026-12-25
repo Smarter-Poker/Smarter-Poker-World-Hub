@@ -19,7 +19,7 @@ const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 
 const FEED_PARTS = [
-  'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
+  'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
 /** The local token check and the live session check, as the route uses them. */

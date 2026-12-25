@@ -12,6 +12,7 @@ import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAcces
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { fillMissingStepsLater } from '../../../src/lib/offerwall/engine/missingSteps.mjs';
 import {
   applyForYouRanking,
   baseCatalogCache,
@@ -244,6 +245,9 @@ export default async function handler(req, res) {
     globalOutcomeRows,
     referralProgress,
   });
+
+  // After the answer: a few tasks learn their goals, for the next player too.
+  fillMissingStepsLater(supabase, catalogRows);
 
   const requestedGeo = normalizeGeoBucket(Array.isArray(req.query?.geo) ? req.query.geo[0] : req.query?.geo);
   const geoBucket = requestedGeo || geoBucketOf(req.headers?.['x-vercel-ip-country'] || '');

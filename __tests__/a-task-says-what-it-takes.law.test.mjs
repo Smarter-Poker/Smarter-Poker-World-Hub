@@ -279,6 +279,7 @@ async function feedRoute(db, { settle = async () => ({}), release = async () => 
       '../../../src/lib/serverAuth': { getServerUserWithFallback: async (_req, _db, { verifySession }) => { await verifySession({ id: USER }, 't'); return { user: { id: USER }, error: null }; } },
       '../../../src/lib/horses/playerSessionAccess.mjs': { playerSessionVerdict: async () => 'alive' },
       '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+      [`${dir}/engine/missingSteps.mjs`]: { fillMissingStepsLater: () => {} },
       [`${dir}/postbackInbox.mjs`]: { settleUnfinishedFor: settle },
       [`${dir}/payoutHold.mjs`]: { releaseDueHolds: release },
     },

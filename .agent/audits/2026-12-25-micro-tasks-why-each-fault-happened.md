@@ -20,3 +20,6 @@
 
 ## Not installed yet
 Saved tasks on the account (`offerwall_saved_tasks`). Until then `/api/offerwall/saved` answers 503 and each device keeps its own list.
+
+## Cards That Did Not Say What To Do (same day, second pass)
+Dan rejected the first pictures: a player still had to open a task to learn what to do. The words came from partners writing for each other ("Install & follow instructions", "to unlock this content"), and 249 Offerwall.GG tasks promised steps the catalog did not have, because the daily sync could fetch 55 a day. `whatToDo.mjs` turns each task into one to three plain steps (`toDo` in the feed), and `engine/missingSteps.mjs` fetches missing goals while players read the list. Locked by `a-card-says-what-to-do.law`, on real catalog rows.
