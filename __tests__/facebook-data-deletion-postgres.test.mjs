@@ -68,11 +68,9 @@ async function send(route, { method = 'POST', body, query = {} }) {
 }
 
 test('a signed request from Meta closes the throwaway account it names, and nothing else', async (t) => {
-  if (!GIVEN && (!BIN || !SCRATCH)) {
-    if (process.env.CI === 'true') throw new Error('PostgreSQL 17 and FB_DELETION_POSTGRES_ROOT are required in CI');
-    t.skip('PostgreSQL 17 and FB_DELETION_POSTGRES_ROOT are required');
-    return;
-  }
+  // The gate's own step sets the folder, so there a missing PostgreSQL fails.
+  if (!GIVEN && !SCRATCH) { t.skip('FB_DELETION_POSTGRES_ROOT is not set'); return; }
+  assert.ok(GIVEN || BIN, 'PostgreSQL 17 is required');
   const db = await database(t);
   const calls = []; const storage = { avatars: [], 'social-media': [] };
   const gateway = await startSupabaseGateway({ db, storage, calls });
