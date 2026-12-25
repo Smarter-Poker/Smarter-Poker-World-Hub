@@ -3013,6 +3013,18 @@
       "sha256": "1ddf1cb84d640e75fff78c0f8562230da00c4e0383502d46eb784f486e65b2dd",
       "installedVersion": "20261225161309",
       "installedName": "micro_task_offers_external_offer_id"
+    },
+    {
+      "path": "supabase/migrations/20261225164518_promo_messages_one_a_day_table.sql",
+      "sha256": "4d04463d110acdd5592c37b1316ce1471999233b8c6858a9747a6d0514942b09",
+      "installedVersion": "20261225170433",
+      "installedName": "promo_messages_one_a_day_table"
+    },
+    {
+      "path": "supabase/migrations/20261225164550_day_one_notice_and_one_promo_message_a_day.sql",
+      "sha256": "8b588690448f85e7449162078b77bcb6cc794ae7dcb4fde3631ed665b08a1fac",
+      "installedVersion": "20261225170600",
+      "installedName": "day_one_notice_and_one_promo_message_a_day"
     }
   ]
 }
