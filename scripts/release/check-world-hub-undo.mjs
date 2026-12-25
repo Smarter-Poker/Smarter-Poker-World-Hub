@@ -13,7 +13,7 @@
  *   GO       nothing it calls was taken away since it was released, and its terms
  *            route accepts the terms the published Club Arena client sends. A name
  *            the database already lacked back then (an old name kept as a fallback)
- *            is not counted: no migration since that release mentions it
+ *            is not counted: no migration since that release drops or renames it
  *   NO-GO    with what is missing (exit 1)
  *   UNKNOWN  something could not be read; treat it as NO-GO (exit 2)
  *
@@ -84,7 +84,7 @@ async function main([sha, record, by, why]) {
         WHERE NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = n)
        UNION ALL SELECT 'table', n FROM jsonb_array_elements_text(:'tables'::jsonb) n WHERE to_regclass(format('public.%I', n)) IS NULL),
      lately AS MATERIALIZED (SELECT array_to_string(statements, ' ') AS sql FROM supabase_migrations.schema_migrations WHERE version >= :'since')
-     SELECT kind || ' ' || n FROM gone WHERE EXISTS (SELECT 1 FROM lately WHERE position(n in lately.sql) > 0);`,
+     SELECT kind || ' ' || n FROM gone WHERE EXISTS (SELECT 1 FROM lately WHERE lately.sql ~* ('\\m(drop|alter)\\s+\\w+[^;]*\\m' || n || '\\M'));`,
     { rpcs: JSON.stringify(older.rpcs), tables: JSON.stringify(older.tables), since }
   ).split('\n').filter(Boolean);
   const { terms_revision: revision } = await readPublishedClient();

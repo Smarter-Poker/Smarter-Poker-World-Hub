@@ -31,7 +31,7 @@ test('GO only when nothing it calls was taken away since and the terms pass; an 
   assert.equal(verdict({ ...base, older: { rpcs: [], tables: [] } }).answer, 'UNKNOWN');
   // Release 8b00440e3a calls an old name only after the new one fails; the
   // database lacked it while that release was live, so it is no reason to refuse.
-  assert.match(read('scripts/release/check-world-hub-undo.mjs'), /WHERE EXISTS \(SELECT 1 FROM lately WHERE position\(n in lately\.sql\) > 0\)/);
+  assert.match(read('scripts/release/check-world-hub-undo.mjs'), /WHERE EXISTS \(SELECT 1 FROM lately WHERE lately\.sql ~\* \('\\\\m\(drop\|alter\)/);
 });
 
 test('the check never moves traffic, and the runbook checks before it goes back', () => {
