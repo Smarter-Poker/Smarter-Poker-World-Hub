@@ -6,7 +6,7 @@ import { signupReferralMetadata, referralDestination } from '../../../src/lib/si
 import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
 import * as clubInviteLib from '../../../src/lib/clubInvite';
 const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
-import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
+import { mayBeginSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
 
@@ -104,7 +104,7 @@ export default async function handler(req, res) {
                 next: completedNext,
             });
         }
-        if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
+        if (membership.signup_profile_details_pending !== true && !mayBeginSocialSignup(account)) {
             return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
         }
         const previouslyBound = membership.signup_referral || null;

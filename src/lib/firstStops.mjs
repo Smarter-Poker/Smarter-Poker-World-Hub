@@ -72,6 +72,13 @@ export function newPlayerFirstScreen({ referral = false, destination = null, pai
     return welcomePath({ next: headed });
 }
 
+/** Step 2 (age, location, alias, avatar) for a Google or Facebook signup that left it. */
+export const STEP_2_PATH = '/auth/signup?profile=social';
+export function owesSignupDetails(user) {
+    return user?.app_metadata?.signup_profile_details_pending === true
+        && user.app_metadata.signup_profile_details_completed !== true;
+}
+
 // Accounts older than the cards already had their first screens.
 const WELCOME_CARDS_SINCE = Date.parse('2026-12-25T06:00:00Z');
 const welcomeShownKey = (userId) => `sp:welcome-cards:v1:${userId}`;
@@ -92,6 +99,10 @@ export function welcomeCardsDue(user, storage = null) {
  */
 export async function hubFirstScreen({ user, storage = null, readSteps }) {
     const offer = '/hub/verify-phone?welcome=1';
+    // The step they owe comes before any offer; the server then sends them on to
+    // the destination it holds. Sent to the offer instead, four players verified
+    // a phone with no age on record (2026-12-25).
+    if (owesSignupDetails(user)) return STEP_2_PATH;
     if (!(Date.parse(user?.created_at || '') >= WELCOME_CARDS_SINCE)) return offer;
     if (playerHasReferral({ signals: [user.app_metadata?.signup_referral?.code], metadata: user.user_metadata })) return offer;
     if (!welcomeCardsDue(user, storage)) return null;
@@ -113,6 +124,7 @@ export async function prepareSignInFirstScreen({ user, storage = null, readSteps
     // Asked once, before the destination is known; the answer below never waits.
     const first = await hubFirstScreen({ user, storage, readSteps }).catch(() => null);
     return (destination = '/hub') => {
+        if (first === STEP_2_PATH) return first;
         if (isBonusClaimPath(destination)) return destination;
         const headed = isSafeRedirectPath(destination) && destination !== '/hub' ? destination : null;
         const offer = `/hub/verify-phone?welcome=1${headed ? `&next=${encodeURIComponent(headed)}` : ''}`;

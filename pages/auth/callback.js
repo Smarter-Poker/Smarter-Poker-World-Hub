@@ -66,6 +66,9 @@ import {
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
 import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryReturn.mjs';
+import {
+    RESEND_WAIT_S, attachEmailError, attachEmailReturnUrl, heldSignupNext, holdSocialSignup,
+} from '../../src/lib/auth/noEmailSignup.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -93,6 +96,9 @@ export default function AuthCallback() {
     const [recoveryBusy, setRecoveryBusy] = useState(false);
     const [recoveryNotice, setRecoveryNotice] = useState('');
     const [recoveryError, setRecoveryError] = useState('');
+    const [recoveryWait, setRecoveryWait] = useState(0);
+    // The signup held on the account while its email is collected.
+    const heldSignupRef = useRef(null);
     // Guard against StrictMode double-invocation in dev and any router re-render
     // racing the in-flight exchange. Without this, exchangeCodeForSession can
     // be called twice and the second call fails with "code has already been used".
@@ -427,7 +433,34 @@ export default function AuthCallback() {
                     // prompt them right here to attach an email address or sign
                     // out cleanly into email signup.
                     setNeedsEmailProvider(pretty);
-                    setStatus(`Add Your Email To Finish ${pretty} Sign-In`);
+                    setStatus(`Add Your Email To Finish Your ${pretty} Signup`);
+                    // Held on the account before the player is asked anything:
+                    // the emailed link may be opened in another browser, where
+                    // this address, its cookies and its storage do not exist.
+                    const one = (value) => (Array.isArray(value) ? value[0] : value);
+                    const headed = [router.query.next, router.query.redirect].map(one).find((path) => isSafeRelativePath(path)) || null;
+                    let carried = false;
+                    try {
+                        carried = Boolean(window.localStorage.getItem(PENDING_PROMO_KEY) || window.localStorage.getItem(PENDING_REFERRAL_KEY));
+                    } catch { /* storage refused */ }
+                    heldSignupRef.current = {
+                        accountId: user.id,
+                        referralExpected: one(router.query.signup_referral) || null,
+                        next: heldSignupNext({
+                            destination: headed,
+                            referral: playerHasReferral({
+                                signals: [one(router.query.signup_referral), carried, readPendingPromoSignupToken()],
+                                metadata: user.user_metadata,
+                            }),
+                            paidTraining: firstTouchIsPaidTraining(firstTouchMetadata()),
+                        }),
+                        saved: false,
+                    };
+                    heldSignupRef.current.saved = await holdSocialSignup({ accessToken: session.access_token, ...heldSignupRef.current });
+                    try {
+                        const acquisition = attributionForNewAccount(user, window, Date.now(), one(router.query.attr) || null);
+                        if (acquisition) await supabase.auth.updateUser({ data: acquisition });
+                    } catch { /* attribution never blocks a signup */ }
                     return;
                 }
 
@@ -932,25 +965,45 @@ export default function AuthCallback() {
         handleCallback();
     }, [router, router.isReady]);
 
+    useEffect(() => {
+        if (recoveryWait <= 0) return undefined;
+        const timer = setTimeout(() => setRecoveryWait((left) => left - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [recoveryWait]);
+
     const handleAttachRecoveryEmail = async (e) => {
         e.preventDefault();
-        if (recoveryBusy) return;
+        if (recoveryBusy || recoveryWait > 0) return;
         const clean = recoveryEmail.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-            setRecoveryError('Please enter a valid email address.');
+            setRecoveryError('Please Enter A Valid Email Address.');
             return;
         }
         setRecoveryBusy(true);
         setRecoveryError('');
         setRecoveryNotice('');
         try {
-            const { error: updErr } = await supabase.auth.updateUser({ email: clean });
+            // No link goes out until the signup it returns to is on the account.
+            const held = heldSignupRef.current;
+            if (held && !held.saved) {
+                const { data: live } = await supabase.auth.getSession();
+                held.saved = await holdSocialSignup({ accessToken: live?.session?.access_token, ...held });
+                if (!held.saved) {
+                    setRecoveryError('We Could Not Save Your Signup. Please Check Your Connection And Try Again.');
+                    return;
+                }
+            }
+            const { error: updErr } = await supabase.auth.updateUser(
+                { email: clean },
+                { emailRedirectTo: attachEmailReturnUrl(window.location.origin) }
+            );
             if (updErr) throw updErr;
+            setRecoveryWait(RESEND_WAIT_S);
             setRecoveryNotice(
-                `We sent a confirmation link to ${clean}. Open that link to finish activating your Smarter.Poker account.`
+                `We Sent A Link To ${clean}. Open It To Finish Creating Your Account. Check Your Spam Folder If You Do Not See It.`
             );
         } catch (err) {
-            setRecoveryError(err?.message || 'Unable to attach that email right now. Please try Email Signup below.');
+            setRecoveryError(attachEmailError(err));
         } finally {
             setRecoveryBusy(false);
         }
@@ -1118,7 +1171,7 @@ export default function AuthCallback() {
                         )}
                         <button
                             type="submit"
-                            disabled={recoveryBusy}
+                            disabled={recoveryBusy || recoveryWait > 0}
                             style={{
                                 width: '100%',
                                 minHeight: 44,
@@ -1128,10 +1181,11 @@ export default function AuthCallback() {
                                 color: '#071222',
                                 fontWeight: 700,
                                 fontSize: 15,
-                                cursor: 'pointer',
+                                cursor: recoveryWait > 0 ? 'default' : 'pointer',
+                                opacity: recoveryWait > 0 ? 0.55 : 1,
                             }}
                         >
-                            {recoveryBusy ? 'Sending Confirmation…' : 'Send Confirmation Link'}
+                            {recoveryBusy ? 'Sending Confirmation…' : recoveryWait > 0 ? `Send Again In ${recoveryWait}s` : 'Send Confirmation Link'}
                         </button>
                     </form>
                     <button
