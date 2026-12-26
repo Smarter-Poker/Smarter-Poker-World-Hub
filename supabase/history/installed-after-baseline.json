@@ -3169,6 +3169,12 @@
       "sha256": "5b0d4313deaca42d5fe2553fa19ece020247dd0df199b3cb671868b64998ece8",
       "installedVersion": "20261226103525",
       "installedName": "a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou"
+    },
+    {
+      "path": "supabase/migrations/20261226150500_a_match_in_play_is_not_a_late_settlement.sql",
+      "sha256": "cc195021986393807f65904258db505df2f4164f87b6cc3153900a11ecfe185f",
+      "installedVersion": "20261226151033",
+      "installedName": "a_match_in_play_is_not_a_late_settlement"
     }
   ]
 }
