@@ -1043,8 +1043,10 @@ ALL_CRONS = [
     # Daily Micro Task catalog refresh at 4:00 AM America/Chicago (owner,
     # 2026-12-23: drop the hourly sync). Fires at 09:07 UTC under CDT and
     # 10:07 UTC under CST. The handler no-ops unless Chicago hour is 4.
+    # The other hours are the light refresh through the day (owner, 2026-12-25):
+    # what is still listed, and at what price. Same handler, about every 4 hours.
     # Never vercel.json. Off the :00 crowd and the :50-:03 UTC break.
-    ('/api/cron/micro-task-sync',                 dict(hour='9,10', minute=7)),
+    ('/api/cron/micro-task-sync',                 dict(hour='1,5,9,10,13,17,21', minute=7)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════

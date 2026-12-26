@@ -98,7 +98,7 @@ test('every partner pays once, holds, gives back and refuses forgeries', { timeo
       // Nothing without proof. Nobody else can sign for the partner.
       const before = rows();
       const forgery = practice.call(payment('forged', '2.00'));
-      for (const attempt of [practice.forge(forgery), practice.bare(forgery)]) {
+      for (const attempt of [practice.forge(forgery), practice.bare(forgery), ...(practice.fromOwnLink ? [practice.fromOwnLink(user)] : [])]) {
         assert.notDeepEqual(attempt, forgery, 'the practice changes the call');
         await send(attempt);
       }
@@ -113,6 +113,12 @@ test('every partner pays once, holds, gives back and refuses forgeries', { timeo
       await accepted(payment('tiny', '0.004'));
       assert.equal(balance(), 424);
       assert.equal(status(`${id}-tiny`), 'below_one_diamond');
+
+      // Every whole cent is a Diamond, also where a computer holds it as 28.999999999999996.
+      await accepted(payment('cents', '0.29'));
+      assert.equal(balance(), 453);
+      await accepted({ ...payment('cents', '0.29'), back: true });
+      assert.equal(balance(), 424);
 
       // Two steps of one task are two payments.
       const steps = ['Reach Level 5', 'Reach Level 9'].map((step, i) => ({ ...payment(practice.sameTxForSteps ? 'steps' : `step-${i}`, i ? '0.75' : '0.25'), offerId: '7002', step }));

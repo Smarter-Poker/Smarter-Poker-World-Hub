@@ -2,6 +2,7 @@
  * POST /api/offerwall/start
  * Records a start or click for a signed-in player with full category,
  * claimed_minutes, listed_diamonds, title, and repeatable metadata.
+ * A task the partner no longer lists answers 410 and records nothing.
  * Does not record anything typed inside a partner page or iframe.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -10,6 +11,7 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { recordOfferwallActivity } from '../../../src/lib/offerwall/qualityActivity.mjs';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
+import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
 import { listedTermsFor } from '../../../src/lib/offerwall/listedTerms.mjs';
 
 export default async function handler(req, res) {
@@ -32,12 +34,14 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const event = body.event === 'click' ? 'click' : 'start';
   // The listed amount is never read from the request: see listedTerms.mjs.
-  const terms = await listedTermsFor(supabase, {
-    userId: stableId,
-    provider: body.provider,
-    offerId: body.offerId || body.offer_id || 'wall',
-    proof: body.listingProof,
-  });
+  const offerId = body.offerId || body.offer_id || 'wall';
+  const country = String(req.headers?.['x-vercel-ip-country'] || '').trim().toUpperCase();
+  const [terms, standing] = await Promise.all([
+    listedTermsFor(supabase, { userId: stableId, provider: body.provider, offerId, proof: body.listingProof }),
+    taskStanding(supabase, { provider: body.provider, offerId, country }),
+  ]);
+  if (standing === 'ended') return res.status(410).json(TASK_ENDED);
+  if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
 
   const recorded = await recordOfferwallActivity(supabase, {
     userId: stableId,

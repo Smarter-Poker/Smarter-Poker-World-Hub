@@ -909,6 +909,9 @@
     "pages/api/offerwall/activity.js": {
       "LIMITS.write": "Sized for one signed-in player recording a click or start on an Earn Diamonds offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/art.js": {
+      "{ max: 600, windowMs: 60_000, scope: 'offerwall-art' }": "Sized for one player scrolling the whole Micro Tasks list, counted by address: about 440 tasks with one picture each, drawn as they come into view, and the edge keeps each picture for a day; 600 a minute covers the list once with room for a second person at the same address."
+    },
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

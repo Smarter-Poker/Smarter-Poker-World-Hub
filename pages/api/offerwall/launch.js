@@ -9,7 +9,9 @@
  *      that cannot be read answers 503 `ledger_unreadable`, never "zero".
  *   3. Refuses a one-time task that a linked account of the same person already
  *      finished (samePerson.mjs). A check that cannot be read never refuses.
- *   4. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
+ *   4. Refuses a task the partner no longer lists (410 task_ended) or states is
+ *      closed in the player's country (taskStanding.mjs). Not knowing never refuses.
+ *   5. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
  *      3.5s budget, forwarding client `User-Agent` and `X-Forwarded-For` for
  *      partner MMP attribution):
  *        - If any hop lands on an allowed App Store / Google Play URL,
@@ -44,6 +46,7 @@ import {
   isSafePublicHttpUrl,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
 import { linkedAccountFinished } from '../../../src/lib/offerwall/samePerson.mjs';
+import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
@@ -203,6 +206,8 @@ async function countConfirmedReversals(supabase, userId) {
     .select('id')
     .eq('user_id', userId)
     .eq('status', 'reversed')
+    // The credit it took back is reversed too, and that is the same payment.
+    .eq('kind', 'reversal')
     .limit(CHARGEBACK_REVERSAL_LIMIT);
   if (error || !Array.isArray(data)) {
     try {
@@ -278,7 +283,12 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'Click URL Does Not Match Signed-In Account' });
   }
 
-  const reversals = await countConfirmedReversals(supabase, auth.userId);
+  const country = String(req.headers?.['x-vercel-ip-country'] || '').trim().toUpperCase();
+  const [reversals, finishedElsewhere, standing] = await Promise.all([
+    countConfirmedReversals(supabase, auth.userId),
+    linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId }),
+    taskStanding(supabase, { provider, offerId, country }),
+  ]);
   if (reversals === null) {
     return res.status(503).json({
       error: 'We Could Not Check Your Offer History. Please Try Again In A Moment.',
@@ -294,13 +304,16 @@ export default async function handler(req, res) {
     });
   }
 
-  if (await linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId })) {
+  if (finishedElsewhere) {
     return res.status(403).json({
       ok: false,
       code: 'finished_on_linked_account',
       error: 'Another Account Of Yours Was Already Paid For This Task. Each Person Can Do It Once.',
     });
   }
+
+  if (standing === 'ended') return res.status(410).json(TASK_ENDED);
+  if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
 
   const inspected = await inspectOfferLaunch({
     clickUrl,
@@ -319,6 +332,8 @@ export default async function handler(req, res) {
     await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
     clearSharedFeedCaches();
     clearOfferFeedCache();
+    // The partner's own page says it is gone. A failing server says nothing about the task.
+    if (inspected.partnerStatus < 500) return res.status(410).json(TASK_ENDED);
     return res.status(502).json({
       ok: false,
       code: LAUNCH_FAILED_REASON,

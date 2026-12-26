@@ -54,16 +54,21 @@ async function loadSurveyRow(supabase, userId) {
   }
 }
 
+const CATALOG_COLUMNS = 'id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at';
+
+function readCatalog(supabase, columns) {
+  const query = supabase.from('micro_task_offers').select(columns);
+  if (typeof query?.in !== 'function') return { data: [], error: null };
+  const filtered = query.in('status', ['live', 'featured', 'probation']);
+  return typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
+}
+
 async function loadCatalogRowsUncached(supabase) {
   if (typeof supabase?.from !== 'function') return [];
   try {
-    const query = supabase
-      .from('micro_task_offers')
-      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
-    if (typeof query?.in !== 'function') return [];
-    const filtered = query.in('status', ['live', 'featured', 'probation']);
-    const limited = typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
-    const { data, error } = await limited;
+    let { data, error } = await readCatalog(supabase, `${CATALOG_COLUMNS}, app_image`);
+    // app_image arrives with its migration. The list never waits for it.
+    if (error?.code === '42703') ({ data, error } = await readCatalog(supabase, CATALOG_COLUMNS));
     if (error || !Array.isArray(data)) return [];
     return data.filter((row) => String(row?.hidden_reason || '').trim() === '');
   } catch {
@@ -253,7 +258,7 @@ export default async function handler(req, res) {
   const geoBucket = requestedGeo || geoBucketOf(req.headers?.['x-vercel-ip-country'] || '');
   const sort = String(Array.isArray(req.query?.sort) ? req.query.sort[0] : (req.query?.sort || '')).trim().toLowerCase();
   const overlaid = applyUserOverlay(feed.offers, { geoBucket, sort, surveyRow, activityRows });
-  const guidance = feedGuidance({ offers: overlaid, inProgress: feed.inProgress, balance, prices });
+  const guidance = feedGuidance({ offers: overlaid, inProgress: feed.inProgress, completed: feed.completed, balance, prices });
 
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Server-Timing', `auth;dur=${verified - started}, load;dur=${loaded - verified}, build;dur=${Date.now() - loaded}`);
@@ -264,11 +269,12 @@ export default async function handler(req, res) {
     unlimited: feed.unlimited,
     categories: feed.categories,
     featured: feed.featured || null,
-    offers: overlaid,
+    offers: guidance.offers,
     completed: feed.completed,
     inProgress: feed.inProgress,
     starters: guidance.starters,
     goal: guidance.goal,
+    because: guidance.because,
     recentPayouts,
     saved: saved || [],
     // An unread list is not an empty one: a page keeps what it holds.

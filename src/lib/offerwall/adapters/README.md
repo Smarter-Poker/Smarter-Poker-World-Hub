@@ -25,6 +25,8 @@ export default {
 
 `fetchOffers` returns rows that `normalizeOffer` can read. `payoutDiamonds` is whole Diamonds. A missing or zero payout is dropped. `clickUrl` must carry our stable user subid (the Supabase auth UUID) so the existing postback can credit. If `fetchOffers` returns nothing, `getFallbackTile` may return one repeatable wall tile for a survey router with no per-offer API.
 
+Give each offer `geo: statedCountries(row)`, and call `ctx.onIncomplete(reason)` when part of the partner's answer is missing: without it a failed request reads as "no tasks" and the partner's list is taken down. A partner with a single-offer address can add `stillListed`.
+
 `verifyPostback` should call the existing provider parser in `providers.mjs`. Credits still go through `/api/offerwall/<id>` and `fn_offerwall_settle`.
 
 ## Categories
@@ -40,7 +42,7 @@ Surveys, Games, App Installs, Videos, Sign-ups/Trials, Shopping/Cashback, Quizze
 
 ## RapidoReach
 
-RapidoReach stays off the feed unless `RAPIDOREACH_ENABLED` is on. Its postback stays active while `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, and `RAPIDOREACH_SECRET` are set. Do not change that hide rule in an adapter PR.
+RapidoReach surveys are asked for per player, and stay off the feed unless `RAPIDOREACH_ENABLED` is on. Its postback stays active while `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, and `RAPIDOREACH_SECRET` are set. Do not change that hide rule in an adapter PR.
 
 ## Do not
 

@@ -9,7 +9,7 @@
  * payment back.
  */
 import {
-  admantumHash, ayetSortedQuery, cpxPostbackHash, hmacHex, inbrainSignature, lootablyHash,
+  admantumHash, ayetSortedQuery, cpxPostbackHash, cpxWallHash, hmacHex, inbrainSignature, lootablyHash,
   offerwallGgSignature, ogadsAffSub4, primeUrlHash, rapidoreachOfferHash, rapidoreachTxnHash, rapidoreachUid,
   rewardtymSignature, theoremReachHash, timewallHash, toroxPostbackHash,
 } from '../../src/lib/offerwall/crypto.mjs';
@@ -41,6 +41,7 @@ function post(id, json, { ip = STRANGER_IP, headers = {} } = {}) {
  * call    the genuine message for one payment
  * forge   the same message after somebody else changed what proves it
  * bare    the same message with no proof at all
+ * fromOwnLink  a call built from what the partner puts in the player's own link
  */
 export const PRACTICE = {
   bitlabs: {
@@ -66,6 +67,8 @@ export const PRACTICE = {
       status: back ? '2' : '1', trans_id: tx, user_id: user, amount_local: points(usd), amount_usd: usd, offer_id: offerId, hash: cpxPostbackHash(tx, SECRET),
     }),
     forge: (call) => ({ ...call, path: call.path.replace(/trans_id=[^&]*/, 'trans_id=forged') }),
+    // CPX signs a player's own link with the same rule, over the player id.
+    fromOwnLink: (user) => get('cpx', { status: '1', trans_id: user, user_id: user, amount_usd: '49.00', hash: cpxWallHash(user, SECRET) }),
     bare: (call) => ({ ...call, path: call.path.replace(/&hash=.*/, '') }),
   },
   theoremreach: {

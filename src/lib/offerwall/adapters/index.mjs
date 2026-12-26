@@ -27,6 +27,7 @@ import smarterpokerAdapter from './smarterpoker.mjs';
 import gemiadAdapter from './gemiad.mjs';
 import myleadAdapter from './mylead.mjs';
 import cpxAdapter from './cpx.mjs';
+import bitlabsAdapter from './bitlabs.mjs';
 
 export const BUNDLED_ADAPTERS = Object.freeze([
   offerwallGgAdapter,
@@ -39,6 +40,7 @@ export const BUNDLED_ADAPTERS = Object.freeze([
   gemiadAdapter,
   myleadAdapter,
   cpxAdapter,
+  bitlabsAdapter,
 ]);
 
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */

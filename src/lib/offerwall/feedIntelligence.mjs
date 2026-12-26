@@ -119,13 +119,30 @@ export function normalizeGeoList(list) {
   return out;
 }
 
-/** An offer with no geo list is treated as unrestricted. */
+/** An offer with no geo list is treated as unrestricted. `!US` is an excluded country. */
 export function offerMatchesGeoBucket(offer, bucket = DEFAULT_GEO_BUCKET) {
   const wanted = normalizeGeoBucket(bucket) || DEFAULT_GEO_BUCKET;
-  const geo = normalizeGeoList(offer?.geo);
+  const stated = normalizeGeoList(offer?.geo);
+  if (stated.some((code) => code === `!${wanted}`)) return false;
+  const geo = stated.filter((code) => !code.startsWith('!'));
   if (geo.length === 0) return true;
   if (geo.some((code) => WORLDWIDE.has(code))) return true;
   return geo.some((code) => geoBucketOf(code) === wanted);
+}
+
+/**
+ * Is this offer open in this very country, by what the partner stated? `!DE` is
+ * a country it excluded. An unknown country, or an offer that states none, is
+ * never a reason to hide.
+ */
+export function offerOpenIn(offer, country) {
+  const code = String(country || '').trim().toUpperCase();
+  const here = code === 'UK' ? 'GB' : code;
+  const stated = normalizeGeoList(offer?.geo).map((item) => (item === 'UK' ? 'GB' : item));
+  if (!here || stated.length === 0) return true;
+  if (stated.includes(`!${here}`)) return false;
+  const open = stated.filter((item) => !item.startsWith('!'));
+  return open.length === 0 || open.includes(here) || open.some((item) => WORLDWIDE.has(item));
 }
 
 export function filterOffersByGeo(offers, bucket = DEFAULT_GEO_BUCKET) {
@@ -245,7 +262,8 @@ export function markPreviouslyInstalled(offers, activityRows = []) {
     if (provider && rawId) own.add(`${provider}:${rawId.startsWith(`${provider}:`) ? rawId.slice(provider.length + 1) : rawId}`);
   }
   return (Array.isArray(offers) ? offers : []).map((offer) => {
-    if (!offer || offer.kind === 'wall' || offer.repeatable) return offer;
+    // Two surveys share a name without being the same thing.
+    if (!offer || offer.kind === 'wall' || offer.repeatable || offer.category === 'surveys') return offer;
     const key = normalizeAppKey(offer.title);
     const bundle = bundleIdOf(offer);
     const { provider, id } = offerRef(offer);
@@ -323,6 +341,8 @@ export function applyForYouRanking(offers, context = {}) {
 
 export const LAUNCH_FAILED_REASON = 'launch_failed';
 export const UNPAID_CLAIMS_REASON = 'unpaid_claims';
+/** Set on an expired row when the partner itself stopped listing the task. */
+export const PARTNER_ENDED_REASON = 'partner_ended';
 export const MISSING_CLAIM_QUARANTINE_THRESHOLD = 5;
 
 export function isDeadLaunchStatus(status) {

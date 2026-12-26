@@ -20,6 +20,7 @@
 
 import {
   clickUrlCarriesUserId,
+  statedCountries,
   statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
@@ -190,6 +191,7 @@ export function mapOfferwallGgOffer(offer, { userId, env = process.env } = {}) {
     payoutDiamonds,
     estimatedMinutes,
     devices: normalizeDevices(offer?.devices),
+    geo: statedCountries(offer),
     repeatable: Boolean(offer?.multipleConversions),
     clickUrl,
     kind: 'offer',
@@ -300,7 +302,7 @@ async function fetchJsonWithKey(fetchImpl, requestUrl, secretKey) {
 
 async function readOffersPage(response) {
   const payload = await response.json();
-  if (!payload || payload.success === false) return { rows: [], pages: 1 };
+  if (!payload || payload.success === false) return { rows: [], pages: 1, refused: true };
   const rows = Array.isArray(payload?.data?.offers)
     ? payload.data.offers
     : Array.isArray(payload?.offers)
@@ -403,6 +405,7 @@ async function fetchOffers(ctx = {}) {
   }
 
   const firstPage = await readOffersPage(firstOffersResponse);
+  if (firstPage.refused) ctx.onIncomplete?.('offerwallgg_refused');
   const allRows = [...firstPage.rows];
 
   if (firstPage.pages > 1) {
@@ -422,10 +425,12 @@ async function fetchOffers(ctx = {}) {
         if (!pageUrl) return [];
         try {
           const resp = await fetchJsonWithKey(fetchImpl, pageUrl, secretKey);
-          if (!resp?.ok) return [];
+          if (!resp?.ok) throw new Error(`http_${resp?.status}`);
           const parsed = await readOffersPage(resp);
+          if (parsed.refused) throw new Error('refused');
           return parsed.rows;
         } catch {
+          ctx.onIncomplete?.(`offerwallgg_page_${page}_missing`);
           return [];
         }
       }),
@@ -489,6 +494,22 @@ export async function fetchOfferwallGgSteps(offerIds, {
   return steps;
 }
 
+/** GET /offers/{offer} answers 404 for an offer that is blocked, inactive or gone. */
+async function stillListed({ offerId, env = process.env, fetchImpl = fetch, signal } = {}) {
+  const publicKey = envValue(env, 'OFFERWALLGG_PUBLIC_KEY');
+  const secretKey = envValue(env, 'OFFERWALLGG_SECRET_KEY');
+  // Surveys are listed per player and have no single-offer address.
+  if (!publicKey || !secretKey || !/^\d+$/.test(String(offerId || ''))) return null;
+  const url = new URL(`${OFFERS_ENDPOINT}/${offerId}`);
+  url.searchParams.set('appId', publicKey);
+  const response = await fetchImpl(url.toString(), { headers: { Accept: 'application/json', 'X-Api-Key': secretKey }, signal });
+  if (response.ok) return true;
+  if (response.status !== 404) return null;
+  const body = await response.json().catch(() => null);
+  // The same status says our own key is unknown, and that says nothing about the offer.
+  return body?.success === false && !/app ?id|placement/i.test(String(body.error || '')) ? false : null;
+}
+
 function buildClickUrl(ctx = {}) {
   const env = ctx.env || process.env;
   const userId = String(ctx.userId || '').trim();
@@ -541,6 +562,7 @@ const offerwallGgAdapter = {
   buildClickUrl,
   verifyPostback,
   getFallbackTile,
+  stillListed,
 };
 
 export default offerwallGgAdapter;
