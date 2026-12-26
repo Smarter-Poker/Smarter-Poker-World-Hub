@@ -634,6 +634,9 @@
     "pages/api/live-help/track-analytics.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/live/broadcasters.js": {
+      "LIMITS.read": "Sized for one visitor (counted by address) opening Lives; generic LIMITS.read 120 a minute; one call names up to 60 streams, and the answer is cached for a minute"
+    },
     "pages/api/live/cleanup-stale.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
