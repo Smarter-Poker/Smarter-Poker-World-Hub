@@ -24,6 +24,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -330,6 +331,26 @@ for (const path of ROUTES) {
         }
     });
 }
+
+for (const path of ROUTES) {
+    test(`restricted: ${path.split('/').at(-1)} refuses a reward nothing pays, and gives the use back`, async () => {
+        for (const reward_type of ['lifetime_commander_charity', 'commander_discount', 'a_type_nobody_wrote']) {
+            const db = database({ promo: diamondsCode({ reward_type, max_uses: 1 }), profiles: players(1) });
+            const res = await (await loadRoute(path, db))(userId(1), 'FIVER');
+            assert.deepEqual([res.statusCode, res.body.success], [400, false], reward_type);
+            assert.match(res.body.error, /No Reward To Give/);
+            assert.deepEqual([db.paid.length, db.tables.promo_code_redemptions.length, db.tables.promo_codes[0].times_used], [0, 0, 0], reward_type);
+        }
+    });
+}
+
+test('restricted: a sign-up code nothing pays is refused when it is typed, and none can be made', async () => {
+    const { PAID_PROMO_REWARD_TYPES } = await import('../src/lib/promo/promoRedemption.js');
+    assert.deepEqual([...PAID_PROMO_REWARD_TYPES], ['signup_bonus', 'diamonds']);
+    const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.match(await read('pages/api/promo/admin-promo-codes.js'), /const VALID_REWARD_TYPES = \[\.\.\.PAID_PROMO_REWARD_TYPES\];/);
+    assert.match(await read('pages/api/promo/validate-promo-code.js'), /if \(!PAID_PROMO_REWARD_TYPES\.includes\(data\.reward_type\)\)[\s\S]+valid: true/);
+});
 
 test('legitimate: redeem-promo-code.js keeps the phone gate for a large diamond code, and writes nothing when it refuses', async () => {
     const db = database({ promo: diamondsCode({ reward_value: 500 }), profiles: players(1, { phone_verified: false }) });

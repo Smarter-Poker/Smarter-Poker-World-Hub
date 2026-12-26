@@ -61,13 +61,14 @@ export const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT }) {
     const name = username || 'there';
     const where = club ? `your ${club} wallet` : 'your club wallet';
-    const subject = `${fmtChips(amount)} free chips are waiting for you, ${name}`;
+    // Sent after the chips land, sometimes the next morning: it never says they have not played.
+    const subject = `${fmtChips(amount)} Free Chips Were Added To Your ${club ? `${club} ` : 'Club '}Wallet, ${name}`;
     const text = [
         `Hi ${name},`,
         '',
-        `You signed up for Smarter.Poker but have not played a hand yet, so the Midway Union just added ${fmtChips(amount)} free chips to ${where}.`,
+        `The Midway Union added ${fmtChips(amount)} free chips to ${where}.`,
         '',
-        `Sit down and play your first hand: ${WELCOME_URL}`,
+        `Pick a game and sit down: ${WELCOME_URL}`,
         '',
         'See you at the tables,',
         'Smarter.Poker',
@@ -80,10 +81,10 @@ export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT 
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070a;"><tr><td align="center" style="padding:28px 12px;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b0f14;border-radius:12px;"><tr><td style="padding:30px 26px;">`
         + `<div style="color:#4fc1b3;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
-        + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(fmtChips(amount))} Free Chips Are Waiting For You</div>`
-        + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, you signed up for Smarter.Poker but have not played a hand yet, so the Midway Union just added <b>${esc(fmtChips(amount))} free chips</b> to ${esc(where)}.</div>`
-        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Your First Hand</a>`
-        + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Chips are already in your wallet. Open Club Arena, pick a game and sit down.</div>`
+        + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(fmtChips(amount))} Free Chips Added To Your Wallet</div>`
+        + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, the Midway Union added <b>${esc(fmtChips(amount))} free chips</b> to ${esc(where)}.</div>`
+        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Now</a>`
+        + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Open Club Arena, pick a game and sit down.</div>`
         + unsubscribeFootHtml()
         + `</td></tr></table></td></tr></table></body></html>`;
     return { subject, text, html };
@@ -91,7 +92,7 @@ export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT 
 
 export function welcomeBackSms({ username, club, amount = WELCOME_BACK_AMOUNT }) {
     const where = club ? `your ${club} wallet` : 'your club wallet';
-    return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union just landed in ${where}. Play your first hand: ${WELCOME_URL} Reply STOP to opt out.`;
+    return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union were added to ${where}. Pick a game and sit down: ${WELCOME_URL} Reply STOP to opt out.`;
 }
 
 export function shell({ subject, heading, lead, cta, ctaUrl, foot }) {

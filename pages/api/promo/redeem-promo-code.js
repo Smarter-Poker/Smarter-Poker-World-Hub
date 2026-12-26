@@ -5,7 +5,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, PAID_PROMO_REWARD_TYPES, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -137,46 +137,34 @@ export default async function handler(req, res) {
               await undoRedemption('vip reward retired: VIP is only ever bought');
               return res.status(410).json({ success: false, error: VIP_IS_ONLY_BOUGHT_MESSAGE, vipIsOnlyBought: true });
           }
+          if (!PAID_PROMO_REWARD_TYPES.includes(promo.reward_type)) {
+              await undoRedemption('this reward type pays nothing');
+              return res.status(400).json({ success: false, error: PROMO_REWARD_NOT_AVAILABLE_MESSAGE });
+          }
           if (phoneVerified !== true && needsPhone(promo.reward_type, promo.reward_value) && !(await readPhoneVerified())) {
               await undoRedemption('phone verification required');
               return phoneRefusal();
           }
 
-          let bonusApplied = '';
+          // BUG #262 FIX: Use add_diamonds_to_balance RPC for atomic balance update.
+          const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
+              p_user_id: userId,
+              p_amount: promo.reward_value,
+              p_type: 'promo_code',
+              p_description: `Promo code: ${promo.code} - ${promo.description || 'Bonus diamonds'}`,
+              p_reference_id: `promo_${promo.id}_${userId}`,
+          });
 
-          switch (promo.reward_type) {
-              case 'signup_bonus':
-              case 'diamonds': {
-                  // BUG #262 FIX: Use add_diamonds_to_balance RPC for atomic balance update.
-                  const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
-                      p_user_id: userId,
-                      p_amount: promo.reward_value,
-                      p_type: 'promo_code',
-                      p_description: `Promo code: ${promo.code} - ${promo.description || 'Bonus diamonds'}`,
-                      p_reference_id: `promo_${promo.id}_${userId}`,
-                  });
-
-                  if (diamondErr) {
-                      // The previous "fallback" was a retry of the SAME RPC, which
-                      // is essentially never useful. Roll back the redemption so the
-                      // user can retry instead of being permanently locked out.
-                      await undoRedemption('diamond credit failed');
-                      console.warn('[redeem-promo] Diamond credit RPC failed (released so user can retry):', diamondErr);
-                      return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
-                  }
-
-                  bonusApplied = `${promo.reward_value} diamonds added`;
-                  break;
-              }
-
-              case 'lifetime_commander_charity': {
-                  bonusApplied = 'Lifetime Club Commander Charity Games pass activated';
-                  break;
-              }
-
-              default:
-                  bonusApplied = `Promo code ${promo.code} applied`;
+          if (diamondErr) {
+              // The previous "fallback" was a retry of the SAME RPC, which
+              // is essentially never useful. Roll back the redemption so the
+              // user can retry instead of being permanently locked out.
+              await undoRedemption('diamond credit failed');
+              console.warn('[redeem-promo] Diamond credit RPC failed (released so user can retry):', diamondErr);
+              return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
           }
+
+          const bonusApplied = `${promo.reward_value} diamonds added`;
 
           // 4. What was granted goes on the redemption row the claim created.
           // Once it is there the release refuses, so a paid redemption is

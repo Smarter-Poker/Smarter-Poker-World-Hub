@@ -10,7 +10,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -113,27 +113,28 @@ export default async function handler(req, res) {
               return res.status(410).json({ success: false, error: VIP_IS_ONLY_BOUGHT_MESSAGE, vipIsOnlyBought: true });
           }
 
-          if (promo.reward_type === 'diamonds') {
-              // BUG #264 FIX: Use atomic RPC instead of read-modify-write
-              const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
-                  p_user_id: user.id,
-                  p_amount: promo.reward_value,
-                  p_type: 'promo_code',
-                  p_description: `Promo code: ${promo.code} - ${promo.description || 'Bonus'}`,
-                  p_reference_id: `promo_${promo.id}_${user.id}`,
-              });
-
-              if (diamondErr) {
-                  await undoRedemption('diamond credit failed');
-                  console.warn('[Promo] Diamond RPC failed (released so user can retry):', diamondErr);
-                  return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
-              }
-
-              reward.message = `${promo.reward_value} diamonds added to your account!`;
-          } else if (promo.reward_type === 'commander_discount') {
-              // Stateless — discount is consumed at Commander billing time
-              reward.message = `${promo.reward_value}% Commander discount applied!`;
+          // Only Diamonds are paid here (sign-up codes are paid by redeem-promo-code.js).
+          if (promo.reward_type !== 'diamonds') {
+              await undoRedemption('this reward type pays nothing here');
+              return res.status(400).json({ success: false, error: PROMO_REWARD_NOT_AVAILABLE_MESSAGE });
           }
+
+          // BUG #264 FIX: Use atomic RPC instead of read-modify-write
+          const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
+              p_user_id: user.id,
+              p_amount: promo.reward_value,
+              p_type: 'promo_code',
+              p_description: `Promo code: ${promo.code} - ${promo.description || 'Bonus'}`,
+              p_reference_id: `promo_${promo.id}_${user.id}`,
+          });
+
+          if (diamondErr) {
+              await undoRedemption('diamond credit failed');
+              console.warn('[Promo] Diamond RPC failed (released so user can retry):', diamondErr);
+              return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
+          }
+
+          reward.message = `${promo.reward_value} diamonds added to your account!`;
 
           // What was granted goes on the redemption row the claim created.
           // Once it is there the release refuses, so a paid redemption is

@@ -53,6 +53,14 @@ export function smsSubscriberKey(phone) {
     return digits ? `sms:+${digits.length === 10 ? '1' : ''}${digits}` : null;
 }
 
+/** Responsible gaming, as fn_chip_notice_block reads it: excluded, cooling off, or any limit of their own. */
+export const PLAY_LIMIT_COLUMNS = 'self_excluded_until, cooling_off_until, daily_deposit_limit, weekly_deposit_limit, monthly_deposit_limit, daily_loss_limit';
+export function hasPlayLimit(row, nowMs = Date.now()) {
+    if (!row) return false;
+    return [row.self_excluded_until, row.cooling_off_until].some((until) => Date.parse(until || '') > nowMs)
+        || [row.daily_deposit_limit, row.weekly_deposit_limit, row.monthly_deposit_limit, row.daily_loss_limit].some((limit) => limit != null);
+}
+
 async function rows(query, what) {
     const { data, error } = await query;
     if (error) throw new Error(`${what}: ${error.message}`);
@@ -82,6 +90,13 @@ export async function textPermissionAt(sb, userId) {
     return known.length ? Math.max(...known) : null;
 }
 
+/** Has this player had the month's promotional texts, whichever sender sent them? Throws when unreadable. */
+export async function textsUsedUp(sb, userId, now = new Date()) {
+    const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
+    const sent = await rows(sb.from('low_chip_notices').select('id').eq('user_id', userId).gte('created_at', since).eq('channels->>sms', 'sent').limit(PROMO_TEXTS_PER_30_DAYS), 'low_chip_notices');
+    return sent.length >= PROMO_TEXTS_PER_30_DAYS;
+}
+
 /**
  * Why this promotional message may not reach this player, or null when it may.
  * Throws when a choice cannot be read: the caller then waits, it does not guess.
@@ -91,14 +106,16 @@ export async function promoRefusal(sb, { channel, userId, email = null, phone = 
     const smsKey = channel === 'sms' ? smsSubscriberKey(phone) : null;
     const names = channel === 'sms' ? [smsKey] : [...new Set([address, address.toLowerCase()])];
     const subscriber = () => sb.from('newsletter_subscribers').select('email, is_active, source');
-    const [prefs, stopped, byName, byUser] = await Promise.all([
+    const [prefs, stopped, byName, byUser, limits] = await Promise.all([
         rows(sb.from('notification_preferences').select('mute_all, marketing_enabled, email_enabled, sms_enabled, updated_at').eq('user_id', userId).limit(1), 'notification_preferences'),
         rows(sb.from('email_preferences').select('unsubscribed_at').eq('user_id', userId).limit(1), 'email_preferences'),
         channel === 'push' || !names[0] ? [] : rows(subscriber().in('email', names.slice(0, 2)).limit(20), 'newsletter_subscribers'),
         channel === 'sms' ? [] : rows(subscriber().eq('user_id', userId).limit(20), 'newsletter_subscribers'),
+        rows(sb.from('responsible_gaming_limits').select(PLAY_LIMIT_COLUMNS).eq('user_id', userId).limit(1), 'responsible_gaming_limits'),
     ]);
     const pref = prefs[0] || {};
     if (pref.mute_all === true) return 'muted';
+    if (hasPlayLimit(limits[0], now.getTime())) return 'self-excluded or has a play limit';
     const off = (row) => row.is_active === false || isSourceSuppressedForLifecycle(row.source, now.getTime());
 
     if (channel === 'sms') {
@@ -108,9 +125,7 @@ export async function promoRefusal(sb, { channel, userId, email = null, phone = 
         if (yes === null) return 'no permission for promotional texts';
         // The column is created false for everybody, so false only counts when it was set after the yes.
         if (pref.sms_enabled === false && Date.parse(pref.updated_at || '') > yes) return 'texts turned off';
-        const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
-        const sent = await rows(sb.from('low_chip_notices').select('id').eq('user_id', userId).gte('created_at', since).eq('channels->>sms', 'sent').limit(PROMO_TEXTS_PER_30_DAYS), 'low_chip_notices');
-        return sent.length >= PROMO_TEXTS_PER_30_DAYS ? 'two texts this month already' : null;
+        return await textsUsedUp(sb, userId, now) ? 'two texts this month already' : null;
     }
     if (pref.marketing_enabled === false) return 'marketing off';
     if (stopped[0]?.unsubscribed_at || [...byName, ...byUser].some(off)) return 'unsubscribed';

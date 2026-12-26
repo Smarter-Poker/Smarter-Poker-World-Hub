@@ -128,6 +128,11 @@ export const VIP_PROMO_REWARD_TYPES = Object.freeze(['vip_days', 'vip_trial', 'f
 
 export const VIP_IS_ONLY_BOUGHT_MESSAGE = 'Promo Codes No Longer Include VIP. VIP Is Only Available As A Membership You Join, Starting At $1 For The First Month.';
 
+/** The reward types a redemption really pays. Any other is refused and its claim given back. */
+export const PAID_PROMO_REWARD_TYPES = Object.freeze(['signup_bonus', 'diamonds']);
+
+export const PROMO_REWARD_NOT_AVAILABLE_MESSAGE = 'This Promo Code Has No Reward To Give Right Now. Nothing Was Used.';
+
 export function promoRewardGrantsVip(rewardType) {
     return VIP_PROMO_REWARD_TYPES.includes(String(rewardType || ''));
 }
