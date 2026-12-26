@@ -107,6 +107,13 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // is that body plus the three counting filters. It cannot gain a pin now.
   '20261225210343_magazine_reader_counts_filters.sql': Object.freeze([
     'public.fn_magazine_reader_counts']),
+  // Installed 2026-12-25 8:19 PM Chicago without a pin: its author read this law
+  // only when the push refused it. Proven from schema_migrations (read 8:55 PM
+  // Chicago): the only earlier migration that ever named the function is this
+  // repository's 20261225220719, by the same author that afternoon, so no other
+  // change was replaced. Read-only counts. It cannot gain a pin now.
+  '20261226021940_welcome_flow_lane_from_referral.sql': Object.freeze([
+    'public.fn_welcome_flow_summary']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -264,6 +271,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261225184200_micro_task_funnel.sql',
     '20261225204652_magazine_manifest_edit_clears_pdf.sql',
     '20261225210343_magazine_reader_counts_filters.sql',
+    '20261226021940_welcome_flow_lane_from_referral.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {

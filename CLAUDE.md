@@ -113,6 +113,14 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**RUN THE LAWS ON A MIGRATION BEFORE IT IS INSTALLED, NOT AFTER (2026-12-25).**
+   Save the file under `supabase/migrations/` first and run
+   `node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs`.
+   A `CREATE OR REPLACE FUNCTION` must compare `md5(pg_get_functiondef(...))` with
+   the body you read, or declare the function new. Installed bytes cannot be
+   corrected, and six authors in December met this law only when the push refused
+   a migration already in production.
+
 **A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
    The migration endpoint (MCP `apply_migration`) is this repository's install
    route for the objects this repository's migrations define. It is not a route
