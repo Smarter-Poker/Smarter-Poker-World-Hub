@@ -8,8 +8,8 @@ import {
   SURVEY_REWARD_KEY,
   SURVEY_VERSION,
 } from './constants.mjs';
-import { buildAttemptOrder, publicQuestion, QUESTION_BY_ID } from './questions.mjs';
-import { scoreSurveyQuality, typedColumnsFromAnswers } from './quality.mjs';
+import { buildAttemptOrder, currentQuestionOrder, publicQuestion, QUESTION_BY_ID } from './questions.mjs';
+import { isWholeAnswer, scoreSurveyQuality, typedColumnsFromAnswers } from './quality.mjs';
 import { safeAward } from '../rewards/awardGuard.js';
 
 export function newSeed() {
@@ -58,20 +58,54 @@ export function attemptGate(row, now = Date.now()) {
   return { ok: true, retake: false };
 }
 
+/** The draft is the only player-readable copy. Retired questions never become new answers. */
+export function currentDraft(attempt) {
+  const savedOrder = Array.isArray(attempt.question_order) && attempt.question_order.length
+    ? attempt.question_order
+    : buildAttemptOrder(attempt.shuffle_seed).map((q) => q.id);
+  const order = currentQuestionOrder(savedOrder);
+  const answers = Object.fromEntries(order.filter((id) => Object.hasOwn(attempt.answers || {}, id))
+    .map((id) => [id, attempt.answers[id]]));
+  // A removed option needs a fresh choice, never a silent partial answer.
+  if (answers.sites_apps && !isWholeAnswer(QUESTION_BY_ID.sites_apps, answers.sites_apps)) {
+    delete answers.sites_apps;
+  }
+  return { order, answers };
+}
+
 export function sessionPayload(row, attempt) {
+  if (row.status !== 'in_progress' || row.rewarded_at || row.quality_passed ||
+      attempt.completed_at || attempt.quality_passed != null || attempt.attempt_number !== row.attempt_count) {
+    return { started: false, status: row.status, rewarded: Boolean(row.rewarded_at),
+      completionPending: row.status === 'in_progress' && Boolean(attempt.completed_at),
+      rewardPending: Boolean(attempt.quality_passed) && !row.rewarded_at };
+  }
   const seed = attempt.shuffle_seed;
-  const order = Array.isArray(attempt.question_order) ? attempt.question_order : buildAttemptOrder(seed).map((q) => q.id);
+  const { order, answers } = currentDraft(attempt);
   const questions = order.map((id) => publicQuestion(QUESTION_BY_ID[id], seed)).filter(Boolean);
   return {
     surveyVersion: SURVEY_VERSION,
     status: row?.status || 'in_progress',
     rewarded: Boolean(row?.rewarded_at),
     qualityPassed: Boolean(row?.quality_passed),
-    answers: attempt.answers || {},
+    answers,
     questions,
     startedAt: attempt.started_at,
     attemptNumber: attempt.attempt_number,
   };
+}
+
+/** Use the actual receipt for past awards, even if a catalog value changed. */
+export async function surveyReceipt(db, userId) {
+  const { data, error } = await db
+    .from('diamond_transactions')
+    .select('amount')
+    .eq('user_id', userId)
+    .eq('transaction_type', SURVEY_REWARD_KEY)
+    .gt('amount', 0)
+    .limit(1);
+  if (error) return { error, amount: null };
+  return { amount: Number(data?.[0]?.amount) || null };
 }
 
 /**
@@ -82,7 +116,7 @@ export function sessionPayload(row, attempt) {
  * one can look the same from here, so the journal decides whether the player
  * was paid. Only a journal row counts as paid.
  *
- * @returns {Promise<{ paid: boolean, awarded: number, reason: string }>}
+ * @returns {Promise<{ paid: boolean, awarded: number, creditedDiamonds?: number, reason: string }>}
  *   awarded is what this call credited, 0 when it was paid before
  */
 export async function awardSurveyDiamonds(db, userId) {
@@ -96,15 +130,9 @@ export async function awardSurveyDiamonds(db, userId) {
   const awarded = Math.floor(Number(data?.awarded) || 0);
   if (ok && data?.success === true && awarded > 0) return { paid: true, awarded, reason: 'ok' };
 
-  const { data: journal, error: journalError } = await db
-    .from('diamond_transactions')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('transaction_type', SURVEY_REWARD_KEY)
-    .gt('amount', 0)
-    .limit(1);
-  if (journalError) return { paid: false, awarded: 0, reason: `journal unreadable: ${journalError.message}` };
-  if (journal?.length) return { paid: true, awarded: 0, reason: 'already_paid' };
+  const receipt = await surveyReceipt(db, userId);
+  if (receipt.error) return { paid: false, awarded: 0, reason: `journal unreadable: ${receipt.error.message}` };
+  if (receipt.amount) return { paid: true, awarded: 0, creditedDiamonds: receipt.amount, reason: 'already_paid' };
   return { paid: false, awarded: 0, reason: String(error?.message || data?.reason || 'no answer').slice(0, 300) };
 }
 

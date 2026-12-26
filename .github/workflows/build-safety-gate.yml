@@ -1917,6 +1917,10 @@ jobs:
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
+            __tests__/player-survey-celebration.test.mjs \
+            __tests__/player-survey-experience.test.mjs \
+            __tests__/player-survey-placement.law.test.mjs \
+            __tests__/the-player-survey-is-written-by-the-server.law.test.mjs \
             __tests__/the-server-reads-the-ledger-it-checks.law.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \

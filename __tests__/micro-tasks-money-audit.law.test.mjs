@@ -167,11 +167,15 @@ test('a survey retake that was stored but not counted is carried on with', async
       if (!taken) tables[name].push(row);
       return { select: () => ({ maybeSingle: async () => (taken ? { data: null, error: { code: '23505', message: 'duplicate key' } } : { data: row, error: null }) }) };
     },
-    update: (patch) => ({ eq: async () => {
-      if (refuseCount > 0) { refuseCount -= 1; return { error: { message: 'down' } }; }
-      Object.assign(tables[name][0], patch);
-      return { error: null };
-    } }) });
+    update: (patch) => {
+      const query = from(name);
+      return Object.assign(query, { select: async () => {
+        if (refuseCount > 0) { refuseCount -= 1; return { error: { message: 'down' } }; }
+        const { data } = await query;
+        for (const row of data) Object.assign(row, patch);
+        return { data, error: null };
+      } });
+    } });
   const route = await loadRoute('pages/api/player-survey/session.js', {
     doubles: {
       '../../../src/lib/supabaseServerClient': { createClient: () => db },

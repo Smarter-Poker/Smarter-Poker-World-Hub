@@ -1,0 +1,108 @@
+.dialog {
+  --header: var(--sp-header-height, 64px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(540px, 94vw);
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  border: none;
+  overflow: visible;
+  font-family: var(--sd-type, sans-serif);
+}
+
+.dialog::backdrop {
+  background: linear-gradient(transparent var(--header), rgb(1, 9, 22) var(--header));
+}
+
+.scroller {
+  max-height: calc(100dvh - 2 * var(--header) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.card strong, .card span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+.amount { align-self: flex-start; }
+
+.card button:focus-visible {
+  outline: 2px solid var(--sd-ice, #86daff);
+  outline-offset: 2px;
+}
+
+.receipt { color: var(--sd-ice, #86daff); margin: 0; font-variant-numeric: tabular-nums; }
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.trail > * {
+  position: fixed;
+  z-index: 12501;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  color: white;
+  font-size: 24px;
+  text-shadow: 0 2px 4px #001638;
+  filter: drop-shadow(0 0 6px #159fff);
+}
+
+.trail img { width: 27px; height: 27px; object-fit: contain; }
+
+.toast {
+  position: fixed;
+  z-index: 12502;
+  top: calc(var(--header) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  padding: 8px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #071b36;
+  text-align: center;
+  color: var(--sd-ice, #86daff);
+  pointer-events: none;
+  font-weight: 700;
+  animation: showReceipt 2.6s 1.65s both;
+}
+
+@keyframes showReceipt {
+  0%, 100% { opacity: 0; }
+  10%, 87% { opacity: 1; }
+}
+
+@media (max-height: 755px) {
+  .dialog .card { gap: 8px; padding: 10px; }
+  .dialog .gauge > div:first-child { display: none; }
+  .dialog .gauge { grid-template-columns: 1fr; }
+}
+
+@media (max-height: 520px) and (min-width: 540px) {
+  .dialog .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dialog .stats > div { padding: 5px; }
+  .dialog .thanks { display: none; }
+  .dialog .toast { top: auto; bottom: 6px; }
+}
+
+@media (max-width: 360px) {
+  .dialog .toast { padding: 6px; font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trail { display: none; }
+  .toast { animation-delay: 0s; animation-timing-function: steps(1); }
+}
