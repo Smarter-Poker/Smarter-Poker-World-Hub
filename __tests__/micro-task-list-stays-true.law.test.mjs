@@ -283,7 +283,7 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
       '../../../src/lib/offerwall/launchInspect.mjs': {
         allowedStoreUrl: () => null, isAllowedPartnerClickHost: () => true, isSafePublicHttpUrl: () => true,
         inspectOfferLaunch: async () => ({ mode: 'frame', frameBlocked: false, partnerStatus }),
-        isSurveyLink: () => false, opensInTab: () => false, launchVerdict: () => (partnerStatus === 404 ? 'dead' : 'answers'),
+        isSurveyLink: () => false, opensInTab: () => false, frameStaysEmpty: () => false, launchVerdict: () => (partnerStatus === 404 ? 'dead' : 'answers'),
       },
     },
     real: ['feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'samePerson', 'launchFailures'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
