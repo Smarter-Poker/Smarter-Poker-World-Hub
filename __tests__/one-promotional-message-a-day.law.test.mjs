@@ -5,8 +5,8 @@
 // PostgreSQL 17 by scripts/qualify-low-chips-pg17.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { classifyMessage, createPromoLimit } from '../src/lib/promoCampaigns/promoLimit.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { MESSAGE_RULES, classifyMessage, createPromoLimit } from '../src/lib/promoCampaigns/promoLimit.mjs';
 import { runWelcomeBack } from '../src/lib/welcomeBack/run.mjs';
 import { runJoinClubReminder } from '../src/lib/hub/joinClubReminder.mjs';
 import { withLowChipsHealth } from '../src/lib/acquisition/funnelHealthAlerts.mjs';
@@ -93,6 +93,15 @@ test('a news text is recorded, so two a month counts it, and one that cannot be 
     const down = limited(database({ down: true }));
     assert.equal((await down.limit.sendSms('hi', { to: '+13122340100', messageKey: key })).held, true);
     assert.equal(down.text.length, 0);
+});
+
+test('the database leaves out of the one a day exactly the messages called news here', () => {
+    // Two lists of one rule: a news stage missing from the database would take the player's day.
+    const dir = new URL('../supabase/migrations/', import.meta.url);
+    const defines = readdirSync(dir).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort()
+        .map((f) => readFileSync(new URL(f, dir), 'utf8').match(/CREATE (?:OR REPLACE )?FUNCTION public\.fn_promo_told_today\([\s\S]*?\$function\$;/)?.[0]).filter(Boolean);
+    const listed = defines.at(-1).match(/x\.stage NOT IN \(([^)]+)\)/)[1].match(/'([a-z_]+)'/g).map((q) => q.slice(1, -1));
+    assert.deepEqual(listed.sort(), [...new Set(MESSAGE_RULES.filter(([, kind]) => kind === 'news').map(([, , stage]) => stage))].sort());
 });
 
 test('an owner announcement goes out even when the day is taken or the limit cannot be read', async () => {

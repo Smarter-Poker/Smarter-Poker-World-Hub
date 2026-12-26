@@ -24,7 +24,8 @@ const sql = (q) => execFileSync(path.join(bin, 'psql'), [...args, q], { encoding
 const sqlAsync = async (q) => (await promisify(execFile)(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env })).stdout.trim();
 const migrations = new URL('../supabase/migrations/', import.meta.url);
 const migration = ['_low_chips_notice_tables.sql', '_low_chips_notice_functions.sql', '_low_chips_list_works_out_each_player_once.sql',
-    '_promo_messages_one_a_day_table.sql', '_day_one_notice_and_one_promo_message_a_day.sql']
+    '_promo_messages_one_a_day_table.sql', '_day_one_notice_and_one_promo_message_a_day.sql',
+    '_a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou.sql']
     .map((name) => fs.readFileSync(new URL(fs.readdirSync(migrations).find((f) => f.endsWith(name)), migrations), 'utf8')).join('\n');
 
 const CLUB = 'c0000000-0000-4000-8000-000000000001';
@@ -369,6 +370,36 @@ try {
         assert.equal(sql(`SELECT count(*) FROM low_chip_notices WHERE user_id='${id(250)}'`), '1');
     });
 
+    // TWO TEXTS A MONTH, WHOEVER SENDS THEM
+    check('chips arriving is recorded and does not take the day', () => {
+        newcomer(260, 25, 25, '5 hours');
+        for (const [i, stage] of ['welcome_back_chips', 'ad_offer_paid', 'ad_offer_verify', 'ad_offer_expiring', 'ticket_ready'].entries()) {
+            finish(msg(260, stage, `news:${i}`, 'push', false).id, 'push', 'sent');
+            assert.equal(first(260).blocked, null, stage);
+        }
+        assert.equal(msg(260, 'club_invite', 'invite:260', 'email').ok, true, 'and a promotion may still go');
+    });
+    check('the third text in 30 days is refused, for news, promotions and announcements, and an email still goes', () => {
+        newcomer(261, 25, 25, '5 hours');
+        for (const k of ['a', 'b']) finish(msg(261, 'welcome_back_chips', k, 'sms', false).id, 'sms', 'sent');
+        for (const stage of ['welcome_back_chips', 'announcement']) assert.deepEqual(msg(261, stage, 'c', 'sms', false), { ok: false, reason: 'text_cap' }, stage);
+        assert.equal(msg(261, 'announcement', 'c', 'email', false).ok, true);
+        assert.equal(msg(261, 'welcome_back_chips', 'a', 'sms', false).reason, 'already_sent', 'the same text is told apart from a third');
+        sql(`UPDATE low_chip_notices SET created_at=now()-interval '31 days' WHERE user_id='${id(261)}'`);
+        assert.equal(msg(261, 'welcome_back_chips', 'd', 'sms', false).ok, true, 'next month');
+    });
+    check('a chip notice is told whether its text may go', () => {
+        newcomer(262, 25, 25, '5 hours'); newcomer(263, 25, 25, '5 hours');
+        for (const k of ['a', 'b']) finish(msg(262, 'welcome_back_chips', k, 'sms', false).id, 'sms', 'sent');
+        assert.deepEqual([JSON.parse(sql(claimFirstSql(262))).text_ok, JSON.parse(sql(claimFirstSql(263))).text_ok], [false, true]);
+    });
+    newcomer(264, 25, 25, '5 hours');
+    const texts = (await Promise.all(Array.from({ length: 20 }, (_, i) => sqlAsync(msgSql(264, 'welcome_back_chips', `t:${i}`, 'sms', false))))).map((r) => JSON.parse(r));
+    check('twenty texts at the same instant: two', () => {
+        assert.equal(texts.filter((r) => r.ok).length, 2);
+        assert.ok(texts.filter((r) => !r.ok).every((r) => r.reason === 'text_cap'));
+    });
+
     // THE LINK
     const T = (n) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const visit = (code, via = 'NULL') => JSON.parse(sql(`SELECT COALESCE(fn_low_chips_visit('${code}',${via}),'null'::jsonb)`));
@@ -458,7 +489,7 @@ try {
         }
     });
     check('players cannot read or call any of the new functions', () => {
-        assert.equal(sql(`SELECT bool_or(has_function_privilege(r,f,'EXECUTE')) FROM unnest(ARRAY['anon','authenticated']) r, unnest(ARRAY['fn_first_play_candidates(uuid)','fn_promo_told_today(uuid,uuid)','fn_chip_notice_block(uuid,uuid,text,uuid)','fn_promo_message_claim(uuid,text,text,text,boolean,uuid)','fn_promo_message_finish(uuid,text,text)','fn_first_play_table(uuid,uuid)','fn_low_chips_visit(text,text)','fn_promo_notice_results(integer)']) f`), 'f');
+        assert.equal(sql(`SELECT bool_or(has_function_privilege(r,f,'EXECUTE')) FROM unnest(ARRAY['anon','authenticated']) r, unnest(ARRAY['fn_first_play_candidates(uuid)','fn_promo_told_today(uuid,uuid)','fn_promo_texts_used_up(uuid,uuid)','fn_chip_notice_block(uuid,uuid,text,uuid)','fn_promo_message_claim(uuid,text,text,text,boolean,uuid)','fn_promo_message_finish(uuid,text,text)','fn_first_play_table(uuid,uuid)','fn_low_chips_visit(text,text)','fn_promo_notice_results(integer)']) f`), 'f');
         for (const f of ['fn_first_play_candidates(uuid)', 'fn_promo_message_claim(uuid,text,text,text,boolean,uuid)', 'fn_promo_message_finish(uuid,text,text)', 'fn_low_chips_visit(text,text)', 'fn_promo_notice_results(integer)']) assert.equal(sql(`SELECT has_function_privilege('service_role','${f}','EXECUTE')`), 't', f);
     });
     for (const c of checks) console.log(`PASS ${c}`);
