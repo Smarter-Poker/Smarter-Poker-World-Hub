@@ -112,7 +112,7 @@ export function NightPlanning({groupId}) {
   const [error,setError]=useState('');
   const lock=useRef(false);
   function change(key,val) {
-    setCriteria({...criteria,[key]:val});setResult(null);setNotice('');setError('');
+    setCriteria(old=>({...old,[key]:val}));setResult(null);setNotice('');setError('');
   }
   async function act(save) {
     if (lock.current) return;
