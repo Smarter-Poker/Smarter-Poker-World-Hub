@@ -79,6 +79,16 @@ export function isNewSocialSignup(user, now = Date.now(), maxAgeMs = 10 * 60 * 1
         && Math.abs(signedIn - created) <= 60_000 && now - created >= -60_000 && now - created <= maxAgeMs;
 }
 
+/**
+ * May Step 2 begin for this account? A new social signup, or one that never got
+ * past the missing email: it has no address, so it has never finished signing up,
+ * however long ago it began.
+ */
+export function mayBeginSocialSignup(user, now = Date.now()) {
+    return isNewSocialSignup(user, now)
+        || (['google', 'facebook'].includes(user?.app_metadata?.provider) && !user.email);
+}
+
 /** Whitelist the Social Signup values before either persistent write. */
 export function socialProfileValues(data, today = new Date()) {
     const ageError = signupBirthMonthError(data?.birthMonth, data?.birthYear, data?.ageConfirmed === true, today);
