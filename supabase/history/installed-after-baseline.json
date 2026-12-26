@@ -3253,6 +3253,12 @@
       "sha256": "ed074ba5d7a057c4450d96aa16c30d6670f0219f4a53a27e9f02e244532bc38c",
       "installedVersion": "20261226202643",
       "installedName": "hub_first_game_and_signup_scorecard"
+    },
+    {
+      "path": "supabase/migrations/20261226220640_player_survey_device_claims.sql",
+      "sha256": "ee8decf547fcb56d6fe5b4bce83f5048233a574c698a6528d00dfa9c8e444acc",
+      "installedVersion": "20261226221243",
+      "installedName": "player_survey_device_claims"
     }
   ]
 }

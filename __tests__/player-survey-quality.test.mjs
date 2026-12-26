@@ -225,6 +225,7 @@ test('an edited answer is saved whole or refused, never emptied', async () => {
       '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'k', sendServiceKeyMissing: () => {} },
       '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
       '../../../src/lib/rewards/auth': { requireAuth: async () => 'player' },
+      '../../../src/lib/playerSurvey/device.mjs': { checkSurveyDevice: async () => true },
       '../../../src/lib/playerSurvey/server.mjs': { readSurveyRow: async () => ({ answers: saved, status: 'in_progress' }),
         currentDraft: () => ({ order: Object.keys(saved), answers: { ...saved } }) },
     },
@@ -279,5 +280,92 @@ test('resume keeps positions, requires fresh feedback and never writes messaging
   }
   for (const q of QUESTIONS.filter(q => q.section === 'site')) {
     assert.equal(firstAnswerToFix({ ...answers, [q.id]: null }).questionId, q.id);
+  }
+});
+
+test('survey device checks require a signed cookie round trip and send only scoped hashes', async (t) => {
+  const { checkSurveyDevice } = await import('../src/lib/playerSurvey/device.mjs');
+  const old = process.env.EMAIL_VERIFY_SECRET;
+  process.env.EMAIL_VERIFY_SECRET = 'device-test-only';
+  t.after(() => {
+    if (old === undefined) delete process.env.EMAIL_VERIFY_SECRET;
+    else process.env.EMAIL_VERIFY_SECRET = old;
+  });
+  const calls = [];
+  const db = { rpc: async (name, args) => {
+    assert.equal(name, 'fn_player_survey_device');
+    calls.push(args);
+    return { data: true };
+  } };
+  const read = fakeRes();
+  assert.equal(await checkSurveyDevice(fakeReq(), read, db, 'first', false), true);
+  const [issued, loginCookie] = read.getHeader('Set-Cookie');
+  assert.match(issued, /HttpOnly; SameSite=Lax; Secure/);
+  const cookie = issued.split(';')[0];
+  for (const invalid of ['', 'sp_did=%', cookie + 'a; ' + loginCookie.split(';')[0], cookie.split('.')[0], cookie, loginCookie.split(';')[0]]) {
+    const res = fakeRes();
+    assert.equal(await checkSurveyDevice(fakeReq({ headers: { cookie: invalid },
+      body: { deviceId: cookie } }), res, db, 'second', true), false);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.getHeader('Set-Cookie'), undefined);
+  }
+  assert.equal(calls.length, 1);
+  assert.match(loginCookie, /^sp_device=.*HttpOnly; Secure; SameSite=Lax/);
+  const login = loginCookie.split(';')[0].split('=')[1];
+  const req = fakeReq({ headers: { cookie: cookie + '; sp_device=' + login }, body: { userId: 'forged' } });
+  for (const id of ['first', 'second']) await checkSurveyDevice(req, fakeRes(), db, id, true);
+  assert.deepEqual(calls[1], { ...calls[2], p_user_id: 'first' });
+  assert.equal(calls[0].p_signed_hash, calls[1].p_signed_hash);
+  assert.equal(calls[0].p_login_hash, calls[1].p_login_hash);
+  assert.equal(calls[0].p_claim, false);
+  assert.equal(calls[1].p_claim, true);
+  assert.match(calls[1].p_signed_hash, /^[a-f0-9]{64}$/);
+  assert.match(calls[1].p_login_hash, /^[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(calls).includes(login));
+  assert.ok(!JSON.stringify(calls).includes(cookie.split('=')[1].split('.')[0]));
+  for (const reply of [{ data: false }, { data: null }, { data: 'true' }, { data: true, error: { message: 'private' } }]) {
+    const res = fakeRes();
+    assert.equal(await checkSurveyDevice(req, res, { rpc: async () => reply }, 'second', true), false);
+    assert.equal(res.statusCode, reply.data === false ? 409 : 503);
+    assert.doesNotMatch(JSON.stringify(res.body), /first|private/);
+  }
+});
+
+test('another account cannot read a draft, start, save, score, collect or settle a referral on a claimed device', async () => {
+  for (const [path, method] of [['session','GET'], ['session','POST'], ['answer','POST'], ['complete','POST'], ['status','GET']]) {
+    let checks = 0;
+    const attempt = { id: 1, answers: { private: true }, quality_passed: true };
+    const db = { from(table) {
+      assert.equal(table, 'player_profile_survey_attempts');
+      return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: attempt }) };
+    } };
+    const route = await loadRoute('pages/api/player-survey/' + path + '.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': { createClient: () => db },
+        '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'test', sendServiceKeyMissing() {} },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
+        '../../../src/lib/rewards/auth': { requireAuth: async () => 'second' },
+        '../../../src/lib/playerSurvey/device.mjs': { checkSurveyDevice: async (_req, res, client, id, claim) => {
+          checks++;
+          assert.equal(id, 'second');
+          assert.equal(client, db);
+          assert.equal(claim, method === 'POST');
+          res.status(409).json({ error: 'Device unavailable' });
+          return false;
+        } },
+        '../../../src/lib/playerSurvey/server.mjs': {
+          readSurveyRow: async () => ({ status: path === 'complete' ? 'passed' : 'in_progress', attempt_count: 1 }),
+          attemptGate: () => ({ ok: true }), sessionPayload() {}, newSeed() {}, currentDraft() {},
+          medianCompletionSeconds() {}, surveyReceipt() {}, awardSurveyDiamonds() { assert.fail('payment reached'); },
+        },
+        '../../../src/lib/playerSurvey/referralChips.mjs': { settleSurveyReferralChips() { assert.fail('referral reached'); } },
+        '../../../src/lib/offerwall/settlementAlert.mjs': { reportSurveyReward() {} },
+      },
+      real: ['constants','questions','quality','requestBudget','featured'].map(name => '../../../src/lib/playerSurvey/' + name + '.mjs'),
+    });
+    const res = fakeRes();
+    await route.default(fakeReq({ method, body: { consent: true, questionId: 'site_ease', value: 8, userId: 'first' } }), res);
+    assert.deepEqual([checks, res.statusCode, res.body?.error], [1, 409, 'Device unavailable'], path);
+    assert.equal(res.body?.answers, undefined);
   }
 });

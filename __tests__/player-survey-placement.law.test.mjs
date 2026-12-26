@@ -108,3 +108,13 @@ test('The resumable survey shows the real choices, sends only what changed, and 
     globalThis.fetch = before;
   }
 });
+
+test('each survey device key has one owner and only the service may claim it', () => {
+  const sql = read('supabase/migrations/20261226220640_player_survey_device_claims.sql');
+  assert.match(sql, /device_hash text PRIMARY KEY/);
+  assert.match(sql, /ALTER TABLE public\.player_survey_devices ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.player_survey_devices FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_player_survey_device\(uuid,text,text,boolean\) FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /ON CONFLICT \(device_hash\) DO NOTHING;[\s\S]+device_hash IN \(p_signed_hash, p_login_hash\) AND user_id <> p_user_id/);
+  assert.match(sql, /EXCEPTION WHEN SQLSTATE 'PS001' THEN\s+RETURN false/);
+});

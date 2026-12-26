@@ -181,6 +181,7 @@ test('a survey retake that was stored but not counted is carried on with', async
       '../../../src/lib/supabaseServerClient': { createClient: () => db },
       '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
       '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+      '../../../src/lib/playerSurvey/device.mjs': { checkSurveyDevice: async () => true },
       '../../../src/lib/playerSurvey/server.mjs': {
         attemptGate: () => ({ ok: true }), newSeed: () => 'seed',
         readSurveyRow: async () => tables.player_profile_survey[0], sessionPayload: (row, attempt) => ({ attempt: attempt.attempt_number, count: row.attempt_count }),
