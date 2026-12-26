@@ -61,6 +61,12 @@ concurrency:
   group: global-footer-e2e-${{ github.ref }}
   cancel-in-progress: true
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   # REQUIRED BROWSER GATES (2026-11-28). The job below took about 34 minutes
   # and was not required, so other workstreams' merges broke it three times in

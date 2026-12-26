@@ -52,6 +52,12 @@ permissions:
   # sensitive-paths-reviewed re-reads the pull request body (2026-12-11).
   pull-requests: read
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   # PR merge-ref caches cannot be restored by a different PR. Seed the same
   # lockfile/runtime keys on protected main, where all PRs can restore them.
