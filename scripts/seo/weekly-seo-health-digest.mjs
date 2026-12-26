@@ -28,6 +28,12 @@ const CHECKS = [
   { name: '25-Prompt AI Citation Audit', args: ['scripts/seo/audit-ai-citations.mjs'] },
   { name: 'Internal Link-Graph Audit', args: ['scripts/seo/audit-internal-link-graph.mjs'] },
   {
+    name: 'Live Schema & TTFB Canary',
+    args: dryRun
+      ? ['scripts/seo/audit-live-schema-and-ttfb.mjs', '--dry-run']
+      : ['scripts/seo/audit-live-schema-and-ttfb.mjs'],
+  },
+  {
     name: 'Organic Conversion Report',
     args: dryRun
       ? ['scripts/seo/organic-conversion-report.mjs', '--dry-run']

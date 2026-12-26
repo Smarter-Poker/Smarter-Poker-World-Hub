@@ -109,7 +109,7 @@ export default function SmarterPokerLeakQuiz() {
   };
 
   const handleCopyGrade = async () => {
-    const shareUrl = `https://smarter.poker/daily-spot?utm_source=share&utm_medium=leak_quiz&utm_campaign=grade_${encodeURIComponent(result.grade)}`;
+    const shareUrl = `https://smarter.poker/daily-spot?score=${score}&grade=${encodeURIComponent(result.grade)}&utm_source=share&utm_medium=leak_quiz&utm_campaign=grade_${encodeURIComponent(result.grade)}`;
     const text = `I Scored ${score}/5 (Grade ${result.grade}) On The 60-Second Smarter.Poker Leak Diagnostic: ${shareUrl}`;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {

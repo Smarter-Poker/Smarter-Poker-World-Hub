@@ -400,7 +400,7 @@ export default function UsDailyTournamentsDirectory({
           linkText="U.S. Daily Poker Tournaments | Smarter.Poker"
         />
 
-        <SmarterAccountUnlockGate variant="video-drill" />
+        <SmarterAccountUnlockGate variant="video-drill" context="daily-tournaments-index" redirectPath="/daily-tournaments" />
       </main>
     </div>
   );

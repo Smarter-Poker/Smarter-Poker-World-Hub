@@ -346,7 +346,7 @@ export default function DailyTournamentsUnder100Page({
           iframeTitle="Daily Poker Tournaments Under $100 | Smarter.Poker"
         />
 
-        <SmarterAccountUnlockGate variant="video-drill" />
+        <SmarterAccountUnlockGate variant="video-drill" context="daily-tournaments-under-100" redirectPath="/daily-tournaments/under-100" />
       </main>
     </div>
   );

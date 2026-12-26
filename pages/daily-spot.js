@@ -192,16 +192,23 @@ export async function getServerSideProps({ req, res, query }) {
 
   res.setHeader('Vary', 'Accept');
   setPublicSeoHtmlCache(res, { sMaxAge: 1800, staleWhileRevalidate: 86400 });
+  const rawScore = Number.parseInt(String(query?.score ?? ''), 10);
+  const rawGrade = String(query?.grade || '').trim().toUpperCase();
+  const validGrades = new Set(['A+', 'A', 'B', 'C', 'D']);
+  const shareScore = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 5 ? rawScore : null;
+  const shareGrade = validGrades.has(rawGrade) ? rawGrade : null;
   return {
     props: {
       dateStr,
       dayNumber,
       spot,
+      shareScore,
+      shareGrade,
     },
   };
 }
 
-export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
+export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore = null, shareGrade = null }) {
   const [selectedId, setSelectedId] = useState(null);
   const [attempts, setAttempts] = useState([]);
   const [solved, setSolved] = useState(false);
@@ -312,12 +319,18 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
     },
   ];
 
+  const ogImageUrl =
+    shareScore !== null && shareGrade
+      ? `/api/og/tool-card?tool=gto&title=${encodeURIComponent(`Poker Leak Diagnostic: ${shareScore}/5 (Grade ${shareGrade})`)}&subtitle=${encodeURIComponent('Can You Beat This Score On Smarter.Poker?')}&badge=${encodeURIComponent(`Grade ${shareGrade}`)}`
+      : undefined;
+
   return (
     <div style={{ minHeight: '100vh', background: '#050b14', color: '#f1f5f9', fontFamily: 'var(--font-inter), system-ui, sans-serif' }}>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
         canonical="/daily-spot"
+        ogImage={ogImageUrl}
         jsonLd={jsonLd}
       />
       <UniversalHeader />
