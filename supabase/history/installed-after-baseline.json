@@ -3199,6 +3199,12 @@
       "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
       "installedVersion": "20261226150005",
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
+    },
+    {
+      "path": "supabase/migrations/20261226172420_inline_video_library_catalog_eligibility.sql",
+      "sha256": "94346db78888c6ccbf9bde237ea25a5c0175158cbd6c534a3b55c93b5aeb0012",
+      "installedVersion": "20261226172420",
+      "installedName": "inline_video_library_catalog_eligibility"
     }
   ]
 }

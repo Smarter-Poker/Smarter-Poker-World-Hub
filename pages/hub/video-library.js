@@ -1442,14 +1442,19 @@ export default function VideoLibraryPage() {
                     if (fetchErr?.name === 'AbortError' || attempt === 1) throw fetchErr;
                 }
                 await new Promise((resolve, reject) => {
+                    const abortError = () => {
+                        const err = new Error('Aborted');
+                        err.name = 'AbortError';
+                        return err;
+                    };
                     if (controller.signal.aborted) {
-                        reject(new DOMException('Aborted', 'AbortError'));
+                        reject(abortError());
                         return;
                     }
                     const timer = setTimeout(resolve, 600);
                     controller.signal.addEventListener('abort', () => {
                         clearTimeout(timer);
-                        reject(new DOMException('Aborted', 'AbortError'));
+                        reject(abortError());
                     }, { once: true });
                 });
             }
