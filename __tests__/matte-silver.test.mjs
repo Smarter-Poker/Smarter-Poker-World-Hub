@@ -27,5 +27,6 @@ test('Matte Silver V2 preserves spacing, pseudo elements and header/footer fallb
   assert.ok(tokens.includes('--sd-body-outline: 2px solid #a3b2be'));
   assert.ok(tokens.includes('--sd-body-radius: 10px'));
   assert.ok(tokens.includes(':is(header, footer,'));
+  assert.doesNotMatch(tokens.split('/* Matte Silver V2.')[1], /\n:focus-visible\s*\{/);
   assert.ok(tokens.includes('--sd-body-image: initial'));
 });

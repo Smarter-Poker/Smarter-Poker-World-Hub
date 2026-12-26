@@ -503,7 +503,7 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
   --sd-body-outline: 2px solid #a3b2be;
   --sd-body-offset: -2px;
 }
-:focus-visible {
+:is(button, a, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
   --sd-body-outline: 2px solid #86daff;
   --sd-body-offset: 2px;
 }
