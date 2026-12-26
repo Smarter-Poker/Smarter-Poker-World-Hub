@@ -146,8 +146,6 @@ export async function runLowChipsNotices(sb, {
             p_user: row.user_id, p_stage: row.stage, p_bust_key: row.bust_key,
         });
         if (error || !claim?.ok) { bump(out.skipped, error ? 'claim_failed' : claim?.reason || 'claim_failed'); continue; }
-        // Counted again under the lock: another job may have sent the month's last text since.
-        if (plan.phone && claim.text_ok === false) { plan.phone = null; bump(out.skipped, 'text_cap'); }
 
         const lowChips = {
             stage: row.stage, chips: Number(row.chips), clubId: row.club_id, clubName: row.club_name,

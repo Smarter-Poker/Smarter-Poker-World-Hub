@@ -11,7 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { MESSAGE_RULES } from '../src/lib/promoCampaigns/promoLimit.mjs';
 import { funnelHealthEvents, withLowChipsHealth } from '../src/lib/acquisition/funnelHealthAlerts.mjs';
 
 const bin = [process.env.PG17_BIN, '/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].filter(Boolean).find((d) => fs.existsSync(path.join(d, 'initdb')));
@@ -25,8 +24,7 @@ const sql = (q) => execFileSync(path.join(bin, 'psql'), [...args, q], { encoding
 const sqlAsync = async (q) => (await promisify(execFile)(path.join(bin, 'psql'), [...args, q], { encoding: 'utf8', env })).stdout.trim();
 const migrations = new URL('../supabase/migrations/', import.meta.url);
 const migration = ['_low_chips_notice_tables.sql', '_low_chips_notice_functions.sql', '_low_chips_list_works_out_each_player_once.sql',
-    '_promo_messages_one_a_day_table.sql', '_day_one_notice_and_one_promo_message_a_day.sql',
-    '_the_two_text_limit_and_the_day_are_decided_under_the_lock.sql']
+    '_promo_messages_one_a_day_table.sql', '_day_one_notice_and_one_promo_message_a_day.sql']
     .map((name) => fs.readFileSync(new URL(fs.readdirSync(migrations).find((f) => f.endsWith(name)), migrations), 'utf8')).join('\n');
 
 const CLUB = 'c0000000-0000-4000-8000-000000000001';
@@ -370,31 +368,6 @@ try {
         assert.equal(mixed.filter((r) => r.ok).length, 1);
         assert.equal(sql(`SELECT count(*) FROM low_chip_notices WHERE user_id='${id(250)}'`), '1');
     });
-
-    // TWO TEXTS A MONTH, UNDER THE LOCK
-    const texted = (n, stage, ago, sms = 'sent') => sql(`INSERT INTO low_chip_notices(user_id,stage,bust_key,message_key,channels,created_at) VALUES('${id(n)}','${stage}',gen_random_uuid(),'t','{"sms":"${sms}"}',now()-interval '${ago}')`);
-    check('news that is recorded does not take the day; everything else does', () => {
-        newcomer(260, 25, 25, '5 hours');
-        for (const stage of MESSAGE_RULES.filter(([, kind]) => kind === 'news').map(([, , stage]) => stage)) texted(260, stage, '1 hour', 'failed: x');
-        sql(`UPDATE low_chip_notices SET channels='{"email":"sent"}' WHERE user_id='${id(260)}'`);
-        assert.equal(first(260).blocked, null, 'every news stage in promoLimit.mjs is left out');
-        assert.equal(msg(260, 'club_invite', 'invite:260', 'email').ok, true);
-        assert.equal(first(260).blocked, 'told_today');
-    });
-    check('the third text in 30 days is refused, one being sent counts, a failed or older one does not', () => {
-        newcomer(261, 25, 25, '5 hours');
-        texted(261, 'ticket_ready', '31 days'); texted(261, 'ticket_ready', '3 days', 'failed: no'); texted(261, 'ticket_ready', '3 days');
-        assert.equal(msg(261, 'ticket_ready', 'a', 'sms', false).ok, true, 'the second');
-        assert.deepEqual(msg(261, 'ad_offer_paid', 'b', 'sms', false), { ok: false, reason: 'text_cap' });
-        assert.equal(msg(261, 'ad_offer_paid', 'b', 'email', false).ok, true, 'an email is not a text');
-        const notice = JSON.parse(sql(claimFirstSql(261)));
-        assert.deepEqual([notice.ok, notice.text_ok], [true, false], 'the chip notice goes out without its text');
-        newcomer(262, 25, 25, '5 hours'); texted(262, 'ticket_ready', '3 days');
-        assert.equal(JSON.parse(sql(claimFirstSql(262))).text_ok, true);
-    });
-    newcomer(263, 25, 25, '5 hours'); texted(263, 'ticket_ready', '3 days');
-    const lastText = (await Promise.all(Array.from({ length: 20 }, (_, i) => sqlAsync(msgSql(263, 'ticket_ready', `r:${i}`, 'sms', false))))).map((r) => JSON.parse(r));
-    check('twenty jobs at the same instant: one takes the last text', () => assert.equal(lastText.filter((r) => r.ok).length, 1));
 
     // THE LINK
     const T = (n) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
