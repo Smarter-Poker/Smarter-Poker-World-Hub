@@ -14,6 +14,10 @@
 # full email signup, each answered inside the browser, so nobody is signed up
 # and nothing is written. Its own issue, labelled first-sign-in-live. A job
 # here, not a workflow: no new schedule.
+#
+# The third job, live-schema (2026-12-26), compares every table and column the app
+# asks for with the live database, not with the copy pull requests use. Read only.
+# Its own issue: live-schema.
 name: Hub Live Check
 
 on:
@@ -38,6 +42,66 @@ env:
   GIT_HTTP_LOW_SPEED_TIME: '120'
 
 jobs:
+  live-schema:
+    name: Compare The App With The Live Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore locked dependencies
+        id: nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+      # Read only: the service credential reads which tables and columns exist.
+      - name: Compare the app with the live schema
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        timeout-minutes: 6
+        run: node scripts/ci/the-app-matches-the-live-schema.mjs "$RUNNER_TEMP/live-schema.json"
+
+      - name: Raise or update the live schema alert
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create live-schema --color B60205 --description "The app does not match the live database" 2>/dev/null || true
+          reason=$(node scripts/ci/hub-live-reason.mjs "$RUNNER_TEMP/live-schema.json")
+          title="The App Does Not Match The Live Database"
+          printf '## The App Asks For Something Production Does Not Have\n\n%s\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label live-schema --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+          else
+            gh issue create --title "$title" --label live-schema --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the live schema alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label live-schema --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The app matches the live database again: $RUN_URL"
+          done
+
   live:
     name: Open The Hub As A Signed-In Player
     runs-on: ubuntu-latest

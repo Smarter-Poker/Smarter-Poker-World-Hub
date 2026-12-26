@@ -616,7 +616,6 @@ export default async function handler(req, res) {
               if (!page_id || !reason) {
                   return res.status(400).json({ success: false, error: 'page_id and reason required' });
               }
-              // Insert report into audit log (non-blocking if table doesn't exist)
               try {
                   const { error } = await getSupabase()
                       .from('social_page_reports')
@@ -627,12 +626,11 @@ export default async function handler(req, res) {
                           details: details || '',
                           status: 'pending',
                       });
-                  if (error) {
-                      // Table may not exist yet — log but don't fail
-                      console.warn('[SocialPages] Report insert warning:', error.message);
-                  }
+                  if (error) throw error;
               } catch (e) {
+                  // Never "submitted" for a report nobody will see.
                   console.warn('[SocialPages] Report error:', e.message);
+                  return res.status(500).json({ success: false, error: 'Your Report Did Not Send. Please Try Again.' });
               }
               return res.status(200).json({ success: true, message: 'Report submitted' });
           }

@@ -49,10 +49,12 @@ function SavedPostCard({ post, author, onUnsave, currentUserId }) {
                 .eq('post_id', post.id)
                 .eq('user_id', currentUserId)
                 .eq('interaction_type', 'bookmark');
-            if (err_social_interactions_sxmtd) console.warn('[Supabase] Silent mutation failed in social_interactions:', err_social_interactions_sxmtd.message);
+            if (err_social_interactions_sxmtd) throw err_social_interactions_sxmtd;
             onUnsave?.(post.id);
         } catch (err) {
             console.warn('Unsave failed:', err);
+            setShareMsg('Could Not Remove. Please Try Again.');
+            setTimeout(() => setShareMsg(''), 3000);
         }
         setUnsaving(false);
     };
