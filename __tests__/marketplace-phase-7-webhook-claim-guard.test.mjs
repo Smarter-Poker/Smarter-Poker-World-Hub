@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { ALERT_TASK_ID, alertEventKey, recordOperationalAlerts } from '../src/lib/operationalAlerts.mjs';
+import {
+  isDisputeFavorableClosure, isVipReversalHoldOpen, resolveStripeDisputeAlerts, webhookFailureCode,
+} from '../src/lib/store/vipPromoAwards.mjs';
+import { commanderReversalEvent, forwardCommanderBillingEvent } from '../src/lib/commanderBilling.mjs';
 import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 
 const WEBHOOK_PATH = new URL('../pages/api/store/webhooks/stripe.js', import.meta.url);
@@ -29,11 +33,15 @@ function makeHarness({
   committed = false,
   elapsedMs = 0,
   recordAlert,
+  refundFailure,
+  charge,
 }) {
   let clock = 0;
   const calls = [];
   const mutations = [];
   const alerts = [];
+  const forwarded = [];
+  const settledDisputes = [];
   const event = eventOverride || {
     ...(eventId === null ? {} : { id: eventId }),
     type: 'checkout.session.completed',
@@ -43,7 +51,7 @@ function makeHarness({
 
   const supabase = {
     async rpc(name, args) {
-      calls.push({ kind: 'rpc', name, args });
+      calls.push({ kind: 'rpc', name, args: { ...args } });
       if (name === 'claim_stripe_webhook_event') {
         if (claimResult instanceof Error) throw claimResult;
         return claimResult;
@@ -52,23 +60,12 @@ function makeHarness({
         if (completionResult instanceof Error) throw completionResult;
         return completionResult;
       }
+      // The database keeps the row and refuses to touch a completed receipt
+      // (executed in vip-paid-settlement.test.mjs).
+      if (name === 'fail_stripe_webhook_event') return { data: { recorded: !committed }, error: null };
       throw new Error(`unexpected RPC ${name}`);
     },
-    from(table) {
-      return {
-        delete() {
-          return {
-            filters: {},
-            eq(field, value) { this.filters[field] = value; return this; },
-            then(resolve) {
-              calls.push({ kind: 'release', table, filters: this.filters,
-                deleted: !committed || this.filters.processing_status !== 'processing' });
-              resolve({ error: null });
-            },
-          };
-        },
-      };
-    },
+    from(table) { throw new Error(`the handler writes no table itself: ${table}`); },
   };
 
   const context = {
@@ -91,7 +88,7 @@ function makeHarness({
       alerts.push(alert);
       if (alertFailure) throw alertFailure;
     }),
-    handleRefund: async () => { mutations.push('refund'); },
+    handleRefund: async () => { mutations.push('refund'); if (refundFailure) throw refundFailure; },
     handleStripeSubscriptionEvent: async () => { mutations.push('subscription'); },
     process: {
       env: {
@@ -104,10 +101,21 @@ function makeHarness({
     // Club Commander events are handed over before the store switch; these
     // harness events are store events, so the hand-over never runs here.
     commanderEventMetadata: () => null,
-    forwardCommanderBillingEvent: async () => { throw new Error('not a Commander event'); },
+    commanderReversalEvent: charge ? commanderReversalEvent : async () => null,
+    settleStripeDisputeAlerts: async (dispute, type, details) => { settledDisputes.push([dispute.id, type, details.correlation]); },
+    webhookFailureCode,
+    forwardCommanderBillingEvent: async (sent, options) => {
+      if (!charge) throw new Error('not a Commander event');
+      return forwardCommanderBillingEvent(sent, { ...options, env: { SUPABASE_JWT_SECRET: 'fixture' },
+        fetchImpl: async (_url, { body }) => {
+          forwarded.push(JSON.parse(JSON.parse(body).payload));
+          return { ok: true, status: 200, json: async () => ({ ok: true }) };
+        } });
+    },
     mintRelayTicket: () => 'unused',
     RELAY_PURPOSE_BILLING_EVENT: 'commander-billing-event',
     stripe: {
+      charges: { retrieve: async (id) => ({ ...charge, id }) },
       webhooks: {
         constructEvent() {
           return structuredClone(event);
@@ -139,7 +147,7 @@ function makeHarness({
     },
   };
 
-  return { calls, handler, mutations, req, res, alerts };
+  return { calls, handler, mutations, req, res, alerts, forwarded, settledDisputes };
 }
 
 const paidEvent = {
@@ -156,7 +164,7 @@ test('a lost completion response cannot delete a committed event receipt', async
     completionResult: new Error('response lost after commit'), eventOverride: paidEvent });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 500);
-  assert.equal(h.calls.some(row => row.deleted), false);
+  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_vip_123', p_error_code: 'completion:Error', p_deferred: false });
   assert.equal(h.alerts[0].payload.stage, 'completion');
 });
 
@@ -168,7 +176,8 @@ test('paid VIP failure is retryable with one stable alert identity and no raw pa
       alertFailure: stage === 'claim' ? new Error('inbox offline') : null });
     await h.handler(h.req, h.res);
     assert.equal(h.res.statusCode, stage === 'claim' ? 503 : 500);
-    assert.equal(h.calls.some(row => row.deleted), stage === 'handler');
+    assert.equal(h.calls.some(row => row.name === 'fail_stripe_webhook_event'), stage === 'handler');
+    assert.doesNotMatch(JSON.stringify(h.calls), /private-database-error/, 'a provider message is never stored');
     assert.equal(h.alerts.length, 1);
     const [alert] = h.alerts;
     keys.add(alert.event_key);
@@ -197,7 +206,7 @@ test('a stale failure leaves a successor lease intact', async () => {
     dispatchFailure: new Error('timeout'), eventOverride: paidEvent });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 500);
-  assert.ok(!h.calls.some(row => row.kind === 'release'));
+  assert.ok(!h.calls.some(row => row.name === 'fail_stripe_webhook_event'));
 });
 
 paymentTest('VIP incidents use the designated operational inbox and check its receipt', async t => {
@@ -218,6 +227,8 @@ paymentTest('VIP incidents use the designated operational inbox and check its re
     webhookSource.indexOf('async function applyDiamondRefund('));
   const dispatch = vm.runInNewContext(source + '\nhandleDispute', {
     alertEventKey, recordOperationalAlerts, getSupabase: () => ({}), stripe: {},
+    isDisputeFavorableClosure, isVipReversalHoldOpen,
+    resolveStripeDisputeAlerts: (input) => resolveStripeDisputeAlerts({ ...input, findOpen: async () => [] }),
     reverseVipGift: async () => false, correlateDiamondPurchase: async () => null,
     correlateLifetimePurchase: async () => null,
     recordVipPromoReversal: async (_db, _stripe, charge, event, id) => {
@@ -362,7 +373,7 @@ test('explicit compatible completion results are accepted', async (t) => {
   }
 });
 
-test('unconfirmed completion results fail and release only the acquired claim', async (t) => {
+test('unconfirmed completion results fail and are recorded on the acquired claim', async (t) => {
   for (const completion of [false, { completed: false }]) {
     await t.test(JSON.stringify(completion), async () => {
       const harness = makeHarness({
@@ -378,8 +389,57 @@ test('unconfirmed completion results fail and release only the acquired claim', 
       assert.deepEqual(harness.calls.map(({ name, kind }) => name || kind), [
         'claim_stripe_webhook_event',
         'complete_stripe_webhook_event',
-        'release',
+        'fail_stripe_webhook_event',
       ]);
     });
   }
+});
+
+test('a failing refund is recorded, though it is not a paid checkout and raises no payment alert', async () => {
+  // Until 2026-12-25 this path deleted the row, so nothing knew it had failed.
+  const refund = { id: 'evt_refund_1', type: 'charge.refunded', livemode: true, data: { object: { id: 'ch_store1' } } };
+  const h = makeHarness({ claimResult: acquired, eventOverride: refund,
+    refundFailure: Object.assign(new Error('private detail'), { code: 'PGRST301' }) });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 500);
+  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_refund_1', p_error_code: 'handler:PGRST301', p_deferred: false });
+
+  const deferred = makeHarness({ claimResult: acquired, eventOverride: refund,
+    refundFailure: Object.assign(new Error('break'), { vipFreezeDeferred: true }) });
+  await deferred.handler(deferred.req, deferred.res);
+  assert.equal(deferred.res.statusCode, 503);
+  assert.equal(deferred.calls.at(-1).args.p_deferred, true, 'a platform break is not a failure');
+});
+
+test('a Commander refund or dispute reaches Commander, and a store refund still reaches the store', async () => {
+  const metadata = { app: 'club_commander', venue_id: '42', tier: 'club' };
+  // What Stripe sends for a subscription charge: no metadata on the charge.
+  const charge = { metadata: {}, customer: 'cus_room', currency: 'usd', amount: 29900, amount_refunded: 29900,
+    payment_intent: 'pi_room', invoice: { id: 'in_room', subscription: 'sub_room', subscription_details: { metadata } } };
+  const refund = { id: 'evt_refund_2', type: 'charge.refunded', livemode: true,
+    data: { object: { object: 'charge', id: 'ch_room', metadata: {} } } };
+  const h = makeHarness({ claimResult: acquired, eventOverride: refund, charge });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 200);
+  assert.deepEqual(h.mutations, [], 'the store never sees it');
+  assert.equal(h.forwarded.length, 1);
+  assert.deepEqual([h.forwarded[0].venue_id, h.forwarded[0].type, h.forwarded[0].reversal.kind,
+    h.forwarded[0].reversal.subscription_id, h.forwarded[0].reversal.amount_refunded_cents],
+  [42, 'charge.refunded', 'refund', 'sub_room', 29900]);
+  assert.equal('subscription' in h.forwarded[0] || 'invoice' in h.forwarded[0], false,
+    'Commander must not read a reversal as a subscription or invoice change');
+
+  const dispute = { id: 'evt_dispute_2', type: 'charge.dispute.created', livemode: true,
+    data: { object: { object: 'dispute', id: 'dp_room', charge: 'ch_room', status: 'needs_response', metadata: {} } } };
+  const d = makeHarness({ claimResult: acquired, eventOverride: dispute, charge });
+  await d.handler(d.req, d.res);
+  assert.equal(d.res.statusCode, 200);
+  assert.deepEqual(d.mutations, []);
+  assert.deepEqual([d.forwarded[0].reversal.dispute_id, d.forwarded[0].reversal.dispute_status], ['dp_room', 'needs_response']);
+  assert.deepEqual(d.settledDisputes, [['dp_room', 'charge.dispute.created', 'club_commander']], 'a person still hears about it');
+
+  const store = makeHarness({ claimResult: acquired, eventOverride: refund,
+    charge: { ...charge, invoice: { id: 'in_vip', subscription_details: { metadata: { type: 'subscription' } } } } });
+  await store.handler(store.req, store.res);
+  assert.deepEqual([store.mutations, store.forwarded], [['refund'], []]);
 });

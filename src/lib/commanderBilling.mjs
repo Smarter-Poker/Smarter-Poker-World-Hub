@@ -335,10 +335,54 @@ export function commanderEventMetadata(event) {
     return null;
 }
 
+/**
+ * A refund or dispute of a Commander payment, or null. Stripe does not copy a
+ * subscription's metadata onto its charges, so these events looked like store
+ * events and failed on every delivery. The charge's own invoice says whose
+ * subscription was paid; a member plan carries its metadata on the charge.
+ * The returned event is the same event with that answer attached.
+ */
+export async function commanderReversalEvent(stripe, event) {
+    const type = String(event?.type || '');
+    if (type !== 'charge.refunded' && !type.startsWith('charge.dispute.')) return null;
+    const object = event?.data?.object;
+    const chargeId = type === 'charge.refunded'
+        ? object?.id
+        : (typeof object?.charge === 'string' ? object.charge : object?.charge?.id);
+    if (!chargeId) return null;
+    const charge = await stripe.charges.retrieve(chargeId, { expand: ['invoice'] });
+    if (charge?.id !== chargeId) throw new Error('Stripe returned a different charge');
+    const invoice = charge.invoice && typeof charge.invoice === 'object' ? charge.invoice : null;
+    const metadata = [charge.metadata, invoice?.subscription_details?.metadata,
+        invoice?.lines?.data?.[0]?.metadata]
+        .find((m) => m && (m.app === COMMANDER_APP || m.app === COMMANDER_MEMBER_PLAN_APP));
+    if (!metadata) return null;
+    const idOf = (v) => (typeof v === 'string' ? v : v?.id || null);
+    return {
+        ...event,
+        commander: {
+            metadata,
+            reversal: {
+                kind: type === 'charge.refunded' ? 'refund' : 'dispute',
+                charge_id: charge.id,
+                payment_intent_id: idOf(charge.payment_intent),
+                invoice_id: idOf(charge.invoice),
+                subscription_id: idOf(invoice?.subscription),
+                customer_id: idOf(charge.customer),
+                currency: charge.currency || null,
+                amount_cents: charge.amount ?? null,
+                amount_refunded_cents: charge.amount_refunded ?? null,
+                dispute_id: type === 'charge.refunded' ? null : object.id || null,
+                dispute_status: type === 'charge.refunded' ? null : object.status || null,
+            },
+        },
+    };
+}
+
 /** The part of an event Commander needs, never the whole object. */
 export function commanderEventSummary(event) {
     const o = event.data.object;
-    const meta = commanderEventMetadata(event) || {};
+    const meta = event.commander?.metadata || commanderEventMetadata(event) || {};
     const base = {
         event_id: event.id,
         type: event.type,
@@ -357,6 +401,7 @@ export function commanderEventSummary(event) {
             operation_id: meta.operation_id || null,
         };
     }
+    if (event.commander?.reversal) return { ...base, reversal: event.commander.reversal };
     const idOf = (v) => (typeof v === 'string' ? v : v?.id || null);
     if (o.object === 'subscription') return { ...base, subscription: summarizeSubscription(o) };
     if (o.object === 'invoice') {

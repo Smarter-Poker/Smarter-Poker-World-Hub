@@ -587,8 +587,9 @@ test('a regular renewal, a full-price signup and an unprojected subscription sen
     outcome: projected({ subscription: introSubscription({ metadata: { user_id: USER_ID, vip_tier: 'monthly' } }) }),
   });
   await fullPrice.handleInvoicePaymentSucceeded(firstInvoice({ amount_paid: 2000 }));
-  assert.equal(fullPrice.calls.delivered.length, 0);
-  assert.equal(fullPrice.calls.rpcs.length, 0, 'a full-price first month is not the $1 signup');
+  // It is not the $1 signup. It is a $20 charge, and earns what every $20 earns.
+  assert.deepEqual(fullPrice.calls.rpcs.map((call) => call.args.p_kind), ['renewal']);
+  assert.deepEqual(fullPrice.calls.delivered.map((call) => call.notice.title), ['VIP Started: +20 Promo Chips & +500 Diamonds']);
 
   const ignored = loadWiring({ outcome: undefined });
   await ignored.handleInvoicePaymentSucceeded(firstInvoice());
@@ -770,7 +771,7 @@ test('the webhook routes invoice.upcoming and reports a projection only from its
   assert.equal(exits.length, 1);
   assert.match(
     pipeline,
-    /finalize_vip_subscription_admission[\s\S]*return \{ projected: true, userId, tier, status, subscription, verifiedInvoice \};\s*\}\s*$/
+    /finalize_vip_subscription_admission[\s\S]*return \{ projected: true, userId, tier, status, subscription, verifiedInvoice, paymentReversed \};\s*\}\s*$/
   );
   assert.ok(!/sendVipLifecycleNotice|deliverVipLifecycleNotice|sendTransactionalEmail/.test(pipeline),
     'the membership pipeline itself never sends anything');
