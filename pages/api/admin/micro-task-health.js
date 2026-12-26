@@ -68,6 +68,7 @@ async function handler(req, res) {
     readAllOrNull(() => supabase
       .from('offerwall_ledger')
       .select('provider,transaction_id,reference_id,kind,status,payout_usd,diamonds,unrecovered_diamonds,awarded_consolation:raw_payload->>awardedConsolation,created_at')
+      // in-list: bounded the seven ledger statuses named in pnlScorecard.mjs
       .in('status', PNL_LEDGER_STATUSES)
       .order('created_at')
       .order('id')),
