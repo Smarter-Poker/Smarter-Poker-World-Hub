@@ -545,9 +545,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                 }}
                                 loading="lazy"
                             />
-                        ) : (
-                            <span className="vc3-logo-initials">{getVenueInitials(venue.name)}</span>
-                        )}
+                        ) : null}
                     </div>
                     {/* Name + Type — stacked beside logo */}
                     <div className="vc3-identity">

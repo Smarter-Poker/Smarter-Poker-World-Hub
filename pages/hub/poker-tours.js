@@ -1,3 +1,4 @@
+import { savedDiscovery, hostPoint, localTours } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Tours — Premium Touring Poker Series Directory
  * ═══════════════════════════════════════════════════════
@@ -120,7 +121,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const menuConfig = useMemo(() => getMenuConfig('events'), []);
 
     // ─── Data State & SWR Hydration ───
-    const [tours, setTours] = useState(initialTours || []);
+    const [allTours, setTours] = useState(initialTours || []);
     const [loading, setLoading] = useState(false);
     
     const fetcher = async (url) => {
@@ -158,6 +159,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [dateRange, setDateRange] = useState('all');
     const [buyinFilter, setBuyinFilter] = useState('all');
     const [distanceFilter, setDistanceFilter] = useState('all');
+    const tours = useMemo(() => distanceFilter !== 'all' && !userLocation ? [] : localTours(allTours, userLocation, distanceFilter, allVenues), [allTours, userLocation, distanceFilter, allVenues]);
     const [liveOnly, setLiveOnly] = useState(false);
     const searchInputRef = useRef(null);
     const [searchFocused, setSearchFocused] = useState(false);
@@ -215,7 +217,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         if (type && ['major','circuit','high_roller','regional','grassroots','charity'].includes(type)) {
             setSelectedType(type);
         }
-        if (distance && ['50','100','250','500','1000'].includes(distance)) {
+        if (distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) {
             setDistanceFilter(distance);
         }
         if (buyin && ['low','mid','high','super'].includes(buyin)) {
@@ -283,7 +285,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     // ─── Distance filter: auto-request geolocation when radius selected ───
     const handleDistanceChange = useCallback((val) => {
         if (val === 'all') {
-            setDistanceFilter('all');
+            setDistanceFilter(val);
             return;
         }
         // If we already have user location, apply filter immediately
@@ -302,13 +304,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 },
                 () => {
                     setGeoNotice('Location access is required for distance filtering. Enable location services, then try again.');
-                    setDistanceFilter('all');
+
                 },
                 { timeout: 10000, enableHighAccuracy: false }
             );
         } else {
             setGeoNotice('This browser does not support geolocation. You can still browse tours by date, type, region, and buy-in.');
-            setDistanceFilter('all');
+            setDistanceFilter(val);
         }
     }, [userLocation]);
 
@@ -316,6 +318,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
 
     // ─── Fetch tours data (SWR replaces this, only location fetch remains) ───
     useEffect(() => {
+        const scope = savedDiscovery();
+        if (scope) {
+            setUserLocation(scope);
+            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            return;
+        }
+
         let isMounted = true;
         // Try to get user location for the map (not tied to loading state)
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -353,7 +362,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     
     // ─── Find venue coordinates by fuzzy name + city fallback ───
     const findVenueCoords = useCallback((stop) => {
-        return resolveEntityCoordinates(stop, allVenues);
+        return hostPoint(stop, allVenues);
     }, [allVenues]);
 
     // ─── Compute current/next stop for each tour (used by both map and cards) ───
@@ -419,7 +428,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     // the US) so every tour appeared on the map even when no schedule-backed
     // location existed. The map now shows at most one current-or-next stop per
     // tour, and only when that stop's geography can be resolved.
-    const tourVenuesForMap = useMemo(() => {
+    const tourPins = useMemo(() => {
         if (tours.length === 0) return [];
         const markers = [];
         const seen = new Set();
@@ -453,7 +462,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 trust_score: null,
                 tour_code: tour.tour_code,
                 tour_name: tour.tour_name || tour.tour_code,
-                logo_url: tour.logo_url || null,
+                host_venue_logo_url: venueMatch.logo_url || null,
                 stop_name: stop.name || stop.venue || 'Tour Stop',
                 stop_venue: stop.venue || '',
                 dates: stop.dates || '',
@@ -721,6 +730,11 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
 
         return result;
     }, [tours, liveOnly, tourCurrentStops, selectedType, selectedRegion, selectedState, minGuaranteed, searchQuery, sortBy, parseStopDates, dateRangeCutoff, buyinFilter, distanceFilter, userLocation, findVenueCoords, haversineDistance]);
+    const tourVenuesForMap = useMemo(() => {
+        const allowed = new Set(filteredTours.map(t => t.tour_code));
+        return tourPins.filter(pin => allowed.has(pin.tour_code));
+    }, [filteredTours, tourPins]);
+
 
     // ─── Compute total matching stops across filtered tours (deduplicated) ───
     const totalMatchingStops = useMemo(() => {
@@ -1019,12 +1033,18 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 aria-label="Filter by distance"
                             >
                                 <option value="all">Any Distance</option>
-                                <option value="50">Within 50 Miles</option>
+                                <option value="10">Within 10 Miles</option>
+                            <option value="25">Within 25 Miles</option>
+                            <option value="150">Within 150 Miles</option>
+                            <option value="50">Within 50 Miles</option>
                                 <option value="100">Within 100 Miles</option>
                                 <option value="250">Within 250 Miles</option>
                                 <option value="500">Within 500 Miles</option>
                                 <option value="1000">Within 1,000 Miles</option>
-                            </select>                    </div>
+                            </select>
+                        {distanceFilter !== 'all' && !userLocation && (
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                        )}                    </div>
                 </details>
 
                 {geoNotice && (
