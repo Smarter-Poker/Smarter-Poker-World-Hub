@@ -44,7 +44,7 @@ A star rating is the average of `micro_task_player_ratings`, and only a player w
 | --- | --- |
 | BitLabs | `https://smarter.poker/api/offerwall/bitlabs?uid=[%USER:UID%]&tx=[%TX%]&val=[%VALUE:CURRENCY%]&raw=[%VALUE:USD%]&type=[%ACTIVITY:TYPE%]&ref=[%REF%]` |
 | ayeT-Studios | `https://smarter.poker/api/offerwall/ayet?transaction_id={transaction_id}&external_identifier={external_identifier}&currency_amount={currency_amount}&payout_usd={payout_usd}&is_chargeback={is_chargeback}` |
-| CPX Research | `https://smarter.poker/api/offerwall/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&hash={secure_hash}` |
+| CPX Research | `https://smarter.poker/api/offerwall/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&hash={secure_hash}` (hash `md5(trans_id-CPX_SECURE_HASH)` and sender `157.90.97.92` or `2a01:4f8:d0a:30ff::2`; `status=2` reverses) |
 | TheoremReach | `https://smarter.poker/api/offerwall/theoremreach?user_id={user_id}&tx_id={tx_id}&reward={reward}&currency={currency}&reversal={reversal}&debug={debug}` |
 | AdGem | `https://smarter.poker/api/offerwall/adgem` |
 | Lootably | `https://smarter.poker/api/offerwall/lootably?userID={userID}&transactionID={transactionID}&ip={ip}&revenue={revenue}&currencyReward={currencyReward}&status={status}&hash={hash}` |
@@ -55,7 +55,8 @@ A star rating is the average of `micro_task_player_ratings`, and only a player w
 | Monlix | `https://smarter.poker/api/offerwall/monlix?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&virtual_currency_reward={virtual_currency_reward}&status={status}&secret={secretKey}` |
 | inBrain.ai | `https://smarter.poker/api/offerwall/inbrain` |
 | TimeWall | `https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}` |
-| Prime (surveys and games) | `https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&status={status}&reward={reward}&payout={payout}&offer_id={offer_hash}&offer_name={offer_name}&event_id={task_uuid}&event_name={task_name}` (Prime adds `hash`; set the dashboard to 100 Diamonds per dollar) |
+| Prime (surveys and games) | `https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&reward={reward}&payout={payout}&task_id={task_id}` (survey dashboard has no `{status}` or `{task_uuid}`; empty status uses `{type}`: 1 and 3 credit, 2 screen-out, 4 reversal. `{task_uuid}` is still accepted. When `PRIME_SURVEYS_POSTBACK_SECRET` is unset, only `168.119.57.82`, `49.12.33.196` and `49.13.14.251` may call. Set the dashboard to 100 Diamonds per dollar) |
+| RevBoost | `https://smarter.poker/api/offerwall/revboost?uid={uid}&campaign={campaign}&order={order}&event={event}&payout={payout}&s1={s1}&s2={s2}&s3={s3}` (GET from `3.210.230.219` only; idempotent on `order`+`event`; stays off until `REVBOOST_ENABLED=1`) |
 | TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
 | RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
 | RewardTym | `https://smarter.poker/api/offerwall/rewardtym` |
@@ -88,7 +89,7 @@ Providers:
 - Monlix: `MONLIX_APP_KEY`, `MONLIX_APP_ZONE_ID`, `MONLIX_SECRET_KEY`
 - inBrain.ai: `INBRAIN_WALL_URL` (include `{userId}`), `INBRAIN_CALLBACK_SECRET`
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
-- Prime: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET` (the dashboard security hash salt). No offer feed yet: their docs do not show the link format, and our launch route opens only links that carry the player id
+- Prime: `PRIME_SURVEYS_APP_KEY`. Optional `PRIME_SURVEYS_API_TOKEN` for the per-player Surveys API; without it the iframe wall `https://monetize.primeearn.com/?app=&uuid=` is used. Optional `PRIME_SURVEYS_POSTBACK_SECRET`; without it the published Prime IPs authenticate the postback.
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
 - RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. Surveys are asked for per player and never stored, and only while `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The hosted wall is never shown. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
@@ -120,8 +121,9 @@ Offerwall.GG accepts GET and POST. The placement URL uses `user`, `tx`, `amount`
 - MyLead stays off while `MYLEAD_ENABLED=0`.
 - CPX Research stays off until `CPX_ENABLED=1`.
 - Torox stays off until `TOROX_ENABLED=1`. Campaigns API plus signed click redirect.
-- Prime Surveys stays off until `PRIMESURVEYS_ENABLED=1`. Also needs `PRIME_SURVEYS_API_TOKEN`.
+- Prime Surveys stays off until `PRIMESURVEYS_ENABLED=1`. Needs `PRIME_SURVEYS_APP_KEY`. `PRIME_SURVEYS_API_TOKEN` is optional.
 - RevBoost / Bradium stays off until `BRADIUM_ENABLED=1`. Wall only: `BRADIUM_WALL_ID`, `BRADIUM_WHSEC`, `BRADIUM_PUBLISHER_ID`. Postback `/api/offerwall/bradium`.
-- PerkOX stays off until `PERKOX_ENABLED=1`. `PERKOX_API_TOKEN`, `PERKOX_APP_ID`, `PERKOX_POSTBACK_SECRET`. Postback `/api/offerwall/perkox`.
+- RevBoost ClickGo postback stays off until `REVBOOST_ENABLED=1`. Postback `/api/offerwall/revboost`.
+- PerkOX stays off until `PERKOX_ENABLED=1`. Mobile SDK only; nothing in the feed shows it while the flag is off. `PERKOX_API_TOKEN`, `PERKOX_APP_ID`, `PERKOX_POSTBACK_SECRET`. Postback `/api/offerwall/perkox`.
 
 Signup for publisher accounts needs the `support@smarter.poker` mailbox. That mailbox was not available in this environment, so no provider account was created and no keys were invented.

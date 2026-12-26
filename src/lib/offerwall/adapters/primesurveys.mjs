@@ -1,28 +1,33 @@
 /**
  * Prime Surveys, one player at a time.
  *
- * Docs: https://docs.primeearn.com/surveys/api (read 2026-12-26)
+ * Surveys API (needs PRIME_SURVEYS_API_TOKEN):
+ *   https://docs.primeearn.com/surveys/api
  *   GET https://partners.primeearn.com/{API_TOKEN}/api/surveys
  *     ?output=API&app={APP_KEY}&external_user_id=&ip=&user_agent=
- *   Survey links belong to one player, so they never enter the shared catalog.
- *   Postback stays on /api/offerwall/primesurveys.
  *
- * PRIMESURVEYS_ENABLED must be on. Credentials are not issued yet.
+ * Survey wall (APP_KEY only, no API token):
+ *   https://docs.primeearn.com/surveys/iframe
+ *   https://monetize.primeearn.com/?app={APP_KEY}&uuid={USER_ID}
+ *
+ * Postback stays on /api/offerwall/primesurveys.
+ * PRIMESURVEYS_ENABLED must be on.
  */
 
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
 import { clickUrlCarriesUserId, envReady, flagOn } from './contract.mjs';
 
-const REQUIRED_ENV = Object.freeze([
-  'PRIME_SURVEYS_APP_KEY',
-  'PRIME_SURVEYS_API_TOKEN',
-  'PRIME_SURVEYS_POSTBACK_SECRET',
-]);
+const REQUIRED_ENV = Object.freeze(['PRIME_SURVEYS_APP_KEY']);
 const REQUEST_MS = 4000;
 const SURVEY_LIMIT = 50;
 export const OFFER_LIMIT = 1000;
+export const PRIME_WALL_TILE_DIAMONDS = 1;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function primeSurveyWallUrl({ userId, env } = {}) {
+  return getProvider('primesurveys').buildWallUrl({ userId, env });
+}
 
 function surveyLink(raw, userId) {
   try {
@@ -73,6 +78,28 @@ export function mapPrimeSurvey(row, env = {}, userId = '') {
   };
 }
 
+function wallTile(ctx = {}) {
+  const env = ctx.env || {};
+  const userId = String(ctx.userId || '').trim().toLowerCase();
+  if (!flagOn(env.PRIMESURVEYS_ENABLED) || !envReady(env, REQUIRED_ENV)) return null;
+  const clickUrl = primeSurveyWallUrl({ userId, env });
+  if (!clickUrl || !clickUrlCarriesUserId(clickUrl, userId)) return null;
+  return {
+    id: 'wall',
+    provider: 'primesurveys',
+    title: 'Prime Surveys',
+    description: 'Open the Prime survey wall and complete a survey to earn Diamonds.',
+    image: '',
+    category: 'surveys',
+    payoutDiamonds: PRIME_WALL_TILE_DIAMONDS,
+    estimatedMinutes: null,
+    devices: [],
+    repeatable: true,
+    clickUrl,
+    kind: 'wall',
+  };
+}
+
 const adapter = {
   id: 'primesurveys',
   name: 'Prime Surveys',
@@ -82,10 +109,15 @@ const adapter = {
     const env = ctx?.env || process.env;
     const userId = String(ctx?.userId || '').trim().toLowerCase();
     const ip = String(ctx?.ip || '').trim();
-    if (!flagOn(env.PRIMESURVEYS_ENABLED) || !envReady(env, REQUIRED_ENV) || !UUID_RE.test(userId) || !ip) {
+    if (!flagOn(env.PRIMESURVEYS_ENABLED) || !envReady(env, REQUIRED_ENV) || !UUID_RE.test(userId)) {
       return [];
     }
-    const token = String(env.PRIME_SURVEYS_API_TOKEN).trim();
+    const token = String(env.PRIME_SURVEYS_API_TOKEN || '').trim();
+    if (!token) {
+      const tile = wallTile({ ...ctx, env, userId });
+      return tile ? [tile] : [];
+    }
+    if (!ip) return [];
     const url = new URL(`https://partners.primeearn.com/${encodeURIComponent(token)}/api/surveys`);
     url.search = new URLSearchParams({
       output: 'API',
@@ -106,7 +138,8 @@ const adapter = {
   },
 
   async buildClickUrl(ctx) {
-    return surveyLink(ctx?.offer?.clickUrl, String(ctx?.userId || '').trim().toLowerCase());
+    const userId = String(ctx?.userId || '').trim().toLowerCase();
+    return surveyLink(ctx?.offer?.clickUrl, userId) || primeSurveyWallUrl({ userId, env: ctx?.env || process.env });
   },
 
   verifyPostback(ctx) {
@@ -120,8 +153,8 @@ const adapter = {
     return { ...parsed, status: parsed.kind };
   },
 
-  async getFallbackTile() {
-    return null;
+  async getFallbackTile(ctx) {
+    return wallTile(ctx);
   },
 };
 

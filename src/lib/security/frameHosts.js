@@ -46,6 +46,7 @@ const FRAME_SOURCES = Object.freeze([
     'https://*.ogtrk.net',
     'https://api.wall.torox.io',
     'https://partners.primeearn.com',
+    'https://monetize.primeearn.com',
     'https://wall.bradium.com',
     'https://wall.perkox.com',
     'https://tracking.perkox.com',

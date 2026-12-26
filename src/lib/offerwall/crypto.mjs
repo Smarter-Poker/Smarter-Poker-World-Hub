@@ -246,11 +246,15 @@ export function rapidoreachHashMatches(received, expected) {
   return safeEqual(left, right);
 }
 
+function normalizeIp(value) {
+  return String(value || '').trim().replace(/^\[|\]$/g, '').replace(/^::ffff:/i, '').toLowerCase();
+}
+
 export function ipAllowed(ip, allowlist) {
   if (!allowlist || allowlist.length === 0) return true;
-  const normalized = String(ip || '').replace(/^::ffff:/, '');
+  const normalized = normalizeIp(ip);
   return allowlist.some((entry) => {
-    const rule = String(entry).trim();
+    const rule = normalizeIp(entry);
     if (!rule) return false;
     if (rule.endsWith('##')) return normalized.startsWith(rule.slice(0, -2));
     if (rule.includes('/')) {

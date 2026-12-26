@@ -5,8 +5,8 @@ import primeAdapter, { mapPrimeSurvey } from '../src/lib/offerwall/adapters/prim
 import bradiumAdapter, { bradiumWallUrl } from '../src/lib/offerwall/adapters/bradium.mjs';
 import perkoxAdapter, { mapPerkoxOffer } from '../src/lib/offerwall/adapters/perkox.mjs';
 import { adapterEnabled, isOfferwallAdapter } from '../src/lib/offerwall/adapters/contract.mjs';
-import { bradiumSignature, bradiumSignatureValid, perkoxPostbackSignature } from '../src/lib/offerwall/crypto.mjs';
-import { getProvider } from '../src/lib/offerwall/providers.mjs';
+import { bradiumSignature, bradiumSignatureValid, cpxPostbackHash, ipAllowed, perkoxPostbackSignature } from '../src/lib/offerwall/crypto.mjs';
+import { CPX_POSTBACK_IPS, PRIME_POSTBACK_IPS, REVBOOST_POSTBACK_IPS, enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { getMicroTaskProvider, providerEnabled } from '../src/lib/offerwall/engine/registry.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -164,4 +164,89 @@ test('PerkOX maps a paid offer and verifies the HMAC postback', () => {
     env,
   });
   assert.equal(reversed.kind, 'reversal');
+});
+
+test('CPX credits only a signed call from a published sender, and status 2 reverses', () => {
+  const env = { CPX_APP_ID: '1', CPX_SECURE_HASH: 'cpx-secret' };
+  const tx = '1008';
+  const hash = cpxPostbackHash(tx, env.CPX_SECURE_HASH);
+  const query = { status: '1', trans_id: tx, user_id: USER, amount_usd: '1.00', amount_local: '100', hash };
+  const paid = getProvider('cpx').parse({ query, env, ip: CPX_POSTBACK_IPS[0] });
+  assert.equal(paid.verified, true);
+  assert.equal(paid.kind, 'credit');
+  assert.equal(paid.diamonds, 100);
+  assert.equal(paid.transactionId, tx);
+  assert.equal(getProvider('cpx').parse({ query, env, ip: CPX_POSTBACK_IPS[1] }).verified, true);
+  assert.equal(getProvider('cpx').parse({ query, env, ip: '203.0.113.9' }).verified, false);
+  assert.equal(getProvider('cpx').parse({ query: { ...query, hash: 'forged' }, env, ip: CPX_POSTBACK_IPS[0] }).verified, false);
+  const reversed = getProvider('cpx').parse({ query: { ...query, status: '2' }, env, ip: CPX_POSTBACK_IPS[0] });
+  assert.equal(reversed.verified, true);
+  assert.equal(reversed.kind, 'reversal');
+  assert.equal(reversed.diamonds, -100);
+  assert.equal(reversed.transactionId, tx);
+  assert.equal(ipAllowed('2A01:4F8:D0A:30FF::2', CPX_POSTBACK_IPS), true);
+});
+
+test('Prime survey postbacks work with empty status, task_id, and no secret', () => {
+  const env = { PRIME_SURVEYS_APP_KEY: 'app', PRIMESURVEYS_ENABLED: '1' };
+  const parse = (fields, ip = PRIME_POSTBACK_IPS[0]) => getProvider('primesurveys').parse({
+    query: { user: USER, tx_id: 't1', reward: '100', payout: '1.00', ...fields },
+    env,
+    ip,
+    requestUrl: 'https://smarter.poker/api/offerwall/primesurveys',
+  });
+  const complete = parse({ type: '1', task_id: '44' });
+  assert.deepEqual([complete.verified, complete.kind, complete.diamonds, complete.eventId], [true, 'credit', 100, '44']);
+  assert.equal(parse({ type: '3' }).kind, 'credit');
+  const unpaidScreen = parse({ type: '2', reward: '0', payout: '0' });
+  assert.deepEqual([unpaidScreen.kind, unpaidScreen.diamonds, unpaidScreen.payoutUsd], ['screenout', 0, 0]);
+  const paidScreen = parse({ type: '2', reward: '50', payout: '0.50' });
+  assert.deepEqual([paidScreen.kind, paidScreen.diamonds], ['screenout', 50]);
+  const reversed = parse({ type: '4', tx_id: 'r-t1', reward: '-100' });
+  assert.deepEqual([reversed.kind, reversed.diamonds, reversed.transactionId], ['reversal', -100, 't1']);
+  assert.equal(parse({ type: '1' }, '203.0.113.9').verified, false);
+  assert.equal(parse({ type: '1', task_uuid: 'uuid-1', task_id: '44' }).eventId, 'uuid-1');
+  assert.equal(enabledProviders(env).some((item) => item.id === 'primesurveys'), true);
+  assert.equal(enabledProviders({ PRIME_SURVEYS_APP_KEY: 'app' }).some((item) => item.id === 'primesurveys'), false);
+});
+
+test('Prime wall works with only the app key, and the API token stays optional', async () => {
+  const env = { PRIME_SURVEYS_APP_KEY: 'app', PRIMESURVEYS_ENABLED: '1' };
+  assert.equal(adapterEnabled(primeAdapter, env), true);
+  const offers = await primeAdapter.fetchOffers({ env, userId: USER });
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].kind, 'wall');
+  assert.equal(offers[0].clickUrl.includes('monetize.primeearn.com'), true);
+  assert.equal(offers[0].clickUrl.includes(USER), true);
+  assert.equal(offers[0].clickUrl.includes('app=app'), true);
+});
+
+test('RevBoost credits a GET from its sender once per order and event', () => {
+  const env = { REVBOOST_ENABLED: '1' };
+  assert.equal(enabledProviders({}).some((item) => item.id === 'revboost'), false);
+  assert.equal(enabledProviders(env).some((item) => item.id === 'revboost'), true);
+  const query = { uid: USER, campaign: '88', order: 'ord-1', event: '2', payout: '1.25', s1: USER };
+  const paid = getProvider('revboost').parse({ query, env, ip: REVBOOST_POSTBACK_IPS[0] });
+  assert.equal(paid.verified, true);
+  assert.equal(paid.kind, 'credit');
+  assert.equal(paid.diamonds, 125);
+  assert.equal(paid.transactionId, 'ord-1:2');
+  assert.equal(paid.userId, USER);
+  const again = getProvider('revboost').parse({ query, env, ip: REVBOOST_POSTBACK_IPS[0] });
+  assert.equal(again.transactionId, paid.transactionId);
+  const reversed = getProvider('revboost').parse({ query: { ...query, payout: '-1.25', status: 'reversed' }, env, ip: REVBOOST_POSTBACK_IPS[0] });
+  assert.equal(reversed.kind, 'reversal');
+  assert.equal(reversed.transactionId, 'ord-1:2');
+  assert.equal(getProvider('revboost').parse({ query, env, ip: '203.0.113.9' }).verified, false);
+});
+
+test('PerkOX stays off and never enters the feed without its flag', async () => {
+  const env = { PERKOX_API_TOKEN: 'tok', PERKOX_APP_ID: '1001', PERKOX_POSTBACK_SECRET: 'perk-secret' };
+  assert.equal(adapterEnabled(perkoxAdapter, env), false);
+  assert.deepEqual(await perkoxAdapter.fetchOffers({
+    env,
+    userId: USER,
+    fetchImpl: () => { throw new Error('asked while PerkOX is off'); },
+  }), []);
+  assert.equal(visibleOfferwallProviders({ ...env, PERKOX_POSTBACK_SECRET: 'perk-secret' }).some((item) => item.id === 'perkox'), false);
 });
