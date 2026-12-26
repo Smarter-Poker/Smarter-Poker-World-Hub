@@ -302,6 +302,18 @@ export function sanitizeValue(question, value) {
   return allowed.has(id) ? id : null;
 }
 
+/** True when a value is an answer this question can hold as it was sent. sanitizeValue only drops what is not. */
+export function isWholeAnswer(question, value) {
+  const kept = sanitizeValue(question, value);
+  if (kept === null) return false;
+  if (question.type === 'multi') return Array.isArray(value) && kept.length === value.length;
+  if (question.type === 'grid') {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+      && Object.keys(kept).length === Object.keys(value).length;
+  }
+  return question.type === 'slider' ? kept === Number(value) : typeof value === 'string';
+}
+
 export function typedColumnsFromAnswers(answers = {}) {
   return {
     age_range: answers.age_range || null,

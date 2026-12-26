@@ -22,6 +22,9 @@ import { pickFeaturedOffers } from '../src/lib/offerwall/engine/learn.mjs';
 import { buildOfferFeed, clearOfferFeedCache } from '../src/lib/offerwall/feed/aggregate.mjs';
 import * as feedClient from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import * as art from '../src/lib/offerwall/microTaskArt.mjs';
+import { justFinished } from '../src/lib/offerwall/creditWatch.mjs';
+import { createElement, loadJsx, renderToStaticMarkup } from './helpers/render-jsx.mjs';
+import { mountEarnFeed } from './helpers/earn-feed-page.mjs';
 import { describeMicroTask } from '../src/lib/offerwall/ratings.mjs';
 import { reportSurveyReward } from '../src/lib/offerwall/settlementAlert.mjs';
 import { awardSurveyDiamonds } from '../src/lib/playerSurvey/server.mjs';
@@ -369,4 +372,43 @@ test('an unpaid survey opens one alert per player and payment closes it', async 
   assert.equal(await reportSurveyReward({ userId: USER }, { paid: true }, io), 'resolved');
   assert.deepEqual(rows.map((row) => row.status), ['firing', 'resolved']);
   assert.deepEqual(rows[1].payload.resolves_event_ids, ['open-1']);
+});
+
+test('only Diamonds that arrived carry a plus, and a payment asks about the task it finished', async () => {
+  const { CompletedTasks } = await loadJsx(join(ROOT, 'src/components/diamond-store/TaskProgress.jsx'));
+  const at = (minute) => new Date(Date.UTC(2026, 11, 25, 12, minute)).toISOString();
+  const task = (id, stage, diamonds, minute) => ({ id, provider: 'p', title: `Task ${id}`, stage, status: stage === 'paid' ? 'credited' : stage, diamonds, completedAt: at(minute) });
+  const { completed } = feedClient.readFeedPayload({ completed: [task('back', 'reversed', 500, 50), task('paid', 'paid', 40, 30), task('none', 'not_paid', 0, 5)] });
+  const html = renderToStaticMarkup(createElement(CompletedTasks, { rows: completed, referral: { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 } }));
+  assert.match(html, />500 Diamonds</);
+  assert.match(html, />\+40 Diamonds</);
+  assert.doesNotMatch(html, /\+500|\+0 |>0 Diamonds/);
+
+  assert.equal(justFinished(completed, at(10))?.id, 'paid');
+  // A step of a task still open pays, and the newest finished task is an older one.
+  assert.equal(justFinished(completed, at(30)), null);
+  assert.equal(justFinished([], at(10)), null);
+});
+
+test('the stars on the credit message light up and say what happened', async () => {
+  const done = { id: 'p:1', provider: 'p', title: 'Weather Now', stage: 'paid', status: 'credited', diamonds: 40, completedAt: '2026-12-25T12:30:00Z' };
+  const page = await mountEarnFeed({
+    feed: { userId: 'a', offers: [], completed: [done] },
+    storage: { 'earn-diamonds-credit-seen:a': '2026-12-25T12:00:00Z' },
+    payments: [{ amount: 40, transaction_type: 'offerwall_reward', created_at: '2026-12-25T12:30:00Z' }],
+  });
+  try {
+    assert.match(page.text(), /How Was Weather Now\?/);
+    const star = () => page.root.findAll((node) => node.type === 'button' && node.props['aria-label'] === 'Rate 4 Stars')[0];
+    page.answer('rate', 503, { error: 'Could Not Save Rating Right Now' });
+    await page.act(() => star().props.onClick());
+    assert.match(page.text(), /Could Not Save Rating Right Now/);
+    assert.doesNotMatch(star().props.className, /starOn/);
+    page.answer('rate', 200, { ok: true });
+    await page.act(() => star().props.onClick());
+    assert.match(page.text(), /Saved Your 4-Star Rating!/);
+    assert.match(star().props.className, /starOn/);
+  } finally {
+    page.close();
+  }
 });
