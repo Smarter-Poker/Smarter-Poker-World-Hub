@@ -390,7 +390,7 @@ export default function ResponsibleGamingPage() {
                       </div>
                       <p className="text-sm text-[#9FB3C8] mt-1">
                         {ex.is_permanent
-                          ? 'Duration: Permanent — You Have Permanently Excluded Yourself From Poker Activities.'
+                          ? 'Duration: Permanent - You Have Permanently Excluded Yourself From Poker Activities.'
                           : `Expires On ${ex.expiry_label}`}
                       </p>
                       <p className="text-xs text-[#9FB3C8] mt-2">
