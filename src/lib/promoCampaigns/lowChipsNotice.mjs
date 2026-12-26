@@ -132,7 +132,8 @@ export async function runLowChipsNotices(sb, {
     const byStage = {};
     for (const { row, plan } of due.slice(0, limit)) {
         if (Date.now() >= deadline) { out.stoppedAtDeadline = true; break; }
-        // The database counts only the chip notices; two texts a month is every sender's.
+        // Two texts a month is every sender's. Asked first so that a text-only notice is not used up;
+        // the claim asks again under the player's lock.
         if (plan.phone) {
             let used;
             try { used = await textsUsedUp(sb, row.user_id, now); } catch { bump(out.skipped, 'texts_unreadable'); continue; }
@@ -155,6 +156,12 @@ export async function runLowChipsNotices(sb, {
         };
         const copy = buildLowChipsCopy(lowChips, site);
         const channels = {};
+        // Another job may have sent the month's second text since it was counted above.
+        if (plan.phone && claim.text_ok === false) {
+            plan.phone = null;
+            channels.sms = `${NOT_SENT}: two texts this month already`;
+            bump(out.skipped, 'text_cap');
+        }
         if (plan.email) {
             const token = encodeURIComponent(makeUnsubscribeToken(plan.email));
             const unsubscribeUrl = `${site}/api/news/subscribe?unsubscribe=${token}`;
