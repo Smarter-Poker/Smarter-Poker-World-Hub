@@ -709,7 +709,7 @@
 }
 
 .operatorLink:active,
-.actionControl:active:not(:disabled),
+.actionControl:active:not(:disabled):not(.openProduct),
 .categoryControl:active,
 .wishlistControl:active:not(:disabled),
 .optionControl:active:not(:disabled),
@@ -803,6 +803,12 @@
 
 .openProduct {
   margin-top: auto;
+}
+
+/* A filter on the pressed link becomes the containing block for ::after.
+   Keep the hit area on the article from pointer down through pointer up. */
+.productCard:has(.openProduct:active) {
+  filter: brightness(0.89);
 }
 
 .openProduct::after {
