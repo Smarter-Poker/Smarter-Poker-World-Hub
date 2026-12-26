@@ -135,6 +135,14 @@ test('the route runs in order, names its failing step, and a run that measured n
   assert.ok(!/atomic_table_buyin|chip_balance|cashout/.test(CODE), 'the route itself holds no money call');
 });
 
+test('a slow hand is not a dead table: the wait is well over the longest seen live and inside the function limit', () => {
+  const wait = Number(/MOVE_TIMEOUT_MS = ([\d_]+)/.exec(CODE)[1].replace('_', ''));
+  const socket = Number(/SOCKET_TIMEOUT_MS = ([\d_]+)/.exec(CODE)[1].replace('_', ''));
+  assert.ok(wait >= 2 * 8_793);
+  assert.ok(wait + socket <= 45_000, 'leaves 15 s of maxDuration 60 for the doors');
+  assert.match(CODE, /maxDuration: 60/);
+});
+
 /* The socket helper, taken from the route's own text and driven by a stand-in socket. */
 test('a table that arrives and then never moves is a failure; one that moves passes', async () => {
   const start = ROUTE.indexOf('export function openTableSocket(');

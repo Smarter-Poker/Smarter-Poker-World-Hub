@@ -18,7 +18,7 @@ const row = (over = {}) => ({
     sms_consent: true, marketing_off: false, host_kind: 'agent', reload_pushed: false, timezone: null, bonus_percent: null, bonus_max: null, blocked: null, ...over,
 });
 
-function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {} } = {}) {
+function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
     const claimed = new Set();
     const w = { emails: [], texts: [], pushes: [], finished: [], claims: 0 };
     w.sb = {
@@ -46,7 +46,7 @@ function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {} } =
         dryRun: false, now: NOON,
         sendEmailFn: async (m) => { w.emails.push(m); return { ok: true, id: 'e' }; },
         sendSmsFn: async (body, o) => { w.texts.push({ body, ...o }); return { ok: true, id: 's' }; },
-        notifyFn: async (_sb, n) => { w.pushes.push(n); return { ok: true }; },
+        notifyFn: async (_sb, n) => { w.pushes.push(n); return { ok: true, push: phone }; },
         ...over,
     });
     return w;
@@ -64,11 +64,24 @@ test('a player who is out gets one email, one text and one push, and a retry sen
     assert.equal(w.pushes[0].url, '/go/c/abcdef012345?via=push');
     assert.equal(w.emails[0].replyTo, 'Support@Smarter.Poker');
     assert.match(w.emails[0].html, /href="https:\/\/smarter\.poker\/go\/c\/abcdef012345[?"]/);
-    assert.deepEqual(w.finished[0].p_channels, { email: 'sent', sms: 'sent', push: 'sent' });
+    assert.deepEqual(w.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'sent', push: 'sent' });
 
     const second = await w.run();
     assert.deepEqual([w.emails.length, w.texts.length, w.pushes.length], [1, 1, 1]);
     assert.deepEqual(second.skipped, { capped: 1 });
+});
+
+test('the bell and the phone alert are two results, and a player with no alerts on is not a failure', async () => {
+    const quiet = world({ phone: { sent: false, skipped: true, outboxId: null, reason: 'no_subscription' } });
+    const out = await quiet.run();
+    assert.deepEqual([out.belled, out.pushed, out.failed], [1, 0, 0]);
+    assert.deepEqual(quiet.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'sent', push: 'not sent: no_subscription' });
+    const lost = world();
+    await lost.run({ notifyFn: async () => ({ ok: false, refused: 'insert failed' }) });
+    assert.deepEqual(lost.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'failed: insert failed' }, 'no bell, so no claim about a phone alert');
+    const table = readFileSync(new URL('../src/components/admin/PromoNoticeResults.jsx', import.meta.url), 'utf8');
+    assert.match(table, /bell: 'Bell', push: 'Phone Alert'/);
+    assert.match(table, /r\.channel === 'push' && !r\.opens_tracked \? CHANNELS\.bell/, 'the other senders only write the bell row');
 });
 
 test('the low stage says how many chips are left', async () => {

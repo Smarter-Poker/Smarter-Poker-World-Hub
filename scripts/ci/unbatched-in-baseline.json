@@ -13,7 +13,6 @@
   "pages/api/club-arena/cashout-history.js": 1,
   "pages/api/club-arena/club-health.js": 1,
   "pages/api/club-arena/club-leaderboard.js": 3,
-  "pages/api/club-arena/distribute-promo.js": 1,
   "pages/api/club-arena/leave-club.js": 1,
   "pages/api/club-arena/marketplace-items.js": 3,
   "pages/api/club-arena/my-hands.js": 2,
