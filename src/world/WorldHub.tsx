@@ -556,8 +556,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const cardFor = (id: string) => [...recentWorldOptions, ...POKER_IQ_ORBS].find((orb) => orb.id === id) ?? placeOf(id);
     const pinnedCards = shortcuts.pins.map(cardFor).filter(Boolean);
     const recentCards = rowIds(shortcuts.pins, recentCardIds).map(cardFor).filter(Boolean);
-    const pinHeading = rowHeading(shortcuts.pins);
-    const recentHeading = pinHeading ? phrase(words, pinHeading) : suggestedHeading;
+    const recentHeading = phrase(words, rowHeading(shortcuts.pins) ?? suggestedHeading);
     const customize = avatarUser?.id ? () => setEditingShortcuts(true) : null;
 
     // Fetch user profile data including avatar + Commander account detection via Supabase
@@ -990,7 +989,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={customize} editText={phrase(words, 'cutEdit')} goneText={phrase(words, 'cutGone')} openText={phrase(words, 'openIt')} gamesLabel={phrase(words, 'gGames')} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={customize} editText={phrase(words, 'cutEdit')} editLabel={phrase(words, 'cutTitle')} goneText={phrase(words, 'cutGone')} openText={phrase(words, 'openIt')} gamesLabel={phrase(words, 'gGames')} />
                 {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} />}
                 </>}
 

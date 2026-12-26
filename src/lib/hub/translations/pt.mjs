@@ -209,6 +209,9 @@ cutRequests|Pedidos de saque
 cutGone|Não está mais aqui
 cutEdit|Editar
 rowMine|Meus atalhos
+rowStart|Comece aqui
+rowRecent|Visitados recentemente
+rowSuggested|Recentes e sugeridos
 rowMixed|Atalhos e recentes
 addHub|Adicionar ao meu Hub
 onHub|No meu Hub
@@ -222,6 +225,7 @@ gUnion|{0} mesas da união
 gUnionShort|{0} união
 gSeats1|{0} lugar livre
 gSeats|{0} lugares livres
+gOpen1|{0} livre
 gOpen|{0} livres
 gWait|Lista de espera aberta
 gWaitShort|Lista de espera
@@ -252,6 +256,7 @@ gLive|{0} mesas ao vivo
 gLiveShort|{0} ao vivo
 gPost1|{0} post novo
 gPosts|{0} posts novos
+gNewShort1|{0} novo
 gNewShort|{0} novos
 gGames|Seus jogos
 newBoxes|Escolha o que suas caixas azuis e a linha de baixo mostram

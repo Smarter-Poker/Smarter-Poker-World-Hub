@@ -38,7 +38,7 @@ export default function HubShortcutsPanel({ userId, clubs = null, manages = fals
     const dialog = useRef(null);
     const { shortcuts, change } = useHubShortcuts(userId);
     const [query, setQuery] = useState('');
-    const [problem, setProblem] = useState(false);
+    const [problem, setProblem] = useState(null);
     const t = (name, ...values) => phrase(words, name, ...values);
     const typed = query.trim();
     const pages = usePageSearch(typed);
@@ -57,23 +57,27 @@ export default function HubShortcutsPanel({ userId, clubs = null, manages = fals
     const full = pins.length >= MAX_PINS;
     // A row that moved or left takes its button with it. The heading says the new count.
     const rowTitle = useRef(null);
-    const pinned = useRef(pins);
+    const order = pins.join();
+    const shown = useRef(order);
     useEffect(() => {
-        if (pinned.current === pins) return;
-        pinned.current = pins;
+        // The same pins read again are not a change, and never move the reader.
+        if (shown.current === order) return;
+        shown.current = order;
         const at = document.activeElement;
-        if (!at || at === document.body || at === dialog.current || at.disabled) rowTitle.current?.focus();
-    }, [pins]);
-    const save = async edit => {
-        setProblem(false);
-        const result = await change(edit);
-        if (!result?.ok) setProblem(true);
+        if (!at || at === document.body || at === dialog.current || at.disabled) rowTitle.current?.focus({ preventScroll: true });
+    }, [order]);
+    const save = async (edit, added = null) => {
+        setProblem(null);
+        const { ok, kept } = await change(edit);
+        // Another device may have filled the row first.
+        if (added && !kept.pins.includes(added)) setProblem('cutFull');
+        else if (!ok) setProblem('savedHere');
     };
 
     const clubPlaces = (clubs ?? []).map(club => ({ id: clubPlaceId(club.id), kind: 'club', label: club.name, image: club.image ?? null }));
     // A club or page is saved with its name, so it can be shown before anything loads.
     const named = place => all => (place.kind === 'club' || place.found ? withPlace(all, { id: place.id, name: place.label, image: place.image }) : all);
-    const pin = place => save(all => togglePin(named(place)(all), place.id));
+    const pin = place => save(all => togglePin(named(place)(all), place.id), pins.includes(place.id) ? null : place.id);
 
     const known = Object.keys(places).filter(id => !id.startsWith('club:')).map(id => describePlace(id, places)).filter(place => place && !place.gone);
     const choose = side => event => {
@@ -148,7 +152,7 @@ export default function HubShortcutsPanel({ userId, clubs = null, manages = fals
                 <button type="button" onClick={onClose}>{t('done')}</button>
             </header>
             <div className={directory.list}>
-                <p className={styles.problem} role="status">{problem ? t('savedHere') : ''}</p>
+                <p className={styles.problem} role="status">{problem ? t(problem) : ''}</p>
                 <h3>{t('cutBoxes')}</h3>
                 <div className={styles.boxes}>
                     {box('left', t('cutLeft'), t('cutAutoLeft'))}

@@ -33,7 +33,7 @@ export function WorldCardList({ cards, onOrbSelect, goneText, openText = 'Open',
 }
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
-export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games = null, onCustomize = null, editText = 'Edit', goneText, openText, gamesLabel }) {
+export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games = null, onCustomize = null, editText = 'Edit', editLabel = 'Customize My Shortcuts', goneText, openText, gamesLabel }) {
     const night = hubNightCard(upcoming);
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
@@ -45,7 +45,7 @@ export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games 
             </a>}
             {!night && <HubGames strip={games} label={gamesLabel} />}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">{heading}</h2>
-            {onCustomize && <button type="button" className={styles.customize} aria-haspopup="dialog" aria-label="Edit My Shortcuts" data-hub-customize onClick={onCustomize}>{editText}</button>}
+            {onCustomize && <button type="button" className={styles.customize} aria-haspopup="dialog" aria-label={editLabel} data-hub-customize onClick={onCustomize}>{editText}</button>}
             <WorldCardList cards={cards} onOrbSelect={onOrbSelect} goneText={goneText} openText={openText} onGone={onCustomize} />
         </nav>
     );

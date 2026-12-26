@@ -209,6 +209,9 @@ cutRequests|Demandes de retrait
 cutGone|N’existe plus
 cutEdit|Modifier
 rowMine|Mes raccourcis
+rowStart|Commencez ici
+rowRecent|Visités récemment
+rowSuggested|Récents et suggérés
 rowMixed|Raccourcis et récents
 addHub|Ajouter à mon Hub
 onHub|Sur mon Hub
@@ -222,6 +225,7 @@ gUnion|{0} tables de l’union
 gUnionShort|{0} union
 gSeats1|{0} place libre
 gSeats|{0} places libres
+gOpen1|{0} libre
 gOpen|{0} libres
 gWait|Liste d’attente ouverte
 gWaitShort|Liste d’attente
@@ -252,6 +256,7 @@ gLive|{0} tables en direct
 gLiveShort|{0} en direct
 gPost1|{0} nouveau post
 gPosts|{0} nouveaux posts
+gNewShort1|{0} nouveau
 gNewShort|{0} nouveaux
 gGames|Vos jeux
 newBoxes|Choisissez ce que montrent vos cases bleues et la rangée du bas

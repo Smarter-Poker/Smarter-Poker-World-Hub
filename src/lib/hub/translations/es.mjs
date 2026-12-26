@@ -209,6 +209,9 @@ cutRequests|Solicitudes de retiro
 cutGone|Ya no está aquí
 cutEdit|Editar
 rowMine|Mis accesos
+rowStart|Empieza aquí
+rowRecent|Visitados hace poco
+rowSuggested|Recientes y sugeridos
 rowMixed|Accesos y recientes
 addHub|Añadir a mi Hub
 onHub|En mi Hub
@@ -222,6 +225,7 @@ gUnion|{0} mesas de la unión
 gUnionShort|{0} unión
 gSeats1|{0} asiento libre
 gSeats|{0} asientos libres
+gOpen1|{0} libre
 gOpen|{0} libres
 gWait|Lista de espera abierta
 gWaitShort|Lista de espera
@@ -252,6 +256,7 @@ gLive|{0} mesas en vivo
 gLiveShort|{0} en vivo
 gPost1|{0} publicación nueva
 gPosts|{0} publicaciones nuevas
+gNewShort1|{0} nueva
 gNewShort|{0} nuevas
 gGames|Tus juegos
 newBoxes|Elige lo que muestran tus cuadros azules y la fila de abajo

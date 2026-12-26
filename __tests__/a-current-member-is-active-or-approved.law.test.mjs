@@ -17,6 +17,18 @@ test('nobody asks for one of the two words that mean a current member', () => {
   assert.deepEqual(questions.filter(([, text]) => /\.eq\(\s*['"`]status['"`]\s*,\s*['"`](?:active|approved)['"`]/.test(text)).map(([file]) => file), []);
 });
 
+// Rows already read are judged by the same two words. These judge an
+// agent record or a tournament entry, which have words of their own.
+const OTHER_ROWS = {
+  'pages/hub/settings.js': "agent.status === 'active'", 'src/lib/poker-engine/GameController.js': "pEntry.status === 'active'",
+  'src/lib/messengerWorkspace.mjs': "row.status === 'active'", 'pages/api/club-arena/agent-analytics.js': "a.status === 'active'",
+};
+test('nobody judges a member already read by one of the two words', () => {
+  const judged = [...new Set(questions.map(([file]) => file))].flatMap(file =>
+    [...readFileSync(new URL(file, root), 'utf8').matchAll(/\w+\??\.status\s*[!=]==?\s*['"`](?:active|approved)['"`]/g)].map(([text]) => [file, text]));
+  assert.deepEqual(judged.filter(([file, text]) => OTHER_ROWS[file] !== text), []);
+});
+
 // These take the latest of several real records (sign-ins, visits, play), so a
 // join date can only be a floor under them. They never judge by it alone.
 const LATEST_OF_MANY = {
