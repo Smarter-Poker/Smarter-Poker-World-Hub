@@ -249,6 +249,8 @@ gWaiting|{0} en espera
 gNoneWaiting|Ninguna en espera
 gSeat|Volver a tu mesa
 gSeatHint|Tu asiento te espera
+gFirst|Toma asiento
+gFirstHint|Tienes {0} fichas · {1}
 gMyClub|Mi club
 gJoin|Únete a tu primer club
 gJoinHint|¿Tienes un código? Empieza aquí

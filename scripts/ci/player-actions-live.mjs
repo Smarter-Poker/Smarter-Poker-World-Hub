@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+/**
+ * THE THINGS A PLAYER SAVES, DONE FOR REAL AGAINST PRODUCTION
+ *
+ * On 2026-12-26 saving an article, declining a request, reporting a player and a
+ * block that reaches messages had all been failing for weeks while the page said
+ * they worked, because nothing ever did them signed in. This does each one as two
+ * isolated test players, through the same database rules a browser meets (the
+ * publishable key and the player's own session), reads each back, and undoes it.
+ *
+ * The two players are the existing password-less fixtures. Every row it writes is
+ * between those two accounts. The service credential signs them in and, at the
+ * start and the end, removes rows between the two of them and nothing else. A
+ * report by a probe address pages nobody (fn_tell_staff_about_player_report).
+ *
+ *   node scripts/ci/player-actions-live.mjs <absolute report file>
+ *
+ * The report has the shape hub-live-reason.mjs reads. A step that could not run is
+ * a failure, never a pass.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
+import { AUTH_ORIGIN, mintVipMenuQaSession } from './vip-menu-qa-identity.mjs';
+import { mintHomeGamesQaSession } from './home-games-qa-identity.mjs';
+
+const SITE = 'https://smarter.poker';
+const BLOCK_LISTS = ['blocked_users', 'user_blocks', 'messenger_blocked'];
+
+const ok = ({ data, error }, what) => { if (error) throw new Error(`${what}: ${error.message}`); return data; };
+const both = (one, two, a, b) => `and(${one}.eq.${a},${two}.eq.${b}),and(${one}.eq.${b},${two}.eq.${a})`;
+
+/** Rows between the two test players, and only those. */
+export async function clearBetween(admin, a, b) {
+  assert.ok(a && b && a !== b);
+  for (const table of BLOCK_LISTS) ok(await admin.from(table).delete().or(both('blocker_id', 'blocked_id', a, b)), table);
+  ok(await admin.from('friendships').delete().or(both('user_id', 'friend_id', a, b)), 'friendships');
+  ok(await admin.from('social_follows').delete().or(both('follower_id', 'following_id', a, b)), 'social_follows');
+  ok(await admin.from('user_reports').delete().eq('reporter_id', a).eq('reported_user_id', b), 'user_reports');
+}
+
+/** `first` and `second` are { id, token, db }: db is a client that holds only that player's session. */
+export function playerActions({ first, second, fetchImpl = fetch }) {
+  const refused = async (query) => { const { error } = await query; return Boolean(error); };
+  return [
+    ['Follow A Player And Unfollow Them', async () => {
+      ok(await first.db.from('social_follows').insert({ follower_id: first.id, following_id: second.id }), 'follow');
+      const gone = ok(await first.db.from('social_follows').delete().eq('follower_id', first.id).eq('following_id', second.id).select('id'), 'unfollow');
+      assert.equal(gone.length, 1, 'the follow was not there to remove');
+    }],
+    ['Save An Article And Remove It', async () => {
+      const [article] = ok(await first.db.from('poker_news').select('id').limit(1), 'news');
+      assert.ok(article, 'there is no article to save');
+      for (const table of ['news_bookmarks', 'news_read_later']) {
+        const mine = () => first.db.from(table).delete().eq('user_id', first.id).eq('article_id', article.id).select('id');
+        ok(await mine(), table);
+        ok(await first.db.from(table).insert({ user_id: first.id, article_id: article.id }), table);
+        assert.equal(ok(await mine(), table).length, 1, `${table} kept nothing`);
+      }
+    }],
+    ['Decline A Friend Request', async () => {
+      ok(await first.db.from('friendships').insert({ user_id: first.id, friend_id: second.id, status: 'pending' }), 'request');
+      const { followed } = await declineFriendship(second.db, { requesterId: first.id, userId: second.id });
+      assert.equal(followed, true, 'the request was not declined');
+      assert.equal(ok(await second.db.from('friendships').select('id').eq('user_id', first.id).eq('friend_id', second.id), 'read').length, 0, 'the request is still there');
+      ok(await first.db.from('social_follows').delete().eq('follower_id', first.id).eq('following_id', second.id), 'unfollow');
+    }],
+    ['Report A Player', async () => {
+      ok(await first.db.from('user_reports').insert({ reporter_id: first.id, reported_user_id: second.id, reason: 'Automatic Check Of The Report Button' }), 'report');
+      assert.ok(ok(await first.db.from('user_reports').select('id').eq('reporter_id', first.id).eq('reported_user_id', second.id), 'read').length >= 1, 'the report was not kept');
+    }],
+    ['A Block Stops Messages, Requests And Follows, And Unblock Lifts It', async () => {
+      ok(await first.db.from('blocked_users').insert({ blocker_id: first.id, blocked_id: second.id }), 'block');
+      const answer = await fetchImpl(`${SITE}/api/messenger/start-conversation`, {
+        method: 'POST', headers: { Authorization: `Bearer ${second.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ otherUserId: first.id }),
+      });
+      assert.equal(answer.status, 403, `a blocked player could start a conversation (HTTP ${answer.status})`);
+      assert.ok(await refused(second.db.from('friendships').insert({ user_id: second.id, friend_id: first.id, status: 'pending' })), 'a blocked player could send a friend request');
+      assert.ok(await refused(second.db.from('social_follows').insert({ follower_id: second.id, following_id: first.id })), 'a blocked player could follow');
+      ok(await first.db.from('blocked_users').delete().eq('blocker_id', first.id).eq('blocked_id', second.id), 'unblock');
+      ok(await second.db.from('social_follows').insert({ follower_id: second.id, following_id: first.id }), 'follow after unblock');
+    }],
+  ];
+}
+
+/** Every step runs even when an earlier one fails, so one report names them all. */
+export async function runSteps(steps) {
+  const specs = [];
+  for (const [title, step] of steps) {
+    let error = null;
+    try { await step(); } catch (caught) { error = caught; }
+    console.log(`${error ? 'FAILED' : 'passed'}: ${title}${error ? ` (${error.message})` : ''}`);
+    specs.push({ title, tests: [{ projectName: 'player', results: [error ? { status: 'failed', error: { message: error.message } } : { status: 'passed' }] }] });
+  }
+  return { suites: [{ specs }], failed: specs.filter((spec) => spec.tests[0].results[0].status === 'failed').length };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const out = process.argv[2];
+  assert.ok(out && path.isAbsolute(out), 'an absolute report file is needed');
+  const { SUPABASE_SERVICE_ROLE_KEY: service, NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey } = process.env;
+  assert.ok(service?.trim() && anonKey?.trim(), 'SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_ANON_KEY are required');
+  const { createClient } = await import('@supabase/supabase-js');
+  const auth = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
+  const admin = createClient(AUTH_ORIGIN, service, { auth });
+  const anon = () => createClient(AUTH_ORIGIN, anonKey, { auth });
+  const player = async (mint) => {
+    const client = anon();
+    const { session, userId } = await mint(client);
+    if (process.env.GITHUB_ACTIONS === 'true') console.log(`::add-mask::${session.access_token}\n::add-mask::${session.refresh_token}`);
+    // verifyOtp leaves this client signed in as that player and nobody else.
+    return { id: userId, token: session.access_token, db: client };
+  };
+  const first = await player((client) => mintVipMenuQaSession({ admin, anon: client }));
+  const second = await player((client) => mintHomeGamesQaSession({ admin, anon: client, role: 'player' }));
+  await clearBetween(admin, first.id, second.id);
+  let report;
+  try { report = await runSteps(playerActions({ first, second })); } finally {
+    await clearBetween(admin, first.id, second.id);
+    for (const { db } of [first, second]) await db.auth.signOut({ scope: 'local' }).catch(() => {});
+  }
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, JSON.stringify(report, null, 2));
+  if (report.failed) process.exitCode = 1;
+}

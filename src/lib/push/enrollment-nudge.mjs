@@ -36,13 +36,16 @@ export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 // 'device_stopped' (2026-12-11): this account was enrolled on this device and
 // the server retired the subscription (expired or never displaying, see
 // src/lib/push/reenable.mjs); asked from PushSubscriptionSync on the next open.
-export const NUDGE_MOMENTS = Object.freeze(['first_run', 'club_joined', 'rakeback_receipt', 'invoice_workspace', 'message_received', 'welcome_chips', 'device_stopped']);
+export const NUDGE_MOMENTS = Object.freeze(['first_run', 'club_joined', 'rakeback_receipt', 'invoice_workspace', 'message_received', 'welcome_chips', 'device_stopped', 'first_hand']);
 const RECEIPT_MOMENTS = new Set(['rakeback_receipt', 'invoice_workspace']);
 
 const DAY = 24 * 60 * 60 * 1000;
 export const COOLDOWNS_MS = Object.freeze([7 * DAY, 30 * DAY]);
 export const MAX_DISMISSALS = 3;
 export const MIN_GAP_BETWEEN_ASKS_MS = DAY;
+// The first visit to a brand-new account is not asked at once: the first hand is
+// the better moment, and a Not Now given to a stranger blocks that ask for a week.
+export const FIRST_HAND_HOLD_MS = 2 * 60 * 60 * 1000;
 
 export const ledgerKey = (userId) => `sp_push_nudge_v1_${userId}`;
 /** Written by the original one-time prompt in both apps; read for continuity. */
@@ -91,7 +94,7 @@ export function parseLedger(raw) {
  * @param {boolean} input.device.optedOut       the person turned push off here
  * @returns {{ show: true, variant: 'ask'|'install' } | { show: false, reason: string }}
  */
-export function decideNudge({ userId, moment, now, ledger = EMPTY, legacyAskedAt = 0, legacyInstallAt = 0, device }) {
+export function decideNudge({ userId, moment, now, ledger = EMPTY, legacyAskedAt = 0, legacyInstallAt = 0, accountCreatedAt = null, device }) {
     if (!userId) return { show: false, reason: 'signed_out' };
     if (!NUDGE_MOMENTS.includes(moment)) return { show: false, reason: 'unknown_moment' };
     if (RECEIPT_MOMENTS.has(moment) && sameUser(userId, OWNER_USER_ID)) {
@@ -124,6 +127,9 @@ export function decideNudge({ userId, moment, now, ledger = EMPTY, legacyAskedAt
     // from a moment the person just created.
     if (moment === 'first_run' && (dismissals > 0 || ledger.lastShownAt > 0)) {
         return { show: false, reason: 'first_run_already_asked' };
+    }
+    if (moment === 'first_run' && now - Date.parse(accountCreatedAt || '') < FIRST_HAND_HOLD_MS) {
+        return { show: false, reason: 'waits_for_first_hand' };
     }
     if (dismissals >= MAX_DISMISSALS) return { show: false, reason: 'declined_repeatedly' };
     if (dismissals > 0) {

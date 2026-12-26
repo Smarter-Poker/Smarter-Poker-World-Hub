@@ -73,6 +73,37 @@ export function withLowChipsHealth(health, lowChips, promoLimit = null) {
   };
 }
 
+/**
+ * A feature players used every day that nobody has managed to use for two days
+ * (public.quiet_features). Saving an article, following from a profile and
+ * declining a request each failed for weeks and were found by hand on 2026-12-26:
+ * a refused save writes nothing, so there was nothing to count but silence. The
+ * hourly job opens one alert a feature and closes it when the feature is used
+ * again. An unreadable answer is its own problem, never "nothing is quiet".
+ */
+export async function withQuietFeatures(sb, health) {
+  const { data, error } = await sb.rpc('quiet_features');
+  if (error || !Array.isArray(data)) {
+    const known = await sb.from('operational_alert_events').select('payload')
+      .eq('source', FUNNEL_HEALTH_SOURCE).eq('status', 'firing').in('investigation_status', ['new', 'investigating']).limit(200);
+    const quiet = (known.data || []).map((r) => r.payload?.subject).filter((s) => String(s || '').startsWith('quiet_'));
+    return {
+      ...health, unreadCodes: [...(health?.unreadCodes || []), ...quiet],
+      issues: [...(health?.issues || []), {
+        code: 'features_unread', severity: 'warning',
+        message: `Whether every feature is still being used could not be checked: ${error?.message || 'no rows returned'}`,
+      }],
+    };
+  }
+  return {
+    ...health,
+    issues: [...(health?.issues || []), ...data.map((f) => ({
+      code: `quiet_${f.feature}`, severity: 'critical',
+      message: `Nobody has used ${f.name} for two days, where about ${Math.round(Number(f.usual))} are usual. Players may be unable to.`,
+    }))],
+  };
+}
+
 /** Throws when the store cannot be read or written; the next hourly run tries again. */
 export async function recordFunnelHealth(sb, health, { nowMs = Date.now(), record = recordOperationalAlerts } = {}) {
   const { data: openRows, error } = await sb.from('operational_alert_events')

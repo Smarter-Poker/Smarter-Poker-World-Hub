@@ -249,6 +249,8 @@ gWaiting|{0} en attente
 gNoneWaiting|Aucune en attente
 gSeat|Retour à votre table
 gSeatHint|Votre place vous attend
+gFirst|Prenez place
+gFirstHint|Vous avez {0} jetons · {1}
 gMyClub|Mon club
 gJoin|Rejoignez votre premier club
 gJoinHint|Vous avez un code ? Commencez ici

@@ -140,7 +140,7 @@ function isAutomatedBrowser() {
     try { return typeof navigator !== 'undefined' && navigator.webdriver === true; } catch { return false; }
 }
 
-export default function FirstRunNotificationPrompt({ userId }) {
+export default function FirstRunNotificationPrompt({ userId, accountCreatedAt = null }) {
     const router = useRouter();
     const [state, setState] = useState(null); // null | 'ask' | 'install' | 'blocked' | 'success'
     const [moment, setMoment] = useState('first_run');
@@ -192,7 +192,7 @@ export default function FirstRunNotificationPrompt({ userId }) {
 
         const now = Date.now();
         const stored = readNudgeState(typeof window !== 'undefined' ? window.localStorage : null, userId);
-        const decision = decideNudge({ userId, moment: requested, now, device, ...stored });
+        const decision = decideNudge({ userId, moment: requested, now, accountCreatedAt, device, ...stored });
         if (!decision.show) {
             if (decision.reason === 'already_on') markDone(); // older bundles agree
             return;
@@ -203,7 +203,7 @@ export default function FirstRunNotificationPrompt({ userId }) {
         openRef.current = true;
         if (decision.variant === 'install') setState('install');
         else setState('ask');
-    }, [userId, router.pathname, markDone]);
+    }, [userId, router.pathname, markDone, accountCreatedAt]);
 
     // The first-visit ask, after the person has had time to land.
     useEffect(() => {

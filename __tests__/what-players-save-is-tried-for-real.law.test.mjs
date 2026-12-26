@@ -1,0 +1,78 @@
+// Blocking somebody on their profile did not stop their messages: three block lists, each
+// read by a different feature. A report was kept and nobody was told. Both were found by
+// hand on 2026-12-26. The database now keeps the lists together, and a scheduled check does
+// every one of these things as two test players.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+import { clearBetween, playerActions, runSteps } from '../scripts/ci/player-actions-live.mjs';
+import { reasons } from '../scripts/ci/hub-live-reason.mjs';
+
+const migration = (name) => {
+  const file = readdirSync('supabase/migrations').find((f) => f.endsWith(`_${name}.sql`));
+  assert.ok(file, `${name} is recorded`);
+  return readFileSync(`supabase/migrations/${file}`, 'utf8');
+};
+
+test('a block or an unblock in any list reaches all three', () => {
+  const body = migration('one_block_covers_everything_and_reports_reach_staff');
+  for (const list of ['blocked_users', 'user_blocks', 'messenger_blocked']) {
+    assert.match(body, new RegExp(`INSERT INTO public\\.${list}\\s`), list);
+    assert.match(body, new RegExp(`DELETE FROM public\\.${list}\\s`), list);
+    assert.match(migration('blocks_and_reports_are_wired'), new RegExp(`AFTER INSERT OR DELETE ON public\\.${list}\\n`), list);
+  }
+});
+
+/** A signed-in client over plain rows. `broken` tables answer an error, as a refused write does. */
+function world(broken = []) {
+  const rows = { poker_news: [{ id: 'n1' }] };
+  const client = () => ({
+    rpc: async () => { rows.friendships = []; rows.social_follows = [{ id: 1 }]; return { data: { success: true } }; },
+    from(table) {
+      rows[table] ||= [];
+      const answer = (data) => (broken.includes(table) ? { data: null, error: { message: `${table} refused` } } : { data, error: null });
+      let result = () => answer(rows[table]);
+      const q = {
+        select: () => q, eq: () => q, or: () => q, limit: () => q,
+        maybeSingle: async () => answer(rows[table][0] ?? null),
+        insert: (row) => { result = () => {
+          if (rows.blocked_users?.length && ['friendships', 'social_follows'].includes(table)) return { data: null, error: { message: 'not available' } };
+          const out = answer(null); if (!out.error) rows[table].push({ id: rows[table].length + 1, ...row }); return out;
+        }; return q; },
+        delete: () => { result = () => { const was = rows[table]; rows[table] = []; return answer(was); }; return q; },
+        then: (yes, no) => Promise.resolve().then(() => result()).then(yes, no),
+      };
+      return q;
+    },
+  });
+  const status = () => (rows.blocked_users?.length ? 403 : 200);
+  return { rows, args: { first: { id: 'a', db: client() }, second: { id: 'b', token: 't', db: client() }, fetchImpl: async () => ({ status: status() }) } };
+}
+
+test('every action passes when the product works, and nothing is left behind', async () => {
+  const { rows, args } = world();
+  assert.equal((await runSteps(playerActions(args))).failed, 0);
+  assert.deepEqual([rows.blocked_users, rows.news_bookmarks, rows.news_read_later], [[], [], []]);
+});
+
+test('one refused save fails its own step, is named in the alert, and hides no other', async () => {
+  const log = console.log; console.log = () => {};
+  try {
+    const report = await runSteps(playerActions(world(['news_read_later']).args));
+    assert.equal(report.failed, 1);
+    assert.equal(reasons(report), '- Save An Article And Remove It (player): news_read_later: news_read_later refused');
+    const open = world().args;
+    const leaky = await runSteps(playerActions({ ...open, fetchImpl: async () => ({ status: 200 }) }));
+    assert.match(reasons(leaky), /a blocked player could start a conversation/);
+  } finally { console.log = log; }
+});
+
+test('the check clears rows between its two players and never anybody else', async () => {
+  const filters = [];
+  const q = { delete: () => q, or: (f) => { filters.push(f); return q; }, eq: (c, v) => { filters.push(`${c}=${v}`); return q; }, then: (yes) => yes({ data: [], error: null }) };
+  await clearBetween({ from: () => q }, 'a', 'b');
+  assert.equal(filters.length, 7);
+  for (const f of filters) assert.match(f, /^(?:and\(\w+\.eq\.a,\w+\.eq\.b\),and\(\w+\.eq\.b,\w+\.eq\.a\)|reporter_id=a|reported_user_id=b)$/);
+  await assert.rejects(() => clearBetween({ from: () => q }, 'a', 'a'));
+  assert.match(readFileSync('.github/workflows/hub-live-check.yml', 'utf8'), /run: node scripts\/ci\/player-actions-live\.mjs/);
+});
