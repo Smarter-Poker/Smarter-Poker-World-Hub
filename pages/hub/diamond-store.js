@@ -99,6 +99,7 @@ import {
 import { reconcilePurchasedCart } from '../../src/lib/store/checkoutReconciliation';
 import useCartStore from '../../src/stores/cartStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
+import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
 import { vipSignInHref } from '../../src/lib/store/vipNavigation.mjs';
@@ -150,6 +151,8 @@ const ClubShopPurchaseLedger = dynamic(
 const ClubShopSalesAnalytics = dynamic(
   () => import('../../src/components/store/ClubShopSalesAnalytics')
 );
+
+const DiamondCollections = dynamic(() => import('../../src/components/diamond-store/DiamondCollections'));
 
 const MerchStore = dynamic(() => import('../../src/components/store/MerchStore'), {
   loading: () => (
@@ -1038,6 +1041,7 @@ export default function DiamondStorePage({
   );
 
   // ═══ Club Shop State ═══
+  const [collection, setCollection] = useState('Club Packs');
   const [clubShopItems, setClubShopItems] = useState([]);
   const [clubShopPurchases, setClubShopPurchases] = useState([]);
   const [clubDiamondBalance, setClubDiamondBalance] = useState(null);
@@ -1150,6 +1154,7 @@ export default function DiamondStorePage({
   const selectClubShopSubTab = useCallback(
     (nextSubTab) => {
       setClubShopSubTab(nextSubTab);
+      setCollection('Club Packs');
       if (activeTab !== 'club-shop') return;
       const nextAddress = clubShopAddress(routeClubId, nextSubTab);
       router.replace(nextAddress, undefined, { shallow: true });
@@ -4744,6 +4749,23 @@ export default function DiamondStorePage({
               {/* ═══════════════════════════════════════════════════════════════════ */}
               {activeTab === 'club-shop' && (
                 <>
+                  <div className={shellStyles.clubShopSurface}>
+                    <div role="group" aria-label="Diamond Collections" className={collections.nav}>
+                      {['Club Packs','Table Tools','Table Studio','Passes','Merch'].map(name => (
+                        <button type="button" key={name} aria-pressed={collection===name}
+                          onClick={()=>setCollection(name)}>{name}</button>
+                      ))}
+                    </div>
+                  </div>
+                  {collection === 'Merch' ? (
+                    <section className={shellStyles.merchSurface} aria-label="Diamond Merchandise">
+                      <MerchStore user={user} authResolved={authResolved} />
+                    </section>
+                  ) : collection !== 'Club Packs' ? (
+                    <DiamondCollections key={collection + committedStoreAccountId}
+                      account={committedStoreAccountId} section={collection}
+                      onRefresh={()=>loadClubShop(true)} />
+                  ) : <>
                   {/* Success Flash */}
                   {clubShopSuccess && (
                     <div role="status" aria-live="polite" style={styles.clubSuccessStatus}>
@@ -4824,7 +4846,7 @@ export default function DiamondStorePage({
                               id="club-shop-dialog-description"
                               style={{ fontSize: 13, color: SD_SILVER }}
                             >
-                              {marketplaceCopy(clubShopBuyTarget.description || '')}
+                              {marketplaceCopy(clubShopBuyTarget.description?.replace(/\s*\[starter\]$/i, '') || '')}
                             </div>
                           </div>
                         </div>
@@ -4993,8 +5015,9 @@ export default function DiamondStorePage({
                       </span>
                     </p>
                     <p className={shellStyles.storeIntroText}>
-                      Purchase Verified In-Game Access For Your Club With Diamonds: Time Banks And
-                      The Platform All Throwables Pack.
+                      <Link href={TAB_ROUTES.diamonds}>Get Diamonds</Link>
+                      {['owner','co_owner','admin'].includes(visibleClubShopRole) && clubShopClubId &&
+                        <a href={'/hub/club-arena/clubs/'+encodeURIComponent(clubShopClubId)+'/promo-vault'}>Club Promo Vault</a>}
                     </p>
                   </div>
 
@@ -5367,7 +5390,7 @@ export default function DiamondStorePage({
                                       >
                                         <div
                                           style={{
-                                            fontSize: 15,
+                                            fontSize: 19,
                                             fontWeight: 700,
                                             color: SD_TEXT,
                                             marginBottom: 4,
@@ -5383,9 +5406,10 @@ export default function DiamondStorePage({
                                             lineHeight: 1.45,
                                           }}
                                         >
-                                          {marketplaceCopy(item.description || 'No Description.')}
+                                          {marketplaceCopy(item.description?.replace(/\s*\[starter\]$/i, '') || item.category)}
                                         </div>
                                         <Link
+                                          className={collections.details}
                                           href={`/hub/club-shop/${encodeURIComponent(item.id)}?clubId=${encodeURIComponent(clubShopClubId)}`}
                                           style={{
                                             display: 'inline-flex',
@@ -5435,7 +5459,8 @@ export default function DiamondStorePage({
                                                 Diamonds
                                               </span>
                                             )}
-                                            <div className={shellStyles.cardEquivalent}>
+                                            <details className={shellStyles.cardEquivalent}>
+                                              <summary>Compare Payment Methods</summary>
                                               {hasDiamondDebt
                                                 ? 'Resolve Diamond Balance Before Card Checkout'
                                                 : cardCharge == null
@@ -5443,7 +5468,7 @@ export default function DiamondStorePage({
                                                   : diamondShortfall > 0
                                                     ? `Need ${diamondShortfall.toLocaleString()} More Diamonds · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`
                                                     : `Diamonds Leave ${diamondPurchaseBalance.toLocaleString()} · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`}
-                                            </div>
+                                            </details>
                                             {(item.purchase_count || 0) > 0 && (
                                               <div
                                                 style={{
@@ -5471,7 +5496,7 @@ export default function DiamondStorePage({
                                                   marginTop: 2,
                                                 }}
                                               >
-                                                You Own {item.my_purchase_count}
+                                                Purchased {item.my_purchase_count}
                                               </div>
                                             )}
                                           </div>
@@ -5494,7 +5519,7 @@ export default function DiamondStorePage({
                                                       ? 'Buy With Diamonds'
                                                       : 'More Diamonds Needed'}
                                             </button>
-                                            {!blocked && (
+                                            {!blocked && !isFreeItem && cardQuote && (
                                               <button
                                                 type="button"
                                                 onClick={() => handleClubCardCheckout(item)}
@@ -6431,6 +6456,7 @@ export default function DiamondStorePage({
                       )}
                     </div>
                   )}
+                  </>}
                 </>
               )}
 
@@ -6452,9 +6478,9 @@ export default function DiamondStorePage({
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}
 
             {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
-            <div className="page-one-gaps-wrap">
+            {activeTab !== 'club-shop' && <div className="page-one-gaps-wrap">
               <PageOneGaps entry={pageOneGaps} />
-            </div>
+            </div>}
           </main>
         </div>
       </PageTransition>

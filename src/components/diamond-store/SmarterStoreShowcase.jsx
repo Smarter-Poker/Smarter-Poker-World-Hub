@@ -92,7 +92,9 @@ export const SECTION_HEADERS = {
     title: 'Club Shop',
     help: {
       steps: [
-        'Spend Diamonds On Time Banks And The Verified Platform All Throwables Pack.',
+        'Club Packs Add Time Banks And Throwables. Review Your Club Receipts In My Purchases.',
+        'Choose Table Tools For Individual Uses Or Table Studio For Permanent Designs. Equip Designs In Poker Arena Table Settings.',
+        'Passes Start Immediately. Merch Orders Require A Shipping Address.',
         'Club Owners Can Open Manage Shop To Add Items, Review Purchases And Read Sales Analytics.',
       ],
     },
