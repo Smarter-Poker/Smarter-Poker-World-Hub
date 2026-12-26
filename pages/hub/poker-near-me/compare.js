@@ -1,3 +1,4 @@
+import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -503,6 +504,7 @@ export default function PokerRoomComparePage({
       />
       <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={2} />
+      <PokerNearMeFamilyNav />
       <main id="main-content" className="pnm-cmp-page">
         <div className="pnm-cmp-container">
           <div className="pnm-cmp-topbar">

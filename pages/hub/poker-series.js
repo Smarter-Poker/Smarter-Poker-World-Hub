@@ -1,3 +1,4 @@
+import { savedDiscovery, hostPoint } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Series — Live Tournament Series Directory
  * Smarter.Poker Hub
@@ -333,7 +334,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (state && /^[A-Za-z]{2}$/.test(state.trim())) setSelectedState(state.trim().toUpperCase());
         if (buyin && ['under500','500-2000','2000+'].includes(buyin)) setBuyinFilter(buyin);
         if (minGtd && /^\d+$/.test(minGtd)) setMinGuaranteed(minGtd);
-        if (distance && ['50','100','250','500','1000'].includes(distance)) setDistanceFilter(distance);
+        if (distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) setDistanceFilter(distance);
         if (sort) setSortBy(sort);
         if (status && SERIES_STATUS_FILTERS.includes(status)) setSelectedStatus(status);
         setIsInitialized(true);
@@ -389,31 +390,33 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     // Haversine distance imported from geoUtils.js
     // ─── Distance filter: auto-request geolocation ───
     const handleDistanceChange = useCallback((val) => {
-        if (val === 'all') { setDistanceFilter('all'); return; }
-        if (userLocation) { setDistanceFilter(val); return; }
+        setDistanceFilter(val);
+        if (val === 'all' || userLocation) return;
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
-            // BUG FIX: Don't setDistanceFilter BEFORE GPS resolves (causes empty results for ~10s)
-            // Instead: wait for position then apply filter atomically
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                    setDistanceFilter(val); // Applied AFTER location is set
                 },
                 () => {
                     // Never block JS thread with alert() — show accessible notification instead
                     console.warn('[Geo] Location access required for distance filter');
-                    setDistanceFilter('all');
                 },
                 { timeout: 10000, enableHighAccuracy: false }
             );
         } else {
             console.warn('[Geo] Geolocation not supported');
-            setDistanceFilter('all');
         }
     }, [userLocation]);
 
     // ─── Initial GPS for map centering ONLY ───
     useEffect(() => {
+        const scope = savedDiscovery();
+        if (scope) {
+            setUserLocation(scope);
+            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            return;
+        }
+
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
@@ -496,7 +499,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     }, []);
 
     const findVenueCoords = useCallback((series) => {
-        return resolveEntityCoordinates(series, allVenues);
+        return hostPoint(series, allVenues);
     }, [allVenues]);
 
     // ─── Get unique tours from series data ───
@@ -645,6 +648,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         }
 
         // Distance filter
+        if (distanceFilter !== 'all' && !userLocation) return [];
         if (distanceFilter !== 'all' && userLocation) {
             const maxMiles = parseInt(distanceFilter, 10);
             if (!isNaN(maxMiles)) {
@@ -654,9 +658,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         const dist = haversineDistance(userLocation.lat, userLocation.lng, coords.latitude, coords.longitude);
                         return dist <= maxMiles;
                     }
-                    // [PS4 FIX] No coordinates: keep in list rather than silently hiding.
-                    // Series without coords may still be within radius — don't exclude them.
-                    return true;
+                    return false;
                 });
             }
         }
@@ -706,48 +708,16 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     const seriesVenuesForMap = useMemo(() => {
         if (filteredSeries.length === 0) return [];
         const markers = [];
-        const coordsOffsetMap = {};
+
 
         filteredSeries.forEach(series => {
             const venueMatch = findVenueCoords(series);
             const coords = venueMatch ? toLeafletLatLng(venueMatch.latitude, venueMatch.longitude) : null;
             if (!coords) return;
 
-            let [renderLat, renderLng] = coords;
-
-            // Offset jitter for overlapping pins
-            const offsetKey = `${renderLat.toFixed(1)}_${renderLng.toFixed(1)}`;
-            if (coordsOffsetMap[offsetKey] === undefined) coordsOffsetMap[offsetKey] = 0;
-            const shiftIndex = coordsOffsetMap[offsetKey];
-            const shiftPattern = [0, 0.008, -0.008, 0.016, -0.016, 0.024, -0.024];
-            renderLng += (shiftPattern[shiftIndex % shiftPattern.length] || 0);
-            coordsOffsetMap[offsetKey]++;
-
+            const [renderLat, renderLng] = coords;
             const live = seriesStatus(series, directoryToday) === 'live';
             const seriesName = cleanHtml(series.name || series.series_name || 'Poker Series');
-            const rawTourString = String(series.tour || series.tour_code || series.short_name || series.series_name || series.name || '').toUpperCase();
-            
-            // Aggressive substring matching for tour logos
-            let matchedTourCode = null;
-            if (rawTourString.includes('WSOPC') || rawTourString.includes('WSOP CIRCUIT')) matchedTourCode = 'WSOPC';
-            else if (rawTourString.includes('WSOP')) matchedTourCode = 'WSOP';
-            else if (rawTourString.includes('WPT')) matchedTourCode = 'WPT';
-            else if (rawTourString.includes('MSPT')) matchedTourCode = 'MSPT';
-            else if (rawTourString.includes('RGPS') || rawTourString.includes('RUNGOOD')) matchedTourCode = 'RGPS';
-            else if (rawTourString.includes('PGT')) matchedTourCode = 'PGT';
-            else if (rawTourString.includes('NAPT')) matchedTourCode = 'NAPT';
-            else {
-                // Fallback exact match attempt
-                matchedTourCode = Object.keys(TOUR_LOGO_MAP || {}).find(k => rawTourString.includes(k));
-            }
-
-            // Logo cascade: (1) series own logo_url → (2) known tour brand logo → (3) resolved venue logo
-            // Most poker_series rows have logo_url=null so the TOUR_LOGO_MAP fallback is critical
-            const seriesLogoUrl = series.logo_url
-                || (matchedTourCode ? TOUR_LOGO_MAP[matchedTourCode] : null)
-                || venueMatch?.logo_url
-                || venueMatch?.profile_photo_url
-                || '';
             markers.push({
                 id: `series-${series.id || series.series_uid || seriesName}`,
                 name: seriesName,
@@ -756,9 +726,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 latitude: renderLat,
                 longitude: renderLng,
                 venue_type: live ? 'casino' : 'poker_club', // casino=white=live, poker_club=green=upcoming
-                trust_score: 5,
+                trust_score: venueMatch.trust_score ?? null,
                 is_open: live,
-                logo_url: seriesLogoUrl, // ← renders as the circle image on the map dot
+                logo_url: venueMatch.logo_url || null, // ← renders as the circle image on the map dot
                 // Series-specific metadata for popups
                 detailUrl: series.id ? `/hub/series/${series.id}` : null,
                 series_start: series.start_date,
@@ -992,12 +962,18 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
 
                         <select className="pnm-filter-select" value={distanceFilter} onChange={e => handleDistanceChange(e.target.value)} aria-label="Filter by distance">
                             <option value="all">Within: Any Distance</option>
+                            <option value="10">Within 10 Miles</option>
+                            <option value="25">Within 25 Miles</option>
+                            <option value="150">Within 150 Miles</option>
                             <option value="50">Within 50 Miles</option>
                             <option value="100">Within 100 Miles</option>
                             <option value="250">Within 250 Miles</option>
                             <option value="500">Within 500 Miles</option>
                             <option value="1000">Within 1,000 Miles</option>
                         </select>
+                        {distanceFilter !== 'all' && !userLocation && (
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                        )}
 
                         <select className="pnm-filter-select" value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort by">
                             <option value="date">Sort: Start Date</option>

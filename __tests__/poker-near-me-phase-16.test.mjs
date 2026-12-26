@@ -115,12 +115,14 @@ test('shared filter controller keeps voice, list, map, and persisted domains hon
   assert.equal(normalizeVenueType('untrusted'), null);
 
   const unknown = { games_offered: [], stakes_cash: [] };
-  assert.equal(venueMatchesGameType(unknown, 'nlh'), true);
-  assert.equal(venueMatchesStakes(unknown, '$2/5'), true);
+  assert.equal(venueMatchesGameType(unknown, 'nlh'), false);
+  assert.equal(venueMatchesStakes(unknown, '$2/5'), false);
+  assert.equal(venueMatchesStakes({ stakes_cash: ['$1/2'] }, '$1/2'), true);
+  assert.equal(venueMatchesGameType({ games_offered: ['NLH'] }, 'nlh'), true);
   const mixed = { games_offered: ['No Limit Holdem', 'Pot Limit Omaha'] };
   assert.equal(venueMatchesGameType(mixed, 'mixed'), true);
   assert.equal(venueMatchesGameType(mixed, 'stud'), false);
-  assert.equal(venueMatchesStakes({ stakes_cash: ['$1/3', '$5/10'] }, '$1/2'), true);
+  assert.equal(venueMatchesStakes({ stakes_cash: ['$1/3', '$5/10'] }, '$1/2'), false);
 
   assert.deepEqual(normalizeVoiceFilters({
     gameType: 'PLO',

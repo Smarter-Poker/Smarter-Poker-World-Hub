@@ -50,13 +50,6 @@ import {
 } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 
-// Hoisted out of getVenueInfo's inner loop — this used to run twice per
-// candidate comparison on the hot path.
-const VENUE_NOISE_WORDS = /\b(casino|resort|hotel|poker|room|card)\b/g;
-function stripVenueWords(s) {
-  return (s || '').replace(VENUE_NOISE_WORDS, '').trim().replace(/\s+/g, ' ');
-}
-
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -326,11 +319,19 @@ async function handler(req, res) {
     // may return the full day so the calendar count and opened list reconcile.
     const responseLimit = date ? 10000 : 1000;
     const parsedLimit = Math.max(1, Math.min(parseInt(limit) || 200, responseLimit));
-    const userLat = parseFloat(lat);
-    const userLng = parseFloat(lng);
+    const hasExplicitRadius = req.query.radius != null;
+    const userLat = Number(lat);
+    const userLng = Number(lng);
+    if ((req.query.lat != null || req.query.lng != null) &&
+        (!Number.isFinite(Number(req.query.lat)) || !Number.isFinite(Number(req.query.lng)) ||
+         !String(req.query.lat).trim() || !String(req.query.lng).trim() || Array.isArray(req.query.lat) || Array.isArray(req.query.lng) ||
+         Math.abs(userLat) > 90 || Math.abs(userLng) > 180 || (userLat === 0 && userLng === 0) ||
+         (hasExplicitRadius && (Array.isArray(req.query.radius) || !Number.isFinite(Number(req.query.radius)) || Number(req.query.radius) <= 0)))) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(400).json({success:false,error:'Invalid location or radius'});
+    }
     const hasGps = Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 90 && Math.abs(userLng) <= 180;
-    const hasExplicitRadius = hasGps && req.query.radius != null;
-    const rawRad = parseFloat(radius);
+    const rawRad = hasExplicitRadius ? Number(req.query.radius) : Number(radius);
     const maxRadius = Number.isFinite(rawRad) && rawRad > 0 ? Math.min(rawRad, 500) : 100;
 
     // Determine date range for projection (server-local midnight of the
@@ -410,8 +411,7 @@ async function handler(req, res) {
     // ──────────────────────────────────────────────────────────────
     // Build venue location cache for distance and state/city lookup
     // ──────────────────────────────────────────────────────────────
-    let venueLocations = {};
-    let venueNamesList = [];
+    const roomsByName = new Map();
     // Daily tournament rows are served only for LISTED rooms (active, not
     // suppressed, not retired into a canonical row, not excluded). A closed
     // room's rows used to keep flowing here by fuzzy venue-name match.
@@ -602,11 +602,10 @@ async function handler(req, res) {
             listedVenuesById.set(vid, v);
             venueTodayById.set(vid, venueTodayIso(v, now));
           }
-          venueLocations[v.id] = v;
-          if (v.name) {
-            const cleanName = v.name.toLowerCase().trim();
-            venueLocations[cleanName] = v;
-            venueNamesList.push({ name: cleanName, venue: v, stripped: stripVenueWords(cleanName) });
+          if (v.name && listedVenuesById.has(Number(v.id))) {
+            const key = v.name.toLowerCase().trim();
+            if (!roomsByName.has(key)) roomsByName.set(key, []);
+            roomsByName.get(key).push(v);
           }
         }
       }
@@ -615,40 +614,13 @@ async function handler(req, res) {
       console.warn('[App] Handled exception:', _?.message || _);
     }
 
-    // Index the stripped venue names once. `getVenueInfo` is called once per
-    // tournament row (up to 10,000) and once per series row; on a direct-lookup
-    // miss it used to linearly scan up to 3,000 venues and re-run the strip
-    // regex on the candidate name inside that loop — tens of millions of regex
-    // operations per uncached request. Exact stripped-name hits are now a hash
-    // lookup; only the genuinely partial matches fall through to a scan, and
-    // that scan no longer recomputes anything.
-    const strippedIndex = new Map();
-    for (const vf of venueNamesList) {
-      if (vf.stripped && vf.stripped.length > 3 && !strippedIndex.has(vf.stripped)) {
-        strippedIndex.set(vf.stripped, vf.venue);
-      }
-    }
-
-    const getVenueInfo = (venueId, venueName) => {
-      const vNameClean = venueName ? venueName.toLowerCase().trim() : null;
-      if (venueLocations[venueId]) return venueLocations[venueId];
-      if (vNameClean && venueLocations[vNameClean]) return venueLocations[vNameClean];
-
-      // Fuzzy fallback match for when tournament venue_name omits suffixes like "Las Vegas"
-      if (vNameClean && vNameClean.length > 3) {
-        const s1 = stripVenueWords(vNameClean);
-        if (s1.length > 3) {
-          const exact = strippedIndex.get(s1);
-          if (exact) return exact;
-          for (const vf of venueNamesList) {
-            const s2 = vf.stripped;
-            if (s2 && s2.length > 3 && (s1.includes(s2) || s2.includes(s1))) {
-              return vf.venue;
-            }
-          }
-        }
-      }
-      return null;
+    // A partial room name can belong to another branch of the same chain.
+    const getVenueInfo = (venueId, venueName, city, state) => {
+      if (venueId != null && venueId !== '') return listedVenuesById.get(Number(venueId)) || null;
+      const key = value => String(value || '').trim().toLowerCase();
+      const matches = (roomsByName.get(key(venueName)) || []).filter(room =>
+        (!key(city) || key(room.city) === key(city)) && (!key(state) || key(room.state) === key(state)));
+      return matches.length === 1 ? matches[0] : null;
     };
 
     // ──────────────────────────────────────────────────────────────
@@ -687,9 +659,10 @@ async function handler(req, res) {
 
             let distanceMi = null;
             if (hasGps && venueInfo?.latitude && venueInfo?.longitude) {
-              distanceMi = Math.round(haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude)) * 10) / 10;
-              if (distanceMi > maxRadius) continue;
-            } else if (hasExplicitRadius && !(venueInfo?.latitude && venueInfo?.longitude)) {
+              const rawMiles = haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude));
+              if (!Number.isFinite(rawMiles) || rawMiles > maxRadius) continue;
+              distanceMi = Math.round(rawMiles * 10) / 10;
+            } else if (hasGps && !(venueInfo?.latitude && venueInfo?.longitude)) {
               continue;
             }
 
@@ -787,14 +760,15 @@ async function handler(req, res) {
             if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) continue;
             if (safeGameType && safeGameType !== 'all' && !normalizeGameType(ct.game_type).toLowerCase().includes(safeGameType.toLowerCase())) continue;
             let distanceMi = null;
-            if (lat && lng) {
+            if (hasGps) {
               if (ct.latitude != null && ct.longitude != null) {
                 const d = haversineMi(parseFloat(lat), parseFloat(lng), parseFloat(ct.latitude), parseFloat(ct.longitude));
-                if (Number.isFinite(d)) {
+                if (!Number.isFinite(d)) continue;
+                {
                   if (d > maxRadius) continue;
                   distanceMi = Math.round(d * 10) / 10;
                 }
-              } else if (hasExplicitRadius) {
+              } else if (hasGps) {
                 continue;
               }
             }
@@ -915,12 +889,13 @@ async function handler(req, res) {
             if (minBuyin && (resolvedMax || 0) < parseInt(minBuyin)) continue;
             if (maxBuyin && (resolvedMin || 0) > parseInt(maxBuyin)) continue;
 
-            const venueInfo = getVenueInfo(s.venue_id, s.venue_name);
+            const venueInfo = getVenueInfo(s.venue_id, seriesVenueName, s.city, s.state);
             let distanceMi = null;
             if (hasGps && venueInfo?.latitude && venueInfo?.longitude) {
-              distanceMi = Math.round(haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude)) * 10) / 10;
-              if (distanceMi > maxRadius) continue;
-            } else if (hasExplicitRadius && !(venueInfo?.latitude && venueInfo?.longitude)) {
+              const rawMiles = haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude));
+              if (!Number.isFinite(rawMiles) || rawMiles > maxRadius) continue;
+              distanceMi = Math.round(rawMiles * 10) / 10;
+            } else if (hasGps && !(venueInfo?.latitude && venueInfo?.longitude)) {
               continue;
             }
 
@@ -971,7 +946,7 @@ async function handler(req, res) {
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
                 longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
-                logo_url: s.logo_url || venueInfo?.logo_url || null,
+                logo_url: venueInfo?.logo_url || null,
                 // Freshness contract (same pattern as daily tournaments):
                 // series data with no recent re-verification is flagged, not hidden.
                 last_verified: s.scrape_timestamp || null,
@@ -1016,13 +991,14 @@ async function handler(req, res) {
 
             if (safeCity && !t.stop_city?.toLowerCase().includes(safeCity.toLowerCase())) continue;
 
-            const venueInfo = getVenueInfo(null, t.stop_venue);
+            const venueInfo = getVenueInfo(null, tourVenueName, t.stop_city, t.stop_state);
             let distanceMi = null;
             if (hasGps) {
               if (venueInfo?.latitude && venueInfo?.longitude) {
-                distanceMi = Math.round(haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude)) * 10) / 10;
-                if (distanceMi > maxRadius) continue;
-              } else if (hasExplicitRadius) {
+                const rawMiles = haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude));
+                if (!Number.isFinite(rawMiles) || rawMiles > maxRadius) continue;
+                distanceMi = Math.round(rawMiles * 10) / 10;
+              } else if (hasGps) {
                 continue;
               }
             }
@@ -1125,8 +1101,8 @@ async function handler(req, res) {
               hasGps ? userLng : null,
             );
             if (hasGps && publicGeo.raw != null) {
-              if (publicGeo.raw > maxRadius) continue;
-            } else if (hasExplicitRadius && (publicGeo.lat == null || publicGeo.lng == null)) {
+              if (!Number.isFinite(publicGeo.raw) || publicGeo.raw > maxRadius) continue;
+            } else if (hasGps) {
               continue;
             }
             const parsedHgMin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
@@ -1167,7 +1143,7 @@ async function handler(req, res) {
               distance_mi: publicGeo.miles,
               latitude: publicGeo.lat,
               longitude: publicGeo.lng,
-              logo_url: g.profile_photo_url || null,
+              logo_url: null,
             });
           }
         }

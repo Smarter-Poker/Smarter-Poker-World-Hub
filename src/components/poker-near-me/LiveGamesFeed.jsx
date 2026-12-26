@@ -1,8 +1,9 @@
+import { localRows, matchesBlinds } from '../../lib/poker-near-me/localDiscovery.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
-import { haversineMiles, timeAgo, getHeatLevel, parseMinStake, getVenueLogoUrl, getVenueLogoFallback, estimateWaitTime, saveFilters, loadFilters, isStaleData, getInitialsColor } from './pnm-utils';
+import { haversineMiles, timeAgo, getHeatLevel, parseMinStake, getVenueLogoUrl, getVenueLogoFallback, estimateWaitTime, saveFilters, loadFilters, isStaleData } from './pnm-utils';
 import { normalizeGameName } from './normalize-game';
 import { PAGE_SIZE_LIVE, INITIAL_VISIBLE_LIVE } from './discoveryController';
 import { busEmit } from '../../engine/EventBus';
@@ -341,17 +342,9 @@ function LiveGamesFeed({
     }
     const filterGameType = computedGameType;
 
-    // Map main UI stakes ($1/2, $2/5) to LGF stakes (1, 2)
-    let computedStakes = internalFilterStakes;
-    if (globalFilters) {
-        // FilterPanel stores stakes without $ prefix: '1/2', '2/5', '5/10', '10/20'
-        if (globalFilters.stakes === '1/2' || globalFilters.stakes === '$1/2') computedStakes = '1';
-        else if (globalFilters.stakes === '2/5' || globalFilters.stakes === '$2/5') computedStakes = '2';
-        else if (globalFilters.stakes === '5/10' || globalFilters.stakes === '$5/10' || globalFilters.stakes === '$5/10+') computedStakes = '5';
-        else if (globalFilters.stakes === '10/20' || globalFilters.stakes === '$10/20' || globalFilters.stakes === '$10/20+') computedStakes = '10';
-        else computedStakes = 'any'; // 'all', undefined, unknown → show everything
-    }
-    const filterStakes = computedStakes;
+    const filterStakes = globalFilters
+        ? (globalFilters.stakes && globalFilters.stakes !== 'all' ? globalFilters.stakes : 'any')
+        : internalFilterStakes;
 
     const filterSort = internalFilterSort;
     // DEAD-CODE FIX: setFilterRadius / setFilterSort had no consumer — the radius change
@@ -745,7 +738,7 @@ function LiveGamesFeed({
         // Single venue override
         if (selectedVenue) {
             const selectedSlug = selectedVenue.bravo_slug || selectedVenue.id;
-            return list.filter(v => v.bravo_slug === selectedSlug || v.id === selectedVenue.id);
+            list = list.filter(v => v.bravo_slug === selectedSlug || v.id === selectedVenue.id);
         }
 
         // 1. Filter by State
@@ -754,29 +747,26 @@ function LiveGamesFeed({
         }
 
         // 2. Filter by Distance
-        // Current activity whose parent record could not be matched has no coordinates.
-        // Keep those observed or modeled rows visible after distance-filtering while
-        // excluding unlocated catalog-only rooms.
-        if (effectiveLocation && filterRadius !== 'any') {
-            const located = list.filter(v => v.latitude && v.longitude);
-            // Keep unlocated rows only when the activity contract publishes a
-            // current observed or modeled count for them.
-            // Unlocated catalog venues should be dropped to avoid spamming the local feed with unverified locations.
-            const unlocatedActive = list.filter(v => (!v.latitude || !v.longitude) && v._hasPublishedActivity);
-            
-            const effectiveRadius = isNaN(Number(filterRadius)) ? 50 : Number(filterRadius);
-            const inRadius = located.filter(v => calcDist(v) <= effectiveRadius);
-            list = [...inRadius, ...unlocatedActive];
+        if (filterRadius !== 'any') {
+            list = effectiveLocation ? localRows(list, effectiveLocation, filterRadius) : [];
         }
 
-        // 3. Filter by Game Type
-        if (filterGameType !== 'all') {
-            list = list.filter(v => (v.games || []).some(g => g && matchesGameType(g.game, filterGameType)));
-        }
-
-        // 4. Filter by Stakes
-        if (filterStakes !== 'any') {
-            list = list.filter(v => venueHasStakes(v.games || [], filterStakes));
+        // Both requirements must be met by the same game. Never print the
+        // totals or wait estimate of the entire room next to a filtered subset.
+        if (filterGameType !== 'all' || filterStakes !== 'any') {
+            list = list.flatMap(venue => {
+                const games = (venue.games || []).filter(game => {
+                    if (!game || !matchesGameType(game.game, filterGameType)) return false;
+                    if (filterStakes === 'any') return true;
+                    if (!String(filterStakes).includes('/')) return venueHasStakes([game], filterStakes);
+                    return matchesBlinds(game.game, filterStakes) || matchesBlinds(game.buyin, filterStakes);
+                });
+                if (!games.length) return [];
+                if (games.length === venue.games.length) return [venue];
+                const known = venue.live_count_known && games.every(g => Number.isFinite(g.tables_running));
+                return [{...venue, games, totalTables: known ? games.reduce((sum,g) => sum + g.tables_running,0) : null,
+                    live_count_known: Boolean(known), totalWait:null, waitEstimate:null}];
+            });
         }
 
         // 5. Sort (null-safe for unknown catalog counts; falls back from distance to
@@ -982,8 +972,6 @@ function LiveGamesFeed({
             if (openVenueModal) openVenueModal(`/hub/venues/${detailId}`);
             else router.push(`/hub/venues/${detailId}`);
         };
-        const initColor = getInitialsColor(v.id || 0);
-        const venueInitials = (v.name || '?').split(/[\s-]+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
         const trustScore = v.trust_score || 0;
         const trustPct = Math.round((trustScore / 5) * 100);
         const trustColor = trustScore >= 4.5 ? '#22c55e' : trustScore >= 4.0 ? '#3b82f6' : trustScore >= 3.0 ? '#94a3b8' : '#ef4444';
@@ -1073,11 +1061,7 @@ function LiveGamesFeed({
                                         }
                                     }}
                                 />
-                            ) : (
-                                <div style={{ width: 54, height: 54, borderRadius: 10, background: initColor.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700, color: initColor.text, flexShrink: 0, border: `1px solid ${initColor.border}` }}>
-                                    {venueInitials}
-                                </div>
-                            )}
+                            ) : null}
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <h3 style={{ fontSize: 16, fontWeight: 700, color: '#fff', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                                     {detailHref ? (
@@ -1549,7 +1533,7 @@ function LiveGamesFeed({
                                         <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> Poker Venues</>
                                     )}
                                     {filterGameType !== 'all' && <span style={{ color: '#3fb950' }}> · {filterGameType.toUpperCase()}</span>}
-                                    {filterStakes !== 'any' && <span style={{ color: '#ffffff' }}> · {filterStakes}/+</span>}
+                                    {filterStakes !== 'any' && <span style={{ color: '#ffffff' }}> · {filterStakes}</span>}
                                 </span>
                                 <button
                                     type="button"

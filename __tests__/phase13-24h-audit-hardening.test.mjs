@@ -154,7 +154,7 @@ test('4. vercel.json un-stomps completeness-health after /api/(.*) while keeping
   );
 });
 
-test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, falls back buy-in to main_event_buyin, and falls back logo_url', () => {
+test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, falls back buy-in to main_event_buyin, and uses only the host venue logo', () => {
   const src = read('pages/api/poker/events-calendar.js');
   assert.match(
     src,
@@ -171,11 +171,10 @@ test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, fa
     /const resolvedMin = s\.buy_in_min \?\? s\.buy_in_max \?\? s\.main_event_buyin \?\? null;/,
     'resolvedMin must fall back to s.main_event_buyin',
   );
-  assert.match(
-    src,
-    /logo_url: s\.logo_url \|\| venueInfo\?\.logo_url \|\| null,/,
-    'series events must fall back logo_url to venueInfo?.logo_url',
-  );
+  const seriesEvent = src.match(/const seriesEventObj = \{([\s\S]*?)\n\s*\};/)?.[1];
+  assert.ok(seriesEvent, 'series calendar event exists');
+  assert.match(seriesEvent, /logo_url: venueInfo\?\.logo_url \|\| null,/);
+  assert.doesNotMatch(seriesEvent, /\bs\.logo_url/, 'series branding cannot stand in for the host venue');
 });
 
 test('6. scripts/tournament-schedule-daemon.py propagates exact-event enrichment bidirectionally across parent and children', () => {

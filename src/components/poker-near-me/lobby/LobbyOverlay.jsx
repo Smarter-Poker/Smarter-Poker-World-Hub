@@ -1,22 +1,8 @@
-/**
- * LobbyOverlay.jsx — The UI layer on top of the background.
- *
- * Renders:
- *   - "POKER NEAR ME" title
- *   - Search bar with autocomplete + GPS
- *   - Unified playing-card grid (12 cards: 8 pods + 4 dock, all same size)
- *
- * Mobile phase 3: the grid and the stats bar flow in the document (no inner
- * scroller, no hidden scrollbar) and the page tutorial is the shared one in
- * src/tutorials/poker-near-me.js; the hotspots carry its spotlight targets.
- *
- * NOTE: The feature panel drawer is rendered at the PAGE level
- * (poker-near-me-lobby.js) to avoid z-index stacking context issues.
- * "More Tools" are accessible via the hamburger menu.
- */
-
-import React, { useMemo } from 'react';
-import { PokerNearMeConsoleIcon } from '../PokerNearMeConsole';
+import React from 'react';
+import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
+import PokerIdentityMark from '../PokerIdentityMark';
+import { DiscoveryArt } from '../PokerNearMeFamilyNav';
+import { getVenueLogoUrl } from '../pnm-utils';
 
 // Spotlight targets for src/tutorials/poker-near-me.js, keyed by hotspot id.
 const TUTORIAL_TARGETS = {
@@ -55,249 +41,70 @@ const GRID_HOTSPOTS = [
 ];
 
 
-// A feed that cannot report a figure says so plainly. "Unknown" read like a
-// fault on the lobby; the value is still a word in muted ink, never a zero.
-function displayWord(word) {
-  return word === 'Unknown' ? 'Not Reported' : word;
+
+function eventTime(value) {
+  const time = /^(\d{1,2}):(\d{2})/.exec(value || '');
+  if (!time || /am|pm/i.test(value)) return value || 'Time TBA';
+  return (Number(time[1]) % 12 || 12) + ':' + time[2] + (Number(time[1]) >= 12 ? ' PM' : ' AM');
 }
 
-/**
- * LobbyOverlay — the full UI layer.
- */
 export default function LobbyOverlay({
-  onPodSelect,
-  searchQuery,
-  liveData = {},
-  gpsActive,
-  gpsLoading,
-  onGpsClick,
-  gpsError,
-  locationCity,
-  locationState,
-  onManualLocation,
-  onShowEnablePopup,
-  savedLocation,
-  savedLocationCity,
-  savedLocationState,
-  onUseSavedLocation,
-  venueCount = 0,
-  // ─── Global Search Overlay trigger ───
-  onSearchBarClick,
+  onPodSelect, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
+  onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
+  onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status,
 }) {
-  // Public venue count. Null while the page is still asking, a word
-  // ('Unknown') when it could not find out: a missing count never prints as 0.
-  const venueStatValue = useMemo(() => {
-    if (typeof venueCount === 'number') return venueCount > 0 ? venueCount : null;
-    return venueCount ?? null;
-  }, [venueCount]);
-
-  // If the grid bitmap 404s or is blocked, the twelve hotspots would otherwise
-  // sit over empty space with nothing visible to click.
-
-
-
+  const place = [locationCity, locationState].filter(Boolean).join(', ');
+  const events = center ? localRows(tournaments, center, radius) : [];
+  const nearby = center ? localRows(rooms, center, radius)
+    .sort((a,b) => milesFrom(center,a) - milesFrom(center,b)) : [];
+  const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' Mi';
+  const picks = events.map(event => ({
+    id: event.id,
+    title: [Number(event.buy_in) > 0 ? '$' + event.buy_in : '', event.tournament_name || event.game_type || 'Tournament'].filter(Boolean).join(' '),
+    name: event.venue_name, time: eventTime(event.start_time), distance: distance(event),
+    logo: getVenueLogoUrl(event),
+    href: event.venue_id && /^\d+$/.test(event.venue_id) && !event.is_home_game
+      ? '/hub/venues/' + encodeURIComponent(event.venue_slug || event.venue_id) : '/hub/events-calendar',
+  }));
+  const [feature, ...next] = picks;
+  const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
   return (
-    <>
-      <div className="lobby-overlay">
-
-      {/* TOP BAR — Title + Search */}
-      <header className="lobby-topbar">
-        {/* POKER NEAR ME Title removed per user optimization for icon-only layout */}
-
-        {/* Search bar + Location row: flex row so location sits to the right of the search bar.
-            [MOBILE FIX] flexWrap is required: at <=600px `.lobby-search-form` is
-            `width: calc(100vw - 24px)`, which consumes the whole row, so a
-            non-wrapping row pushed the location pill past the viewport edge —
-            and `.pnm-lobby-page` is `overflow:hidden`, so it was clipped away
-            entirely. With wrapping the pill drops onto its own line instead. */}
-        <div className="lobby-command-row">
-          <div className="lobby-search-form">
-            <div className="lobby-search-wrap">
-              <PokerNearMeConsoleIcon name="search" className="lobby-search-icon" data-tutorial-id="lobby-search" />
-              {/* Fake search input — div instead of input eliminates ALL browser autocomplete/autofill popups */}
-              <div
-                role="button"
-                tabIndex={0}
-                className="lobby-search-input"
-                onClick={() => onSearchBarClick?.()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSearchBarClick?.();
-                  }
-                }}
-                aria-label="Search for poker venues, tours, and series"
-              >
-                <span className={searchQuery ? 'lobby-search-copy has-query' : 'lobby-search-copy'}>
-                  {searchQuery || 'Search Venues, Tours, Series'}
-                </span>
-              </div>
-
-              {/* GPS Button */}
-              {gpsActive !== undefined && (
-                <button
-                  type="button"
-                  className={`lobby-gps-btn ${gpsActive ? 'active' : ''} ${gpsLoading ? 'loading' : ''}`}
-                  onClick={onGpsClick}
-                  disabled={gpsLoading}
-                  aria-label={gpsLoading ? 'Locating...' : 'Use GPS location'}
-                >
-                  <PokerNearMeConsoleIcon name="location" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* GPS Location Status Indicator — shown INLINE to the RIGHT of the search bar */}
-          {gpsActive && (locationCity || locationState) && (
-            <button
-              type="button"
-              onClick={onManualLocation}
-              className="lobby-location-status"
-              aria-label={`Change location. Current location ${locationCity}${locationState ? `, ${locationState}` : ''}`}
-            >
-              <PokerNearMeConsoleIcon name="location" />
-              <span className="lobby-location-status__place">
-                {locationCity}{locationState ? `, ${locationState}` : ''}
-              </span>
-              <span className="lobby-location-status__action">Change</span>
-            </button>
-          )}
-        </div>
-
-        {/* Non-GPS state: show location prompts below, full-width */}
-        {!gpsActive && (
-          <div className="lobby-location-prompts">
-              {/* Use Saved Location — quick restore from previous session */}
-              {savedLocation?.lat && savedLocation?.lng && savedLocationCity && onUseSavedLocation && (
-                <button
-                  type="button"
-                  className="lobby-location-prompt"
-                  onClick={onUseSavedLocation}
-                  aria-label={`Use saved location ${savedLocationCity}${savedLocationState ? `, ${savedLocationState}` : ''}`}
-                >
-                  <PokerNearMeConsoleIcon name="location" />
-                  <div className="lobby-location-prompt__copy">
-                    <div className="lobby-location-prompt__title">
-                      Use Saved Location
-                    </div>
-                    <div className="lobby-location-prompt__detail">
-                      {savedLocationCity}{savedLocationState ? `, ${savedLocationState}` : ''}
-                    </div>
-                  </div>
-                  <PokerNearMeConsoleIcon name="directions" />
-                </button>
-              )}
-              {/* Enable Location — GPS fresh */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (onShowEnablePopup) {
-                    onShowEnablePopup();
-                  } else if (onManualLocation) {
-                    onManualLocation();
-                  } else if (onGpsClick) {
-                    onGpsClick();
-                  }
-                }}
-                className="lobby-location-prompt lobby-location-prompt--enable"
-                aria-label="Enable location to find poker rooms, live games and events near you"
-              >
-                <PokerNearMeConsoleIcon name="location" />
-                <div className="lobby-location-prompt__copy">
-                  <div className="lobby-location-prompt__title">
-                    Enable Location
-                  </div>
-                  {/* Short enough for one 12px line on the well's face at 390px;
-                      the aria-label carries the full sentence. */}
-                  <div className="lobby-location-prompt__detail">
-                    Rooms, Games And Events Near You
-                  </div>
-                </div>
-                <PokerNearMeConsoleIcon name="directions" />
-              </button>
-            </div>
-        )}
-
-      </header>
-
-
-      {/* GPS Error Toast */}
-      {gpsError && (
-        <div className="lobby-gps-error" role="alert">
-          {gpsError}
-        </div>
-      )}
-
-      {/* ═══ DESTINATION GRID (#SMARTERDESIGN, Dan 2026-11-27) ═══
-          Twelve real tiles. Each one is a single link: its painted icon, sized
-          from public/images/smarterdesign/pnm/tile-<id>.webp (256x256, cut
-          from the approved grid art without the old bulky outer frame), and
-          its live Title Case label. The whole tile is the click target. It
-          used to be one 1024px bitmap with the labels painted in, under
-          transparent hotspots, which printed "TOURNAMENT ALERTS" in capitals,
-          could not wrap a label, and put a second heavy frame round the grid. */}
-      <div className="lobby-card-scroll">
-        <nav className="lobby-grid-stage pnm-sd-grid" aria-label="Poker Near Me Destinations">
-          <div className="lobby-hotspots pnm-sd-grid__tiles" data-tutorial="nav">
-            {GRID_HOTSPOTS.map((hotspot, index) => (
-              <a
-                key={hotspot.id}
-                href={hotspot.href}
-                data-tutorial-id={`pod-${hotspot.id}`}
-                data-tutorial={TUTORIAL_TARGETS[hotspot.id] || undefined}
-                className="lobby-hotspot pnm-sd-tile"
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  try { navigator.vibrate?.([10, 30, 10]); } catch (err) { console.warn('[App] Handled exception:', err); }
-                  onPodSelect?.(hotspot.id);
-                }}
-              >
-                <img
-                  className="pnm-sd-tile__icon"
-                  src={`/images/smarterdesign/pnm/tile-${hotspot.id}.webp`}
-                  alt=""
-                  width={256}
-                  height={256}
-                  loading={index < 8 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  draggable={false}
-                />
-                <span className="lobby-hotspot-label pnm-sd-tile__label">{hotspot.label}</span>
-              </a>
-            ))}
-          </div>
-        </nav>
-
-        {/* ═══ LIVE STATS BAR — below the grid ═══
-            A value the page has not received yet prints Loading and one it could
-            not get prints Unknown, both in muted ink. Neither is ever a zero. */}
-        <section className="lobby-stats-panel pnm-sd-stats" aria-label="Poker Near Me Directory Status">
-          {[
-            { key: 'venues', value: venueStatValue, label: 'Public Venues', ink: 'blue' },
-            // Label comes from /api/poker/live-tables metadata.data_mode via the
-            // page: 'Estimated Tables' when the published number is modelled
-            // rather than observed. Never present an estimate as live data, and
-            // only an observed count takes the green live ink.
-            { key: 'tables', value: liveData?.liveGameCount, label: liveData?.liveGameLabel || 'Live Count', ink: liveData?.liveGameObserved ? 'green' : 'silver' },
-            { key: 'daily', value: liveData?.dailyCount, label: "Today's Tournaments", ink: 'silver' },
-          ].map((stat) => {
-            const isCount = typeof stat.value === 'number' && Number.isFinite(stat.value);
-            return (
-              <div key={stat.key} className="lobby-stat sd-metric" aria-busy={stat.value == null ? 'true' : undefined}>
-                <div className={`lobby-stat__value pnc-ink--${isCount ? stat.ink : 'muted'}`}>
-                  <span>{isCount ? stat.value.toLocaleString() : displayWord(stat.value == null ? 'Loading' : String(stat.value))}</span>
-                </div>
-                <div className="lobby-stat__label">{stat.label}</div>
-              </div>
-            );
-          })}
-        </section>
-
-
+    <div className="pnm-nearby">
+      <div className="pnm-location-bar">
+        <button type="button" onClick={onGpsClick} disabled={gpsLoading} aria-label="Use GPS location"><DiscoveryArt index={15}/></button>
+        <button type="button" onClick={onManualLocation}>{gpsLoading ? 'Locating…' : center ? place || 'Current Location' : 'Choose Location'}</button>
+        <select aria-label="Search radius" value={radius} onChange={e => onRadiusChange(Number(e.target.value))}>
+          {[...new Set([10,25,50,100,150,radius])].sort((a,b) => a-b).map(r => <option key={r} value={r}>{r} Mi</option>)}
+        </select>
+        <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
+      {gpsError && <p role="alert">{gpsError}</p>}
+      {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
+      <nav className="pnm-shortcuts" aria-label="Poker Near Me Destinations" data-tutorial="nav">
+        {shortcuts.map(([id,label,index]) => <a key={id} href={GRID_HOTSPOTS.find(item=>item.id===id).href}
+          data-tutorial-id={'pod-'+id} data-tutorial={TUTORIAL_TARGETS[id]}
+          onClick={e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button===0) { e.preventDefault(); onPodSelect(id); } }}>
+          <DiscoveryArt index={index}/>{label}
+        </a>)}
+      </nav>
+      {!center ? <button className="pnm-feature" onClick={onGpsClick}><strong>Find Nearby Poker</strong>Use GPS Or Choose A City Above</button> :
+        feature ? <a className="pnm-feature" href={feature.href}><strong>{feature.title}</strong>
+          <span>{feature.name} · {feature.distance}</span><span>Today · {feature.time}</span></a> :
+        <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Tournaments Listed Today Within '+radius+' Mi'}</p>}
+      {center && <>
+        <h2>{next.length ? "Nearby Today" : "Nearby Venues"} <a href="/hub/poker-near-me/map"><DiscoveryArt index={5}/> Map</a></h2>
+        {next.slice(0,4).map((item,i) => <a key={item.id || i} className="pnm-pick" href={item.href}>
+          <PokerIdentityMark src={item.logo} name={item.name} size={48}/>
+          <span><strong>{item.title}</strong>{item.name} · {item.distance}</span><time>{item.time}</time>
+        </a>)}
+        {nearby.length > 0 && next.length > 0 && <h2>Closest Venues</h2>}
+        {!nearby.length && !next.length && <p>No Additional Listings Within {radius} Mi</p>}
+        {nearby.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={room.detailUrl?.startsWith('/hub/') ? room.detailUrl : '/hub/venues/'+encodeURIComponent(room.slug || room.id)}>
+          <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>
+          <span><strong>{room.name}</strong>{room.city} · {distance(room)}</span>
+        </a>)}
+      </>}
+      <a className="pnm-pick" href="/hub/events-calendar"><DiscoveryArt index={6}/>View Full Schedule</a>
     </div>
-    </>
   );
 }
