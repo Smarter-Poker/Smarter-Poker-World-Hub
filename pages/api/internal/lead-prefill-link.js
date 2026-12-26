@@ -10,6 +10,7 @@
  * `smarter_private.lead_capture_keys` via `service_role`-only RPC
  * `public.fn_service_lead_key_ok`. Fails closed (401) on missing/invalid key.
  */
+import { latestSendTime } from '../../../src/lib/promoCampaigns/sendRules.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
@@ -229,7 +230,7 @@ export default async function handler(req, res) {
           html: d1.html,
           text: d1.text,
           idempotencyKey: d1.idempotencyKey,
-          scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: latestSendTime(nowMs + 24 * 60 * 60 * 1000).toISOString(),
           retryOn429: true,
         });
         if (d1Res.ok && d1Res.id) {
@@ -258,7 +259,7 @@ export default async function handler(req, res) {
           html: d3.html,
           text: d3.text,
           idempotencyKey: d3.idempotencyKey,
-          scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: latestSendTime(nowMs + 71 * 60 * 60 * 1000).toISOString(),
           retryOn429: true,
         });
         if (d3Res.ok && d3Res.id) {

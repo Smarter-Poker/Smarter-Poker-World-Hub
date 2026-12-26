@@ -3,7 +3,7 @@
  * ===============================================================================================
  * Permanent regression locks for:
  *   1. `runOrganicWelcomeDrip` Phase B Day-1 behavioral re-engagement nudge inside
- *      the SAME bounded `listUsers({ page: 1, perPage: 100 })` pass (zero extra listUsers
+ *      the SAME bounded `listUsers({ page: 1, perPage: 1000 })` pass (zero extra listUsers
  *      calls, zero net-new cron routes):
  *      - Dispatches `buildDay1ActivationNudgeEmail` to unverified organic users
  *        (`phone_verified !== true`) whose `organic_welcome_sent_at` is 20h-96h old.
@@ -158,6 +158,7 @@ test('OTC TIER 5 LAW 1 — runOrganicWelcomeDrip Phase B Day-1 nudge sends to 20
         first_name: 'Old',
         acquisition_landing_path: '/tools/preflop-ranges',
         organic_welcome_sent_at: hoursAgo(100),
+        organic_day3_sent_at: hoursAgo(20), // Day 3 is what is due at 100h, and it has gone
         organic_welcome_track: 'gto-ranges',
       },
     },
@@ -231,7 +232,7 @@ test('OTC TIER 5 LAW 1 — runOrganicWelcomeDrip Phase B Day-1 nudge sends to 20
   });
 
   assert.equal(listCalls.length, 1, 'must execute Phase A and Phase B in a SINGLE bounded listUsers call');
-  assert.deepEqual(listCalls[0], { page: 1, perPage: 100 });
+  assert.deepEqual(listCalls[0], { page: 1, perPage: 1000 });
   assert.equal(run1.sent, 1, 'Phase A Day-0 count must be preserved');
   assert.equal(run1.day1Sent, 2, 'Phase B Day-1 count must honor maxDay1Sends=2');
   assert.equal(run1.skipped, 8, 'all ineligible + capped users must be skipped cleanly');

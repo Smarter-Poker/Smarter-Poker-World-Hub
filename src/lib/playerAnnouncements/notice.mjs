@@ -73,7 +73,7 @@ export function announcementSms(r) {
 }
 
 export async function runPlayerAnnouncements(sb, { sendEmail, sendSms, log = () => {}, deadline = Date.now() + 50000 } = {}) {
-    const summary = { pending: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, muted: 0, deferred: 0, errors: [] };
+    const summary = { pending: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, muted: 0, held: 0, blocked: 0, deferred: 0, errors: [] };
     const { data: rows, error } = await sb.rpc('fn_sp_announcement_notice_pending', { p_limit: 200 });
     if (error) { summary.errors.push(`pending: ${error.message}`); return summary; }
     summary.pending = (rows || []).length;
@@ -105,8 +105,11 @@ export async function runPlayerAnnouncements(sb, { sendEmail, sendSms, log = () 
             const res = await sendEmail({ to: [r.email], subject: msg.subject, html: msg.html, text: msg.text,
                 idempotencyKey: `announcement-${r.slug}-${r.user_id}`, from: ANNOUNCEMENT_FROM,
                 headers: { 'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>` } });
-            if (res?.ok) summary.emails_sent++; else summary.emails_failed++;
-            await mark(r, 'email', !!res?.ok, res?.ok ? null : String(res?.error || 'unknown'));
+            if (res?.held) summary.held++; // no receipt: the next hourly run asks again
+            else {
+                if (res?.ok) summary.emails_sent++; else if (res?.blocked) summary.blocked++; else summary.emails_failed++;
+                await mark(r, 'email', !!res?.ok, res?.ok ? null : String(res?.error || 'unknown'));
+            }
         }
         if (r.need_sms && r.phone) {
             const to = sendablePhone(r.phone);
@@ -116,8 +119,9 @@ export async function runPlayerAnnouncements(sb, { sendEmail, sendSms, log = () 
             else {
                 textedPhones.add(phoneKey);
                 const res = await sendSms(announcementSms(r), { to, sb, messageKey: `announcement-${r.slug}-${r.user_id}` });
+                if (res?.held) { summary.held++; continue; }
                 const timedOut = /timeout|timed out|aborted/i.test(String(res?.error || ''));
-                if (res?.ok) summary.texts_sent++; else summary.texts_failed++;
+                if (res?.ok) summary.texts_sent++; else if (res?.blocked) summary.blocked++; else summary.texts_failed++;
                 await mark(r, 'sms', !!res?.ok, res?.ok ? (res?.id || null) : (timedOut ? 'timeout' : String(res?.error || 'unknown')));
             }
         }

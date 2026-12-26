@@ -71,7 +71,6 @@ const BASELINE = new Set([
   'create-club.js',
   'delete-club.js',
   'distribute-chips.js',
-  'distribute-promo.js',
   'horse-launch.js',
   'join-club.js',
   'leave-club.js',

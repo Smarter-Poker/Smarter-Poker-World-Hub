@@ -52,7 +52,10 @@ import {
     parseCampaignTelemetrySummary,
 } from '../newsletter/campaignTelemetry.mjs';
 import { renderLowChipsEmail } from './lowChipsEmail.mjs';
+import { isSourceSuppressedForLifecycle } from './sendRules.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
+
+export { isSourceSuppressedForLifecycle };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -131,22 +134,6 @@ export function lifecycleMarkerUuid(trigger, userId) {
     const v4Nibble = `4${hex.slice(13, 16)}`;
     const variantNibble = `${((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}`;
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${v4Nibble}-${variantNibble}-${hex.slice(20, 32)}`;
-}
-
-/**
- * Returns true if a `newsletter_subscribers.source` string opts the contact out
- * of promotional and lifecycle retention emails (`pref:wire_only` or active `snooze:<iso>`).
- */
-export function isSourceSuppressedForLifecycle(source, nowMs = Date.now()) {
-    const clean = String(source || '').trim();
-    if (!clean) return false;
-    if (clean === 'pref:wire_only') return true;
-    if (clean.toLowerCase().startsWith('snooze:')) {
-        const rawTs = clean.slice('snooze:'.length).trim();
-        const untilMs = parseTimestampMs(rawTs);
-        if (untilMs > nowMs) return true;
-    }
-    return false;
 }
 
 async function fetchPaged(queryBuilderFactory, maxRows = 25000) {
@@ -1056,7 +1043,9 @@ export async function runLifecycleRetention(
             held += 1;
             continue;
         }
-        if (emailRes?.ok) {
+        if (emailRes?.blocked) {
+            // The player's own choice, not a failure. The text below has its own.
+        } else if (emailRes?.ok) {
             emailSent += 1;
             deliveredAny = true;
         } else {
@@ -1073,7 +1062,7 @@ export async function runLifecycleRetention(
             if (smsRes?.ok) {
                 smsSent += 1;
                 deliveredAny = true;
-            } else if (!smsRes?.suppressed && !smsRes?.held) {
+            } else if (!smsRes?.suppressed && !smsRes?.held && !smsRes?.blocked) {
                 smsFailed += 1;
                 if (smsRes?.error && errors.length < 5) {
                     errors.push(`sms: ${smsRes.error}`);
@@ -1088,7 +1077,8 @@ export async function runLifecycleRetention(
 
     const totalSent = emailSent + smsSent;
     const totalFailed = emailFailed + smsFailed;
-    const finalStatus = totalFailed === 0 ? 'sent' : totalSent > 0 ? 'partial' : 'failed';
+    // Nothing went out because it was held: not a run, so the next one is not skipped as a repeat.
+    const finalStatus = totalSent === 0 && totalFailed === 0 && held > 0 ? 'cancelled' : totalFailed === 0 ? 'sent' : totalSent > 0 ? 'partial' : 'failed';
     const completedIso = new Date().toISOString();
 
     if (campaignId) {

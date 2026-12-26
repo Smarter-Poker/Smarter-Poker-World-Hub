@@ -95,7 +95,6 @@ export default async function handler(req, res) {
                         {
                             user_id: p.id,
                             sms_enabled: !optingOut,
-                            ...(!optingOut ? { mute_all: false } : {}),
                             updated_at: nowIso,
                         },
                         { onConflict: 'user_id' }
