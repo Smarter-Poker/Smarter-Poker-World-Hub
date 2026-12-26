@@ -254,3 +254,13 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
   });
   assert.deepEqual(runs, ['micro-task-reminders', 'micro-task-reminders', true, 'live-reminders']);
 });
+
+test('the shared picture check reads a picture of any size without running out of stack', async () => {
+  const { validateBase64Image } = await import('../src/lib/security/uploadValidation.mjs');
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(9 * 1024 * 1024, 7)]).toString('base64');
+  for (const input of [`data:image/png;base64,${png}`, png]) assert.equal(validateBase64Image(input).mime, 'image/png');
+  assert.equal(validateBase64Image(`data:image/png;base64,${png}`, { maxBytes: 1024 }).code, 'FILE_TOO_LARGE');
+  assert.equal(validateBase64Image(`data:image/png;base64,${png}<`).code, 'INVALID_DATA_URI');
+  assert.equal(validateBase64Image('data:image/png;base64,').code, 'INVALID_DATA_URI');
+  assert.equal(validateBase64Image('data:image/svg+xml;base64,PHN2Zz4=').code, 'DISALLOWED_MIME');
+});
