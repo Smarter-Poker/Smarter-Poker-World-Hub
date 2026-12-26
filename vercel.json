@@ -2402,8 +2402,28 @@
       "destination": "/api/home-games/groups/:id/posts"
     },
     {
+      "source": "/api/commander/home-games/groups/:id",
+      "destination": "/api/home-games/groups/:id"
+    },
+    {
+      "source": "/api/commander/home-games/:id/posts",
+      "destination": "/api/home-games/:id/posts"
+    },
+    {
+      "source": "/api/commander/home-games/join/:code",
+      "destination": "/api/home-games/join/:code"
+    },
+    {
       "source": "/api/commander/tournaments/:id/my-checkin",
       "destination": "/api/commander-player-checkin/:id"
+    },
+    {
+      "source": "/api/commander/tournaments",
+      "destination": "/api/commander-tournaments"
+    },
+    {
+      "source": "/api/commander/tournaments/:path*",
+      "destination": "/api/commander-tournaments/:path*"
     },
     {
       "source": "/api/commander/:path*",

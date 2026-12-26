@@ -6,14 +6,17 @@
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
-import Head from 'next/head';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import {
+  formatServiceRequestDetails,
+  buildServiceRequestPayload,
+} from '../../../../src/lib/commander/serviceRequestFormat.mjs';
 import {
   Coffee,
   Coins,
@@ -71,6 +74,7 @@ function ServiceTypeCard({ service, onSelect, disabled }) {
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(service.type)}
       disabled={disabled}
       className="w-full cmd-panel p-4 text-left hover:border-[#22D3EE] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -102,6 +106,9 @@ function ActiveRequestCard({ request, onCancel }) {
 
   const serviceType = SERVICE_TYPES.find(s => s.type === request.request_type);
   const Icon = serviceType?.icon || Coffee;
+  const detailText = formatServiceRequestDetails(request);
+  const tableNumber = request.table_number ?? request.details?.table_number ?? '-';
+  const seatNumber = request.seat_number ?? request.details?.seat_number ?? '-';
 
   return (
     <div className="cmd-panel p-4">
@@ -115,25 +122,28 @@ function ActiveRequestCard({ request, onCancel }) {
           </div>
           <div>
             <p className="font-medium text-white">{serviceType?.label || 'Request'}</p>
-            <p className="text-sm text-[#9FB3C8]">Table {request.table_number}, Seat {request.seat_number}</p>
+            <p className="text-sm text-[#9FB3C8]">Table {tableNumber}, Seat {seatNumber}</p>
           </div>
         </div>
         <span className={`${statusBadge[request.status] || 'cmd-badge cmd-badge-chrome'}`}>
-          {request.status?.replace('_', ' ')}
+          {String(request.status || 'pending').replace('_', ' ')}
         </span>
       </div>
 
-      {request.details && (
-        <p className="text-sm text-[#9FB3C8] mb-3">{request.details}</p>
+      {detailText && (
+        <p className="text-sm text-[#9FB3C8] mb-3">{detailText}</p>
       )}
 
       <div className="flex items-center justify-between">
         <span className="text-sm text-[#9FB3C8] flex items-center gap-1">
           <Clock className="w-4 h-4" />
-          {new Date(request.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+          {request.created_at
+            ? new Date(request.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+            : 'Just Now'}
         </span>
         {request.status === 'pending' && (
           <button
+            type="button"
             onClick={() => onCancel(request.id)}
             className="text-sm text-[#EF4444] font-medium hover:underline"
           >
@@ -152,16 +162,18 @@ function RequestModal({ type, session, onSubmit, onClose }) {
 
   const serviceType = SERVICE_TYPES.find(s => s.type === type);
 
-  async function handleSubmit(signal) {
+  async function handleSubmit() {
     setLoading(true);
-    await onSubmit({
-      request_type: type,
-      details: type === 'chips' ? `$${chipAmount}` : details,
-      table_id: session.table_id,
-      table_number: session.table_number,
-      seat_number: session.seat_number
-    });
-    setLoading(false);
+    try {
+      await onSubmit(buildServiceRequestPayload({
+        type,
+        details,
+        chipAmount,
+        session,
+      }));
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -170,6 +182,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-white">{serviceType?.label}</h2>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 hover:bg-[#0A1525] rounded-lg transition-colors"
           >
@@ -196,6 +209,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
                 {['100', '300', '500', '1000'].map(amt => (
                   <button
                     key={amt}
+                    type="button"
                     onClick={() => setChipAmount(amt)}
                     className={`py-3 rounded-lg border-2 text-sm font-medium transition-colors ${chipAmount === amt
                       ? 'border-[#22D3EE] bg-[#22D3EE]/5 text-[#22D3EE]'
@@ -208,6 +222,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
               </div>
               <input
                 type="number"
+                min="1"
                 value={chipAmount}
                 onChange={(e) => setChipAmount(e.target.value)}
                 placeholder="Custom Amount"
@@ -271,8 +286,9 @@ function RequestModal({ type, session, onSubmit, onClose }) {
           )}
 
           <button
+            type="button"
             onClick={handleSubmit}
-            disabled={loading || (type === 'chips' && !chipAmount)}
+            disabled={loading || (type === 'chips' && !chipAmount) || (type === 'food' && !details.trim())}
             className="cmd-btn cmd-btn-primary w-full h-14 text-lg disabled:opacity-50"
           >
             {loading ? (
@@ -291,30 +307,32 @@ export default function ServicesPage() {
   const router = useRouter();
 
   const [selectedType, setSelectedType] = useState(null);
-  // 2026-07-25 audit fix: surface submit/cancel failures to the user.
   const [errorMessage, setErrorMessage] = useState(null);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/services');
   useTrainingBus('services');
 
-  // useSWR declared BEFORE the useEffect that references refreshServices.
-  // Turbopack enforces strict TDZ - const bindings cannot be referenced
-  // before their declaration line, unlike webpack which masked this.
-  const { data: swrData, isLoading: loading, mutate: refreshServices } = useSWR(authChecking ? null : '/api/commander/sessions/current', async () => {
-    const token = getAccessToken();
-    if (!token) return null;
-    const h = { Authorization: `Bearer ${token}` };
-    const [sessRes, reqRes] = await Promise.all([
-      fetch('/api/commander/sessions/current', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/services/my', { headers: h }).catch(() => ({ ok: false }))
-    ]);
-    if (!sessRes.ok) throw new Error(`Request failed (${sessRes.status})`);
-    const [sd, rd] = await Promise.all([sessRes.json(), reqRes.json()]);
-    return {
-      session: sd.success ? sd.data?.session : null,
-      requests: rd.success ? (rd.data?.requests || []) : []
-    };
-  });
+  const { data: swrData, isLoading: loading, mutate: refreshServices } = useSWR(
+    authChecking ? null : '/api/commander/sessions/current',
+    async () => {
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) return null;
+      const h = { Authorization: `Bearer ${token}` };
+      const [sessRes, reqRes] = await Promise.all([
+        fetch('/api/commander/sessions/current', { headers: h }).catch(() => null),
+        fetch('/api/commander/services/my', { headers: h }).catch(() => null)
+      ]);
+      if (!sessRes || !sessRes.ok) throw new Error(`Request failed (${sessRes?.status || 'network'})`);
+      const [sd, rd] = await Promise.all([
+        sessRes.json().catch(() => ({})),
+        reqRes?.ok ? reqRes.json().catch(() => ({})) : Promise.resolve({}),
+      ]);
+      return {
+        session: sd?.success ? sd.data?.session : null,
+        requests: rd?.success ? (rd.data?.requests || []) : []
+      };
+    }
+  );
   const session = swrData?.session || null;
   const requests = swrData?.requests || [];
 
@@ -332,7 +350,7 @@ export default function ServicesPage() {
 
   async function handleSubmitRequest(request) {
     try {
-      const token = getAccessToken();
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
       const res = await fetch('/api/commander/services/request', {
         method: 'POST',
         headers: {
@@ -345,8 +363,6 @@ export default function ServicesPage() {
         })
       });
 
-      // 2026-07-25 audit fix: failures were logged and swallowed - the user
-      // never learned the request didn't go through. Surface the server error.
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         busEmit.dataMutated('services');
@@ -366,8 +382,7 @@ export default function ServicesPage() {
 
   async function handleCancelRequest(requestId) {
     try {
-      const token = getAccessToken();
-      // 2026-07-25 audit fix: check res.ok and surface cancel failures too.
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
       const res = await fetch(`/api/commander/services/${requestId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
@@ -385,16 +400,27 @@ export default function ServicesPage() {
   const activeRequests = requests.filter(r => ['pending', 'in_progress'].includes(r.status));
   const hasActiveRequest = (type) => activeRequests.some(r => r.request_type === type);
 
-  if (loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={4} /></div>;
+  const pageHead = (
+    <SEOHead
+      title="Commander Services"
+      description="In-Seat Table Services On Club Commander."
+      noindex={true}
+    />
+  );
+
+  if (loading) {
+    return (
+      <>
+        {pageHead}
+        <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={4} /></div>
+      </>
+    );
+  }
 
   if (!session) {
     return (
       <>
-        <SEOHead
-          title="Commander Services"
-          description="Smarter.Poker - The Future Of The Game."
-          noindex={true}
-        />
+        {pageHead}
         <div className="cmd-page">
           <header className="cmd-header-full text-white">
             <div className="max-w-lg mx-auto px-4 py-6">
@@ -410,6 +436,7 @@ export default function ServicesPage() {
               You Need To Be Seated At A Table To Request Services.
             </p>
             <button
+              type="button"
               onClick={() => router.push('/hub/commander/venues')}
               className="cmd-btn cmd-btn-primary"
             >
@@ -424,15 +451,11 @@ export default function ServicesPage() {
   return (
     <CommanderPageShell>
     <>
-      <Head>
-        <title>Services | Smarter Poker</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-      </Head>
+      {pageHead}
 
       <div className="cmd-page">
-        {/* 2026-07-25 audit fix: error banner for failed service mutations. */}
         {errorMessage && (
-          <div className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444] uppercase tracking-wide">
+          <div role="alert" className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444] uppercase tracking-wide">
             {errorMessage}
           </div>
         )}

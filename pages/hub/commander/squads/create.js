@@ -16,7 +16,7 @@ import {
   Check,
   Loader2
 } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -31,7 +31,9 @@ const GAME_TYPES = [
 
 export default function CreateSquadPage() {
   const router = useRouter();
-  const { venue_id } = router.query;
+  const queryVenueId = Array.isArray(router.query.venue_id)
+    ? router.query.venue_id[0]
+    : router.query.venue_id;
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/squads/create');
   useTrainingBus('squad-create');
@@ -45,7 +47,7 @@ export default function CreateSquadPage() {
 
   const [formData, setFormData] = useState({
     name: '',
-    venue_id: venue_id || '',
+    venue_id: queryVenueId || '',
     game_type: 'nlhe',
     stakes: '',
     prefer_same_table: true,
@@ -54,18 +56,25 @@ export default function CreateSquadPage() {
   });
 
   useEffect(() => {
+    if (router.isReady && queryVenueId && !formData.venue_id) {
+      setFormData((prev) => ({ ...prev, venue_id: String(queryVenueId) }));
+    }
+  }, [router.isReady, queryVenueId, formData.venue_id]);
+
+  useEffect(() => {
     if (authChecking) return;
     fetchVenues();
     fetchFriends();
   }, [authChecking]);
 
-  async function fetchVenues(signal) {
+  async function fetchVenues() {
     try {
       const res = await fetch('/api/commander/venues?commander_enabled=true');
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      if (data.success) {
-        setVenues(Array.isArray(data.data?.venues) ? data.data.venues : []);
+      const rows = data?.data?.venues || data?.venues;
+      if (data?.success && Array.isArray(rows)) {
+        setVenues(rows);
       }
     } catch (err) {
       console.warn('Failed to fetch venues:', err);
@@ -73,16 +82,17 @@ export default function CreateSquadPage() {
     }
   }
 
-  async function fetchFriends(signal) {
+  async function fetchFriends() {
     try {
-      const token = getAccessToken();
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) return;
       const res = await fetch('/api/friends', {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      if (data.success) {
-        setFriends(normalizeFriends(data.data?.friends));
+      if (data?.success) {
+        setFriends(normalizeFriends(data.data?.friends || data.friends));
       }
     } catch (err) {
       console.warn('Failed to fetch friends:', err);
@@ -91,8 +101,8 @@ export default function CreateSquadPage() {
   }
 
   function handleAddMember(friend) {
-    if (!formData.members.find(m => m.id === friend.id)) {
-      setFormData(prev => ({
+    if (!formData.members.find((m) => String(m.id) === String(friend.id))) {
+      setFormData((prev) => ({
         ...prev,
         members: [...prev.members, friend]
       }));
@@ -100,24 +110,26 @@ export default function CreateSquadPage() {
   }
 
   function handleRemoveMember(friendId) {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      members: prev.members.filter(m => m.id !== friendId)
+      members: prev.members.filter((m) => String(m.id) !== String(friendId))
     }));
   }
 
-  async function handleSubmit(signal) {
-    if (!formData.venue_id || !formData.stakes || formData.members.length === 0) {
+  async function handleSubmit() {
+    if (!formData.venue_id || !formData.stakes.trim() || formData.members.length === 0) {
       return;
     }
 
     setLoading(true);
+    setErrorMessage(null);
     try {
-      const token = getAccessToken();
-      // 2026-07-25 audit fix: the API derives the leader from the Bearer user -
-      // send only the fields it accepts (name + game details + member_ids)
-      // instead of spreading formData (which leaked the raw members objects),
-      // and surface the server's error message from the response body.
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) {
+        setErrorMessage('Sign In Required To Create A Squad');
+        return;
+      }
+
       const res = await fetch('/api/commander/squads', {
         method: 'POST',
         headers: {
@@ -125,33 +137,35 @@ export default function CreateSquadPage() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          name: formData.name,
+          name: formData.name.trim() || null,
           venue_id: formData.venue_id,
           game_type: formData.game_type,
-          stakes: formData.stakes,
+          stakes: formData.stakes.trim(),
           prefer_same_table: formData.prefer_same_table,
           accept_split: formData.accept_split,
-          member_ids: formData.members.map(m => m.id)
+          member_ids: formData.members.map((m) => m.id)
         })
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Request failed (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Request failed (${res.status})`;
         throw new Error(msg);
       }
-      if (data.success) {
+      if (data?.success) {
         busEmit.dataMutated('squads');
-        // 2026-07-25 audit fix: handle both {squad:{id}} and {squad_id} shapes.
-        const squadId = data.data?.squad?.id || data.data?.squad_id || '';
-        router.push(`/hub/commander/squads/${squadId}`);
+        const squadId = data.data?.squad?.id || data.data?.group?.id || data.data?.squad_id || data.squad?.id || '';
+        if (squadId) {
+          router.push(`/hub/commander/squads/${encodeURIComponent(String(squadId))}`);
+        } else {
+          router.push('/hub/commander/squads');
+        }
       } else {
-        setErrorMessage(data.error?.message || 'Failed To Create Squad');
+        setErrorMessage(data?.error?.message || 'Failed To Create Squad');
         setTimeout(() => setErrorMessage(null), 4000);
       }
     } catch (err) {
       console.warn('Create failed:', err);
-      // 2026-07-25 audit fix: show the server's message when available.
       setErrorMessage(err?.message || 'Failed To Create Squad. Please Try Again.');
       setTimeout(() => setErrorMessage(null), 4000);
     } finally {
@@ -159,22 +173,22 @@ export default function CreateSquadPage() {
     }
   }
 
-  const selectedVenue = venues.find(v => v.id === formData.venue_id);
+  const selectedVenue = venues.find((v) => String(v.id) === String(formData.venue_id));
   const filteredFriends = filterFriends(friends, searchQuery);
 
   return (
     <CommanderPageShell>
     <>
       <SEOHead
-                title="Create Squad"
-                description="Smarter.Poker - The Future Of The Game."
-                noindex={true}
-            />
+        title="Create Squad"
+        description="Smarter.Poker - The Future Of The Game."
+        noindex={true}
+      />
 
       <div className="cmd-page">
         {/* Error Banner */}
         {errorMessage && (
-          <div className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium bg-[#EF4444]">
+          <div role="alert" className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium bg-[#EF4444]">
             {errorMessage}
           </div>
         )}
@@ -221,32 +235,37 @@ export default function CreateSquadPage() {
             <div className="space-y-4">
               <h2 className="font-semibold text-white">Where Do You Want To Play?</h2>
               <div className="space-y-2">
-                {venues.map(venue => (
-                  <button
-                    key={venue.id}
-                    onClick={() => setFormData(prev => ({ ...prev, venue_id: venue.id }))}
-                    className={`w-full p-4 rounded-xl border text-left transition-colors ${
-                      formData.venue_id === venue.id
-                        ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-                        : 'border-[#445E77] bg-[#132240] hover:border-[#22D3EE]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium text-white">{venue.name}</p>
-                        <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
-                          <MapPin className="w-4 h-4" />
-                          {venue.city}
-                        </p>
+                {venues.map(venue => {
+                  const isSelected = String(formData.venue_id) === String(venue.id);
+                  return (
+                    <button
+                      key={venue.id}
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, venue_id: venue.id }))}
+                      className={`w-full p-4 rounded-xl border text-left transition-colors ${
+                        isSelected
+                          ? 'border-[#22D3EE] bg-[#22D3EE]/10'
+                          : 'border-[#445E77] bg-[#132240] hover:border-[#22D3EE]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium text-white">{venue.name}</p>
+                          <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
+                            <MapPin className="w-4 h-4" />
+                            {venue.city}
+                          </p>
+                        </div>
+                        {isSelected && (
+                          <Check className="w-5 h-5 text-[#22D3EE]" />
+                        )}
                       </div>
-                      {formData.venue_id === venue.id && (
-                        <Check className="w-5 h-5 text-[#22D3EE]" />
-                      )}
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
               <button
+                type="button"
                 onClick={() => setStep(2)}
                 disabled={!formData.venue_id}
                 className="cmd-btn cmd-btn-primary w-full h-14 text-lg"
@@ -261,7 +280,7 @@ export default function CreateSquadPage() {
             <div className="space-y-6">
               <div className="cmd-panel p-4">
                 <p className="text-sm text-[#9FB3C8]">Playing At</p>
-                <p className="font-medium text-white">{selectedVenue?.name}</p>
+                <p className="font-medium text-white">{selectedVenue?.name || `Venue #${formData.venue_id}`}</p>
               </div>
 
               <div>
@@ -285,6 +304,7 @@ export default function CreateSquadPage() {
                   {GAME_TYPES.map(type => (
                     <button
                       key={type.value}
+                      type="button"
                       onClick={() => setFormData(prev => ({ ...prev, game_type: type.value }))}
                       className={`p-3 rounded-xl border text-sm font-medium transition-colors ${
                         formData.game_type === type.value
@@ -341,14 +361,16 @@ export default function CreateSquadPage() {
 
               <div className="flex gap-3">
                 <button
+                  type="button"
                   onClick={() => setStep(1)}
                   className="cmd-btn cmd-btn-secondary flex-1 h-14 text-lg"
                 >
                   Back
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStep(3)}
-                  disabled={!formData.stakes}
+                  disabled={!formData.stakes.trim()}
                   className="cmd-btn cmd-btn-primary flex-1 h-14 text-lg"
                 >
                   Continue
@@ -361,7 +383,7 @@ export default function CreateSquadPage() {
           {step === 3 && (
             <div className="space-y-6">
               <div className="cmd-panel p-4">
-                <p className="text-sm text-[#9FB3C8]">{selectedVenue?.name}</p>
+                <p className="text-sm text-[#9FB3C8]">{selectedVenue?.name || `Venue #${formData.venue_id}`}</p>
                 <p className="font-medium text-white">{formData.stakes} {formData.game_type?.toUpperCase()}</p>
               </div>
 
@@ -382,6 +404,7 @@ export default function CreateSquadPage() {
                       >
                         <span className="text-white">{member.name}</span>
                         <button
+                          type="button"
                           onClick={() => handleRemoveMember(member.id)}
                           className="text-[#9FB3C8] hover:text-[#EF4444]"
                         >
@@ -406,17 +429,18 @@ export default function CreateSquadPage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     autoComplete="off"
                     spellCheck={false}
-                    onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && searchQuery) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                     placeholder="Search Friends..."
                     className="w-full h-12 pl-12 pr-4 cmd-input"
                   />
                 </div>
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {filteredFriends.map(friend => {
-                    const isSelected = formData.members.find(m => m.id === friend.id);
+                    const isSelected = Boolean(formData.members.find((m) => String(m.id) === String(friend.id)));
                     return (
                       <button
                         key={friend.id}
+                        type="button"
                         onClick={() => isSelected ? handleRemoveMember(friend.id) : handleAddMember(friend)}
                         className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
                           isSelected
@@ -448,12 +472,14 @@ export default function CreateSquadPage() {
 
               <div className="flex gap-3">
                 <button
+                  type="button"
                   onClick={() => setStep(2)}
                   className="cmd-btn cmd-btn-secondary flex-1 h-14 text-lg"
                 >
                   Back
                 </button>
                 <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={loading || formData.members.length === 0}
                   className="cmd-btn cmd-btn-primary flex-1 h-14 text-lg flex items-center justify-center gap-2"

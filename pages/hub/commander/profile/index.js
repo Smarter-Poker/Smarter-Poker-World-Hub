@@ -100,11 +100,25 @@ export default function PlayerProfilePage() {
     ]);
     if (!profileRes.ok) throw new Error(`Request failed (${profileRes.status})`);
     const [profileData, statsData] = await Promise.all([profileRes.json(), statsRes.json()]);
-    // Fire AI recommendations in background
+    // Load live games at the player's favorite or nearby Commander rooms via the
+    // public live-games endpoint (the AI recommendations endpoint is staff-only).
     if (profileData.success && profileData.data?.profile?.id) {
-      fetch(`/api/commander/ai/recommendations/${profileData.data.profile.id}`, { headers: h })
-        .then(r => r.json())
-        .then(rec => { if (rec.success) setRecommendations(rec.data?.recommendations || []); })
+      fetch('/api/commander/games/live')
+        .then(r => (r.ok ? r.json() : null))
+        .then(live => {
+          const games = Array.isArray(live?.data?.games) ? live.data.games : [];
+          const favIds = new Set((profileData.data?.profile?.favorite_venues || []).map(v => String(v.id)));
+          const sorted = [...games].sort((a, b) => Number(favIds.has(String(b.venue_id))) - Number(favIds.has(String(a.venue_id))));
+          const recs = sorted.slice(0, 3).map(g => ({
+            id: g.id,
+            venue_id: g.venue_id,
+            title: `${g.stakes || ''} ${(g.game_type || 'NLHE').toUpperCase()}`.trim(),
+            reason: g.poker_venues?.name
+              ? `Live Now At ${g.poker_venues.name}`
+              : 'Live Game Running Now',
+          }));
+          setRecommendations(recs);
+        })
         .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
     }
     // 2026-07-25 audit fix: achievements live at data.profile.achievements (not

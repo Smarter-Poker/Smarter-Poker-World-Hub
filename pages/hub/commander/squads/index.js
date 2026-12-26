@@ -3,17 +3,18 @@
  * Create and manage group waitlist entries
  * Dark industrial sci-fi gaming theme
  */
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { Users, Plus, Clock, UserPlus, Check, X } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { extractMySquadsPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
 
 function SquadCard({ squad, onView }) {
   const statusColors = {
@@ -21,36 +22,48 @@ function SquadCard({ squad, onView }) {
     waiting: 'cmd-badge cmd-badge-primary',
     called: 'cmd-badge cmd-badge-live',
     seated: 'cmd-badge cmd-badge-live',
-    expired: 'cmd-badge cmd-badge-chrome'
+    expired: 'cmd-badge cmd-badge-chrome',
+    disbanded: 'cmd-badge cmd-badge-chrome',
+    closed: 'cmd-badge cmd-badge-chrome',
   };
 
-  const memberCount = squad.members?.length || 0;
-  const confirmedCount = squad.members?.filter(m => m.status === 'confirmed').length || 0;
+  const members = Array.isArray(squad.members) ? squad.members : [];
+  const memberCount = members.length || squad.member_count || 0;
+  const confirmedCount = members.length > 0
+    ? members.filter((m) => m.status === 'confirmed').length
+    : memberCount;
+  const venueLabel = squad.venue_name || squad.poker_venues?.name || 'Poker Room';
+  const squadStatus = squad.status || 'forming';
 
   return (
     <button
+      type="button"
       onClick={() => onView(squad.id)}
       className="w-full cmd-panel text-left hover:border-[#22D3EE] transition-colors"
     >
       <div className="flex items-start justify-between mb-3">
         <div>
           <h3 className="font-bold text-white">{squad.name || 'Squad'}</h3>
-          <p className="text-sm text-[#9FB3C8]">{squad.venue_name}</p>
+          <p className="text-sm text-[#9FB3C8]">{venueLabel}</p>
         </div>
-        <span className={statusColors[squad.status] || statusColors.forming}>
-          {squad.status}
+        <span className={statusColors[squadStatus] || statusColors.forming}>
+          {squadStatus}
         </span>
       </div>
 
       <div className="flex items-center gap-4 text-sm text-[#9FB3C8] mb-3">
-        <span className="font-medium text-white">{squad.stakes} {squad.game_type?.toUpperCase()}</span>
-        <span className="flex items-center gap-1">
-          <Users className="w-4 h-4" />
-          {confirmedCount}/{memberCount}
+        <span className="font-medium text-white">
+          {squad.stakes} {squad.game_type?.toUpperCase()}
         </span>
+        {memberCount > 0 && (
+          <span className="flex items-center gap-1">
+            <Users className="w-4 h-4" />
+            {confirmedCount}/{memberCount}
+          </span>
+        )}
       </div>
 
-      {squad.status === 'waiting' && squad.position && (
+      {squadStatus === 'waiting' && squad.position && (
         <div className="flex items-center justify-between text-sm">
           <span className="text-[#9FB3C8]">Position #{squad.position}</span>
           <span className="flex items-center gap-1 text-[#22D3EE]">
@@ -60,7 +73,7 @@ function SquadCard({ squad, onView }) {
         </div>
       )}
 
-      {squad.status === 'forming' && (
+      {squadStatus === 'forming' && memberCount > confirmedCount && (
         <div className="text-sm text-[#22D3EE]">
           Waiting For {memberCount - confirmedCount} Member(S) To Confirm
         </div>
@@ -80,6 +93,7 @@ function EmptyState({ onCreateSquad }) {
         Create A Squad To Join A Waitlist With Friends And Get Seated Together.
       </p>
       <button
+        type="button"
         onClick={onCreateSquad}
         className="cmd-btn cmd-btn-primary"
       >
@@ -92,33 +106,32 @@ function EmptyState({ onCreateSquad }) {
 
 export default function SquadsPage() {
   const router = useRouter();
+  const [actionError, setActionError] = useState(null);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/squads');
   useTrainingBus('squads');
 
-  // useSWR declared BEFORE the useEffect that references refreshSquads.
-  // Turbopack enforces strict TDZ - const bindings cannot be referenced
-  // before their declaration line, unlike webpack which masked this.
   const { data: swrData, isLoading: loading, mutate: refreshSquads } = useSWR(
     authChecking ? null : '/api/commander/squads/my',
     async (url) => {
-      const token = getAccessToken();
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
       if (!token) return null;
-      return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-        .then(r => r.json()).then(d => d.success ? d.data : { squads: [], invitations: [] });
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const body = await res.json().catch(() => ({}));
+      return body?.success ? extractMySquadsPayload(body) : { squads: [], invitations: [] };
     }
   );
   const squads = swrData?.squads || [];
   const invitations = swrData?.invitations || [];
 
-  // useEffect NOW AFTER useSWR so refreshSquads is initialized first
   useEffect(() => {
-    if (!user?.id) return;
-    // 2026-07-25 audit fix: was subscribed to commander_tournament_entries
-    // (copy-paste bug) - squads live in commander_waitlist_groups /
-    // commander_waitlist_group_members.
+    if (!user?.id) return undefined;
     const ch = supabase
-      .channel(`squads-list:${user?.id}`)
+      .channel(`squads-list:${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_group_members', filter: `player_id=eq.${user.id}` }, () => {
         refreshSquads();
       })
@@ -130,40 +143,61 @@ export default function SquadsPage() {
   }, [user?.id, refreshSquads]);
 
   async function handleInvitation(invitationId, accept) {
+    if (!invitationId) return;
+    setActionError(null);
     try {
-      const token = getAccessToken();
-      await fetch(`/api/commander/squads/${invitationId}/${accept ? 'join' : 'decline'}`, {
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) {
+        setActionError('Sign In Required');
+        return;
+      }
+      const res = await fetch(`/api/commander/squads/${encodeURIComponent(String(invitationId))}/${accept ? 'join' : 'decline'}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.success === false) {
+        const msg = body?.error?.message || (typeof body?.error === 'string' ? body.error : '') || 'Could Not Update Squad Invitation';
+        setActionError(msg);
+        return;
+      }
       busEmit.dataMutated('squads');
       refreshSquads();
     } catch (err) {
       console.warn('Invitation action failed:', err);
+      setActionError('Could Not Reach Squad Service. Please Try Again.');
     }
   }
 
   function handleViewSquad(squadId) {
-    router.push(`/hub/commander/squads/${squadId}`);
+    if (!squadId) return;
+    router.push(`/hub/commander/squads/${encodeURIComponent(String(squadId))}`);
   }
 
   function handleCreateSquad() {
     router.push('/hub/commander/squads/create');
   }
 
-  const activeSquads = squads.filter(s => !['seated', 'expired'].includes(s.status));
-  const pastSquads = squads.filter(s => ['seated', 'expired'].includes(s.status));
+  const TERMINAL_STATUSES = ['seated', 'expired', 'disbanded', 'closed', 'completed'];
+  const activeSquads = squads.filter((s) => !TERMINAL_STATUSES.includes(s.status));
+  const pastSquads = squads.filter((s) => TERMINAL_STATUSES.includes(s.status));
 
   return (
     <CommanderPageShell>
     <>
       <SEOHead
-                title="Squads"
-                description="Smarter.Poker - The Future Of The Game."
-                noindex={true}
-            />
+        title="Squads"
+        description="Smarter.Poker - The Future Of The Game."
+        noindex={true}
+      />
 
       <div className="cmd-page">
+        {actionError && (
+          <div role="alert" className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium bg-[#EF4444]">
+            {actionError}
+          </div>
+        )}
+
         {/* Header */}
         <header className="cmd-header-full">
           <div className="max-w-lg mx-auto px-4 py-6">
@@ -172,6 +206,8 @@ export default function SquadsPage() {
                 <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">Squads</h1>
               </div>
               <button
+                type="button"
+                aria-label="Create Squad"
                 onClick={handleCreateSquad}
                 className="cmd-icon-box cmd-icon-box-glow"
               >
@@ -182,7 +218,7 @@ export default function SquadsPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={3} /></div>) : (
+          {loading ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={3} /></div>) : (
             <>
               {/* Invitations */}
               {invitations.length > 0 && (
@@ -200,18 +236,21 @@ export default function SquadsPage() {
                       >
                         <div className="flex items-start justify-between mb-2">
                           <div>
-                            <h3 className="font-medium text-white">{invitation.name}</h3>
-                            <p className="text-sm text-[#9FB3C8]">{invitation.venue_name}</p>
+                            <h3 className="font-medium text-white">{invitation.name || 'Squad Invitation'}</h3>
+                            <p className="text-sm text-[#9FB3C8]">{invitation.venue_name || invitation.venue?.name || 'Poker Room'}</p>
                           </div>
-                          <span className="text-sm text-[#9FB3C8]">
-                            {invitation.member_count} Members
-                          </span>
+                          {invitation.member_count != null && (
+                            <span className="text-sm text-[#9FB3C8]">
+                              {invitation.member_count} Members
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm text-[#9FB3C8] mb-3">
-                          {invitation.leader_name} Invited You To Join For {invitation.stakes} {invitation.game_type?.toUpperCase()}
+                          {invitation.leader_name || invitation.leader?.display_name || 'Squad Leader'} Invited You To Join For {invitation.stakes} {invitation.game_type?.toUpperCase()}
                         </p>
                         <div className="flex gap-2">
                           <button
+                            type="button"
                             onClick={() => handleInvitation(invitation.id, true)}
                             className="flex-1 cmd-btn cmd-btn-success"
                           >
@@ -219,6 +258,7 @@ export default function SquadsPage() {
                             Accept
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleInvitation(invitation.id, false)}
                             className="flex-1 cmd-btn cmd-btn-secondary"
                           >

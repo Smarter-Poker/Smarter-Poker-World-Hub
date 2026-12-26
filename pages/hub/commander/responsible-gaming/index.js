@@ -4,7 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  * Per DATABASE_SCHEMA.sql: commander_self_exclusions, commander_spending_limits
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -21,13 +21,25 @@ import {
   Lock,
   Calendar
 } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import ResponsibleGamingInfo, { HELPLINE } from '../../../../src/components/commander/ResponsibleGamingInfo';
+import {
+  normalizeLimitsFromApi,
+  buildLimitsSavePayload,
+  extractApiErrorMessage,
+  normalizeActiveExclusions,
+} from '../../../../src/lib/commander/responsibleGamingHelpers.mjs';
 
-function LimitCard({ icon: Icon, label, value, onChange, max, unit = '$' }) {
+function LimitCard({ icon: Icon, label, value, onChange, max, step, unit = '$', suffix = '' }) {
+  const effectiveStep = step || Math.max(1, Math.round(max / 20));
+  const formattedValue = value
+    ? `${unit}${Number(value).toLocaleString()}${suffix}`
+    : 'No Limit Set';
+  const formattedMax = `${unit}${Number(max).toLocaleString()}${suffix}`;
+
   return (
     <div className="cmd-panel p-4">
       <div className="flex items-center gap-3 mb-3">
@@ -36,23 +48,24 @@ function LimitCard({ icon: Icon, label, value, onChange, max, unit = '$' }) {
         </div>
         <div>
           <p className="font-medium text-white">{label}</p>
-          <p className="text-sm text-[#9FB3C8]">
-            {value ? `${unit}${value.toLocaleString()}` : 'No Limit Set'}
-          </p>
+          <p className="text-sm text-[#9FB3C8]">{formattedValue}</p>
         </div>
       </div>
       <input
         type="range"
         min="0"
         max={max}
-        step={max / 20}
+        step={effectiveStep}
         value={value || 0}
-        onChange={(e) => onChange(parseInt(e.target.value) || null)}
+        onChange={(e) => {
+          const parsed = parseInt(e.target.value, 10);
+          onChange(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+        }}
         className="w-full h-2 bg-[#1A2E4A] rounded-lg appearance-none cursor-pointer accent-[#86DAFF]"
       />
       <div className="flex justify-between text-xs text-[#9FB3C8] mt-1">
         <span>No Limit</span>
-        <span>{unit}{max.toLocaleString()}</span>
+        <span>{formattedMax}</span>
       </div>
     </div>
   );
@@ -61,6 +74,7 @@ function LimitCard({ icon: Icon, label, value, onChange, max, unit = '$' }) {
 function ExclusionOption({ duration, label, description, selected, onSelect }) {
   return (
     <button
+      type="button"
       onClick={() => onSelect(duration)}
       className={`w-full text-left transition-all ${
         selected
@@ -83,121 +97,205 @@ export default function ResponsibleGamingPage() {
   const router = useRouter();
 
   const [saving, setSaving] = useState(false);
-  const [limits, setLimits] = useState({
-    daily_limit: null, weekly_limit: null, monthly_limit: null,
-    session_duration_limit: null, loss_limit: null, alerts_enabled: true
-  });
-  // 2026-07-25 audit fix: exclusion/setExclusion were used throughout the render
-  // and handleSelfExclude but never declared (ReferenceError on mount).
+  const [limits, setLimits] = useState(() => normalizeLimitsFromApi({}));
   // Holds the selected exclusion duration: 1 | 7 | 30 | 90 | 'permanent' | null.
   const [exclusion, setExclusion] = useState(null);
-  const [activeExclusion, setActiveExclusion] = useState(null);
+  const [activeExclusions, setActiveExclusions] = useState([]);
   const [showExclusionConfirm, setShowExclusionConfirm] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
-  const [riskStatus, setRiskStatus] = useState(null);
+  const [exclusionError, setExclusionError] = useState(null);
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/responsible-gaming');
   useTrainingBus('responsible-gaming');
 
+  const resolveBearerToken = useCallback(async () => {
+    const fresh = await getFreshAccessToken().catch(() => null);
+    return fresh || getAccessToken() || null;
+  }, []);
+
+  const reloadExclusions = useCallback(async (existingToken) => {
+    const token = existingToken || (await resolveBearerToken());
+    if (!token) return null;
+    const res = await fetch('/api/commander/responsible-gaming/exclusion', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const body = await res.json().catch(() => null);
+    if (res.ok && body) {
+      const normalized = normalizeActiveExclusions(body);
+      setActiveExclusions(normalized);
+      return normalized;
+    }
+    return null;
+  }, [resolveBearerToken]);
+
   const { data: swrData, isLoading: loading, mutate: refreshSettings } = useSWR(
-    authChecking ? null : '/api/commander/responsible-gaming/limits',
-    async (url) => {
-      const token = getAccessToken();
+    authChecking ? null : 'commander:responsible-gaming:state',
+    async () => {
+      const token = await resolveBearerToken();
       if (!token) return null;
-      const h = { Authorization: `Bearer ${token}` };
+      const headers = { Authorization: `Bearer ${token}` };
       const [limRes, exRes] = await Promise.all([
-        fetch(url, { headers: h }).catch(() => ({ ok: false })),
-        fetch('/api/commander/responsible-gaming/exclusion', { headers: h }).catch(() => ({ ok: false }))
+        fetch('/api/commander/responsible-gaming/limits', { headers, cache: 'no-store' }).catch(() => null),
+        fetch('/api/commander/responsible-gaming/exclusion', { headers, cache: 'no-store' }).catch(() => null),
       ]);
-      if (!limRes.ok) throw new Error(`Request failed (${limRes.status})`);
-      const [limData, exData] = await Promise.all([limRes.json(), exRes.json()]);
-      // Background risk check
-      if (limData.data?.player_id) {
-        fetch(`/api/commander/responsible-gaming/check/${limData.data.player_id}`, { headers: h })
-          .then(r => r.json()).then(cd => { if (cd.success) setRiskStatus(cd.data?.risk_level || null); })
-          .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-      }
-      return { limData, exData };
+
+      const limData = limRes ? await limRes.json().catch(() => null) : null;
+      const exData = exRes ? await exRes.json().catch(() => null) : null;
+
+      return {
+        limOk: Boolean(limRes?.ok),
+        limData,
+        exOk: Boolean(exRes?.ok),
+        exData,
+      };
     }
   );
 
   useEffect(() => {
-    if (swrData?.limData?.success && swrData.limData.data?.limits) {
-      setLimits(swrData.limData.data.limits);
+    if (!swrData) return;
+    const rawLimits = swrData.limData?.data?.limits || swrData.limData?.limits;
+    if (swrData.limOk && rawLimits) {
+      setLimits(normalizeLimitsFromApi(rawLimits));
     }
-    if (swrData?.exData?.success && swrData.exData.data?.exclusion) {
-      setActiveExclusion(swrData.exData.data.exclusion);
+    if (swrData.exOk && swrData.exData) {
+      setActiveExclusions(normalizeActiveExclusions(swrData.exData));
     }
   }, [swrData]);
 
-  async function handleSaveLimits(signal) {
+  async function handleSaveLimits() {
     setSaving(true);
+    setSaveMessage(null);
     try {
-      const token = getAccessToken();
+      const token = await resolveBearerToken();
+      if (!token) {
+        setSaveMessage({ type: 'error', text: 'Sign In Required To Save Limits' });
+        return;
+      }
+      const payload = buildLimitsSavePayload(limits);
       const res = await fetch('/api/commander/responsible-gaming/limits', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(limits)
+        body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        const savedLimits = data.data?.limits || data.limits;
+        if (savedLimits) {
+          setLimits(normalizeLimitsFromApi(savedLimits));
+        }
         busEmit.dataMutated('responsible-gaming');
         setSaveMessage({ type: 'success', text: 'Limits Saved Successfully' });
+        setTimeout(() => {
+          setSaveMessage((prev) => (prev?.type === 'success' ? null : prev));
+        }, 4000);
       } else {
-        setSaveMessage({ type: 'error', text: 'Failed To Save Limits' });
+        const refusalText = extractApiErrorMessage(data, `Failed To Save Limits (${res.status})`);
+        setSaveMessage({ type: 'error', text: refusalText });
       }
     } catch (err) {
       console.warn('Save failed:', err);
-      setSaveMessage({ type: 'error', text: 'Failed To Save Limits' });
+      setSaveMessage({ type: 'error', text: 'Could Not Reach Server To Save Limits. Please Try Again.' });
     } finally {
       setSaving(false);
-      setTimeout(() => setSaveMessage(null), 4000);
     }
   }
 
-  async function handleSelfExclude(signal) {
+  async function handleSelfExclude() {
     if (!exclusion) return;
 
     setSaving(true);
+    setExclusionError(null);
+    setSaveMessage(null);
     try {
-      const token = getAccessToken();
+      const token = await resolveBearerToken();
+      if (!token) {
+        const authMsg = 'Sign In Required To Submit Self-Exclusion';
+        setExclusionError(authMsg);
+        setSaveMessage({ type: 'error', text: authMsg });
+        return;
+      }
+
+      const isPermanent = exclusion === 'permanent';
       const res = await fetch('/api/commander/responsible-gaming/exclusion', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          exclusion_type: exclusion === 'permanent' ? 'permanent' : 'temporary',
-          duration_days: exclusion === 'permanent' ? null : exclusion,
-          scope: 'network'
-        })
+          exclusion_type: isPermanent ? 'permanent' : 'self',
+          duration_days: isPermanent ? null : Number(exclusion),
+          scope: 'network',
+        }),
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
-        busEmit.dataMutated('responsible-gaming');
-        setShowExclusionConfirm(false);
-        setActiveExclusion({
-          type: exclusion === 'permanent' ? 'permanent' : 'temporary',
-          duration_days: exclusion,
-          expires_at: exclusion !== 'permanent'
-            ? new Date(Date.now() + exclusion * 24 * 60 * 60 * 1000).toISOString()
-            : null
-        });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        const errMsg = extractApiErrorMessage(
+          json,
+          `Self-Exclusion Could Not Be Activated (${res.status}). Please Try Again.`
+        );
+        setExclusionError(errMsg);
+        setSaveMessage({ type: 'error', text: errMsg });
+        return;
       }
+
+      busEmit.dataMutated('responsible-gaming');
+      setShowExclusionConfirm(false);
+      setExclusion(null);
+
+      // Update immediately from response if returned, then reload authoritative
+      // state from GET /api/commander/responsible-gaming/exclusion with Bearer token.
+      const created = normalizeActiveExclusions(json);
+      if (created.length > 0) {
+        setActiveExclusions(created);
+      } else {
+        setActiveExclusions([
+          {
+            id: json?.data?.exclusion?.id || 'pending-reload',
+            exclusion_type: isPermanent ? 'permanent' : 'self',
+            scope: 'network',
+            venue_id: null,
+            venue_name: null,
+            duration_days: isPermanent ? null : Number(exclusion),
+            expires_at: isPermanent
+              ? null
+              : new Date(Date.now() + Number(exclusion) * 24 * 60 * 60 * 1000).toISOString(),
+            is_permanent: isPermanent,
+            expiry_label: isPermanent
+              ? 'Permanent'
+              : new Date(Date.now() + Number(exclusion) * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                }),
+            can_self_lift: false,
+          },
+        ]);
+      }
+
+      await reloadExclusions(token).catch(() => null);
+      refreshSettings();
+      setSaveMessage({ type: 'success', text: 'Self-Exclusion Activated' });
     } catch (err) {
       console.warn('Exclusion failed:', err);
+      const netMsg = 'Could Not Reach Server To Activate Self-Exclusion. Please Try Again.';
+      setExclusionError(netMsg);
+      setSaveMessage({ type: 'error', text: netMsg });
     } finally {
       setSaving(false);
     }
   }
+
+  const primaryExclusion = activeExclusions[0] || null;
+  const effectiveTimeHours = limits.time_limit_hours ?? limits.session_duration_limit ?? null;
+  const effectiveEnabled = limits.enabled ?? limits.alerts_enabled ?? true;
 
   // The head is rendered in BOTH branches (2026-09-17): this page is public
   // and indexed, and a crawler that reads the server HTML met the loading
@@ -220,10 +318,6 @@ export default function ResponsibleGamingPage() {
           <div className="flex items-center justify-center py-10">
             <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
           </div>
-          {/* The informational half needs no account, so it renders here too.
-              A signed-out visitor used to meet a spinner and nothing else, and
-              a crawler measured 0 words on a page the sitemap promotes and
-              /about links under Policies (AEO phase 3, 2026-09-17). */}
           <ResponsibleGamingInfo as="h1" />
         </div>
       </>
@@ -236,9 +330,10 @@ export default function ResponsibleGamingPage() {
       {head}
 
       <div className="cmd-page">
-        {/* Save Message */}
+        {/* Save / Error Banner */}
         {saveMessage && (
           <div
+            role={saveMessage.type === 'error' ? 'alert' : 'status'}
             className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center text-white font-medium border-b ${
               saveMessage.type === 'success'
                 ? 'bg-[#0A1929] border-[#10B981] shadow-[0_0_15px_rgba(16,185,129,0.3)]'
@@ -272,49 +367,52 @@ export default function ResponsibleGamingPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-          {/* Active Exclusion Warning */}
-          {activeExclusion && (
-            <div className="cmd-panel border-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,0.3)] p-4">
-              <div className="flex items-start gap-3">
-                <Lock className="w-6 h-6 text-[#EF4444] flex-shrink-0" />
-                <div>
-                  <p className="font-semibold text-[#EF4444]">Self-Exclusion Active</p>
-                  <p className="text-sm text-[#9FB3C8] mt-1">
-                    {activeExclusion.type === 'permanent'
-                      ? 'You Have Permanently Self-Excluded From All Poker Activities.'
-                      : `Your exclusion expires on ${new Date(activeExclusion.expires_at).toLocaleDateString()}`
-                    }
-                  </p>
-                  <p className="text-xs text-[#9FB3C8] mt-2">
-                    This Cannot Be Reversed Early. Contact Support For Assistance.
-                  </p>
+          {/* Active Self-Exclusion Status */}
+          {activeExclusions.length > 0 && (
+            <div className="space-y-3" data-testid="active-exclusions-panel">
+              {activeExclusions.map((ex, idx) => (
+                <div
+                  key={ex.id || idx}
+                  className="cmd-panel border-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,0.3)] p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <Lock className="w-6 h-6 text-[#EF4444] flex-shrink-0" />
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-[#EF4444]">
+                          {ex.scope === 'venue' && ex.venue_name
+                            ? `Venue Exclusion Active (${ex.venue_name})`
+                            : 'Network Self-Exclusion Active'}
+                        </p>
+                        <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-[#EF4444]/15 text-[#FCA5A5]">
+                          {ex.is_permanent ? 'Permanent' : ex.expiry_label}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#9FB3C8] mt-1">
+                        {ex.is_permanent
+                          ? 'Duration: Permanent — You Have Permanently Excluded Yourself From Poker Activities.'
+                          : `Expires On ${ex.expiry_label}`}
+                      </p>
+                      <p className="text-xs text-[#9FB3C8] mt-2">
+                        {ex.is_permanent
+                          ? 'Permanent Self-Exclusions Cannot Be Lifted Online. Contact Support For Assistance.'
+                          : 'Active Self-Exclusions Cannot Be Lifted Before Their Expiration Date.'}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ))}
             </div>
           )}
 
-          {/* Risk Status Alert */}
-          {riskStatus && riskStatus !== 'low' && (
-            <div className={`cmd-panel p-4 ${
-              riskStatus === 'high' ? 'border-[#EF4444]' : 'border-[#22D3EE]'
-            }`}>
-              <div className="flex items-start gap-3">
-                <AlertTriangle className={`w-5 h-5 flex-shrink-0 ${
-                  riskStatus === 'high' ? 'text-[#EF4444]' : 'text-[#22D3EE]'
-                }`} />
-                <div>
-                  <p className={`font-medium ${
-                    riskStatus === 'high' ? 'text-[#EF4444]' : 'text-[#22D3EE]'
-                  }`}>
-                    {riskStatus === 'high' ? 'High Risk Detected' : 'Moderate Risk Detected'}
-                  </p>
-                  <p className="text-sm text-[#9FB3C8] mt-1">
-                    {riskStatus === 'high'
-                      ? 'Your recent activity suggests you may be at risk. Consider setting lower limits or taking a break.'
-                      : 'Your Spending Patterns Have Increased Recently. Review Your Limits Below.'}
-                  </p>
-                </div>
-              </div>
+          {/* Inline Error / Cooling-Off Refusal Notice */}
+          {saveMessage?.type === 'error' && (
+            <div
+              role="alert"
+              className="cmd-panel border-[#EF4444] bg-[#EF4444]/10 p-4 flex items-start gap-3"
+            >
+              <AlertTriangle className="w-5 h-5 text-[#EF4444] flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-[#FCA5A5] font-medium">{saveMessage.text}</p>
             </div>
           )}
 
@@ -352,15 +450,23 @@ export default function ResponsibleGamingPage() {
             <div className="space-y-3">
               <LimitCard
                 icon={Clock}
-                label="Session Duration Limit"
-                value={limits.session_duration_limit}
-                onChange={(v) => setLimits(prev => ({ ...prev, session_duration_limit: v }))}
-                max={720}
+                label="Session Time Limit"
+                value={effectiveTimeHours}
+                onChange={(v) =>
+                  setLimits(prev => ({
+                    ...prev,
+                    time_limit_hours: v,
+                    session_duration_limit: v,
+                  }))
+                }
+                max={24}
+                step={1}
                 unit=""
+                suffix=" Hours"
               />
-              {limits.session_duration_limit && (
+              {effectiveTimeHours && (
                 <p className="text-sm text-[#9FB3C8] px-1">
-                  You Will Receive An Alert After {limits.session_duration_limit} Minutes Of Play
+                  Session Play Is Capped At {effectiveTimeHours} {effectiveTimeHours === 1 ? 'Hour' : 'Hours'} Per Day
                 </p>
               )}
               <LimitCard
@@ -373,20 +479,27 @@ export default function ResponsibleGamingPage() {
             </div>
           </section>
 
-          {/* Alerts Toggle */}
+          {/* Limits & Alerts Toggle */}
           <div className="cmd-panel p-4">
             <label className="flex items-center justify-between cursor-pointer">
               <div className="flex items-center gap-3">
                 <Bell className="w-5 h-5 text-[#9FB3C8]" />
                 <div>
-                  <p className="font-medium text-white">Enable Alerts</p>
-                  <p className="text-sm text-[#9FB3C8]">Get Notified When Approaching Limits</p>
+                  <p className="font-medium text-white">Enable Limits &amp; Alerts</p>
+                  <p className="text-sm text-[#9FB3C8]">Enforce Active Limits And Notify When Approaching Thresholds (24-Hour Cooling-Off Applies To Relaxations)</p>
                 </div>
               </div>
               <input
                 type="checkbox"
-                checked={limits.alerts_enabled}
-                onChange={(e) => setLimits(prev => ({ ...prev, alerts_enabled: e.target.checked }))}
+                checked={Boolean(effectiveEnabled)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setLimits(prev => ({
+                    ...prev,
+                    enabled: checked,
+                    alerts_enabled: checked,
+                  }));
+                }}
                 className="w-5 h-5 rounded border-[#1A2E4A] accent-[#22D3EE]"
               />
             </label>
@@ -394,6 +507,7 @@ export default function ResponsibleGamingPage() {
 
           {/* Save Limits Button */}
           <button
+            type="button"
             onClick={handleSaveLimits}
             disabled={saving}
             className="cmd-btn cmd-btn-primary w-full flex items-center justify-center gap-2"
@@ -402,7 +516,7 @@ export default function ResponsibleGamingPage() {
           </button>
 
           {/* Self-Exclusion Section */}
-          {!activeExclusion && (
+          {!primaryExclusion && (
             <section>
               <h2 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-[#EF4444]" />
@@ -417,41 +531,45 @@ export default function ResponsibleGamingPage() {
                   label="24-Hour Cool-Off"
                   description="Take A Day To Reset"
                   selected={exclusion === 1}
-                  onSelect={setExclusion}
+                  onSelect={(val) => { setExclusionError(null); setExclusion(val); }}
                 />
                 <ExclusionOption
                   duration={7}
                   label="7-Day Break"
-                  description="Week-long Exclusion"
+                  description="Week-Long Exclusion"
                   selected={exclusion === 7}
-                  onSelect={setExclusion}
+                  onSelect={(val) => { setExclusionError(null); setExclusion(val); }}
                 />
                 <ExclusionOption
                   duration={30}
                   label="30-Day Exclusion"
-                  description="Month-long Break From Poker"
+                  description="Month-Long Break From Poker"
                   selected={exclusion === 30}
-                  onSelect={setExclusion}
+                  onSelect={(val) => { setExclusionError(null); setExclusion(val); }}
                 />
                 <ExclusionOption
                   duration={90}
                   label="90-Day Exclusion"
                   description="Extended Break Period"
                   selected={exclusion === 90}
-                  onSelect={setExclusion}
+                  onSelect={(val) => { setExclusionError(null); setExclusion(val); }}
                 />
                 <ExclusionOption
                   duration="permanent"
                   label="Permanent Self-Exclusion"
                   description="Cannot Be Reversed"
                   selected={exclusion === 'permanent'}
-                  onSelect={setExclusion}
+                  onSelect={(val) => { setExclusionError(null); setExclusion(val); }}
                 />
               </div>
 
               {exclusion && (
                 <button
-                  onClick={() => setShowExclusionConfirm(true)}
+                  type="button"
+                  onClick={() => {
+                    setExclusionError(null);
+                    setShowExclusionConfirm(true);
+                  }}
                   className="cmd-btn cmd-btn-danger w-full mt-4"
                 >
                   Confirm Self-Exclusion
@@ -460,10 +578,7 @@ export default function ResponsibleGamingPage() {
             </section>
           )}
 
-          {/* Resources. The number comes from the shared constant, which
-              carries the source it was checked against: NCPG moved the
-              National Problem Gambling Helpline to 1-800-MY-RESET on
-              29 January 2026 and this page still printed the old one. */}
+          {/* Resources */}
           <section className="cmd-panel p-4">
             <h3 className="font-semibold text-white mb-2">Need Help?</h3>
             <p className="text-sm text-[#9FB3C8] mb-3">
@@ -508,23 +623,34 @@ export default function ResponsibleGamingPage() {
                 </div>
               </div>
 
-              <div className="bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-lg p-4 mb-6">
+              <div className="bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-lg p-4 mb-4">
                 <p className="text-[#EF4444] text-sm">
                   {exclusion === 'permanent'
-                    ? 'You are about to permanently exclude yourself from all poker activities. This cannot be reversed.'
-                    : `You are about to exclude yourself for ${exclusion} day${exclusion > 1 ? 's' : ''}. This cannot be reversed early.`
+                    ? 'You Are About To Permanently Exclude Yourself From All Poker Activities. This Cannot Be Reversed.'
+                    : `You Are About To Exclude Yourself For ${exclusion} Day${exclusion > 1 ? 's' : ''}. This Cannot Be Reversed Early.`
                   }
                 </p>
               </div>
 
+              {exclusionError && (
+                <div role="alert" className="bg-[#EF4444]/20 border border-[#EF4444] rounded-lg p-3 mb-4">
+                  <p className="text-sm text-[#FCA5A5] font-medium">{exclusionError}</p>
+                </div>
+              )}
+
               <div className="flex gap-3">
                 <button
-                  onClick={() => setShowExclusionConfirm(false)}
+                  type="button"
+                  onClick={() => {
+                    setExclusionError(null);
+                    setShowExclusionConfirm(false);
+                  }}
                   className="flex-1 h-12 border border-[#1A2E4A] text-[#9FB3C8] font-semibold rounded-lg hover:bg-[#1A2E4A] transition-colors"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleSelfExclude}
                   disabled={saving}
                   className="cmd-btn cmd-btn-danger flex-1 flex items-center justify-center gap-2"

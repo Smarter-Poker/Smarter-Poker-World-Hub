@@ -22,6 +22,7 @@ import { supabase } from '../../../../src/lib/supabase';
 // 2026-07-25 audit fix: needed for the authenticated public-join call.
 import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 
 export default function VenueDetail() {
   const router = useRouter();
@@ -242,9 +243,9 @@ export default function VenueDetail() {
                   {venue.phone}
                 </a>
               )}
-              {venue.website && (
+              {safeExternalHttpUrl(venue.website) && (
                 <a
-                  href={venue.website}
+                  href={safeExternalHttpUrl(venue.website)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1 text-[#22D3EE]"
