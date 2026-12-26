@@ -305,7 +305,7 @@
   background: radial-gradient(ellipse at top left, #133657, transparent 58%), linear-gradient(137deg,#081828,#050e1b);
 }
 .screen :is(.anatomy,.board,.chips,.table,.situation,.calculation) {
-  border: 4px solid transparent; border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 5px stretch;
+  box-shadow: inset 0 1px #5883a3, inset 0 -1px #32526b;
   background: radial-gradient(ellipse at top, #143454, #041223 92%); border-radius: 0;
 }
 .screen .seats::before {
@@ -358,3 +358,8 @@
 .trail button[aria-current=step] span { background: var(--sd-cobalt-2); box-shadow: inset 0 0 0 2px var(--sd-ice); }
 .trail button:enabled { cursor: pointer; }
 .trail button:enabled:hover { background: #183451; }
+
+@media screen and (max-width: 480px) {
+  .screen:has(.anatomy) > :is(.path, .number, h1) { order: -2; }
+  .screen > .anatomy { order: -1; }
+}

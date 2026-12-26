@@ -1,16 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
+import LessonOpener from './LessonOpener';
 import styles from './LessonReader.module.css';
+
+// The learner can rewind a real example without changing the graded page.
+function BoardReplay({ board, deckPrefs, spanish, ReaderCards }) {
+  const [count, setCount] = useState(3);
+  const names = ['Flop', 'Turn', 'River'];
+  return <details className={styles.replay}>
+    <summary>{spanish ? 'Repetir El Reparto' : 'Replay The Deal'}</summary>
+    <div className={styles.streets}>
+      {names.map((name, i) => i + 3 <= board.length &&
+        <button type="button" data-training-raw-control="true" key={name} aria-pressed={count === i + 3}
+          onClick={() => setCount(i + 3)}>{name}</button>)}
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <p>{names[count - 3]} · {count} {spanish ? 'cartas comunitarias' : 'board cards'}</p>
+      <ReaderCards codes={board.slice(0, count)} deckPrefs={deckPrefs}
+        context={spanish ? 'Repetición' : 'Deal replay'} highlight={count === 3 ? [] : [count - 1]} />
+    </div>
+  </details>;
+}
 
 // This is navigation, never an advancement. Only the reader's confirmed
 // frontier permits a jump. Practice answers and checks stay on their pages.
-export default function LessonTrail({ pages, pageNumber, frontier, sending, onJump, lang }) {
+export default function LessonTrail({ pages, pageNumber, frontier, sending, onJump, lang, topic, title, deckPrefs, ReaderCards }) {
+  const [expanded, setExpanded] = useState(false);
+  const page = pages[pageNumber - 1];
+  const board = page.id === 'deal' ? page.examples?.at(-1)?.cards : page.cards?.board;
   const es = lang === 'es';
   const name = (step) => step.kind === 'check' ? (es ? 'Comprobación' : 'Quick Check')
     : step.kind === 'practice' ? (es ? 'Práctica' : 'Practice')
     : step.topicHeading || step.title;
-  return <details className={styles.trail}>
+  return <>
+    {topic && pageNumber === 1 && !es && <LessonOpener topic={topic} title={title} />}
+    {page.kind === 'teaching' && board?.length >= 4 &&
+      <BoardReplay board={board} deckPrefs={deckPrefs} spanish={es} ReaderCards={ReaderCards} />}
+    <details className={styles.trail} onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{es ? 'Mapa De La Lección' : 'Lesson Map'}</summary>
-    <ol>
+    {expanded && <ol>
       {pages.map((step, index) => {
         const number = index + 1;
         const current = number === pageNumber;
@@ -26,6 +53,7 @@ export default function LessonTrail({ pages, pageNumber, frontier, sending, onJu
           </button>
         </li>;
       })}
-    </ol>
-  </details>;
+    </ol>}
+    </details>
+  </>;
 }

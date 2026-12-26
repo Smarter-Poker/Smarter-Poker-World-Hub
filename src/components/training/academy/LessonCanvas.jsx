@@ -205,7 +205,6 @@ const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
 // The lesson video player loads only when a learner opens a page's video.
 const LessonTrail = dynamic(() => import('./LessonTrail'));
-const LessonOpener = dynamic(() => import('./LessonOpener'));
 const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 // The page voice bar loads after the page; its slot keeps the same height.
 const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
@@ -479,26 +478,7 @@ function ReaderVideo({ media, lang, ui }) {
   </div>;
 }
 
-// The learner can rewind a real example without changing the graded page.
-function BoardReplay({ board, deckPrefs, spanish }) {
-  const [count, setCount] = useState(3);
-  const names = ['Flop', 'Turn', 'River'];
-  return <details className={reader.replay}>
-    <summary>{spanish ? 'Repetir El Reparto' : 'Replay The Deal'}</summary>
-    <div className={reader.streets}>
-      {names.map((name, i) => i + 3 <= board.length &&
-        <button type="button" data-training-raw-control="true" key={name} aria-pressed={count === i + 3}
-          onClick={() => setCount(i + 3)}>{name}</button>)}
-    </div>
-    <div aria-live="polite" aria-atomic="true">
-      <p>{names[count - 3]} · {count} {spanish ? 'cartas comunitarias' : 'board cards'}</p>
-      <ReaderCards codes={board.slice(0, count)} deckPrefs={deckPrefs}
-        context={spanish ? 'Repetición' : 'Deal replay'} highlight={count === 3 ? [] : [count - 1]} />
-    </div>
-  </details>;
-}
-
-function ReaderIllustration({ page, deckPrefs, ui, lang }) {
+function ReaderIllustration({ page, deckPrefs, ui }) {
   const firstCard = page.examples?.[0];
   if (firstCard?.annotations) return (
     <figure className={reader.anatomy} data-foundation={page.id} aria-label={firstCard.label}>
@@ -520,7 +500,6 @@ function ReaderIllustration({ page, deckPrefs, ui, lang }) {
           context={sayGroup ? example.label : undefined} />
         {example.note && <p className={reader.exampleNote}>{example.note}</p>}
       </div>)}
-      {page.id === 'deal' && <BoardReplay board={page.examples.at(-1).cards} deckPrefs={deckPrefs} spanish={lang === 'es'} />}
     </figure>
   );
   if (page.cards) {
@@ -533,8 +512,6 @@ function ReaderIllustration({ page, deckPrefs, ui, lang }) {
         {group.text && <strong>{group.text}</strong>}
         <ReaderCards codes={group.codes} labels={group.labels} deckPrefs={deckPrefs} />
       </div>)}
-      {page.kind === 'teaching' && page.cards.board?.length >= 4 &&
-        <BoardReplay board={page.cards.board} deckPrefs={deckPrefs} spanish={lang === 'es'} />}
       {page.cards.caption && <figcaption>{page.cards.caption}</figcaption>}
     </figure>;
   }
@@ -1442,16 +1419,15 @@ export default function LessonCanvas({
             data-position={index + 1 === pageNumber ? 'here' : index < pageNumber ? 'before' : 'after'} />)}
         </div>
         {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
-        <LessonTrail key={lessonId + ':' + pageNumber} pages={pages} pageNumber={pageNumber} lang={courseLang}
-          frontier={progress.frontier} sending={progress.sending} onJump={turnPage} />
         <h1 id="academy-topic" ref={heading} tabIndex={-1} data-narration={headingNarration(page)}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
-        {pageNumber === 1 && courseLang !== 'es' &&
-          <LessonOpener key={authoredKey} topic={authoredKey} title={lesson.headline} />}
         {page.copy && <p className={reader.copy} data-narration="copy">{renderText(page.copy, 'topic-copy')}</p>}
         {page.blocks?.map((block, index) => block.type === 'bullet'
           ? <ul className={reader.bullet} key={index}><li data-narration={'block-' + index}>{renderText(block.text, 'bullet-' + index)}</li></ul>
           : <p className={reader.copy} key={index} data-narration={'block-' + index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
-        {hasIllustration && <ReaderIllustration key={lessonId + pageNumber} page={page} lang={courseLang} deckPrefs={deckPrefs} ui={ui} />}
+        {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
+        <LessonTrail key={lessonId + ':' + pageNumber} pages={pages} pageNumber={pageNumber} lang={courseLang}
+          topic={offlineStudy ? null : authoredKey} title={lesson.headline} deckPrefs={deckPrefs} ReaderCards={ReaderCards}
+          frontier={progress.frontier} sending={progress.sending} onJump={turnPage} />
         {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
         {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
           <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}
