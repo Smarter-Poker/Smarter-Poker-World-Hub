@@ -204,6 +204,7 @@ function GlossaryText({ text, maxHighlights, renderText }) {
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
 // The lesson video player loads only when a learner opens a page's video.
+const LessonTrail = dynamic(() => import('./LessonTrail'));
 const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 // The page voice bar loads after the page; its slot keeps the same height.
 const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
@@ -509,7 +510,7 @@ function ReaderIllustration({ page, deckPrefs, ui }) {
     return <figure className={reader.board} aria-label="Cards in this example">
       {groups.map((group, index) => <div className={reader.cardGroup} key={index}>
         {group.text && <strong>{group.text}</strong>}
-        <ReaderCards codes={group.codes} labels={group.labels} />
+        <ReaderCards codes={group.codes} labels={group.labels} deckPrefs={deckPrefs} />
       </div>)}
       {page.cards.caption && <figcaption>{page.cards.caption}</figcaption>}
     </figure>;
@@ -1413,6 +1414,10 @@ export default function LessonCanvas({
       {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
+        <div className={reader.path} aria-hidden="true">
+          {pages.map((step, index) => <span key={index} data-stage={step.kind}
+            data-position={index + 1 === pageNumber ? 'here' : index < pageNumber ? 'before' : 'after'} />)}
+        </div>
         {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
         <h1 id="academy-topic" ref={heading} tabIndex={-1} data-narration={headingNarration(page)}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy} data-narration="copy">{renderText(page.copy, 'topic-copy')}</p>}
@@ -1420,6 +1425,9 @@ export default function LessonCanvas({
           ? <ul className={reader.bullet} key={index}><li data-narration={'block-' + index}>{renderText(block.text, 'bullet-' + index)}</li></ul>
           : <p className={reader.copy} key={index} data-narration={'block-' + index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
+        <LessonTrail key={lessonId + ':' + pageNumber} pages={pages} pageNumber={pageNumber} lang={courseLang}
+          topic={offlineStudy ? null : authoredKey} title={lesson.headline} deckPrefs={deckPrefs} ReaderCards={ReaderCards}
+          frontier={progress.frontier} sending={progress.sending} onJump={turnPage} />
         {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
         {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
           <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}

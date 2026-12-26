@@ -178,3 +178,23 @@
 @media (prefers-reduced-motion: reduce) {
   .pageActivity *, .pageActivity *::before, .pageActivity *::after { animation: none !important; transition: none !important; }
 }
+
+.pageActivity {
+  border: 4px solid transparent; border-image: url('/images/smarterdesign/chrome-stat.webp') 21 / 5px stretch;
+  border-radius: 0; background: linear-gradient(150deg,#102e4c,#051323 72%);
+}
+.pageActivity .activityTitle { color: var(--sd-ice); font-size: 1rem; }
+.pageActivity .activityOption { min-height: 48px; }
+.pageActivity .activityOption:focus-visible { outline: 3px solid var(--sd-ice); outline-offset: 2px; }
+.pageActivity .activityOption[aria-pressed=true]:not([data-outcome]) {
+  background: linear-gradient(var(--sd-cobalt-2),var(--sd-cobalt-3)); color: var(--sd-white-ink);
+}
+.pageActivity .scenarioPanel {
+  background: linear-gradient(115deg,#031123f5,#051934bf), url('/images/club-arena-table/ocean-abyss-room.webp') center / cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .activityOption:active { transform: scale(.985); }
+  .activityFeedback { animation: verdict .25s ease-out; }
+  .activityOption { transition: transform .12s, border-color .15s; }
+}
+@keyframes verdict { from { opacity: 0; transform: translateY(5px); } }

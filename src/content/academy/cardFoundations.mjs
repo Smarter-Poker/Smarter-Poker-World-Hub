@@ -30,14 +30,14 @@ export const foundationPages = [
     title: 'The Four Suits',
     body: 'There are four suits, and each of the 13 ranks appears once in every suit: 13 ranks times 4 suits makes 52 cards. These four cards are all queens. The suit only tells you which queen you have. In Hold’em no suit ranks above another, so these four queens are equal.',
     examples: [
-      { label: 'Spades, hearts, diamonds, clubs', cards: ['Qs', 'Qh', 'Qd', 'Qc'], highlight: [], note: 'Use the shapes to read ♠ as spades, ♥ as hearts, ♦ as diamonds and ♣ as clubs. Here each suit has its own color: spades black, hearts red, diamonds blue, clubs green. A traditional deck makes diamonds red and clubs black, so the shape is the sure way to read a suit. Suits matter only when five cards of one suit come together, a hand you will meet in Course 1.2.' },
+      { label: 'Spades, hearts, diamonds, clubs', cards: ['Qs', 'Qh', 'Qd', 'Qc'], highlight: [], note: 'Use the shapes to read ♠ as spades, ♥ as hearts, ♦ as diamonds and ♣ as clubs. Here each suit has its own color: spades black, hearts red, diamonds blue, clubs green. A traditional deck makes diamonds red and clubs black, so the shape is the sure way to read a suit. Watch for five cards of the same suit. Course 1.2 shows you how to recognize that hand.' },
     ],
   },
   {
     id: 'deal',
     videoId: 'deal',
     title: 'Your Cards And The Board',
-    body: 'Each player gets two private cards, called hole cards. Only you see yours. The dealer then turns up five shared cards in the middle of the table, called the board. Every player still in the hand may use the board.',
+    body: 'In Hold’em you get two private cards, called hole cards. The shared cards form the board. If play continues, the flop brings three board cards. The turn adds one and the river adds one. Only then are all five shared cards face up.',
     examples: [
       { label: 'Your two private cards', cards: ['Ac', '4d'], highlight: [0, 1] },
       { label: 'The flop reveals three shared cards', cards: ['Ah', 'Ks', 'Kd'], highlight: [0, 1, 2] },
@@ -60,7 +60,7 @@ export const foundationPages = [
     id: 'hand-ladder',
     videoId: 'pair',
     title: 'Hands Climb A Ladder',
-    body: 'Not every five-card hand is equal. Poker hands are ranked on a ladder from weakest to strongest, and the hand higher on the ladder wins. Here is the first step up: a pair, which is two cards of the same rank. Any pair beats a hand with no pair. Course 1.2 teaches the whole ladder, one step at a time.',
+    body: 'Not every five-card hand is equal. Poker hands are ranked on a ladder from weakest to strongest, and the hand higher on the ladder wins. Here is the first step up: a pair, which is two cards of the same rank. High card is the lowest hand on the ladder. One pair beats high card. Course 1.2 teaches the whole ladder, one step at a time.',
     examples: [
       { label: 'One pair of nines', cards: ['9s', '9h', 'Kd', '6c', '2h'], highlight: [0, 1], note: 'The nine of spades and the nine of hearts share a rank, so they make a pair. The king, six and two fill the other three spots in the five-card hand.' },
     ],

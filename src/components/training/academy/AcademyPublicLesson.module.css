@@ -437,3 +437,16 @@
     transition: none;
   }
 }
+.cardRow .card { width: clamp(40px, 12vw, 68px); aspect-ratio: 5 / 7; height: auto; padding: 0; border: 0; background: #fff; }
+.card img { width: 100%; height: auto; aspect-ratio: 5 / 7; object-fit: contain; }
+.card[data-suit=h] { color: #c81e1e; }
+.card[data-suit=d] { color: #0455a2; }
+.card[data-suit=c] { color: #136336; }
+.page .case {
+  border: 5px solid transparent; border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 6px stretch;
+  background: linear-gradient(145deg,#102f4d,#061427 74%); border-radius: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card img { animation: publicDeal .28s ease-out backwards; }
+}
+@keyframes publicDeal { from { opacity: 0; transform: translateY(-8px) rotateZ(-5deg); } }
