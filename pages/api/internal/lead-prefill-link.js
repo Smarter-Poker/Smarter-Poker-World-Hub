@@ -10,6 +10,7 @@
  * `smarter_private.lead_capture_keys` via `service_role`-only RPC
  * `public.fn_service_lead_key_ok`. Fails closed (401) on missing/invalid key.
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { latestSendTime } from '../../../src/lib/promoCampaigns/sendRules.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
@@ -198,7 +199,7 @@ export default async function handler(req, res) {
         const { data: existingProf } = await supabase
           .from('profiles')
           .select('id')
-          .ilike('email', cleanEmail)
+          .ilike('email', exactEmailPattern(cleanEmail))
           .limit(1)
           .maybeSingle();
         if (existingProf?.id) {

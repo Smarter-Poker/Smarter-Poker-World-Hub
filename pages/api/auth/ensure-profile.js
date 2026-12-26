@@ -1,3 +1,4 @@
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * 🛡️ BULLETPROOF PROFILE CREATION API
@@ -390,9 +391,9 @@ export default async function handler(req, res) {
                   // common email character but a single-char wildcard in
                   // ILIKE — 'john_doe@x.com' matched 'johnadoe@x.com' and
                   // this handler then updated the WRONG USER'S profile and
-                  // nullified the new user's email. Escaping %, _ and \
+                  // nullified the new user's email. exactEmailPattern
                   // makes this a case-insensitive exact match.
-                  .ilike('email', email.trim().replace(/([\\%_])/g, '\\$1'))
+                  .ilike('email', exactEmailPattern(email))
                   .maybeSingle();
 
               // A FAILED LOOKUP IS NOT "NO DUPLICATE" (2026-08-25).

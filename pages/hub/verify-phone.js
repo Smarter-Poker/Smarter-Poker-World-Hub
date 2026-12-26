@@ -219,7 +219,11 @@ function formatPhone(value, countryCode = '+1') {
 
 export default function VerifyPhonePage() {
     const router = useRouter();
-    const isWelcome = router.query.welcome === '1';
+    // Auth captures its return path on the first render. Next can still have an
+    // empty query at hydration, so recover only allowlisted values from the URL.
+    const initialQuery = router.isReady === false && typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search) : null;
+    const isWelcome = (router.query.welcome ?? initialQuery?.get('welcome')) === '1';
     // Honour any safe same-origin relative path passed in ?next= or ?redirect=
     // (such as a Share & Invite club join page or /hub/personal-assistant/review?hand=<uuid>).
     const isSafeInternalPath = (raw) => {
@@ -235,10 +239,11 @@ export default function VerifyPhonePage() {
         }
         return !/^\/[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) && !raw.includes('://');
     };
-    const rawQueryNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
-    const rawQueryRedirect = Array.isArray(router.query.redirect)
+    const rawQueryNext = (Array.isArray(router.query.next) ? router.query.next[0] : router.query.next)
+        ?? initialQuery?.get('next') ?? undefined;
+    const rawQueryRedirect = (Array.isArray(router.query.redirect)
         ? router.query.redirect[0]
-        : router.query.redirect;
+        : router.query.redirect) ?? initialQuery?.get('redirect') ?? undefined;
     const resolveSafeNext = (raw) => {
         if (typeof safePostAuthInvitePath === 'function') {
             const inviteTarget = safePostAuthInvitePath(raw);
@@ -268,10 +273,6 @@ export default function VerifyPhonePage() {
     const initialPt = safePtShape(rawQueryPt) || (
         typeof window !== 'undefined' ? readPtFromSearch(window.location?.search) : null
     );
-    // Auth captures its return path on the first render. Next can still have an
-    // empty query at hydration, so recover only allowlisted values from the URL.
-    const initialQuery = router.isReady === false && typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search) : null;
     const queryChoice = readWelcomeChoice(router.query.choice ?? initialQuery?.get('choice'));
     const fromRewards = (router.query.from ?? initialQuery?.get('from')) === 'rewards';
     const selfParts = [];

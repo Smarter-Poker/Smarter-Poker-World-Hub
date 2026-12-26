@@ -315,7 +315,7 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
         isSurveyLink: () => false, opensInTab: () => false, frameStaysEmpty: () => false, launchVerdict: () => (partnerStatus === 404 ? 'dead' : 'answers'),
       },
     },
-    real: ['feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'samePerson', 'launchFailures'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
+    real: ['feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'samePerson', 'listedTerms', 'launchFailures'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
   });
   const headers = { authorization: 'Bearer x', 'x-vercel-ip-country': 'DE' };
   const ask = async (route, req) => {

@@ -103,6 +103,10 @@ async function install(admin, read, club) {
     .find((name) => /^\d{14}_a_failed_stripe_event_keeps_its_row\.sql$/.test(name)));
   await admin.query(kept.slice(kept.indexOf('ALTER TABLE public.stripe_webhook_events'),
     kept.indexOf('DO $post$')));
+  const named = read(readdirSync(new URL('../../supabase/migrations/', import.meta.url))
+    .find((name) => /^\d{14}_a_failed_stripe_event_names_its_invoice\.sql$/.test(name)));
+  await admin.query(named.slice(named.indexOf('ALTER TABLE public.stripe_webhook_events'),
+    named.indexOf('DO $post$')));
   await admin.query(`
     ALTER TABLE profiles ADD COLUMN email text DEFAULT 'member@example.invalid',
       ADD COLUMN vip_lifetime_card_purchase_id uuid, ADD COLUMN lifetime_vip_since timestamptz;
