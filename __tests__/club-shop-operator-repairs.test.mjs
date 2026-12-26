@@ -856,3 +856,58 @@ test('no club shop read this touched reaches for .single()', () => {
     assert.doesNotMatch(source, /\.single\(\)/);
   }
 });
+
+import { diamondOffers, pendingPurchase, purchaseIntent, verifiedReceipt } from '../src/lib/store/diamondOffers.mjs';
+test('Club Shop keeps account offers separate and only accepts a matching grant', () => {
+  const rows = {account:'owner', balance:200, features:[
+    {feature:'studio:table_id:ice_cavern',usage_type:'permanent',owned:false,price:350},
+    {feature:'card_back_neon',usage_type:'permanent',owned:true,price:75},
+    {feature:'rabbit_hunt',usage_type:'per_use',owned:false,price:10},
+  ],passes:[{feature_key:'lives',label:'Go Live',duration_hours:24,diamond_cost:25,owned:false}]};
+  assert.throws(()=>diamondOffers(rows,'other'));
+  assert.throws(()=>diamondOffers({...rows,balance:null},'owner'));
+  assert.throws(()=>diamondOffers({...rows,features:[...rows.features,rows.features[0]]},'owner'));
+  const offers=diamondOffers(rows,'owner');
+  assert.deepEqual(offers.map(o=>o.group),['Tables','Card Backs','Table Tools','Passes']);
+  assert.equal(offers[1].owned,true);
+  const saved = new Map();
+  const storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+  const intent=(offer,id)=>purchaseIntent(storage,'owner',offer,()=>id).body;
+  assert.deepEqual(intent(offers[2],'first'),{feature:'rabbit_hunt',requestId:'first',expectedPrice:10});
+  assert.equal(intent(offers[2],'second').requestId,'first');
+  const pending=pendingPurchase(storage,'owner',offers[2]);
+  assert.equal(pending,'first');
+  assert.equal(pendingPurchase(storage,'other',offers[2]),undefined);
+  assert.equal(intent({...offers[2],owned:true,pending},'new').requestId,'first');
+  assert.throws(()=>intent({...offers[2],pending:'another'},'new'));
+  assert.throws(()=>intent({...offers[2],price:5},'third'));
+  assert.deepEqual(intent(offers[3],'pass'),{featureKey:'lives',requestId:'pass'});
+  const receipt={success:true,featureKey:'lives',balance:175,cost:25,durationHours:24,expiresAt:'2026-12-27T18:00:00Z'};
+  assert.equal(verifiedReceipt(receipt,offers[3]),true);
+  for (const patch of [{cost:26},{durationHours:48},{featureKey:'other'},{balance:null},{expiresAt:null}])
+    assert.equal(verifiedReceipt({...receipt,...patch},offers[3]),false);
+});
+
+test('Club Pack confirmation sends the reviewed offer, while preview and cancel leave no purchase behind', () => {
+  const start = page.indexOf('const openClubPurchaseReview =');
+  const submit = page.indexOf('const handleClubPurchase = async', start);
+  const request = page.indexOf('const idempotencyKey = getOrCreateCommerceRequestId(purchaseTarget.commerceIntent)', submit);
+  assert.ok(start > 0 && submit > start && request > submit);
+  assert.doesNotMatch(page.slice(start, submit), /getOrCreateCommerceRequestId|status: 'recoverable'/);
+  assert.match(page, /onClick=\{\(\) => handleClubPurchase\(clubShopBuyTarget\)\}/);
+  assert.match(page.slice(submit, request), /latest.requestId !== recovery.requestId/);
+});
+
+test('Club Shop collections exclude the card-only merchandise storefront', () => {
+  const shop = page.slice(page.indexOf('aria-label="Diamond Collections"'), page.indexOf('{/* Success Flash */}', page.indexOf('aria-label="Diamond Collections"')));
+  assert.match(shop, /'Club Packs', 'Table Tools', 'Table Studio', 'Passes'/);
+  assert.doesNotMatch(shop, /MerchStore|'Merch'/);
+});
+
+test('Club Shop artwork stays within its media frame under the mobile image reset', () => {
+  const shell = read('src/components/diamond-store/DiamondStoreShell.module.css');
+  const collection = read('src/components/diamond-store/DiamondCollections.module.css');
+  assert.match(shell, /\.clubProductCutout\s*\{[^}]*height: 100% !important;[^}]*object-fit: contain;/);
+  assert.match(collection, /\.art > img\s*\{[^}]*height: 92% !important;/);
+  assert.match(collection, /img:last-child\s*\{[^}]*height: 78% !important;/);
+});

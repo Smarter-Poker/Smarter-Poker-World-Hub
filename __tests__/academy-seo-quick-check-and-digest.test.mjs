@@ -182,6 +182,7 @@ function loadPublicLessonPartsComponent() {
       if (spec === 'react') return React;
       if (spec === 'next/link') return { __esModule: true, default: MockLink };
       if (spec.endsWith('AcademyPublicLesson.module.css')) return { __esModule: true, default: cssProxy };
+      if (spec.endsWith('clubArenaCardUrl.js')) return require('../src/lib/clubArenaCardUrl.js');
       if (spec.endsWith('cardAccessibleName.mjs')) return cardAccessibleName;
       if (spec.endsWith('seoQuickCheck.mjs')) return seoQuickCheck;
       return require(spec);

@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import styles from './AcademyPublicLesson.module.css';
+import { resolveArenaCardUrl } from '../../../lib/clubArenaCardUrl.js';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 import {
   OPTION_LETTERS,
@@ -20,11 +21,12 @@ export function PlainCard({ card }) {
   const code = String(card || '');
   const rank = code.slice(0, -1) === 'T' ? '10' : code.slice(0, -1);
   const suit = code.slice(-1).toLowerCase();
-  const red = suit === 'h' || suit === 'd';
+  const [failed, setFailed] = useState(null);
+  const face = resolveArenaCardUrl(({ s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' })[suit], rank.toLowerCase());
   return (
-    <span role="img" aria-label={cardAccessibleName(code)} className={`${styles.card} ${red ? styles.red : ''}`}>
-      {rank}
-      {SUIT_GLYPH[suit] || ''}
+    <span role="img" aria-label={cardAccessibleName(code)} className={styles.card} data-suit={suit}>
+      {failed === face ? rank + (SUIT_GLYPH[suit] || '') :
+        <img src={face} loading="lazy" alt="" onError={() => setFailed(face)} />}
     </span>
   );
 }

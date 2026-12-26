@@ -140,10 +140,20 @@ export default async function handler(req, res) {
     const status = isRestricted ? 'restricted' : isClaimed ? 'claimed' : isExpired ? 'expired' : 'valid';
 
     const rawEmail = String(invite.email || member?.email || '').trim().toLowerCase() || null;
+    let verifiedOwnEmail = false;
+    const authHeader = typeof req.headers?.authorization === 'string' ? req.headers.authorization.trim() : '';
+    if (status === 'valid' && !member?.user_id && rawEmail && /^Bearer\s+\S+/i.test(authHeader) && typeof supabase.auth?.getUser === 'function') {
+      const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+      const { data: authData, error: authErr } = await supabase.auth.getUser(jwt).catch(() => ({ data: null, error: true }));
+      const callerEmail = String(authData?.user?.email || '').trim().toLowerCase();
+      if (!authErr && callerEmail && callerEmail === rawEmail) {
+        verifiedOwnEmail = true;
+      }
+    }
     const memberPayload = {
       firstName: member?.first_name ? String(member.first_name).trim() : null,
       emailHint: maskEmailHint(rawEmail),
-      ...(status === 'valid' && !member?.user_id && rawEmail ? { email: rawEmail } : {}),
+      ...(verifiedOwnEmail ? { email: rawEmail } : {}),
     };
 
     return res.status(200).json({

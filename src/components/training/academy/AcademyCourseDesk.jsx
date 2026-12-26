@@ -19,6 +19,11 @@ function lessonPath(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
 }
 
+const goals = {
+  en: ['Read The Cards And Follow A Hand', 'Take A Seat And Act In Turn', 'Choose Starting Hands And Price A Call', 'Read The Board And Plan A Bet', 'Adapt, Set Limits And Review Hands'],
+  es: ['Lee Las Cartas Y Sigue Una Mano', 'Toma Asiento Y Respeta El Turno', 'Elige Manos Y Calcula El Precio', 'Lee La Mesa Y Planea Tu Apuesta', 'Adáptate, Fija Límites Y Repasa'],
+};
+
 const chapters = ACADEMY_PHASES.map(phase => {
   const start = ALL_LESSONS.findIndex(lesson => lesson.phaseId === phase.id) + 1;
   const count = phase.courses.reduce((sum, course) => sum + course.lessons.length, 0);
@@ -172,6 +177,7 @@ export default function AcademyCourseDesk({
                 aria-current={phase.id === currentPhase ? 'step' : undefined}>
                 <strong>{academyNavigationTitle(lang, phase.id, CHAPTER_NAMES[index])}</strong>
                 <span>Pages {phase.start}-{phase.end}</span>
+                <small className={styles.goal}>{goals[lang === 'es' ? 'es' : 'en'][index]}</small>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
             </li>

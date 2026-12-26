@@ -274,7 +274,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
           ...match,
           catalog_name: match.name,
           name: marketplaceCopy(match.name),
-          description: marketplaceCopy(match.description),
+          description: marketplaceCopy(match.description?.replace(/\s*\[starter\]$/i, '')),
           category: marketplaceCopy(match.category),
           list_price: listPrice,
           price: effectivePrice,

@@ -250,3 +250,38 @@ test('the authored activity index stores each lesson\'s cards as one sorted stri
     assert.deepEqual(codes, [...new Set(codes)].sort(), `${key}: cards must be unique and sorted`);
   }
 });
+
+test('the first deal builds the board in order and a pair beats high card', () => {
+  const pages = buildLessonReaderPages(ALL_LESSON_CONTENT['lesson-1-1-1']);
+  const deal = pages.find(page => page.id === 'deal');
+  const [, flop, turn, river] = deal.examples;
+  assert.deepEqual([flop.cards.length, turn.cards.length, river.cards.length], [3, 4, 5]);
+  assert.deepEqual(turn.cards.slice(0, 3), flop.cards);
+  assert.deepEqual(river.cards.slice(0, 4), turn.cards);
+  assert.match(deal.copy, /flop brings three board cards/i);
+  assert.match(pages.find(page => page.id === 'hand-ladder').copy, /one pair beats high card/i);
+  for (const path of ['cardFoundations.mjs', 'phases/phase1.js', 'activities/authored-phase-1.mjs', 'es/readerExtras.es.mjs', 'es/lessons.phase1.es.mjs']) {
+    assert.doesNotMatch(read('src/content/academy/' + path), /beats (a|every) hand with no pair|le gana a (una|toda) mano sin par|five cards on the flop/i);
+  }
+});
+
+test('every opening film has a unique scene and follows the current recording cue for cue', async () => {
+  const { buildNarrationCatalog } = await import('../scripts/academy-voice/exportNarrationManifest.mjs');
+  const { renderedSentences } = await import('../src/lib/academy/readAlong.mjs');
+  const { parseVtt, safeAcademyMediaUrl } = await import('../src/lib/academy/lessonVideoPlayer.mjs');
+  const scenes = JSON.parse(read('src/content/academy/openerScenes.json'));
+  const timings = JSON.parse(read('scripts/academy-voice/voiceTimings.json'));
+  const openings = (await buildNarrationCatalog()).filter(row => row.lang === 'en' && row.pageIndex === 0);
+  assert.equal(openings.length, 120);
+  assert.equal(new Set(Object.values(scenes)).size, openings.length);
+  for (const {key, hash, text} of openings) {
+    const url = '/academy/openers/' + key;
+    assert.ok(safeAcademyMediaUrl(url + '.mp4'), key);
+    const bytes = readFileSync(new URL('../public' + url + '.mp4', import.meta.url));
+    assert.ok(bytes.includes('avc1') && bytes.includes('mp4a') && bytes.indexOf('moov') < bytes.indexOf('mdat'), key);
+    const cues = parseVtt(read('public' + url + '.vtt'));
+    assert.deepEqual(cues.map(cue => cue.text), renderedSentences(text).map(s => s.text), key);
+    assert.deepEqual(cues.map(cue => [Math.round(cue.start * 1000), Math.round(cue.end * 1000)]), timings[hash], key);
+    assert.ok(readFileSync(new URL('../public/images/smarterdesign/headers/' + scenes[key] + '-scene.webp', import.meta.url)).length > 1000, key);
+  }
+});

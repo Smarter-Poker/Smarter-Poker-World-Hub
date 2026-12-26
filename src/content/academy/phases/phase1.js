@@ -62,7 +62,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'See Who Wins When Hands Are Shown',
         paragraphs: [
           'Only you can use your two private cards. Everyone still playing can use the cards in the middle. If two or more players remain after betting ends, they compare their best five cards. This is called a showdown.',
-          'In that hand your Q♦ matches the Q♠ on the board, so you have a pair of queens. Your opponent’s K♣ J♦ match nothing. A hand with no pair is called high card and is named for its top card, so theirs is king high. A pair beats high card, so you win the pot.',
+          'In that hand your Q♦ matches the Q♠ on the board, so you have a pair of queens. With K♣ J♦ your opponent can make only high card. Their highest card is a king, so this is king high. A pair beats high card, so you win the pot.',
         ],
         cards: FIRST_HAND,
       },
@@ -322,7 +322,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'The Four Most Common Hands',
         paragraphs: [
-          'In lesson 1 you saw that hands climb a ladder, with a pair one step above no pair. This course teaches every step of that ladder so you can judge any showdown. Start with the four hands you will make most often.',
+          'In lesson 1 you saw that hands climb a ladder, with a pair one step above high card. This course teaches every step of that ladder so you can judge any showdown. Start with the four hands you will make most often.',
           'Every poker hand is exactly five cards. When your hand is one pair, the other three cards still count. Those leftover cards are called kickers, and they can decide a close showdown.',
         ],
         bullets: [

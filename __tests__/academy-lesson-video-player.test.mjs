@@ -58,7 +58,7 @@ import { academyReaderOfflineFallback } from '../src/lib/academy/offlineWorker.j
 const ROOT = process.cwd();
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 const diskPath = (url) => join(ROOT, 'public', url.split('?')[0]);
-const FFMPEG = ['/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg'].find((path) => existsSync(path));
+const FFMPEG = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg'].find((path) => existsSync(path));
 
 function mockGlobal(t, key, value) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -70,7 +70,7 @@ function mockGlobal(t, key, value) {
 
 test('only same-origin Academy media folders or the configured clips CDN can load', () => {
   const options = { origin: 'https://smarter.poker', cdnBase: 'https://cdn.example.com/academy/clips' };
-  assert.deepEqual(ACADEMY_MEDIA_PREFIXES, ['/academy/foundations/', '/academy/clips/', '/academy/course2/']);
+  assert.deepEqual(ACADEMY_MEDIA_PREFIXES, ['/academy/openers/', '/academy/foundations/', '/academy/clips/', '/academy/course2/']);
   for (const ok of [
     '/academy/foundations/deal.mp4',
     '/academy/clips/best-five.mp4?v=20261209',
