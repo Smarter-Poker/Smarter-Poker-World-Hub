@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { defaultTheme } from './MessengerTheme';
 import { AccountLabel } from './dock/PokerAlias';
-import { dockAccount, dockAccountLabel } from './dock/dockState.mjs';
+import { dockAccount, dockAccountLabel, isOfficialBroadcastAccount, officialConversationPreview } from './dock/dockState.mjs';
 import { Avatar } from './Avatar';
 import { messengerPreviewText } from '../../lib/messengerPreview.mjs';
 
@@ -49,6 +49,10 @@ export function ConversationItem({
         || groupTitle
         || (otherUser?.player_number ? `Player #${otherUser.player_number}` : 'Group');
     const lastMsg = conversation.last_message_preview || conversation.lastMessage;
+    const defaultPreview = messengerPreviewText(lastMsg || '');
+    const officialPreview = isOfficialBroadcastAccount(conversation)
+        ? officialConversationPreview(lastMsg || '', defaultPreview)
+        : null;
     const activeDraft = String(draftText || conversation.draftPreview || '').trim();
     const showDraft = Boolean(activeDraft && (!isActive || !lastMsg));
     const isUnread = conversation.unreadCount > 0;
@@ -185,7 +189,31 @@ export function ConversationItem({
                                 <span>{activeDraft}</span>
                             </span>
                         ) : (
-                            <span key="last-message-preview">{messengerPreviewText(lastMsg || '')}</span>
+                            <span key="last-message-preview">
+                                {officialPreview?.badge && (
+                                    <span data-testid="official-preview-badge" style={{
+                                        display: 'inline-block',
+                                        marginRight: 6,
+                                        padding: '1px 6px',
+                                        borderRadius: 999,
+                                        fontSize: 10,
+                                        fontWeight: 800,
+                                        letterSpacing: 0.3,
+                                        verticalAlign: 'middle',
+                                        background: officialPreview.tone === 'critical'
+                                            ? 'rgba(239,68,68,0.16)'
+                                            : officialPreview.tone === 'warning'
+                                                ? 'rgba(245,158,11,0.16)'
+                                                : 'rgba(59,130,246,0.16)',
+                                        color: officialPreview.tone === 'critical'
+                                            ? '#ef4444'
+                                            : officialPreview.tone === 'warning'
+                                                ? '#f59e0b'
+                                                : C.blue,
+                                    }}>{officialPreview.badge}</span>
+                                )}
+                                <span>{officialPreview ? messengerPreviewText(officialPreview.text || '') : defaultPreview}</span>
+                            </span>
                         )}
                     </span>
                     {conversation.last_message_at && (

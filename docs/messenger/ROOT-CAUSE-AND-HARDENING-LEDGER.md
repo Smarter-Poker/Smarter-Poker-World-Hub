@@ -336,3 +336,138 @@ left only ~80px of readable message height:
 - Club Arena: `tests/unit/messengerDock.test.ts` and
   `tests/unit/messengerChips.test.tsx`, executed by required
   `Client Unit Tests (vitest)` and `.husky/pre-push`.
+
+## 2026-12-26: Phase 2 Smarter.Poker Official mobile triage, read-only broadcaster, structured cards, telemetry, and pixel-budget hardening
+
+**What people saw.** After Phase 1 restored single-line headers, removed Kings
+Club cashier bars, and top-aligned initial tall messages, 19 remaining product,
+ergonomic, and performance gaps still limited mobile triage in
+**Smarter.Poker Official** (`@smarterpoker`, `2d1cd6c3-5700-4af9-a271-d4863fdab20d`)
+across `/hub/messenger`, World Hub's floating dock, and Club Arena's floating
+dock:
+
+1. A full two-row `Aa` reply composer + attachment/GIF/mic/thumbs-up bar still
+   consumed ~68px at the bottom of `Smarter.Poker Official`, an automated
+   one-way broadcaster nobody monitors for human replies.
+2. Mobile long-press inside `MessageBubble` still armed a 400ms emoji-reaction
+   timer (`window.getSelection()?.removeAllRanges()`), preventing partial native
+   iOS/Android text selection on stack traces, SQL errors, and UUIDs.
+3. Newly arriving tall realtime alerts (`INSERT` while already viewing the
+   bottom of `Smarter.Poker Official`) still jumped `scrollTop = scrollHeight`,
+   skipping the alert heading and `Copy` controls.
+4. Long operational threads rendered every 40-line alert body eagerly without
+   `content-visibility: auto` or line clamping.
+5. Database-routed Bug Reports (`fn_route_bug_report_to_owner`) rendered raw
+   key-value prose and trailing `Record:` / URL lines mixed together rather than
+   structured triage cards.
+6. Reliability Incident cards did not surface live `Open` / `Claimed` /
+   `Resolved` status badges from `fn_reliability_incident_for_owner` or collapse
+   already-resolved alerts.
+7. Routed Bug Reports copied raw SQL prose only (`Copy Report`) without a
+   paste-ready autonomous AI engineering brief (`Copy AI Handoff`) or native
+   mobile OS `Share` sheet (`navigator.share`) for one-tap iPhone-to-Mac handoff.
+8. Repeated alert-storm updates for the same `incident_id` stacked separate
+   full-height cards instead of folding consecutive duplicates behind the latest
+   card.
+9. `Smarter.Poker Official` mixed incidents, bug reports, and help tickets in a
+   single unfiltered stream with no quick filter chips (`All`, `Open`,
+   `Incidents`, `Bug Reports`, `Help Tickets`) or batch `Clear Resolved` action
+   (deleting 20 resolved alerts one by one risked hitting `LIMITS.write`
+   30 req/min).
+10. Routed Bug Reports had no one-tap `Message Reporter` DM link or owner
+    `Resolve Ticket` action updating `live_help_tickets` / `user_feedback`.
+11. Inbox conversation previews (`ConversationItem.js` and both `MessengerDock.jsx`
+    lists) showed `"AI AGENT NEEDED"` or `"Bug Report [HIGH]"` boilerplate
+    instead of severity badges (`CRITICAL`, `INCIDENT`, `BUG`, `TICKET`) + the
+    actual incident title or bug subject, and in-thread search showed lowercase
+    `"1 result"` / `"2 results"`.
+12. Neither World Hub's nor Club Arena's floating `MessengerChat.jsx` dock
+    rendered structured incident/bug cards, `Copy Agent Handoff` / `Copy AI Handoff`,
+    `Share`, or the read-only broadcaster footer.
+13. `BugReportInboxWidget` `Open In Messenger` linked only `?conversation=<id>`
+    (without `&message=<msg_id>` exact anchoring), and reading the thread in the
+    same tab did not immediately clear `BugReportInboxWidget`'s unread badge.
+14. Player bug submissions (`ReportBugWidget.jsx` in World Hub and
+    `FeedbackForm.tsx` in Club Arena) omitted client `viewport` dimensions,
+    deployed `buildSha` / `ca_sha`, and optional inline screenshots.
+
+**Causes and how each got in.**
+
+| # | Cause | How it got in |
+|---|---|---|
+| 1 | `pages/hub/messenger.js` and both `MessengerChat.jsx` docks rendered `<MessageInput>` / `<form className="dock-composer">` for every non-accounting thread without distinguishing one-way `Smarter.Poker Official` (`2d1cd6c3-...`) from interactive `Smarter.Poker Support` (`7f5b582a-...`). | `isOfficialMessengerAccount` grouped both platform accounts together for cashier/call suppression; composer suppression needed a dedicated `isOfficialBroadcastAccount` predicate so `Support` stays two-way. |
+| 2 | `MessageBubble.js` armed its 400ms reaction `longPressTimer` on `onTouchStart` for every message regardless of sender, calling `removeAllRanges()` when firing. | Mobile reaction gestures were built for short player chat bubbles where partial text selection is rare. |
+| 3 | Realtime `INSERT` scroll handling in `pages/hub/messenger.js` set `container.scrollTop = container.scrollHeight` whenever `stickToBottomRef.current` was true, whereas initial-open tall-message top alignment only ran inside `placeViewport`. | Realtime arrival used a separate `requestAnimationFrame` branch from initial history load. |
+| 4 | `fn_route_bug_report_to_owner` formats plain-text messages for universal fallback, and `MessageBubble.js` rendered `parts.body` verbatim while `ReliabilityIncidentControls.jsx` kept `readReliabilityIncidentOnce` internal to its `Copy` closure. | Plain-text fallback was preserved for email/push parity, without a client structured card layer or status callback on top of verified `RELIABILITY_PLATFORM_SENDER_ID` messages. |
+| 5 | `pages/api/messenger/delete-message.js` accepted only singular `{ messageId }`, `useMessengerConversationLink.js` keyed only `[userId, conversation, invoiceId]`, and `markConversationRead` announced cross-tab `BroadcastChannel` (` ignores self-echo by design `) without a same-tab `window` `CustomEvent`. | Remember `2026-12-20` cause 3: `BroadcastChannel` self-echo was intentionally suppressed, so same-tab widgets outside `MessengerStore` (`BugReportInboxWidget`) never heard local read watermarks until tab focus changed. |
+| 6 | `ReportBugWidget.jsx` and Club Arena `FeedbackForm.tsx` sent only `currentPage` / `userAgent` or bare `description`, without `window.innerWidth`/`innerHeight`/`devicePixelRatio`, `runningBuildId()`, or private `messenger_media` screenshot storage. | Both forms predated private `messenger_media` conversation storage and `buildIdentity.ts` (`runningBuildId()`). |
+
+**Hard-coded source fixes (World Hub & Club Arena).**
+
+- **Broadcaster vs Support split & smart inbox previews**: `isOfficialBroadcastAccount()`
+  (`true` for `Smarter.Poker Official` `2d1cd6c3-5700-4af9-a271-d4863fdab20d`,
+  `false` for `Smarter.Poker Support` `7f5b582a-b07e-40c6-81cc-35fbfd74b885`)
+  and `officialConversationPreview()` in World Hub `src/components/messenger/dock/dockState.mjs`
+  and Club Arena `src/components/messenger/dock/messengerDock.mjs`. Replaces the
+  dead `Aa` composer on `Smarter.Poker Official` with a slim read-only footer +
+  `Message Support` shortcut in `/hub/messenger` and both repos' floating docks,
+  and renders `CRITICAL` / `INCIDENT` / `BUG` / `TICKET` pills + stripped titles
+  in `ConversationItem.js`, both `MessengerDock.jsx` lists, and in-thread search
+  (with `'Result' : 'Results'` Title Case).
+- **Structured cards, live status badges, AI handoff, Share, & storm grouping**:
+  `reliabilityIncidentBadge()`, `parseOfficialBugReport()`,
+  `formatBugReportHandoff()`, `classifyOfficialThreadMessage()`, and
+  `groupOfficialAlertStorms()` in `src/lib/messenger/reliabilityIncident.mjs`
+  (mirrored in Club Arena `messengerDock.mjs`); `ShareHandoffButton` in
+  `CopyAgentHandoffButton.jsx`; live `Open` / `Claimed` / `Resolved` status pills,
+  auto-collapsed `Resolved` incidents, collapsible `> 16`-line bodies,
+  alert-storm `Earlier Updates` accordions, native `user-select: text` +
+  long-press reaction bypass, structured Bug Report metadata + `<details>`
+  `Technical Details`, `Message Reporter`, and `Resolve Ticket` in
+  `MessageBubble.js`, plus full `DockOfficialCard` parity in both World Hub and
+  Club Arena `MessengerChat.jsx` / `MessengerDock.css` (zero `:hover` rules).
+- **Owner triage bar, batch `Clear Resolved`, & `Resolve Ticket` API**:
+  `official-triage-bar` (`All | Open | Incidents | Bug Reports | Help Tickets` +
+  `Clear Resolved`) and `contentVisibility: 'auto'` in `pages/hub/messenger.js`;
+  batch `{ messageIds, deleteType: 'for_me' }` in `pages/api/messenger/delete-message.js`;
+  and session-verified owner-only `{ action: 'resolve' }` in
+  `src/lib/bugReportInbox.mjs` updating `live_help_tickets` / `user_feedback`,
+  stamping `social_messages.media_metadata.resolved = true`, and marking
+  `social_message_reads`.
+- **Realtime scroll guard, `?message=` deep-linking, & same-tab unread sync**:
+  Realtime tall-alert (`> 0.75 * clientHeight`) top-alignment + `New Alert Below`
+  jump pill in `pages/hub/messenger.js` and floating docks; validated `messageId`
+  anchoring + highlight outline in `useMessengerConversationLink.js`,
+  `pages/hub/messenger.js`, and `BugReportInboxWidget.jsx`; and same-tab
+  `sp:messenger-read-updated` `CustomEvent` dispatch in `pages/hub/messenger.js`
+  and both `MessengerChat.jsx` docks consumed by `BugReportInboxWidget.jsx`.
+- **Private screenshot & build/viewport telemetry**: Downscaled JPEG screenshot
+  upload into private `messenger_media/<conversation_id>/...` (rendered via
+  `useMessageAttachmentSrc` + `MediaViewer`) plus `viewport` and `buildSha`
+  capture in `ReportBugWidget.jsx` + `pages/api/live-help/report-bug.js`, and
+  `Route` / `Build: ${runningBuildId()}` / `Viewport` diagnostic trailer in Club
+  Arena `src/components/support/FeedbackForm.tsx` (zero DDL).
+
+**Guards.**
+
+- World Hub:
+  - `__tests__/messenger-mobile-official-readability.law.test.mjs` (expanded
+    with unit, SSR, API, and real headless Chromium mobile pixel-budget &
+    scroll-geometry assertions at `375x667` and `390x844`: top chrome `<= 22%`
+    viewport height, zero horizontal overflow, slim read-only footer, and
+    top-aligned tall official alerts) in required `Build Safety Gate` and
+    `prebuild`.
+  - `__tests__/messenger-bug-report-owner-inbox.test.mjs` (owner `resolve`
+    authorization, source-table updates, `media_metadata.resolved` stamping,
+    `sp:messenger-read-updated` sync, and `&message=` deep-linking).
+  - `__tests__/messenger-dom-reconcile-safety.law.test.mjs` (keyed
+    `official-triage-bar` and `official-readonly-footer` DOM reconciliation
+    safety).
+- Club Arena:
+  - `tests/unit/messengerDock.test.ts` (`isOfficialBroadcastAccount`,
+    `officialConversationPreview`, structured official incident/bug parser &
+    `formatBugReportHandoff`, `DockOfficialCard`, `.dock-official-readonly`, and
+    zero `:hover` selectors alongside `tests/no-hover-effects.law.test.ts`).
+  - `tests/unit/supportTrustWorkspace.test.tsx` (`FeedbackForm.tsx` diagnostic
+    `Route` / `Build` / `Viewport` trailer verified on `user_feedback` insert).
+

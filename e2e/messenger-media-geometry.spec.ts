@@ -43,7 +43,7 @@ function loadMessageBubble() {
         './AccountingInvoiceCard': { __esModule: true, default: Nothing },
         './InvoicePaymentStatus': { __esModule: true, default: Nothing },
         './CashoutRequestActions': { __esModule: true, default: Nothing, formatChips: String },
-        './ReliabilityIncidentControls': { __esModule: true, default: Nothing, ReliabilityMessageHeader: Nothing, ReliabilityMessageDelete: Nothing },
+        './ReliabilityIncidentControls': { __esModule: true, default: Nothing, OfficialBugReportControls: Nothing, ReliabilityMessageHeader: Nothing, ReliabilityMessageDelete: Nothing },
         '../../lib/authUtils': { getAccessToken: () => null, authedFetch: async () => ({}) },
         '../../lib/accountingMessage.mjs': accountingMessage,
         '../../lib/unionEco.mjs': unionEco,

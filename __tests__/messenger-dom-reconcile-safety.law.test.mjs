@@ -34,7 +34,7 @@ describe('Messenger DOM Reconciliation Safety Law (hardens Dec 15 Android Chrome
     assert.doesNotMatch(mainBlock, /\{messageSearchResults\.length\} result\{/);
     assert.match(
       mainBlock,
-      /<span>\{`\$\{messageSearchResults\.length\} \$\{messageSearchResults\.length === 1 \? 'result' : 'results'\}`\}<\/span>/
+      /<span>\{`\$\{messageSearchResults\.length\} \$\{messageSearchResults\.length === 1 \? 'Result' : 'Results'\}`\}<\/span>/
     );
   });
 

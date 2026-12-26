@@ -45,9 +45,29 @@ export default async function handler(req, res) {
         if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
         const userId = user.id; // From JWT, NOT body
-        const { messageId, deleteType = 'for_everyone' } = req.body || {};
+        const { messageId, messageIds, deleteType = 'for_everyone' } = req.body || {};
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-        if (typeof messageId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId) || !['for_me', 'for_everyone'].includes(deleteType)) {
+        // Batch account-only hide support for Clear Resolved (1..100 UUIDs in one request).
+        if (Array.isArray(messageIds) && deleteType === 'for_me') {
+            const validIds = [...new Set(messageIds.filter(id => typeof id === 'string' && UUID_RE.test(id)))].slice(0, 100);
+            if (validIds.length === 0) {
+                return res.status(400).json({ success: false, error: 'Valid messageIds required' });
+            }
+            const hiddenIds = [];
+            for (const targetId of validIds) {
+                const { data: rpcResult, error: rpcErr } = await getSupabase().rpc('fn_messenger_hide_message', {
+                    p_message_id: targetId,
+                    p_user_id: userId,
+                });
+                if (!rpcErr && (rpcResult === true || rpcResult?.success === true)) {
+                    hiddenIds.push(targetId);
+                }
+            }
+            return res.json({ success: true, hiddenIds });
+        }
+
+        if (typeof messageId !== 'string' || !UUID_RE.test(messageId) || !['for_me', 'for_everyone'].includes(deleteType)) {
             return res.status(400).json({ success: false, error: 'messageId required' });
         }
 

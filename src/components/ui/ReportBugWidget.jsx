@@ -45,12 +45,16 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
     const [category, setCategory]       = useState('');
     const [priority, setPriority]       = useState('medium');
     const [description, setDescription] = useState('');
+    const [screenshotDataUrl, setScreenshotDataUrl] = useState('');
+    const [screenshotName, setScreenshotName] = useState('');
+    const [screenshotError, setScreenshotError] = useState('');
     const [submitting, setSubmitting]   = useState(false);
     const [result, setResult]           = useState(null); // { success, ticketId } | null
     const [portalReady, setPortalReady] = useState(false);
     const triggerRef = useRef(null);
     const dialogRef = useRef(null);
     const closeRef = useRef(null);
+    const fileInputRef = useRef(null);
 
     useEffect(() => setPortalReady(true), []);
 
@@ -68,6 +72,9 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
         setCategory('');
         setPriority('medium');
         setDescription('');
+        setScreenshotDataUrl('');
+        setScreenshotName('');
+        setScreenshotError('');
         setResult(null);
     }, []);
 
@@ -139,12 +146,66 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
         if (!subject) setSubject(cat.replace(/^[^ ]+ /, '') + ' Issue');
     };
 
+    const handleScreenshotPick = (event) => {
+        const picked = event.target?.files?.[0];
+        if (event.target) event.target.value = '';
+        if (!picked) return;
+        if (!/^image\/(?:png|jpeg|jpg|webp|heic|heif)$/i.test(picked.type || '') && !/\.(?:png|jpe?g|webp)$/i.test(picked.name || '')) {
+            setScreenshotError('Select A PNG, JPEG, Or WebP Screenshot.');
+            return;
+        }
+        setScreenshotError('');
+        const objectUrl = URL.createObjectURL(picked);
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const maxDim = 960;
+                const scale = Math.max(img.naturalWidth, img.naturalHeight) > maxDim
+                    ? maxDim / Math.max(img.naturalWidth, img.naturalHeight)
+                    : 1;
+                const w = Math.max(1, Math.round(img.naturalWidth * scale));
+                const h = Math.max(1, Math.round(img.naturalHeight * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Canvas Unavailable');
+                ctx.drawImage(img, 0, 0, w, h);
+                const encoded = canvas.toDataURL('image/jpeg', 0.78);
+                canvas.width = 0;
+                canvas.height = 0;
+                if (encoded.length > 340000) {
+                    setScreenshotError('Screenshot Is Too Large. Try Cropping It.');
+                    return;
+                }
+                setScreenshotDataUrl(encoded);
+                setScreenshotName(picked.name || 'screenshot.jpg');
+            } catch {
+                setScreenshotError('Could Not Prepare Screenshot.');
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            setScreenshotError('Could Not Read Screenshot Image.');
+        };
+        img.src = objectUrl;
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!subject.trim() || !description.trim()) return;
         setSubmitting(true);
         try {
             const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+            const viewport = typeof window !== 'undefined'
+                ? `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`
+                : '';
+            const buildSha = (process.env.BUILD_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || '').slice(0, 12);
+            const fullRoute = typeof window !== 'undefined'
+                ? `${window.location.pathname}${window.location.search || ''}`
+                : currentPage;
             const resp = await fetch('/api/live-help/report-bug', {
                 method: 'POST',
                 headers: {
@@ -155,8 +216,11 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
                     subject:     `${category ? category + ' - ' : ''}${subject.trim()}`,
                     description: description.trim(),
                     priority,
-                    currentPage,
+                    currentPage: contextPath || fullRoute,
                     userAgent:   typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+                    ...(viewport ? { viewport } : {}),
+                    ...(buildSha ? { buildSha } : {}),
+                    ...(screenshotDataUrl ? { screenshotDataUrl } : {}),
                 }),
             });
             const data = await resp.json();
@@ -432,6 +496,44 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
                                     <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.2)', textAlign: 'right', marginTop: 3 }}>
                                         {description.length}/2000
                                     </div>
+                                </div>
+
+                                {/* Optional Screenshot Attachment */}
+                                <div style={{ marginBottom: 14 }}>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        hidden
+                                        onChange={handleScreenshotPick}
+                                    />
+                                    {screenshotDataUrl ? (
+                                        <div style={{
+                                            display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
+                                            borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)',
+                                        }}>
+                                            <img src={screenshotDataUrl} alt="Attached Screenshot" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }} />
+                                            <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#e5e7eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {screenshotName || 'Screenshot Attached'}
+                                            </div>
+                                            <button type="button" onClick={() => { setScreenshotDataUrl(''); setScreenshotName(''); }}
+                                                style={{ minHeight: 36, padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                                Remove
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button type="button" onClick={() => fileInputRef.current?.click()}
+                                            style={{
+                                                width: '100%', minHeight: 42, padding: '8px 12px', borderRadius: 10,
+                                                border: '1px dashed rgba(255,255,255,0.22)', background: 'rgba(255,255,255,0.03)',
+                                                color: '#cbd5e1', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                                            }}>
+                                            Attach Screenshot (Optional)
+                                        </button>
+                                    )}
+                                    {screenshotError && (
+                                        <div role="alert" style={{ fontSize: 12, color: '#fca5a5', marginTop: 4 }}>{screenshotError}</div>
+                                    )}
                                 </div>
 
                                 {/* Auto-captured context notice */}

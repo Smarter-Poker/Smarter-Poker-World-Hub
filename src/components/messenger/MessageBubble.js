@@ -17,7 +17,15 @@ import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmen
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl, shortLinkLabel } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
-import { RELIABILITY_PLATFORM_SENDER_ID, officialBugReportControls, reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
+import {
+    RELIABILITY_PLATFORM_SENDER_ID,
+    formatBugReportHandoff,
+    officialBugReportControls,
+    parseOfficialBugReport,
+    reliabilityIncidentBadge,
+    reliabilityIncidentControls,
+    reliabilityMessageParts,
+} from '../../lib/messenger/reliabilityIncident.mjs';
 import { REACTION_EMOJIS, groupMessageReactions, hasUserReacted, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
@@ -27,6 +35,33 @@ function formatMessageTime(timestamp) {
     if (!timestamp) return '';
     const date = new Date(timestamp);
     return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function BugReportScreenshot({ url, borderColor }) {
+    const { src, status } = useMessageAttachmentSrc(url);
+    const [open, setOpen] = useState(false);
+    if (status === 'pending') {
+        return <div data-testid="official-bug-screenshot-loading" style={{ marginTop: 10, fontSize: 12, opacity: 0.7 }}>Loading Screenshot...</div>;
+    }
+    if (!src) return null;
+    return (
+        <div data-testid="official-bug-screenshot" style={{ marginTop: 10 }}>
+            <button type="button"
+                aria-label="Open Bug Report Screenshot"
+                onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+                style={{
+                    padding: 0, border: `1px solid ${borderColor}`, borderRadius: 10,
+                    overflow: 'hidden', background: 'transparent', cursor: 'zoom-in', maxWidth: '100%',
+                }}>
+                <img src={src} alt="Bug Report Screenshot" loading="lazy"
+                    style={{ display: 'block', maxWidth: '100%', maxHeight: 220, objectFit: 'contain' }} />
+            </button>
+            {open && (
+                <MediaViewer url={src} label="Bug Report Screenshot"
+                    onClose={() => setOpen(false)} />
+            )}
+        </div>
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -770,9 +805,27 @@ export function MessageBubble({
     saving = false,
     currentUserId,
     rewardCard,
+    occurrenceCount = 1,
+    earlierOccurrences = null,
+    onOfficialStatusChange,
+    onResolveBugReport,
+    isHighlighted = false,
     theme: C = defaultTheme 
 }) {
     const senderIsVip = sender?.is_vip || false;
+    const isOfficialPlatformSender = typeof message?.sender_id === 'string'
+        && message.sender_id.toLowerCase() === RELIABILITY_PLATFORM_SENDER_ID;
+    const [hydrated, setHydrated] = useState(false);
+    const [incidentBadge, setIncidentBadge] = useState(null);
+    const [expandedIncident, setExpandedIncident] = useState(false);
+    const [showEarlierUpdates, setShowEarlierUpdates] = useState(false);
+    const [expandedBugBody, setExpandedBugBody] = useState(false);
+    const [bugResolvedLocal, setBugResolvedLocal] = useState(() => Boolean(message?.media_metadata?.resolved));
+    const [resolvingBug, setResolvingBug] = useState(false);
+    useEffect(() => { setHydrated(true); }, []);
+    useEffect(() => {
+        if (message?.media_metadata?.resolved) setBugResolvedLocal(true);
+    }, [message?.media_metadata?.resolved]);
     const isInvoice = message?.message_type === 'invoice';
     const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
@@ -796,6 +849,7 @@ export function MessageBubble({
     const longPressFired = useRef(false);
 
     const handleTouchStart = (e) => {
+        if (isOfficialPlatformSender) return;
         touchMoved.current = false;
         longPressFired.current = false;
         longPressTimer.current = setTimeout(() => {
@@ -847,7 +901,7 @@ export function MessageBubble({
     }, [showReactions, showMenu]);
 
     const handleContextMenu = (e) => {
-        if (status === 'sending') return;
+        if (isOfficialPlatformSender || status === 'sending') return;
         const target = e.target;
         if (target && typeof target.closest === 'function' && target.closest('a, video, input, textarea')) {
             return;
@@ -894,11 +948,12 @@ export function MessageBubble({
         && !isMediaAttachment
         && !message.is_deleted
         && (Date.now() - new Date(message.created_at).getTime()) < 300000;
-    const showDesktopActions = status !== 'sending' && (rowHovered || showReactions || showMenu);
+    const showDesktopActions = status !== 'sending' && !isOfficialPlatformSender && (rowHovered || showReactions || showMenu);
 
     return (
         <div
             className="sp-message-row"
+            data-official-platform-message={isOfficialPlatformSender ? 'true' : undefined}
             style={{
                 display: 'flex',
                 flexDirection: isOwn ? 'row-reverse' : 'row',
@@ -909,7 +964,9 @@ export function MessageBubble({
                 paddingRight: isOwn ? 12 : 60,
                 opacity: status === 'sending' ? 0.7 : 1,
                 position: 'relative',
-                WebkitTouchCallout: 'none',
+                WebkitTouchCallout: isOfficialPlatformSender ? 'default' : 'none',
+                userSelect: isOfficialPlatformSender ? 'text' : undefined,
+                WebkitUserSelect: isOfficialPlatformSender ? 'text' : undefined,
             }}
             onPointerEnter={(e) => { if (e.pointerType !== 'touch') setRowHovered(true); }}
             onPointerLeave={() => setRowHovered(false)}
@@ -926,7 +983,7 @@ export function MessageBubble({
                 )
             )}
 
-            <div key="bubble-column" style={{ position: 'relative', maxWidth: isVisualMedia ? 'min(400px, 78%)' : '70%', minWidth: 0 }}>
+            <div key="bubble-column" style={{ position: 'relative', maxWidth: isVisualMedia ? 'min(400px, 78%)' : (isOfficialPlatformSender ? '88%' : '70%'), minWidth: 0, ...(isHighlighted ? { outline: `2px solid ${C.blue}`, outlineOffset: 3, borderRadius: 20 } : {}) }}>
                 {showReactions && status !== 'sending' && (
                     <div key="reaction-picker" style={{
                         position: 'absolute',
@@ -1375,27 +1432,220 @@ export function MessageBubble({
                         const incidentControls = reliabilityIncidentControls(message);
                         if (incidentControls) {
                             const parts = reliabilityMessageParts(content);
-                            return <div key="reliability-incident-message" data-testid="reliability-incident-message">
+                            const bodyLines = parts.body ? parts.body.split('\n') : [];
+                            const autoCollapsedResolved = hydrated && incidentBadge?.state === 'resolved' && !expandedIncident;
+                            const longOpenClamp = hydrated && !autoCollapsedResolved && !expandedIncident && bodyLines.length > 16;
+                            const visibleIncidentBody = longOpenClamp ? bodyLines.slice(0, 16).join('\n') : parts.body;
+                            const earlierList = Array.isArray(earlierOccurrences) ? earlierOccurrences : [];
+                            return <div key="reliability-incident-message" data-testid="reliability-incident-message" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>
                                 <ReliabilityMessageHeader label={parts.label} sentAt={message.created_at || message.timestamp}
-                                    theme={C} />
+                                    statusBadge={incidentBadge} occurrenceCount={occurrenceCount} theme={C} />
                                 <ReliabilityIncidentControls incidentId={incidentControls.incidentId} href={incidentControls.href}
-                                    content={message.content || message.text || ''} theme={C} />
-                                {parts.body && <div data-testid="reliability-incident-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                                    <MessageContent content={parts.body} isOwn={isOwn} theme={C} />
-                                </div>}
+                                    content={message.content || message.text || ''}
+                                    onIncidentLoaded={(res) => {
+                                        const badge = reliabilityIncidentBadge(res);
+                                        setIncidentBadge(badge);
+                                        if (badge) onOfficialStatusChange?.(message.id, badge.state);
+                                    }}
+                                    theme={C} />
+                                {autoCollapsedResolved ? (
+                                    <button type="button" data-testid="toggle-resolved-incident"
+                                        onClick={(e) => { e.stopPropagation(); setExpandedIncident(true); }}
+                                        style={{
+                                            width: '100%', minHeight: 40, padding: '8px 12px', borderRadius: 10,
+                                            border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                            fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+                                        }}>
+                                        Resolved Incident · Show Full Details
+                                    </button>
+                                ) : (
+                                    <>
+                                        {visibleIncidentBody && <div data-testid="reliability-incident-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word', userSelect: 'text', WebkitUserSelect: 'text' }}>
+                                            <MessageContent content={visibleIncidentBody} isOwn={isOwn} theme={C} />
+                                        </div>}
+                                        {hydrated && (bodyLines.length > 16 || incidentBadge?.state === 'resolved') && (
+                                            <button type="button" data-testid="toggle-incident-body"
+                                                onClick={(e) => { e.stopPropagation(); setExpandedIncident(prev => !prev); }}
+                                                style={{
+                                                    marginTop: 8, minHeight: 38, padding: '6px 12px', borderRadius: 8,
+                                                    border: `1px solid ${C.border}`, background: C.card, color: C.blue,
+                                                    fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                                                }}>
+                                                {expandedIncident ? 'Collapse Report' : `Show Full Report (${bodyLines.length} Lines)`}
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                                {earlierList.length > 0 && (
+                                    <div data-testid="incident-storm-group" style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${C.border}` }}>
+                                        <button type="button" data-testid="toggle-earlier-incident-updates"
+                                            onClick={(e) => { e.stopPropagation(); setShowEarlierUpdates(prev => !prev); }}
+                                            style={{
+                                                minHeight: 38, padding: '6px 10px', borderRadius: 8,
+                                                border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                                fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                                            }}>
+                                            {showEarlierUpdates
+                                                ? `Hide ${earlierList.length} Earlier ${earlierList.length === 1 ? 'Update' : 'Updates'}`
+                                                : `${earlierList.length} Earlier ${earlierList.length === 1 ? 'Update' : 'Updates'} For This Incident`}
+                                        </button>
+                                        {showEarlierUpdates && (
+                                            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                {earlierList.map((oldMsg) => (
+                                                    <div key={oldMsg.id} style={{
+                                                        padding: '8px 10px', borderRadius: 8, border: `1px solid ${C.border}`,
+                                                        background: C.card, fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+                                                    }}>
+                                                        <div style={{ fontWeight: 700, color: C.textSec, marginBottom: 4 }}>
+                                                            {new Date(oldMsg.created_at).toLocaleString()}
+                                                        </div>
+                                                        <div>{(oldMsg.content || '').slice(0, 400)}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>;
                         }
                         const bugControls = officialBugReportControls(message);
                         if (bugControls) {
                             const parts = reliabilityMessageParts(content);
-                            return <div key="official-bug-report-message" data-testid="official-bug-report-message">
+                            const parsedBug = parseOfficialBugReport(message);
+                            const isResolvedBug = Boolean(bugResolvedLocal || parsedBug?.resolved);
+                            const descriptionText = parsedBug ? (parsedBug.description || parts.body) : parts.body;
+                            const descLines = descriptionText ? descriptionText.split('\n') : [];
+                            const clampBug = hydrated && !expandedBugBody && descLines.length > 16;
+                            const visibleBugDesc = clampBug ? descLines.slice(0, 16).join('\n') : descriptionText;
+                            const actionControlStyle = {
+                                flex: '1 1 128px', minHeight: 44, boxSizing: 'border-box', display: 'inline-flex',
+                                alignItems: 'center', justifyContent: 'center', padding: '8px 12px', borderRadius: 10,
+                                border: `1px solid ${C.border}`, background: C.card, color: C.blue, fontSize: 14,
+                                fontWeight: 700, lineHeight: 1.2, textAlign: 'center', textDecoration: 'none',
+                                cursor: 'pointer', fontFamily: 'inherit',
+                            };
+                            const extraBugActions = (
+                                <>
+                                    {parsedBug?.reporterUserId && parsedBug.reporterUserId !== currentUserId && (
+                                        <a href={`/hub/messenger?compose=true&uid=${encodeURIComponent(parsedBug.reporterUserId)}`}
+                                            data-testid="message-bug-reporter"
+                                            onClick={(e) => e.stopPropagation()}
+                                            style={actionControlStyle}>
+                                            Message Reporter
+                                        </a>
+                                    )}
+                                    {typeof onResolveBugReport === 'function' && parsedBug?.sourceTable && parsedBug?.sourceId && !isResolvedBug && (
+                                        <button type="button" data-testid="resolve-bug-ticket"
+                                            disabled={resolvingBug}
+                                            onClick={async (e) => {
+                                                e.stopPropagation();
+                                                if (resolvingBug) return;
+                                                setResolvingBug(true);
+                                                try {
+                                                    const ok = await onResolveBugReport({
+                                                        messageId: message.id,
+                                                        sourceTable: parsedBug.sourceTable,
+                                                        sourceId: parsedBug.sourceId,
+                                                    });
+                                                    if (ok) {
+                                                        setBugResolvedLocal(true);
+                                                        onOfficialStatusChange?.(message.id, 'resolved');
+                                                    }
+                                                } finally {
+                                                    setResolvingBug(false);
+                                                }
+                                            }}
+                                            style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                            {resolvingBug ? 'Resolving...' : 'Resolve Ticket'}
+                                        </button>
+                                    )}
+                                </>
+                            );
+                            return <div key="official-bug-report-message" data-testid="official-bug-report-message" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>
                                 <ReliabilityMessageHeader label={parts.label} sentAt={message.created_at || message.timestamp}
+                                    statusBadge={isResolvedBug ? { state: 'resolved', label: 'Resolved' } : { state: 'open', label: 'Open' }}
                                     theme={C} />
+                                {parsedBug && (
+                                    <div data-testid="official-bug-structured-summary" style={{ marginBottom: 10 }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                                            {parsedBug.priority && (
+                                                <span style={{
+                                                    padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800,
+                                                    textTransform: 'uppercase',
+                                                    background: /high|critical/i.test(parsedBug.priority) ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.16)',
+                                                    color: /high|critical/i.test(parsedBug.priority) ? '#ef4444' : '#f59e0b',
+                                                }}>{parsedBug.priority}</span>
+                                            )}
+                                            {parsedBug.reference && (
+                                                <span style={{
+                                                    padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700,
+                                                    border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                                }}>{parsedBug.reference}</span>
+                                            )}
+                                            {parsedBug.page && (
+                                                <span style={{
+                                                    padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600,
+                                                    border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                                    maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                                                }}>{parsedBug.page}</span>
+                                            )}
+                                        </div>
+                                        {parsedBug.subject && parsedBug.subject !== 'No Subject' && (
+                                            <div data-testid="official-bug-subject" style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.35, marginBottom: 4 }}>
+                                                {parsedBug.subject}
+                                            </div>
+                                        )}
+                                        {parsedBug.reporter && (
+                                            <div style={{ fontSize: 12, color: C.textSec, fontWeight: 600 }}>
+                                                {`Reporter: ${parsedBug.reporter}`}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 <OfficialBugReportControls queueHref={bugControls.queueHref}
-                                    content={message.content || message.text || ''} theme={C} />
-                                {parts.body && <div data-testid="official-bug-report-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                                    <MessageContent content={parts.body} isOwn={isOwn} theme={C} />
+                                    content={message.content || message.text || ''}
+                                    getHandoffText={() => formatBugReportHandoff(message)}
+                                    extraActions={extraBugActions}
+                                    theme={C} />
+                                {visibleBugDesc && <div data-testid="official-bug-report-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word', userSelect: 'text', WebkitUserSelect: 'text', padding: '10px 12px', borderRadius: 10, background: C.card, border: `1px solid ${C.border}` }}>
+                                    <MessageContent content={visibleBugDesc} isOwn={isOwn} theme={C} />
                                 </div>}
+                                {hydrated && descLines.length > 16 && (
+                                    <button type="button" data-testid="toggle-bug-report-body"
+                                        onClick={(e) => { e.stopPropagation(); setExpandedBugBody(prev => !prev); }}
+                                        style={{
+                                            marginTop: 8, minHeight: 38, padding: '6px 12px', borderRadius: 8,
+                                            border: `1px solid ${C.border}`, background: C.card, color: C.blue,
+                                            fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                                        }}>
+                                        {expandedBugBody ? 'Collapse Report' : `Show Full Report (${descLines.length} Lines)`}
+                                    </button>
+                                )}
+                                {parsedBug?.screenshotUrl && (
+                                    <BugReportScreenshot url={parsedBug.screenshotUrl} borderColor={C.border} />
+                                )}
+                                {parsedBug && (parsedBug.sourceTable || parsedBug.viewport || parsedBug.buildSha || parsedBug.profileUrl) && (
+                                    <details data-testid="official-bug-technical-details" style={{ marginTop: 10, fontSize: 12, color: C.textSec }}>
+                                        <summary style={{ cursor: 'pointer', fontWeight: 700, padding: '4px 0', userSelect: 'none' }}>
+                                            Technical Details
+                                        </summary>
+                                        <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3, overflowWrap: 'anywhere' }}>
+                                            {parsedBug.sourceTable && parsedBug.sourceId && (
+                                                <div>{`Record: ${parsedBug.sourceTable} ${parsedBug.sourceId}`}</div>
+                                            )}
+                                            {parsedBug.reportedLabel && <div>{`Reported: ${parsedBug.reportedLabel}`}</div>}
+                                            {parsedBug.buildSha && <div>{`Build: ${parsedBug.buildSha}`}</div>}
+                                            {parsedBug.viewport && <div>{`Viewport: ${parsedBug.viewport}`}</div>}
+                                            {parsedBug.profileUrl && (
+                                                <div>
+                                                    <a href={parsedBug.profileUrl} onClick={(e) => e.stopPropagation()} style={{ color: C.blue, fontWeight: 600 }}>
+                                                        Open Reporter Profile
+                                                    </a>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </details>
+                                )}
                                 <ReliabilityMessageDelete
                                     key="official-bug-report-delete"
                                     onDelete={typeof onDelete === 'function' && !String(message.id).startsWith('temp-')
