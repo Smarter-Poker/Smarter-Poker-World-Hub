@@ -12,7 +12,7 @@ import {
   resolveStripeDisputeAlerts, webhookFailureCode,
 } from '../src/lib/store/vipPromoAwards.mjs';
 import { alertEventKey } from '../src/lib/operationalAlerts.mjs';
-import { REQUIRED_EVENTS } from '../pages/api/store/webhooks/stripe-ensure.js';
+import { REQUIRED_EVENTS, WEBHOOK_URL, ensureStripeWebhookEvents } from '../pages/api/store/webhooks/stripe-ensure.js';
 
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const webhook = read('pages/api/store/webhooks/stripe.js');
@@ -74,6 +74,26 @@ test('every event the webhook acts on is an event the endpoint is told to send',
   const handled = [...body.matchAll(/case '([a-z_.]+)'/g)].map((match) => match[1]);
   assert.deepEqual([...REQUIRED_EVENTS].sort(), handled.sort());
   assert.ok(handled.includes('charge.dispute.funds_reinstated'));
+});
+
+test('the daily VIP job makes Stripe send every handled event, and nobody has to remember to', async () => {
+  const endpoint = { id: 'we_1', url: WEBHOOK_URL, status: 'enabled',
+    enabled_events: ['customer.created', ...REQUIRED_EVENTS.filter((e) => e !== 'charge.dispute.funds_reinstated')] };
+  const updates = [];
+  const stripe = { webhookEndpoints: { list: async () => ({ data: [endpoint] }),
+    update: async (id, patch) => { updates.push(id); Object.assign(endpoint, patch); return endpoint; } } };
+  const first = await ensureStripeWebhookEvents(stripe);
+  assert.deepEqual([first.changed, first.added], [true, ['charge.dispute.funds_reinstated']]);
+  assert.ok(endpoint.enabled_events.includes('customer.created'), 'an event somebody else added stays');
+  assert.equal((await ensureStripeWebhookEvents(stripe)).changed, false);
+  assert.deepEqual(updates, ['we_1']);
+  endpoint.url = 'https://elsewhere.example/hook';
+  assert.equal((await ensureStripeWebhookEvents(stripe)).error, 'endpoint_missing');
+
+  const job = read('pages/api/cron/vip-stipend.js');
+  assert.ok(job.indexOf('await ensureStripeWebhookEvents(') > job.indexOf('await redriveOwedVipRenewalChips('),
+    'checked after every reward, so it can never cost one');
+  assert.match(job, /if \(stripeEventsError\) \{\s+return res\.status\(500\)/);
 });
 
 // One dispute through the webhook, against an inbox that remembers.

@@ -55,7 +55,8 @@ export function summarizeOfferActivity(rows) {
       // with no time is never old enough to judge.
       if (player && !(first <= at)) current.firstOpened.set(player, Number.isNaN(at) ? first ?? Infinity : at);
     }
-    if (event === 'credit' || event === 'completion' || event === 'payout') {
+    // An operator closing a claim without paying writes a payout of 0.
+    if (event === 'credit' || event === 'completion' || (event === 'payout' && Number(row?.diamonds) > 0)) {
       current.credits += 1;
       current.diamonds += Math.max(0, Number(row?.diamonds) || 0);
     }

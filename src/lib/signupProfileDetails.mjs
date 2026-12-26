@@ -79,6 +79,28 @@ export function isNewSocialSignup(user, now = Date.now(), maxAgeMs = 10 * 60 * 1
         && Math.abs(signedIn - created) <= 60_000 && now - created >= -60_000 && now - created <= maxAgeMs;
 }
 
+/**
+ * May Step 2 begin for this account? A new social signup, or one that never got
+ * past the missing email: it has no address, so it has never finished signing up,
+ * however long ago it began.
+ */
+export function mayBeginSocialSignup(user, now = Date.now()) {
+    return isNewSocialSignup(user, now)
+        || (['google', 'facebook'].includes(user?.app_metadata?.provider) && !user.email);
+}
+
+/**
+ * Step 2 is finished on the server, but this browser's session still says it is
+ * owed until its token renews, up to an hour later. Renew it now, so nothing here
+ * asks the player for it again. Never rejects, and never holds a player for long.
+ */
+export async function renewFinishedSignup(auth, limitMs = 4000) {
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+    await Promise.race([Promise.resolve().then(() => auth.refreshSession()).catch(() => null), late]);
+    clearTimeout(timer);
+}
+
 /** Whitelist the Social Signup values before either persistent write. */
 export function socialProfileValues(data, today = new Date()) {
     const ageError = signupBirthMonthError(data?.birthMonth, data?.birthYear, data?.ageConfirmed === true, today);

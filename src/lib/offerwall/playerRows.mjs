@@ -1,4 +1,7 @@
-/** One player's own payment and activity rows, read the same way by the feed and by Help. */
+/**
+ * One player's own payment and activity rows, read the same way by the feed and by Help.
+ * null means the read failed, which is not an empty history.
+ */
 
 // Every status a stage is told from (guidance.mjs stageOf).
 export const STAGE_STATUSES = Object.freeze([
@@ -25,9 +28,9 @@ export async function loadLedgerRows(supabase, userId) {
     // release_at arrives with the held payments migration. History never waits for it.
     if (error?.code === '42703') ({ data, error } = await readLedger(supabase, userId, LEDGER_COLUMNS));
     if (error) console.error('[offerwall/feed] completed offers could not be read:', error.message);
-    return !error && Array.isArray(data) ? data : [];
+    return !error && Array.isArray(data) ? data : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -42,8 +45,8 @@ export async function loadActivityRows(supabase, userId) {
     const ordered = query.order('created_at', { ascending: false });
     const limited = typeof ordered?.limit === 'function' ? ordered.limit(1000) : ordered;
     const { data, error } = await limited;
-    return !error && Array.isArray(data) ? data : [];
+    return !error && Array.isArray(data) ? data : null;
   } catch {
-    return [];
+    return null;
   }
 }

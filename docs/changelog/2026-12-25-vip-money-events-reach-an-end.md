@@ -18,8 +18,10 @@ was unpaid when it was made: 41 of 41 paid subscriptions had their reward.
 
 Not changed: prices, amounts, the chip dumping rule, and any stored row.
 
-- `charge.dispute.funds_reinstated` is in `REQUIRED_EVENTS`. It reaches us once
-  `/api/store/webhooks/stripe-ensure` has been called.
+- `charge.dispute.funds_reinstated` is in `REQUIRED_EVENTS`. The daily VIP job
+  now makes Stripe send every event on that list, after it has paid every
+  reward. It used to need somebody to call `/api/store/webhooks/stripe-ensure`.
+  A run that cannot confirm it fails, and the job's own failure alert says so.
 - A first yearly payment is still not a renewal and earns no chips.
 - Freezing a pack's base price in its quote needs `diamond_pack_decide`, which
   Club Arena owns.

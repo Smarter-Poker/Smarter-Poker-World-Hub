@@ -28,6 +28,15 @@ function thisMessage(query, { provider, transactionId, kind }) {
   return query.eq('provider', provider).eq('transaction_id', transactionId).eq('kind', kind);
 }
 
+// A player could read a payment's row. AdMantum, Offery and Offerwall.GG sign only
+// part of what they send, so a stored signature could be sent again with the rest changed.
+const PROOF = /^(?:hash|secure_?hash|sig|signature|secret|secret_?key|token|api_?(?:token|key))$/i;
+function withoutProof(value) {
+  if (Array.isArray(value)) return value.map(withoutProof);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !PROOF.test(key)).map(([key, item]) => [key, withoutProof(item)]));
+}
+
 /** Store one verified message. A repeat of it changes nothing. Returns whether it is stored. */
 export async function storeMessage(supabase, event) {
   // What proved the sender is not needed to settle the message.
@@ -204,7 +213,8 @@ export async function settleUnfinishedFor(supabase, userId, env = process.env, {
  * The postback route's one call: store the message, finish what is older for
  * that player, then settle this one.
  */
-export async function receivePartnerMessage(supabase, event, env = process.env, { deps = {} } = {}) {
+export async function receivePartnerMessage(supabase, received, env = process.env, { deps = {} } = {}) {
+  const event = { ...received, raw: withoutProof(received.raw) };
   if (event.test) return settlePartnerMessage(supabase, event, env, { deps });
   const stored = await storeMessage(supabase, event);
   const earlier = await settleUnfinishedFor(supabase, event.userId, env, { except: event, deps });
