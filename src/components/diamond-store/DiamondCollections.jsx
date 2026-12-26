@@ -176,6 +176,15 @@ export default function DiamondCollections({ account, section, onRefresh }) {
       <div className={css.tools}>
         <input
           type="search"
+          autoComplete="off"
+          spellCheck={false}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
           aria-label={'Search ' + section}
           placeholder={'Search ' + section}
           value={query}

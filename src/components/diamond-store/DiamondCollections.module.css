@@ -23,6 +23,7 @@
 }
 .tools input {
   flex: 3 1 200px;
+  font-size: 16px;
 }
 .info {
   justify-content: space-between;
