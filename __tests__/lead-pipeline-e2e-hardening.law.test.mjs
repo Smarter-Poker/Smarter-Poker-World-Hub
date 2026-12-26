@@ -140,6 +140,7 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
       if (s.endsWith('/i/ZG9YGMZ')) {
         return { status: 500, ok: false, text: async () => 'error' };
       }
+      if (/facebook-(data-deletion|deauthorize)$/.test(s)) return new Response('{}', { status: 400 });
       if (s.endsWith('/data-deletion')) {
         return { status: 200, ok: true, text: async () => 'ok' };
       }
