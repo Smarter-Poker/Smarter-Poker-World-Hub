@@ -1,5 +1,5 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
-import { hubFirstScreen } from '../../src/lib/firstStops.mjs';
+import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
 import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
@@ -129,7 +129,10 @@ export default function HubPage() {
                 try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
                 let shownThisSession = false;
                 try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
-                const willAsk = eligible && !dismissed && !skippedThisSession && !shownThisSession;
+                // Step 2 is owed whatever the phone says, and skipping a phone offer
+                // is not skipping it: verified players with no age were never asked.
+                const owesDetails = owesSignupDetails(authUser);
+                const willAsk = !shownThisSession && (owesDetails || (eligible && !dismissed && !skippedThisSession));
                 // Together: published apart, the Hub's own tutorial could start (and be
                 // spent) before the player was sent to the welcome screens. A newer
                 // check also takes the flag down when it has nobody to send.
@@ -153,7 +156,7 @@ export default function HubPage() {
                 } catch (_clubErr) {
                     // Fail open: never block the hub on club membership lookup
                 }
-                if (!eligible) return;
+                if (!eligible && !owesDetails) return;
                 if (willAsk) {
                     // A new player with no referral gets the tutorial and the
                     // welcome cards, once per account, never the referral offer card.

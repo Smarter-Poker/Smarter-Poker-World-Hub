@@ -1843,6 +1843,7 @@ jobs:
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
+            __tests__/a-video-link-reaches-a-live-video.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
             __tests__/sitemap-lastmod-is-evidence.law.test.mjs \
             __tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs \
@@ -2069,6 +2070,12 @@ jobs:
             run: |
               node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
               node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
+
+          - name: Promotional Message Limits PostgreSQL 17
+            env:
+              PG17_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node scripts/qualify-low-chips-pg17.mjs
 
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:
