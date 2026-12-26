@@ -319,6 +319,34 @@ test('a player who left Step 2 and opens the World Hub goes back to it, not to t
   await expectShown(page, ['opening', 'step-2']);
 });
 
+for (const lane of ['the welcome', 'Step 2'] as const) {
+  test(`a World Hub check that runs while the player is leaving for ${lane} starts nothing`, async ({ page, context }) => {
+    const session = newSession();
+    if (lane === 'Step 2') Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+    await stage(context, session);
+    await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/welcome' } }));
+    // The next page is slow to arrive, as on a weak connection.
+    await context.route(/\/_next\/.*(?:hub\/welcome|auth\/signup)[^/]*\.(?:js|json)/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      await route.continue().catch(() => {});
+    });
+    await context.addInitScript(() => {
+      let told = false;
+      const timer = setInterval(() => {
+        if (told || !location.pathname.startsWith('/hub') || sessionStorage.getItem('phone_prompt_shown') !== '1') return;
+        told = true;
+        clearInterval(timer);
+        window.dispatchEvent(new Event('profile-updated'));
+      }, 5);
+    });
+    await page.goto('/hub');
+    await page.waitForURL(lane === 'Step 2' ? /\/auth\/signup\?profile=social/ : /\/hub\/welcome/);
+    const screens = lane === 'Step 2' ? ['opening', 'step-2'] : ['opening', 'tutorial'];
+    await expect.poll(async () => (await shownSoFar(page)).length).toBeGreaterThanOrEqual(2);
+    expect((await shownSoFar(page)).slice(0, 2)).toEqual(screens);
+  });
+}
+
 test('back on the Reddit page from Google: the opening, then the bonus, never the signup form', async ({ page, context }) => {
   await stage(context, newSession());
   let asked = 0;

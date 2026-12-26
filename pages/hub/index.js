@@ -6,7 +6,7 @@ import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
    Empire Hub Synchronization Protocol | Next.js Unified
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import Head from 'next/head';
@@ -97,6 +97,10 @@ export default function HubPage() {
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
+    // The player has been sent to their first screen and this page is only waiting
+    // for it to load. A check that ran in that gap read "already sent", took the
+    // flag above down, and the Hub's own tutorial played before the opening.
+    const sentToFirstScreen = useRef(false);
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
@@ -108,6 +112,7 @@ export default function HubPage() {
         let cancelled = false;
         let generation = 0;
         const checkPhoneWelcome = async () => {
+            if (sentToFirstScreen.current) return;
             const request = ++generation;
             setPhonePromptEligible(null);
             try {
@@ -165,8 +170,13 @@ export default function HubPage() {
                     // Once per session: leaving the welcome screen by any route
                     // (header, back button) does not bounce the player back.
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
-                    if (firstScreen) router.replace(firstScreen);
-                    else setRedirectingToWelcome(false);
+                    if (firstScreen) {
+                        sentToFirstScreen.current = true;
+                        Promise.resolve(router.replace(firstScreen)).catch(() => {
+                            sentToFirstScreen.current = false;
+                            if (!cancelled) setRedirectingToWelcome(false);
+                        });
+                    } else setRedirectingToWelcome(false);
                 }
             } catch (_e) {
                 /* never block the hub on this */
