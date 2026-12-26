@@ -930,6 +930,17 @@ from migration files. Refresh it as the header of
 `__tests__/a-save-the-player-is-told-about-was-saved.law.test.mjs` and
 `scripts/ci/test-world-hub-schema-contract.mjs`.
 
+## 10.88 ONE BLOCK COVERS EVERYTHING, AND A REPORT REACHES A PERSON (2026-12-26)
+
+Three block lists exist (`blocked_users`, `user_blocks`, `messenger_blocked`), each read
+by different features, and a player blocked on a profile could still message and call.
+Triggers now copy every block and unblock to all three and refuse a friend request or a
+follow between a blocked pair. Never add a fourth list, or drop a copy trigger. A new
+kind of report calls `fn_tell_staff_about_report()`: a report saved where nobody reads it
+is not a report. Every one of these is done for real every four hours by
+`scripts/ci/player-actions-live.mjs`; a new thing a player can save joins it. Pinned by
+`__tests__/what-players-save-is-tried-for-real.law.test.mjs`.
+
 ## 10.9 NEVER SCHEDULE ANYTHING ON THE CLAUDE SCHEDULER (Dan, 2026-09-04, BINDING)
 
 **Dan, verbatim: "IF YOU ARE SCHEDULING ANYTHING TO 'RUN ON CLAUDE SCHEDULER'
@@ -1142,6 +1153,8 @@ GitHub's environment to execute:
   A third job since 2026-12-26, `live-schema`, reads production's tables and columns
   and fails when the app asks for one that is not there (issue label `live-schema`).
   Read only. Pinned by `__tests__/the-app-is-compared-with-the-live-schema.law.test.mjs`.
+  A fourth job, `player-actions` (2026-12-26), does what players save as two test
+  players and only between them, then undoes it (issue label `player-actions-live`).
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
