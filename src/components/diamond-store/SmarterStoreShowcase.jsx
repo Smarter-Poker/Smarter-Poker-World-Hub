@@ -1,11 +1,15 @@
+import Image from 'next/image';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { Club, Crown, Gem, Gift, Shirt } from 'lucide-react';
 
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import StoreImageHeader from './StoreImageHeader';
 import styles from './SmarterStoreShowcase.module.css';
+
+const SECTION_ICONS = { diamonds: Gem, vip: Crown, merch: Shirt, rewards: Gift, 'club-shop': Club };
 
 const TAB_LABELS = [
   ['diamonds', 'Diamonds'],
@@ -138,18 +142,22 @@ export default function SmarterStoreShowcase({
       <StoreImageHeader art={header.art} title={header.title} help={header.help} />
 
       <nav className={`sd-tabs ${styles.tabs}`} aria-label="Store Sections">
-        {TAB_LABELS.map(([id, label]) => (
-          <Link
-            key={id}
-            href={storeTabHref(id, clubId)}
-            className={`${styles.tab} ${id === activeTab ? styles.activeTab : ''}`}
-            aria-current={id === activeTab ? 'page' : undefined}
-            aria-label={id === activeTab ? `${label}, Current Page` : label}
-            onClick={() => captureStoreEvent('section_opened', { from: activeTab, to: id })}
-          >
-            {label}
-          </Link>
-        ))}
+        {TAB_LABELS.map(([id, label]) => {
+          const Icon = SECTION_ICONS[id];
+          return (
+            <Link
+              key={id}
+              href={storeTabHref(id, clubId)}
+              className={`${styles.tab} ${id === activeTab ? styles.activeTab : ''}`}
+              aria-current={id === activeTab ? 'page' : undefined}
+              aria-label={id === activeTab ? `${label}, Current Page` : label}
+              onClick={() => captureStoreEvent('section_opened', { from: activeTab, to: id })}
+            >
+              <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       {isDiamonds && (
@@ -178,7 +186,7 @@ export default function SmarterStoreShowcase({
               rail is one labelled set of packs, so it is grouped as one. */}
           <div className={styles.starterRail} role="group" aria-label="Starter Diamond Packs">
             <span className={styles.starterLabel}>Starter Access</span>
-            {starterPackages.map((pkg) => (
+            {starterPackages.map((pkg, index) => (
               <article
                 key={pkg.id}
                 className={styles.starterPack}
@@ -190,7 +198,15 @@ export default function SmarterStoreShowcase({
                   role="img"
                   aria-label={`${marketplaceCopy(pkg.name)} Diamond Package Artwork`}
                   data-package-media
-                />
+                >
+                  <Image
+                    src={index === 0 ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp'}
+                    alt=""
+                    fill
+                    sizes="76px"
+                    unoptimized
+                  />
+                </div>
                 <div className={styles.starterDetails} data-package-details>
                   <span>{marketplaceCopy(pkg.name)}</span>
                   <strong data-package-quantity>

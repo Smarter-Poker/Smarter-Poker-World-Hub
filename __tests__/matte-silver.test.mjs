@@ -30,3 +30,24 @@ test('Matte Silver V2 preserves spacing, pseudo elements and header/footer fallb
   assert.doesNotMatch(tokens.split('/* Matte Silver V2.')[1], /\n:focus-visible\s*\{/);
   assert.ok(tokens.includes('--sd-body-image: initial'));
 });
+
+test('Marketplace listing, detail and account surfaces compile with V2 corners and stroke', async () => {
+  for (const module of [
+    'diamond-store/SmarterStoreShowcase', 'diamond-store/DiamondStoreShell',
+    'store/MarketplaceDetailExperience', 'store/MarketplaceSubpageShell',
+    'store/MarketplaceCommerceNav', 'store/VipMembershipPage',
+  ]) {
+    const source = readFileSync('src/components/' + module + '.module.css', 'utf8');
+    const { root } = await postcss([matte()]).process(source, { from: undefined });
+    let frames = 0;
+    root.walkDecls('border-image', (decl) => {
+      if (!decl.value.includes('chrome-')) return;
+      frames++;
+      assert.ok(decl.value.startsWith('var(--sd-body-image,'), module);
+      for (const token of ['--sd-body-radius', '--sd-body-outline', '--sd-body-offset']) {
+        assert.ok(decl.parent.nodes.some(node => node.value?.startsWith('var(' + token + ',')), module);
+      }
+    });
+    assert.ok(frames > 0, module);
+  }
+});
