@@ -2,21 +2,28 @@
 /**
  * check-world-hub-schema-contract.mjs — Offline Live-Schema Contract Law
  * ---------------------------------------------------------------------------
- * Validates `.from('<table>')` queries in World Hub (`pages/api/**`) against
+ * Validates `.from('<table>')` queries in World Hub (`pages`, `src`, `lib`) against
  * `scripts/ci/world-hub-schema-manifest.json` without needing live database
  * credentials in local dev or PR CI.
  *
- * The manifest combines:
- *   1. Verified live columns for all 103 shared/Commander PostgreSQL tables
- *      (source: `live-supabase-gen-types`, generated from live project
- *      `kuklfnapbkmacvwxktbh`).
- *   2. Unambiguously defined World Hub tables from `supabase/migrations/*.sql`
- *      (source: `supabase/migrations`), each recording its exact source and
- *      sorted column list.
+ * The manifest is a copy of the live schema, for every table the app names.
+ *
+ * 2026-12-26: this read `pages/api` only, skipped any table the manifest did not
+ * list, and took other tables' columns from migration files that had never been
+ * installed as written. Reporting a player, saving an article, following from the
+ * Friends page, the Training replay, the Tilt Journal and the Opponent Profiler
+ * each asked for a column that does not exist, and all of it passed. It now reads
+ * every app folder, refuses a table it does not know, and follows a column list or
+ * a row held in a constant.
+ *
+ * Refreshing the manifest: save the result of
+ *   SELECT json_object_agg(table_name, cols) FROM (SELECT table_name,
+ *     json_agg(column_name ORDER BY column_name) cols FROM information_schema.columns
+ *     WHERE table_schema = 'public' GROUP BY 1) t
  *
  * Usage:
  *   node scripts/ci/check-world-hub-schema-contract.mjs [--json] [--strict-manifest]
- *   node scripts/ci/check-world-hub-schema-contract.mjs --generate [--commander-manifest <path>]
+ *   node scripts/ci/check-world-hub-schema-contract.mjs --generate --live-schema <file>
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,9 +46,31 @@ const FILTER_METHODS = new Set([
   'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in',
   'contains', 'containedBy', 'order', 'not',
 ]);
+const LIVE_SOURCE = 'live-supabase-gen-types';
 const WRITE_METHODS = new Set(['insert', 'update', 'upsert']);
 const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-const CHAIN_RE = /\s*\.\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/y;
+export const APP_SCAN_DIRS = Object.freeze(['pages', 'src', 'lib']);
+// `(supabase.from('x') as any).insert(` closes a cast before the chain goes on.
+const CHAIN_RE = /(?:\s*as\s+any\s*\))?\s*\.\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/y;
+
+/** The text of the nearest string constant `name` above the call, else the file's first. */
+function constantText(src, name, before) {
+  const re = new RegExp(`\\b(?:const|let)\\s+${name}\\s*=\\s*(['"\`])((?:(?!\\1)[\\s\\S])*)\\1`, 'g');
+  let found = null;
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    if (found !== null && m.index > before) break;
+    found = m[2];
+  }
+  return found && !found.includes('${') ? found : null;
+}
+
+/** The nearest `const name = {...}` above the call: a row built before it is written. */
+function rowConstant(src, name, before) {
+  const re = new RegExp(`\\b(?:const|let)\\s+${name}\\s*(?::[^=\\n]+)?=\\s*(?=\\{)`, 'g');
+  let last = -1;
+  for (let m = re.exec(src); m && m.index < before; m = re.exec(src)) last = m.index + m[0].length;
+  return last < 0 ? null : src.slice(last, before);
+}
 
 const SQL_KEYWORDS = new Set([
   'constraint', 'primary', 'foreign', 'unique', 'check', 'exclude', 'like',
@@ -234,7 +263,7 @@ export function extractMigrationTables(migrationsDir, { afterTimestamp = null } 
 /**
  * Scan one source file against a Map<table, Set<column>>.
  */
-export function scanSourceForViolations(src, relPath, tableColumnsMap, allowlist = new Set()) {
+export function scanSourceForViolations(src, relPath, tableColumnsMap, allowlist = new Set(), { reportUnknownTables = false } = {}) {
   if (!src.includes('.from(')) return [];
   const clean = stripJsComments(src);
   const lineOf = lineIndex(clean);
@@ -244,7 +273,12 @@ export function scanSourceForViolations(src, relPath, tableColumnsMap, allowlist
     if (isStorage || receiver === 'storage') continue;
     if (FOREIGN_CLIENT_IDENTIFIERS.has(receiver)) continue;
     const cols = tableColumnsMap.get(table);
-    if (!cols) continue;
+    if (!cols) {
+      if (reportUnknownTables) {
+        violations.push({ file: relPath, line: lineOf(end), method: 'from', table, column: '*', key: `${table}.*` });
+      }
+      continue;
+    }
 
     let pos = end;
     for (;;) {
@@ -257,14 +291,19 @@ export function scanSourceForViolations(src, relPath, tableColumnsMap, allowlist
       if (arg == null) break;
 
       let used = [];
-      if (method === 'select') used = selectColumns(arg);
+      if (method === 'select') {
+        const named = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:,|$)/.exec(arg);
+        const text = named && constantText(clean, named[1], pos);
+        used = selectColumns(text ? `'${text}'` : arg);
+      }
       else if (FILTER_METHODS.has(method)) {
         const c = filterColumn(arg, method);
         if (c) used = [c];
       } else if (method === 'or') {
         used = orColumns(arg);
       } else if (WRITE_METHODS.has(method)) {
-        used = writeColumns(arg);
+        const named = /^\s*\[?\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:,|\]|$)/.exec(arg);
+        used = writeColumns((named && rowConstant(clean, named[1], pos)) || arg);
       }
 
       for (const col of used) {
@@ -315,7 +354,7 @@ function loadAllowlist(allowlistPath) {
 export function checkWorldHubSchemaContract({
   repoRoot = DEFAULT_REPO_ROOT,
   manifestPath = DEFAULT_MANIFEST_PATH,
-  scanDirs = ['pages/api'],
+  scanDirs = APP_SCAN_DIRS,
   allowlistPath = DEFAULT_ALLOWLIST_PATH,
   strictManifest = false,
 } = {}) {
@@ -334,6 +373,10 @@ export function checkWorldHubSchemaContract({
       ? extractMigrationTables(migrationsDir, { afterTimestamp: generatedDigits })
       : { added: new Map() };
 
+    // A table this branch creates is known by its own migration.
+    for (const [table, created] of (newerMigs.created || new Map())) {
+      if (!tableColumns.has(table)) tableColumns.set(table, new Set(created));
+    }
     for (const [table, cols] of tableColumns) {
       const src = tableSources.get(table);
       const overlay = src === 'live-supabase-gen-types'
@@ -355,7 +398,7 @@ export function checkWorldHubSchemaContract({
       let src;
       try { src = fs.readFileSync(file, 'utf8'); } catch { continue; }
       scannedFiles += 1;
-      violations.push(...scanSourceForViolations(src, rel, tableColumns, allowlist));
+      violations.push(...scanSourceForViolations(src, rel, tableColumns, allowlist, { reportUnknownTables: true }));
     }
   }
 
@@ -368,101 +411,42 @@ export function checkWorldHubSchemaContract({
 }
 
 /**
- * Deterministically generate `scripts/ci/world-hub-schema-manifest.json` from:
- *   1. Verified live 103-table Commander/shared manifest (`commander-schema-manifest.json`), plus
- *   2. Unambiguous `CREATE TABLE` definitions in World Hub's `supabase/migrations/`
- *      that have zero conflicting active `pages/api/` references (guaranteeing 0 false positives).
+ * Write the manifest from the live schema: every table the app names, plus every
+ * table already listed that still exists. Nothing is taken from migration files,
+ * which say what somebody meant to install.
  */
 export function generateManifest({
   repoRoot = DEFAULT_REPO_ROOT,
-  commanderManifestPath,
+  liveSchemaPath,
   outPath = DEFAULT_MANIFEST_PATH,
+  generatedAt = new Date().toISOString().slice(0, 10),
 } = {}) {
-  const tables = {};
-  let projectRef = 'kuklfnapbkmacvwxktbh';
-  let generatedAt = '2026-12-02';
-
-  if (commanderManifestPath && fs.existsSync(commanderManifestPath)) {
-    const cmd = JSON.parse(fs.readFileSync(commanderManifestPath, 'utf8'));
-    projectRef = cmd.projectRef || projectRef;
-    generatedAt = cmd.generatedAt || generatedAt;
-    for (const table of Object.keys(cmd.tables || {}).sort()) {
-      const cols = Object.keys(cmd.tables[table] || {}).sort();
-      tables[table] = {
-        source: 'live-supabase-gen-types',
-        columns: cols,
-      };
-    }
-  } else if (fs.existsSync(outPath)) {
-    const existing = JSON.parse(fs.readFileSync(outPath, 'utf8'));
-    projectRef = existing.projectRef || projectRef;
-    generatedAt = existing.generatedAt || generatedAt;
-    for (const [table, entry] of Object.entries(existing.tables || {})) {
-      if (entry?.source === 'live-supabase-gen-types') {
-        tables[table] = {
-          source: 'live-supabase-gen-types',
-          columns: [...(entry.columns || [])].sort(),
-        };
+  const live = JSON.parse(fs.readFileSync(liveSchemaPath, 'utf8'));
+  const wanted = new Set(fs.existsSync(outPath) ? Object.keys(loadManifest(outPath).raw.tables || {}) : []);
+  for (const dir of APP_SCAN_DIRS) {
+    for (const file of walkSourceFiles(path.join(repoRoot, dir))) {
+      for (const call of fromCalls(stripJsComments(fs.readFileSync(file, 'utf8')))) {
+        if (!call.isStorage && call.receiver !== 'storage') wanted.add(call.table);
       }
     }
   }
-
-  const migrationsDir = path.join(repoRoot, 'supabase', 'migrations');
-  const { created } = extractMigrationTables(migrationsDir);
-  const allowlist = loadAllowlist(path.join(repoRoot, 'scripts', 'ci', 'supabase-invariants.allowlist.json'));
-
-  // Validate candidate migration-only tables against pages/api/** to exclude
-  // tables whose columns were partially altered outside supabase/migrations/
-  // (e.g. Club Arena repo migrations or dashboard-applied stub markers).
-  const candidateMap = new Map();
-  for (const [tbl, cols] of created) {
-    if (tables[tbl]) continue; // live-verified manifest wins
-    candidateMap.set(tbl, cols);
+  const tables = {};
+  for (const table of [...wanted].sort()) {
+    if (!live[table] || RETIRED_PROVIDER_RE.test(table)) continue;
+    const columns = live[table].filter((c) => !RETIRED_PROVIDER_RE.test(c)).sort();
+    if (columns.length) tables[table] = { source: LIVE_SOURCE, columns };
   }
-
-  const ambiguousTables = new Set();
-  for (const file of walkSourceFiles(path.join(repoRoot, 'pages', 'api'))) {
-    const rel = path.relative(repoRoot, file).split(path.sep).join('/');
-    if (FOREIGN_PROJECT_PATHS.some((p) => rel.startsWith(p))) continue;
-    const src = fs.readFileSync(file, 'utf8');
-    for (const v of scanSourceForViolations(src, rel, candidateMap, allowlist)) {
-      ambiguousTables.add(v.table);
-    }
-  }
-
-  for (const tbl of [...candidateMap.keys()].sort()) {
-    if (ambiguousTables.has(tbl)) continue;
-    if (RETIRED_PROVIDER_RE.test(tbl)) continue;
-    const cols = [...candidateMap.get(tbl)].filter((c) => !RETIRED_PROVIDER_RE.test(c)).sort();
-    if (cols.length === 0) continue;
-    tables[tbl] = {
-      source: 'supabase/migrations',
-      columns: cols,
-    };
-  }
-
-  const sortedTables = {};
-  for (const tbl of Object.keys(tables).sort()) {
-    sortedTables[tbl] = tables[tbl];
-  }
-
-  const liveCount = Object.values(sortedTables).filter((t) => t.source === 'live-supabase-gen-types').length;
-  const migrationCount = Object.values(sortedTables).filter((t) => t.source === 'supabase/migrations').length;
-
+  const count = Object.keys(tables).length;
   const manifest = {
     schemaVersion: 1,
-    projectRef,
+    projectRef: 'kuklfnapbkmacvwxktbh',
     generatedAt,
-    sources: {
-      'live-supabase-gen-types': 'supabase gen types typescript --project-id kuklfnapbkmacvwxktbh --schema public',
-      'supabase/migrations': 'Unambiguous CREATE TABLE / ALTER TABLE definitions in World Hub supabase/migrations/',
-    },
-    tableCount: Object.keys(sortedTables).length,
-    liveVerifiedTableCount: liveCount,
-    migrationDefinedTableCount: migrationCount,
-    tables: sortedTables,
+    sources: { [LIVE_SOURCE]: 'information_schema.columns of the live project, schema public' },
+    tableCount: count,
+    liveVerifiedTableCount: count,
+    migrationDefinedTableCount: 0,
+    tables,
   };
-
   fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   return manifest;
 }
@@ -480,17 +464,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   };
 
   if (doGenerate) {
-    const cmdPath = argVal('--commander-manifest');
+    const liveSchemaPath = argVal('--live-schema');
+    if (!liveSchemaPath) { console.error('--generate needs --live-schema <file> (see the header)'); process.exit(2); }
     const outPath = argVal('--manifest') || DEFAULT_MANIFEST_PATH;
-    const manifest = generateManifest({
-      repoRoot: DEFAULT_REPO_ROOT,
-      commanderManifestPath: cmdPath,
-      outPath,
-    });
+    const manifest = generateManifest({ liveSchemaPath, outPath });
     console.log(
       `Generated ${path.relative(DEFAULT_REPO_ROOT, outPath)}: ` +
-      `${manifest.tableCount} tables (${manifest.liveVerifiedTableCount} live-verified, ` +
-      `${manifest.migrationDefinedTableCount} migration-defined).`
+      `${manifest.tableCount} live tables.`
     );
     process.exit(0);
   }
@@ -500,7 +480,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const result = checkWorldHubSchemaContract({
     repoRoot: DEFAULT_REPO_ROOT,
     manifestPath,
-    scanDirs: dirOverride ? [dirOverride] : ['pages/api'],
+    scanDirs: dirOverride ? [dirOverride] : APP_SCAN_DIRS,
     strictManifest,
   });
 

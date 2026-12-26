@@ -40,7 +40,7 @@ const HAND_AUDIT_SELECT_COLUMNS =
   'id, hand_external_id, decision_key, game_id, street, hero_position, villain_position, spot_type, hero_hand, board_cards, stack_depth_bb, player_action, solver_action, ev_loss, ev_loss_measured, classification, solver_verified, audited_at';
 
 const SOLVED_SPOT_SELECT_COLUMNS =
-  'id, scenario_hash, game_type, stack_depth, street, board_cards, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at';
+  'id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at';
 
 let _supabase = null;
 function getSupabase() {
@@ -99,8 +99,7 @@ function parseBoardCards(raw) {
 }
 
 function extractBoardFromSolvedRow(row) {
-  const direct = parseBoardCards(row?.board_cards);
-  if (direct.length >= 3) return direct;
+  // solved_spots_gold has no board column: the board lives inside the strategy document.
   const node = row?.strategy_matrix_v2?.nodes?.[0];
   const ctxBoard = node?.node_context?.board || node?.complete_public_state?.board || row?.strategy_matrix_v2?.board;
   return parseBoardCards(ctxBoard);
