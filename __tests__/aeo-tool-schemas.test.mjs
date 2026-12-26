@@ -27,7 +27,7 @@ function getToJsonLdDocument() {
   const src = read('vendor/commander-shared/src/components/seo/SEOHead.js');
   const start = src.indexOf('export function toJsonLdDocument');
   const end = src.indexOf('export function normalizeCanonicalUrl');
-  return new Function(`${src.slice(start, end).replace('export function', 'function')}; return toJsonLdDocument;`)();
+  return new Function(`${src.slice(start, end).replaceAll('export function', 'function')}; return toJsonLdDocument;`)();
 }
 
 const toJsonLdDocument = getToJsonLdDocument();

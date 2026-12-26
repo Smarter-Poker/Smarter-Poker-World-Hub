@@ -79,14 +79,14 @@
 
 .cancelWarning {
     margin: 0;
-    color: #ffd700;
+    color: #86daff;
     font-family: 'Roboto Condensed', Inter, system-ui, sans-serif;
     font-size: 3.4cqw;
     font-weight: 800;
     letter-spacing: 0.07em;
     line-height: 1.4;
     text-align: center;
-    text-shadow: 0 0 1.2cqw rgb(255 215 0 / 52%);
+    text-shadow: 0 0 1.2cqw rgb(134 218 255 / 52%);
     text-transform: uppercase;
 }
 

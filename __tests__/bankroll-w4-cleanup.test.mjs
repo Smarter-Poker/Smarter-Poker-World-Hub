@@ -42,7 +42,7 @@ test('dead bankroll code is gone and nothing refers to it', () => {
 });
 
 test('help text describes the app as it now works', () => {
-  const help = read('src/components/bankroll/BankrollHelp.jsx');
+  const help = read('src/components/bankroll/bankrollGuides.mjs');
   assert.match(help, /settings: \['Display EUR shows balances[\s\S]*?European Central Bank reference rate[\s\S]*?Tax Reports and exports stay in US dollars/);
   assert.match(help, /entry form or Live Session dock/);
   assert.match(help, /wallet-paid Bad Beat Jackpot payouts and satellite ticket results/);

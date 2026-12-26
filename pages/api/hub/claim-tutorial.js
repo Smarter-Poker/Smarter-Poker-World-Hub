@@ -33,6 +33,12 @@ export default async function handler(req, res) {
       p_world: world,
     });
     if (error || typeof data !== 'boolean') return res.status(503).end();
+    // The one place every tutorial start passes, whichever page opened it. A count is
+    // never worth the tutorial: a failure here is only a lost count.
+    if (data) {
+      await Promise.resolve(db.from('welcome_flow_steps')
+        .upsert({ user_id: session.user.id, step: 'tutorial' }, { onConflict: 'user_id,step', ignoreDuplicates: true })).catch(() => {});
+    }
     return res.status(200).json({ admitted: data });
   } catch {
     return res.status(503).end();

@@ -1,3 +1,4 @@
+import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * EVENTS CALENDAR — Unified Tournament Search Engine
  * ===================================================
@@ -148,6 +149,8 @@ const SORT_OPTIONS = [
 ];
 
 const DISTANCE_OPTIONS = [
+  { key: '150', label: '150 Miles' },
+  { key: '10', label: '10 Miles' },
   { key: '25',  label: '25 Miles' },
   { key: '50',  label: '50 Miles' },
   { key: '100', label: '100 Miles' },
@@ -800,7 +803,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const request = ++locationRequestRef.current;
     
     // Attempt to restore location from localStorage (poker-near-me shared state)
-    const saved = localStorage.getItem('pnm_last_location') || localStorage.getItem('sp-user-gps');
+    const saved = localStorage.getItem('sp-user-gps') || localStorage.getItem('pnm_last_location');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -816,7 +819,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             lng: Number(savedPoint.lng),
             label: parsed.location || parsed.label || 'My Location'
           });
-          setDistance(parsed.radius || parsed.distance || '50');
+          setDistance(String(savedDiscovery()?.radius || parsed.radius || parsed.distance || 50));
           return;
         }
       } catch (error) {

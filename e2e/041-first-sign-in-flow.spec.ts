@@ -417,3 +417,27 @@ test('a refused code says so where the player is looking, and checks the number 
   expect(await page.getByRole('button', { name: 'Verify And Claim' }).locator('span').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'no letter is cut off').toBe(true);
   expect(checked).toBe('+33612345678');
 });
+
+// 42 of 171 verified players never played, 36 of them holding chips (2026-12-26).
+test('a player with chips is offered one game they can afford, and always has a way to the lobby', async ({ page, context }) => {
+  const arena: string[] = [];
+  const offer = { kind: 'table', id: 't1', name: 'NLH 0.10/0.25 Classic', cost: 12.5, chips: 25, clubId: 'c1', club: 'KINGS CLUB' };
+  let answer: object = { club: { id: 'c1', name: 'KINGS CLUB' }, firstGame: offer };
+  await stage(context, newSession());
+  await context.route(/\/api\/hub\/my-games/, (route) => route.fulfill({ json: answer }));
+  await context.route(/\/hub\/club-arena\//, (route) => { arena.push(new URL(route.request().url()).pathname + new URL(route.request().url()).search); return route.fulfill({ contentType: 'text/html', body: 'Arena' }); });
+  await page.goto('/hub/take-a-seat');
+  await expect(page.getByRole('heading', { name: 'You Have 25 Chips' })).toBeVisible();
+  await expect(page.getByText('A Seat Is Open. Sit Down With 12.5 Chips.')).toBeVisible();
+  await expect(page.locator('[data-header-theme]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Take A Seat' }).click();
+  await expect.poll(() => arena).toEqual(['/hub/club-arena/table/t1?buyin=1']);
+
+  answer = { club: { id: 'c1' }, firstGame: { ...offer, kind: 'waitlist' } };
+  await page.goto('/hub/take-a-seat');
+  await expect(page.getByRole('button', { name: 'Join The Waiting List' })).toBeVisible();
+  answer = { club: { id: 'c1' } };
+  await page.goto('/hub/take-a-seat');
+  await expect.poll(() => arena.at(-1)).toBe('/hub/club-arena/?welcome=chips');
+});

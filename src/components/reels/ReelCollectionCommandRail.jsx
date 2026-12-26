@@ -22,7 +22,7 @@ export default function ReelCollectionCommandRail() {
 
     return (
         <nav className={styles.rail} aria-label="Video Library Command Rail">
-            <span className={styles.label}>Command Rail</span>
+            <span className={styles.label}>Explore Reels</span>
             <div className={styles.track}>
                 {COMMANDS.map(command => {
                     const current = command.category

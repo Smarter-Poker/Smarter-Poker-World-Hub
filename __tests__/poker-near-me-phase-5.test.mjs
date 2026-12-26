@@ -71,7 +71,9 @@ test('series and tournament media use a resilient shared identity mark', () => {
   const component = read('src/components/poker-near-me/PokerIdentityMark.jsx');
   assert.match(component, /data-media-state=\{showImage \? 'image' : 'fallback'\}/);
   assert.match(component, /onError=\{\(\) => setImageFailed\(true\)\}/);
-  assert.match(component, /pnm-identity-mark__halo/);
+  assert.match(component, /if \(!showImage\) return null;/);
+  assert.match(component, /safeImageUrl\(src\)/);
+  assert.doesNotMatch(component, /pnm-identity-mark__halo|initials|smarter-poker-crest/);
   for (const file of [
     'pages/hub/poker-series.js',
     'pages/hub/daily-tournaments.js',

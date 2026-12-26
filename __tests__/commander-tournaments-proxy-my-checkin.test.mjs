@@ -78,18 +78,19 @@ test('deployed check-in rewrite selects the local player guard before the Comman
     `/api/commander-player-checkin/${TID}`,
   );
   assert.equal(deployedRewrite(`/api/commander-player-checkin/${TID}`), null, 'local destination must not be rewritten upstream again');
-  for (const path of [
-    '/api/commander/tournaments',
-    '/api/commander/tournaments/my',
-    `/api/commander/tournaments/${TID}`,
-    `/api/commander/tournaments/${TID}/clock`,
-    `/api/commander/tournaments/${TID}/entries`,
-    `/api/commander/tournaments/${TID}/register`,
-    `/api/commander/tournaments/${TID}/my-checkin/extra`,
-    '/api/commander/staff',
+  for (const [path, expectedDest] of [
+    ['/api/commander/tournaments', '/api/commander-tournaments'],
+    ['/api/commander/tournaments/my', '/api/commander-tournaments/my'],
+    [`/api/commander/tournaments/${TID}`, `/api/commander-tournaments/${TID}`],
+    [`/api/commander/tournaments/${TID}/clock`, `/api/commander-tournaments/${TID}/clock`],
+    [`/api/commander/tournaments/${TID}/entries`, `/api/commander-tournaments/${TID}/entries`],
+    [`/api/commander/tournaments/${TID}/register`, `/api/commander-tournaments/${TID}/register`],
+    [`/api/commander/tournaments/${TID}/my-checkin/extra`, `/api/commander-tournaments/${TID}/my-checkin/extra`],
   ]) {
-    assert.equal(deployedRewrite(path), `https://commander.smarter.poker/api/${path.slice('/api/commander/'.length)}`, 'canonical staff and unrelated routes retain their external owner');
+    assert.equal(deployedRewrite(path), expectedDest, 'player tournament routes reach the unshadowed cookie-stripping local proxy');
+    assert.equal(deployedRewrite(expectedDest), null, 'local tournament proxy destination must not be rewritten upstream again');
   }
+  assert.equal(deployedRewrite('/api/commander/staff'), 'https://commander.smarter.poker/api/staff', 'canonical staff and unrelated routes retain their external owner');
 });
 
 test('deployed check-in entry delegates GET and PUT to the real filtered and rate-limited proxy', async () => {

@@ -40,7 +40,7 @@ const PLACEMENT = '6b2b64c10df2cf7b800fe714';
 const ENV = {
   GEMIAD_API_KEY: API_KEY,
   GEMIAD_SECRET_KEY: SECRET,
-  GEMIAD_PLACEMENT_ID: PLACEMENT,
+  GEMIAD_PLACEMENT_ID_API: PLACEMENT,
   GEMIAD_ENABLED: '1',
 };
 
@@ -67,7 +67,7 @@ test('GemiAd adapter matches the shared contract and stays unregistered until lo
   try {
     assert.equal(isOfferwallAdapter(gemiadAdapter), true);
     assert.equal(gemiadAdapter.id, 'gemiad');
-    assert.deepEqual(gemiadAdapter.requiredEnv, ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID']);
+    assert.deepEqual(gemiadAdapter.requiredEnv, ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID_API']);
     assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'gemiad'), false);
     await ensureOfferwallAdaptersLoaded();
     assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'gemiad'), true);
@@ -137,7 +137,7 @@ test('quality exclusions drop gambling, payment, and low rating while keeping co
   assert.equal(mapGemiadAdapterOffer(paidRow({ name: 'Paid trial offer' }), { env: ENV, userId: USER }), null);
 });
 
-test('fetchOffers tries https first, maps native offers, and hides failures', async () => {
+test('fetchOffers uses https only, maps native offers, and hides failures', async () => {
   clearGemiadFeedCache();
   const seen = [];
   const offers = await gemiadAdapter.fetchOffers({
@@ -166,24 +166,35 @@ test('fetchOffers tries https first, maps native offers, and hides failures', as
   assert.equal(new URL(offers[0].clickUrl).protocol, 'https:');
 
   clearGemiadFeedCache();
-  const httpFallback = [];
-  const fallbackOffers = await gemiadAdapter.fetchOffers({
+  const failed = [];
+  const hidden = await gemiadAdapter.fetchOffers({
     userId: USER,
     env: ENV,
     fetchImpl: async (url) => {
-      httpFallback.push(String(url));
-      if (String(url).startsWith('https://')) {
-        throw new Error('https_failed');
-      }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ offers: [paidRow({ id: 'offer-http' })] }),
-      };
+      failed.push(String(url));
+      throw new Error('https_failed');
     },
   });
-  assert.equal(httpFallback.some((url) => url.startsWith('http://api.gemiwall.com/')), true);
-  assert.equal(fallbackOffers[0].id, 'offer-http');
+  assert.equal(failed.every((url) => url.startsWith('https://api.gemiwall.com/')), true);
+  assert.equal(failed.some((url) => url.startsWith('http://')), false);
+  assert.deepEqual(hidden, []);
+});
+
+test('feed errors 400, 401, 404 and 429 hide GemiAd and never log the key URL', async () => {
+  const { gemiadFeedErrorName } = await import('../src/lib/offerwall/adapters/gemiad.mjs');
+  assert.equal(gemiadFeedErrorName(400), 'bad_placement');
+  assert.equal(gemiadFeedErrorName(401), 'bad_key');
+  assert.equal(gemiadFeedErrorName(404), 'inactive');
+  assert.equal(gemiadFeedErrorName(429), 'rate_limited');
+  for (const status of [400, 401, 404, 429]) {
+    clearGemiadFeedCache();
+    const offers = await gemiadAdapter.fetchOffers({
+      userId: USER,
+      env: ENV,
+      fetchImpl: async () => ({ ok: false, status, json: async () => ({}) }),
+    });
+    assert.deepEqual(offers, []);
+  }
 });
 
 test('empty, unapproved, error, timeout, and invalid JSON hide GemiAd without throwing', async () => {
@@ -317,7 +328,7 @@ test('verifyPostback credits payout, ignores reward, and reverses rejected statu
 
 test('the daily sync lists GemiAd and keeps it off until its flag is on', () => {
   const provider = getMicroTaskProvider('gemiad');
-  const env = { GEMIAD_API_KEY: 'k', GEMIAD_SECRET_KEY: 's', GEMIAD_PLACEMENT_ID: 'p' };
+  const env = { GEMIAD_API_KEY: 'k', GEMIAD_SECRET_KEY: 's', GEMIAD_PLACEMENT_ID_API: 'p' };
   assert.equal(providerEnabled(provider, env), false);
   assert.equal(providerEnabled(provider, { ...env, GEMIAD_ENABLED: '1' }), true);
 });
@@ -338,7 +349,7 @@ test('GemiAd hosted wall tiles stay out of the unified feed', () => {
 });
 
 test('https feed URL carries placement and key without using the web wall placement', () => {
-  const url = gemiadOfferRequestUrl({ env: ENV, protocol: 'https' });
+  const url = gemiadOfferRequestUrl({ env: ENV });
   assert.equal(url.startsWith('https://api.gemiwall.com/api/offers/static?'), true);
   assert.equal(url.includes(PLACEMENT), true);
   assert.equal(url.includes('6b2b64890df2cf7b800fe6c7'), false);

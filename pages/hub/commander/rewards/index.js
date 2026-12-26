@@ -70,12 +70,32 @@ function Rewards({ playerId }) {
       if (body?.success !== true || body.error || !body.data) throw new Error('Invalid Rewards');
       return body.data;
     }
-    const [bal, tx] = await Promise.all([
+    const [bal, tx, myPromos] = await Promise.all([
       read('/api/commander/comps/balances'),
       read('/api/commander/comps/transactions?limit=20').catch(() => null),
+      read('/api/commander/player/my-promos-comps').catch(() => null),
     ]);
     if (!Array.isArray(bal.balances) || bal.balance == null || !Number.isFinite(Number(bal.balance))) throw new Error('Invalid Balance');
-    const primaryVenueId = bal.balances.find((row) => row?.venue_id)?.venue_id || null;
+    const seenVenues = new Set((bal.balances || []).map((b) => String(b.venue_id)));
+    const mergedBalances = [...(bal.balances || [])];
+    let mergedTotal = Number(bal.balance) || 0;
+    if (Array.isArray(myPromos?.venues)) {
+      for (const v of myPromos.venues) {
+        const vid = v?.venue?.id;
+        const liveBal = Number(v?.comps?.live_balance);
+        if (vid != null && !seenVenues.has(String(vid)) && Number.isFinite(liveBal) && liveBal > 0) {
+          seenVenues.add(String(vid));
+          mergedBalances.push({
+            venue_id: vid,
+            current_balance: liveBal,
+            lifetime_earned: Number(v?.comps?.lifetime_earned) || 0,
+            poker_venues: v.venue,
+          });
+          mergedTotal = Math.round((mergedTotal + liveBal) * 100) / 100;
+        }
+      }
+    }
+    const primaryVenueId = mergedBalances.find((row) => row?.venue_id)?.venue_id || null;
     let rates = null;
     if (primaryVenueId) {
       const rateRes = await fetch(`/api/commander/comps/rates?venue_id=${encodeURIComponent(primaryVenueId)}`, {
@@ -86,7 +106,16 @@ function Rewards({ playerId }) {
         rates = rateBody?.success ? rateBody.data : null;
       }
     }
-    return { ...bal, transactions: Array.isArray(tx?.transactions) ? tx.transactions : null, earnRate: rates?.rate_per_hour ?? null };
+    const promoEarnRate = Array.isArray(myPromos?.venues)
+      ? myPromos.venues.map((v) => v?.play_rewards?.rate_per_hour).find((r) => Number.isFinite(Number(r)) && Number(r) > 0) ?? null
+      : null;
+    return {
+      ...bal,
+      balance: mergedTotal,
+      balances: mergedBalances,
+      transactions: Array.isArray(tx?.transactions) ? tx.transactions : null,
+      earnRate: rates?.rate_per_hour ?? promoEarnRate ?? null,
+    };
   }, { shouldRetryOnError: false });
   const { balance, balances = [], lifetime_earned: lifetimeEarned = 0, total_hours: hoursPlayed = 0, transactions, earnRate } = swrData || {};
   const options = balances.filter(row => row?.venue_id && Number(row.current_balance) > 0);

@@ -51,3 +51,36 @@ test('Marketplace listing, detail and account surfaces compile with V2 corners a
     assert.ok(frames > 0, module);
   }
 });
+
+test('training controls inherit silver while the image header stays protected', () => {
+  const css = readFileSync('styles/smarterdesign.css', 'utf8').split('/* Matte Silver V2.').pop();
+  assert.match(css, /\.sp-training-image-header/);
+  assert.doesNotMatch(css, /\.sp-training-head\b/);
+  const board = readFileSync('src/components/training/academy/AcademyStudyGroupBoard.jsx', 'utf8');
+  assert.doesNotMatch(board, /Back To Poker Academy/);
+  assert.match(board, /Sign In To Start Or Join/);
+});
+
+test('personal and creator collections use flowing titles and readable text', () => {
+  for (const file of ['pages/hub/reels/saved.js', 'pages/hub/reels/my-reels.js',
+    'src/components/video-rights/VideoCreatorRightsConsole.jsx']) {
+    assert.match(readFileSync(file, 'utf8'), /<VideoLibraryConsole\s+responsive\b/);
+  }
+  const css = readFileSync('src/components/video-library/console/VideoLibraryConsole.module.css', 'utf8');
+  assert.match(css, /\.workspace \.dataFace\s*\{[^}]*white-space: normal/);
+  assert.doesNotMatch(css, /#ffd700/i);
+});
+
+test('signed-out Creator Studio offers sign-in without a failed request or ledger actions', () => {
+  const source = readFileSync('src/components/video-rights/VideoCreatorRightsConsole.jsx', 'utf8');
+  assert.match(source, /if \(authReady && user\?\.id\) load\(\)/);
+  assert.match(source, /signedOut \? 'Sign In Required'/);
+  assert.match(source, /signedOut \? 'cap' : 'plates'/);
+});
+
+test('long archive identifiers can wrap on phones without truncation', () => {
+  const report = readFileSync('pages/research/[slug].js', 'utf8');
+  const links = report.slice(report.indexOf("flexWrap: 'wrap'"), report.indexOf('{report.swhid ||', report.indexOf('<main')));
+  assert.match(links, /overflowWrap: 'anywhere'/);
+  assert.doesNotMatch(links, /textOverflow: 'ellipsis'/);
+});

@@ -100,3 +100,11 @@
   line-height: 1.5;
   color: #e2e8f0;
 }
+.steps { min-width: 0; max-height: 34svh; overflow-y: auto; }
+.steps summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+.steps button { width: 100%; display: grid; grid-template-columns: 4ch 1fr; gap: 12px; padding: 10px;
+  min-height: 44px; text-align: left; cursor: pointer; background: #091c32; color: var(--sd-white-ink);
+  border: 0; border-bottom: 1px solid #375272; font: 500 1rem/1.4 Inter, system-ui, sans-serif; }
+.steps button span:first-child { font-variant-numeric: tabular-nums; color: var(--sd-ice); }
+.steps button[aria-current=step] { background: var(--sd-cobalt-3); box-shadow: inset 3px 0 var(--sd-ice); }
+.steps button:focus-visible { outline: 2px solid var(--sd-ice); outline-offset: -2px; }

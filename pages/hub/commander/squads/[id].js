@@ -3,14 +3,15 @@
  * View and manage a specific squad
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { extractSquadFromPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
 import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   ChevronLeft,
@@ -30,7 +31,9 @@ import {
 } from 'lucide-react';
 
 function isConfirmedMember(member) {
-  return ['confirmed', 'joined', 'accepted'].includes(String(member?.status || member?.member_status || '').toLowerCase());
+  return ['confirmed', 'joined', 'accepted', 'active'].includes(
+    String(member?.status || member?.member_status || '').toLowerCase()
+  );
 }
 
 function MemberCard({ member, leaderId, onRemove, canRemove }) {
@@ -38,6 +41,7 @@ function MemberCard({ member, leaderId, onRemove, canRemove }) {
     confirmed: 'bg-[#10B981]/10 text-[#10B981]',
     joined: 'bg-[#10B981]/10 text-[#10B981]',
     accepted: 'bg-[#10B981]/10 text-[#10B981]',
+    active: 'bg-[#10B981]/10 text-[#10B981]',
     pending: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     invited: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     declined: 'bg-[#EF4444]/10 text-[#EF4444]'
@@ -90,7 +94,8 @@ function MemberCard({ member, leaderId, onRemove, canRemove }) {
 
 export default function SquadDetailPage() {
   const router = useRouter();
-  const { id } = router.query;
+  const rawId = Array.isArray(router.query.id) ? router.query.id[0] : router.query.id;
+  const squadId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
 
   const [loading, setLoading] = useState(true);
   const [rawSquad, setRawSquad] = useState(null);
@@ -100,7 +105,10 @@ export default function SquadDetailPage() {
   const [error, setError] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
 
-  const { user: authUser, checking: authChecking } = useRequireAuth(`/hub/commander/squads/${id}`);
+  const authRedirectPath = squadId
+    ? `/hub/commander/squads/${encodeURIComponent(squadId)}`
+    : '/hub/commander/squads';
+  const { user: authUser, checking: authChecking } = useRequireAuth(authRedirectPath);
   useTrainingBus('squad-detail');
 
   const viewerId = authUser?.id || userId || null;
@@ -113,60 +121,69 @@ export default function SquadDetailPage() {
     return normalizeSquadRecord({ ...rawSquad, members: rawMembers }, viewerId);
   }, [rawSquad, viewerId]);
 
-  useEffect(() => {
-    if (authUser?.id) setUserId(authUser.id);
-    if (id && !authChecking) {
-      const _c = new AbortController();
-      fetchSquad(_c.signal);
-      return () => _c.abort();
-    }
-  }, [id, authChecking, authUser]);
+  const resolveBearerToken = useCallback(async () => {
+    const fresh = await getFreshAccessToken().catch(() => null);
+    return fresh || getAccessToken() || null;
+  }, []);
 
-  // Realtime listener - live updates for squads/[id].js
-  useEffect(() => {
-    if (!id) return;
-    const ch = supabase
-      .channel(`squad:${id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_group_members', filter: `group_id=eq.${id}` }, () => { fetchSquad(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_groups', filter: `id=eq.${id}` }, () => { fetchSquad(); })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, [id]);
-
-  function showTransientError(msg) {
+  const showTransientError = useCallback((msg) => {
     setError(msg);
     setTimeout(() => setError(null), 4000);
-  }
+  }, []);
 
-  async function fetchSquad(signal) {
-    setLoading(true);
+  const fetchSquad = useCallback(async (maybeSignal) => {
+    if (!squadId) return;
+    const signal = (typeof AbortSignal !== 'undefined' && maybeSignal instanceof AbortSignal)
+      ? maybeSignal
+      : undefined;
     try {
-      const token = getAccessToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(id)}`, {
+      const token = await resolveBearerToken();
+      const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}`, {
         ...(signal ? { signal } : {}),
-        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: 'no-store',
       });
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (signal?.aborted) return;
 
-      if (data.success && (data.data?.squad || data.squad)) {
-        setRawSquad(data.data?.squad || data.squad);
+      const extracted = extractSquadFromPayload(data) || data?.data?.squad || data?.squad || null;
+      if (res.ok && data?.success && extracted) {
+        setRawSquad(extracted);
         setError(null);
       } else {
-        setError(data.error?.message || 'Squad Not Found');
+        setError(data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Squad Not Found');
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;
       console.warn('Fetch squad failed:', err);
       setError('Failed To Load Squad');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }
+  }, [squadId, resolveBearerToken]);
+
+  useEffect(() => {
+    if (authUser?.id) setUserId(String(authUser.id));
+    if (!router.isReady || !squadId || authChecking) return undefined;
+    const controller = new AbortController();
+    setLoading(true);
+    fetchSquad(controller.signal);
+    return () => controller.abort();
+  }, [router.isReady, squadId, authChecking, authUser?.id, fetchSquad]);
+
+  // Realtime listener - live updates for squads/[id].js
+  useEffect(() => {
+    if (!router.isReady || !squadId) return undefined;
+    const ch = supabase
+      .channel(`squad:${squadId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_group_members', filter: `group_id=eq.${squadId}` }, () => { fetchSquad(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_groups', filter: `id=eq.${squadId}` }, () => { fetchSquad(); })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [router.isReady, squadId, fetchSquad]);
 
   async function handleCopyCode() {
     if (!squad?.invite_code) return;
-
     try {
       await navigator.clipboard.writeText(squad.invite_code);
       setCopied(true);
@@ -183,11 +200,11 @@ export default function SquadDetailPage() {
     }
 
     const shareUrl = `${window.location.origin}/hub/commander/squads/join/${encodeURIComponent(squad.invite_code)}`;
-    const venueLabel = squad.venue_name || 'Poker Room';
+    const venueLabel = squad.venue_name || squad.poker_venues?.name || 'Poker Room';
     const shareData = {
       title: squad.name || 'Join My Squad',
       text: `Join My Poker Squad For ${squad.stakes || ''} ${(squad.game_type || 'NLH').toUpperCase()} At ${venueLabel}!`,
-      url: shareUrl
+      url: shareUrl,
     };
 
     try {
@@ -205,25 +222,26 @@ export default function SquadDetailPage() {
   }
 
   async function handleJoinWaitlist() {
-    if (!squad) return;
+    if (!squad || !squadId) return;
 
     setActionLoading(true);
+    setError(null);
     try {
-      const token = getAccessToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(id)}/submit`, {
+      const token = await resolveBearerToken();
+      const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/submit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        }
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
 
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
+      if (res.ok && data?.success) {
         busEmit.dataMutated('squads');
         fetchSquad();
       } else {
-        showTransientError(data.error?.message || 'Failed To Join Waitlist');
+        showTransientError(data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Failed To Join Waitlist');
       }
     } catch (err) {
       console.warn('Join waitlist failed:', err);
@@ -234,7 +252,7 @@ export default function SquadDetailPage() {
   }
 
   function requestRemoveMember(memberId, memberName = 'This Member') {
-    if (!memberId) return;
+    if (!memberId || !squadId) return;
     setConfirmModal({
       title: 'Remove Squad Member',
       message: `Remove ${memberName} From The Squad?`,
@@ -243,14 +261,14 @@ export default function SquadDetailPage() {
         setConfirmModal(null);
         setActionLoading(true);
         try {
-          const token = getAccessToken();
-          const res = await fetch(`/api/commander/squads/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(String(memberId))}`, {
             method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` }
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
           });
 
           const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.success) {
+          if (!res.ok || !data?.success) {
             showTransientError(data?.error?.message || 'Failed To Remove Member');
             return;
           }
@@ -267,6 +285,7 @@ export default function SquadDetailPage() {
   }
 
   function requestDisbandSquad() {
+    if (!squadId) return;
     setConfirmModal({
       title: 'Disband Squad',
       message: 'Disband This Squad Permanently? This Action Cannot Be Undone.',
@@ -275,18 +294,18 @@ export default function SquadDetailPage() {
         setConfirmModal(null);
         setActionLoading(true);
         try {
-          const token = getAccessToken();
-          const res = await fetch(`/api/commander/squads/${encodeURIComponent(id)}`, {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}`, {
             method: 'DELETE',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
-            body: JSON.stringify({ player_id: viewerId })
+            body: JSON.stringify({ player_id: viewerId }),
           });
 
           const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.success) {
+          if (!res.ok || !data?.success) {
             showTransientError(data?.error?.message || 'Failed To Disband Squad');
             return;
           }
@@ -303,6 +322,7 @@ export default function SquadDetailPage() {
   }
 
   function requestLeaveSquad() {
+    if (!squadId) return;
     setConfirmModal({
       title: 'Leave Squad',
       message: 'Leave This Squad And Release Your Spot?',
@@ -311,14 +331,14 @@ export default function SquadDetailPage() {
         setConfirmModal(null);
         setActionLoading(true);
         try {
-          const token = getAccessToken();
-          const res = await fetch(`/api/commander/squads/${encodeURIComponent(id)}/leave`, {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/leave`, {
             method: 'POST',
-            headers: { Authorization: `Bearer ${token}` }
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
           });
 
           const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.success) {
+          if (!res.ok || !data?.success) {
             showTransientError(data?.error?.message || 'Failed To Leave Squad');
             return;
           }
@@ -334,44 +354,58 @@ export default function SquadDetailPage() {
     });
   }
 
+  const pageHead = (
+    <SEOHead
+      title="Squad Details"
+      description="Smarter.Poker - The Future Of The Game."
+      noindex={true}
+    />
+  );
+
   if (loading) {
     return (
-      <div className="cmd-page flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
-      </div>
+      <>
+        {pageHead}
+        <div className="cmd-page flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
+        </div>
+      </>
     );
   }
 
   if (error && !squad) {
     return (
-      <div className="cmd-page">
-        <header className="cmd-header-bar">
-          <div className="max-w-lg mx-auto px-4 py-3">
-            <h1 className="text-lg font-bold text-white">Squad Details</h1>
-          </div>
-        </header>
-        <main className="max-w-lg mx-auto px-4 py-12 text-center">
-          <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-white mb-2">Squad Not Found</h2>
-          <p className="text-[#9FB3C8] mb-4">{error}</p>
-          <button
-            type="button"
-            onClick={() => router.push('/hub/commander/squads')}
-            className="cmd-btn cmd-btn-primary"
-          >
-            Back To Squads
-          </button>
-        </main>
-      </div>
+      <>
+        {pageHead}
+        <div className="cmd-page">
+          <header className="cmd-header-bar">
+            <div className="max-w-lg mx-auto px-4 py-3">
+              <h1 className="text-lg font-bold text-white">Squad Details</h1>
+            </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-12 text-center">
+            <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-4" />
+            <h2 className="text-xl font-bold text-white mb-2">Squad Not Found</h2>
+            <p className="text-[#9FB3C8] mb-4">{error}</p>
+            <button
+              type="button"
+              onClick={() => router.push('/hub/commander/squads')}
+              className="cmd-btn cmd-btn-primary"
+            >
+              Back To Squads
+            </button>
+          </main>
+        </div>
+      </>
     );
   }
 
-  const members = squad?.members || [];
+  const members = squad?.members || squad?.commander_waitlist_group_members || [];
   const confirmedCount = members.filter(isConfirmedMember).length;
   const squadStatus = squad?.status || squad?.group_status || 'forming';
   const leaderId = squad?.leader_id || squad?.created_by || null;
   const isLeader = Boolean(squad?.is_leader || (viewerId && leaderId && String(leaderId) === String(viewerId)));
-  const isMember = members.some(m => viewerId && String(m.player_id || m.user_id || m.id) === String(viewerId));
+  const isMember = members.some((m) => viewerId && String(m.player_id || m.user_id || m.id) === String(viewerId));
   const canJoinWaitlist = squadStatus === 'forming' && confirmedCount >= 2;
   const hasInviteCode = Boolean(squad?.invite_code);
 
@@ -388,11 +422,7 @@ export default function SquadDetailPage() {
   return (
     <CommanderPageShell>
     <>
-      <SEOHead
-        title="Squad Details"
-        description="Smarter.Poker - The Future Of The Game."
-        noindex={true}
-      />
+      {pageHead}
 
       <div className="cmd-page">
         {/* Error Banner */}
@@ -448,7 +478,7 @@ export default function SquadDetailPage() {
                 </p>
                 <p className="text-[#9FB3C8] flex items-center gap-1 mt-1">
                   <MapPin className="w-4 h-4" />
-                  {squad?.venue_name || 'Poker Room'}
+                  {squad?.venue_name || squad?.poker_venues?.name || 'Poker Room'}
                 </p>
               </div>
               {squad?.position && (squadStatus === 'waiting' || squadStatus === 'submitted') && (
@@ -584,8 +614,8 @@ export default function SquadDetailPage() {
               <ul className="space-y-2 text-sm text-[#9FB3C8]">
                 <li className="flex items-center justify-between">
                   <span>Prefer Same Table</span>
-                  <span className={squad.prefer_same_table ? 'text-[#10B981]' : 'text-[#9FB3C8]'}>
-                    {squad.prefer_same_table ? 'Yes' : 'No'}
+                  <span className={squad.prefer_same_table !== false ? 'text-[#10B981]' : 'text-[#9FB3C8]'}>
+                    {squad.prefer_same_table !== false ? 'Yes' : 'No'}
                   </span>
                 </li>
                 <li className="flex items-center justify-between">

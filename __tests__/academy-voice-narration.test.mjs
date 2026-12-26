@@ -259,3 +259,7 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
     assert.ok(uploader.includes(needle), needle);
   }
 });
+
+test('Spanish lesson numbers keep uno before a verb while card quantities agree', () => {
+  assert.equal(speakable('En la lección 1 viste 1 carta.', 'es'), 'En la lección uno viste una carta.');
+});

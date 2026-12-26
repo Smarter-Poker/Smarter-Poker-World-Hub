@@ -47,7 +47,7 @@ export default function AcademyShellHeader({
             <img src={SD_HEADER_HELP_ICON} width="36" height="37" alt="Help" />
           </button>
         ) : (
-          <BankrollHelp title={pageTitle || 'Poker Academy'} section="poker-academy">
+          <BankrollHelp title={pageTitle || 'Poker Academy'}>
             {helpContent || <p>Open A Chapter To Choose A Lesson, Or Use The Academy Menu For Videos, Practice And Study Tools.</p>}
           </BankrollHelp>
         )}

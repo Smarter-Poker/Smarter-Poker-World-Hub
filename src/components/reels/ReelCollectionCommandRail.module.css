@@ -1,5 +1,10 @@
 .rail {
     display: grid;
+    width: 100%;
+    max-width: 1000px;
+    margin-inline: auto;
+    box-sizing: border-box;
+    padding: 12px 6px;
     gap: 8px;
     min-width: 0;
     padding-block-end: 12px;
@@ -7,52 +12,46 @@
     font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif;
 }
 .label {
-    color: #45adff;
-    font-size: 11px;
+    color: #86daff;
+    font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.16em;
     text-transform: uppercase;
 }
 
-.track {
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    overflow-x: auto;
-    padding-block: 4px 8px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overscroll-behavior-inline: contain;
-}
 
-.track::-webkit-scrollbar {
-    display: none;
+.track {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .command {
-    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
     min-height: 44px;
-    padding: 13px 10px 9px;
-    border-block-end: 3px solid transparent;
-    color: #9aa5b3;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    line-height: 1;
+    padding: 4px;
+    border: 1px solid #73899e;
+    border-radius: var(--sd-body-radius, 10px);
+    background: #0c2033;
+    color: #e2edfa;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
     text-decoration: none;
-    text-transform: uppercase;
-    scroll-snap-align: start;
     touch-action: manipulation;
 }
 
-.command[aria-current='page'] {
-    border-block-end-color: #45adff;
-    color: #f4f7fb;
-    text-shadow: 0 0 9px rgb(69 173 255 / 70%);
+.command:hover, .command:active {
+    background: #173552;
 }
 
-.command:active {
-    color: #45adff;
+.command[aria-current='page'] {
+    background: #104ba4;
+    border-color: #a3b2be;
+    color: white;
 }
 
 .command:focus-visible {
@@ -60,16 +59,6 @@
     outline-offset: 2px;
 }
 
-@media (min-width: 760px) {
-    .track {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        overflow: visible;
-    }
-
-    .command {
-        display: grid;
-        place-items: center;
-        text-align: center;
-    }
+@media (min-width: 900px) {
+    .track { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 }

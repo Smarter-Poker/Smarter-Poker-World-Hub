@@ -412,7 +412,7 @@ test('no path gives a player abroad a task stored for the United States', async 
 });
 
 test('a survey link belongs to one player: it is never stored, and never read back from the catalog', async () => {
-  const perPlayer = ['rapidoreach', 'cpx', 'bitlabs'];
+  const perPlayer = ['rapidoreach', 'cpx', 'bitlabs', 'primesurveys', 'perkox'];
   for (const id of perPlayer) {
     assert.equal(getMicroTaskProvider(id).perPlayer, true, id);
     const url = `https://www.rapidoreach.com/ofw/api-surveys/?api_respondent_id=${USER}`;

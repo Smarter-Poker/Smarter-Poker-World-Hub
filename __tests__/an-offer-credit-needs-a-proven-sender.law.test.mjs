@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ogadsAffSub4 } from '../src/lib/offerwall/crypto.mjs';
-import { OGADS_POSTBACK_IPS } from '../src/lib/offerwall/ogads.mjs';
+import { ogadsPostbackIps } from '../src/lib/offerwall/ogads.mjs';
 import { OFFERWALL_PROVIDERS, getProvider } from '../src/lib/offerwall/providers.mjs';
 import { receivePartnerMessage } from '../src/lib/offerwall/postbackInbox.mjs';
 import { fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
@@ -23,7 +23,7 @@ const ENV = {
   OGADS_POSTBACK_IPS: undefined,
   SUPABASE_SERVICE_ROLE_KEY: 'unit-test-service-role-key-0123456789',
 };
-const SENDER = OGADS_POSTBACK_IPS[0];
+const SENDER = '198.51.100.20';
 const PLAYER_IP = '203.0.113.9';
 
 function conversion(extra = {}) {
@@ -81,17 +81,21 @@ async function call({ ip, query = {}, opened = true, env = {} }) {
   });
 }
 
-test('a conversion from an OGAds host credits its payout', async () => {
-  const { res, settled, held } = await call({ ip: SENDER });
+test('a signed OGAds conversion credits when no IP allowlist is configured', async () => {
+  const { res, settled, held } = await call({ ip: PLAYER_IP });
   assert.equal(res.statusCode, 200);
   assert.equal(settled[0].p_kind, 'credit');
   assert.equal(settled[0].p_diamonds, 125);
   assert.equal(held.length, 0);
 });
 
-test('the same conversion from anywhere else never credits, whatever it claims', async () => {
+test('when OGADS_POSTBACK_IPS is set, a conversion from anywhere else never credits', async () => {
   for (const query of [{}, { payout: '500' }, { secret: 'guess' }, { status: 'credited' }]) {
-    const { res, settled, held, activity } = await call({ ip: PLAYER_IP, query });
+    const { res, settled, held, activity } = await call({
+      ip: PLAYER_IP,
+      query,
+      env: { OGADS_POSTBACK_IPS: SENDER },
+    });
     assert.equal(res.statusCode, 200);
     assert.equal(settled.length, 1);
     assert.equal(settled[0].p_kind, 'pending');
@@ -99,17 +103,19 @@ test('the same conversion from anywhere else never credits, whatever it claims',
     assert.equal(held.length, 1, 'an operator is told');
     assert.equal(activity.length, 0, 'the offer is not marked finished');
   }
+  assert.deepEqual(ogadsPostbackIps({ OGADS_POSTBACK_IPS: `${SENDER}, 203.0.113.10` }), [SENDER, '203.0.113.10']);
 });
 
 test('a held conversion is one row per player and offer, so repeating it adds nothing', async () => {
-  const first = await call({ ip: PLAYER_IP, query: { ran: 'a' } });
-  const second = await call({ ip: PLAYER_IP, query: { ran: 'b' } });
+  const env = { OGADS_POSTBACK_IPS: SENDER };
+  const first = await call({ ip: PLAYER_IP, query: { ran: 'a' }, env });
+  const second = await call({ ip: PLAYER_IP, query: { ran: 'b' }, env });
   assert.equal(first.settled[0].p_transaction_id, `held:44:${USER}`);
   assert.equal(second.settled[0].p_transaction_id, first.settled[0].p_transaction_id);
 });
 
 test('an unproven conversion for an offer the player never opened is refused', async () => {
-  const { res, settled, held } = await call({ ip: PLAYER_IP, opened: false });
+  const { res, settled, held } = await call({ ip: PLAYER_IP, opened: false, env: { OGADS_POSTBACK_IPS: SENDER } });
   assert.equal(res.statusCode, 403);
   assert.equal(settled.length + held.length, 0);
 });
@@ -117,13 +123,13 @@ test('an unproven conversion for an offer the player never opened is refused', a
 test('the shared secret proves the sender from any address, and an unset secret proves nothing', async () => {
   const env = { OGADS_POSTBACK_SECRET: 'shared-fixture' };
   assert.equal((await call({ ip: PLAYER_IP, query: { secret: 'shared-fixture' }, env })).settled[0].p_kind, 'credit');
-  assert.equal((await call({ ip: PLAYER_IP, query: { secret: '' } })).settled[0].p_kind, 'pending');
+  assert.equal((await call({ ip: PLAYER_IP, query: { secret: '' }, env: { ...env, OGADS_POSTBACK_IPS: SENDER } })).settled[0].p_kind, 'pending');
 });
 
-test('a missing address proves nothing', () => {
+test('a missing address still credits when the signed subid is valid and no allowlist is set', () => {
   const event = getProvider('ogads').parse({ query: conversion(), env: ENV });
-  assert.equal(event.kind, 'pending');
-  assert.equal(event.diamonds, 0);
+  assert.equal(event.kind, 'credit');
+  assert.equal(event.diamonds, 125);
 });
 
 test('every partner that moves Diamonds names a signature, secret or sender check', () => {

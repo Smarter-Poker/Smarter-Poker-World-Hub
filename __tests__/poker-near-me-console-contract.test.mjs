@@ -327,9 +327,10 @@ test('lobby, daily listings, discovery tools and location indexes use painted co
     assert.doesNotMatch(source, /<svg\b/i, `${name} cannot draw generic vector controls`);
     assert.doesNotMatch(source, /painted-controls-v1\/(?:button-(?:primary|secondary)\.png|search-well\.webp)/, 'no retired painted plate or well (2026-11-27)');
   }
-  assert.match(lobby, /PokerNearMeConsoleIcon/);
-  // #SMARTERDESIGN (2026-11-27): the lobby readouts are sd-metric tiles.
-  assert.match(lobby, /className="lobby-stat sd-metric"/);
+  assert.match(lobby, /<DiscoveryArt index=\{index\}/);
+  assert.match(lobby, /localRows\(tournaments, center, radius\)/);
+  assert.match(lobby, /localRows\(rooms, center, radius\)/);
+  assert.doesNotMatch(lobby, /lobby-stat sd-metric/);
   assert.match(daily, /PokerNearMePanelShell/);
   assert.match(more, /PokerNearMePanelShell/);
   assert.match(locations, /PokerNearMePanelShell/);

@@ -55,6 +55,10 @@ export const PROVIDERS_REPORTING_SCREENOUTS = Object.freeze([
   'cpx',
   'inbrain',
   'rapidoreach',
+  'torox',
+  'primesurveys',
+  'bradium',
+  'perkox',
 ]);
 
 export const LOW_RISK_CATEGORIES = Object.freeze([

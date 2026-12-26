@@ -2,11 +2,20 @@
 
 #SMARTERDESIGN is the Smarter.Poker interface used for the approved Club Arena console, Bankroll Manager, and Toke Tracker.
 
+## Poker Near Me visual standard (December 26, 2026)
+
+Use the [owner's three-screen Poker Near Me reference](../.agent/skills/smarterdesign/references/poker-near-me.webp) for #SMARTERDESIGN. Open it before styling and compare the rendered page at phone size. This direction supersedes earlier square panel and fixed nine-slice requirements for new interiors. Preserve locked navigation and the existing image header and help behavior.
+
+- Give primary destinations large, sculpted 3D artwork with recognizable silhouettes, polished silver, cobalt reflections, directional light and contact shadows. Use crisp transparent cutouts. Keep text live. Avoid generic glyphs, clip art and flat tiles.
+- Build depth with deep ink-navy surfaces, softly rounded steel edges, a white-blue top reflection and a shaded lower bevel. Ground the selected item with a concentrated pool of blue light and an accessible selected state.
+- Follow the left screen for three-across image tiles and a cinematic feature card. Use the center screen for layered controls and the right screen for compact rows with a dimensional object, a bold label and a clear action. Preserve generous touch targets.
+- Use bold white headings, silver secondary text and clear size contrast. Verify the visual hierarchy, crop, depth and legibility in the real page and its dialogs on mobile and desktop.
+
 ## Material and hierarchy
 
 Use an ink-navy canvas, a single continuous steel edge, cobalt for the selected control, and an ice-blue highlight. The page title sits inside the product. Keep the existing app header, footer and navigation in their established positions. Give the product its own title and meaningful artwork where available. Reuse a badge once. Remove leaves, diagonal neon slashes, duplicate artwork, overlapping frames and old background images underneath rebuilt panels.
 
-Use title case for interface labels. Preserve usernames, identifiers, real product names, units and conventional acronyms. Use strong condensed type for titles, readable labels for controls, and tabular figures for balances and statistics. Align comparable amounts on the same edge. Give each metric its unit and keep its label beside it, including on narrow phones.
+Use title case for interface labels. Preserve usernames, identifiers, real product names, units and conventional acronyms. Use strong bold type for titles, readable labels for controls, and tabular figures for balances and statistics. Align comparable amounts on the same edge. Give each metric its unit and keep its label beside it, including on narrow phones.
 
 ## Image headers
 

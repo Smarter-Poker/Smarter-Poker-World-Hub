@@ -2,6 +2,7 @@
  * Offerwall provider registry.
  *
  * A provider is enabled only when every env name in `requiredEnv` is set.
+ * A provider with `enabledFlag` also stays off until that flag is on.
  * Secrets stay on the server. Wall URLs are built server-side for the
  * signed-in player's stable user id (the Supabase auth UUID, lowercase).
  */
@@ -30,6 +31,8 @@ import {
   theoremReachHash,
   timewallHash,
   toroxPostbackHash,
+  bradiumSignatureValid,
+  perkoxPostbackSignature,
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsSenderProven, ogadsTransactionId } from './ogads.mjs';
@@ -90,6 +93,8 @@ function reconcileFlags(flags, usd, currency, share) {
 }
 
 export const PRIME_POSTBACK_IPS = Object.freeze(['168.119.57.82', '49.12.33.196', '49.13.14.251']);
+export const CPX_POSTBACK_IPS = Object.freeze(['157.90.97.92', '2a01:4f8:d0a:30ff::2']);
+export const REVBOOST_POSTBACK_IPS = Object.freeze(['3.210.230.219']);
 
 export const OFFERWALL_PROVIDERS = [
   {
@@ -180,7 +185,7 @@ export const OFFERWALL_PROVIDERS = [
       url.searchParams.set('secure_hash', cpxWallHash(userId, env.CPX_SECURE_HASH));
       return url.toString();
     },
-    parse({ query, env }) {
+    parse({ query, env, ip }) {
       const status = q(query, 'status');
       const reversal = status === '2';
       // Public CPX docs list status 1 completed and 2 canceled. If a live
@@ -203,9 +208,13 @@ export const OFFERWALL_PROVIDERS = [
         payoutUsd: num(q(query, 'amount_usd')),
         test: false,
         fraudFlags: reconcileFlags([], q(query, 'amount_usd'), q(query, 'amount_local'), share),
+        ipAllowlist: CPX_POSTBACK_IPS,
         // CPX signs a player's own link with the same rule, over the player id, and
         // the player can read it there. A transaction is never a player id.
-        verified: Boolean(hash) && !UUID_RE.test(q(query, 'trans_id').trim()) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
+        verified: Boolean(hash)
+          && !UUID_RE.test(q(query, 'trans_id').trim())
+          && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash)
+          && ipAllowed(ip, CPX_POSTBACK_IPS),
       };
     },
   },
@@ -625,18 +634,27 @@ export const OFFERWALL_PROVIDERS = [
     name: 'Prime',
     category: 'offers',
     kind: 'native',
-    requiredEnv: ['PRIME_SURVEYS_APP_KEY', 'PRIME_SURVEYS_POSTBACK_SECRET'],
-    frameHosts: ['https://partners.primeearn.com'],
+    requiredEnv: ['PRIME_SURVEYS_APP_KEY'],
+    enabledFlag: 'PRIMESURVEYS_ENABLED',
+    frameHosts: ['https://partners.primeearn.com', 'https://monetize.primeearn.com'],
     successBody: 'OK',
-    postbackUrl: 'https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&status={status}&reward={reward}&payout={payout}&offer_id={offer_hash}&offer_name={offer_name}&event_id={task_uuid}&event_name={task_name}',
-    buildWallUrl() {
-      return '';
+    postbackUrl: 'https://smarter.poker/api/offerwall/primesurveys?user={user}&tx_id={tx_id}&type={type}&reward={reward}&payout={payout}&task_id={task_id}',
+    buildWallUrl({ userId, env }) {
+      const app = String(env?.PRIME_SURVEYS_APP_KEY || '').trim();
+      const uid = String(userId || '').trim().toLowerCase();
+      if (!app || !UUID_RE.test(uid)) return '';
+      const url = new URL('https://monetize.primeearn.com/');
+      url.searchParams.set('app', app);
+      url.searchParams.set('uuid', uid);
+      return url.toString();
     },
     parse({ query, env, ip, requestUrl }) {
       const type = q(query, 'type');
       const status = q(query, 'status').toUpperCase();
       // Surveys: 1 complete, 2 screen-out, 3 bonus, 4 taken back.
       // Games: 3 bonus, 7 complete, 9 taken back, 11 on hold, 18 in progress.
+      // The survey dashboard has no {status} macro, so an empty status is a
+      // finished survey event and the outcome comes from type alone.
       const completed = !status || status === 'COMPLETED' || /^\{.*\}$/.test(status);
       let kind = 'pending';
       if (type === '4' || type === '9') kind = 'reversal';
@@ -645,22 +663,33 @@ export const OFFERWALL_PROVIDERS = [
       // A state prefix (u- r- p- c-) is dropped so every call about one
       // payment carries the same id.
       const transactionId = q(query, 'tx_id').replace(/^[urpc]-/i, '');
+      const eventId = q(query, 'event_id', 'task_uuid', 'task_id');
       // The docs do not say if a survey payout is dollars or cents, so the
       // reward, which is already our currency, is the only amount paid.
-      const reward = Math.abs(diamondsFromProviderCurrency(q(query, 'reward'), readShare(env, 'primesurveys')));
+      const rewardRaw = q(query, 'reward');
+      const payoutRaw = q(query, 'payout');
+      const reward = Math.abs(diamondsFromProviderCurrency(rewardRaw, readShare(env, 'primesurveys')));
+      const payoutUsd = num(payoutRaw);
+      const primePaidScreenout = kind === 'screenout' && (reward > 0 || payoutUsd > 0);
+      const secret = String(env.PRIME_SURVEYS_POSTBACK_SECRET || '').trim();
+      const ipOk = ipAllowed(ip, PRIME_POSTBACK_IPS);
+      const hashOk = Boolean(secret)
+        && safeEqual(primeUrlHash(requestUrl, secret), q(query, 'hash').toLowerCase());
       return {
         userId: q(query, 'user'),
         transactionId,
         referenceId: transactionId,
+        eventId,
         kind,
-        diamonds: kind === 'reversal' ? -reward : kind === 'pending' ? 0 : reward,
-        offerId: q(query, 'offer_id'),
-        payoutUsd: 0,
+        diamonds: kind === 'reversal' ? -reward : kind === 'pending' ? 0 : kind === 'screenout' && !primePaidScreenout ? 0 : reward,
+        offerId: q(query, 'offer_id', 'offer_hash'),
+        payoutUsd: kind === 'screenout' && !primePaidScreenout ? 0 : payoutUsd,
         test: false,
         fraudFlags: [],
         ipAllowlist: PRIME_POSTBACK_IPS,
-        verified: safeEqual(primeUrlHash(requestUrl, env.PRIME_SURVEYS_POSTBACK_SECRET), q(query, 'hash').toLowerCase())
-          && ipAllowed(ip, PRIME_POSTBACK_IPS),
+        // Prime's survey dashboard shows no postback secret. When the salt is
+        // unset, the published sender IPs are the proof.
+        verified: ipOk && (secret ? hashOk : true),
       };
     },
   },
@@ -939,6 +968,144 @@ export const OFFERWALL_PROVIDERS = [
       return parseMyleadPostback({ query, body, headers, env, ip });
     },
   },
+  {
+    id: 'bradium',
+    name: 'RevBoost / Bradium',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['BRADIUM_WALL_ID', 'BRADIUM_WHSEC', 'BRADIUM_PUBLISHER_ID'],
+    frameHosts: ['https://wall.bradium.com'],
+    successBody: '{"ok":true}',
+    failureBody: 'Invalid signature',
+    postbackUrl: 'https://smarter.poker/api/offerwall/bradium',
+    buildWallUrl({ userId, env }) {
+      return `https://wall.bradium.com/embed/${encodeURIComponent(env.BRADIUM_WALL_ID)}?user_id=${encodeURIComponent(userId)}`;
+    },
+    parse({ body, rawBody, headers, env }) {
+      const payload = body && typeof body === 'object' ? body : {};
+      const header = headers?.['x-bradium-signature'] || headers?.['X-Bradium-Signature'] || '';
+      const share = readShare(env, 'bradium');
+      const amount = num(payload.currency_amount);
+      const diamonds = diamondsFromProviderCurrency(Math.abs(amount), share);
+      const event = String(payload.event || '');
+      const mode = String(payload.mode || '');
+      const test = mode === 'test' || event === 'reward.test' || String(payload.status || '') === 'test';
+      const reversal = event === 'reward.reversed' || String(payload.status || '') === 'reversed';
+      const credit = event === 'reward.credited' || String(payload.status || '') === 'credited';
+      const publisherOk = String(payload.publisher_id || '') === String(env.BRADIUM_PUBLISHER_ID || '').trim();
+      return {
+        userId: String(payload.user_id || ''),
+        offerId: String(payload.offer_id || ''),
+        transactionId: String(payload.txn_id || ''),
+        referenceId: String(payload.txn_id || ''),
+        kind: test ? 'pending' : reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: test ? 0 : reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: Math.abs(amount) / 100,
+        test,
+        fraudFlags: [],
+        verified: publisherOk && bradiumSignatureValid({
+          header,
+          rawBody: rawBody || '',
+          secret: env.BRADIUM_WHSEC,
+        }),
+      };
+    },
+  },
+  {
+    id: 'perkox',
+    name: 'PerkOX',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['PERKOX_POSTBACK_SECRET'],
+    frameHosts: ['https://wall.perkox.com', 'https://tracking.perkox.com'],
+    successBody: 'OK',
+    failureBody: 'Invalid signature',
+    postbackUrl: 'https://smarter.poker/api/offerwall/perkox?user_id={player_id}&amount={reward_amount}&payout={payout}&click_id={click_id}&conversion_id={conversion_id}&status={status}&signature={signature}&offer_id={offer_id}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status').trim().toLowerCase();
+      const payout = q(query, 'payout');
+      const share = readShare(env, 'perkox');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: payout,
+        currency: q(query, 'amount', 'reward_amount'),
+        share,
+      });
+      const reversal = status === 'reversed' || status === 'rejected' || num(payout) < 0;
+      const screenout = !reversal && isScreenoutSignal(status);
+      const credit = !reversal && !screenout && (status === 'approved' || status === '');
+      const clickId = q(query, 'click_id');
+      const conversionId = q(query, 'conversion_id', 'transaction_id');
+      const expected = perkoxPostbackSignature({
+        clickId,
+        conversionId,
+        payout,
+        status: q(query, 'status'),
+        secret: env.PERKOX_POSTBACK_SECRET,
+      });
+      return {
+        userId: q(query, 'user_id', 'player_id'),
+        offerId: q(query, 'offer_id'),
+        transactionId: conversionId,
+        referenceId: conversionId,
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit || screenout ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(query, share),
+        payoutUsd: num(payout),
+        test: false,
+        fraudFlags: [],
+        verified: Boolean(q(query, 'signature', 'sig'))
+          && safeEqual(expected, q(query, 'signature', 'sig').toLowerCase()),
+      };
+    },
+  },
+  {
+    // ClickGo publisher postback. Dashboard fields: uid, campaign, order,
+    // event, s1-s7, payout. Public RevBoost guides also list {click_id},
+    // {offer_id}, {transaction_id}, {sub1} and {status}.
+    id: 'revboost',
+    name: 'RevBoost',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: [],
+    enabledFlag: 'REVBOOST_ENABLED',
+    frameHosts: [],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/revboost?uid={uid}&campaign={campaign}&order={order}&event={event}&payout={payout}&s1={s1}&s2={s2}&s3={s3}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, env, ip }) {
+      const payout = q(query, 'payout');
+      const share = readShare(env, 'revboost');
+      const diamonds = diamondsFromUsd(Math.abs(num(payout)), share);
+      const status = q(query, 'status').trim().toLowerCase();
+      const reversal = status === 'reversed' || status === 'rejected' || num(payout) < 0;
+      const pending = !reversal && (status === 'pending' || status === 'held');
+      const order = q(query, 'order', 'order_id', 'transaction_id', 'click_id');
+      const eventId = q(query, 'event', 'event_id');
+      const transactionId = order && eventId ? `${order}:${eventId}` : order;
+      const userId = [q(query, 'uid'), q(query, 's1'), q(query, 'sub1'), q(query, 'user_id')]
+        .map((value) => String(value || '').trim().toLowerCase())
+        .find((value) => UUID_RE.test(value)) || q(query, 'uid', 's1', 'sub1', 'user_id');
+      return {
+        userId,
+        offerId: q(query, 'campaign', 'campaign_id', 'offer_id'),
+        transactionId,
+        referenceId: transactionId,
+        eventId,
+        kind: reversal ? 'reversal' : pending ? 'pending' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : pending ? 0 : diamonds,
+        payoutUsd: Math.abs(num(payout)),
+        test: false,
+        fraudFlags: [],
+        ipAllowlist: REVBOOST_POSTBACK_IPS,
+        verified: ipAllowed(ip, REVBOOST_POSTBACK_IPS) && Boolean(transactionId) && Boolean(userId),
+      };
+    },
+  },
 ];
 
 function offerwallGgFields(query, body) {
@@ -1003,10 +1170,14 @@ export function getProvider(id) {
 }
 
 export function enabledProviders(env = process.env) {
-  return OFFERWALL_PROVIDERS.filter((provider) => (
-    envSet(env, provider.requiredEnv)
-    || (Array.isArray(provider.acceptedSecretEnv) && provider.acceptedSecretEnv.some((name) => envSet(env, [name])))
-  ));
+  return OFFERWALL_PROVIDERS.filter((provider) => {
+    const creds = provider.requiredEnv.length === 0
+      || envSet(env, provider.requiredEnv)
+      || (Array.isArray(provider.acceptedSecretEnv) && provider.acceptedSecretEnv.some((name) => envSet(env, [name])));
+    if (!creds) return false;
+    if (provider.enabledFlag && !flagOn(env[provider.enabledFlag])) return false;
+    return true;
+  });
 }
 
 function flagOn(value) {
@@ -1021,7 +1192,13 @@ export function visibleOfferwallProviders(env = process.env) {
   return enabledProviders(env).filter((provider) => (
     (provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED))
     && (provider.id !== 'gemiad' || flagOn(env.GEMIAD_ENABLED))
-    && (provider.id !== 'mylead' || env.MYLEAD_ENABLED === undefined || String(env.MYLEAD_ENABLED).trim() === '' || flagOn(env.MYLEAD_ENABLED))
+    && (provider.id !== 'mylead' || flagOn(env.MYLEAD_ENABLED))
+    && (provider.id !== 'cpx' || flagOn(env.CPX_ENABLED))
+    && (provider.id !== 'torox' || flagOn(env.TOROX_ENABLED))
+    && (provider.id !== 'primesurveys' || flagOn(env.PRIMESURVEYS_ENABLED))
+    && (provider.id !== 'bradium' || flagOn(env.BRADIUM_ENABLED))
+    && (provider.id !== 'perkox' || flagOn(env.PERKOX_ENABLED))
+    && (provider.id !== 'revboost' || flagOn(env.REVBOOST_ENABLED))
   ));
 }
 

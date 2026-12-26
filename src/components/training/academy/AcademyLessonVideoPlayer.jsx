@@ -132,9 +132,24 @@ export default function AcademyLessonVideoPlayer({ media, lang = 'en', autoPlay 
   // directly: a failed caption file offers a retry in the course language.
   const captionsOnRef = useRef(captionsOn);
   captionsOnRef.current = captionsOn;
+  // Read the actual text track, including its cue times. A separately
+  // authored transcript may join several cues and cannot supply offsets.
+  const [chapter, setChapter] = useState(null);
+  const [cueIndex, setCueIndex] = useState(-1);
   const trackRef = useCallback((element) => {
     if (!element) return;
-    element.addEventListener('load', () => { element.track.mode = captionsOnRef.current ? 'showing' : 'hidden'; });
+    element.addEventListener('load', () => {
+      if (element.parentElement !== videoRef.current) return;
+      const timed = element.track;
+      element.track.mode = captionsOnRef.current ? 'showing' : 'hidden';
+      const cues = Array.from(timed.cues || []);
+      setChapter({ element, cues });
+      const active = () => {
+        if (element.parentElement === videoRef.current) setCueIndex(cues.indexOf(timed.activeCues?.[0]));
+      };
+      timed.oncuechange = active;
+      active();
+    });
     element.addEventListener('error', () => setCaptionError(true));
   }, []);
 
@@ -352,6 +367,23 @@ export default function AcademyLessonVideoPlayer({ media, lang = 'en', autoPlay 
         </>}
       </p>
 
+      {!loadError && !captionError && chapter?.element?.parentElement === videoRef.current && chapter?.cues?.length > 1 &&
+        <details className={styles.steps}>
+          <summary>{lang === 'es' ? 'Repasar Paso A Paso' : 'Review Step By Step'}</summary>
+          {chapter.cues.map((cue, index) => (
+            <button key={index} type="button" data-training-raw-control="true"
+              aria-current={index === cueIndex ? 'step' : undefined}
+              onClick={() => {
+                const video = videoRef.current;
+                if (!video || !Number.isFinite(video.duration)) return;
+                video.currentTime = Math.min(cue.startTime, video.duration);
+                userPlay();
+              }}>
+              <span>{Math.floor(cue.startTime / 60)}:{String(Math.floor(cue.startTime % 60)).padStart(2, '0')}</span>
+              <AcademyCopy text={cue.text} />
+            </button>
+          ))}
+        </details>}
       <details className={styles.transcript} open={loadError || undefined}
         onToggle={(event) => { if (event.target === event.currentTarget) setTranscriptOpen(event.currentTarget.open); }}>
         <summary>{copy.transcript}</summary>

@@ -8,7 +8,9 @@ const ROOT = new URL('../', import.meta.url);
 const OP = '22222222-2222-4222-8222-222222222222';
 const ID = '33333333-3333-4333-8333-333333333333';
 const OWNER = '11111111-1111-4111-8111-111111111111';
+import * as localDiscovery from '../src/lib/poker-near-me/localDiscovery.mjs';
 function compile(path, deps = {}) {
+  if (path === 'src/components/poker-near-me/discoveryController.js') deps['../../lib/poker-near-me/localDiscovery.mjs'] = localDiscovery;
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(new URL(path, ROOT), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'module', 'exports', code)(name => { if (deps[name]) return deps[name]; throw new Error(`Unexpected dependency ${name}`); }, module, module.exports);

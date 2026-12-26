@@ -14,6 +14,7 @@ import { useRouter } from 'next/router';
 import SharedSEOHead, {
   schemas,
   normalizeCanonicalUrl,
+  toJsonLdDocument,
 } from '@smarter-poker/commander-shared/components/seo/SEOHead';
 import { productOgImage } from '../../lib/seo/productOgImage';
 
@@ -75,7 +76,25 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'home-game-director': ['players', 'buyin', 'rebuys', 'addons', 'stack', 'levelMins'],
 };
 
-export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
+export {
+  schemas,
+  toJsonLdDocument,
+  normalizeCanonicalUrl,
+} from '@smarter-poker/commander-shared/components/seo/SEOHead';
+
+/**
+ * Serialize JSON-LD safely for embedding inside an HTML <script type="application/ld+json">
+ * element. Escapes `<`, `>`, `&`, U+2028, and U+2029 as unicode escapes so
+ * user-authored strings containing `</script>` or `<!--` can never break out of `<head>`.
+ */
+export function serializeJsonLd(jsonLd) {
+  return JSON.stringify(toJsonLdDocument(jsonLd))
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
 
 export { PRODUCT_OG_IMAGES, productOgImage } from '../../lib/seo/productOgImage';
 
@@ -899,7 +918,14 @@ export default function SEOHead(props) {
   const localizedOgLocale = isSpanishRoute ? 'es_ES' : isPortugueseRoute ? 'pt_BR' : null;
 
   return (
-    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd} {...(suppressDefaultHreflang ? { canonical: undefined, path: undefined } : {})}>
+    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={undefined} {...(suppressDefaultHreflang ? { canonical: undefined, path: undefined } : {})}>
+      {normalizedJsonLd && (
+        <script
+          key="seo-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(normalizedJsonLd) }}
+        />
+      )}
       {suppressDefaultHreflang && normalizedCanonical && (
         <>
           <link key="canonical" rel="canonical" href={normalizedCanonical} />

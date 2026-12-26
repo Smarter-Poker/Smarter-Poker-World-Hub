@@ -67,9 +67,32 @@ import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { formatWalletDescriptionParts } from '../../lib/store/walletDescription.mjs';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 // #SMARTERDESIGN: chrome nine-slice surfaces, cobalt selection; see the header.
+import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 import styles from './DiamondWalletModal.module.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Decorative marks inherit the wallet's silver and ice palette.
+const walletPaths = {
+  close: 'M5 5L19 19M5 19L19 5',
+  buy: 'M3 12H21M12 3V21',
+  send: 'M2 10L22 2L14 22L11 13L2 10ZM11 13L22 2',
+  next: 'M9 5L16 12L9 19',
+  stats: 'M4 20V14H6V20ZM11 20V9H13V20ZM18 20V4H20V20Z',
+  search: 'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10ZM15 15L21 21',
+  gift: 'M3 12H21V7H3ZM5 12V21H19V12M12 21V7C4 7 6 0 10 4L12 7L14 4C18 0 20 7 12 7',
+  refund: 'M4 5V11H10M4 11A8 8 0 1 1 6 18',
+  diamond: 'M2 9L7 3H17L22 9L12 21ZM2 9H22M12 21L8 9L12 3L16 9Z',
+};
+
+function WalletMark({ name, size = 20 }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={walletPaths[name]} />
+    </svg>
+  );
+}
+
 // Transaction type config: labels and colors for a plain-language ledger.
 // ─────────────────────────────────────────────────────────────────────────────
 const MARKETPLACE_ANALYTICS_COLORS = [
@@ -681,6 +704,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
   const deferredFetchRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedTxId, setExpandedTxId] = useState(null); // ENH-B
+  const [showHelp, setShowHelp] = useState(false);
   const [showStats, setShowStats] = useState(false); // ENH-G
   const [pullDistance, setPullDistance] = useState(0); // ENH-E
   const [isRefreshing, setIsRefreshing] = useState(false); // ENH-E
@@ -1114,11 +1138,15 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
         setConfirmTransfer(null);
         return;
       }
+      if (showHelp) {
+        setShowHelp(false);
+        return;
+      }
       onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, popupData, confirmTransfer]);
+  }, [isOpen, onClose, popupData, confirmTransfer, showHelp]);
 
   // ── ENH-F: Persist filter selection ──
   const handleFilterChange = useCallback(
@@ -1445,6 +1473,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
       // Reset state when closing so next open starts fresh
       setSearchQuery('');
       setExpandedTxId(null);
+      setShowHelp(false);
       setShowStats(false);
       setPullDistance(0);
       setShowTransfer(false);
@@ -1585,7 +1614,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
    */
   const vipCaption = useMemo(() => {
     if (vipTier === 'lifetime' || vipTier === 'founder') {
-      return 'Lifetime VIP. Your Membership Never Expires.';
+      return 'Never Expires';
     }
     if (isVipStatus && vipExpirationDate) {
       const days = Math.ceil((new Date(vipExpirationDate) - new Date()) / 86400000);
@@ -1595,7 +1624,7 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
       return 'Your VIP Membership Has Expired. Renew To Restore Premium Features.';
     }
     if (isVipStatus) return 'Your VIP Membership Unlocks All Premium Features.';
-    return 'VIP Unlocks All Premium Features. Tap VIP To See What Is Included.';
+    return 'VIP Unlocks All Premium Features.';
   }, [vipTier, isVipStatus, vipExpirationDate]);
 
   // ── ENH-1: Group filtered transactions by date ──
@@ -1776,13 +1805,6 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
         aria-label="Diamond Wallet"
         className={`${styles.preserveIdentityScope} ${styles.wallet} ${styles.dialog}`}
       >
-        {/* Close button */}
-        <div className={styles.closeBar}>
-          {/* Close button */}
-          <button onClick={onClose} aria-label="Close" className={styles.closeBtn}>
-            Close
-          </button>
-        </div>
         {/* Scrollable Modal Content */}
         <div
           ref={scrollContainerRef}
@@ -1792,25 +1814,54 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
           onTouchCancel={handleTouchCancel}
           className={styles.scrollBody}
         >
-          {/* ═══════════════════════════════════════════════
-                     PREMIUM HEADER : Image-Backed Layout
-                ═══════════════════════════════════════════════ */}
-          <div className={styles.art}>
-            <img
-              className={styles.artImage}
-              src="/images/diamond-wallet-bg.jpg"
-              alt=""
-              aria-hidden="true"
-            />
+          <section className={styles.art} aria-label="Wallet Overview">
+            <img className={styles.artImage} src="/images/diamond-wallet-sapphire.webp" alt="" />
+            <button type="button" className={`${styles.help} sd-header-help`} data-focus-custom=""
+              aria-label="Diamond Wallet Help" aria-expanded={showHelp} onClick={() => setShowHelp((open) => !open)}>
+              <img src={SD_HEADER_HELP_ICON} alt="" />
+            </button>
+            <button type="button" onClick={onClose} aria-label="Close" className={styles.closeBtn}>
+              <WalletMark name="close" size={26} />
+            </button>
+            <h2 className={styles.title}>Diamond<br />Wallet</h2>
+            <div className={styles.artLabel}>Available Diamonds</div>
+            <div className={styles.artFigure}>{balance == null ? '…' : animatedBalance.toLocaleString()}</div>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={`${styles.artHitbox} ${styles.artHitboxBuy}`}
+                onClick={() => {
+                  onClose();
+                  onBuyClick?.();
+                }}
+              >
+                <WalletMark name="buy" /> Buy Diamonds
+              </button>
 
-            {/* Diamond Balance Overlay - measured to the plate bay */}
-            <div className={`${styles.artReadout} ${styles.artReadoutBalance}`}>
-              <div className={styles.artFigure}>{(animatedBalance ?? 0).toLocaleString()}</div>
-              <div className={styles.artLabel}>Available Diamonds</div>
+              <button
+                type="button"
+                className={`${styles.artHitbox} ${styles.artHitboxSend}`}
+                aria-expanded={showTransfer}
+                onClick={() => {
+                  setShowTransfer((value) => !value);
+                  fetchFriends();
+                }}
+              >
+                <WalletMark name="send" /> Send<span className={styles.srOnly}> Diamonds To A Friend</span>
+              </button>
+
             </div>
-
-            {/* VIP Expiration Overlay - measured to the plate bay */}
-            <div className={`${styles.artReadout} ${styles.artReadoutVip}`}>
+          </section>
+          {showHelp && (
+            <section className={styles.helpPanel} aria-label="Using Your Wallet">
+              <strong>Using Your Wallet</strong>
+              <p>Buy Diamonds Opens The Store. To Send Diamonds, Choose A Friend And An Amount, Then Review Before Confirming.</p>
+              <p>Search Checks Loaded Transactions. Filter By Date Or Type. Select A Row To View Or Copy A Receipt. Stats Shows Lifetime Activity.</p>
+            </section>
+          )}
+          <div className={styles.membership}>
+            <img alt="" src="/images/wallet-crown.png" width="48" height="44" />
+            <div className={styles.vipStatus}>
               {(() => {
                 let daysLeftText = '--';
                 let isVipActive = isVipStatus;
@@ -1853,143 +1904,13 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                   </div>
                 );
               })()}
+              <div className={styles.artCaption} aria-live="polite">
+                {vipCaption}
+              </div>
             </div>
-
-            {/*
-                        BUY AND SEND ARE REAL BUTTONS NOW.
-                        ═══════════════════════════════════════════════════════
-                        They were two bare `<div onClick>` laid over buttons
-                        PAINTED INTO the JPEG: no role, no tabIndex, no key
-                        handler, an accessible name only in `title`. So the two
-                        money controls of this wallet could not be reached by
-                        keyboard at all, and a screen reader announced nothing
-                        where the page's most important actions were. The
-                        artwork still draws them; these carry the behaviour, and
-                        `<button>` brings focus, Enter and Space with it.
-                    */}
-            <button
-              type="button"
-              className={`${styles.artHitbox} ${styles.artHitboxBuy}`}
-              onClick={() => {
-                onClose();
-                onBuyClick?.();
-              }}
-            >
-              <span className={styles.srOnly}>Buy Diamonds</span>
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.artHitbox} ${styles.artHitboxSend}`}
-              onClick={() => {
-                setShowTransfer((value) => !value);
-                fetchFriends();
-              }}
-            >
-              <span className={styles.srOnly}>Send Diamonds To A Friend</span>
-            </button>
-
-            {/*
-                        THE ARTWORK'S CAPTION IS COVERED, BECAUSE IT LIES.
-                        ═══════════════════════════════════════════════════════
-                        `diamond-wallet-bg.jpg` has "Your Vip Membership Unlocks
-                        All Premium Features For 30 Days" baked into its bottom
-                        strip - measured to start at 88.0% of the image height.
-                        It is shown to EVERY viewer, so a Lifetime VIP was told
-                        their membership runs out in 30 days, directly beneath a
-                        plate reading "Lifetime VIP". No code could correct a
-                        sentence painted into a raster, so the strip is masked
-                        and the truth is rendered over it from the viewer's own
-                        tier.
-                    */}
-            <div className={styles.artCaption} aria-live="polite">
-              {vipCaption}
-            </div>
-          </div>
-          <a className={`${styles.litKey} ${styles.passportEntry}`} href="/hub/daily-rewards?from=wallet">World Hub Passport <span aria-hidden="true">›</span></a>
-
-          {/* ENH-2: Search Bar */}
-          <div className={styles.searchWrap}>
-            <div className={styles.searchField}>
-              <input
-                data-preserve-case="true"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
-                placeholder="Search Transactions..."
-                aria-label="Search Transactions"
-                className={styles.searchInput}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className={styles.searchClear}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* R8-I4: Date Range Dropdown + Filter Bar + Stats Toggle */}
-          <div className={styles.filterRail}>
-            {/* Date Range Selector */}
-            <select
-              aria-label="Filter By Date Range"
-              value={dateRange}
-              onChange={(e) => {
-                const v = e.target.value;
-                setDateRange(v);
-                try {
-                  localStorage.setItem(DATE_RANGE_CACHE_KEY, v);
-                } catch (_) {
-                  console.warn('[App] Handled exception:', _?.message || _);
-                }
-              }}
-              className={`${styles.rangeSelect} ${dateRange !== 'all' ? styles.rangeSelectActive : ''}`}
-            >
-              {DATE_RANGE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value} className={styles.rangeOption}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            {FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => handleFilterChange(opt.value)}
-                aria-pressed={filter === opt.value}
-                className={`${styles.filterChip} ${filter === opt.value ? styles.filterChipOn : ''}`}
-              >
-                {/* H2: Show filter badge counts */}
-                {/* The number appears only when the SERVER has
-                                supplied it. It used to be gated on
-                                `transactions.length > 0`, which is why every
-                                badge described the loaded page; and `?? 0`
-                                turned "not counted yet" into the confident
-                                claim "you have none". A tab with an unknown
-                                size now shows its name alone. */}
-                {opt.label}
-                {filterCounts && typeof filterCounts[opt.value] === 'number'
-                  ? ` (${filterCounts[opt.value].toLocaleString()})`
-                  : ''}
-              </button>
-            ))}
-            {/* ENH-G: Stats toggle */}
-            <button
-              type="button"
-              onClick={() => setShowStats((v) => !v)}
-              aria-pressed={showStats}
-              aria-expanded={showStats}
-              className={`${styles.statsToggle} ${showStats ? styles.statsToggleOn : ''}`}
-            >
-              Stats
-            </button>
+            <a className={styles.passportEntry} href="/hub/daily-rewards?from=wallet">
+              World Hub Passport <WalletMark name="next" />
+            </a>
           </div>
 
           {/* H7: Diamond Transfer Panel: Type-to-search UX */}
@@ -2303,6 +2224,95 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
               )}
             </div>
           )}
+          <div className={styles.heading}>
+            <h3>Transactions</h3>
+            {/* ENH-G: Stats toggle */}
+            <button
+              type="button"
+              onClick={() => setShowStats((v) => !v)}
+              aria-pressed={showStats}
+              aria-expanded={showStats}
+              className={`${styles.statsToggle} ${showStats ? styles.statsToggleOn : ''}`}
+            >
+              <WalletMark name="stats" /> Stats
+            </button>
+          </div>
+          {/* ENH-2: Search Bar */}
+          <div className={styles.searchWrap}>
+            <div className={styles.searchField}>
+              <WalletMark name="search" />
+              <input
+                data-preserve-case="true"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
+                placeholder="Search Transactions..."
+                aria-label="Search Transactions"
+                className={styles.searchInput}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className={styles.searchClear}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            {/* Date Range Selector */}
+            <select
+              aria-label="Filter By Date Range"
+              value={dateRange}
+              onChange={(e) => {
+                const v = e.target.value;
+                setDateRange(v);
+                try {
+                  localStorage.setItem(DATE_RANGE_CACHE_KEY, v);
+                } catch (_) {
+                  console.warn('[App] Handled exception:', _?.message || _);
+                }
+              }}
+              className={`${styles.rangeSelect} ${dateRange !== 'all' ? styles.rangeSelectActive : ''}`}
+            >
+              {DATE_RANGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value} className={styles.rangeOption}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* R8-I4: Date Range Dropdown + Filter Bar + Stats Toggle */}
+          <div className={styles.filterRail}>
+            {FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleFilterChange(opt.value)}
+                aria-pressed={filter === opt.value}
+                className={`${styles.filterChip} ${filter === opt.value ? styles.filterChipOn : ''}`}
+              >
+                {/* H2: Show filter badge counts */}
+                {/* The number appears only when the SERVER has
+                                supplied it. It used to be gated on
+                                `transactions.length > 0`, which is why every
+                                badge described the loaded page; and `?? 0`
+                                turned "not counted yet" into the confident
+                                claim "you have none". A tab with an unknown
+                                size now shows its name alone. */}
+                {opt.label}
+                {filterCounts && typeof filterCounts[opt.value] === 'number'
+                  ? ` (${filterCounts[opt.value].toLocaleString()})`
+                  : ''}
+              </button>
+            ))}
+          </div>
+
+
 
           {/*
             * H5: THREE STATES, NOT TWO (2026-09-30, 10.86 rule 1).
@@ -2653,7 +2663,10 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
               </div>
             ) : (
               <>
-                {groupedTx.map((item, idx) => {
+                <div className={styles.columns} aria-hidden="true">
+                <span>Transaction</span><span>Time</span><span>Diamonds</span>
+              </div>
+              {groupedTx.map((item, idx) => {
                   // ── ENH-1: Date group header ──
                   if (item.type === 'header') {
                     return (
@@ -2673,6 +2686,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                   const isPositive = tx.amount >= 0;
                   const dt = new Date(tx.created_at);
 
+                  const mark = /gift|transfer/i.test(txType) ? (isPositive ? 'gift' : 'send')
+                    : /refund/i.test(txType) ? 'refund' : 'diamond';
                   const isExpanded = expandedTxId === tx.id;
 
                   return (
@@ -2708,10 +2723,16 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                       }}
                       className={`${styles.txRow} ${isExpanded ? styles.txRowOpen : ''}`}
                     >
-                      <div className={styles.txRowMain}>
+                      <div className={styles.txRowMain} role="button" tabIndex={0} aria-expanded={isExpanded}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            event.currentTarget.click();
+                          }
+                        }}>
                         {/* Details */}
                         <div className={styles.txBody}>
-                          <div className={styles.txLabel}>{marketplaceCopy(config.label)}</div>
+                          <div className={styles.txLabel}><WalletMark name={mark} size={19} />{marketplaceCopy(config.label)}</div>
                           <div className={styles.txDesc}>
                             {/* Phase 6: the ledger's own player line, never
                                 the raw description an operator wrote. */}
@@ -2721,7 +2742,11 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                           </div>
                         </div>
 
-                        {/* Amount + Time */}
+                        <span className={styles.txWhen}>
+                          {dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{' '}
+                          {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+
                         <div className={styles.txSide}>
                           <span
                             className={`${styles.txAmount} ${isPositive ? styles.txAmountIn : styles.txAmountOut}`}
@@ -2734,10 +2759,6 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                               Balance {tx.balance_after.toLocaleString()}
                             </span>
                           )}
-                          <span className={styles.txWhen}>
-                            {dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{' '}
-                            {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
                         </div>
                       </div>
 

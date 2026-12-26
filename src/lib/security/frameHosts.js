@@ -44,6 +44,12 @@ const FRAME_SOURCES = Object.freeze([
     'https://www.ogads.com',
     'https://ogtrk.net',
     'https://*.ogtrk.net',
+    'https://api.wall.torox.io',
+    'https://partners.primeearn.com',
+    'https://monetize.primeearn.com',
+    'https://wall.bradium.com',
+    'https://wall.perkox.com',
+    'https://tracking.perkox.com',
 ]);
 
 /** The directive exactly as the policy states it. */

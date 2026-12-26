@@ -4,10 +4,10 @@
  * Native in-app offers only. The hosted iframe / web wall is never returned.
  * getFallbackTile stays null.
  *
- * Offers feed: GET /api/offers/static?placementId=&apiKey=
- *   Try https://api.gemiwall.com first, then http://api.gemiwall.com on the
- *   server only. Rate limit is 5 requests per minute per placement, so the
- *   raw feed is cached.
+ * Offers feed: GET https://api.gemiwall.com/api/offers/static?placementId=&apiKey=
+ *   HTTPS only. Rate limit is 5 requests per minute per placement, so the
+ *   raw feed is cached well under that. The full URL is never logged: it
+ *   carries the API key.
  *
  * Click URL from the API contains [USER_ID]. Optional sub1 and sub2.
  *
@@ -19,7 +19,7 @@
  * Public GemiAd publisher docs sit behind the dashboard login. The live
  * static feed answers JSON. Hash verification uses the owner formula above.
  *
- * Required env: GEMIAD_API_KEY, GEMIAD_SECRET_KEY, GEMIAD_PLACEMENT_ID.
+ * Required env: GEMIAD_API_KEY, GEMIAD_SECRET_KEY, GEMIAD_PLACEMENT_ID_API.
  * GEMIAD_ENABLED must be on. A missing key or a flag that is not on hides
  * GemiAd with no player-facing error.
  */
@@ -41,12 +41,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const REQUEST_MS = 8000;
 export const OFFER_LIMIT = 1500;
 const MIN_RATING = 4;
-const FEED_CACHE_MS = 60 * 1000;
+const FEED_CACHE_MS = 90 * 1000;
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT = 5;
 export const GEMIAD_POSTBACK_IP = '64.226.92.208';
 export const GEMIAD_HTTPS_FEED = 'https://api.gemiwall.com/api/offers/static';
-export const GEMIAD_HTTP_FEED = 'http://api.gemiwall.com/api/offers/static';
+export const GEMIAD_FEED_ERRORS = Object.freeze({
+  400: 'bad_placement',
+  401: 'bad_key',
+  404: 'inactive',
+  429: 'rate_limited',
+});
 const PAYMENT_REQUIRED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|insurance(?:\s+quote)?|paid\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|casino|gambling|sportsbook|sweepstake)\b/i;
 
 const feedCache = new Map();
@@ -65,7 +70,7 @@ export function gemiadSecretKey(env) {
 }
 
 export function gemiadPlacementId(env) {
-  return envValue(env, 'GEMIAD_PLACEMENT_ID');
+  return envValue(env, 'GEMIAD_PLACEMENT_ID_API');
 }
 
 export function gemiadFeedEnabled(env) {
@@ -80,15 +85,18 @@ export function gemiadUserId(userId) {
   return UUID_RE.test(raw) ? raw : '';
 }
 
-export function gemiadOfferRequestUrl({ env, protocol = 'https' } = {}) {
+export function gemiadOfferRequestUrl({ env } = {}) {
   const apiKey = gemiadApiKey(env);
   const placementId = gemiadPlacementId(env);
   if (!apiKey || !placementId) return '';
-  const base = protocol === 'http' ? GEMIAD_HTTP_FEED : GEMIAD_HTTPS_FEED;
-  const url = new URL(base);
+  const url = new URL(GEMIAD_HTTPS_FEED);
   url.searchParams.set('placementId', placementId);
   url.searchParams.set('apiKey', apiKey);
   return url.toString();
+}
+
+export function gemiadFeedErrorName(status) {
+  return GEMIAD_FEED_ERRORS[Number(status)] || '';
 }
 
 function httpsClickUrl(raw) {
@@ -344,7 +352,12 @@ async function fetchJson(fetchImpl, requestUrl) {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response?.ok) return null;
+    const status = Number(response?.status) || 0;
+    if (!response?.ok) {
+      const named = gemiadFeedErrorName(status);
+      if (named) console.warn('[offerwall] gemiad feed', named);
+      return null;
+    }
     try {
       return await response.json();
     } catch {
@@ -364,13 +377,9 @@ async function fetchGemiadPayload(ctx) {
   if (cached) return cached;
   if (!allowFeedRequest(env, now)) return readCachedFeed(env, now);
   const fetchImpl = typeof ctx?.fetchImpl === 'function' ? ctx.fetchImpl : fetch;
-  const httpsUrl = gemiadOfferRequestUrl({ env, protocol: 'https' });
+  const httpsUrl = gemiadOfferRequestUrl({ env });
   if (!httpsUrl) return null;
-  let payload = await fetchJson(fetchImpl, httpsUrl);
-  if (!payloadUsable(payload)) {
-    const httpUrl = gemiadOfferRequestUrl({ env, protocol: 'http' });
-    payload = httpUrl ? await fetchJson(fetchImpl, httpUrl) : null;
-  }
+  const payload = await fetchJson(fetchImpl, httpsUrl);
   if (!payloadUsable(payload)) return null;
   writeCachedFeed(env, payload, now);
   return payload;
@@ -438,8 +447,12 @@ export function parseGemiadPostback({ query, body, env, ip } = {}) {
   const ipOk = ipAllowed(ip, [GEMIAD_POSTBACK_IP]);
   const verified = hashOk && ipOk && Boolean(userId) && Boolean(transactionId);
   const statusRaw = field(fields, 'status').trim().toLowerCase();
-  const reversal = verified && statusRaw === 'rejected';
-  const credit = verified && statusRaw === 'completed';
+  const payoutAmount = Number(payoutRaw);
+  const rewardAmount = Number(rewardRaw);
+  const negativeMoney = (Number.isFinite(payoutAmount) && payoutAmount < 0)
+    || (Number.isFinite(rewardAmount) && rewardAmount < 0);
+  const reversal = verified && (statusRaw === 'rejected' || negativeMoney);
+  const credit = verified && statusRaw === 'completed' && !reversal;
   if (rewardRaw !== '') {
     console.info('[offerwall] gemiad reward ignored for credit', {
       txid,
@@ -495,7 +508,7 @@ function rankOffers(offers) {
 const gemiadAdapter = {
   id: 'gemiad',
   name: 'GemiAd',
-  requiredEnv: ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID'],
+  requiredEnv: ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID_API'],
 
   async fetchOffers(ctx) {
     const env = ctx?.env || process.env;

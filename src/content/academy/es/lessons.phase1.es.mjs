@@ -46,13 +46,13 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Los Cuatro Palos',
         paragraphs: [
           'Hay cuatro palos, y cada uno de los 13 valores aparece una vez en cada palo: 13 valores por 4 palos dan 52 cartas. Estas cuatro cartas son todas reinas. El palo solo te dice cuál reina tienes. En Hold’em ningún palo vale más que otro, así que estas cuatro reinas son iguales.',
-          'Usa las figuras para leer ♠ como picas, ♥ como corazones, ♦ como diamantes y ♣ como tréboles. Un corazón y un diamante son rojos, así que lee la figura, no el color. Los palos solo importan cuando se juntan cinco cartas del mismo palo, una mano que conocerás en el Curso 1.2.',
+          'Usa las figuras para leer ♠ como picas, ♥ como corazones, ♦ como diamantes y ♣ como tréboles. En una baraja tradicional los corazones y los diamantes son rojos. Fíjate en la forma del símbolo. En el Curso 1.2 aprenderás a reconocer cinco cartas del mismo palo.',
         ],
       },
       {
         heading: 'Tus Cartas Y La Mesa',
         paragraphs: [
-          'Cada jugador recibe dos cartas privadas, llamadas cartas propias. Solo tú ves las tuyas. Luego el repartidor pone boca arriba cinco cartas comunitarias en el centro, que en conjunto se llaman la mesa (board). Todo jugador que sigue en la mano puede usar la mesa.',
+          'En Hold’em recibes dos cartas privadas. Las cartas comunitarias forman el tablero. Si la mano continúa, el flop trae tres cartas comunitarias. El turn agrega una y el river otra. Solo entonces se ven las cinco cartas del tablero.',
           'Las cartas comunitarias llegan tres a la vez (el flop), luego una (el turn) y luego una más (el river). Seguirás este reparto paso a paso más adelante en este curso.',
         ],
       },
@@ -66,7 +66,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Las Manos Suben Por Una Escalera',
         paragraphs: [
-          'No todas las manos de cinco cartas son iguales. Las manos de póker se ordenan en una escalera de la más débil a la más fuerte, y gana la mano que está más arriba. Este es el primer escalón: un par, que son dos cartas del mismo valor. Cualquier par le gana a una mano sin par. El Curso 1.2 te enseña toda la escalera, un escalón a la vez.',
+          'No todas las manos de cinco cartas son iguales. Las manos de póker se ordenan en una escalera de la más débil a la más fuerte, y gana la mano que está más arriba. Este es el primer escalón: un par, que son dos cartas del mismo valor. Un par le gana a carta alta, la categoría más baja. El Curso 1.2 te enseña toda la escalera, un escalón a la vez.',
           'El nueve de picas y el nueve de corazones tienen el mismo valor, así que forman un par. El rey, el seis y el dos ocupan los otros tres lugares de la mano de cinco cartas.',
         ],
       },
@@ -106,7 +106,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Mira Quién Gana Cuando Se Muestran Las Manos',
         paragraphs: [
           'Solo tú puedes usar tus dos cartas privadas. Todos los que siguen jugando pueden usar las cartas del centro. Si quedan dos o más jugadores cuando terminan las apuestas, comparan sus mejores cinco cartas. Esto se llama showdown.',
-          'En esa mano tu Q♦ forma pareja con la Q♠ de la mesa, así que tienes un par de reinas. Las K♣ J♦ de tu rival no forman nada. Una mano sin par se llama carta alta y se nombra por su carta más alta, así que la suya es carta alta de rey. Un par le gana a carta alta, así que ganas el bote.',
+          'En esa mano tu Q♦ forma pareja con la Q♠ de la mesa, así que tienes un par de reinas. Con K♣ J♦ tu rival solo tiene carta alta. Su carta más alta es el rey. Un par le gana a carta alta, así que ganas el bote.',
         ],
       },
       {
@@ -353,7 +353,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Las Cuatro Manos Más Comunes',
         paragraphs: [
-          'En la lección 1 viste que las manos suben por una escalera, con el par un escalón por encima de no tener par. Este curso te enseña cada escalón de esa escalera para que puedas juzgar cualquier showdown. Empieza por las cuatro manos que formarás con más frecuencia.',
+          'En la lección 1 viste que las manos suben por una escalera, con el par un escalón por encima de carta alta. Este curso te enseña cada escalón de esa escalera para que puedas juzgar cualquier showdown. Empieza por las cuatro manos que formarás con más frecuencia.',
           'Toda mano de póker tiene exactamente cinco cartas. Cuando tu mano es un par, las otras tres cartas siguen contando. Esas cartas sobrantes se llaman kickers (cartas de desempate), y pueden decidir un showdown ajustado.',
         ],
         bullets: [

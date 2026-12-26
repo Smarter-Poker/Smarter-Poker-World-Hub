@@ -173,14 +173,18 @@ export default function RateTable() {
     );
   };
 
+  const pageHead = (
+    <SEOHead
+      title="Rate Table"
+      description="Rate Your Poker Table Session On Club Commander."
+      noindex={true}
+    />
+  );
+
   if (done) {
     return (
       <CommanderPageShell>
-        <SEOHead
-          title="Rate Table"
-          description="Smarter.Poker - The Future Of The Game."
-          noindex={true}
-        />
+        {pageHead}
         <div className="cmd-page min-h-screen flex items-center justify-center px-4">
           <div className="cmd-panel text-center p-8 max-w-md w-full">
             <CheckCircle2 size={56} color="#31A24C" className="mx-auto mb-4" aria-hidden="true" />
@@ -199,11 +203,7 @@ export default function RateTable() {
 
   return (
     <CommanderPageShell>
-      <SEOHead
-        title="Rate Table"
-        description="Smarter.Poker - The Future Of The Game."
-        noindex={true}
-      />
+      {pageHead}
       <div className="cmd-page min-h-screen">
         <div className="cmd-back-row">
           <button className="cmd-back-link" type="button" onClick={() => router.back()} aria-label="Back">

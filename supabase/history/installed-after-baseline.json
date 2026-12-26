@@ -3235,6 +3235,24 @@
       "sha256": "819cc51bf468959e45271cac0f1a849a5e4cd6a7739a76144a254ccdcb07fe51",
       "installedVersion": "20261226174340",
       "installedName": "observed_games_are_found_by_source"
+    },
+    {
+      "path": "supabase/migrations/20261226202555_one_block_covers_everything_and_reports_reach_staff.sql",
+      "sha256": "a3fc1f4980e131642525d1e8b8219b2d4c58182cfd62f520eaeec0682ee4b144",
+      "installedVersion": "20261226202555",
+      "installedName": "one_block_covers_everything_and_reports_reach_staff"
+    },
+    {
+      "path": "supabase/migrations/20261226202642_blocks_and_reports_are_wired.sql",
+      "sha256": "046fde807f0b6b47f5f9a1074c248aac66f4ab16450d8fb7ab652f9411ed21f2",
+      "installedVersion": "20261226202642",
+      "installedName": "blocks_and_reports_are_wired"
+    },
+    {
+      "path": "supabase/migrations/20261226202643_hub_first_game_and_signup_scorecard.sql",
+      "sha256": "ed074ba5d7a057c4450d96aa16c30d6670f0219f4a53a27e9f02e244532bc38c",
+      "installedVersion": "20261226202643",
+      "installedName": "hub_first_game_and_signup_scorecard"
     }
   ]
 }

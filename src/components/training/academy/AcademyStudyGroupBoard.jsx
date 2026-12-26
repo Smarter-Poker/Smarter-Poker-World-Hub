@@ -209,7 +209,6 @@ export default function AcademyStudyGroupBoard({ inviteCode = '' }) {
         {intro}
         <div className={styles.actions}>
           <Link href={`/auth/login?redirect=${encodeURIComponent(back)}`} className="sd-button sd-primary">Sign In To Start Or Join</Link>
-          <Link href="/hub/poker-academy" className="sd-button">Back To Poker Academy</Link>
         </div>
       </div>
     );

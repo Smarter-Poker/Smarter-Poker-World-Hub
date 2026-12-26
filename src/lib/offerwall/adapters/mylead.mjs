@@ -20,8 +20,8 @@
  *
  * Required env for feed: MYLEAD_API_TOKEN (matching engine/registry.mjs).
  * Required env for postback: MYLEAD_POSTBACK_SECRET.
- * Optional flag: MYLEAD_ENABLED (default off when 0/false; hides cleanly when
- * credentials are absent).
+ * MYLEAD_ENABLED must be on. MyLead declined the publisher application, so
+ * production keeps MYLEAD_ENABLED=0 and MyLead offers never show.
  */
 
 import { hideCompletedOneTimeOffers } from '../activity.mjs';
@@ -75,10 +75,7 @@ export function myleadPostbackIps(env) {
 }
 
 export function myleadFeedEnabled(env) {
-  if (!myleadApiToken(env)) return false;
-  const rawFlag = envValue(env, 'MYLEAD_ENABLED');
-  if (rawFlag !== '' && !flagOn(rawFlag)) return false;
-  return true;
+  return flagOn(env?.MYLEAD_ENABLED) && Boolean(myleadApiToken(env));
 }
 
 export function myleadUserId(userId) {

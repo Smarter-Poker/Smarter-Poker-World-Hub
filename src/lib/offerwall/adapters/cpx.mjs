@@ -12,7 +12,7 @@
 import { cpxWallHash } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
-import { clickUrlCarriesUserId, envReady } from './contract.mjs';
+import { clickUrlCarriesUserId, envReady, flagOn } from './contract.mjs';
 
 const REQUIRED_ENV = Object.freeze(['CPX_APP_ID', 'CPX_SECURE_HASH']);
 const SURVEYS_URL = 'https://live-api.cpx-research.com/api/get-surveys.php';
@@ -61,7 +61,7 @@ const adapter = {
     const env = ctx?.env || process.env;
     const userId = String(ctx?.userId || '').trim();
     const ip = String(ctx?.ip || '').trim();
-    if (!envReady(env, REQUIRED_ENV) || !userId || !ip) return [];
+    if (!flagOn(env.CPX_ENABLED) || !envReady(env, REQUIRED_ENV) || !userId || !ip) return [];
     const url = new URL(SURVEYS_URL);
     url.search = new URLSearchParams({
       app_id: String(env.CPX_APP_ID).trim(),

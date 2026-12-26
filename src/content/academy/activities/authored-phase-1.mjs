@@ -50,7 +50,7 @@ add('how-a-hand-is-won', 2, {
   scenario: { heroCards: ['Qh', '7c'], villainCards: ['Kd', '4s'], board: ['2s', 'Qd', '9c', '5h', 'Jd'], note: ['Your queen found a match on the board.', 'Tu reina encontró pareja en la mesa.'] },
   options: [['a', 'You: pair of queens', 'Tú: par de reinas'], ['b', 'Opponent: king high', 'Rival: carta alta de rey'], ['c', 'Split pot', 'Bote repartido']],
   answer: 'a',
-  explain: ['Your Q♥ pairs the Q♦ on the board. Any pair beats a hand with no pair, so your queens win.', 'Tu Q♥ forma pareja con la Q♦ de la mesa. Cualquier par le gana a una mano sin par, así que tus reinas ganan.'],
+  explain: ['Your Q♥ pairs the Q♦ on the board. Any pair beats a high-card hand, so your queens win.', 'Tu Q♥ forma pareja con la Q♦ de la mesa. Cualquier par le gana a una mano de carta alta, así que tus reinas ganan.'],
   wrong: {
     b: ['The king is the highest single card, but your opponent has no pair. A pair beats high card.', 'El rey es la carta suelta más alta, pero tu rival no tiene par. Un par le gana a carta alta.'],
     c: ['The pot is split only when both best hands are equal. A pair is stronger than king high.', 'El bote se reparte solo cuando las dos mejores manos son iguales. Un par es más fuerte que carta alta de rey.'],
@@ -1679,7 +1679,7 @@ add('meet-the-cards', 5, {
   prompt: ['Which five-card hand is higher on the ladder?', '¿Qué mano de cinco cartas está más arriba en la escala?'],
   options: [['a', '4♠ 4♦ J♣ 7♥ 2♠', '4♠ 4♦ J♣ 7♥ 2♠', ['4s', '4d', 'Jc', '7h', '2s']], ['b', 'A♠ K♦ Q♣ 9♥ 6♦', 'A♠ K♦ Q♣ 9♥ 6♦', ['As', 'Kd', 'Qc', '9h', '6d']]],
   answer: 'a',
-  explain: ['The two fours make a pair, and any pair beats a hand with no pair, even one holding an ace and a king.', 'Los dos cuatros forman un par, y cualquier par le gana a una mano sin par, aunque tenga un as y un rey.'],
+  explain: ['The two fours make a pair, and any pair beats a high-card hand, even one holding an ace and a king.', 'Los dos cuatros forman un par, y cualquier par le gana a una mano de carta alta, aunque tenga un as y un rey.'],
   wrong: {
     b: ['The ace is the highest card here, but this hand has no pair. A pair is the first step up the ladder.', 'El as es la carta más alta aquí, pero esta mano no tiene par. Un par es el primer escalón de la escala.'],
   },
@@ -1745,7 +1745,7 @@ add('spot-a-pair', 1, {
   prompt: ['A hand one step higher on the ladder always beats a hand below it, whatever the single cards are.', 'Una mano un escalón más arriba en la escala siempre le gana a una mano de abajo, sin importar las cartas sueltas.'],
   options: TF,
   answer: 't',
-  explain: ['The hand category comes first. A pair beats every hand with no pair, even ace-king high, and each step up the ladder beats every step below it.', 'Primero cuenta la categoría de la mano. Un par le gana a toda mano sin par, incluso a carta alta de as y rey, y cada escalón de la escala le gana a todos los de abajo.'],
+  explain: ['The hand category comes first. A pair beats every high-card hand, even ace-king high, and each step up the ladder beats every step below it.', 'Primero cuenta la categoría de la mano. Un par le gana a toda mano de carta alta, incluso a carta alta de as y rey, y cada escalón de la escala le gana a todos los de abajo.'],
   wrong: { f: ['High single cards only matter between two hands on the same step. The category always comes first.', 'Las cartas sueltas altas solo importan entre dos manos del mismo escalón. La categoría siempre va primero.'] },
 });
 

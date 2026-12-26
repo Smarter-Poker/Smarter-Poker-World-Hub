@@ -426,6 +426,6 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
   assert.match(buildVercel, /node scripts\/copy-reader-assets\.mjs/);
   assert.match(buildVercel, /bash scripts\/prune-platform-bins\.sh/);
   assert.match(buildVercel, /node scripts\/patch-next\.js/);
-  assert.match(buildVercel, /NODE_OPTIONS='--max-old-space-size=4096' next build --webpack/);
+  assert.match(buildVercel, /NODE_OPTIONS='--max-old-space-size=4096' (?:timeout -k 30 20m )?next build --webpack/);
   assert.match(buildVercel, /node scripts\/check-horses-phase9-bundles\.mjs/);
 });

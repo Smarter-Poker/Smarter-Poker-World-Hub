@@ -336,7 +336,7 @@ jobs:
         run: node --test __tests__/poker-near-me-tour-calendar-truth.test.mjs __tests__/poker-near-me-tour-db-schedule.test.mjs __tests__/poker-near-me-tour-stop-scope.test.mjs __tests__/poker-near-me-data-truth.test.mjs __tests__/poker-near-me-coordinate-repair.test.mjs __tests__/poker-near-me-schedule-artifact-truth.test.mjs
 
       - name: Poker Near Me Discovery Search Maps And Schedule Contracts
-        run: node --test __tests__/poker-near-me-console-search.test.mjs __tests__/poker-near-me-console-map.test.mjs __tests__/poker-near-me-phase-2.test.mjs __tests__/events-calendar-ssr-fallback.test.mjs __tests__/poker-near-me-phase-17.test.mjs
+        run: node --test __tests__/poker-near-me-console-search.test.mjs __tests__/poker-near-me-console-map.test.mjs __tests__/poker-near-me-phase-2.test.mjs __tests__/events-calendar-ssr-fallback.test.mjs __tests__/poker-near-me-phase-17.test.mjs __tests__/pnm-local-discovery.test.mjs __tests__/pnm-dates-and-tournament-feeds.test.mjs
 
       - name: Poker Near Me Launch Certification And Bounded Map Recovery
         run: node --test __tests__/pnm-map-area-deadline.test.mjs __tests__/pnm-map-tile-recovery.test.mjs __tests__/pnm-location-picker-recovery.test.mjs __tests__/pnm-launch-phase6-qualification-safety.test.mjs __tests__/pnm-launch-freshness.test.mjs __tests__/pnm-mobile-budget-evidence.test.mjs __tests__/poker-near-me-console-discovery.test.mjs __tests__/poker-near-me-console-deep.test.mjs
@@ -430,6 +430,7 @@ jobs:
           __tests__/home-game-seat-accessibility.test.mjs
           __tests__/home-game-setup-wizard.test.mjs
           __tests__/home-game-timezone-fallback.law.test.mjs
+          __tests__/world-hub-phase80-home-games-seo-aeo-geo.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -1965,6 +1966,7 @@ jobs:
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/offerwall-gemiad-adapter.test.mjs \
             __tests__/offerwall-mylead-adapter.test.mjs \
+            __tests__/offerwall-new-partners.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
             __tests__/partner-profit-counts-each-payment-once.law.test.mjs \
             __tests__/old-page-against-new-page.law.test.mjs \

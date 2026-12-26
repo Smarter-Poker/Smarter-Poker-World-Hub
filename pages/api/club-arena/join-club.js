@@ -284,21 +284,58 @@ export default async function handler(req, res) {
           if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
             try {
               const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
-              const { readMetaCookiesFromRequest, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+              const { readMetaCookiesFromRequest, extractClientIp, enrichCapiUserData } = await import('../../../src/lib/meta/capiServer.mjs');
+              const { claimMetaConversionReceipt, markMetaConversionReceiptSent, lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
               const metaCtx = readMetaCookiesFromRequest(req);
-              await sendMetaActivationEvent({
-                eventName: 'KingsClubJoined',
-                eventId: `kc_join_${user.id}_25450`,
+              const sb = getSupabase();
+              const kcEventId = `kc_join_${user.id}_25450`;
+              const enriched = await enrichCapiUserData(req, sb, { userId: user.id, email: user.email || '' }, {});
+              let kcLeadId = metaCtx?.attr?.leadId || '';
+              if (!kcLeadId && typeof lookupAndMatchLeadId === 'function') {
+                try {
+                  kcLeadId = await lookupAndMatchLeadId(sb, {
+                    email: user.email || '',
+                    phone: enriched.phone || '',
+                    userId: user.id,
+                  }) || '';
+                } catch { /* non-blocking lead_id lookup */ }
+              }
+              const kcClaim = await claimMetaConversionReceipt(sb, {
                 userId: user.id,
-                email: user.email || '',
-                clientIp: extractClientIp(req),
-                userAgent: String(req.headers?.['user-agent'] || ''),
-                fbp: metaCtx?.fbp || '',
-                fbc: metaCtx?.fbc || '',
-                fbclid: metaCtx?.attr?.fbclid || '',
-                eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
-                customData: { club_number: '25450' },
+                eventName: 'KingsClubJoined',
+                dedupeKey: kcEventId,
+                eventId: kcEventId,
+                leadId: kcLeadId || null,
               });
+              if (!kcClaim.duplicate) {
+                const kcRes = await sendMetaActivationEvent({
+                  eventName: 'KingsClubJoined',
+                  eventId: kcClaim.existingEventId || kcEventId,
+                  userId: user.id,
+                  email: user.email || '',
+                  firstName: enriched.firstName || '',
+                  lastName: enriched.lastName || '',
+                  phone: enriched.phone || '',
+                  city: enriched.city || '',
+                  state: enriched.state || '',
+                  country: enriched.country || '',
+                  leadId: kcLeadId || undefined,
+                  clientIp: extractClientIp(req),
+                  userAgent: String(req.headers?.['user-agent'] || ''),
+                  fbp: metaCtx?.fbp || '',
+                  fbc: metaCtx?.fbc || '',
+                  fbclid: metaCtx?.attr?.fbclid || '',
+                  eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+                  customData: { club_number: '25450' },
+                });
+                if (kcRes?.sent === true) {
+                  await markMetaConversionReceiptSent(sb, {
+                    userId: user.id,
+                    eventName: 'KingsClubJoined',
+                    dedupeKey: kcEventId,
+                  });
+                }
+              }
             } catch { /* non-blocking CAPI signal */ }
           }
 

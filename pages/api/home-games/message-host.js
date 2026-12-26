@@ -216,7 +216,12 @@ export default async function handler(req, res) {
                     { conversation_id: conversationId, user_id: userId },
                     { conversation_id: conversationId, user_id: host_id },
                 ]);
-            if (err_social_conversation_participants_7zo80) console.warn('[Supabase] Silent mutation failed in social_conversation_participants:', err_social_conversation_participants_7zo80.message);
+            if (err_social_conversation_participants_7zo80) {
+                // A conversation nobody is in would swallow the message.
+                console.warn('[MessageHost] Participants were not added:', err_social_conversation_participants_7zo80.message);
+                await getSupabase().from('social_conversations').delete().eq('id', conversationId);
+                return res.status(500).json({ success: false, error: 'Failed To Create Conversation' });
+            }
 
             // Step 2b: Check-then-insert above is not atomic — two concurrent
             // first-contact requests both see "no DM" and both create one.
