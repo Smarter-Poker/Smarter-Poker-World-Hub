@@ -78,5 +78,6 @@ test('Phase 75 Law 5: audit-internal-link-graph.mjs and weekly-seo-health-digest
     cwd: ROOT,
     encoding: 'utf8',
   });
-  assert.ok(digest.includes('Digest Result: 5/5 checks passed.'));
+  const digestMatch = digest.match(/Digest Result: (\d+)\/(\d+) checks passed\./);
+  assert.ok(digestMatch && Number(digestMatch[1]) === Number(digestMatch[2]) && Number(digestMatch[1]) >= 5);
 });

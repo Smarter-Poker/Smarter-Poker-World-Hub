@@ -28,6 +28,12 @@ test('nothing the training arena loads needs a Node module that calls Function()
   assert.deepEqual([...g.files.keys()].filter((f) => NODE_ONLY.test(readFileSync(f, 'utf8'))).map((f) => g.chainTo(f)), []);
 });
 
+test('the welcome-back page loads no Node module either', () => {
+  const g = createClientImportGraph(ROOT).walk('pages/promo/welcome-back.js');
+  assert.ok([...g.files.keys()].some((f) => g.rel(f) === 'src/lib/promoCampaigns/welcomeBackLink.mjs'), 'the walk must reach the offer helpers');
+  assert.deepEqual([...g.files.keys()].filter((f) => NODE_ONLY.test(readFileSync(f, 'utf8'))).map((f) => g.chainTo(f)), []);
+});
+
 test('the deck still shuffles with crypto and keeps every helper', () => {
   const deck = require('../src/lib/poker-engine/Deck.js');
   const cards = require('../src/lib/poker-engine/cards.js');

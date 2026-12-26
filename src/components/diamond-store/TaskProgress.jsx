@@ -1,0 +1,59 @@
+import { formatRemainingClaimCountdown, isFeaturedPlayerSurvey } from '../../lib/offerwall/unifiedEarnFeed.mjs';
+import { TaskGoals } from './TaskSheet';
+import styles from './UnifiedEarnFeed.module.css';
+
+/** What the player started, where each one stands, and a way back into it. */
+export function InProgressTasks({ items, message, claimingId, onContinue, onClaim }) {
+  return (
+    <section className={styles.list} aria-label="Tasks In Progress">
+      {message ? <p className={styles.notice} role="status">{message}</p> : null}
+      {items.length === 0 ? <p className={styles.muted}>No Task In Progress.</p> : null}
+      {items.map((item) => (
+        <article key={item.id} className={styles.row}>
+          <h3>{item.title}</h3>
+          {item.payoutDiamonds > 0 ? <p className={styles.diamonds}>{item.payoutDiamonds.toLocaleString()} Diamonds</p> : null}
+          {item.stageNote ? <p>{item.stageNote}</p> : null}
+          <TaskGoals milestones={item.milestones} />
+          {item.stage === 'held' ? null : (
+            <button type="button" className={`${styles.button} ${styles.buttonPrimary}`} aria-label={`Continue ${item.title}`} onClick={() => onContinue(item)}>
+              Continue
+            </button>
+          )}
+          {item.claimSubmitted ? <p>We Have Your Missing Diamonds Report</p> : null}
+          {!item.claimSubmitted && item.canClaimMissing ? (
+            <button type="button" className={styles.button} disabled={claimingId === item.id} onClick={() => onClaim(item)}>
+              {claimingId === item.id ? 'Sending...' : 'Report Missing Diamonds'}
+            </button>
+          ) : null}
+          {!item.claimSubmitted && !item.canClaimMissing && item.stage !== 'held' && !isFeaturedPlayerSurvey(item) ? (
+            <p className={styles.muted}>
+              Not Paid Yet? You Can Report It In {formatRemainingClaimCountdown(item.remainingClaimHours)}
+            </p>
+          ) : null}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+export function CompletedTasks({ rows, referral }) {
+  return (
+    <section className={styles.list} aria-label="Completed Tasks">
+      {rows.length === 0 ? <p className={styles.muted}>No Completed Tasks Yet.</p> : null}
+      {rows.map((row) => (
+        <article key={row.id} className={styles.row}>
+          <h3>{row.title}</h3>
+          <p className={styles.diamonds}>+{row.diamonds.toLocaleString()} Diamonds</p>
+          {row.stageNote ? <p>{row.stageNote}</p> : null}
+        </article>
+      ))}
+      <article className={styles.row}>
+        <h3>Survey Referral Progress</h3>
+        <p>
+          {referral.totalInvited.toLocaleString()} Invited · {referral.verifiedCount.toLocaleString()} Verified · {referral.paidCount.toLocaleString()} Paid · {referral.chipsPaid.toLocaleString()} Club Arena Chips Earned
+        </p>
+        <a className={styles.button} href="/hub/player-survey">Invite Friends</a>
+      </article>
+    </section>
+  );
+}

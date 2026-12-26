@@ -13,7 +13,7 @@ test('Earn Diamonds panel shows the featured survey card', () => {
   const store = read('pages/hub/diamond-store.js');
   assert.match(panel, /FeaturedSurveyCard/);
   assert.match(feed, /FeaturedSurveyCard/);
-  assert.match(feed, /\/hub\/player-survey/);
+  assert.match(read('src/lib/offerwall/openTask.mjs'), /PLAYER_SURVEY_PATH = '\/hub\/player-survey'/);
   assert.match(store, /<UnifiedEarnFeed \/>/);
 });
 

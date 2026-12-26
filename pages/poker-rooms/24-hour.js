@@ -126,7 +126,7 @@ export default function TwentyFourHourPokerRoomsPage() {
           </Link>
         </div>
         <div style={{ marginTop: 28 }}>
-          <SmarterAccountUnlockGate surface="poker-rooms-24-hour" />
+          <SmarterAccountUnlockGate surface="poker-rooms-24-hour" context="poker-rooms-24-hour" redirectPath="/poker-rooms/24-hour" />
         </div>
       </main>
     </div>

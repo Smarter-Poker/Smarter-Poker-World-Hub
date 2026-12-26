@@ -592,6 +592,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
   const [prefillApplied, setPrefillApplied] = useState(false);
+  const [prefillPhoneSaved, setPrefillPhoneSaved] = useState(false);
   const [clubCompletion, setClubCompletion] = useState(null);
   const [copiedAlias, setCopiedAlias] = useState(false);
   const [failedHostAvatar, setFailedHostAvatar] = useState(false);
@@ -751,11 +752,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         }));
         if (data.phone && typeof rememberPrefillPhone === 'function') {
           rememberPrefillPhone(data.phone);
+          setPrefillPhoneSaved(true);
         }
         if (data.offerType) {
           setMatchedRouteBOffer(normalizeKingsClubAdOffer(data.offerType));
         }
+        setPrefillApplied(true);
         setRouteBStatus('matched');
+        if (typeof document !== 'undefined') {
+          setTimeout(() => {
+            const pwEl = document.getElementById('signup-password');
+            if (pwEl && typeof pwEl.focus === 'function') {
+              try { pwEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* optional */ }
+              pwEl.focus();
+            }
+          }, 80);
+        }
       } else {
         setRouteBStatus('not_found');
       }
@@ -1548,6 +1560,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     const safeEmail = prefill.email;
     // Signup collects no phone; the verify-phone step prefills it from here.
     if (prefill.phone) rememberPrefillPhone(prefill.phone);
+    if (prefill.phone) setPrefillPhoneSaved(true);
     if (safeEmail || safeFirst || safeLast) {
       setPrefillApplied(true);
       setFormData((prev) => ({
@@ -1556,6 +1569,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         firstName: prev.firstName && prev.firstName.trim() ? prev.firstName : (safeFirst || prev.firstName),
         lastName: prev.lastName && prev.lastName.trim() ? prev.lastName : (safeLast || prev.lastName),
       }));
+      if (safeFirst && safeEmail && typeof document !== 'undefined') {
+        setTimeout(() => {
+          const pwEl = document.getElementById('signup-password');
+          if (pwEl && typeof pwEl.focus === 'function') pwEl.focus();
+        }, 120);
+      }
     }
     const codeRaw = one(router.query.authError);
     const providerRaw = one(router.query.provider);
@@ -2183,7 +2202,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
 
   // PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena (src/components/legal/promoPlayThroughTerms.ts), word for word, then the cashout limits.
   const promoPlayThroughTerms =
-    'Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.';
+    'All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.';
 
 
   const accountMissing = [];
@@ -2780,9 +2799,24 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
-            <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
-              We Filled In The Details You Already Gave Us. Check Them, Then Choose A Password.
-            </p>
+            <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
+              <strong>
+                Almost Done{formData.firstName ? `, ${formData.firstName.trim()}` : ''}! Your Facebook Details Are Already Filled In.
+              </strong>
+              <p style={{ margin: '4px 0 6px' }}>
+                We Pre-Filled Your Name{formData.email ? ', Email' : ''}{prefillPhoneSaved ? ' & Phone' : ''} From Facebook - No Re-Typing Needed. Tap{' '}
+                <strong>Continue With Facebook</strong> Below For 1-Click Account Creation, Or{' '}
+                <button
+                  type="button"
+                  className="bridge-link"
+                  data-testid="signup-prefill-jump-password"
+                  onClick={() => handleFocusEmailOrPhoneSignup({ skipBeacon: true })}
+                >
+                  Choose A Password Below
+                </button>{' '}
+                To Finish Creating Your Account.
+              </p>
+            </div>
           )}
           {formStep === 1 && recentSignupHint && (
             <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-returning-device-hint">
@@ -2960,8 +2994,54 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                     </button>
                   </p>
                 )}
+                {clubReferral && !prefillApplied && iabInfo?.isMetaIAB && (
+                  <div className="signup-route-b-box" data-testid="signup-route-b-phone-match" style={{ marginTop: 10, marginBottom: 6 }}>
+                    {routeBStatus === 'matched' ? (
+                      <p className="signup-route-b-success" role="status" data-testid="signup-route-b-matched">
+                        Found Your Facebook Info. We Filled In Your Name And Email Below - Just Pick A Password.
+                      </p>
+                    ) : (
+                      <>
+                        <label className="signup-route-b-label" htmlFor={fid('route-b-phone')}>
+                          Just Filled Out Our Facebook Form? Enter Your Phone Number To Pull In Your Name &amp; Email Automatically
+                        </label>
+                        <div className="signup-route-b-row">
+                          <input
+                            id={fid('route-b-phone')}
+                            type="text"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="(555) 123-4567"
+                            value={routeBPhone}
+                            disabled={routeBBusy}
+                            onChange={(e) => { setRouteBPhone(e.target.value); if (routeBStatus) setRouteBStatus(''); }}
+                          />
+                          <button
+                            type="button"
+                            className="signup-route-b-btn"
+                            data-testid="signup-route-b-submit"
+                            disabled={routeBBusy || routeBPhone.replace(/\D/g, '').length < 7}
+                            onClick={handleRouteBMatch}
+                          >
+                            {routeBBusy ? 'Checking…' : 'Autofill'}
+                          </button>
+                        </div>
+                        {routeBStatus === 'not_found' && (
+                          <small className="signup-route-b-note" role="status">
+                            No Recent Facebook Form Match Found For That Number. Tap Continue With Facebook Above Or Enter Your Details Below.
+                          </small>
+                        )}
+                        {routeBStatus === 'error' && (
+                          <small className="signup-route-b-note" role="alert">
+                            Enter A Valid 10-Digit Phone Number Or Continue Below.
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
                 <div className="bridge-divider">Or Use Email</div>
-                {clubReferral && !prefillApplied && (
+                {clubReferral && !prefillApplied && !iabInfo?.isMetaIAB && (
                   <div className="signup-route-b-box" data-testid="signup-route-b-phone-match">
                     {routeBStatus === 'matched' ? (
                       <p className="signup-route-b-success" role="status" data-testid="signup-route-b-matched">

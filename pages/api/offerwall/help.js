@@ -1,7 +1,9 @@
 /**
- * POST /api/offerwall/help { provider, offerId, note }
+ * POST /api/offerwall/help { provider, offerId, note, proof?: { dataUrl } }
  * Opens the platform's Help Ticket for one Micro Task. The server fills in the
- * task, its partner, when it was started and where it stands.
+ * task, its partner, when it was started and where it stands. A picture is kept
+ * privately for staff (src/lib/offerwall/proof.mjs); when one was sent the answer
+ * carries proof: { stored, note | error }.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -10,6 +12,9 @@ import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/
 import { bugReportLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { openTaskHelpTicket } from '../../../src/lib/offerwall/helpTicket.mjs';
+
+// A 3 MB picture is 4 MB as text. Vercel accepts 4.5 MB.
+export const config = { api: { bodyParser: { sizeLimit: '4300kb' } } };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -36,6 +41,7 @@ export default async function handler(req, res) {
     provider: body.provider,
     offerId: body.offerId || body.offer_id,
     note: typeof body.note === 'string' ? body.note : '',
+    proof: body.proof,
   }, {
     // Each ticket reaches a person, so the count that decides is the same one bug
     // reports are held to, kept in the database. A repeat press opens nothing and

@@ -203,7 +203,9 @@ export const OFFERWALL_PROVIDERS = [
         payoutUsd: num(q(query, 'amount_usd')),
         test: false,
         fraudFlags: reconcileFlags([], q(query, 'amount_usd'), q(query, 'amount_local'), share),
-        verified: Boolean(hash) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
+        // CPX signs a player's own link with the same rule, over the player id, and
+        // the player can read it there. A transaction is never a player id.
+        verified: Boolean(hash) && !UUID_RE.test(q(query, 'trans_id').trim()) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
       };
     },
   },

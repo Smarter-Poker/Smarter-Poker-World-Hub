@@ -628,7 +628,7 @@ test('buildOfferFeed stamps CSP-safe first-party WebP hero art onto third-party 
     });
     const ext = feed.offers.find((row) => row.id === 'csp-partner:ext-img');
     const own = feed.offers.find((row) => row.id === 'csp-partner:own-img');
-    assert.equal(ext?.partnerImage, 'https://cdn.admantum.com/icons/justplay.png');
+    assert.equal(ext?.partnerImage, undefined, 'the partner address of a picture never reaches a device');
     assert.match(ext?.image || '', /^https:\/\/smarter\.poker\/images\/micro-tasks\/.+\.webp$/);
     assert.equal(own?.image, 'https://smarter.poker/images/micro-tasks/diamond-tiered-podium.webp');
   } finally {

@@ -16,6 +16,7 @@
 import {
   clickUrlCarriesUserId,
   envReady,
+  statedCountries,
   statedOfferMinutes,
   normalizeMilestones,
 } from './contract.mjs';
@@ -157,6 +158,7 @@ export function normalizeAdmantumOffer(offer, { userId, env } = {}) {
     payoutDiamonds,
     estimatedMinutes,
     devices: Array.isArray(offer.offer_devices) ? offer.offer_devices : offer.devices,
+    geo: statedCountries(offer),
     repeatable: /\bsurvey/i.test(text),
     clickUrl,
     kind: 'offer',
@@ -203,11 +205,16 @@ async function fetchOffers(ctx = {}) {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response?.ok) return [];
+    if (!response?.ok) {
+      ctx.onIncomplete?.(`admantum_http_${response?.status || 0}`);
+      return [];
+    }
     const payload = await response.json();
+    if (!payload || payload.success === false) ctx.onIncomplete?.('admantum_refused');
     return normalizeAdmantumOffers(payload, { userId, env });
   } catch (error) {
     console.warn('[offerwall] admantum offers failed', error?.message || error);
+    ctx.onIncomplete?.('admantum_unreachable');
     return [];
   } finally {
     clearTimeout(timer);

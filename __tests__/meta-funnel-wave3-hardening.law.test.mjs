@@ -159,3 +159,16 @@ test('LAW: VoIP refusal copy guides real mobile users and lead-feed exposes Midw
   const detailsSrc = readRepo('pages/api/profile/signup-details.js');
   assert.match(detailsSrc, /lookupAndMatchLeadId/);
 });
+
+test('LAW: Facebook Lead Form bridge guides prefilled leads directly to account completion with zero re-typing', () => {
+  const signupSrc = readRepo('pages/auth/signup.js');
+  // Guided prefill banner confirms saved Facebook info + offers direct Jump To Password CTA
+  assert.match(signupSrc, /data-testid="signup-prefill-notice"/);
+  assert.match(signupSrc, /data-testid="signup-prefill-jump-password"/);
+  assert.match(signupSrc, /Your Facebook Details Are Already Filled In/);
+  // Route B phone match marks prefillApplied=true and auto-focuses signup-password
+  assert.match(signupSrc, /setPrefillApplied\(true\);\s*\n\s*setRouteBStatus\('matched'\)/);
+  assert.match(signupSrc, /getElementById\('signup-password'\)/);
+  // Meta IAB visitors see the Route B phone autofill bridge immediately above Or Use Email
+  assert.match(signupSrc, /clubReferral && !prefillApplied && iabInfo\?\.isMetaIAB/);
+});

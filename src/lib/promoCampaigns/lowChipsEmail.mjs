@@ -41,7 +41,7 @@ export function smsSegments(text) {
     return text.length <= one ? 1 : Math.ceil(text.length / joined);
 }
 
-const PROMO_SAMPLE = { locked: 25, next_fees: 5, next_chips: 1.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: null };
+const PROMO_SAMPLE = { locked: 25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: null };
 
 /** The date a promo ends, on the player's own calendar. */
 export function expiryDate(iso, timezone, month = 'long') {
@@ -77,17 +77,13 @@ function firstPlayCopy(c, club, site) {
 function promoCopy(c, club, site) {
     const p = { ...PROMO_SAMPLE, ...c.promo };
     const n = (k) => Number(p[k]) || 0;
-    const fees = chipsText(n('next_fees'));
-    const chips = chipsText(n('next_chips'));
-    // "Every" is true only for one promo with nothing paid yet whose steps are all
-    // the same size. How many steps there are is the wallet's to say, never ours.
-    const steps = n('next_fees') > 0 ? n('fee_target') / n('next_fees') : 0;
-    const even = n('open_grants') === 1 && n('fee_progress') === 0 && steps >= 1 && Math.abs(steps - Math.round(steps)) < 0.01
-        && Math.abs(n('next_chips') * Math.round(steps) - n('locked')) < 0.0125 * Math.round(steps);
+    // The whole 4x still owed, for all of the free chips. There is no part-way.
+    const fees = chipsText(Math.max(0, n('fee_target') - n('fee_progress')));
+    const chips = chipsText(p.locked);
     const until = expiryDate(p.expires_at, c.timezone);
     const several = n('open_grants') > 1;
     const headline = `You Have ${chipsText(p.locked)} Free Chip${n('locked') === 1 ? '' : 's'} Waiting`;
-    const offer = even ? `Every ${fees} You Pay In Fees Unlocks ${chips}.` : `Pay ${fees} More In Fees To Unlock ${chips}.`;
+    const offer = `Play With All Of Them Now. Pay ${fees}${n('fee_progress') > 0 ? ' More' : ''} In Fees To Unlock All ${chips}.`;
     const how = until ? `${several ? 'The First Of Them Expire' : 'They Expire'} ${until}.` : 'Take A Seat And Put Them To Work.';
     const lobby = `/hub/club-arena/clubs/${encodeURIComponent(c.clubId)}`;
     const when = expiryDate(p.expires_at, c.timezone, 'short');
@@ -95,7 +91,7 @@ function promoCopy(c, club, site) {
         club, headline, offer, how, path: noticeLink(c.code, 'push') || lobby, wallet: `/hub/club-arena/wallet?club=${encodeURIComponent(c.clubId)}`,
         main: BUTTONS.play, second: null, mainPath: noticeLink(c.code, 'email') || lobby,
         body: `${club}: ${offer} ${how}`,
-        sms: `Smarter.Poker: ${headline}. ${fees} In Fees Unlocks ${chips}.${when ? ` Expires ${when}.` : ''} Play Now: ${site}${noticeLink(c.code) || '/hub/club-arena/'} Reply STOP To Opt Out`,
+        sms: `Smarter.Poker: ${headline}. Pay ${fees} In Fees To Unlock All ${chips}.${when ? ` Expires ${when}.` : ''} Play Now: ${site}${noticeLink(c.code) || '/hub/club-arena/'} Reply STOP To Opt Out`,
     };
 }
 

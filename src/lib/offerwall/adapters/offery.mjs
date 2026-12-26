@@ -29,9 +29,10 @@
 import { hideCompletedOneTimeOffers } from '../activity.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import { md5Hex, safeEqual } from '../crypto.mjs';
-import { diamondsFromUsd, readShare } from '../money.mjs';
+import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
+  statedCountries,
   statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
@@ -234,6 +235,7 @@ export function mapOfferyAdapterOffer(row, { env, userId, share = 1 } = {}) {
     payoutUsd,
     estimatedMinutes,
     devices: normalizeDevices(row?.devices || body.devices),
+    geo: statedCountries(body),
     repeatable: /^(ptc|shortlink)$/i.test(offerType),
     clickUrl,
     kind: 'offer',
@@ -363,9 +365,7 @@ function listedDiamonds(fields, share) {
     const fromUsd = diamondsFromUsd(payout, share);
     if (fromUsd !== 0) return Math.abs(fromUsd);
   }
-  const reward = Number(field(fields, 'reward'));
-  if (Number.isFinite(reward) && reward !== 0) return Math.floor(Math.abs(reward) * share);
-  return 0;
+  return Math.abs(diamondsFromProviderCurrency(field(fields, 'reward'), share));
 }
 
 function isScreenout(fields) {
@@ -429,7 +429,10 @@ const offeryAdapter = {
     const userId = ctx?.userId;
     if (!offeryUserId(userId) || !offeryApiKey(env) || !offerySecretKey(env)) return [];
     const payload = await fetchOfferyPayload(ctx);
-    if (!payload) return [];
+    if (!payload) {
+      ctx?.onIncomplete?.('offery_unreadable');
+      return [];
+    }
     const share = readShare(env, 'offery');
     const mapped = [];
     for (const row of offerRows(payload)) {
@@ -450,6 +453,7 @@ const offeryAdapter = {
       payoutUsd: offer.payoutUsd,
       estimatedMinutes: offer.estimatedMinutes,
       devices: offer.devices,
+      geo: offer.geo,
       repeatable: offer.repeatable,
       clickUrl: offer.clickUrl,
       kind: 'offer',
@@ -487,6 +491,21 @@ const offeryAdapter = {
         ? Math.floor((event.listedDiamonds || 0) * SCREENOUT_SHARE)
         : event.diamonds,
     };
+  },
+
+  /** The Offers API takes `id`; a good answer without it means the offer is gone. */
+  async stillListed({ offerId, env = process.env, fetchImpl = fetch, signal } = {}) {
+    const requestUrl = offeryOfferRequestUrl({ env });
+    if (!requestUrl || !/^\d+$/.test(String(offerId || ''))) return null;
+    const url = new URL(requestUrl);
+    url.searchParams.set('id', String(offerId));
+    url.searchParams.delete('countries');
+    const response = await fetchImpl(url.toString(), { headers: { Accept: 'application/json' }, signal });
+    const payload = response.ok ? await response.json().catch(() => null) : null;
+    if (payload?.status !== 'success' || !Array.isArray(payload.data)) return null;
+    if (payload.data.some((row) => String(offerBody(row)?.id || '') === String(offerId))) return true;
+    // Rows for other offers mean the filter was not applied.
+    return payload.data.length === 0 ? false : null;
   },
 
   async getFallbackTile() {
