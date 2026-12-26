@@ -1,16 +1,17 @@
 /**
- * Player In-Seat Service Requests Page
- * Request food, chips, table change, floor assistance
- * Dark industrial sci-fi gaming theme
+ * Player In-Seat Service Requests & Structured F&B Menu Ordering Page
+ * Browse categorized menu (Beverages, Food, Snacks, Bar), apply comps, track live KDS status,
+ * or submit quick floor/chip/table-change/cashout requests.
+ * Dark industrial #SMARTERDESIGN theme
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -26,52 +27,159 @@ import {
   Loader2,
   ChevronRight,
   AlertCircle,
-  MapPin
+  MapPin,
+  Plus,
+  Minus,
+  ShoppingBag,
+  CheckCircle,
+  Utensils,
 } from 'lucide-react';
 
 const SERVICE_TYPES = [
   {
     type: 'food',
     label: 'Food & Drinks',
-    description: 'Order From The Menu',
+    description: 'Custom Order Note For Staff',
     icon: Coffee,
-    color: '#22D3EE'
+    color: '#22D3EE',
   },
   {
     type: 'chips',
     label: 'Chips',
     description: 'Request A Chip Runner',
     icon: Coins,
-    color: '#22D3EE'
+    color: '#22D3EE',
   },
   {
     type: 'table_change',
     label: 'Table Change',
     description: 'Request To Move Tables',
     icon: ArrowRightLeft,
-    color: '#5AA9FF'
+    color: '#5AA9FF',
   },
   {
     type: 'cashout',
     label: 'Cash Out',
     description: 'Ready To Leave The Game',
     icon: DollarSign,
-    color: '#10B981'
+    color: '#10B981',
   },
   {
     type: 'floor',
     label: 'Floor Manager',
     description: 'Need Assistance Or Ruling',
     icon: Hand,
-    color: '#EF4444'
-  }
+    color: '#EF4444',
+  },
 ];
+
+const MENU_CATEGORIES = ['All', 'Beverages', 'Food', 'Snacks', 'Bar'];
+
+const KDS_STAGES = [
+  { key: 'queued', label: 'Queued' },
+  { key: 'prepping', label: 'Prepping' },
+  { key: 'ready', label: 'Ready' },
+  { key: 'delivered', label: 'Delivered' },
+];
+
+function canonicalMenuCategory(rawCategory) {
+  const c = String(rawCategory || '').toLowerCase().trim();
+  if (/bar|beer|wine|cocktail|spirit|liquor|alcohol/.test(c)) return 'Bar';
+  if (/snack|side|chip|dessert|candy|pastry/.test(c)) return 'Snacks';
+  if (/bev|drink|coffee|tea|soda|water|juice|espresso/.test(c)) return 'Beverages';
+  if (/food|entree|meal|burger|sandwich|pizza|grill|kitchen|lunch|dinner|breakfast/.test(c)) return 'Food';
+  return 'Food';
+}
+
+function normalizeMenuItem(raw, idx) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawPriceCents = raw.price_cents ?? raw.amount_cents;
+  const priceDollars = rawPriceCents != null
+    ? Number(rawPriceCents) / 100
+    : Number(raw.price ?? raw.unit_price ?? 0);
+  const safePrice = Number.isFinite(priceDollars) && priceDollars >= 0 ? priceDollars : 0;
+  return {
+    id: raw.id || raw.menu_item_id || `item-${idx}`,
+    name: String(raw.name || raw.title || 'Menu Item'),
+    description: typeof raw.description === 'string' ? raw.description : '',
+    category: canonicalMenuCategory(raw.category || raw.menu_category),
+    price: safePrice,
+    comp_eligible: Boolean(raw.comp_eligible ?? raw.is_comp_eligible ?? true),
+    available: raw.available !== false && raw.is_available !== false && raw.in_stock !== false,
+  };
+}
+
+function resolveKdsStage(normalized) {
+  const meta = normalized?.details_meta || {};
+  const rawStage = String(
+    normalized?.kds_stage
+    || normalized?.kds_status
+    || meta.kds_stage
+    || meta.kds_status
+    || ''
+  ).toLowerCase().trim();
+
+  if (rawStage === 'delivered' || rawStage === 'completed' || normalized?.status === 'completed') {
+    return 'delivered';
+  }
+  if (rawStage === 'ready' || rawStage === 'pickup') {
+    return 'ready';
+  }
+  if (rawStage === 'prepping' || rawStage === 'preparing' || rawStage === 'cooking' || normalized?.status === 'in_progress') {
+    return 'prepping';
+  }
+  return 'queued';
+}
+
+function resolveOrderBilling(normalized) {
+  const meta = normalized?.details_meta || {};
+  const readMoney = (dollarVal, centsVal) => {
+    if (centsVal != null && Number.isFinite(Number(centsVal))) return Number(centsVal) / 100;
+    if (dollarVal != null && Number.isFinite(Number(dollarVal))) return Number(dollarVal);
+    return null;
+  };
+
+  const subtotal = readMoney(
+    normalized?.subtotal ?? normalized?.total_amount ?? meta.subtotal ?? meta.total_amount,
+    normalized?.subtotal_cents ?? normalized?.total_cents ?? meta.subtotal_cents ?? meta.total_cents
+  );
+  const compDeducted = readMoney(
+    normalized?.comp_deducted ?? normalized?.comps_applied ?? meta.comp_deducted ?? meta.comps_applied,
+    normalized?.comp_deducted_cents ?? normalized?.comps_applied_cents ?? meta.comp_deducted_cents
+  );
+  const cashDue = readMoney(
+    normalized?.cash_due ?? normalized?.amount_due ?? meta.cash_due ?? meta.amount_due,
+    normalized?.cash_due_cents ?? normalized?.amount_due_cents ?? meta.cash_due_cents
+  );
+
+  const rawItems = normalized?.menu_items || normalized?.order_items || meta.menu_items || meta.items || [];
+  const lineItems = Array.isArray(rawItems)
+    ? rawItems
+        .map((it) => {
+          if (!it || typeof it !== 'object') return null;
+          const qty = Number(it.qty ?? it.quantity ?? 1) || 1;
+          const label = String(it.name || it.item_name || it.title || '').trim();
+          return label ? `${qty}x ${label}` : null;
+        })
+        .filter(Boolean)
+    : [];
+
+  const hasBilling = subtotal != null || compDeducted != null || cashDue != null;
+  return {
+    hasBilling,
+    subtotal: subtotal ?? ((compDeducted || 0) + (cashDue || 0)),
+    compDeducted: compDeducted ?? 0,
+    cashDue: cashDue ?? Math.max(0, (subtotal || 0) - (compDeducted || 0)),
+    lineItems,
+  };
+}
 
 function ServiceTypeCard({ service, onSelect, disabled }) {
   const Icon = service.icon;
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(service.type)}
       disabled={disabled}
       className="w-full cmd-panel p-4 text-left hover:border-[#22D3EE] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -99,15 +207,24 @@ function ActiveRequestCard({ request, onCancel }) {
     pending: 'cmd-badge cmd-badge-warning',
     in_progress: 'cmd-badge cmd-badge-primary',
     completed: 'cmd-badge cmd-badge-live',
-    cancelled: 'cmd-badge cmd-badge-chrome'
+    cancelled: 'cmd-badge cmd-badge-chrome',
   };
 
-  const serviceType = SERVICE_TYPES.find(s => s.type === normalized.request_type);
+  const serviceType = SERVICE_TYPES.find((s) => s.type === normalized.request_type);
   const Icon = serviceType?.icon || Coffee;
 
+  const isFoodOrder =
+    normalized.request_type === 'food'
+    || Boolean(normalized.kds_stage || normalized.details_meta?.kds_stage)
+    || Array.isArray(normalized.menu_items || normalized.details_meta?.menu_items);
+
+  const activeStage = isFoodOrder ? resolveKdsStage(normalized) : null;
+  const activeStageIdx = activeStage ? KDS_STAGES.findIndex((s) => s.key === activeStage) : -1;
+  const billing = resolveOrderBilling(normalized);
+
   return (
-    <div className="cmd-panel p-4">
-      <div className="flex items-start justify-between mb-3">
+    <div className="cmd-panel p-4 space-y-3" data-testid={`active-service-request-${normalized.id}`}>
+      <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
           <div
             className="w-10 h-10 rounded-lg flex items-center justify-center border-2 bg-[#0A1525]"
@@ -117,7 +234,9 @@ function ActiveRequestCard({ request, onCancel }) {
           </div>
           <div>
             <p className="font-medium text-white">{serviceType?.label || 'Request'}</p>
-            <p className="text-sm text-[#9FB3C8]">Table {normalized.table_number ?? '-'}, Seat {normalized.seat_number ?? '-'}</p>
+            <p className="text-sm text-[#9FB3C8]">
+              Table {normalized.table_number ?? '-'}, Seat {normalized.seat_number ?? '-'}
+            </p>
           </div>
         </div>
         <span className={`${statusBadge[normalized.status] || 'cmd-badge cmd-badge-chrome'}`}>
@@ -125,17 +244,72 @@ function ActiveRequestCard({ request, onCancel }) {
         </span>
       </div>
 
-      {normalized.detail_text && (
-        <p className="text-sm text-[#9FB3C8] mb-3">{normalized.detail_text}</p>
+      {isFoodOrder && (
+        <div className="grid grid-cols-4 gap-1.5" data-testid="kds-stage-pipeline" aria-label="Kitchen Order Status">
+          {KDS_STAGES.map((stage, idx) => {
+            const reached = idx <= activeStageIdx;
+            const current = idx === activeStageIdx;
+            return (
+              <div
+                key={stage.key}
+                data-testid={`kds-stage-pill-${stage.key}`}
+                data-active={current ? 'true' : 'false'}
+                className="rounded-md py-1.5 px-1 text-center text-[11px] font-bold border transition-colors"
+                style={{
+                  background: current
+                    ? 'rgba(34, 211, 238, 0.18)'
+                    : reached
+                      ? 'rgba(16, 185, 129, 0.14)'
+                      : 'rgba(10, 21, 37, 0.8)',
+                  borderColor: current ? '#22D3EE' : reached ? '#10B981' : '#2A4560',
+                  color: current ? '#86DAFF' : reached ? '#10B981' : '#5A7590',
+                }}
+              >
+                {stage.label}
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      <div className="flex items-center justify-between">
+      {billing.lineItems.length > 0 && (
+        <div className="text-xs text-[#BDD0E2] bg-[#0A1525] border border-[#2A4560] rounded-lg px-3 py-2">
+          {billing.lineItems.join(' · ')}
+        </div>
+      )}
+
+      {normalized.detail_text && (
+        <p className="text-sm text-[#9FB3C8]">{normalized.detail_text}</p>
+      )}
+
+      {billing.hasBilling && (
+        <div
+          data-testid="order-billing-breakdown"
+          className="cmd-inset rounded-lg p-2.5 grid grid-cols-3 gap-2 text-xs"
+        >
+          <div>
+            <span className="text-[#9FB3C8] block">Subtotal</span>
+            <span className="font-bold text-[#F2F7FF] tabular-nums">${billing.subtotal.toFixed(2)}</span>
+          </div>
+          <div>
+            <span className="text-[#9FB3C8] block">Comp Deducted</span>
+            <span className="font-bold text-[#10B981] tabular-nums">-${billing.compDeducted.toFixed(2)}</span>
+          </div>
+          <div>
+            <span className="text-[#9FB3C8] block">Cash Due</span>
+            <span className="font-bold text-[#86DAFF] tabular-nums">${billing.cashDue.toFixed(2)}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between pt-1">
         <span className="text-sm text-[#9FB3C8] flex items-center gap-1">
           <Clock className="w-4 h-4" />
           {new Date(normalized.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
         </span>
         {normalized.status === 'pending' && (
           <button
+            type="button"
             onClick={() => onCancel(normalized.id)}
             className="text-sm text-[#EF4444] font-medium hover:underline"
           >
@@ -147,32 +321,272 @@ function ActiveRequestCard({ request, onCancel }) {
   );
 }
 
+function InSeatMenuBrowser({
+  menuItems,
+  menuLoading,
+  isSeated,
+  onOrderSubmit,
+}) {
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [cart, setCart] = useState({});
+  const [applyCompsFirst, setApplyCompsFirst] = useState(true);
+  const [specialNote, setSpecialNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const availableItems = useMemo(
+    () => menuItems.filter((item) => item.available),
+    [menuItems]
+  );
+
+  const filteredItems = useMemo(() => {
+    if (activeCategory === 'All') return availableItems;
+    return availableItems.filter((item) => item.category === activeCategory);
+  }, [activeCategory, availableItems]);
+
+  const cartEntries = useMemo(() => {
+    return availableItems
+      .filter((item) => (cart[item.id] || 0) > 0)
+      .map((item) => ({ item, qty: cart[item.id] }));
+  }, [availableItems, cart]);
+
+  const totalCount = cartEntries.reduce((sum, e) => sum + e.qty, 0);
+  const cartSubtotal = cartEntries.reduce((sum, e) => sum + e.item.price * e.qty, 0);
+
+  const adjustQty = (itemId, delta) => {
+    setCart((prev) => {
+      const nextQty = Math.max(0, Math.min(20, (prev[itemId] || 0) + delta));
+      const copy = { ...prev };
+      if (nextQty === 0) delete copy[itemId];
+      else copy[itemId] = nextQty;
+      return copy;
+    });
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!isSeated || cartEntries.length === 0 || submitting) return;
+    setSubmitting(true);
+    const summaryNote = cartEntries.map(({ item, qty }) => `${qty}x ${item.name}`).join(', ');
+    const combinedNote = specialNote.trim()
+      ? `${summaryNote} (${specialNote.trim()})`
+      : summaryNote;
+
+    const ok = await onOrderSubmit({
+      request_type: 'food',
+      details: combinedNote,
+      apply_comps_first: applyCompsFirst,
+      use_comps: applyCompsFirst,
+      menu_items: cartEntries.map(({ item, qty }) => ({
+        menu_item_id: item.id,
+        qty,
+      })),
+    });
+    setSubmitting(false);
+    if (ok) {
+      setCart({});
+      setSpecialNote('');
+    }
+  };
+
+  return (
+    <section className="cmd-panel overflow-hidden" data-testid="in-seat-fnb-menu" aria-labelledby="fnb-menu-heading">
+      <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#22D3EE]/40 flex items-center justify-center">
+            <Utensils className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 id="fnb-menu-heading" className="font-semibold text-[#F2F7FF]">
+              In-Seat F&amp;B &amp; Table Menu
+            </h2>
+            <p className="text-xs text-[#9FB3C8]">
+              Order Directly To Your Seat With Live Kitchen Status
+            </p>
+          </div>
+        </div>
+        {totalCount > 0 && (
+          <span className="cmd-badge cmd-badge-primary text-xs tabular-nums">
+            {totalCount} In Cart · ${cartSubtotal.toFixed(2)}
+          </span>
+        )}
+      </div>
+
+      {/* Category Tabs */}
+      <div className="px-4 pt-3 pb-2 flex gap-2 overflow-x-auto border-b border-[#2A4560]">
+        {MENU_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            data-testid={`menu-category-tab-${cat.toLowerCase()}`}
+            onClick={() => setActiveCategory(cat)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+              activeCategory === cat ? 'cmd-tab cmd-tab--active' : 'cmd-tab'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Menu Items */}
+      {menuLoading ? (
+        <div className="p-6 flex items-center justify-center gap-2 text-sm text-[#9FB3C8]">
+          <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" aria-hidden="true" />
+          <span>Loading Venue Menu...</span>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="p-6 text-center text-sm text-[#9FB3C8]">
+          {availableItems.length === 0
+            ? 'No Structured Menu Items Published For This Venue Yet - Tap Food & Drinks Below To Send A Custom Note.'
+            : `No Items Listed Under ${activeCategory}.`}
+        </div>
+      ) : (
+        <div className="divide-y divide-[#445E77]">
+          {filteredItems.map((item) => {
+            const qty = cart[item.id] || 0;
+            return (
+              <div
+                key={item.id}
+                data-testid={`menu-item-row-${item.id}`}
+                className="p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-[#F2F7FF] text-sm">{item.name}</span>
+                    {item.comp_eligible && (
+                      <span
+                        data-testid={`comp-eligible-badge-${item.id}`}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                      >
+                        Comp Eligible
+                      </span>
+                    )}
+                  </div>
+                  {item.description && (
+                    <p className="text-xs text-[#9FB3C8] line-clamp-2">{item.description}</p>
+                  )}
+                  <div className="text-xs font-extrabold text-[#86DAFF] tabular-nums">
+                    {item.price === 0 ? 'Complimentary' : `$${item.price.toFixed(2)}`}
+                  </div>
+                </div>
+
+                {/* Quantity +/- Stepper */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Decrease Item Quantity"
+                    data-testid={`menu-qty-minus-${item.id}`}
+                    onClick={() => adjustQty(item.id, -1)}
+                    disabled={qty === 0 || !isSeated}
+                    className="w-8 h-8 rounded-lg bg-[#0A1525] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] hover:border-[#86DAFF] disabled:opacity-40"
+                  >
+                    <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <span
+                    data-testid={`menu-qty-count-${item.id}`}
+                    className="w-6 text-center text-sm font-bold text-[#F2F7FF] tabular-nums"
+                  >
+                    {qty}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase Item Quantity"
+                    data-testid={`menu-qty-plus-${item.id}`}
+                    onClick={() => adjustQty(item.id, 1)}
+                    disabled={!isSeated}
+                    className="w-8 h-8 rounded-lg bg-[#0C55C0] border border-[#86DAFF] flex items-center justify-center text-[#F2F7FF] hover:bg-[#1981EC] disabled:opacity-40"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Cart Checkout Footer */}
+      {totalCount > 0 && isSeated && (
+        <div className="p-4 border-t-2 border-[#22D3EE]/40 bg-[#0A1525] space-y-3" data-testid="menu-cart-summary">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-semibold text-[#BDD0E2]">
+              Cart Subtotal ({totalCount} {totalCount === 1 ? 'Item' : 'Items'})
+            </span>
+            <span className="text-lg font-extrabold text-[#F2F7FF] tabular-nums">
+              ${cartSubtotal.toFixed(2)}
+            </span>
+          </div>
+
+          <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-[#0F1C32] border border-[#445E77] cursor-pointer">
+            <span className="text-xs font-bold text-[#F2F7FF]">
+              Apply Available Comps First
+            </span>
+            <input
+              type="checkbox"
+              data-testid="apply-comps-first-toggle"
+              checked={applyCompsFirst}
+              onChange={(e) => setApplyCompsFirst(e.target.checked)}
+              className="w-4 h-4 accent-[#22D3EE]"
+            />
+          </label>
+
+          <input
+            type="text"
+            value={specialNote}
+            onChange={(e) => setSpecialNote(e.target.value)}
+            placeholder="Optional Delivery Or Prep Note"
+            aria-label="Optional Delivery Or Prep Note"
+            maxLength={140}
+            className="cmd-input h-10 w-full text-xs"
+          />
+
+          <button
+            type="button"
+            data-testid="submit-menu-order-btn"
+            onClick={handlePlaceOrder}
+            disabled={submitting}
+            className="cmd-btn cmd-btn-primary w-full h-12 text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {submitting ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>Send In-Seat Order · ${cartSubtotal.toFixed(2)}</span>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function RequestModal({ type, session, onSubmit, onClose }) {
   const [details, setDetails] = useState('');
   const [chipAmount, setChipAmount] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const serviceType = SERVICE_TYPES.find(s => s.type === type);
+  const serviceType = SERVICE_TYPES.find((s) => s.type === type);
 
-  async function handleSubmit(signal) {
+  async function handleSubmit() {
     setLoading(true);
     await onSubmit({
       request_type: type,
       details: type === 'chips' ? `$${chipAmount}` : details,
       table_id: session.table_id,
       table_number: session.table_number,
-      seat_number: session.seat_number
+      seat_number: session.seat_number,
     });
     setLoading(false);
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-end z-50">
+    <div className="fixed inset-0 bg-black/70 flex items-end z-50" role="dialog" aria-modal="true">
       <div className="w-full max-w-lg mx-auto cmd-panel rounded-t-2xl rounded-b-none p-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-white">{serviceType?.label}</h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close Request Modal"
             className="p-2 hover:bg-[#0A1525] rounded-lg transition-colors"
           >
             <X className="w-5 h-5 text-[#9FB3C8]" />
@@ -180,7 +594,6 @@ function RequestModal({ type, session, onSubmit, onClose }) {
         </div>
 
         <div className="space-y-4">
-          {/* Current Location */}
           <div className="cmd-inset rounded-xl p-4">
             <p className="text-sm text-[#9FB3C8]">Your Location</p>
             <p className="font-medium text-white">
@@ -188,21 +601,22 @@ function RequestModal({ type, session, onSubmit, onClose }) {
             </p>
           </div>
 
-          {/* Type-specific inputs */}
           {type === 'chips' && (
             <div>
               <label className="block text-sm font-medium text-white mb-2">
                 Amount
               </label>
               <div className="grid grid-cols-4 gap-2 mb-3">
-                {['100', '300', '500', '1000'].map(amt => (
+                {['100', '300', '500', '1000'].map((amt) => (
                   <button
                     key={amt}
+                    type="button"
                     onClick={() => setChipAmount(amt)}
-                    className={`py-3 rounded-lg border-2 text-sm font-medium transition-colors ${chipAmount === amt
-                      ? 'border-[#22D3EE] bg-[#22D3EE]/5 text-[#22D3EE]'
-                      : 'border-[#445E77] text-[#9FB3C8] hover:border-[#22D3EE]'
-                      }`}
+                    className={`py-3 rounded-lg border-2 text-sm font-medium transition-colors ${
+                      chipAmount === amt
+                        ? 'border-[#22D3EE] bg-[#22D3EE]/5 text-[#22D3EE]'
+                        : 'border-[#445E77] text-[#9FB3C8] hover:border-[#22D3EE]'
+                    }`}
                   >
                     ${amt}
                   </button>
@@ -273,6 +687,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
           )}
 
           <button
+            type="button"
             onClick={handleSubmit}
             disabled={loading || (type === 'chips' && !chipAmount)}
             className="cmd-btn cmd-btn-primary w-full h-14 text-lg disabled:opacity-50"
@@ -293,86 +708,160 @@ export default function ServicesPage() {
   const router = useRouter();
 
   const [selectedType, setSelectedType] = useState(null);
-  // 2026-07-25 audit fix: surface submit/cancel failures to the user.
+  const [selectedPreviewVenueId, setSelectedPreviewVenueId] = useState('');
   const [errorMessage, setErrorMessage] = useState(null);
+  const [successMessage, setSuccessMessage] = useState(null);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/services');
   useTrainingBus('services');
 
-  // useSWR declared BEFORE the useEffect that references refreshServices.
-  // Turbopack enforces strict TDZ - const bindings cannot be referenced
-  // before their declaration line, unlike webpack which masked this.
-  const { data: swrData, isLoading: loading, mutate: refreshServices } = useSWR(authChecking ? null : '/api/commander/sessions/current', async () => {
-    const token = getAccessToken();
-    if (!token) return null;
-    const h = { Authorization: `Bearer ${token}` };
-    const [sessRes, reqRes] = await Promise.all([
-      fetch('/api/commander/sessions/current', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/services/my', { headers: h }).catch(() => ({ ok: false }))
-    ]);
-    if (!sessRes.ok) throw new Error(`Request failed (${sessRes.status})`);
-    const [sd, rd] = await Promise.all([sessRes.json(), reqRes.json()]);
-    return {
-      session: sd.success ? sd.data?.session : null,
-      requests: rd.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : []
-    };
-  });
+  useEffect(() => {
+    if (!router.isReady) return;
+    const qVenue = router.query?.venue_id;
+    if (typeof qVenue === 'string' && qVenue.trim()) {
+      setSelectedPreviewVenueId(qVenue.trim());
+    }
+  }, [router.isReady, router.query?.venue_id]);
+
+  const resolveBearer = async () => {
+    try {
+      const fresh = await getFreshAccessToken();
+      if (fresh) return fresh;
+    } catch {
+      /* fallback below */
+    }
+    return getAccessToken();
+  };
+
+  const { data: swrData, isLoading: loading, mutate: refreshServices } = useSWR(
+    authChecking ? null : '/api/commander/sessions/current',
+    async () => {
+      const token = await resolveBearer();
+      if (!token) return null;
+      const h = { Authorization: `Bearer ${token}` };
+      const [sessRes, reqRes, venuesRes] = await Promise.all([
+        fetch('/api/commander/sessions/current', { headers: h }).catch(() => ({ ok: false })),
+        fetch('/api/commander/services/my', { headers: h }).catch(() => ({ ok: false })),
+        fetch('/api/commander/venues?limit=40', { headers: h }).catch(() => ({ ok: false })),
+      ]);
+      if (!sessRes.ok) throw new Error(`Request failed (${sessRes.status})`);
+      const [sd, rd, vd] = await Promise.all([
+        sessRes.json(),
+        reqRes.ok ? reqRes.json().catch(() => ({})) : {},
+        venuesRes.ok ? venuesRes.json().catch(() => ({})) : {},
+      ]);
+      const rawVenues = vd?.data?.venues || vd?.venues || [];
+      return {
+        session: sd.success ? sd.data?.session : null,
+        requests: rd.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : [],
+        venues: Array.isArray(rawVenues) ? rawVenues : [],
+      };
+    }
+  );
   const session = swrData?.session || null;
   const requests = swrData?.requests || [];
+  const availableVenues = swrData?.venues || [];
+
+  const activeVenueId = session?.venue_id || selectedPreviewVenueId || null;
+
+  // Hydration-gated F&B Menu fetch with Bearer auth whenever seated or venue selected
+  const { data: menuItems = [], isLoading: menuLoading } = useSWR(
+    authChecking || !activeVenueId ? null : `commander:services:menu:${activeVenueId}`,
+    async () => {
+      const token = await resolveBearer();
+      if (!token) return [];
+      const res = await fetch(
+        `/api/commander/services/menu?venue_id=${encodeURIComponent(activeVenueId)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        }
+      );
+      if (!res.ok) return [];
+      const json = await res.json().catch(() => ({}));
+      const rawList =
+        json?.data?.menu_items
+        || json?.data?.items
+        || json?.data?.menu
+        || json?.menu_items
+        || json?.items
+        || (Array.isArray(json?.data) ? json.data : []);
+      return Array.isArray(rawList)
+        ? rawList.map(normalizeMenuItem).filter(Boolean)
+        : [];
+    }
+  );
 
   // Realtime listener - live updates for services/index.js
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) return undefined;
     const ch = supabase
       .channel(`services:${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_service_requests', filter: `player_id=eq.${user.id}` }, () => {
-        refreshServices();
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'commander_service_requests', filter: `player_id=eq.${user.id}` },
+        () => {
+          refreshServices();
+        }
+      )
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    return () => {
+      supabase.removeChannel(ch);
+    };
   }, [user?.id, refreshServices]);
 
   async function handleSubmitRequest(request) {
     try {
-      const token = getAccessToken();
+      const token = await resolveBearer();
       const res = await fetch('/api/commander/services/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           venue_id: session.venue_id,
-          ...request
-        })
+          table_id: session.table_id,
+          table_number: session.table_number,
+          seat_number: session.seat_number,
+          ...request,
+        }),
       });
 
-      // 2026-07-25 audit fix: failures were logged and swallowed - the user
-      // never learned the request didn't go through. Surface the server error.
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         busEmit.dataMutated('services');
         setSelectedType(null);
+        setSuccessMessage(
+          Array.isArray(request.menu_items) && request.menu_items.length > 0
+            ? 'In-Seat Menu Order Sent To Kitchen'
+            : 'Service Request Sent To Floor Staff'
+        );
+        setTimeout(() => setSuccessMessage(null), 3500);
         refreshServices();
-      } else {
-        const msg = data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Request failed (${res.status})`;
-        setErrorMessage(msg);
-        setTimeout(() => setErrorMessage(null), 4000);
+        return true;
       }
+      const msg =
+        data.error?.message
+        || (typeof data.error === 'string' ? data.error : '')
+        || `Request Failed (${res.status})`;
+      setErrorMessage(msg);
+      setTimeout(() => setErrorMessage(null), 4000);
+      return false;
     } catch (err) {
       console.warn('Submit failed:', err);
       setErrorMessage('Could Not Send Request. Please Try Again.');
       setTimeout(() => setErrorMessage(null), 4000);
+      return false;
     }
   }
 
   async function handleCancelRequest(requestId) {
     try {
-      const token = getAccessToken();
-      // 2026-07-25 audit fix: check res.ok and surface cancel failures too.
+      const token = await resolveBearer();
       const res = await fetch(`/api/commander/services/${requestId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(`Cancel failed (${res.status})`);
       busEmit.dataMutated('services');
@@ -384,123 +873,178 @@ export default function ServicesPage() {
     }
   }
 
-  const activeRequests = requests.filter(r => ['pending', 'in_progress'].includes(r.status));
-  const hasActiveRequest = (type) => activeRequests.some(r => r.request_type === type);
+  const activeRequests = requests.filter((r) => ['pending', 'in_progress'].includes(r.status));
+  const hasActiveRequest = (type) => type !== 'food' && activeRequests.some((r) => r.request_type === type);
 
   if (loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={4} /></div>;
 
   if (!session) {
     return (
-      <>
-        <SEOHead
-          title="Commander Services"
-          description="Smarter.Poker - The Future Of The Game."
-          noindex={true}
-        />
-        <div className="cmd-page">
-          <header className="cmd-header-full text-white">
-            <div className="max-w-lg mx-auto px-4 py-6">
-              <h1 className="text-xl font-bold">In-Seat Services</h1>
-            </div>
-          </header>
-          <main className="max-w-lg mx-auto px-4 py-12 text-center">
-            <div className="cmd-icon-box mx-auto mb-4">
-              <AlertCircle className="w-7 h-7 text-[#22D3EE]" />
-            </div>
-            <h2 className="text-xl font-bold text-white mb-2">Not Currently Seated</h2>
-            <p className="text-[#9FB3C8] mb-6">
-              You Need To Be Seated At A Table To Request Services.
-            </p>
-            <button
-              onClick={() => router.push('/hub/commander/venues')}
-              className="cmd-btn cmd-btn-primary"
-            >
-              Find A Game
-            </button>
-          </main>
-        </div>
-      </>
+      <CommanderPageShell>
+        <>
+          <SEOHead
+            title="Commander Services"
+            description="Smarter.Poker - The Future Of The Game."
+            noindex={true}
+          />
+          <div className="cmd-page">
+            <header className="cmd-header-full text-white">
+              <div className="max-w-lg mx-auto px-4 py-6">
+                <h1 className="text-xl font-bold">In-Seat Services</h1>
+              </div>
+            </header>
+            <main className="max-w-lg mx-auto px-4 py-8 space-y-6">
+              <div className="cmd-panel p-6 text-center">
+                <div className="cmd-icon-box mx-auto mb-4">
+                  <AlertCircle className="w-7 h-7 text-[#22D3EE]" />
+                </div>
+                <h2 className="text-xl font-bold text-white mb-2">Not Currently Seated</h2>
+                <p className="text-[#9FB3C8] mb-5">
+                  Take A Seat At Any Club Commander Table To Send Live Orders To Your Seat, Or Select A Venue Below To Browse Its Menu.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => router.push('/hub/commander/venues')}
+                  className="cmd-btn cmd-btn-primary"
+                >
+                  Find A Game
+                </button>
+              </div>
+
+              {availableVenues.length > 0 && (
+                <div className="cmd-panel p-4 space-y-2">
+                  <label htmlFor="preview-venue-menu-select" className="block text-xs font-bold text-[#BDD0E2]">
+                    Select Venue To Browse Menu
+                  </label>
+                  <select
+                    id="preview-venue-menu-select"
+                    value={selectedPreviewVenueId}
+                    onChange={(e) => setSelectedPreviewVenueId(e.target.value)}
+                    className="cmd-input h-11 w-full text-sm"
+                  >
+                    <option value="">Choose A Poker Venue...</option>
+                    {availableVenues.map((v) => (
+                      <option key={v.id} value={String(v.id)}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {activeVenueId && (
+                <InSeatMenuBrowser
+                  menuItems={menuItems}
+                  menuLoading={menuLoading}
+                  isSeated={false}
+                  onOrderSubmit={async () => false}
+                />
+              )}
+            </main>
+          </div>
+        </>
+      </CommanderPageShell>
     );
   }
 
   return (
     <CommanderPageShell>
-    <>
-      <Head>
-        <title>Services | Smarter Poker</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-      </Head>
+      <>
+        <Head>
+          <title>Services | Smarter Poker</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+        </Head>
 
-      <div className="cmd-page">
-        {/* 2026-07-25 audit fix: error banner for failed service mutations. */}
-        {errorMessage && (
-          <div className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444] uppercase tracking-wide">
-            {errorMessage}
-          </div>
-        )}
+        <div className="cmd-page">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444]"
+            >
+              {errorMessage}
+            </div>
+          )}
 
-        {/* Header */}
-        <header className="cmd-header-full text-white">
-          <div className="max-w-lg mx-auto px-4 py-6">
-            <h1 className="text-xl font-bold">In-Seat Services</h1>
-            <p className="text-white/80 text-sm flex items-center gap-1 mt-1">
-              <MapPin className="w-4 h-4" />
-              {session.venue_name} - Table {session.table_number}, Seat {session.seat_number}
-            </p>
-          </div>
-        </header>
+          {successMessage && (
+            <div
+              role="status"
+              className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981] flex items-center justify-center gap-2"
+            >
+              <CheckCircle className="w-4 h-4" aria-hidden="true" />
+              <span>{successMessage}</span>
+            </div>
+          )}
 
-        <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-          {/* Active Requests */}
-          {activeRequests.length > 0 && (
+          {/* Header */}
+          <header className="cmd-header-full text-white">
+            <div className="max-w-lg mx-auto px-4 py-6">
+              <h1 className="text-xl font-bold">In-Seat Services</h1>
+              <p className="text-white/80 text-sm flex items-center gap-1 mt-1">
+                <MapPin className="w-4 h-4" />
+                {session.venue_name} - Table {session.table_number}, Seat {session.seat_number}
+              </p>
+            </div>
+          </header>
+
+          <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+            {/* Active Requests + Live KDS Pipeline */}
+            {activeRequests.length > 0 && (
+              <section>
+                <h2 className="font-semibold text-white mb-3">Active Orders &amp; Requests</h2>
+                <div className="space-y-3">
+                  {activeRequests.map((request) => (
+                    <ActiveRequestCard
+                      key={request.id}
+                      request={request}
+                      onCancel={handleCancelRequest}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Structured In-Seat F&B & Table Menu */}
+            <InSeatMenuBrowser
+              menuItems={menuItems}
+              menuLoading={menuLoading}
+              isSeated={true}
+              onOrderSubmit={handleSubmitRequest}
+            />
+
+            {/* Quick Service Actions */}
             <section>
-              <h2 className="font-semibold text-white mb-3">Active Requests</h2>
+              <h2 className="font-semibold text-white mb-3">Quick Table Assistance</h2>
               <div className="space-y-3">
-                {activeRequests.map(request => (
-                  <ActiveRequestCard
-                    key={request.id}
-                    request={request}
-                    onCancel={handleCancelRequest}
+                {SERVICE_TYPES.map((service) => (
+                  <ServiceTypeCard
+                    key={service.type}
+                    service={service}
+                    onSelect={setSelectedType}
+                    disabled={hasActiveRequest(service.type)}
                   />
                 ))}
               </div>
             </section>
-          )}
 
-          {/* Service Types */}
-          <section>
-            <h2 className="font-semibold text-white mb-3">Request Service</h2>
-            <div className="space-y-3">
-              {SERVICE_TYPES.map(service => (
-                <ServiceTypeCard
-                  key={service.type}
-                  service={service}
-                  onSelect={setSelectedType}
-                  disabled={hasActiveRequest(service.type)}
-                />
-              ))}
+            {/* Info */}
+            <div className="cmd-inset rounded-xl p-4">
+              <p className="text-sm text-[#9FB3C8]">
+                Your Requests Will Be Sent To The Poker Room Staff. Average Response Time Is 3-5 Minutes.
+              </p>
             </div>
-          </section>
+          </main>
 
-          {/* Info */}
-          <div className="cmd-inset rounded-xl p-4">
-            <p className="text-sm text-[#9FB3C8]">
-              Your Requests Will Be Sent To The Poker Room Staff. Average Response Time Is 3-5 Minutes.
-            </p>
-          </div>
-        </main>
-
-        {/* Request Modal */}
-        {selectedType && (
-          <RequestModal
-            type={selectedType}
-            session={session}
-            onSubmit={handleSubmitRequest}
-            onClose={() => setSelectedType(null)}
-          />
-        )}
-      </div>
-    </>
+          {/* Request Modal */}
+          {selectedType && (
+            <RequestModal
+              type={selectedType}
+              session={session}
+              onSubmit={handleSubmitRequest}
+              onClose={() => setSelectedType(null)}
+            />
+          )}
+        </div>
+      </>
     </CommanderPageShell>
   );
 }

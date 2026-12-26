@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { ArrowLeft, QrCode, CreditCard, Users, Clock, Gift, Star, Loader2, RefreshCw, Trophy, Crown, AlertCircle } from 'lucide-react';
+import { ArrowLeft, QrCode, CreditCard, Users, Clock, Gift, Star, Loader2, RefreshCw, Trophy, Crown, AlertCircle, Wallet, Smartphone, CheckCircle } from 'lucide-react';
 import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
@@ -29,6 +29,8 @@ export default function PlayerCard() {
   const [qrImageUrl, setQrImageUrl] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState(null);
+  const [walletBusy, setWalletBusy] = useState(null);
+  const [walletBanner, setWalletBanner] = useState(null);
   const qrSeqRef = useRef(0);
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/player-card');
@@ -184,6 +186,123 @@ export default function PlayerCard() {
   const recentVenueId = recentSessionWithVenue?.venue_id || balanceVenueId || favoriteVenueId || null;
   const recentTableNumber = recentSessionWithVenue?.table_number || null;
 
+  const handleWalletPass = useCallback(async (provider) => {
+    setWalletBusy(provider);
+    setWalletBanner(null);
+    try {
+      const token = await resolveBearerToken();
+      if (!token) {
+        setWalletBanner({
+          kind: 'error',
+          text: 'Sign In Required To Add Your Member Pass To Mobile Wallet',
+        });
+        return;
+      }
+
+      const params = new URLSearchParams({ provider });
+      if (recentVenueId) params.set('venue_id', String(recentVenueId));
+      const res = await fetch(`/api/commander/public/member-pass-wallet?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+      if (provider === 'apple') {
+        if (res.ok && (contentType.includes('application/vnd.apple.pkpass') || contentType.includes('application/octet-stream'))) {
+          const rawBlob = await res.blob();
+          const pkpassBlob = rawBlob.type === 'application/vnd.apple.pkpass'
+            ? rawBlob
+            : new Blob([rawBlob], { type: 'application/vnd.apple.pkpass' });
+          const blobUrl = URL.createObjectURL(pkpassBlob);
+          const anchor = document.createElement('a');
+          anchor.href = blobUrl;
+          anchor.download = 'smarter-poker-member-pass.pkpass';
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+          setWalletBanner({
+            kind: 'success',
+            text: 'Apple Wallet Pass Downloaded - Open Pass To Add To Apple Wallet',
+          });
+          return;
+        }
+
+        const json = await res.json().catch(() => ({}));
+        const b64 = json?.data?.pkpass_base64 || json?.pkpass_base64 || '';
+        if (res.ok && typeof b64 === 'string' && b64.length > 0) {
+          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+          const pkpassBlob = new Blob([bytes], { type: 'application/vnd.apple.pkpass' });
+          const blobUrl = URL.createObjectURL(pkpassBlob);
+          const anchor = document.createElement('a');
+          anchor.href = blobUrl;
+          anchor.download = 'smarter-poker-member-pass.pkpass';
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+          setWalletBanner({
+            kind: 'success',
+            text: 'Apple Wallet Pass Downloaded - Open Pass To Add To Apple Wallet',
+          });
+          return;
+        }
+
+        const serverMessage =
+          json?.error?.message
+          || (typeof json?.error === 'string' ? json.error : '')
+          || json?.data?.message
+          || 'Apple Pass Type Certificate Not Provisioned For This Venue Yet - Use Your Signed QR Above';
+        setWalletBanner({
+          kind: res.status === 501 || res.status === 503 || res.status === 422 ? 'info' : 'error',
+          text: serverMessage,
+        });
+        return;
+      }
+
+      if (provider === 'google') {
+        const json = await res.json().catch(() => ({}));
+        const saveUrl =
+          json?.data?.save_url
+          || json?.data?.wallet_url
+          || json?.data?.url
+          || json?.save_url
+          || json?.wallet_url
+          || json?.url
+          || '';
+        if (res.ok && typeof saveUrl === 'string' && saveUrl.startsWith('https://pay.google.com/gp/v/save/')) {
+          if (typeof window !== 'undefined') {
+            window.open(saveUrl, '_blank', 'noopener,noreferrer');
+          }
+          setWalletBanner({
+            kind: 'success',
+            text: 'Google Wallet Pass Ready - Complete Save In The Google Wallet Tab',
+          });
+          return;
+        }
+
+        const serverMessage =
+          json?.error?.message
+          || (typeof json?.error === 'string' ? json.error : '')
+          || json?.data?.message
+          || 'Google Wallet Pass Credentials Not Provisioned For This Venue Yet - Use Your Signed QR Above';
+        setWalletBanner({
+          kind: res.status === 501 || res.status === 503 || res.status === 422 ? 'info' : 'error',
+          text: serverMessage,
+        });
+      }
+    } catch (err) {
+      console.warn('[player-card] Wallet pass request failed:', err?.message || err);
+      setWalletBanner({
+        kind: 'error',
+        text: 'Could Not Load Mobile Wallet Pass. Check Connection And Try Again.',
+      });
+    } finally {
+      setWalletBusy(null);
+    }
+  }, [recentVenueId, resolveBearerToken]);
+
   const rateTableParams = new URLSearchParams();
   if (recentVenueId) rateTableParams.set('venue_id', String(recentVenueId));
   if (recentTableNumber) rateTableParams.set('table_number', String(recentTableNumber));
@@ -336,6 +455,76 @@ export default function PlayerCard() {
               </div>
             </div>
           </div>
+
+          {/* Native Apple Wallet & Google Wallet Pass Actions */}
+          <section className="mb-4" aria-labelledby="player-card-wallet-passes">
+            <h2 id="player-card-wallet-passes" className="text-[13px] font-bold text-[#BDD0E2] mb-2">Mobile Wallet Passes</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="apple-wallet-pass-btn"
+                onClick={() => handleWalletPass('apple')}
+                disabled={walletBusy !== null}
+                className="cmd-btn cmd-btn-primary flex items-center justify-center gap-2 py-3 px-3 text-sm font-bold disabled:opacity-60"
+              >
+                {walletBusy === 'apple' ? (
+                  <Loader2 size={18} className="animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Smartphone size={18} className="shrink-0" aria-hidden="true" />
+                )}
+                <span>Add To Apple Wallet (.pkpass)</span>
+              </button>
+              <button
+                type="button"
+                data-testid="google-wallet-pass-btn"
+                onClick={() => handleWalletPass('google')}
+                disabled={walletBusy !== null}
+                className="cmd-btn cmd-btn-secondary flex items-center justify-center gap-2 py-3 px-3 text-sm font-bold disabled:opacity-60"
+              >
+                {walletBusy === 'google' ? (
+                  <Loader2 size={18} className="animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Wallet size={18} color="#22D3EE" className="shrink-0" aria-hidden="true" />
+                )}
+                <span className="text-[#F2F7FF]">Save To Google Wallet</span>
+              </button>
+            </div>
+
+            {walletBanner && (
+              <div
+                role={walletBanner.kind === 'error' ? 'alert' : 'status'}
+                data-testid="wallet-pass-status-banner"
+                className="mt-2.5 rounded-xl p-3 flex items-start gap-2.5 text-xs font-semibold"
+                style={{
+                  background:
+                    walletBanner.kind === 'success'
+                      ? 'rgba(16, 185, 129, 0.12)'
+                      : walletBanner.kind === 'info'
+                        ? 'rgba(34, 211, 238, 0.12)'
+                        : 'rgba(239, 68, 68, 0.12)',
+                  border:
+                    walletBanner.kind === 'success'
+                      ? '1px solid rgba(16, 185, 129, 0.4)'
+                      : walletBanner.kind === 'info'
+                        ? '1px solid rgba(34, 211, 238, 0.4)'
+                        : '1px solid rgba(239, 68, 68, 0.4)',
+                  color:
+                    walletBanner.kind === 'success'
+                      ? '#10B981'
+                      : walletBanner.kind === 'info'
+                        ? '#86DAFF'
+                        : '#EF4444',
+                }}
+              >
+                {walletBanner.kind === 'success' ? (
+                  <CheckCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <span>{walletBanner.text}</span>
+              </div>
+            )}
+          </section>
 
           {/* Quick Actions */}
           <section className="mb-4" aria-labelledby="player-card-actions">
