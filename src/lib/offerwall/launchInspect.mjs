@@ -6,10 +6,15 @@
  *      (3.5s total budget, forwarding User-Agent and X-Forwarded-For for MMP
  *      attribution) to detect App Store / Google Play redirects vs web targets
  *      and X-Frame-Options / CSP frame-ancestors blocks.
+ *      A task opens in a frame only when every address on its way there is one
+ *      our own frame-src lists; any other opens in its own tab (opensInTab).
  *   2. src/lib/offerwall/engine/sync.mjs — bounded parallel frameability check
  *      marking non-store web offers that explicitly block Smarter.Poker framing
  *      with hidden_reason = 'x_frame_blocked'.
  */
+
+import frameHosts from '../security/frameHosts.js';
+import { getMicroTaskProvider } from './engine/registry.mjs';
 
 const STORE_HTTPS_HOSTS = new Set(['apps.apple.com', 'itunes.apple.com', 'play.google.com']);
 const APPLE_STORE_HOSTS = new Set(['apps.apple.com', 'itunes.apple.com']);
@@ -219,11 +224,12 @@ export async function inspectOfferLaunch({
   const deadline = Date.now() + Math.max(250, Number(budgetMs) || 3500);
   let currentUrl = original;
   let hops = 0;
+  const chain = [original];
 
   while (hops < maxHops) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 50) {
-      return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: false, hops, timedOut: true };
+      return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: false, hops, chain, timedOut: true };
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remainingMs);
@@ -244,7 +250,7 @@ export async function inspectOfferLaunch({
       });
     } catch {
       clearTimeout(timer);
-      return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: false, hops, timedOut: true };
+      return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: false, hops, chain, timedOut: true };
     } finally {
       clearTimeout(timer);
     }
@@ -273,9 +279,10 @@ export async function inspectOfferLaunch({
         return { mode: 'store', storeUrl: storeMatch, frameBlocked: false, hops };
       }
       if (!isSafePublicHttpUrl(resolved)) {
-        return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: true, hops };
+        return { mode: 'frame', frameUrl: original, finalUrl: currentUrl, frameBlocked: true, hops, chain };
       }
       currentUrl = resolved;
+      chain.push(resolved);
       continue;
     }
 
@@ -290,7 +297,7 @@ export async function inspectOfferLaunch({
         method: 'GET',
       }).then((res) => ({
         ...res,
-        ...(res.mode === 'frame' ? { frameUrl: original } : {}),
+        ...(res.mode === 'frame' ? { frameUrl: original, chain: [...chain, ...(res.chain || []).slice(1)] } : {}),
         hops: hops + (res.hops || 0),
       }));
     }
@@ -302,6 +309,7 @@ export async function inspectOfferLaunch({
       finalUrl: currentUrl,
       frameBlocked,
       hops,
+      chain,
       partnerStatus: status,
     };
   }
@@ -312,5 +320,42 @@ export async function inspectOfferLaunch({
     finalUrl: currentUrl,
     frameBlocked: false,
     hops,
+    chain,
+    // Still being sent on: nobody knows where it ends.
+    timedOut: true,
   };
+}
+
+/**
+ * Survey links are made for one player and move on to survey companies nobody
+ * can name ahead. They always open in a tab, and we never visit one first: the
+ * visit would come from our server and could use the player's entry up.
+ */
+export function isSurveyLink({ provider, offerId } = {}) {
+  return getMicroTaskProvider(String(provider || '').trim().toLowerCase())?.perPlayer === true
+    || /(?:^|:)survey-/.test(String(offerId || ''));
+}
+
+/** True unless the whole way to the task is known and our frame-src allows every step of it. */
+export function opensInTab(inspected) {
+  return inspected?.frameBlocked === true || inspected?.timedOut === true
+    || !Array.isArray(inspected?.chain) || !inspected.chain.every((url) => frameHosts.frameUrlAllowed(url));
+}
+
+/**
+ * What one look at a link proves. 'dead': the page is gone (404 or 410).
+ * 'failing': the partner's own server answered 5xx. 'answers': anything else we
+ * could read; an advertiser that refuses our server with a 5xx may still open
+ * for the player. 'unknown': no answer.
+ */
+export function launchVerdict(inspected) {
+  if (inspected?.mode === 'store') return 'answers';
+  const status = Number(inspected?.partnerStatus || 0);
+  if (inspected?.mode !== 'frame' || inspected.timedOut || !status) return 'unknown';
+  if (status === 404 || status === 410) return 'dead';
+  if (status < 500) return 'answers';
+  const [first, last] = [inspected.frameUrl, inspected.finalUrl].map((raw) => {
+    try { return new URL(raw).hostname.toLowerCase(); } catch { return ''; }
+  });
+  return last === first || isAllowedPartnerClickHost(last) ? 'failing' : 'answers';
 }

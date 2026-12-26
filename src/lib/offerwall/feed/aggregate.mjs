@@ -55,6 +55,7 @@ import {
   stageOf,
   warningsOf,
 } from '../guidance.mjs';
+import { clearPlayerSurveys } from '../playerSurveys.mjs';
 import { holdDaysFor } from '../holdPolicy.mjs';
 import { whatToDo } from '../whatToDo.mjs';
 
@@ -359,12 +360,14 @@ export function readOfferFeedCache(key, now = Date.now()) {
   return hit.value;
 }
 
-export function writeOfferFeedCache(key, value, now = Date.now()) {
-  cache.set(key, { expires: now + OFFER_FEED_CACHE_MS, value });
+/** `madeAt`: when the oldest part of it was made, so nothing is kept longer than allowed. */
+export function writeOfferFeedCache(key, value, now = Date.now(), madeAt = now) {
+  cache.set(key, { expires: Math.min(now, madeAt) + OFFER_FEED_CACHE_MS, value });
 }
 
 export function clearOfferFeedCache() {
   cache.clear();
+  clearPlayerSurveys();
 }
 
 registerSharedFeedCacheClearer(clearOfferFeedCache);
@@ -1216,6 +1219,7 @@ export async function buildOfferFeed({
     })),
     dailyCap,
     unlimited: dailyCap === null,
+    surveysPending: loaded.pending,
     cached: false,
     generatedAt: new Date(now).toISOString(),
   };
@@ -1231,8 +1235,9 @@ export async function buildOfferFeed({
     failures: effectiveFailures.map((item) => item.provider),
   });
 
-  if (OFFERWALL_ADAPTERS.length > 0) {
-    writeOfferFeedCache(key, value, now);
+  // A list that still waits for surveys is not kept, or the next read would miss them.
+  if (OFFERWALL_ADAPTERS.length > 0 && !loaded.pending) {
+    writeOfferFeedCache(key, value, now, loaded.madeAt ?? now);
   }
   return value;
 }

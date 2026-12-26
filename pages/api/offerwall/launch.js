@@ -29,7 +29,6 @@ import {
   buildClickReceipt,
   clearSharedFeedCaches,
   detectDeviceOs,
-  isDeadLaunchStatus,
   LAUNCH_FAILED_REASON,
   newClickId,
   quarantineOffer,
@@ -44,7 +43,11 @@ import {
   inspectOfferLaunch,
   isAllowedPartnerClickHost,
   isSafePublicHttpUrl,
+  isSurveyLink,
+  launchVerdict,
+  opensInTab,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
+import { noteLaunchFailed, noteLaunchWorked } from '../../../src/lib/offerwall/launchFailures.mjs';
 import { linkedAccountFinished } from '../../../src/lib/offerwall/samePerson.mjs';
 import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
@@ -315,7 +318,8 @@ export default async function handler(req, res) {
   if (standing === 'ended') return res.status(410).json(TASK_ENDED);
   if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
 
-  const inspected = await inspectOfferLaunch({
+  const survey = isSurveyLink({ provider, offerId });
+  const inspected = survey ? { mode: 'frame', frameBlocked: true, hops: 0 } : await inspectOfferLaunch({
     clickUrl,
     clientIpAddr: clientIp(req),
     clientUserAgent: String(req.headers?.['user-agent'] || '').trim(),
@@ -327,30 +331,36 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: inspected.error || 'Invalid Launch Target URL' });
   }
 
-  // Dead partner link (404, 410 or 5xx): hide the offer from every player and do not launch it.
-  if (isDeadLaunchStatus(inspected.partnerStatus) && provider && offerId) {
+  const verdict = launchVerdict(inspected);
+  if (verdict === 'dead' && provider && offerId) {
+    // The page is gone: hidden from everybody until the link answers again.
     await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
     clearSharedFeedCaches();
     clearOfferFeedCache();
-    // The partner's own page says it is gone. A failing server says nothing about the task.
-    if (inspected.partnerStatus < 500) return res.status(410).json(TASK_ENDED);
-    return res.status(502).json({
+    return res.status(410).json(TASK_ENDED);
+  }
+  if (verdict === 'failing') {
+    if (provider && offerId) await noteLaunchFailed(supabase, { provider, offerId, userId: auth.userId });
+    return res.status(503).json({
       ok: false,
-      code: LAUNCH_FAILED_REASON,
-      error: 'This Offer Is No Longer Available. Try Another Task.',
+      code: 'partner_not_answering',
+      error: 'This Partner Is Not Answering Right Now. Please Try Again In A Few Minutes.',
     });
   }
 
   // Click id attribution receipt: click_id and device_os ride in transaction_id, launched_at is the row time.
   const clickId = newClickId();
   if (provider && offerId) {
-    await recordOfferwallActivity(supabase, {
-      userId: auth.userId,
-      provider,
-      offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
-      event: 'click',
-      transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
-    });
+    await Promise.all([
+      recordOfferwallActivity(supabase, {
+        userId: auth.userId,
+        provider,
+        offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
+        event: 'click',
+        transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
+      }),
+      verdict === 'answers' && noteLaunchWorked(supabase, { provider, offerId }),
+    ]);
   }
 
   if (inspected.mode === 'store' && inspected.storeUrl) {
@@ -374,7 +384,7 @@ export default async function handler(req, res) {
       clickId,
       mode: 'frame',
       frameUrl: clickUrl,
-      frameBlocked: Boolean(inspected.frameBlocked),
+      ...(opensInTab(inspected) ? { frameBlocked: true, openIn: 'tab', tabUrl: clickUrl } : { frameBlocked: false, openIn: 'frame' }),
       hops: inspected.hops || 0,
     });
   }

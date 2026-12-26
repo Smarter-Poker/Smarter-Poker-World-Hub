@@ -510,6 +510,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
         '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
 
@@ -1078,7 +1079,6 @@ import {
   consolationMarginFlag,
   createBaseCatalogCache,
   geoBucketOf,
-  isDeadLaunchStatus,
   markPreviouslyInstalled,
   offerMatchesGeoBucket,
   parseClickReceipt,
@@ -1129,11 +1129,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.equal(marked[0].previouslyInstalled, true);
   assert.equal(marked[1].previouslyInstalled, undefined);
   // Dead link quarantine
-  assert.equal(isDeadLaunchStatus(404), true);
-  assert.equal(isDeadLaunchStatus(410), true);
-  assert.equal(isDeadLaunchStatus(503), true);
-  assert.equal(isDeadLaunchStatus(200), false);
-  assert.equal(isDeadLaunchStatus(403), false);
   const updates = [];
   const fake = {
     from: () => ({
@@ -1193,7 +1188,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   assert.match(feedRoute, /applyUserOverlay/);
   assert.match(feedRoute, /baseCatalogCache/);
   const launch = read('pages/api/offerwall/launch.js');
-  assert.match(launch, /isDeadLaunchStatus/);
+  assert.match(launch, /launchVerdict\(inspected\)/);
   assert.match(launch, /LAUNCH_FAILED_REASON/);
   assert.match(launch, /buildClickReceipt/);
   assert.match(read('src/lib/offerwall/missingClaim.mjs'), /parseClickReceipt/);
@@ -1374,7 +1369,8 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
     supabase: fakeSyncDb,
     env: { OGADS_API_KEY: 'k', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://ogads.example/offers' },
     now: fixedNow,
-    fetchImpl: async () => ({
+    // The partner still lists it, and its link is still gone.
+    fetchImpl: async (url) => (String(url).includes('aff_c') ? { ok: false, status: 404, headers: {} } : {
       ok: true,
       status: 200,
       json: async () => ({
@@ -1587,6 +1583,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
         '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
     const unauthJsonRes = fakeRes();

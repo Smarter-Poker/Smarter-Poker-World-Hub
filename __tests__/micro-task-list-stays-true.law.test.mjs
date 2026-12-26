@@ -283,9 +283,10 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
       '../../../src/lib/offerwall/launchInspect.mjs': {
         allowedStoreUrl: () => null, isAllowedPartnerClickHost: () => true, isSafePublicHttpUrl: () => true,
         inspectOfferLaunch: async () => ({ mode: 'frame', frameBlocked: false, partnerStatus }),
+        isSurveyLink: () => false, opensInTab: () => false, launchVerdict: () => (partnerStatus === 404 ? 'dead' : 'answers'),
       },
     },
-    real: ['feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'samePerson'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
+    real: ['feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'samePerson', 'launchFailures'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
   });
   const headers = { authorization: 'Bearer x', 'x-vercel-ip-country': 'DE' };
   const ask = async (route, req) => {
@@ -304,8 +305,6 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
   assert.deepEqual([(await starting())[0], (await launching())[0]], [200, 200]);
   partnerStatus = 404;
   assert.deepEqual(await launching(), [410, 'task_ended']);
-  partnerStatus = 503;
-  assert.deepEqual(await launching(), [502, 'launch_failed'], 'a partner that is down has not ended its task');
 });
 
 test('each partner keeps the countries it states, and says nothing when it states none', () => {

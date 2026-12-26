@@ -12,7 +12,7 @@ import { releaseDueHolds } from '../payoutHold.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { storableAppImage } from '../appArt.mjs';
-import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
+import { allowedStoreUrl, inspectOfferLaunch, launchVerdict } from '../launchInspect.mjs';
 import { buildPlayerRatings, playerRatingOf } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, LEGACY_FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
@@ -421,6 +421,25 @@ export async function expireRows(supabase, rows, { partnerIds, nowIso }) {
   }
 }
 
+export const RECHECK_LINKS = 20;
+
+const hiddenForItsLink = (row) => String(row?.hidden_reason || '').split(',').some((reason) => reason.trim() === LAUNCH_FAILED_REASON);
+
+/**
+ * Tasks we hid because their link did not work, and the partner still lists: the
+ * ids whose link answers now. More than RECHECK_LINKS of them take turns by the hour.
+ */
+export async function recheckHiddenLinks(offers, { existingById, fetchImpl = fetch, now = new Date() }) {
+  const waiting = offers.map((offer) => ({ id: offerKey(offer).id, url: offer.trackingUrl || offer.clickUrl }))
+    .filter((item) => hiddenForItsLink(existingById.get(item.id)));
+  const turn = waiting.length ? (Math.floor(now.getTime() / 3_600_000) * RECHECK_LINKS) % waiting.length : 0;
+  const batch = [...waiting.slice(turn), ...waiting.slice(0, turn)].slice(0, RECHECK_LINKS);
+  const looked = await Promise.all(batch.map(async ({ id, url }) => (
+    launchVerdict(await inspectOfferLaunch({ clickUrl: url, fetchImpl, budgetMs: FRAME_PROBE_TIMEOUT_MS })) === 'answers' ? id : null
+  )));
+  return new Set(looked.filter(Boolean));
+}
+
 export async function runMicroTaskSync({
   supabase,
   env = process.env,
@@ -483,6 +502,7 @@ export async function runMicroTaskSync({
   };
 
   await attachPartnerSteps(deduped, { existingById, env, fetchImpl, now });
+  const answersAgain = await recheckHiddenLinks(deduped, { existingById, fetchImpl, now });
 
   for (const offer of [surveyOffer, ...deduped]) {
     const isSurvey = isSurveyProvider(offer.provider);
@@ -503,7 +523,7 @@ export async function runMicroTaskSync({
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
-    const launchFailed = existing?.hidden_reason === LAUNCH_FAILED_REASON || existingReasons.includes(LAUNCH_FAILED_REASON);
+    const launchFailed = existingReasons.includes(LAUNCH_FAILED_REASON) && !answersAgain.has(key.id);
     if (launchFailed && !hiddenReasons.includes(LAUNCH_FAILED_REASON)) {
       hiddenReasons.push(LAUNCH_FAILED_REASON);
     }
@@ -569,6 +589,11 @@ export async function runMicroTaskSync({
 
   if (upserts.length) {
     const { error } = await supabase.from('micro_task_offers').upsert(upserts, { onConflict: 'id' });
+    if (error) throw new Error(error.message);
+  }
+  if (answersAgain.size) {
+    // at most RECHECK_LINKS ids
+    const { error } = await supabase.from('micro_task_offers').update({ launch_failures: null }).in('id', [...answersAgain]);
     if (error) throw new Error(error.message);
   }
 
