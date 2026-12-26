@@ -984,9 +984,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         referralEntry.showAccountReferral(enrollment.referral);
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
+      if (enrollment.completed && typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+      if (!current) return;
       if (enrollment.completed) {
-        if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
-        if (!current) return;
         // A Google or Facebook button plays the opening as its sign-in
         // gesture; it plays here only when that one did not.
         await playFirstSignInOpening(account.id, { honorSignInFlag: true });
@@ -1105,10 +1105,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
-      // Behind the opening, so the player never waits on it.
-      const renewed = typeof renewFinishedSignup === 'function' ? renewFinishedSignup(supabase.auth) : null;
+      if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
       await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
-      await renewed;
       if (clubReferral) {
         setClubCompletion({
           alias: pokerAlias,
