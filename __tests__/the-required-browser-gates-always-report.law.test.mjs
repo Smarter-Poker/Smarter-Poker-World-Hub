@@ -191,3 +191,13 @@ test('the footer spec is partitioned, never duplicated or dropped', () => {
     assert.ok(named.length >= 3);
     for (const part of named) assert.ok(spec.includes(part), `no test in the footer spec matches "${part}"`);
 });
+
+// 2026-12-26: World Hub order takes 170 to 230 seconds by itself. With five
+// more gates behind it, its part took 390 and every pull request waited for it.
+test('World Hub order shares its part with nothing but the one-frame check', () => {
+    const gates = wf.jobs['browser-home'].steps.map((step) => step.run ?? '').filter((run) => /playwright test|scripts\/qualification\//.test(run));
+    assert.deepEqual(gates, [
+        'node scripts/qualification/worldHubLayoutBrowser.mjs',
+        'node scripts/qualification/videoLibraryOneFrameBrowser.mjs',
+    ], 'put a new gate in another part: this one is already as long as the rest');
+});

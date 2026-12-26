@@ -1,6 +1,7 @@
 import { OPENING_Z_INDEX, useSignInOpening } from '../../src/world/components/CinematicIntro';
 import { browserFirstSignInOpeningDue, browserRecordFirstSignInOpening } from '../../src/lib/firstSignInOpening.mjs';
 import { isInvitedDestination, newPlayerFirstScreen, referralMetadata } from '../../src/lib/firstStops.mjs';
+import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — SIGN UP REGISTRATION NODE
    Email/Password Registration with Supabase OTP Email Verification
@@ -535,6 +536,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       setHandingOff(true);
       if (browserFirstSignInOpeningDue(userId, { honorSignInFlag })) await beginOpening();
       browserRecordFirstSignInOpening(userId);
+      // Counted where it plays: a player who left at the club card was never seen.
+      if (typeof recordWelcomeStep === 'function') recordWelcomeStep('opening', { token: getAccessToken() });
     } catch { /* presentation never blocks signup */ }
   };
 
@@ -544,6 +547,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const socialStep = router.query?.profile === 'social';
   const formStep = socialStep ? 2 : emailStep;
   const [socialUserId, setSocialUserId] = useState(null);
+  const [keepsAvatar, setKeepsAvatar] = useState(false);
   const [socialCompletion, setSocialCompletion] = useState(null);
   const [socialLookupError, setSocialLookupError] = useState(false);
   const [socialLookupAttempt, setSocialLookupAttempt] = useState(0);
@@ -1023,13 +1027,16 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // The Poker Avatar is always library art, never the sign-in picture.
         const defaultAvatar = (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url) || '';
         const seedName = metaFirst || 'Player';
-        const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        // A player who already plays under a name starts from it, not a new one.
+        const chosen = enrollment.chosen || null;
+        const suggested = chosen?.username || suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        setKeepsAvatar(chosen?.keepsAvatar === true);
         setFormData((prev) => ({
           ...prev,
           firstName: prev.firstName || metaFirst,
           lastName: prev.lastName || metaLast,
           pokerAlias: (!aliasEditedRef.current && !prev.pokerAlias && suggested) ? suggested : prev.pokerAlias,
-          avatarUrl: prev.avatarUrl || defaultAvatar,
+          avatarUrl: chosen?.keepsAvatar ? '' : (prev.avatarUrl || defaultAvatar),
         }));
         // THE SPADE BOOM IS FIRST: a sign-in sheet or Google One Tap plays no
         // opening of its own, so it plays here, before the first field is drawn.
@@ -1043,7 +1050,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   }, [router.isReady, socialStep, socialNext, socialLookupAttempt]);
 
   const avatarOptions = Array.isArray(SIGNUP_AVATAR_OPTIONS) ? SIGNUP_AVATAR_OPTIONS : [];
-  const requireAvatarChoice = avatarOptions.length > 0;
+  // The portrait they already hold stays unless they pick another.
+  const requireAvatarChoice = avatarOptions.length > 0 && !keepsAvatar;
   const finishSocialProfile = async (event) => {
     event.preventDefault();
     if (loading || !socialUserId || aliasStatus !== 'available') return;
@@ -2496,7 +2504,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         })()}
       </div>
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
-        <legend>Choose Your Poker Avatar</legend>
+        <legend>{keepsAvatar ? 'Keep Your Poker Avatar, Or Pick A New One' : 'Choose Your Poker Avatar'}</legend>
         <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
           {avatarOptions.map((opt) => {
             const selected = formData.avatarUrl === opt.url;

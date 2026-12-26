@@ -864,6 +864,13 @@ inviter's 10 chips). Why each broke:
 `__tests__/every-door-asks-one-rule.law.test.mjs`,
 `__tests__/one-phone-has-one-spelling.law.test.mjs` and the browser spec.
 
+**Step 2 never takes back a name (2026-12-26).** A player who left Step 2 may
+already play under a name: `begin` returns it (`chosenIdentity`), the form starts
+from it and preselects no portrait over theirs. The Hub sends a player who owes
+Step 2 to it once a visit, phone verified or not, and sends any player once
+(`sentToFirstScreen`). The opening is counted where it plays. Pinned by
+`__tests__/a-player-keeps-the-name-they-chose.law.test.mjs`.
+
 **A signup is held on the ACCOUNT before a door waits on anything (2026-12-25).**
 Facebook may share no email. `/auth/callback` then calls `holdSocialSignup`
 (`src/lib/auth/noEmailSignup.mjs`) before it asks for one, and the emailed link
