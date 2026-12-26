@@ -65,3 +65,43 @@ test('the hosted wallet probe is opt-in on protected main, never scheduled', () 
   assert.match(steps[0], /if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main' && inputs.diamond_wallet\n/);
   assert.match(steps[0], /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
 });
+
+// Use a literal response independent of the snapshot so removing a field cannot
+// silently update the fixture. Ticket value is separate from spendable diamonds.
+test('wallet smoke requires numeric ticket value and still reports unexpected fields', () => {
+  for (const [ticket, expected] of [
+    [{ ticket_value: 25 }, 0],
+    [{ ticket_value: 0 }, 0],
+    [{}, 1],
+    [{ ticket_value: null }, 1],
+    [{ ticket_value: 'invalid' }, 1],
+    [{ ticket_value: 25, future_field: 0 }, 3],
+  ]) {
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      globalThis.fetch = async url => {
+        const responses = {
+          fn_diamond_wallet_summary: {
+            user_id: 'test', on_hand: 100, collateral: 20, sendable: 80, in_arena: 0,
+            arena_seats: 0, arena_entries: 0, arena: null, lifetime_earned: 100,
+            lifetime_spent: 0, read_at: 'now', ...${JSON.stringify(ticket)}
+          },
+          fn_diamond_lifetime_totals: [{ lifetime_earned: 100, lifetime_spent: 0, credits: 1, debits: 0 }],
+          fn_diamond_flow_by_kind: {
+            user_id: 'test', spent: [], earned: [], spent_total: 0, earned_total: 100,
+            spent_last30: 0, earned_last30: 100, read_at: 'now'
+          },
+          fn_diamond_kind_bucket: [{ bucket: 'gifts_sent' }],
+          fn_diamond_kind_row_label: 'Gift',
+          fn_diamond_ledger_line: 'Gift sent',
+        };
+        if (url.includes('/diamond_transactions?')) return Response.json([{ user_id: 'test', player_line: 'Gift' }]);
+        if (url.includes('/rpc/')) return Response.json(responses[url.split('/').pop()]);
+        return Response.json({ ca_sha: 'same', status: 'ok', commitSha: 'fixture' });
+      };
+      await import('./scripts/ci/diamond-wallet-live-smoke.mjs');
+    `], { cwd: root, encoding: 'utf8', env: { SUPABASE_SECRET_KEY: named } });
+    assert.equal(run.status, expected, run.stdout + run.stderr);
+    if (expected === 1) assert.match(run.stdout, /ticket_value/);
+    if (expected === 3) assert.match(run.stdout, /future_field/);
+  }
+});

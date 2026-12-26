@@ -320,6 +320,10 @@ async function checkDiamondObjects() {
         problems.push(`fn_diamond_wallet_summary.${k} is not a number`);
       }
     }
+    // The database returns a JSON number, including zero when no tickets are held.
+    if ('ticket_value' in summary.body && !Number.isFinite(summary.body.ticket_value)) {
+      problems.push('fn_diamond_wallet_summary.ticket_value is not a number');
+    }
     const arena = summary.body.arena;
     if (arena && typeof arena === 'object') {
       const goneArena = missing(Object.keys(arena), WALLET_SUMMARY_ARENA_KEYS);
