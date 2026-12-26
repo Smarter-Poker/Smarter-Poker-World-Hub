@@ -203,6 +203,8 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-guided-hand-boundaries',
     'training-pio-recorded-stacks',
     'training-standalone-concept-delivery',
+    'training-standalone-concept-delivery-part-2',
+    'training-standalone-concept-delivery-part-3',
     'training-ev-arithmetic',
     'training-suit-comparisons',
     'training-mental-skills',
