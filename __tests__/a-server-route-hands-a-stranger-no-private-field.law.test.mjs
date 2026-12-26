@@ -84,6 +84,7 @@ const REVIEWED = {
   'pages/api/rewards/progress.js': "SELF: the caller's own multiplier",
   'pages/api/store/checkout-status.js': "SELF: the caller's own wallet after the session is proved theirs",
   'pages/api/store/create-checkout-session.js': "SELF: the caller's own Stripe customer",
+  'pages/api/store/diamond-shop.js': "SELF: GET selects diamonds only by the verified session user.id and returns the private response to that buyer",
   'pages/api/store/diamond-transactions.js': "SELF: the caller's own balance",
   'pages/api/trivia/streak-freeze.js': "SELF: the caller's own Diamond balance for streak freeze vault, private no-store",
   'pages/api/user/get-header-stats.js': "SELF: the caller's own header, no-store",
@@ -263,4 +264,11 @@ test("the club leaderboard asks the club-staff rule before it reads any member's
   assert.ok(gate > 0, "the leaderboard must ask is_club_admin(club, caller) - the rule behind the club_members row policy");
   assert.ok(refuse > gate, 'anything but a true answer from the staff check must be refused');
   assert.ok(balance > refuse && flows > refuse, 'the staff check must run before any balance or chip flow is read');
+});
+
+test('Club Shop quotes and the wallet read use the same verified session', () => {
+  const route = readFileSync(join(ROOT, 'pages/api/store/diamond-shop.js'), 'utf8');
+  assert.match(route, /getServerUserWithFallback\(req, service\)[\s\S]*if \(error \|\| !user\?\.id\) return res\.status\(401\)/);
+  assert.match(route, /p_account: user.id[\s\S]*select\('diamonds'\)\.eq\('id', user.id\)/);
+  assert.match(route, /setPrivateCommerceResponse\(res\)/);
 });

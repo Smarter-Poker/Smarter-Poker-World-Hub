@@ -939,6 +939,7 @@
 }
 
 .clubItemCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -953,16 +954,18 @@
 }
 
 .clubProductMedia {
+  width: 100%;
+  flex: none;
   position: relative;
   display: flex;
   height: auto !important;
-  aspect-ratio: 1;
-  max-height: 260px;
+  aspect-ratio: 2;
+  max-height: 190px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-bottom: 1px solid #445e77;
-  background: transparent !important;
+  background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%) !important;
 }
 
 /* The atlas cell stays square inside a capped (wider than tall) media box. */
@@ -983,8 +986,11 @@
 }
 
 .clubProductCutout {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
+  height: 100% !important;
   padding: 8px;
   object-fit: contain;
   filter: contrast(1.04) saturate(1.08);
@@ -1647,4 +1653,38 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
   flex: 1 1 0;
   width: auto;
   min-width: 96px;
+}
+
+.root[data-marketplace-route='/hub/club-shop'] .storeIntroPanel {
+  flex-flow:row wrap;align-items:center;gap:4px;padding:6px 10px;margin-bottom:10px;
+}
+.storeIntroText a {display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--sd-ice);font-weight:700}
+.clubItemCard .clubPriceActions {flex-direction:column;align-items:stretch !important;gap:8px}
+.clubPriceActions .clubItemActions {grid-template-columns:repeat(auto-fit,minmax(105px,1fr));position:relative}
+.clubPriceActions .clubItemActions button {padding:6px;font-size:14px}
+.clubItemCard details {position:relative}
+.clubItemCard summary {cursor:pointer;display:flex;align-items:center;min-height:44px;color:var(--sd-ice)}
+.clubItemCard summary::after {content:'+';margin-left:8px}
+.clubItemCard details[open] summary::after {content:'−'}
+.clubShopSurface [aria-label='Club Shop Views'] button,
+.clubShopSurface [aria-label='Club Shop Categories'] button {flex:1;padding:6px !important;font-size:14px !important}
+@media(min-width:780px) {
+  .clubShopSurface .clubItemGrid {grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:12px !important}
+  .clubItemCard .clubProductMedia {aspect-ratio:1.5}
+}
+
+.clubShopSurface [aria-label='Club Shop Views'] {margin-bottom:4px !important}
+.clubItemCard .clubProductAtlas {mix-blend-mode:screen}
+.clubItemCard .clubItemCategory {top:auto;bottom:4px;right:4px;padding:3px 6px !important}
+.clubItemCard .clubPriceActions > div:first-child {min-height:92px}
+.clubItemBody .cardEquivalent {font-size:14px}
+.root[data-marketplace-route='/hub/club-shop'] .storeIntroText {display:flex;flex-wrap:wrap;justify-content:space-evenly}
+@media(max-width:599px) {
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] {
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:8px;
+  }
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] > a {
+    grid-column:span 2;padding:4px 2px !important;font-size:14px !important;line-height:1.15;
+  }
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] > a:nth-child(n+4) {grid-column:span 3}
 }
