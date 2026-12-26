@@ -1073,8 +1073,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // filtering now happens in exactly one place: the shared predicates, applied to
   // the hook's OUTPUT (the hook still sees the full venue list, which it needs to
   // resolve tour-stop coordinates) and to venueCardList.
-  const series = useMemo(() => localEvents(rawSeries, userLocation, filters.radius, allVenuesForMap), [rawSeries, userLocation, filters.radius, allVenuesForMap]);
-  const tours = useMemo(() => localTours(rawTours, userLocation, filters.radius, allVenuesForMap), [rawTours, userLocation, filters.radius, allVenuesForMap]);
+  const discoveryCenter = useMemo(() => userLocation || (selectedCity && {
+    lat: selectedCity.latitude ?? selectedCity.lat,
+    lng: selectedCity.longitude ?? selectedCity.lng,
+  }), [userLocation, selectedCity]);
+  const series = useMemo(() => localEvents(rawSeries, discoveryCenter, filters.radius, allVenuesForMap), [rawSeries, discoveryCenter, filters.radius, allVenuesForMap]);
+  const tours = useMemo(() => localTours(rawTours, discoveryCenter, filters.radius, allVenuesForMap), [rawTours, discoveryCenter, filters.radius, allVenuesForMap]);
   const mapStopFilters = useMemo(
     () => ({ ...filters, gameType: 'all', stakes: 'all' }),
     [filters]
@@ -1091,7 +1095,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const allVenuesWithTours = useMemo(() => {
     const candidates = Array.isArray(rawVenuesWithTours) ? rawVenuesWithTours : [];
     const matchingIds = new Set(venues.map(v => String(v.id)));
-    const list = localRows(candidates, userLocation, filters.radius).filter(v =>
+    const list = localRows(candidates, discoveryCenter, filters.radius).filter(v =>
       v.venue_type === 'tour_stop'
         ? !searchQuery && (!filters.venueType || filters.venueType === 'all') &&
           (!filters.selectedState || filters.selectedState === 'all' || v.state === filters.selectedState)
@@ -1106,7 +1110,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       (v) =>
         venueMatchesGameType(v, filters.gameType) && venueMatchesStakes(v, filters.stakes)
     );
-  }, [rawVenuesWithTours, filters, userLocation, venues, searchQuery]);
+  }, [rawVenuesWithTours, filters, discoveryCenter, venues, searchQuery]);
 
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
@@ -1633,12 +1637,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
 
-    // Safety check: if deep-linking a search query, DO NOT load GPS as it overwrites searchQuery state
-    if (typeof window !== 'undefined' && window.location.search.includes('q=')) {
-      gpsAutoRequestedRef.current = true;
-      return;
-    }
-
+    const deepSearch = new URLSearchParams(window.location.search).has('q');
     gpsAutoRequestedRef.current = true;
 
     // Restore saved GPS location from localStorage for instant venue display
@@ -1704,7 +1703,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             const city = JSON.parse(savedCity);
             if (city && city.name) {
               setSelectedCity(city);
-              setSearchQuery(city.name + (city.state ? ', ' + city.state : ''));
+              if (!deepSearch) setSearchQuery(city.name + (city.state ? ', ' + city.state : ''));
               setHasSearched(true);
               hasSavedLocation = true; // skip GPS auto-request
               hasSavedCity = true; // city-based — do NOT request GPS
@@ -3368,7 +3367,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     // Dedupe: don't add a tour stop if a matching venue is already in `venues`
     const venueIds = new Set(venues.map((v) => String(v.id)));
     const uniqueTourStops = tourStops.filter((t) => !venueIds.has(String(t.id)));
-    let combined = localRows([...venues, ...uniqueTourStops], userLocation, filters.radius);
+    let combined = localRows([...venues, ...uniqueTourStops], discoveryCenter, filters.radius);
 
     // ─── CLIENT-SIDE: gameType + stakes ───
     // venueType is server-side; gameType and stakes are applied client-side.
@@ -3391,7 +3390,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     }
 
     return combined;
-  }, [venues, allVenuesWithTours, filters.gameType, filters.stakes, userLocation, filters.radius]);
+  }, [venues, allVenuesWithTours, filters.gameType, filters.stakes, discoveryCenter, filters.radius]);
 
   // Shared VenuesTabPanel JSX — single definition for 3 render paths
   const venuesTabJsx = (
@@ -3494,8 +3493,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             setMapFilters={setMapFilters}
             filters={filters}
             setFilters={setFilters}
-            userLocation={userLocation}
-            mapCenter={mapCenter}
+            userLocation={discoveryCenter}
+            mapCenter={discoveryCenter || mapCenter}
             onMapVenueClick={onMapVenueClick}
             requestGpsLocation={requestGpsLocation}
             openVenueModal={openVenueModal}
@@ -3611,7 +3610,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 ) : (
                   <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
                     <DailyTournamentsTabPanel
-                      dailyTournaments={localRows(dailyTournaments, userLocation, filters.radius)}
+                      dailyTournaments={localRows(dailyTournaments, discoveryCenter, filters.radius)}
                       filters={filters}
                       setFilters={setFilters}
                       fetchDailyTournaments={fetchDailyTournaments}
@@ -3713,7 +3712,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           userLocation={userLocation}
           userId={userId}
           user={user}
-          dailyTournaments={localRows(dailyTournaments, userLocation, filters.radius)}
+          dailyTournaments={localRows(dailyTournaments, discoveryCenter, filters.radius)}
           series={series}
           gpsLocationLabel={gpsLocationLabel}
           geofenceStatus={geofenceStatus}
@@ -4006,6 +4005,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             allSeries={series || []}
             searchHistory={searchHistory}
             cachedFetch={cachedFetch}
+            center={discoveryCenter}
+            radius={filters.radius}
+            rooms={allVenuesForMap}
             locationLabel={gpsLocationLabel || ''}
           />
         )}
@@ -4022,7 +4024,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   below; the explanation lives behind the header's "?". */}
               <PnmImageHeader route={canonicalSlug} />
               <div className="pnm-sd-status">
-              <DiscoveryStatusRail
+              {discoveryCenter ? (
+                <div className="pnm-local-summary" role="status">
+                  <strong>{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
+                  <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + ' Results'}</span>
+                </div>
+              ) : filters.radius !== 'any' ? (
+                <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>
+                  Use My Location Within {filters.radius} Mi
+                </button>
+              ) : <DiscoveryStatusRail
                 venueCount={dbStats.total}
                 mappedVenueCount={mappedVenueCount}
                 liveTableCount={liveTableCount}
@@ -4035,7 +4046,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     ? 'today'
                     : dbStats.tournamentsDay
                 }
-              />
+              />}
               </div>
               {(directorySource !== 'supabase' || !directoryProgress.complete) && (
                 <div className="pnm-directory-source" role="status" aria-live="polite" data-directory-source={directorySource}>

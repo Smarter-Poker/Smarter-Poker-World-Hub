@@ -972,7 +972,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <option value="1000">Within 1,000 Miles</option>
                         </select>
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable location to see matches, or choose Any Distance.</span>
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
                         )}
 
                         <select className="pnm-filter-select" value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort by">

@@ -1422,7 +1422,7 @@ export default function DailyTournaments() {
                             <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>
                         </select>
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable location to see matches, or choose Any Distance.</span>
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
                         )}
 
                         <a

@@ -57,7 +57,7 @@ export default function LobbyOverlay({
   const events = center ? localRows(tournaments, center, radius) : [];
   const nearby = center ? localRows(rooms, center, radius)
     .sort((a,b) => milesFrom(center,a) - milesFrom(center,b)) : [];
-  const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' mi';
+  const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' Mi';
   const picks = events.map(event => ({
     id: event.id,
     title: [Number(event.buy_in) > 0 ? '$' + event.buy_in : '', event.tournament_name || event.game_type || 'Tournament'].filter(Boolean).join(' '),
@@ -74,7 +74,7 @@ export default function LobbyOverlay({
         <button type="button" onClick={onGpsClick} disabled={gpsLoading} aria-label="Use GPS location"><DiscoveryArt index={15}/></button>
         <button type="button" onClick={onManualLocation}>{gpsLoading ? 'Locating…' : center ? place || 'Current Location' : 'Choose Location'}</button>
         <select aria-label="Search radius" value={radius} onChange={e => onRadiusChange(Number(e.target.value))}>
-          {[...new Set([10,25,50,100,150,radius])].sort((a,b) => a-b).map(r => <option key={r} value={r}>{r} mi</option>)}
+          {[...new Set([10,25,50,100,150,radius])].sort((a,b) => a-b).map(r => <option key={r} value={r}>{r} Mi</option>)}
         </select>
         <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
@@ -90,7 +90,7 @@ export default function LobbyOverlay({
       {!center ? <button className="pnm-feature" onClick={onGpsClick}><strong>Find Nearby Poker</strong>Use GPS Or Choose A City Above</button> :
         feature ? <a className="pnm-feature" href={feature.href}><strong>{feature.title}</strong>
           <span>{feature.name} · {feature.distance}</span><span>Today · {feature.time}</span></a> :
-        <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Tournaments Listed Today Within '+radius+' mi'}</p>}
+        <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Tournaments Listed Today Within '+radius+' Mi'}</p>}
       {center && <>
         <h2>{next.length ? "Nearby Today" : "Nearby Venues"} <a href="/hub/poker-near-me/map"><DiscoveryArt index={5}/> Map</a></h2>
         {next.slice(0,4).map((item,i) => <a key={item.id || i} className="pnm-pick" href={item.href}>
@@ -98,7 +98,7 @@ export default function LobbyOverlay({
           <span><strong>{item.title}</strong>{item.name} · {item.distance}</span><time>{item.time}</time>
         </a>)}
         {nearby.length > 0 && next.length > 0 && <h2>Closest Venues</h2>}
-        {!nearby.length && !next.length && <p>No Additional Listings Within {radius} mi</p>}
+        {!nearby.length && !next.length && <p>No Additional Listings Within {radius} Mi</p>}
         {nearby.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={room.detailUrl?.startsWith('/hub/') ? room.detailUrl : '/hub/venues/'+encodeURIComponent(room.slug || room.id)}>
           <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>
           <span><strong>{room.name}</strong>{room.city} · {distance(room)}</span>

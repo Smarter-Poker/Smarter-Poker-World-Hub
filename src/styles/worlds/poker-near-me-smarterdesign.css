@@ -801,7 +801,11 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-marker:has(.pnm-painted-m
 }
 body.world-poker-near-me .pnm-map-surface :is(.leaflet-marker-icon:focus,.leaflet-marker-icon:hover) .pnm-painted-marker__machine {box-shadow:0 0 0 3px #339cff,0 0 18px #44afff!important}
 @media(max-width:720px){
-  body.world-poker-near-me .map-main-section .map-tab-container {height:clamp(410px,68dvh,760px)!important}
+  body.world-poker-near-me .map-main-section .map-tab-container {height:auto!important;max-height:none!important}
+  body.world-poker-near-me .map-tab-container .pnm-map-surface--fill:not(.pnm-map-surface--fullscreen) {height:auto!important;min-height:0!important}
+  body.world-poker-near-me .map-tab-container .pnm-map-surface--fill:not(.pnm-map-surface--fullscreen) .pnm-map-surface__viewport {height:clamp(410px,65dvh,720px)!important;min-height:0!important;flex:none!important}
+  body.world-poker-near-me [data-testid="live-games-sort-bar"] {display:grid!important;grid-template-columns: .8fr 1fr 1fr;width:100%;gap:3px!important}
+  body.world-poker-near-me [data-testid="live-games-sort-bar"] button {padding-inline:3px!important;min-width:0;min-height:44px;overflow-wrap:normal}
   body.world-poker-near-me .pnm-map-surface__controls {flex-wrap:wrap;gap:6px}
   body.world-poker-near-me .pnm-map-surface .leaflet-popup-content {max-width:calc(100vw - 90px);max-height:40dvh;overflow:auto}
   body.world-poker-near-me .pnm-map-surface .leaflet-popup-close-button {min-width:44px;min-height:44px}
@@ -817,3 +821,11 @@ body.world-poker-near-me .pnm-map-surface .pnm-docked .leaflet-popup-content {
   max-height:min(36dvh,250px);overflow-y:auto;overscroll-behavior:contain;
 }
 body.world-poker-near-me .pnm-map-surface .pnm-map-dossier__logo-machine img {object-fit:contain!important}
+
+body.world-poker-near-me .pnm-sd-status .pnm-local-summary {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  width:100%;min-height:46px;padding:10px 14px;border-radius:14px;
+  background:linear-gradient(165deg,#194579,#081e37 68%);color:#f4faff;
+  border:1px solid #4278a6;box-shadow:inset 0 1px 0 #bbebff4d,0 4px 10px #0005;
+}
+body.world-poker-near-me .pnm-local-summary span {color:#adedff}

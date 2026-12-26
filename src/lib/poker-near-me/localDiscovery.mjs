@@ -12,7 +12,7 @@ export function milesFrom(center, row) {
 }
 
 export function localRows(rows, center, radius) {
-  if (!center || String(radius).toLowerCase() === 'any' || radius === 'all') return rows;
+  if ((!center && radius == null) || String(radius).toLowerCase() === 'any' || radius === 'all') return rows;
   const limit = Number(radius);
   if (!Number.isFinite(limit) || limit <= 0) return [];
   return rows.filter(row => milesFrom(center, row) <= limit);
@@ -46,12 +46,12 @@ export function hostPoint(row, rooms = []) {
 }
 
 export function localEvents(rows, center, radius, rooms) {
-  if (!center || radius === 'all' || radius === 'any') return rows;
+  if ((!center && radius == null) || radius === 'all' || radius === 'any') return rows;
   return rows.filter(row => milesFrom(center, hostPoint(row, rooms)) <= Number(radius));
 }
 
 export function localTours(tours, center, radius, rooms) {
-  if (!center || radius === 'all' || radius === 'any') return tours;
+  if ((!center && radius == null) || radius === 'all' || radius === 'any') return tours;
   return tours.flatMap(tour => {
     const scoped = {...tour};
     let count = 0;

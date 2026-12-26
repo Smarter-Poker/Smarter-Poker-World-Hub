@@ -1043,7 +1043,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 <option value="1000">Within 1,000 Miles</option>
                             </select>
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable location to see matches, or choose Any Distance.</span>
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
                         )}                    </div>
                 </details>
 

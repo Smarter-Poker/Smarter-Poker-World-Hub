@@ -11,7 +11,10 @@ test('Oak Lawn radius excludes unknown, far and marginally outside points before
   assert.deepEqual(localRows(rows, center, 25), [inside]);
   assert.deepEqual(localRows(rows, center, milesFrom(center, boundary)), [inside,boundary]);
   assert.deepEqual(localRows(rows, center, 'broken'), []);
-  assert.equal(localRows(rows,null,25),rows);
+  assert.deepEqual(localRows(rows,null,25), []);
+  assert.equal(localRows(rows,null,undefined), rows);
+  assert.equal(localRows(rows,null,'any'), rows);
+  assert.deepEqual(localTours([{stops:rows}],null,25,[]), []);
 });
 test('incomplete or malformed GPS requests do not silently become national', () => {
   for (const query of [{lat:41}, {lat:0,lng:0}, {lat:1,lng:2,radius:0}, {lat:[1],lng:2}, {lat:1,lng:2,radius:'25x'}]) {
