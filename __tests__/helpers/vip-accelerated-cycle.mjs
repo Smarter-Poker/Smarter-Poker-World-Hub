@@ -100,9 +100,9 @@ async function install(admin, read, club) {
   };
   await admin.query(events.slice(events.indexOf('CREATE TABLE'), events.indexOf('CREATE UNIQUE INDEX')));
   const kept = read(readdirSync(new URL('../../supabase/migrations/', import.meta.url))
-    .find((name) => /^\d{14}_a_failed_stripe_event_is_kept_and_a_won_dispute_ends_its_hold\.sql$/.test(name)));
+    .find((name) => /^\d{14}_a_failed_stripe_event_keeps_its_row\.sql$/.test(name)));
   await admin.query(kept.slice(kept.indexOf('ALTER TABLE public.stripe_webhook_events'),
-    kept.indexOf('CREATE OR REPLACE FUNCTION public.fn_sp_vip_promo_payment_reversed(')));
+    kept.indexOf('DO $post$')));
   await admin.query(`
     ALTER TABLE profiles ADD COLUMN email text DEFAULT 'member@example.invalid',
       ADD COLUMN vip_lifetime_card_purchase_id uuid, ADD COLUMN lifetime_vip_since timestamptz;

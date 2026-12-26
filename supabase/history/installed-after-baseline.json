@@ -3139,6 +3139,24 @@
       "sha256": "e5a01e1b012b580dcae67c0bf2b37e15941e7c9bd3cfc9a6fe79f018acf6df98",
       "installedVersion": "20261226004038",
       "installedName": "micro_task_launch_failures"
+    },
+    {
+      "path": "supabase/migrations/20261226030400_a_failed_stripe_event_keeps_its_row.sql",
+      "sha256": "e961dacad39e35d1f428081e9742da8f965e9ba532176f5cb3eead5b8fe87be4",
+      "installedVersion": "20261226044712",
+      "installedName": "a_failed_stripe_event_keeps_its_row"
+    },
+    {
+      "path": "supabase/migrations/20261226030500_a_failed_stripe_event_is_kept_and_a_won_dispute_ends_its_hold.sql",
+      "sha256": "1609cc3aa4e9e9ca923f0f8ca3b9b1182ee8da369eec29d232ac7e00e687325e",
+      "installedVersion": "20261226044713",
+      "installedName": "a_failed_stripe_event_is_kept_and_a_won_dispute_ends_its_hold"
+    },
+    {
+      "path": "supabase/migrations/20261226030600_an_owed_vip_chip_alert_says_what_is_owed_and_ends.sql",
+      "sha256": "c4c3801c1df12166f9ee0f99885fa60a667ad27b1861a2885b056040045c6989",
+      "installedVersion": "20261226044502",
+      "installedName": "an_owed_vip_chip_alert_says_what_is_owed_and_ends"
     }
   ]
 }

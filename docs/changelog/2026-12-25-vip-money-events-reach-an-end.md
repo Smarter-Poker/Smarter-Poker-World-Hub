@@ -28,3 +28,9 @@ Tests: `money-back-and-owed-rewards-finish.law.test.mjs`,
 `marketplace-phase-7-webhook-claim-guard.test.mjs`, and on PostgreSQL 17
 `vip-paid-settlement.test.mjs` (`vip-returning-member.mjs`,
 `vip-renewal-rulings.mjs`).
+
+Installed and read back byte for byte on 2026-12-25, before 11 PM Chicago:
+20261226044502, 20261226044712 and 20261226044713. The first install of the
+webhook change was refused whole and applied nothing: one message altered
+`stripe_webhook_events` and also held a function naming `profiles`. The table
+change is now its own file, and the live-table law covers VIP and Stripe files.

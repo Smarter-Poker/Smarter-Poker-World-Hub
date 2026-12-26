@@ -298,14 +298,15 @@ test('nothing new runs on a clock', () => {
   assert.doesNotMatch(read('scripts/openclaw-cron-dispatcher.py'), /postback.?inbox|release.?holds/i);
 });
 
-test('an offerwall migration never carries table DDL in one message with a live table', () => {
+test('an offerwall, VIP or Stripe migration never carries table DDL in one message with a live table', () => {
   // On 2026-12-25 production refused this change whole: its functions name the
-  // player table, and its indexes were in the same message.
+  // player table, and its indexes were in the same message. The same evening
+  // it refused the VIP webhook change for the same reason.
   const dir = new URL('../supabase/migrations/', import.meta.url);
   const live = /(^|[^a-z0-9_$.])(public\s*\.\s*)?(profiles|tables|clubs|club_members|table_seats|tournaments|wallets)([^a-z0-9_$]|$)|smarter_private\s*\./;
   const guarded = /\b(create\s+table|alter\s+table|drop\s+table|create\s+(unique\s+)?index|drop\s+index|create\s+(trigger|policy)|drop\s+(trigger|policy))\b/;
-  const files = readdirSync(dir).filter((name) => name >= '20261225183' && /offerwall|micro_task/.test(name));
-  assert.ok(files.length >= 3);
+  const files = readdirSync(dir).filter((name) => name >= '20261225183' && (/offerwall|micro_task/.test(name) || (name >= '202612260304' && /vip|stripe/.test(name))));
+  assert.ok(files.length >= 6);
   for (const name of files) {
     const code = readFileSync(new URL(name, dir), 'utf8').replace(/--[^\n]*/g, ' ').toLowerCase();
     assert.ok(!(guarded.test(code) && live.test(code)), `${name} mixes table DDL with a live table name`);
