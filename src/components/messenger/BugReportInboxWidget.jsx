@@ -148,11 +148,19 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
             wakeIfReturnedFromHidden();
         };
         const onFocus = () => { wakeIfReturnedFromHidden(); };
+        const onMessengerReadUpdated = (event) => {
+            const updatedConv = event?.detail?.conversationId;
+            if (!conversationId || !updatedConv || updatedConv === conversationId) {
+                load();
+            }
+        };
         document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('focus', onFocus);
+        window.addEventListener('sp:messenger-read-updated', onMessengerReadUpdated);
         return () => {
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('focus', onFocus);
+            window.removeEventListener('sp:messenger-read-updated', onMessengerReadUpdated);
             if (channel) supabase.removeChannel(channel);
         };
     }, [isOwner, conversationId, load]);
@@ -368,7 +376,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                     <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         {[
                                             ['Open Reported Academy Spot', reportedSpotLink(selected.page)],
-                                            ['Open In Messenger', `/hub/messenger?conversation=${selected.conversationId}`],
+                                            ['Open In Messenger', `/hub/messenger?conversation=${selected.conversationId}${selected.messageId ? `&message=${selected.messageId}` : ''}`],
                                             ['Open Ticket Queue', selected.queueUrl],
                                             ['Open Reporter Profile', selected.profileUrl],
                                         ].filter(([, href]) => href).map(([label, href]) => (

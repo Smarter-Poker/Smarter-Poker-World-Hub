@@ -2,9 +2,11 @@
 // resolved through the authenticated workspace API before content is mounted.
 export const DOCK_STORAGE_PREFIX = 'sp-messenger-dock-v1:';
 export const DOCK_MAX_CHATS = 8;
+export const SMARTER_POKER_OFFICIAL_ID = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
+export const SMARTER_POKER_SUPPORT_ID = '7f5b582a-b07e-40c6-81cc-35fbfd74b885';
 export const OFFICIAL_MESSENGER_IDS = Object.freeze([
-  '2d1cd6c3-5700-4af9-a271-d4863fdab20d', // Smarter.Poker Official (@smarterpoker)
-  '7f5b582a-b07e-40c6-81cc-35fbfd74b885', // Smarter.Poker Support
+  SMARTER_POKER_OFFICIAL_ID, // Smarter.Poker Official (@smarterpoker)
+  SMARTER_POKER_SUPPORT_ID, // Smarter.Poker Support
 ]);
 const OFFICIAL_MESSENGER_ID_SET = new Set(OFFICIAL_MESSENGER_IDS);
 const OFFICIAL_MESSENGER_USERNAMES = new Set(['smarterpoker', 'smarterpokerofficial']);
@@ -22,6 +24,54 @@ export function isOfficialMessengerAccount(target) {
     if (normalized && OFFICIAL_MESSENGER_USERNAMES.has(normalized)) return true;
   }
   return false;
+}
+// Automated one-way system broadcaster (Smarter.Poker Official @smarterpoker).
+// Smarter.Poker Support remains interactive so players can message Support.
+export function isOfficialBroadcastAccount(target) {
+  if (!target || typeof target !== 'object') return false;
+  if (target.is_group || target.isAccounting) return false;
+  const peer = target.otherUser && typeof target.otherUser === 'object' ? target.otherUser : target;
+  if (peer.is_club_identity) return false;
+  const peerId = typeof peer.id === 'string' ? peer.id.trim().toLowerCase() : '';
+  if (peerId === SMARTER_POKER_SUPPORT_ID) return false;
+  if (peerId === SMARTER_POKER_OFFICIAL_ID) return true;
+  for (const candidate of [peer.username, peer.alias, target.pokerAlias]) {
+    if (typeof candidate !== 'string') continue;
+    const normalized = candidate.trim().replace(/^@/, '').toLowerCase();
+    if (normalized && OFFICIAL_MESSENGER_USERNAMES.has(normalized)) return true;
+  }
+  return false;
+}
+// Extracts the actual subject or incident title from Smarter.Poker Official
+// last-message text so inbox rows show what broke instead of boilerplate prefixes.
+export function officialConversationPreview(rawText, fallbackText = '') {
+  const raw = typeof rawText === 'string' ? rawText.replace(/\r\n/g, '\n').trim() : '';
+  const fallback = typeof fallbackText === 'string' && fallbackText ? fallbackText : raw;
+  if (!raw) return { badge: null, tone: null, text: fallback };
+  const firstLine = (raw.split('\n')[0] || '').trim();
+  if (/^AI AGENT NEEDED\b/i.test(firstLine) || /^RELIABILITY CONTROLLER\b/i.test(firstLine)) {
+    const titleMatch = raw.match(/(?:^|\n)Title:\s*([^\n]+)/i);
+    const alertMatch = raw.match(/(?:^|\n)Alert(?:\s+name)?:\s*([^\n]+)/i);
+    const sevMatch = raw.match(/(?:^|\n)Severity:\s*([^\n]+)/i);
+    const isCrit = /\bcritical\b/i.test(sevMatch ? sevMatch[1] : '');
+    const summary = (titleMatch?.[1] || alertMatch?.[1] || raw.split('\n').slice(1).find(l => l.trim()) || fallback).trim();
+    return { badge: isCrit ? 'CRITICAL' : 'INCIDENT', tone: isCrit ? 'critical' : 'warning', text: summary };
+  }
+  if (/^CRITICAL ALERT\b/i.test(firstLine)) {
+    const summary = (raw.split('\n').slice(1).find(l => l.trim()) || fallback).trim();
+    return { badge: 'CRITICAL', tone: 'critical', text: summary };
+  }
+  const bugHeader = firstLine.match(/^(Bug Report|Help Ticket|Support Request|Suggestion)(?:\s*\[([^\]]+)\])?$/i);
+  if (bugHeader) {
+    const kind = bugHeader[1].toLowerCase();
+    const prio = (bugHeader[2] || '').toUpperCase();
+    const subjMatch = raw.match(/(?:^|\n)Subject:\s*([^\n]+)/i);
+    const summary = (subjMatch?.[1] || fallback).trim();
+    const isBug = kind === 'bug report';
+    const tone = prio === 'CRITICAL' || prio === 'HIGH' ? 'critical' : (isBug ? 'warning' : 'info');
+    return { badge: isBug ? 'BUG' : 'TICKET', tone, text: summary };
+  }
+  return { badge: null, tone: null, text: fallback };
 }
 export const dockName = conversation => conversation?.title || conversation?.otherUser?.display_name || conversation?.otherUser?.full_name || conversation?.otherUser?.username || 'Conversation';
 // Only the verified viewer may render the staff field. Keep the public
