@@ -644,7 +644,7 @@ export function buildUserOfferHistory({
   for (let i = 0; i < keyed.length; i += 1) {
     const { row, prov, oid, status } = keyed[i];
     if (!prov || !SETTLED_STATUSES.has(status)) continue;
-    const key = keyed[i].key || `${prov}:ledger-${row?.transaction_id || i}`;
+    const key = keyed[i].key || (row?.transaction_id ? `${prov}:tx-${row.transaction_id}` : `${prov}:ledger-${i}`);
     const catRow = oid ? catalogByKey.get(key) : null;
     const startedRow = oid ? startedMap.get(key) : null;
     if (oid && !reversedSet.has(key) && !startedRow?.repeatable) {
