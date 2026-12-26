@@ -38,7 +38,7 @@ import {
     defaultSendLifecycleEmail,
     renderLifecycleEmail,
 } from './lifecycleEngine.mjs';
-import { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours, isSourceSuppressedForLifecycle } from './sendRules.mjs';
+import { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours, isSourceSuppressedForLifecycle, textsUsedUp } from './sendRules.mjs';
 
 export { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours };
 
@@ -132,6 +132,16 @@ export async function runLowChipsNotices(sb, {
     const byStage = {};
     for (const { row, plan } of due.slice(0, limit)) {
         if (Date.now() >= deadline) { out.stoppedAtDeadline = true; break; }
+        // The database counts only the chip notices; two texts a month is every sender's.
+        if (plan.phone) {
+            let used;
+            try { used = await textsUsedUp(sb, row.user_id, now); } catch { bump(out.skipped, 'texts_unreadable'); continue; }
+            if (used) {
+                plan.phone = null;
+                bump(out.skipped, 'text_cap');
+                if (!plan.email && !(notifyFn && plan.push)) continue;
+            }
+        }
         const { data: claim, error } = await sb.rpc('fn_low_chips_claim', {
             p_user: row.user_id, p_stage: row.stage, p_bust_key: row.bust_key,
         });

@@ -1030,8 +1030,9 @@ ALL_CRONS = [
     # Finds social_pages with missing avatar_url / cover_url / description,
     # inserts an in-app notification for the owner_id nudging them to finish
     # their profile. 7-day dedup via social_pages.metadata.nudge_sent_at.
-    # Fires every 3 days at 09:30 UTC — low-traffic, non-critical.
-    ('/api/cron/social-page-completion-nudge',    dict(day='*/3', hour=9, minute=30)),
+    # Every 3 days at 17:30 UTC: 11:30 AM Central, 12:30 PM in summer. It rings
+    # phones, so it keeps the promotional hours (at 09:30 UTC it rang at 3:30 AM).
+    ('/api/cron/social-page-completion-nudge',    dict(day='*/3', hour=17, minute=30)),
 
     # ── Welcome-back chips (Dan 2026-11-04) ───────────────────────────────
     # Every real player who signed up 24+ hours ago and has not played a hand

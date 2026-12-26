@@ -83,6 +83,18 @@ test('what the player asked for or is a receipt is never held; chips arriving an
     assert.equal(sb.calls.length, asked, 'no claim is made for any of them');
 });
 
+test('a news text is recorded, so two a month counts it, and one that cannot be recorded waits', async () => {
+    const sb = database();
+    const w = limited(sb);
+    const key = `welcome-back-${A}`;
+    assert.equal((await w.limit.sendSms('hi', { to: '+13122340100', messageKey: key })).ok, true);
+    assert.deepEqual(sb.day.get(A), { key, stage: 'welcome_back_chips', channels: { sms: 'sent' } });
+    assert.equal(sb.calls[0][1].p_limited, false, 'it never waits for the one a day');
+    const down = limited(database({ down: true }));
+    assert.equal((await down.limit.sendSms('hi', { to: '+13122340100', messageKey: key })).held, true);
+    assert.equal(down.text.length, 0);
+});
+
 test('an owner announcement goes out even when the day is taken or the limit cannot be read', async () => {
     const w = limited(database());
     await w.limit.sendEmail({ to: ['a'], idempotencyKey: `step2-recovery:${A}` });

@@ -1,11 +1,12 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  *  CRON: /api/cron/social-page-completion-nudge
- *  Schedule: Every 3 days at 09:30 UTC (registered in openclaw-cron-dispatcher.py)
+ *  Schedule: Every 3 days at 17:30 UTC (registered in openclaw-cron-dispatcher.py)
  *
  *  Finds social page owners whose pages are missing key profile fields
- *  (avatar_url, cover_url, description) and sends a single in-app notification
- *  nudging them to finish setup.
+ *  (avatar_url, cover_url, description) and sends a single notification nudging
+ *  them to finish setup. The database mirrors it to the phone, so it passes the
+ *  promotional gate: daytime only, one a day, never to someone who said no.
  *
  *  Deduplication: A nudge_sent_at timestamp is written to social_pages.metadata
  *  and re-nudges are suppressed for 7 days. This prevents spam if a user
@@ -24,6 +25,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -50,6 +52,9 @@ async function handler(req, res) {
     let nudged = 0;
     let skipped = 0;
     let errors = 0;
+    let held = 0;
+    let blocked = 0;
+    const promoLimit = createPromoLimit(supabase, {});
 
     try {
         // ── Step 1: Fetch incomplete pages ────────────────────────────────────
@@ -98,21 +103,26 @@ async function handler(req, res) {
             }
 
             try {
-                // Insert in-app notification for the page owner
-                const { error: notifErr } = await supabase
-                    .from('notifications')
-                    .insert({
-                        user_id:     page.owner_id,
-                        type:        'page_completion_nudge',
-                        title:       'Finish Setting Up Your Page',
-                        message:     `"${pageName}" is missing: ${missingStr}. Complete your profile to attract more followers.`,
-                        action_url:  `/hub/social-pages/${pageRef}/manage`,
-                        metadata:    { page_id: page.id, missing_fields: missing },
-                        is_read:     false,
-                    });
+                const told = await promoLimit.push(`page-setup:${page.id}`, page.owner_id, async () => {
+                    const { error: notifErr } = await supabase
+                        .from('notifications')
+                        .insert({
+                            user_id:     page.owner_id,
+                            type:        'page_completion_nudge',
+                            title:       'Finish Setting Up Your Page',
+                            message:     `"${pageName}" is missing: ${missingStr}. Complete your profile to attract more followers.`,
+                            action_url:  `/hub/social-pages/${pageRef}/manage`,
+                            metadata:    { page_id: page.id, missing_fields: missing },
+                            is_read:     false,
+                        });
+                    return notifErr ? { ok: false, error: notifErr.message } : { ok: true };
+                });
 
-                if (notifErr) {
-                    console.warn(`[nudge] Notification insert failed for page ${page.id}:`, notifErr.message);
+                // Not told, so not stamped: the next run asks again.
+                if (told.held) { held++; continue; }
+                if (told.blocked) { blocked++; continue; }
+                if (!told.ok) {
+                    console.warn(`[nudge] Notification insert failed for page ${page.id}:`, told.error);
                     errors++;
                     continue;
                 }
@@ -136,7 +146,10 @@ async function handler(req, res) {
             success: true,
             nudged,
             skipped,
+            held,
+            blocked,
             errors,
+            gate_errors: promoLimit.summary.errors,
             dry_run: dryRun,
             pages_scanned: pages.length,
         });

@@ -4,6 +4,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, applyDurableRateLimit, durableCallerKey, verifiedAccountId } from '../../../src/lib/apiRateLimit';
 import { PROMO_CODE_CHECK, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { promoCheckLimit, promoGuessingAllowed, countPromoWrongGuess } from '../../../src/lib/promo/promoGuessLimits.mjs';
+import { PAID_PROMO_REWARD_TYPES, PROMO_REWARD_NOT_AVAILABLE_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -78,6 +79,11 @@ export default async function handler(req, res) {
           // Check usage limit
           if (data.max_uses !== null && data.times_used >= data.max_uses) {
               return res.status(400).json({ valid: false, error: 'This promo code has reached its usage limit' });
+          }
+
+          // Sign-up must not accept a code the redeem route will refuse.
+          if (!PAID_PROMO_REWARD_TYPES.includes(data.reward_type)) {
+              return res.status(400).json({ valid: false, error: PROMO_REWARD_NOT_AVAILABLE_MESSAGE });
           }
 
           return res.status(200).json({

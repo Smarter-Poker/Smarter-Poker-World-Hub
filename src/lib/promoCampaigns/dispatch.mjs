@@ -32,7 +32,7 @@ import {
 import { buildMastheadCrestUrl } from '../newsletter/emailImageProxy.mjs';
 import { mergeFinalCampaignErrorSummary } from '../newsletter/campaignTelemetry.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
-import { ensureSmsStopFooter, inSendHours, isSourceSuppressedForLifecycle, promoRefusal } from './sendRules.mjs';
+import { PLAY_LIMIT_COLUMNS, ensureSmsStopFooter, hasPlayLimit, inSendHours, isSourceSuppressedForLifecycle, promoRefusal } from './sendRules.mjs';
 
 export { DEFAULT_WELCOME_BACK_DRAFT };
 
@@ -590,26 +590,26 @@ export async function resolvePromoAudience(
         }
     }
 
-    // 2. User notification preferences
-    try {
-        const prefs = await fetchPaged((from, to) =>
-            sb
-                .from('notification_preferences')
-                .select('user_id, mute_all, marketing_enabled, email_enabled')
-                .order('user_id', { ascending: true })
-                .range(from, to)
-        );
-        for (const p of prefs) {
-            if (!p?.user_id) continue;
-            if (p.mute_all === true || p.marketing_enabled === false || p.email_enabled === false) {
-                emailMutedUsers.add(p.user_id);
-            }
+    // 2. The player's own choices. Any of these three that cannot be read stops the broadcast.
+    const prefs = await fetchPaged((from, to) =>
+        sb
+            .from('notification_preferences')
+            .select('user_id, mute_all, marketing_enabled, email_enabled')
+            .order('user_id', { ascending: true })
+            .range(from, to)
+    );
+    for (const p of prefs) {
+        if (!p?.user_id) continue;
+        if (p.mute_all === true || p.marketing_enabled === false || p.email_enabled === false) {
+            emailMutedUsers.add(p.user_id);
         }
-    } catch (_prefErr) {
-        // Continue with explicit subscriber/carrier suppressions if preferences table unavailable in a mock.
     }
+    const limits = await fetchPaged((from, to) =>
+        sb.from('responsible_gaming_limits').select(`user_id, ${PLAY_LIMIT_COLUMNS}`).order('user_id', { ascending: true }).range(from, to)
+    );
+    for (const row of limits) if (hasPlayLimit(row, nowMs)) emailMutedUsers.add(String(row.user_id));
 
-    // The unsubscribe link in every other promotional email writes here. Unreadable stops the broadcast.
+    // The unsubscribe link in every other promotional email writes here.
     const unsubscribed = await fetchPaged((from, to) =>
         sb.from('email_preferences').select('user_id, unsubscribed_at').order('user_id', { ascending: true }).range(from, to)
     );

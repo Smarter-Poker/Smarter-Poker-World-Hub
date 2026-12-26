@@ -9,6 +9,7 @@ import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
 import { requireOperatorWriteSecondFactor } from '../../../src/lib/horses/operatorRoute.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { PAID_PROMO_REWARD_TYPES } from '../../../src/lib/promo/promoRedemption';
 import { randomInt } from 'crypto';
 
 // promo_codes is a GLOBAL table with no venue_id column, so a code minted here
@@ -33,13 +34,10 @@ import { randomInt } from 'crypto';
 // or edited to grant VIP, and the redeem routes refuse an existing one
 // (promoRewardGrantsVip in src/lib/promo/promoRedemption.js). Pinned by
 // __tests__/vip-is-only-ever-bought.law.test.mjs.
-const VALID_REWARD_TYPES = [
-    'signup_bonus', 'diamonds', 'commander_discount',
-    'time_credit', 'referral_bonus', 'retention_bonus', 'vip_reward',
-    'loyalty_bonus', 'anniversary', 'tournament_credit', 'multiplier',
-    'discount_percent', 'event_bonus', 'birthday',
-    'lifetime_commander_charity',
-];
+//
+// ONLY WHAT IS PAID (2026-12-26). The other types answered success and gave the
+// player nothing, so no code can be made with one.
+const VALID_REWARD_TYPES = [...PAID_PROMO_REWARD_TYPES];
 
 // Hard ceiling on a single code's payout. Without it a typo (or a hostile
 // caller) can mint a code granting 999,999,999 diamonds.
