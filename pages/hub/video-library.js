@@ -1423,14 +1423,41 @@ export default function VideoLibraryPage() {
                 if (userId && discoveryToken) params.set('ownerId', userId);
             }
             const endpoint = semanticDiscovery ? '/api/video-library/discovery' : '/api/video-library/catalog';
-            const response = await fetch(`${endpoint}?${params.toString()}`, {
+            const requestUrl = `${endpoint}?${params.toString()}`;
+            const requestOptions = {
                 signal: controller.signal,
                 cache: 'no-store',
                 headers: {
                     Accept: 'application/json',
                     ...(discoveryToken ? { Authorization: `Bearer ${discoveryToken}` } : {}),
                 },
-            });
+            };
+            const isTransientStatus = (status) => status === 502 || status === 503 || status === 504;
+            let response;
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                try {
+                    response = await fetch(requestUrl, requestOptions);
+                    if (!isTransientStatus(response.status) || attempt === 1) break;
+                } catch (fetchErr) {
+                    if (fetchErr?.name === 'AbortError' || attempt === 1) throw fetchErr;
+                }
+                await new Promise((resolve, reject) => {
+                    const abortError = () => {
+                        const err = new Error('Aborted');
+                        err.name = 'AbortError';
+                        return err;
+                    };
+                    if (controller.signal.aborted) {
+                        reject(abortError());
+                        return;
+                    }
+                    const timer = setTimeout(resolve, 600);
+                    controller.signal.addEventListener('abort', () => {
+                        clearTimeout(timer);
+                        reject(abortError());
+                    }, { once: true });
+                });
+            }
             if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
             const payload = await response.json();
             if (!payload?.success || !Array.isArray(payload.data)) throw new Error('Catalog response was invalid');
