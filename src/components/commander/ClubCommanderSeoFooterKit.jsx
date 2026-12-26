@@ -1,10 +1,29 @@
 import React from 'react';
+import Link from 'next/link';
 import AiQuickAnswerBox from '../seo/AiQuickAnswerBox';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import AiPromptLauncher from '../seo/AiPromptLauncher';
 import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterExitIntentOffer from '../seo/SmarterExitIntentOffer';
+
+const COMMANDER_MESH_LINKS = [
+  { href: '/club-commander', label: 'Club Commander Overview' },
+  { href: '/club-commander/demo', label: 'Interactive Demo' },
+  { href: '/club-commander/compare', label: 'Vs. Bravo & PokerAtlas' },
+  { href: '/club-commander/best-poker-room-management-software', label: 'Best Room Software (2027)' },
+  { href: '/club-commander/2027-cardroom-benchmark', label: '2027 Cardroom Benchmark' },
+  { href: '/club-commander/startup-cost-calculator', label: 'Startup Cost Calculator' },
+  { href: '/club-commander/room-audit', label: 'Room Discoverability Audit' },
+  { href: '/club-commander/blind-structures', label: 'Blind Structures' },
+  { href: '/club-commander/payout-structures', label: 'Payout Structures' },
+  { href: '/club-commander/hardware-guide', label: 'Hardware & Smart TV Guide' },
+  { href: '/club-commander/templates', label: 'Operator Templates' },
+  { href: '/club-commander/qr-posters', label: 'Waitlist QR Posters' },
+  { href: '/club-commander/badges', label: 'Room Trust Badges' },
+  { href: '/club-commander/api-docs', label: 'API & Embed Docs' },
+  { href: '/club-commander/international', label: 'International Markets' },
+];
 
 /**
  * Shared #SMARTERDESIGN SEO / AEO / GEO / B2B CRO Footer Kit for Club Commander pages.
@@ -63,6 +82,43 @@ export default function ClubCommanderSeoFooterKit({
           redirectPath={cleanPath}
         />
       </div>
+
+      <nav
+        aria-label="Explore All Club Commander Operator Tools"
+        data-testid="club-commander-internal-mesh"
+        style={{
+          marginTop: 20,
+          background: '#0a1a2b',
+          border: '1px solid rgba(148,184,224,0.24)',
+          padding: 18,
+        }}
+      >
+        <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
+          Explore All Club Commander B2B Tools &amp; Guides
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {COMMANDER_MESH_LINKS.filter((item) => item.href !== cleanPath).map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 38,
+                padding: '6px 12px',
+                background: '#06101f',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                color: '#cbd5e1',
+                fontSize: 12.5,
+                fontWeight: 700,
+                textDecoration: 'none',
+              }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
 
       <div style={{ marginTop: 20 }}>
         <AiPromptLauncher

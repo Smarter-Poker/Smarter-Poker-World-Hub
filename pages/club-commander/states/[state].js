@@ -84,6 +84,21 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
   const pageUrl = `https://smarter.poker/club-commander/states/${market.slug}`;
   const ogImage = `https://smarter.poker/api/og/club-commander?title=${encodeURIComponent(market.title)}&category=${encodeURIComponent(`${market.name} Poker Software`)}`;
 
+  const stateFaqs = [
+    {
+      q: `How Much Does Club Commander Cost For ${market.name} Poker Rooms?`,
+      a: `Club Commander Starts At $49 A Month After A $1 First Month For ${market.name} Cardrooms And Social Poker Clubs, With No Proprietary Server Hardware Required.`,
+    },
+    {
+      q: `Can ${market.name} Cardrooms Run Waitlists And Tournament Clocks On Existing Tablets And TVs?`,
+      a: `Yes. Club Commander Runs In Any Modern Browser Across Floor iPads, Android Tablets, And Lobby Smart TVs Throughout ${market.name}.`,
+    },
+    {
+      q: `Does Club Commander Include Website Schedule Embeds For ${market.name} Venues?`,
+      a: `Yes. Every ${market.name} Poker Room Listing Can Embed Live Waitlists And Daily Tournament Schedules Using Zero-Cookie Iframes.`,
+    },
+  ];
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -94,7 +109,16 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '49', priceCurrency: 'USD' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: stateFaqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
     },
     {
       '@context': 'https://schema.org',
@@ -253,6 +277,18 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
               </Link>
             ))}
           </div>
+        </section>
+
+        <section aria-labelledby="state-faq-heading" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22, marginTop: 24 }}>
+          <h2 id="state-faq-heading" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+            {market.name} Poker Room Management Software FAQ
+          </h2>
+          {stateFaqs.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
         </section>
 
         <ClubCommanderSeoFooterKit

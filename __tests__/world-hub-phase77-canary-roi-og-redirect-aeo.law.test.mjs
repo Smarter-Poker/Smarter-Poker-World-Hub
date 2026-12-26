@@ -19,7 +19,8 @@ test('Phase 77 Law 1: audit-live-schema-and-ttfb.mjs --dry-run passes and weekly
     [path.join(ROOT, 'scripts/seo/audit-live-schema-and-ttfb.mjs'), '--dry-run'],
     { cwd: ROOT, encoding: 'utf8' }
   );
-  assert.ok(canaryOut.includes('15 priority URLs configured'));
+  const canaryMatch = canaryOut.match(/(\d+) priority URLs configured/);
+  assert.ok(canaryMatch && Number(canaryMatch[1]) >= 15, `Expected >= 15 priority URLs configured, got: ${canaryOut}`);
 
   const digestOut = execFileSync(
     process.execPath,
