@@ -10,11 +10,9 @@
  * WHO RUNS IT, AND WHEN (recorded 2026-09-30). By hand, by the agent
  * delivering a change to the diamond wallet - the route, the modal, or any
  * of the three RPCs behind them - twice: once BEFORE the release on current
- * `main` for a baseline, and once AFTER the live commitSha is verified. Until
- * today it had no npm script, no workflow and no import, so the only way to
- * find it was to already know it existed, while the phase 8 audit note called
- * it a reader. It is discoverable now and the note says what is true; see
- * .agent/audits/2026-09-29-phase-8-the-route-and-the-client-agree.md.
+ * `main` for a baseline, and once AFTER the live commitSha is verified.
+ * Use Hub Live Check on protected main when running without a local key:
+ *   gh workflow run hub-live-check.yml --ref main -f diamond_wallet=true
  *
  * WHAT IT ASKS
  *   1. ca-static.smarter.poker/build-info.json and
@@ -51,7 +49,7 @@
  * THE DATABASE SECTION NEEDS A KEY, AND SAYS SO WHEN IT HAS NONE.
  * fn_diamond_wallet_summary and fn_diamond_flow_by_kind refuse any caller
  * that is neither the subject nor service_role (`..._is_own_only`, 42501),
- * so section 3 reads SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY) from the
+ * so section 3 uses the Hub server key (or legacy SUPABASE_KEY) from the
  * ENVIRONMENT. It never reads a .env file, never prints a key, and never
  * guesses an identity. With no key in the environment, section 3 is
  * UNKNOWN with that as its stated reason - not skipped, not green.
@@ -69,6 +67,7 @@
  *     is a change at the root of whatever it found, not a job that patches
  *     the symptom afterwards.
  */
+import serverKeys from '../../src/lib/supabaseSecretKey.js';
 import {
   SNAPSHOT_TAKEN,
   WALLET_SUMMARY_KEYS,
@@ -92,7 +91,19 @@ const SUPABASE_URL = (
   process.env.SUPABASE_URL ||
   'https://kuklfnapbkmacvwxktbh.supabase.co'
 ).replace(/\/+$/, '');
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '';
+const candidate = serverKeys.resolveSupabaseSecretKey().key || process.env.SUPABASE_KEY?.trim() || '';
+const namedKey = serverKeys.isSupabaseSecretKey(candidate);
+// Reject public tokens before making a request. Supabase verifies the signature.
+function isServiceJwt(key) {
+  if (!/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(key)) return false;
+  try {
+    return JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+const SUPABASE_KEY = namedKey || isServiceJwt(candidate) ? candidate : '';
+const HOSTED_CHECK = 'Run Hub Live Check on main with diamond_wallet enabled.';
 const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS || 15000);
 
 const results = [];
@@ -142,9 +153,10 @@ async function askPostgrest(pathAndQuery, init = {}) {
   try {
     res = await fetch(`${SUPABASE_URL}/rest/v1${pathAndQuery}`, {
       ...init,
+      redirect: 'error',
       headers: {
         apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
+        ...(namedKey ? {} : { Authorization: `Bearer ${SUPABASE_KEY}` }),
         'Content-Type': 'application/json',
         ...(init.headers || {}),
       },
@@ -153,16 +165,22 @@ async function askPostgrest(pathAndQuery, init = {}) {
   } catch (err) {
     return { ok: false, unknown: true, why: `unreachable: ${err?.message || err}` };
   }
+  if (res.status === 401 || res.status === 403) {
+    return {
+      ok: false, unknown: true, status: res.status,
+      why: `HTTP ${res.status} database access denied. ${HOSTED_CHECK}`,
+    };
+  }
   let body = null;
   let raw = '';
   try {
     raw = await res.text();
     body = raw ? JSON.parse(raw) : null;
   } catch {
-    if (!res.ok) return { ok: false, unknown: true, status: res.status, why: `HTTP ${res.status} ${raw.slice(0, 200)}` };
+    if (!res.ok) return { ok: false, unknown: true, status: res.status, why: `HTTP ${res.status}` };
     return { ok: false, unknown: true, status: res.status, why: 'body is not json' };
   }
-  if (!res.ok) return { ok: false, status: res.status, body, why: `HTTP ${res.status} ${raw.slice(0, 200)}` };
+  if (!res.ok) return { ok: false, status: res.status, body, why: `HTTP ${res.status}` };
   return { ok: true, status: res.status, body };
 }
 
@@ -221,10 +239,7 @@ async function checkDiamondObjects() {
     return record(
       'diamond rpcs answer the shape the wallet reads',
       UNKNOWN,
-      'no SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY) in the environment. ' +
-        'fn_diamond_wallet_summary and fn_diamond_flow_by_kind refuse a caller that ' +
-        'is neither the subject nor service_role, so this section could not be asked. ' +
-        'This is not a pass.'
+      `No usable Supabase server key. ${HOSTED_CHECK}`
     );
   }
 
