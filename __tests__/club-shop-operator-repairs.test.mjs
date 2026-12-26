@@ -950,3 +950,29 @@ test('Prefer a better available club pack without displacing an uncertain single
     assert.equal(betterTimeBank([pack],{...single,...patch}),null);
   assert.equal(betterTimeBank([{...pack,available:false}],single),null);
 });
+
+test('Shop names lead to the exact Table Studio picker without changing the SKU', () => {
+  const pairs = [
+    ['card_back_neon','Deco Fan','Cards'],
+    ['studio:theme_id:rustic-wood','Golden Dusk','Looks'],
+    ['studio:table_id:mahogany_red','Royal Mahogany','Tables'],
+    ['studio:button_id:sports-themed','Sports','Buttons'],
+    ['studio:background_id:place_monaco','Monte Carlo','Scenes'],
+    ['studio:face_deck_id:royal-purple','Royal Purple','Decks'],
+  ];
+  for (const [key,name,tab] of pairs) {
+    const [offer] = diamondOffers({features:[{feature:key,price:100,usage_type:'permanent',owned:false}],
+      passes:[],account:'a',balance:100},'a');
+    assert.equal(offer.key,key);
+    assert.equal(offer.name,name);
+    assert.equal(offer.equip,'Table Studio · '+tab);
+  }
+});
+
+test('Passes must have a reviewed consumer and cannot promise funded PvP entry', () => {
+  const passes = ['trivia_pvp','unwired','lives'].map(feature_key =>
+    ({feature_key,label:feature_key,owned:false,duration_hours:24,diamond_cost:25}));
+  const offers = diamondOffers({account:'a',balance:25,features:[],passes},'a');
+  assert.deepEqual(offers.map(o=>o.key), ['lives']);
+  assert.match(read('pages/api/store/diamond-shop.js'), /row.feature_key !== 'trivia_pvp'/);
+});

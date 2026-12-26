@@ -26,12 +26,14 @@ export default async function handler(req, res) {
         service.from('profiles').select('diamonds').eq('id', user.id).maybeSingle(),
       ]);
       if (wallet.error || !Number.isSafeInteger(wallet.data?.diamonds)) return unknown();
-      if (result.error || !Array.isArray(result.data?.features)) return unknown();
+      if (result.error || !Array.isArray(result.data?.features) || !Array.isArray(result.data?.passes)) return unknown();
       // Player Notes tags are free. Legacy pricing rows confer no extra access.
       const features = result.data.features.filter((row) => row.feature !== 'tag_pack');
+      // PvP admission uses its own entry rules. A pass does not pay the stake.
+      const passes = result.data.passes.filter((row) => row.feature_key !== 'trivia_pvp');
       return res
         .status(200)
-        .json({ ...result.data, features, balance: wallet.data.diamonds, account: user.id });
+        .json({ ...result.data, features, passes, balance: wallet.data.diamonds, account: user.id });
     }
     const { feature, requestId, expectedPrice } = req.body || {};
     if (

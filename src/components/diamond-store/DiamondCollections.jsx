@@ -123,7 +123,7 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
               ' Spent' +
               (target.pass
                 ? ' · Ends ' + new Date(receipt.expiresAt).toLocaleString()
-                : ' · Added To Your Account')
+                : target.equip ? ' · Equip In ' + target.equip : ' · Added To Your Account')
           : receipt.message || receipt.error || 'Purchase Declined'
       );
       setTarget(null);
@@ -274,12 +274,12 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
               {target.pass
                 ? 'Access Begins At Purchase And Does Not Renew.'
                 : section === 'Table Studio'
-                  ? 'Equip In Table Settings After Purchase.'
+                  ? 'Equip In ' + target.equip
                   : 'Available In Poker Arena At Eligible Tables.'}
             </p>
             {betterPack && (
               <p>
-                Club Packs Offers {betterPack.grant_spec.qty} Uses For {amount(betterPack.price)}.
+                Get {betterPack.grant_spec.qty} Uses For {amount(betterPack.price)} In Club Packs.
                 Redeem In My Purchases.
               </p>
             )}

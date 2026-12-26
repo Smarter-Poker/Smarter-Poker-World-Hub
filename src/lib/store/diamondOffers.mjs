@@ -18,7 +18,6 @@ const passes = {
   poker_near_me: 'pnm-map',
   bankroll_pro: 'bankroll',
   lives: 'pnm-live',
-  trivia_pvp: 'tool-poker-iq-test',
 };
 const groups = {
   table_id: 'Tables',
@@ -27,6 +26,29 @@ const groups = {
   theme_id: 'Themes',
   button_id: 'Controls',
   face_deck_id: 'Card Faces',
+};
+// Match the names and tabs in Poker Arena's ThemeSettingsModal, CardImage and
+// tableTheme. The immutable purchase IDs predate the current artwork.
+const studioTab = {
+  theme_id: 'Looks', table_id: 'Tables', background_id: 'Scenes',
+  button_id: 'Buttons', cards_id: 'Cards', face_deck_id: 'Decks',
+};
+const studioNames = {
+  card_back_neon: 'Deco Fan',
+  card_back_diamond: 'Plum Paisley',
+  card_back_gold: 'Golden Sunburst',
+  card_back_carbon: 'Black Herringbone',
+  card_back_holographic: 'Teal Arabesque',
+  'card_back_club-branded': 'Burgundy Rosette',
+  'card_back_diamond-foil': 'Indigo Fleur',
+  'studio:theme_id:neon-blue': 'Neon Ice',
+  'studio:theme_id:rustic-wood': 'Golden Dusk',
+  'studio:theme_id:casino-green': 'Jade Casino',
+  'studio:button_id:sports-themed': 'Sports',
+  'studio:table_id:mahogany_red': 'Royal Mahogany',
+  'studio:background_id:place_sydney': 'Sydney Harbour',
+  'studio:background_id:place_rio': 'Rio De Janeiro',
+  'studio:background_id:place_monaco': 'Monte Carlo',
 };
 const seal = (key) => '/images/smarterdesign/headers/' + key + '-seal.webp';
 const title = (id) =>
@@ -83,7 +105,8 @@ export function diamondOffers(data, account) {
       term,
       asset,
       group: groups[kind],
-      name: title(asset),
+      name: studioNames[key] || title(asset),
+      equip: 'Table Studio · ' + studioTab[kind],
       detail: 'Permanent · ' + groups[kind],
       image: image ? '/images/shop/' + image + asset + '.webp' : null,
     });
@@ -105,6 +128,8 @@ export function diamondOffers(data, account) {
       !name
     )
       throw Error('Invalid Pass');
+    // Only reviewed passes with an actual feature gate belong in the shop.
+    if (!Object.hasOwn(passes, key)) continue;
     result.push({
       key,
       name,
