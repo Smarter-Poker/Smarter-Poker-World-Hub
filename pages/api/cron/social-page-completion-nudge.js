@@ -65,6 +65,9 @@ async function handler(req, res) {
             .select('id, name, slug, owner_id, avatar_url, cover_url, description, metadata')
             .not('owner_id', 'is', null)
             .or('avatar_url.is.null,cover_url.is.null,description.is.null')
+            // Never told first, then longest ago, so a page past the limit is reached next time.
+            .order('metadata->>nudge_sent_at', { ascending: true, nullsFirst: true })
+            .order('id', { ascending: true })
             .limit(MAX_PAGES_PER_RUN);
 
         if (fetchErr) throw fetchErr;

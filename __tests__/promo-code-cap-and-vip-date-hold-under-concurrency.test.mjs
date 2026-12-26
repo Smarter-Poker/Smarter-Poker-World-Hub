@@ -361,6 +361,8 @@ test('restricted: a sign-up code nothing pays is refused when it is typed, and n
     const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
     assert.match(await read('pages/api/promo/admin-promo-codes.js'), /const VALID_REWARD_TYPES = \[\.\.\.PAID_PROMO_REWARD_TYPES\];/);
     assert.match(await read('pages/api/promo/validate-promo-code.js'), /if \(!PAID_PROMO_REWARD_TYPES\.includes\(data\.reward_type\)\)[\s\S]+valid: true/);
+    const premade = [...(await read('pages/api/promo/seed-premade.js')).matchAll(/^\s*\{ code: '.*reward_type: '([a-z_]+)'/gm)].map((m) => m[1]);
+    assert.ok(premade.length > 0 && premade.every((type) => PAID_PROMO_REWARD_TYPES.includes(type)), `pre-made codes pay: ${premade}`);
 });
 
 test('legitimate: redeem-promo-code.js keeps the phone gate for a large diamond code, and writes nothing when it refuses', async () => {
