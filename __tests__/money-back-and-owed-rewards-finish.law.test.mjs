@@ -8,7 +8,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {
   PAID_CHECKOUT_UNCONFIRMED_ALERT, extractPaidNonVipStripeCheckout, isPaidStripeCheckoutAlreadySettled,
-  paidCheckoutAlertKey, resolvePaidStripeCheckoutAlerts, webhookFailureCode,
+  isDisputeFavorableClosure, isVipReversalHoldOpen, paidCheckoutAlertKey, resolvePaidStripeCheckoutAlerts,
+  resolveStripeDisputeAlerts, webhookFailureCode,
 } from '../src/lib/store/vipPromoAwards.mjs';
 import { alertEventKey } from '../src/lib/operationalAlerts.mjs';
 import { REQUIRED_EVENTS } from '../pages/api/store/webhooks/stripe-ensure.js';
@@ -73,6 +74,65 @@ test('every event the webhook acts on is an event the endpoint is told to send',
   const handled = [...body.matchAll(/case '([a-z_.]+)'/g)].map((match) => match[1]);
   assert.deepEqual([...REQUIRED_EVENTS].sort(), handled.sort());
   assert.ok(handled.includes('charge.dispute.funds_reinstated'));
+});
+
+// One dispute through the webhook, against an inbox that remembers.
+function disputeDesk({ holdOpen = false, correlated = false } = {}) {
+  const inbox = [];
+  const state = { holdOpen };
+  const record = async (rows) => {
+    for (const row of rows) {
+      if (row.status === 'resolved') {
+        for (const id of row.payload.resolves_event_ids) inbox[id - 1].open = false;
+      } else inbox.push({ open: true, name: row.alertname, dispute: row.payload.dispute_id });
+    }
+    return rows.map((_, index) => index + 1);
+  };
+  const dispatch = vm.runInNewContext(webhook.slice(webhook.indexOf('async function emitStripeDisputeAlert('),
+    webhook.indexOf('async function applyDiamondRefund(')) + '\nhandleDispute', {
+    console: { error() {}, warn() {}, info() {} }, alertEventKey, recordOperationalAlerts: record, stripe: {},
+    getSupabase: () => ({ from: () => ({ select() { return this; }, eq() { return this; },
+      async limit() { return { data: state.holdOpen ? [{ id: 1 }] : [], error: null }; } }) }),
+    isDisputeFavorableClosure, isVipReversalHoldOpen,
+    resolveStripeDisputeAlerts: (input) => resolveStripeDisputeAlerts({ ...input, record,
+      findOpen: async ({ alertname, field, value }) => inbox.flatMap((row, index) => (
+        row.open && field === 'dispute_id' && row.name === alertname && row.dispute === value ? [index + 1] : [])) }),
+    reverseVipGift: async () => false, correlateDiamondPurchase: async () => null,
+    correlateLifetimePurchase: async () => null, reconcileWonVipPromoDispute: async () => true,
+    recordVipPromoReversal: async (_db, _stripe, _charge, _event, id) => (!correlated ? false
+      : state.status === 'won' ? { reviewStatus: 'won', invoiceId: 'in_1' } : { invoiceId: 'in_1', id }),
+  });
+  return {
+    state,
+    send: (type, status, id = 'dp_1') => {
+      state.status = status;
+      return dispatch({ id, charge: 'ch_1', status }, `charge.dispute.${type}`);
+    },
+    open: (id = 'dp_1') => inbox.filter((row) => row.open && row.dispute === id).map((row) => row.name),
+  };
+}
+
+test('a dispute that ends closes every alert it opened, and no other dispute\'s', async () => {
+  for (const end of ['lost', 'won', 'warning_closed']) {
+    const desk = disputeDesk();
+    await desk.send('created', 'needs_response', 'dp_other');
+    await desk.send('created', 'needs_response');
+    await desk.send('funds_withdrawn', 'under_review');
+    assert.deepEqual(desk.open(), ['StripeChargeDisputeCreated', 'StripeChargeDisputeUpdated']);
+    await desk.send('closed', end);
+    assert.deepEqual(desk.open(), [], end);
+    assert.deepEqual(desk.open('dp_other'), ['StripeChargeDisputeCreated']);
+  }
+});
+
+test('a won VIP chargeback stays a review until its money is back, then closes', async () => {
+  const desk = disputeDesk({ holdOpen: true, correlated: true });
+  await desk.send('funds_withdrawn', 'under_review');
+  await desk.send('closed', 'won');
+  assert.deepEqual(desk.open(), ['StripeVipDisputeReview'], 'the rewards are still held');
+  desk.state.holdOpen = false;
+  await desk.send('funds_reinstated', 'won');
+  assert.deepEqual(desk.open(), []);
 });
 
 test('a stored failure is a short code and never a message', () => {
