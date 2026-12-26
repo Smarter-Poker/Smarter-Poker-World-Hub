@@ -185,7 +185,7 @@ export default function MicroTaskHealthPage() {
             <section>
               <h2>Catalog</h2>
               <p>
-                Live {data.counts.live}. Featured {data.counts.featured}. Probation {data.counts.probation}. Hidden {data.counts.hidden} (Frame Blocked {data.counts.frameBlocked || 0}). Expired {data.counts.expired}.
+                Live {data.counts.live}. Featured {data.counts.featured}. Probation {data.counts.probation}. Hidden {data.counts.hidden}. Expired {data.counts.expired}.
               </p>
               {data.lastSync && (
                 <p>

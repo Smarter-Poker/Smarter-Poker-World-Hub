@@ -126,7 +126,9 @@ export function withCronHealth(cronName, handler) {
             // unread for four days (alert 458796). Never put a secret in it.
             ? [`http_${code}`, res.cronFailureReason].filter(Boolean).join(': ').slice(0, 200)
             : null;
-        const metadata = await failureMetadata(client, cronName, { failed, errorMessage });
+        // A run that measured nothing (a break, a closed floor) neither counts
+        // toward a failure episode nor ends one.
+        const metadata = res.cronRunSkipped ? {} : await failureMetadata(client, cronName, { failed, errorMessage });
         const { error: telemetryErr } = await client
           .from('cron_health_log')
           .upsert(

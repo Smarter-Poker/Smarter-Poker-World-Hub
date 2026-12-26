@@ -17,7 +17,7 @@ import * as feedCore from '../src/lib/offerwall/feed/aggregate.mjs';
 import * as guidance from '../src/lib/offerwall/guidance.mjs';
 import { clearPlayerGuidanceCaches, feedGuidance, shortPlayerName, within } from '../src/lib/offerwall/feed/playerGuidance.mjs';
 import { clearSharedFeedCaches } from '../src/lib/offerwall/feedIntelligence.mjs';
-import { readFeedPayload, visibleOffers } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
+import { listTasks, readFeedPayload } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 
 const { buildOfferFeed, buildUserOfferHistory, clearOfferFeedCache } = feedCore;
 const { effortOf, warningsOf, firstPayoutOf, deviceMatchOf, pickStarters, goalFor, stageOf } = guidance;
@@ -178,10 +178,10 @@ test('the feed opens easy first with the survey pinned, and every offer carries 
   assert.equal(by['Smarter.Poker Player Survey'].holdDays, null);
   assert.deepEqual(feedGuidance({ offers: feed.offers, balance: 0 }).starters, [`${P}:4`, `${P}:2`]);
 
-  // World Hub's own list keeps that order, and High To Low is still a choice.
+  // World Hub's own list keeps that order, and Highest Pay is still a choice.
   const client = readFeedPayload(feed);
   assert.deepEqual(client.offers.map((o) => o.title), feed.offers.map((o) => o.title));
-  assert.deepEqual(visibleOffers(client, { sort: 'reward_desc' }).map((o) => o.title).slice(0, 3), ['Smarter.Poker Player Survey', 'Whale Quest', 'Delta']);
+  assert.deepEqual(listTasks(client, { key: 'top' }).tasks.map((o) => o.title).slice(0, 3), ['Whale Quest', 'Smarter.Poker Player Survey', 'Delta']);
 });
 
 const activity = (id, event, hours, extra = {}) => ({ provider: P, offer_id: String(id), event, title: `Task ${id}`, created_at: hoursAgo(hours), ...extra });

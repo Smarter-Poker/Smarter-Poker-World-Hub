@@ -11,7 +11,8 @@
  *   3. `https://smarter.poker/` ships `fb:app_id=838993589254717`,
  *      `facebook-domain-verification=4biffukm6rd9wm7ogpjnepwrimua7c`, and does not
  *      reference retired orphaned dataset `2162276821049992`.
- *   4. `https://smarter.poker/data-deletion` responds HTTP 200.
+ *   4. `https://smarter.poker/data-deletion` responds HTTP 200, and the two
+ *      callbacks Meta posts to can check a signature.
  */
 
 export const EXPECTED_META_APP_ID = '838993589254717';
@@ -173,6 +174,26 @@ export async function runMetaOAuthCanary({
     }
   } catch (err) {
     failures.push(`data_deletion_fetch_error:${err?.name || 'Error'}`);
+  }
+
+  // 4b. The callbacks Meta posts to. Until 2026-12-25 FACEBOOK_APP_SECRET was not
+  // set in production, so both answered 503 to everybody, while this canary read
+  // the page beside them and said ok. An unsigned request must be refused as
+  // unsigned (400); it reads, records and closes nothing.
+  for (const [name, path] of [['data_deletion', '/api/auth/facebook-data-deletion'], ['deauthorize', '/api/auth/facebook-deauthorize']]) {
+    try {
+      const res = await fetchImpl(`${siteOrigin}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'signed_request=canary.canary',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      checks[`${name}CallbackStatus`] = res.status;
+      if (res.status === 503) failures.push(`${name}_callback_cannot_check_signatures`);
+      else if (res.status !== 400) failures.push(`${name}_callback_http_${res.status}`);
+    } catch (err) {
+      failures.push(`${name}_callback_fetch_error:${err?.name || 'Error'}`);
+    }
   }
 
   // 5. Optional live club invite funnel probe (e.g. /i/ZG9YGMZ -> /api/auth/signup-referral -> /auth/signup + assets)

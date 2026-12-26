@@ -12,7 +12,7 @@ import { releaseDueHolds } from '../payoutHold.mjs';
 import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, statedOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { storableAppImage } from '../appArt.mjs';
-import { allowedStoreUrl, inspectOfferLaunch, launchVerdict } from '../launchInspect.mjs';
+import { inspectOfferLaunch, launchVerdict } from '../launchInspect.mjs';
 import { buildPlayerRatings, playerRatingOf } from '../ratings.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, LEGACY_FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
@@ -27,7 +27,7 @@ import {
 import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../playerSurvey/constants.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
-import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
+import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
@@ -117,69 +117,7 @@ export function detectPartnerAnomalies({
   return anomalies;
 }
 
-export const FRAME_PROBE_TIMEOUT_MS = 2500;
-export const FRAME_PROBE_CONCURRENCY = 12;
-export const FRAME_PROBE_MAX_URLS = 60;
-
-export async function probeCatalogFrameability(rows, {
-  existingById = new Map(),
-  fetchImpl = fetch,
-  timeoutMs = FRAME_PROBE_TIMEOUT_MS,
-  concurrency = FRAME_PROBE_CONCURRENCY,
-  maxUrls = FRAME_PROBE_MAX_URLS,
-} = {}) {
-  const candidates = [];
-  for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || isSurveyProvider(row.provider) || row.status === 'hidden') continue;
-    const prev = existingById.get(row.id);
-    if (prev?.hidden_reason === 'x_frame_blocked') {
-      row.status = 'hidden';
-      row.probation = false;
-      row.featured = false;
-      row.hidden_reason = 'x_frame_blocked';
-      continue;
-    }
-    if (prev) continue;
-    if (row.category === 'app-installs' || isAppStoreInstall({ category: row.category, clickUrl: row.tracking_url })) {
-      continue;
-    }
-    const url = String(row.tracking_url || '').trim();
-    if (!/^https?:\/\//i.test(url) || allowedStoreUrl(url)) continue;
-    candidates.push(row);
-    if (candidates.length >= maxUrls) break;
-  }
-
-  if (!candidates.length) return { checked: 0, blocked: 0 };
-
-  let cursor = 0;
-  let blockedCount = 0;
-  const workerCount = Math.max(1, Math.min(concurrency, candidates.length));
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (cursor < candidates.length) {
-        const index = cursor;
-        cursor += 1;
-        const row = candidates[index];
-        const inspected = await inspectOfferLaunch({
-          clickUrl: row.tracking_url,
-          fetchImpl,
-          budgetMs: timeoutMs,
-          maxHops: 4,
-          method: 'HEAD',
-        });
-        if (inspected.mode === 'frame' && inspected.frameBlocked === true) {
-          row.status = 'hidden';
-          row.probation = false;
-          row.featured = false;
-          row.hidden_reason = 'x_frame_blocked';
-          blockedCount += 1;
-        }
-      }
-    }),
-  );
-
-  return { checked: candidates.length, blocked: blockedCount };
-}
+const LINK_CHECK_TIMEOUT_MS = 2500;
 
 function isSurveyProvider(provider) {
   const pid = String(provider || '').trim().toLowerCase();
@@ -435,7 +373,7 @@ export async function recheckHiddenLinks(offers, { existingById, fetchImpl = fet
   const turn = waiting.length ? (Math.floor(now.getTime() / 3_600_000) * RECHECK_LINKS) % waiting.length : 0;
   const batch = [...waiting.slice(turn), ...waiting.slice(0, turn)].slice(0, RECHECK_LINKS);
   const looked = await Promise.all(batch.map(async ({ id, url }) => (
-    launchVerdict(await inspectOfferLaunch({ clickUrl: url, fetchImpl, budgetMs: FRAME_PROBE_TIMEOUT_MS })) === 'answers' ? id : null
+    launchVerdict(await inspectOfferLaunch({ clickUrl: url, fetchImpl, budgetMs: LINK_CHECK_TIMEOUT_MS })) === 'answers' ? id : null
   )));
   return new Set(looked.filter(Boolean));
 }
@@ -556,11 +494,6 @@ export async function runMicroTaskSync({
       first_seen_at: existing?.first_seen_at || nowIso,
     });
   }
-
-  await probeCatalogFrameability(upserts, {
-    existingById,
-    fetchImpl,
-  });
 
   const featuredIds = new Set(pickFeaturedOffers(
     upserts.filter((row) => !demotedIds.has(row.id)).map((row) => ({
