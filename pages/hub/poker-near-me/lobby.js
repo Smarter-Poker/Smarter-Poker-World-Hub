@@ -53,7 +53,7 @@ import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/comp
 // ─── Extracted Utilities (Bundle Splitting) ───
 import { playClickSound, playPanelOpenSound, playPanelCloseSound } from '../../../src/components/poker-near-me/lobby/PnmSoundUtils';
 import { cachedFetch, fetchWithRetry, invalidateCache, PAGE_SIZE } from '../../../src/components/poker-near-me/lobby/PnmApiCache';
-import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
+
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
@@ -78,13 +78,6 @@ import {
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 
 // Dynamic import — 2D lobby background (client-only, no SSR)
-const LobbyCanvas = dynamic(
-  () => import('../../../src/components/poker-near-me/lobby/LobbyCanvas').catch(err => {
-    console.warn('[PokerNearMeLobby] LobbyCanvas module failed to load:', err);
-    return { default: () => null };
-  }),
-  { ssr: false }
-);
 const LobbyOverlay = dynamic(
   () => import('../../../src/components/poker-near-me/lobby/LobbyOverlay').catch(err => {
     console.warn('[PokerNearMeLobby] LobbyOverlay failed to load:', err);
@@ -187,25 +180,11 @@ export default function PokerNearMeLobby() {
   // NOTE: useTrainingBus returns emit-only helpers — it does NOT support .on() subscriptions.
   //       All listeners MUST use eventBus.on() directly.
   useEffect(() => {
-    // --- Semantic Entry Reset ---
-    // When hitting the lobby natively, enforce default 50-mile radius
     try {
-        if (!sessionStorage.getItem('pnm-radius-set-this-session')) {
-            let parsed = {};
-            try {
-                const savedStr = localStorage.getItem('poker-near-me-search-filters');
-                parsed = savedStr ? parseSanitizedPersistedFilters(savedStr, {}) : {};
-            } catch (_parseErr) { console.warn('[App] Handled exception:', _parseErr?.message || _parseErr); }
-            parsed.radius = 50;
-            const safeParsed = sanitizePersistedFilterObject(parsed);
-            localStorage.setItem('poker-near-me-search-filters', JSON.stringify(safeParsed));
-            // Force Lobby's default pod memory to 50mi immediately
-            setFilters(prev => ({ ...prev, nmRadius: '50' }));
-            sessionStorage.setItem('pnm-radius-set-this-session', 'true');
-        }
-    } catch (e) {
-        console.warn('Failed to reset radius on entry', e);
-    }
+      const saved = parseSanitizedPersistedFilters(localStorage.getItem('poker-near-me-search-filters') || '{}', {});
+      const radius = Number(saved.radius);
+      if (radius > 0 && radius <= 150) setFilters(prev => ({...prev, radius, nmRadius: String(radius)}));
+    } catch (error) { console.warn('Location preferences unavailable', error.message); }
 
     const unsubFav = eventBus.on('venue:favorite', (event) => {
       const venueId = event?.payload?.venueId || event?.venueId;
@@ -218,7 +197,7 @@ export default function PokerNearMeLobby() {
         // Cap incoming radius to prevent rogue events from setting huge values
         const raw = activeFilters.radius;
         const capped = raw === 'any' ? 'any' : String(Math.min(parseInt(raw, 10) || 50, 150));
-        setFilters(prev => ({ ...prev, nmRadius: capped }));
+        setFilters(prev => ({ ...prev, radius: capped, nmRadius: capped }));
       }
     });
 
@@ -593,19 +572,6 @@ export default function PokerNearMeLobby() {
       const data = await fetchWithRetry(url);
       if (fetchSequenceRef.current !== currentSeq) return;
       let newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
-      if (!append && newVenues.length === 0 && query) {
-        const intel = resolvePokerSearchQuery(query);
-        const geoHint = intel?.geoHint || data?.search_meta?.geoHint || null;
-        if (geoHint?.lat != null && geoHint?.lng != null) {
-          const fallbackUrl = `/api/poker/venues?limit=${effectiveLimit}&offset=0&compact=1&lat=${geoHint.lat}&lng=${geoHint.lng}&radius=150`;
-          const fbData = await fetchWithRetry(fallbackUrl).catch(() => null);
-          if (fetchSequenceRef.current !== currentSeq) return;
-          const fbVenues = fbData?.data || fbData?.venues || [];
-          if (Array.isArray(fbVenues) && fbVenues.length > 0) {
-            newVenues = fbVenues;
-          }
-        }
-      }
       if (append) {
         setVenues(prev => [...prev, ...newVenues]);
       } else {
@@ -733,7 +699,7 @@ export default function PokerNearMeLobby() {
   const fetchSeries = useCallback(async () => {
     try {
       let url = '/api/poker/series?upcoming=true&limit=200';
-      if (userLocation) url += `&lat=${userLocation.lat}&lng=${userLocation.lng}&radius=500`;
+      if (userLocation) url += `&lat=${userLocation.lat}&lng=${userLocation.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
       const data = await cachedFetch(url);
       const seriesData = data?.data || data?.series || (Array.isArray(data) ? data : []);
       setSeries(seriesData);
@@ -744,12 +710,17 @@ export default function PokerNearMeLobby() {
     }
   }, [userLocation]);
 
-  // ─── Fetch daily tournaments — [W1 FIX] removed unused lat/lng/radius (API ignores them) ───
+  const nearbyRadius = Number(filters.radius || filters.nmRadius) || 50;
   const fetchDaily = useCallback(async (dayFilter = '') => {
     const currentSeq = ++fetchDailySeqRef.current;
+    if (!userLocation) {
+      setDailyTournaments([]);
+      return;
+    }
     try {
-      let url = '/api/poker/daily-tournaments';
-      if (dayFilter) url += `?day=${encodeURIComponent(dayFilter)}`;
+      const query = new URLSearchParams({lat:userLocation.lat, lng:userLocation.lng, radius:nearbyRadius});
+      if (dayFilter) query.set('day',dayFilter);
+      const url = '/api/poker/daily-tournaments?' + query;
       const data = await cachedFetch(url);
       if (fetchDailySeqRef.current !== currentSeq) return;
       const rawRows = data?.data || data?.tournaments || (Array.isArray(data) ? data : null);
@@ -784,22 +755,13 @@ export default function PokerNearMeLobby() {
       console.warn('Failed to fetch daily tournaments:', err);
       if (!dayFilter) setDailyCountStatus(prev => (prev === 'ready' ? prev : 'error'));
     }
-  }, []); // No userLocation dep — API doesn’t accept lat/lng
+  }, [userLocation, nearbyRadius]);
 
-  // [W3 FIX] Re-fetch daily tournaments when userLocation becomes available
-  // (mount fires before GPS resolves, so initial fetchDaily gets no location context)
-  // Debounced 3s to avoid double-firing on rapid location updates.
-  const locationFetchTimerRef = useRef(null);
   useEffect(() => {
-    if (!userLocation) return; // Only fire when location actually resolves
-    if (locationFetchTimerRef.current) clearTimeout(locationFetchTimerRef.current);
-    locationFetchTimerRef.current = setTimeout(() => {
-      fetchDaily();
-    }, 3000);
-    return () => {
-      if (locationFetchTimerRef.current) clearTimeout(locationFetchTimerRef.current);
-    };
-  }, [userLocation, fetchDaily]);
+    setDailyTournaments([]);
+    setDailyCountStatus('loading');
+    fetchDaily();
+  }, [fetchDaily]);
 
   // ─── Live games are fetched by <LiveGamesFeed> component directly ───
 
@@ -841,7 +803,6 @@ export default function PokerNearMeLobby() {
     if (!deepQ) fetchVenues();
     fetchTours();
     fetchSeries();
-    fetchDaily();
     fetchFavorites();
     fetchSearchHistory();
     fetchPreferences();
@@ -1406,7 +1367,7 @@ export default function PokerNearMeLobby() {
       });
     }
     // Fetch ALL venues with GPS coordinates for distance sorting
-    const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+    const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
     cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
       .catch(err => console.warn('GPS venue fetch failed:', err));
     // GPS updates location + venues silently — user must click search to see results
@@ -1641,7 +1602,7 @@ export default function PokerNearMeLobby() {
         state: restoreState,
       });
       // Fetch venues with saved location immediately
-      const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${restoreLoc.lat}&lng=${restoreLoc.lng}&radius=50`;
+      const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${restoreLoc.lat}&lng=${restoreLoc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
       cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
         .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
       // Silently refresh GPS in background for accuracy (no error if it fails)
@@ -1653,7 +1614,7 @@ export default function PokerNearMeLobby() {
             persistSharedGpsLocation(loc);
             const movedSignificantly = Math.abs(loc.lat - restoreLoc.lat) > 0.01 || Math.abs(loc.lng - restoreLoc.lng) > 0.01;
             if (movedSignificantly) {
-              const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+              const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
               cachedFetch(freshUrl).then(data => applyWideVenueFetch(freshUrl, data))
                 .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
               if (userId) {
@@ -1680,7 +1641,7 @@ export default function PokerNearMeLobby() {
                 persistSharedGpsLocation(loc);
                 const movedSignificantly = Math.abs(loc.lat - restoreLoc.lat) > 0.01 || Math.abs(loc.lng - restoreLoc.lng) > 0.01;
                 if (movedSignificantly) {
-                  const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+                  const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
                   cachedFetch(freshUrl).then(data => applyWideVenueFetch(freshUrl, data))
                     .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
                   if (userId) {
@@ -1784,7 +1745,7 @@ export default function PokerNearMeLobby() {
           });
         }
         // Fetch venues near this location
-        const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=50`;
+        const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
         cachedFetch(gpsUrl).then(result => applyWideVenueFetch(gpsUrl, result))
           .catch(err => console.warn('Manual location venue fetch failed:', err));
         // Manual location set — user must click search to see results
@@ -2713,11 +2674,26 @@ export default function PokerNearMeLobby() {
           {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
           <PreferenceRecovery userId={userId} />
           {/* Layer 1 — Background */}
-          <LobbyCanvas />
+
 
           {/* Layer 2 — UI Overlay */}
           <LobbyOverlay
             onPodSelect={handlePodClick}
+            center={userLocation}
+            tournaments={dailyTournaments}
+            rooms={venues}
+            status={dailyCountStatus}
+            radius={nearbyRadius}
+            onRadiusChange={radius => {
+              setFilters(prev => ({ ...prev, radius, nmRadius: String(radius) }));
+              try {
+                const key = 'poker-near-me-search-filters';
+                const saved = parseSanitizedPersistedFilters(localStorage.getItem(key) || '{}', {});
+                localStorage.setItem(key, JSON.stringify({...saved, radius}));
+              } catch (error) { console.warn('Radius unavailable',error.message); }
+              filtersRef.current = {...filtersRef.current, radius};
+              fetchVenues();
+            }}
             searchQuery={searchQuery}
             liveData={liveData}
             gpsActive={gpsActive}
@@ -3076,6 +3052,9 @@ export default function PokerNearMeLobby() {
            Full-screen Google-style search: city, state, venue, tour, series, tournament.
            Location = null. Fuzzy match across all content types. */}
       <GlobalSearchOverlay
+        rooms={venues}
+        center={userLocation}
+        radius={nearbyRadius}
         isOpen={showGlobalSearch}
         onClose={closeGlobalSearchOverlay}
         searchQuery={searchQuery}

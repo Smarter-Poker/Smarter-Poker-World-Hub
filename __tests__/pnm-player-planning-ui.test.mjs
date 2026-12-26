@@ -28,6 +28,7 @@ async function compiled(path, dependencies) {
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)((name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => String(key) });
     throw new Error(`Unexpected UI import ${name}`);
@@ -141,7 +142,9 @@ test('actual saved library reads private plans with expected account and exposes
 test('device-only metrics discard raw search/location and bound both persisted and debug records', async () => {
   const source = await readFile(new URL('../src/components/poker-near-me/discoveryController.js', import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const mod = { exports: {} }; new Function('module', 'exports', code)(mod, mod.exports);
+  const mod = { exports: {} };
+  const controllerRequire = createRequire(new URL('../src/components/poker-near-me/discoveryController.js', import.meta.url));
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, controllerRequire);
   const store = storage(); store.setItem('sp-search-analytics', JSON.stringify([{ query: 'old private address' }]));
   const browser = { localStorage: store, __SEARCH_ANALYTICS__: [] };
   for (let count = 0; count < 60; count++) mod.exports.trackSearchEvent('abandoned_search_query', { query: 'Private Address 123', lat: 12, token: 'private-credential', results: [{ name: 'private' }] }, browser);
@@ -185,6 +188,7 @@ test('actual lobby GPS preference refusal is visible and account-guarded without
   function Fixture() {
     const [error, setPreferenceError] = React.useState(''); visible = error;
     const scope = { useCallback: React.useCallback, userId: A, getAuthUser: () => ({ id: actor }), updatePokerNearMePreferences: async () => { throw fail; }, setPreferenceError,
+      filtersRef: { current: { radius: 50 } },
       setUserLocation: (value) => { local = value; }, setGpsActive: noop, setSortBy: noop, setLocationPromptDismissed: noop, setShowEnablePopup: noop,
       localStorage: storage(), persistSharedGpsLocation: noop, reverseGeocode: async () => ({ city: 'Reno', state: 'NV' }), showLocationSuccessToast: noop,
       cachedFetch: async () => ({}), applyWideVenueFetch: noop, console: { warn: noop }, window: { dispatchEvent: noop }, Event: globalThis.Event };

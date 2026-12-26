@@ -92,7 +92,7 @@ export default function MapTabPanel({
             })));
         }
         if (mapFilters.topRated) {
-            list = list.filter(v => isTour(v) || (v.trust_score || 0) >= 4.0);
+            list = list.filter(v => (v.trust_score || 0) >= 4.0);
         }
         return list;
     }, [allVenuesForMap, mapFilters, boundsFilter]);
@@ -136,11 +136,11 @@ export default function MapTabPanel({
                             onVenueClick={onMapVenueClick}
                             onSearchBounds={setBoundsFilter}
                             radiusMiles={filters.radius}
-                            mapEyebrow="National discovery grid"
+                            mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Choose A Location'}
                             mapTitle="Poker Discovery Map"
                             mapDetail={boundsFilter
                                 ? `${filteredVenues.length} venues in selected map area`
-                                : `${filteredVenues.length} filtered locations · drag to explore the country`}
+                                : `${filteredVenues.length} filtered locations · drag to explore`}
                             mapControls={(
                                 <>
                                     {boundsFilter && (
@@ -160,6 +160,7 @@ export default function MapTabPanel({
                                             value={Math.min(Number(filters.radius) || 100, 150)}
                                             onChange={e => setFilters(p => ({ ...p, radius: Math.min(Number(e.target.value) || 100, 150) }))}
                                         >
+                                            <option value={10}>10 Mi</option>
                                             <option value={25}>25 Mi</option>
                                             <option value={50}>50 Mi</option>
                                             <option value={100}>100 Mi</option>

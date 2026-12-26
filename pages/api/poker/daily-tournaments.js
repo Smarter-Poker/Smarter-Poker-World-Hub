@@ -1,3 +1,4 @@
+import { locationQuery, localRows } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Daily Tournaments API
  *
@@ -132,6 +133,12 @@ async function handler(req, res) {
       }
 
       try {
+
+          const scope = locationQuery(req.query);
+          if (scope === false) {
+              res.setHeader('Cache-Control', 'private, no-store');
+              return res.status(400).json({success:false, error:'Supply valid coordinates and a positive radius.'});
+          }
           const {
               day: _day,
               exact_date: _exact_date,
@@ -203,7 +210,7 @@ async function handler(req, res) {
           const candidateDates = candidateAnchorDates(anchor, now);
           const candidateWeekdays = candidateAnchorWeekdays(anchor, now);
 
-          const canUseRouteCache = !req.query._rt && !startWindow.window;
+          const canUseRouteCache = !scope && !req.query._rt && !startWindow.window;
           const dtCacheKey = canUseRouteCache
               ? `${candidateDates.join(',')}:${JSON.stringify(DT_KNOWN_CACHE_KEYS.filter((k) => req.query?.[k] !== undefined && req.query?.[k] !== '').map((k) => [k, req.query[k]]))}`
               : null;
@@ -902,7 +909,7 @@ async function handler(req, res) {
                           source_url:        null,  // Populated by discover /home-games/{slug} on frontend
                           state:             g.state,
                           city:              g.city,
-                          logo_url:          g.profile_photo_url || null,
+                          logo_url:          null,
                           is_home_game:      true,                           // extra UI signal
                           home_group_id:     g.id,
                           // Canonical navigation keys (audit 2026-08-14).
@@ -1049,7 +1056,7 @@ async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════
           const logoMap = new Map();
           dbVenueInfoById.forEach((v, id) => {
-              const img = safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null;
+              const img = safeImageUrl(v.logo_url) || null;
               if (img) logoMap.set(id, img);
           });
           const missingLogoVenueIds = [...new Set(
@@ -1070,7 +1077,7 @@ async function handler(req, res) {
                       if (venueLogoError) throw venueLogoError;
                       (venueLogos || []).forEach(v => logoMap.set(
                           Number(v.id),
-                          safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null,
+                          safeImageUrl(v.logo_url) || null,
                       ));
                   }
               } catch (logoErr) {
@@ -1084,6 +1091,9 @@ async function handler(req, res) {
                   logo_url: logoMap.get(Number(t.venue_id)) || safeImageUrl(t.logo_url) || null,
               }));
           }
+
+          // Scope every source before sorting, limiting, grouping, or counting.
+          if (scope) tournaments = localRows(tournaments, scope, scope.radius);
 
           // Sort by chosen field
           if (sort === 'buyin') {
@@ -1208,7 +1218,7 @@ async function handler(req, res) {
               'unsafe_tournament_text_suppressed',
           ]);
           const hasDegradedWarning = sourceWarnings.some(w => !ROUTINE_HYGIENE_WARNINGS.has(w));
-          if (hasDegradedWarning) {
+          if (scope || hasDegradedWarning) {
               res.setHeader('Cache-Control', 'private, no-store');
               res.setHeader('CDN-Cache-Control', 'private, no-store');
               res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');

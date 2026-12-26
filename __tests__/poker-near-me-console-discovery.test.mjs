@@ -47,6 +47,7 @@ function dailyHydrationFixture() {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)((name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '../../src/lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     if (name.startsWith('../../src/components/')) return chrome;
     throw new Error(`Unexpected daily dependency ${name}`);
@@ -249,9 +250,16 @@ test('every reachable lobby pod inherits the shared painted pod system', () => {
  * 3. The Discovery Deck.
  * ------------------------------------------------------------------ */
 
-test('the family nav keeps ten routes, aria-current and a 44px plate', () => {
+test('the family nav keeps all sixteen routes, aria-current and a 44px plate', () => {
   const links = navComponent.match(/\{ label: '/g) || [];
-  assert.equal(links.length, 10, 'the discovery deck carries ten routes');
+  assert.equal(links.length, 16);
+  const destinations = [...navComponent.matchAll(/label: '[^']+', href: '([^']+)'/g)].map(m=>m[1]);
+  assert.equal(new Set(destinations).size,16);
+  const groups = navComponent.split('const sections = [')[1].split('];')[0];
+  const indices = [...groups.matchAll(/\[(\d+),\d+\]/g)].map(m=>Number(m[1]));
+  assert.deepEqual(indices.sort((a,b)=>a-b),Array.from({length:16},(_,i)=>i));
+  assert.match(navComponent,/showModal\(\)/);
+  assert.match(navComponent,/aria-label="Close Explore Poker"/);
   assert.match(navComponent, /aria-current=\{active \? 'page' : undefined\}/);
   assert.match(navComponent, /aria-label="Poker Near Me"/);
   assert.match(

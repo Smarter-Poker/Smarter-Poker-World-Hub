@@ -92,6 +92,7 @@ export function aggregateEventsCalendarVenues(events = [], dayOfWeek = '') {
                 venue_type: e.source === 'series' || e.source === 'tour' ? 'poker_tour' : 'card_room',
                 tour_code: e.tour_code,
                 logo_url: e.logo_url,
+                host_venue_logo_url: e.logo_url || null,
                 latitude: lat,
                 longitude: lng,
                 city: e.city,

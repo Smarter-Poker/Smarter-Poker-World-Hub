@@ -67,18 +67,22 @@ test('every header route has its scene and seal, so a missing file is not a pass
   }
 });
 
-test('every lobby tile id has its art, and tiles past the first eight load lazily', () => {
+test('the lobby loads one bounded sprite for all shortcuts instead of separate tile images', () => {
   const src = read('src/components/poker-near-me/lobby/LobbyOverlay.jsx');
   const grid = src.match(/const GRID_HOTSPOTS = \[([\s\S]*?)\];/);
   assert.ok(grid, 'GRID_HOTSPOTS not found');
   const ids = [...grid[1].matchAll(/id:\s*'([a-z]+)'/g)].map((m) => m[1]);
   assert.ok(ids.length >= 8, `expected the twelve tiles, read ${ids.length}`);
   for (const id of ids) assert.ok(fs.existsSync(path.join(ROOT, TILES, `tile-${id}.webp`)), `tile-${id}.webp is missing`);
-  const img = src.match(/<img[^>]*className="pnm-sd-tile__icon"[\s\S]*?\/>/);
-  assert.ok(img, 'tile <img> not found');
-  assert.match(img[0], /loading=\{index < 8 \? 'eager' : 'lazy'\}/, 'tiles beyond the first two rows must load lazily');
-  assert.match(img[0], /width=\{256\}/);
-  assert.match(img[0], /height=\{256\}/);
+  assert.match(src, /<DiscoveryArt index=\{index\}/);
+  assert.doesNotMatch(src, /tile-.*\.webp/);
+  const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.match(css,/controls\.webp/);
+  for (const [name, budget] of [['controls',512],['nearby-chips',48]]) {
+    const bytes = fs.readFileSync(path.join(ROOT,'public/images/pnm-redesign',name+'.webp'));
+    assert.equal(bytes.toString('ascii',8,12),'WEBP');
+    assert.ok(bytes.length <= budget*1024);
+  }
 });
 
 test('the header scene is the first screen: eager, high priority and sized', () => {

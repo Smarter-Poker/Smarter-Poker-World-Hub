@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useTransition, useRef } from 'react';
-import { getInitialsColor, resolveVenueTimeZone } from './pnm-utils';
+import { resolveVenueTimeZone } from './pnm-utils';
 import { qualifiedScheduleZone, scheduleCountdown } from '../../lib/poker-near-me/scheduleTemporal.mjs';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
@@ -309,21 +309,8 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
     const isExpanded = !!expandedCards[cardId];
     
     const source = resolveSourceStyle(t);
-    // BUG FIX: getInitialsColor returns an OBJECT ({bg,border,text}). It used to be
-    // interpolated straight into a CSS gradient, producing
-    // "linear-gradient(135deg, [object Object]40, ...)" — a declaration the CSS parser
-    // rejects wholesale, so every logo-less card lost its gradient entirely.
-    const initialsColor = getInitialsColor(t.venue_id);
     const isTodayTab = selectedDay.toLowerCase() === DAYS[todayIndex].toLowerCase();
     
-    // Generate initials fallback for venues without logos
-    const initials = (t.venue_name || t.tournament_name || t.name || 'T')
-      .split(/\s+/)
-      .slice(0, 2)
-      .map(w => w[0])
-      .join('')
-      .toUpperCase();
-
     // BUG FIX: /api/poker/daily-tournaments unions non-venue rows whose venue_id is a
     // deliberately non-numeric string — `charity_<id>`, `tour_event_<id>`, `home_game_<id>`.
     // Sending those to /hub/venues/<id> produced a dead page. Route each source to the
@@ -375,11 +362,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
               loading="lazy"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
-          ) : (
-            <div className="ev-logo-fallback" style={{ background: `linear-gradient(135deg, ${initialsColor.text}40, rgba(15,23,42,0.9))` }}>
-              {initials}
-            </div>
-          )}
+          ) : null}
         </div>
 
         {/* -- RIGHT: All tournament data -- */}

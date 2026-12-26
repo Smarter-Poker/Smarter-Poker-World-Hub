@@ -1,17 +1,35 @@
+import { useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
+export function DiscoveryArt({ index }) {
+  return <span className="pnm-art" aria-hidden="true" style={{
+    backgroundPosition: ((index % 4) * 100 / 3) + '% ' + (Math.floor(index / 4) * 100 / 3) + '%',
+  }} />;
+}
+
 const FAMILY_LINKS = [
-  { label: 'Lobby', href: '/hub/poker-near-me/lobby', matches: ['/hub/poker-near-me/lobby'] },
+  { label: 'Nearby', href: '/hub/poker-near-me/lobby', matches: ['/hub/poker-near-me/lobby'] },
   { label: 'Venues', href: '/hub/poker-near-me/venues', matches: ['/hub/poker-near-me/venues', '/hub/venues'] },
-  { label: 'Live', href: '/hub/poker-near-me/live-games', matches: ['/hub/poker-near-me/live-games'], live: true },
+  { label: 'Cash Games', href: '/hub/poker-near-me/live-games', matches: ['/hub/poker-near-me/live-games'], live: true },
   { label: 'Map', href: '/hub/poker-near-me/map', matches: ['/hub/poker-near-me/map'] },
   { label: 'Locations', href: '/hub/poker-near-me/in', matches: ['/hub/poker-near-me/in'] },
-  { label: 'Events', href: '/hub/events-calendar', matches: ['/hub/events-calendar', '/hub/daily-tournaments', '/hub/poker-near-me/events', '/hub/poker-near-me/daily-tournaments', '/hub/poker-near-me/events-calendar', '/hub/poker-near-me/daily', '/hub/poker-near-me/calendar'] },
+  { label: 'Events', href: '/hub/events-calendar', matches: ['/hub/events-calendar', '/hub/poker-near-me/events', '/hub/poker-near-me/daily-tournaments', '/hub/poker-near-me/events-calendar', '/hub/poker-near-me/daily', '/hub/poker-near-me/calendar'] },
   { label: 'Series', href: '/hub/poker-near-me/series', matches: ['/hub/poker-near-me/series', '/hub/poker-series', '/hub/series'] },
   { label: 'Tours', href: '/hub/poker-tours', matches: ['/hub/poker-tours', '/hub/tours', '/hub/poker-near-me/tours'] },
   { label: 'Home Games', href: '/hub/home-games', matches: ['/hub/home-games'] },
   { label: 'Saved', href: '/hub/poker-near-me/saved', matches: ['/hub/poker-near-me/saved'] },
+  { label: 'Daily Tournaments', href: '/hub/daily-tournaments', matches: ['/hub/daily-tournaments'] },
+  { label: 'Trip Planner', href: '/hub/poker-near-me/roadtrip', matches: ['/hub/poker-near-me/roadtrip'] },
+  { label: 'Alerts', href: '/hub/poker-near-me/alerts', matches: ['/hub/poker-near-me/alerts'] },
+  { label: 'Friends', href: '/hub/friends', matches: ['/hub/friends'] },
+  { label: 'Discovery Tools', href: '/hub/poker-near-me/more', matches: ['/hub/poker-near-me/more'] },
+  { label: 'Compare Venues', href: '/hub/poker-near-me/compare', matches: ['/hub/poker-near-me/compare'] },
+];
+const sections = [
+  ['Find A Game', [[0,4],[1,2],[2,0],[8,3],[3,5],[4,11]]],
+  ['Tournaments', [[5,9],[10,6],[6,10],[7,1]]],
+  ['Planning And Tools', [[11,12],[12,13],[9,7],[15,14],[13,15],[14,8]]],
 ];
 
 function consoleNavClassName(className) {
@@ -67,33 +85,28 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
     href: carriedSuffix && CARRY_PATHS.has(link.href) ? `${link.href}${carriedSuffix}` : link.href,
   }));
 
-  // Painted blank plates carry the permanent material and lighting. Route
-  // labels and active/live state remain real DOM content so navigation stays
-  // accessible, indexable, and driven by the existing route contract.
+  const directory = useRef(null);
   return (
-    <nav
-      className={consoleNavClassName(className)}
-      aria-label="Poker Near Me"
-      data-pnm-console-surface="family-navigation-v1"
-    >
-      <span className="pnm-console-family-nav__label" aria-hidden="true">Discovery Deck</span>
-      <div className="pnm-console-family-nav__rail">
-        {resolvedLinks.map((item) => {
-          const active = item.matches.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
-          return (
-            <Link
-              key={item.baseHref}
-              href={item.href}
-              prefetch={false}
-              className={`pnm-console-family-nav__link${active ? ' is-active' : ''}${item.live ? ' is-live' : ''}`}
-              aria-current={active ? 'page' : undefined}
-            >
-              {item.live && <span className="pnm-console-family-nav__live-signal" aria-hidden="true" />}
-              <span className="pnm-console-family-nav__text">{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
+    <nav className={'pnm-explore ' + consoleNavClassName(className)}
+      aria-label="Poker Near Me" data-pnm-console-surface="family-navigation-v1">
+      <Link href={resolvedLinks[0].href}><DiscoveryArt index={4}/>Nearby</Link>
+      <button type="button" aria-haspopup="dialog" onClick={() => directory.current?.showModal()}>
+        <DiscoveryArt index={8}/>Explore Poker
+      </button>
+      <dialog ref={directory} aria-label="Explore Poker" className="pnm-directory">
+        <header><strong>Explore Poker</strong><button type="button" aria-label="Close Explore Poker" onClick={() => directory.current.close()}>Close</button></header>
+        {sections.map(([heading, links]) => <section key={heading}>
+          <h2>{heading}</h2>
+          {links.map(([idx, art]) => {
+            const item = resolvedLinks[idx];
+            const active = item.matches.some(prefix => path === prefix || path.startsWith(prefix + '/'));
+            return <Link key={item.baseHref} href={item.href} prefetch={false}
+              onClick={() => directory.current?.close()} aria-current={active ? 'page' : undefined}>
+              <DiscoveryArt index={art}/>{item.label}<span aria-hidden="true">›</span>
+            </Link>;
+          })}
+        </section>)}
+      </dialog>
     </nav>
   );
 }

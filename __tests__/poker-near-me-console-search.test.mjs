@@ -1,3 +1,4 @@
+import { localEvents, localTours } from '../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Near Me lobby and global search on the painted #ClubArenaConsole
  * system (2026-09-21). Source contracts for the defects this pass fixed, and
@@ -171,6 +172,7 @@ test('the actual submit callback refuses an older cached failure after a newer r
   const pending = [];
   const state = {};
   Object.assign(scope, {
+    radius: 50,
     localQuery: '', userLocation: null, inputRef: { current: null },
     submitSeqRef: { current: 0 }, savedSearchRef: { current: null }, debounceRef: { current: null }, abortControllerRef: { current: null },
     // The live-tables catalog and the daily schedule are answered at once
@@ -311,6 +313,7 @@ test('search exhausts published result pages before stakes filtering and refuses
 test('filter-only queries search the full event collection before applying dates', () => {
   const src = read(SEARCH);
   const scope = vm.createContext({ useCallback: fn => fn, allSeries: [{ id: 1, name: 'Venetian DeepStack', start_date: '2026-10-10' }], allTours: [{ id: 2 }], fuzzyMatchScore: () => 99 });
+  Object.assign(scope, {localEvents, localTours, rooms: [], userLocation: null, radius: 50});
   vm.runInContext(src.slice(src.indexOf('const matchTours ='), src.indexOf('// Handle typing')) + ';this.matches={matchTours,matchSeries};', scope);
   assert.equal(scope.matches.matchSeries('', Infinity)[0].id, 1);
   assert.equal(scope.matches.matchTours('', Infinity)[0].id, 2);
@@ -347,8 +350,8 @@ test('global search is printed on painted console art, with no vector glyphs or 
   assert.doesNotMatch(recents, /PokerNearMeConsoleIcon|<svg/);
   // Stored lower-case queries print in Title Case with acronyms whole (WSOP).
   assert.match(src, /if \(QUERY_ACRONYMS\.has\(lower\)\) return lower\.toUpperCase\(\);/);
-  // A missing logo is one complete pictogram, never a holder inside a holder.
-  assert.match(src, /if \(\(!src \|\| failed\) && icon\) \{\s*return <PokerNearMeConsoleIcon name=\{icon\}/);
+  assert.match(src, /if \(!src \|\| failed\) return null;/);
+  assert.match(src, /safeImageUrl\(item\.logo_url\)/);
   // Copy printed from counts is Title Case.
   assert.doesNotMatch(src, /result\{totalResults !== 1 \? 's' : ''\}|venues - Tap A Pin|Search result map|Matching poker rooms/);
   assert.match(src, /\{totalResults === 1 \? 'Result' : 'Results'\}/);
@@ -454,16 +457,16 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.match(css, /\.pnm-lobby-page \{[^}]*touch-action: pan-y;/s);
 
   assert.doesNotMatch(overlay, /onVoiceClick|lobby-voice-btn|aria-label="Voice search"/);
-  // #SMARTERDESIGN (2026-11-27): twelve live tiles replace the one painted
-  // bitmap. Each icon reserves its 256x256 box (no layout shift) and the
-  // first two rows load eagerly.
-  assert.match(overlay, /src=\{`\/images\/smarterdesign\/pnm\/tile-\$\{hotspot\.id\}\.webp`\}[\s\S]*?width=\{256\}[\s\S]*?height=\{256\}[\s\S]*?loading=\{index < 8 \? 'eager' : 'lazy'\}/);
+  assert.match(overlay, /className="pnm-shortcuts"/);
+  assert.match(overlay, /aria-label="Search radius"/);
+  assert.match(overlay, /<DiscoveryArt index=\{index\}/);
   assert.doesNotMatch(overlay, /fetchPriority=/);
   // Unknown or unanswered counts are words in muted ink, never 0 and never coloured.
   assert.doesNotMatch(overlay, /liveGameCount \|\| 0|dailyCount \|\| 0|style=\{\{ color: stat\.color \}\}/);
-  assert.match(overlay, /stat\.value == null \? 'Loading' : String\(stat\.value\)/);
-  assert.match(overlay, /word === 'Unknown' \? 'Not Reported' : word/);
-  assert.match(overlay, /pnc-ink--\$\{isCount \? stat\.ink : 'muted'\}/);
+  assert.match(overlay, /Checking Today’s Schedule/);
+  assert.match(overlay, /Schedule Unavailable/);
+  assert.match(overlay, /No Tournaments Listed Today Within/);
+  assert.doesNotMatch(overlay, /platformCounts|totalVenueCount/);
   assert.doesNotMatch(overlay, /text-transform: uppercase;\s*\}\s*`\}<\/style>/);
 
   assert.doesNotMatch(lobby, /'Est\. Tables'|'Cash Tables'/);
@@ -523,13 +526,22 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     PokerNearMeConsoleIcon: ({ name }) => React.createElement('span', { 'data-icon': name }),
     PokerNearMePanelShell: ({ children, as = 'section', ...props }) => React.createElement(as, props, children),
   };
-  const componentRequire = (name) => name === 'react' ? React : name === '../PokerNearMeConsole' ? primitives : require(name);
+  const componentRequire = (name) => {
+    if (name === 'react') return React;
+    if (name === '../PokerNearMeConsole') return primitives;
+    if (name === '../../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
+    if (name === '../PokerIdentityMark') return () => null;
+    if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
+    if (name === '../pnm-utils') return {getVenueLogoUrl: v => v.logo_url};
+    return require(name);
+  };
   new Function('require', 'module', 'exports', compiled)(componentRequire, module, module.exports);
-  let search = 0; let gps = 0; let prevented = 0; let tree;
+  let search = 0; let gps = 0; let radius = 0; let tree;
   const destinations = [];
   try {
     await renderer.act(async () => {
       tree = renderer.create(React.createElement(module.exports.default, {
+        radius: 25, onRadiusChange: v => { radius = v; },
         searchQuery: 'Las Vegas NLH', gpsActive: false, gpsLoading: false,
         onSearchBarClick: () => { search++; }, onGpsClick: () => { gps++; },
         onPodSelect: (id) => destinations.push(id),
@@ -538,21 +550,23 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
       }));
     });
     assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Voice|SpeechRecognition|lobby-voice/);
-    const searchControl = tree.root.findByProps({ className: 'lobby-search-input' });
+    const searchControl = tree.root.findByProps({ 'aria-label': 'Las Vegas NLH' });
+    assert.equal(searchControl.type, 'button', 'native Enter and Space activation');
+    assert.equal(searchControl.props.type, 'button');
+    assert.equal(searchControl.props.tabIndex, undefined);
     await renderer.act(async () => {
       searchControl.props.onClick();
-      for (const key of ['Enter', ' ']) searchControl.props.onKeyDown({ key, preventDefault() { prevented++; } });
-      searchControl.props.onKeyDown({ key: 'ArrowDown', preventDefault() { throw new Error('Navigation key intercepted'); } });
       tree.root.findByProps({ 'aria-label': 'Use GPS location' }).props.onClick();
+      tree.root.findByProps({ 'aria-label': 'Search radius' }).props.onChange({target:{value:'50'}});
     });
-    assert.equal(search, 3); assert.equal(prevented, 2); assert.equal(gps, 1);
-    const links = tree.root.findAll((node) => node.type === 'a' && node.props.className?.includes('lobby-hotspot'));
-    assert.equal(links.length, 12);
+    assert.equal(search, 1); assert.equal(radius, 50); assert.equal(gps, 1);
+    const links = tree.root.findByType('nav').findAllByType('a');
+    assert.deepEqual(links.map(link => link.props.href), ['/hub/poker-near-me/live-games','/hub/events-calendar','/hub/poker-near-me/venues']);
     for (const link of links) {
       assert.match(link.props.href, /^\/hub\//);
       await renderer.act(async () => link.props.onClick({ button: 0, preventDefault() {} }));
     }
-    assert.deepEqual(destinations, ['nearme', 'homegames', 'livegames', 'tours', 'mapview', 'calendar', 'series', 'roadtrip', 'daily', 'favorites', 'social', 'alerts']);
+    assert.deepEqual(destinations, ['livegames', 'calendar', 'nearme']);
   } finally {
     if (tree) await renderer.act(async () => tree.unmount());
   }

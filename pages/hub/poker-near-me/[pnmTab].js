@@ -1,3 +1,4 @@
+import { localRows, localEvents, localTours } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  POKER NEAR ME - Live Venue & Cash Games Finder v4.2
  * Find poker rooms, venues, and live cash games near you
@@ -551,8 +552,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     total: Number(initialDirectory?.total) || initialVenues.length,
     complete: false,
   });
-  const [tours, setTours] = useState([]);
-  const [series, setSeries] = useState([]);
+  const [rawTours, setTours] = useState([]);
+  const [rawSeries, setSeries] = useState([]);
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [dbStats, setDbStats] = useState({
     total: Number(initialDirectory?.total) || initialVenues.length,
@@ -1072,6 +1073,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // filtering now happens in exactly one place: the shared predicates, applied to
   // the hook's OUTPUT (the hook still sees the full venue list, which it needs to
   // resolve tour-stop coordinates) and to venueCardList.
+  const series = useMemo(() => localEvents(rawSeries, userLocation, filters.radius, allVenuesForMap), [rawSeries, userLocation, filters.radius, allVenuesForMap]);
+  const tours = useMemo(() => localTours(rawTours, userLocation, filters.radius, allVenuesForMap), [rawTours, userLocation, filters.radius, allVenuesForMap]);
   const mapStopFilters = useMemo(
     () => ({ ...filters, gameType: 'all', stakes: 'all' }),
     [filters]
@@ -1086,7 +1089,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     hasSearched,
   });
   const allVenuesWithTours = useMemo(() => {
-    const list = Array.isArray(rawVenuesWithTours) ? rawVenuesWithTours : [];
+    const candidates = Array.isArray(rawVenuesWithTours) ? rawVenuesWithTours : [];
+    const matchingIds = new Set(venues.map(v => String(v.id)));
+    const list = localRows(candidates, userLocation, filters.radius).filter(v =>
+      v.venue_type === 'tour_stop'
+        ? !searchQuery && (!filters.venueType || filters.venueType === 'all') &&
+          (!filters.selectedState || filters.selectedState === 'all' || v.state === filters.selectedState)
+        : matchingIds.has(String(v.id)));
     if (
       (!filters.gameType || filters.gameType === 'all') &&
       (!filters.stakes || filters.stakes === 'all')
@@ -1097,7 +1106,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       (v) =>
         venueMatchesGameType(v, filters.gameType) && venueMatchesStakes(v, filters.stakes)
     );
-  }, [rawVenuesWithTours, filters.gameType, filters.stakes]);
+  }, [rawVenuesWithTours, filters, userLocation, venues, searchQuery]);
 
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
@@ -1332,9 +1341,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         series: INITIAL_VISIBLE,
         daily: PAGE_SIZE_DAILY,
       }));
-      // Radius only affects the venues query — tours/series/daily don't use it.
-      // (Previously called fetchAllData, which duplicated 3-4 requests on every
-      // radius change / "Load More" radius-tier expansion.)
+      fetchDailyRef.current?.();
       if (fetchVenuesRef.current) fetchVenuesRef.current();
     }
   }, [filters.radius]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2220,12 +2227,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     }
   };
 
-  const loadMore = (tab) => {
+  const loadMore = (tab, visibleTotal = venues.length, expand = false) => {
     if (tab === 'venues') {
       // If there are still un-rendered venues, just show more
-      if (displayCount.venues < venues.length) {
+      if (displayCount.venues < visibleTotal) {
         setDisplayCount((prev) => ({ ...prev, venues: prev.venues + PAGE_SIZE }));
-      } else if (userLocation) {
+      } else if (expand && userLocation) {
         // All current results shown — expand radius to next tier and re-fetch
         // RADIUS_TIERS now stops at the server's real 150mi cap, so once the user
         // is already at 150 there is no next tier and no pointless extra request.
@@ -2675,7 +2682,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // Use searchOverride when provided (avoids stale closure from React async state)
       const effectiveSearch = searchOverride !== null ? searchOverride : searchQuery;
 
-      if (!globalSearch) {
+      if (!globalSearch || userLocation || selectedCity) {
         // Location-browse mode: send GPS/city/state/radius params
         if (selectedCity) {
           params.set('city', selectedCity.name);
@@ -2906,29 +2913,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // WIRING FIX: the daily-tournaments API ignores lat/lng — pass the GPS-derived
       // 2-letter state instead (same resolution chain fetchVenues uses), so GPS-only
       // users get their state's schedule rather than a nationwide unsorted list.
-      if (
-        !selectedCity &&
-        (!filters.selectedState || filters.selectedState === 'all') &&
-        userLocation
-      ) {
-        let stateForApi = gpsStateRef.current || '';
-        if (!stateForApi) {
-          // Try label extraction: "Oak Lawn, IL" → "IL"
-          const labelParts = (gpsLocationLabel || '').split(',');
-          const stateFromLabel =
-            labelParts.length >= 2 ? labelParts[labelParts.length - 1].trim().toUpperCase() : '';
-          if (stateFromLabel && /^[A-Z]{2}$/.test(stateFromLabel)) stateForApi = stateFromLabel;
-        }
-        if (!stateForApi) {
-          // Fallback: read from localStorage (set by lobby or GPS restore)
-          try {
-            const s = (localStorage.getItem('pnm_last_state') || '').trim().toUpperCase();
-            if (s.length === 2 && /^[A-Z]{2}$/.test(s)) stateForApi = s;
-          } catch (e) {
-            console.warn('[App] Handled exception:', e?.message || e);
-          }
-        }
-        if (stateForApi) params.set('state', stateForApi);
+      if (userLocation) {
+        params.set('lat', userLocation.lat);
+        params.set('lng', userLocation.lng);
+        params.set('radius', normalizeRadiusMiles(filters.radius));
       }
       if (searchQuery) {
         params.set('venue', searchQuery);
@@ -2950,7 +2938,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (fetchDailySeqRef.current !== currentSeq) return;
 
       const tournamentList = json.tournaments || [];
-      setDailyTournaments(tournamentList);
+      setDailyTournaments(tournamentList.map(row => {
+        const meta = json.venueMeta?.[row.venue_id];
+        return meta ? {...row, latitude: row.latitude ?? meta.lat, longitude: row.longitude ?? meta.lng,
+          logo_url: row.logo_url || meta.logo, venue_slug: row.venue_slug || meta.slug} : row;
+      }));
       // Update dbStats with tournament count.
       // BUG FIX: this used to be gated on `tournamentList.length > 0`, so switching
       // to a day with no tournaments left the PREVIOUS day's figure on screen.
@@ -3376,7 +3368,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     // Dedupe: don't add a tour stop if a matching venue is already in `venues`
     const venueIds = new Set(venues.map((v) => String(v.id)));
     const uniqueTourStops = tourStops.filter((t) => !venueIds.has(String(t.id)));
-    let combined = [...venues, ...uniqueTourStops];
+    let combined = localRows([...venues, ...uniqueTourStops], userLocation, filters.radius);
 
     // ─── CLIENT-SIDE: gameType + stakes ───
     // venueType is server-side; gameType and stakes are applied client-side.
@@ -3399,7 +3391,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     }
 
     return combined;
-  }, [venues, allVenuesWithTours, filters.gameType, filters.stakes]);
+  }, [venues, allVenuesWithTours, filters.gameType, filters.stakes, userLocation, filters.radius]);
 
   // Shared VenuesTabPanel JSX — single definition for 3 render paths
   const venuesTabJsx = (
@@ -3619,7 +3611,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 ) : (
                   <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
                     <DailyTournamentsTabPanel
-                      dailyTournaments={dailyTournaments}
+                      dailyTournaments={localRows(dailyTournaments, userLocation, filters.radius)}
                       filters={filters}
                       setFilters={setFilters}
                       fetchDailyTournaments={fetchDailyTournaments}
@@ -3721,7 +3713,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           userLocation={userLocation}
           userId={userId}
           user={user}
-          dailyTournaments={dailyTournaments}
+          dailyTournaments={localRows(dailyTournaments, userLocation, filters.radius)}
           series={series}
           gpsLocationLabel={gpsLocationLabel}
           geofenceStatus={geofenceStatus}
@@ -4209,6 +4201,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     }))
                   }
                 >
+                  <option value={10}>{formatRadiusOption(10, distanceUnit)}</option>
                   <option value={25}>{formatRadiusOption(25, distanceUnit)}</option>
                   <option value={50}>{formatRadiusOption(50, distanceUnit)}</option>
                   <option value={100}>{formatRadiusOption(100, distanceUnit)}</option>

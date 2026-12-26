@@ -1,3 +1,4 @@
+import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  HOME GAMES — Find Poker Home Games Near You
  *  Same layout as Poker Near Me but filtered to home games only.
@@ -334,7 +335,7 @@ export default function HomeGamesPage() {
         if (urlHydrated || !router?.isReady) return;
         const q = router.query || {};
         const nextFilters = {
-            radius: typeof q.radius === 'string' && q.radius ? q.radius : 'Any',
+            radius: typeof q.radius === 'string' && q.radius ? q.radius : (savedDiscovery()?.radius || 'Any'),
             gameType: typeof q.game === 'string' && q.game ? q.game : 'all',
             format: typeof q.format === 'string' && ['cash', 'tournament'].includes(q.format.trim().toLowerCase())
                 ? q.format.trim().toLowerCase()
@@ -782,6 +783,8 @@ export default function HomeGamesPage() {
                                             aria-describedby={!userLocation ? 'home-games-radius-hint' : undefined}
                                             onChange={e => setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) })}
                                         >
+                                            <option value={10}>{formatRadiusOption(10, distanceUnit)}</option>
+                                            <option value={150}>{formatRadiusOption(150, distanceUnit)}</option>
                                             <option value={25}>{formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
                                             <option value={50}>{formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
                                             <option value={100}>{formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
