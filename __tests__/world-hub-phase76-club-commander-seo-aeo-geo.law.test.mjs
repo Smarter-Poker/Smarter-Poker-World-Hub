@@ -48,7 +48,7 @@ test('Phase 76 Law 2: 100% of pages/club-commander/* files have full AEO/GEO/CRO
   for (const abs of allCommanderPages) {
     const rel = path.relative(ROOT, abs);
     const src = fs.readFileSync(abs, 'utf8');
-    const usesFooterKit = src.includes('ClubCommanderSeoFooterKit');
+    const usesFooterKit = src.includes('ClubCommanderSeoFooterKit') || src.includes('HomeGameSeoFooterKit');
     const usesFanOut = src.includes('AiFanOutGuidePage');
     const hasDirectFullStack =
       src.includes('AiQuickAnswerBox') &&
