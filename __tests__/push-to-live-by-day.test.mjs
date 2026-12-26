@@ -6,10 +6,15 @@ import { byDay, changes, median, QUERY } from '../scripts/push-to-live.mjs';
 const at = (clock, day = '26') => `2026-12-${day}T${clock}:00Z`;
 const commit = ({ number, finished, tested, merged, live }) => ({
   deployments: { nodes: live ? [{ environment: 'Production', statuses: { nodes: [{ state: 'IN_PROGRESS', createdAt: merged }, { state: 'SUCCESS', createdAt: live }, { state: 'INACTIVE', createdAt: at('23:59') }] } }] : [] },
-  associatedPullRequests: { nodes: [{ number, title: `change ${number}`, mergedAt: merged, commits: { nodes: [{ commit: { checkSuites: { nodes: [
-    { createdAt: finished, conclusion: 'SUCCESS', updatedAt: tested },
-    { createdAt: at('22:00'), conclusion: 'SUCCESS', updatedAt: at('22:30') },
-  ] } } }] } }] },
+  associatedPullRequests: { nodes: [{ number, title: `change ${number}`, mergedAt: merged, commits: { nodes: [{ commit: {
+    checkSuites: { nodes: [{ createdAt: finished }] },
+    statusCheckRollup: { contexts: { nodes: [
+      { conclusion: 'SUCCESS', completedAt: tested },
+      { conclusion: 'FAILURE', completedAt: merged },
+      { conclusion: 'SUCCESS', completedAt: at('22:30') },
+      {},
+    ] } },
+  } }] } }] },
 });
 
 test('each stage runs from one instant to the next', () => {

@@ -9,7 +9,7 @@
  * Every instant is one GitHub already keeps, so nothing has to run on a timer to
  * collect them and any past day can be asked for:
  *   finished    the last commit of the pull request reached GitHub (its first check began)
- *   testing     until the last group of checks that passed before the merge ended
+ *   testing     until the last check that passed before the merge ended
  *   waiting     from then until the merge
  *   publishing  from the merge until the first production build that holds it was live
  * An instant GitHub did not give is "n/m", never zero. A change still being built is
@@ -26,7 +26,8 @@ export const QUERY = `query($after:String){repository(owner:"Smarter-Poker",name
 ref(qualifiedName:"refs/heads/main"){target{...on Commit{history(first:${PAGE},after:$after){pageInfo{hasNextPage endCursor}nodes{
 oid committedDate deployments(last:10){nodes{environment statuses(last:10){nodes{state createdAt}}}}
 associatedPullRequests(first:1){nodes{number title mergedAt commits(last:1){nodes{commit{
-checkSuites(first:60){nodes{createdAt checkRuns(first:30){nodes{conclusion completedAt}}}}}}}}}}}}}}}}`;
+checkSuites(first:1){nodes{createdAt}}
+statusCheckRollup{contexts(first:100){nodes{...on CheckRun{conclusion completedAt}}}}}}}}}}}}}}}}`;
 
 const time = (value) => (value ? Date.parse(value) : NaN);
 const minutes = (from, to) => (Number.isFinite(from) && Number.isFinite(to) ? Math.max(0, (to - from) / 60_000) : null);
@@ -44,11 +45,11 @@ export function changes(history) {
     const pull = commit.associatedPullRequests?.nodes?.[0];
     if (!pull?.mergedAt) continue;
     const merged = time(pull.mergedAt);
-    const suites = pull.commits?.nodes?.[0]?.commit?.checkSuites?.nodes ?? [];
-    const finished = Math.min(...suites.map((suite) => time(suite.createdAt)).filter(Number.isFinite));
-    const ends = suites
-      .filter((suite) => suite.conclusion === 'SUCCESS')
-      .map((suite) => time(suite.updatedAt))
+    const head = pull.commits?.nodes?.[0]?.commit;
+    const finished = time(head?.checkSuites?.nodes?.[0]?.createdAt);
+    const ends = (head?.statusCheckRollup?.contexts?.nodes ?? [])
+      .filter((run) => run.conclusion === 'SUCCESS')
+      .map((run) => time(run.completedAt))
       .filter((end) => end <= merged);
     const tested = ends.length ? Math.max(...ends) : NaN;
     rows.push({
@@ -104,7 +105,7 @@ function read(days) {
   return changes(history).filter((row) => time(row.merged) >= from);
 }
 
-const cell = (value) => (value === null ? 'n/m' : value.toFixed(1)).padStart(10);
+const cell = (value) => (value === null ? 'n/m' : value.toFixed(1)).padStart(12);
 
 function main(argv) {
   const list = argv.includes('--list');
@@ -118,11 +119,11 @@ function main(argv) {
   }
   const heads = ['testing', 'waiting', 'publishing', 'total'];
   if (list) {
-    console.log(`${'change'.padEnd(8)}${heads.map((head) => head.padStart(10)).join('')}  title (minutes)`);
+    console.log(`${'change'.padEnd(8)}${heads.map((head) => head.padStart(12)).join('')}  title (minutes)`);
     for (const row of rows) console.log(`#${String(row.number).padEnd(7)}${heads.map((head) => cell(row[head])).join('')}  ${row.title.slice(0, 70)}`);
     return;
   }
-  console.log(`${'day (Central)'.padEnd(14)}${'changes'.padStart(8)}${heads.map((head) => head.padStart(10)).join('')}${'slowest'.padStart(10)}  (median minutes)`);
+  console.log(`${'day (Central)'.padEnd(14)}${'changes'.padStart(8)}${heads.map((head) => head.padStart(12)).join('')}${'slowest'.padStart(12)}  (median minutes)`);
   for (const day of byDay(rows))
     console.log(`${day.day.padEnd(14)}${String(day.changes).padStart(8)}${heads.map((head) => cell(day[head])).join('')}${cell(day.slowest)}${day.notLive ? `  ${day.notLive} not live yet` : ''}`);
 }
