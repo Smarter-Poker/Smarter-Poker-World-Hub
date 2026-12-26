@@ -11,5 +11,4 @@
   /* The bar itself is slightly see-through; the page's words must not be. */
   border-radius: 10px;
   background: #0a1829;
-  box-shadow: 0 10px 26px #000c;
 }
