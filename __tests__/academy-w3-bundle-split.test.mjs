@@ -100,13 +100,13 @@ test('felt-lab.js loads AcademySpotReport dynamically and verify/[code].js prese
 test('check-academy-bundle-budget.mjs locks in the Wave 3 tightened route ceilings', () => {
   const budget = read('scripts/ci/check-academy-bundle-budget.mjs');
   const expectedCeilings = [
-    ["'/hub/training/academy'", 312],
-    ["'/hub/training/academy/[phaseId]/[courseId]'", 314],
+    ["'/hub/training/academy'", 309],
+    ["'/hub/training/academy/[phaseId]/[courseId]'", 311],
     ["'/hub/training/academy/felt-lab'", 155],
     ["'/hub/training/academy/duel/[code]'", 86],
     ["'/hub/training/academy/exam/[examId]'", 215],
     ["'/hub/training/academy/verify/[code]'", 185],
-    ["'/hub/poker-academy'", 312],
+    ["'/hub/poker-academy'", 309],
     ["'/admin/academy-analytics'", 60],
   ];
   for (const [routeLiteral, maxKb] of expectedCeilings) {
@@ -118,4 +118,13 @@ test('check-academy-bundle-budget.mjs locks in the Wave 3 tightened route ceilin
       `Expected ceiling for ${routeLiteral} <= ${maxKb} KB, found ${match[1]} KB`
     );
   }
+});
+
+test('the Help button other pages share carries no Bankroll help text', () => {
+  // It once held every Bankroll page's guide, so each Academy visitor downloaded
+  // 7 KB they could never see and the Academy home pages went over their ceiling.
+  const button = read('src/components/bankroll/BankrollHelp.jsx');
+  assert.doesNotMatch(button, /bankrollGuides|European Central Bank|W-2G/);
+  assert.match(read('src/components/bankroll/BankrollImageHeader.jsx'), /guide=\{BANKROLL_GUIDES\[section\]\}/);
+  assert.doesNotMatch(read('src/components/training/academy/AcademyShellHeader.jsx'), /bankrollGuides|BankrollImageHeader/);
 });

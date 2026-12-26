@@ -12,3 +12,11 @@ New Player Screens also carries a daily scorecard: signed up, verified, first ha
 came back, by day and by ad or referral code (`signup_scorecard`).
 
 Migrations 20261226202555, 20261226202642, 20261226202643.
+
+## The Academy page weight
+
+The two Academy home pages went over their page-weight ceiling on main (312.3 and 312.4 KB against 312):
+#4852 and #4873 each fitted alone and not together, and the check runs only on pull requests that touch the
+Academy, so every such pull request then failed for work that was not its own. The shared Help button carried
+all of the Bankroll's help text. That text now lives in `src/components/bankroll/bankrollGuides.mjs`, which only
+Bankroll pages load, and the ceilings came down by 3 KB. Pinned by `__tests__/academy-w3-bundle-split.test.mjs`.

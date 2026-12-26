@@ -97,14 +97,20 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 //   /hub/training/academy/duel/[code]:   190.2 ->  72.0 KB (ceiling 210 ->  86 KB)
 //   /hub/training/academy/exam/[examId]: 324.0 -> 200.7 KB (ceiling 324 -> 215 KB)
 //   /hub/training/academy/verify/[code]: 290.5 -> 172.3 KB (ceiling 291 -> 185 KB)
+// 2026-12-26: the two Academy home pages reached 312.3 and 312.4 KB on main:
+// #4852 and #4873 each fitted alone and did not fit together. The room came
+// from the Help button they share with the Bankroll, which carried every
+// Bankroll page's help text (7 KB) to every Academy visitor. The text now
+// lives in bankrollGuides.mjs, and the ceilings fall by 3 KB so the saving
+// cannot be spent unseen.
 const ROUTE_BUDGETS_KB = [
-  { route: '/hub/training/academy', maxPageOnlyKb: 312 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 314 },
+  { route: '/hub/training/academy', maxPageOnlyKb: 309 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 311 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 155 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 86 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 215 },
   { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 185 },
-  { route: '/hub/poker-academy', maxPageOnlyKb: 312 },
+  { route: '/hub/poker-academy', maxPageOnlyKb: 309 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];
 
