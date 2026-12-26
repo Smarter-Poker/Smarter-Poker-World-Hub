@@ -161,7 +161,12 @@ test('held rewards on PostgreSQL', { timeout: 180000, skip: !POSTGRES_READY && '
     assert.equal(sql('SELECT count(*) FROM public.ca_diamond_balance_audit WHERE NOT journaled'), '0');
     assert.equal(sql('SELECT count(*) FROM public.ca_ledger_write_failures'), '0');
     assert.equal(sql(`SELECT count(*) FROM public.profiles p WHERE p.diamonds <> 100 + coalesce((SELECT sum(amount) FROM public.diamond_transactions d WHERE d.user_id = p.id), 0)`), '0');
-    assert.equal(sql(`SELECT count(*) FROM (SELECT balance_after, 100 + sum(amount) OVER (PARTITION BY user_id ORDER BY created_at) running FROM public.diamond_transactions) x WHERE balance_after <> running`), '0');
+    // Each payment starts from the balance another one left. created_at is when a
+    // payment began, so two that race can carry times in the other order: no sorting.
+    assert.equal(sql(`SELECT count(*) FROM (
+      SELECT user_id, balance_after - amount FROM public.diamond_transactions
+      EXCEPT ALL
+      (SELECT user_id, balance_after FROM public.diamond_transactions UNION ALL SELECT id, 100 FROM public.profiles)) x`), '0');
   });
 
   await t.test('the written rollback pays what is held and stops holding', () => {
