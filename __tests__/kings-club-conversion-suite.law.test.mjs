@@ -120,7 +120,7 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
       const expectedProof = createHmac('sha256', 'test_fb_app_secret_123')
         .update('test_capi_tok_xyz')
         .digest('hex');
-      assert.ok(calledUrl.includes(`appsecret_proof=${expectedProof}`), 'Graph API URL must include exact appsecret_proof');
+      assert.ok(calledUrl.includes(`appsecret_proof=${expectedProof}`), 'Graph API URL must include exact META_CAPI_APP_SECRET proof');
 
       const serialized = JSON.stringify(payload);
       assert.ok(!serialized.includes('José'), 'raw firstName must never appear in CAPI payload');

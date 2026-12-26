@@ -5,8 +5,9 @@
  *
  * - GET: handles Meta webhook subscription verification (`hub.verify_token`
  *   compared in constant time against `META_LEADS_VERIFY_TOKEN`).
- * - POST: verifies `X-Hub-Signature-256` in constant time against
- *   `META_LEADS_APP_SECRET || FACEBOOK_APP_SECRET` (fail-closed 503/401),
+ * - POST: verifies `X-Hub-Signature-256` in constant time strictly against
+ *   `META_LEADS_APP_SECRET` (fail-closed 503/401; never falls back to Website
+ *   Login App `FACEBOOK_APP_SECRET`),
  *   fetches lead fields via Graph API v25.0 when `META_LEADS_ACCESS_TOKEN` is
  *   configured, stores `email_sha256 -> leadgen_id` in `public.meta_lead_ads_intake`
  *   (Meta Conversions API for CRM matching on signup), and fires an idempotent
@@ -66,7 +67,9 @@ export default async function handler(req, res) {
   }
   if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-  const secret = (process.env.META_LEADS_APP_SECRET || process.env.FACEBOOK_APP_SECRET || '').trim();
+  // Strictly require META_LEADS_APP_SECRET (App 3097921623904863). Never fall
+  // back to FACEBOOK_APP_SECRET (Website Login App 838993589254717).
+  const secret = String(process.env.META_LEADS_APP_SECRET || '').trim();
   if (!secret) {
     return res.status(503).json({ error: 'Meta Leads webhook is not configured.' });
   }
