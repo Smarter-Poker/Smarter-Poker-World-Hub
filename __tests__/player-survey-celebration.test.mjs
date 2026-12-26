@@ -63,7 +63,10 @@ test('a confirmed survey award flies from the result to the real header wallet a
   const dialog = tree.root.findByType('dialog');
   assert.match(JSON.stringify(dialog.findByProps({ role: 'status' }).children), /1,000/);
   assert.match(JSON.stringify(tree.toJSON()), /6 min 47 sec/);
-  assert.ok(flights.length > 1);
+  assert.equal(dialog.findAllByProps({ src: '/images/micro-tasks/diamond-tiered-podium.webp' }).length, 1);
+  assert.match(JSON.stringify(tree.toJSON()), /57 Questions/);
+  assert.equal(flights.length, 9);
+  assert.equal(new Set(flights.map(frames => frames[15].transform)).size, 9);
   for (const frames of flights) {
     assert.match(frames[0].transform, /translate\(232px,420px\)/);
     assert.match(frames.at(-1).transform, /translate\(306px,30px\)/);
