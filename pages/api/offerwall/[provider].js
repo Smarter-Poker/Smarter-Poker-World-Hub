@@ -103,6 +103,7 @@ export default async function handler(req, res) {
   // offer that player really opened. It never credits.
   if (event.held) {
     const heldUserId = stableOfferwallUserId(event.userId);
+    if (!heldUserId) return sendProviderResult(res, provider, 403, provider.failureBody || 'Forbidden');
     const { data: opened, error: openedError } = await supabase
       .from('offerwall_user_activity')
       .select('id')

@@ -2069,7 +2069,7 @@ jobs:
             env:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
             run: |
-              node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
+              node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/offerwall-pays-a-transaction-once-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
               node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
 
           - name: Promotional Message Limits PostgreSQL 17

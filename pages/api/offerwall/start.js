@@ -58,7 +58,9 @@ export default async function handler(req, res) {
 
   res.setHeader('Cache-Control', 'private, no-store');
   if (recorded.ok !== true) {
-    return res.status(500).json({ ok: false, duplicate: false, error: 'Could Not Record Activity' });
+    const status = recorded.skipped ? 400 : 500;
+    const error = recorded.skipped ? 'Missing provider or offerId' : 'Could Not Record Activity';
+    return res.status(status).json({ ok: false, duplicate: false, error });
   }
   return res.status(200).json({ ok: true, duplicate: recorded.duplicate === true });
 }

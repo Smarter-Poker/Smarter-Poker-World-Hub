@@ -221,7 +221,7 @@ const EXPECTED_PG17_SUITES = [
   },
   {
     name: 'Partner Payout Holds And Stored Messages PostgreSQL 17',
-    commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs/,
+    commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs __tests__\/offerwall-pays-a-transaction-once-postgres\.test\.mjs/,
   },
   {
     name: 'Promotional Message Limits PostgreSQL 17',

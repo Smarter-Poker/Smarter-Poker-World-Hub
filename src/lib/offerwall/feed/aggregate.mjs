@@ -620,6 +620,13 @@ export function buildUserOfferHistory({
     }
 
     if (event === 'credit' || event === 'completion' || event === 'payout' || event === 'screened_out') {
+      const isUnpaidClaimClosure = event === 'payout'
+        && String(row?.transaction_id || '').startsWith('claim_resolved:')
+        && Math.floor(Number(row?.diamonds || 0)) <= 0;
+      if (isUnpaidClaimClosure) {
+        startedMap.delete(key);
+        continue;
+      }
       reversedSet.delete(key);
       if (!repeatable && oid !== 'wall') {
         completedOfferIds.add(key);

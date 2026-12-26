@@ -124,8 +124,7 @@ export function buildPlayerRatings(ratingRows = []) {
  */
 export function describeMicroTask(offer = {}) {
   const isFeaturedSurvey =
-    offer?.featured === true
-    || String(offer?.provider || '').toLowerCase() === 'smarterpoker'
+    String(offer?.provider || '').toLowerCase() === 'smarterpoker'
     || String(offer?.provider || '').toLowerCase() === 'smarter';
   if (isFeaturedSurvey) {
     return `Answer a ${SURVEY_MINUTES}-minute poker player profile survey to earn 1,000 Diamonds, unlock tailored tasks, and earn 10 bonus chips per verified friend referral.`;

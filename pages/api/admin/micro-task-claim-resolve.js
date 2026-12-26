@@ -48,7 +48,10 @@ async function handler(req, res) {
     .eq('event', 'missing_claim')
     .limit(1)
     .maybeSingle();
-  if (claimError || !claim) {
+  if (claimError) {
+    return res.status(500).json({ ok: false, error: 'Could Not Load Missing Claim' });
+  }
+  if (!claim) {
     return res.status(404).json({ ok: false, error: 'No open missing claim for that player and offer' });
   }
 
@@ -72,14 +75,21 @@ async function handler(req, res) {
       payoutUsd: 0,
       raw: { source: 'admin_claim_resolve', listedDiamonds },
     }, process.env);
-    if (!result.ok && result.status === 'db_error') {
-      return res.status(500).json({ ok: false, error: 'Settlement failed, nothing was recorded' });
+    if (!result.ok && result.status !== 'duplicate') {
+      if (result.status === 'db_error') {
+        return res.status(500).json({ ok: false, error: 'Settlement failed, nothing was recorded' });
+      }
+      return res.status(409).json({
+        ok: false,
+        status: result.status,
+        error: 'Consolation Could Not Be Settled',
+      });
     }
     credited = result.diamonds || 0;
     status = result.status || 'screened_out';
   }
 
-  await recordOfferwallActivity(supabase, {
+  const recorded = await recordOfferwallActivity(supabase, {
     userId,
     provider,
     offerId,
@@ -89,6 +99,9 @@ async function handler(req, res) {
     title: claim.title || '',
     category: claim.category || '',
   });
+  if (!recorded?.ok) {
+    return res.status(500).json({ ok: false, error: 'Could Not Record Claim Resolution' });
+  }
 
   res.setHeader('Cache-Control', 'private, no-store');
   return res.status(200).json({ ok: true, action, status, diamonds: credited, transactionId });
