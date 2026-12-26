@@ -19,6 +19,43 @@ import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import { getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
+function formatDetailProfit(profit) {
+  if (profit === null || profit === undefined || profit === '') {
+    return {
+      text: '-',
+      textClass: 'text-[#9FB3C8]',
+      cardClass: 'bg-[#132240]/60 border border-[#445E77]',
+    };
+  }
+  const num = Number(profit);
+  if (!Number.isFinite(num)) {
+    return {
+      text: '-',
+      textClass: 'text-[#9FB3C8]',
+      cardClass: 'bg-[#132240]/60 border border-[#445E77]',
+    };
+  }
+  if (num < 0) {
+    return {
+      text: `-$${Math.abs(num).toLocaleString('en-US')}`,
+      textClass: 'text-[#EF4444]',
+      cardClass: 'bg-[#EF4444]/10 border border-[#EF4444]/20',
+    };
+  }
+  if (num > 0) {
+    return {
+      text: `+$${num.toLocaleString('en-US')}`,
+      textClass: 'text-[#10B981]',
+      cardClass: 'bg-[#10B981]/10 border border-[#10B981]/20',
+    };
+  }
+  return {
+    text: '$0',
+    textClass: 'text-[#9FB3C8]',
+    cardClass: 'bg-[#132240]/60 border border-[#445E77]',
+  };
+}
+
 function CardDisplay({ cards, size = 'md' }) {
   if (!cards || cards.length === 0) return null;
 
@@ -281,24 +318,28 @@ function Hand({ handId, ready }) {
         <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
           {shareResult && <p role="status" className="break-all select-all">{shareResult}</p>}
           {/* Result Card */}
-          <div className={`rounded-xl p-4 ${hand.profit >= 0 ? 'bg-[#10B981]/10 border border-[#10B981]/20' : 'bg-[#EF4444]/10 border border-[#EF4444]/20'
-            }`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-[#9FB3C8]">{hand.game_type}</p>
-                <p className={`text-2xl font-bold ${hand.profit >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-                  {hand.profit >= 0 ? '+' : '-'}${Math.abs(hand.profit)}
-                </p>
-                {hand.winning_hand && (
-                  <p className="text-sm text-white mt-1">{hand.winning_hand}</p>
-                )}
+          {(() => {
+            const profitView = formatDetailProfit(hand.profit);
+            return (
+              <div className={`rounded-xl p-4 ${profitView.cardClass}`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-[#9FB3C8]">{hand.game_type}</p>
+                    <p className={`text-2xl font-bold ${profitView.textClass}`}>
+                      {profitView.text}
+                    </p>
+                    {hand.winning_hand && (
+                      <p className="text-sm text-white mt-1">{hand.winning_hand}</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-[#9FB3C8]">Pot Size</p>
+                    <p className="text-xl font-bold text-white">{hand.pot_size != null ? `$${hand.pot_size}` : '-'}</p>
+                  </div>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm text-[#9FB3C8]">Pot Size</p>
-                <p className="text-xl font-bold text-white">${hand.pot_size}</p>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Your Cards */}
           <div className="cmd-panel p-4">

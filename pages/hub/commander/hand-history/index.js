@@ -19,6 +19,23 @@ import {
 import { getAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
+export function formatHandProfitDisplay(profit) {
+  if (profit === null || profit === undefined || profit === '') {
+    return { text: '-', className: 'text-[#9FB3C8]' };
+  }
+  const num = Number(profit);
+  if (!Number.isFinite(num)) {
+    return { text: '-', className: 'text-[#9FB3C8]' };
+  }
+  if (num < 0) {
+    return { text: `-$${Math.abs(num).toLocaleString('en-US')}`, className: 'text-[#EF4444]' };
+  }
+  if (num > 0) {
+    return { text: `+$${num.toLocaleString('en-US')}`, className: 'text-[#10B981]' };
+  }
+  return { text: '$0', className: 'text-[#9FB3C8]' };
+}
+
 function CardDisplay({ cards }) {
   if (!cards || cards.length === 0) return null;
 
@@ -51,9 +68,11 @@ function CardDisplay({ cards }) {
 
 function HandCard({ hand, onClick }) {
   const isWinner = hand.result === 'won';
+  const profitDisplay = formatHandProfitDisplay(hand.profit);
 
   return (
     <button
+      type="button"
       onClick={() => onClick(hand)}
       className="w-full cmd-panel p-4 text-left hover:shadow-[0_0_15px_rgba(34,211,238,0.15)] hover:border-[#22D3EE]/50 transition-all"
     >
@@ -70,10 +89,10 @@ function HandCard({ hand, onClick }) {
           <p className="text-sm text-[#9FB3C8]">{hand.game_type}</p>
         </div>
         <div className="text-right">
-          <p className={`font-semibold ${hand.profit >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-            {hand.profit >= 0 ? '+' : ''}{hand.profit}
+          <p className={`font-semibold ${profitDisplay.className}`}>
+            {profitDisplay.text}
           </p>
-          <p className="text-xs text-[#9FB3C8]">Pot: {hand.pot_size}</p>
+          <p className="text-xs text-[#9FB3C8]">Pot: {hand.pot_size != null ? `$${hand.pot_size}` : '-'}</p>
         </div>
       </div>
 
@@ -103,8 +122,10 @@ function HandCard({ hand, onClick }) {
 }
 
 function SessionCard({ session, onSelect }) {
+  const sessionProfit = formatHandProfitDisplay(session.profit);
   return (
     <button
+      type="button"
       onClick={() => onSelect(session)}
       className="w-full cmd-panel p-4 text-left hover:shadow-[0_0_15px_rgba(34,211,238,0.15)] hover:border-[#22D3EE]/50 transition-all relative"
     >
@@ -126,8 +147,8 @@ function SessionCard({ session, onSelect }) {
           <p className="text-xs text-[#9FB3C8]">Hands</p>
         </div>
         <div>
-          <p className={`text-lg font-bold ${session.profit >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-            {session.profit >= 0 ? '+' : ''}{session.profit}
+          <p className={`text-lg font-bold ${sessionProfit.className}`}>
+            {sessionProfit.text}
           </p>
           <p className="text-xs text-[#9FB3C8]">Profit</p>
         </div>
@@ -195,7 +216,6 @@ export default function HandHistoryPage() {
         setHands(data.data?.hands || []);
       }
     } catch (err) {
-      setLoading(false);
       console.warn('Fetch hands failed:', err);
       setHands([]);
     } finally {
@@ -276,8 +296,8 @@ export default function HandHistoryPage() {
                     <p className="text-sm text-[#9FB3C8]">Hands</p>
                   </div>
                   <div>
-                    <p className={`text-2xl font-bold ${selectedSession.profit >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-                      {selectedSession.profit >= 0 ? '+' : ''}${Math.abs(selectedSession.profit)}
+                    <p className={`text-2xl font-bold ${formatHandProfitDisplay(selectedSession.profit).className}`}>
+                      {formatHandProfitDisplay(selectedSession.profit).text}
                     </p>
                     <p className="text-sm text-[#9FB3C8]">Profit</p>
                   </div>

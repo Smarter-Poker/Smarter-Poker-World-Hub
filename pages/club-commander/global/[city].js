@@ -66,6 +66,17 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
   const pageUrl = `https://smarter.poker/club-commander/global/${market.slug}`;
   const ogImage = `https://smarter.poker/api/og/club-commander?title=${encodeURIComponent(market.title)}&category=${encodeURIComponent(`${market.city}, ${market.country}`)}`;
 
+  const globalFaqs = [
+    {
+      q: `Does Club Commander Support Multi-Currency Poker Rooms In ${market.city}?`,
+      a: `Yes. Club Commander Supports Local Currency Buy-Ins, Multi-Language Floor Interfaces, And Cloud Tournament Clocks For ${market.city} (${market.countryCode}) Venues.`,
+    },
+    {
+      q: `How Much Does Club Commander Cost For Cardrooms In ${market.city}?`,
+      a: `Club Commander Plans Start At $49 USD A Month After A $1 First Month With Zero Proprietary On-Premise Servers Required.`,
+    },
+  ];
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -76,7 +87,16 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '49', priceCurrency: 'USD' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: globalFaqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
     },
     {
       '@context': 'https://schema.org',
@@ -175,6 +195,18 @@ export default function ClubCommanderGlobalCityPage({ market, otherCities = [] }
               </Link>
             ))}
           </div>
+        </section>
+
+        <section aria-labelledby="global-faq-heading" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22, marginTop: 24 }}>
+          <h2 id="global-faq-heading" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+            {market.city} ({market.countryCode}) Poker Room Software FAQ
+          </h2>
+          {globalFaqs.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
         </section>
 
         <ClubCommanderSeoFooterKit

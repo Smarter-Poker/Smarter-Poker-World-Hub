@@ -10,6 +10,7 @@ import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 export default function SquadJoinPage() {
   const router = useRouter();
@@ -30,15 +31,16 @@ export default function SquadJoinPage() {
   // invite codes never resolved. Lookup and join both live at
   // /api/commander/squads/join/[code] (GET returns {success,data:{squad}},
   // POST joins and returns {success,data:{squad_id}}).
-  async function fetchSquad(signal) {
+  async function fetchSquad() {
     try {
       const token = getAccessToken();
-      const res = await fetch(`/api/commander/squads/join/${code}`, {
+      const res = await fetch(`/api/commander/squads/join/${encodeURIComponent(String(code))}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && data.data?.squad) {
-        setSquad(data.data.squad);
+        const raw = data.data.squad;
+        setSquad(normalizeSquadRecord({ ...raw, members: raw.members || raw.commander_waitlist_group_members || [] }));
         setStatus('found');
       } else {
         setError(data.error?.message || (typeof data.error === 'string' ? data.error : '') || 'Squad Not Found');
@@ -50,11 +52,11 @@ export default function SquadJoinPage() {
     }
   }
 
-  async function handleJoin(signal) {
+  async function handleJoin() {
     setJoining(true);
     try {
       const token = getAccessToken();
-      const res = await fetch(`/api/commander/squads/join/${code}`, {
+      const res = await fetch(`/api/commander/squads/join/${encodeURIComponent(String(code))}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -65,9 +67,9 @@ export default function SquadJoinPage() {
       if (res.ok && data.success) {
         busEmit.dataMutated('squads');
         setStatus('joined');
-        const squadId = data.data?.squad_id || squad?.id || '';
+        const squadId = data.data?.squad_id || data.data?.squad?.id || squad?.id || '';
         setTimeout(() => {
-          router.push(`/hub/commander/squads/${squadId}`);
+          router.push(squadId ? `/hub/commander/squads/${squadId}` : '/hub/commander/squads');
         }, 1500);
       } else {
         setError(data.error?.message || (typeof data.error === 'string' ? data.error : '') || 'Failed To Join');
@@ -129,6 +131,9 @@ export default function SquadJoinPage() {
                   <Users size={32} className="text-[#22D3EE]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">{squad.name}</h2>
+                {squad.venue_name && (
+                  <p className="text-sm text-[#9FB3C8] mt-1">{squad.venue_name}</p>
+                )}
                 {squad.description && (
                   <p className="text-sm text-[#9FB3C8] mt-2">{squad.description}</p>
                 )}

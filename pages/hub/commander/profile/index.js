@@ -94,32 +94,56 @@ export default function PlayerProfilePage() {
     const token = getAccessToken();
     if (!token) return null;
     const h = { Authorization: `Bearer ${token}` };
-    const [profileRes, statsRes] = await Promise.all([
+    const [profileRes, statsRes, sessionsRes] = await Promise.all([
       fetch('/api/commander/profile', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/profile/stats', { headers: h }).catch(() => ({ ok: false }))
+      fetch('/api/commander/profile/stats', { headers: h }).catch(() => ({ ok: false })),
+      fetch('/api/commander/sessions?status=all&limit=100', { headers: h }).catch(() => ({ ok: false })),
     ]);
     if (!profileRes.ok) throw new Error(`Request failed (${profileRes.status})`);
-    const [profileData, statsData] = await Promise.all([profileRes.json(), statsRes.json()]);
-    // Fire AI recommendations in background
-    if (profileData.success && profileData.data?.profile?.id) {
-      fetch(`/api/commander/ai/recommendations/${profileData.data.profile.id}`, { headers: h })
-        .then(r => r.json())
-        .then(rec => { if (rec.success) setRecommendations(rec.data?.recommendations || []); })
-        .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    const [profileData, statsData, sessionsData] = await Promise.all([
+      profileRes.json(),
+      statsRes.ok ? statsRes.json().catch(() => ({})) : {},
+      sessionsRes.ok ? sessionsRes.json().catch(() => ({})) : {},
+    ]);
+    // Fire AI recommendations in background cleanly without throwing noisy 401/404s
+    const profileId = profileData.success ? profileData.data?.profile?.id : null;
+    if (token && profileId) {
+      fetch(`/api/commander/ai/recommendations/${encodeURIComponent(profileId)}`, { headers: h })
+        .then((r) => (r.ok ? r.json().catch(() => null) : null))
+        .then((rec) => {
+          if (rec?.success && Array.isArray(rec.data?.recommendations)) {
+            setRecommendations(rec.data.recommendations);
+          }
+        })
+        .catch(() => { /* optional AI enrichment */ });
     }
-    // 2026-07-25 audit fix: achievements live at data.profile.achievements (not
-    // data.achievements), stats come back snake_case (total_sessions,
-    // total_hours, ...), and favorite venues ride on the profile - the old
-    // reads all resolved to undefined/[]. Guard missing fields to 0/empty.
-    const rawStats = statsData.success ? (statsData.data?.stats || null) : null;
-    const mappedStats = rawStats ? {
-      totalSessions: rawStats.total_sessions ?? 0,
-      totalHours: rawStats.total_hours ?? 0,
-      totalBuyins: rawStats.total_buyins ?? 0,
-      avgSession: (rawStats.total_sessions > 0 && rawStats.total_hours != null)
-        ? Math.round((rawStats.total_hours / rawStats.total_sessions) * 10) / 10
+    const rawStats = statsData?.success ? (statsData.data?.stats || null) : null;
+    const rawSessions = sessionsData?.success
+      ? (sessionsData.data?.sessions || sessionsData.sessions || [])
+      : [];
+    const sessionsBuyinSum = Array.isArray(rawSessions)
+      ? rawSessions.reduce((acc, s) => acc + (Number(s?.total_buyin ?? s?.buyin_amount ?? 0) || 0), 0)
+      : 0;
+    const resolvedTotalSessions = rawStats?.total_sessions ?? (Array.isArray(rawSessions) ? rawSessions.length : 0);
+    const resolvedTotalHours = rawStats?.total_hours ?? (
+      Array.isArray(rawSessions)
+        ? Math.round(rawSessions.reduce((acc, s) => acc + (Number(s?.total_time_minutes ?? 0) || 0), 0) / 60)
+        : 0
+    );
+    const statsBuyins = Number(rawStats?.total_buyins ?? rawStats?.total_buyin);
+    const resolvedTotalBuyins = Number.isFinite(statsBuyins) && statsBuyins > 0
+      ? statsBuyins
+      : sessionsBuyinSum;
+    const mappedStats = (rawStats || Array.isArray(rawSessions)) ? {
+      totalSessions: resolvedTotalSessions,
+      totalHours: resolvedTotalHours,
+      totalBuyins: resolvedTotalBuyins,
+      avgSession: (resolvedTotalSessions > 0 && resolvedTotalHours != null)
+        ? Math.round((resolvedTotalHours / resolvedTotalSessions) * 10) / 10
         : 0,
-      compBalance: rawStats.total_comps_earned ?? 0
+      compBalance: rawStats?.total_comps_earned ?? 0,
+      memberLevel: rawStats?.member_level || null,
+      currentStreak: rawStats?.current_streak ?? 0,
     } : null;
     const rawAchievements = profileData.success
       ? (profileData.data?.profile?.achievements || profileData.data?.achievements || [])

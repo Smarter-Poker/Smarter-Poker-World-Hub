@@ -151,7 +151,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
       const [publicRes, venueRes, promosRes, reviewsRes] = await Promise.all([
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/promotions?venue_id=${id}&active=true`).catch(() => ({ ok: false })),
+        fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false }))
       ]);
 
@@ -278,7 +278,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
             <h1 className="text-2xl font-bold">{venue.name}</h1>
             <p className="text-white/80 flex items-center gap-1 mt-1">
               <MapPin className="w-4 h-4" />
-              {venue.city}, {venue.state}
+              {[venue.city, venue.state].filter(Boolean).join(', ') || 'Live Poker Venue'}
             </p>
 
             {Number.isFinite(Number(venue.rating)) && Number(venue.rating) > 0 && (
