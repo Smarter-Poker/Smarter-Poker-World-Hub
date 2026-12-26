@@ -3187,6 +3187,12 @@
       "sha256": "50cf4a36c8108b262524e33d0eaea72a96cf02062bad53593645044b3df97bdf",
       "installedVersion": "20261226143408",
       "installedName": "offerwall_pays_a_transaction_once_and_its_ledger_is_server_only"
+    },
+    {
+      "path": "supabase/migrations/20261226144500_map_bankroll_ad_3_v10_copy_offer.sql",
+      "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
+      "installedVersion": "20261226150005",
+      "installedName": "map_bankroll_ad_3_v10_copy_offer"
     }
   ]
 }
