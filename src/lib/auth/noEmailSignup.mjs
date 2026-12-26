@@ -45,14 +45,13 @@ export async function holdSocialSignup({ accessToken, accountId, next, referralE
 
 /** What the player reads when the address could not be used. Never the raw provider text. */
 export function attachEmailError(error) {
-    const code = String(error?.code || error?.error_code || '').toLowerCase();
-    const text = String(error?.message || '');
-    if (error?.status === 429 || /rate_limit/.test(code) || /security purposes|rate limit/i.test(text)) {
+    const code = String(error?.code || '');
+    if (error?.status === 429) {
         return 'We Just Sent You A Link. Please Check Your Inbox And Spam Folder, Or Try Again In One Minute.';
     }
-    if (code === 'email_exists' || /already (?:been )?registered/i.test(text)) {
+    if (code === 'email_exists') {
         return 'That Email Already Has A Smarter.Poker Account. Please Sign In With It, Or Enter A Different Email.';
     }
-    if (/invalid/.test(code) || /invalid/i.test(text)) return 'Please Enter A Valid Email Address.';
+    if (code === 'email_address_invalid' || code === 'validation_failed') return 'Please Enter A Valid Email Address.';
     return 'We Could Not Send The Link. Please Try Again, Or Use Email Signup Below.';
 }
