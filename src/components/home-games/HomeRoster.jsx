@@ -61,6 +61,7 @@ function PlayerDetails({person,people,run,groupId}) {
   const [regular,setRegular]=useState(Boolean(person.regular));
   const [link,setLink]=useState('');
   const [copied,setCopied]=useState('');
+  const [confirmState,setConfirmState]=useState(null);
   const claimant=people.find(p=>p.id===person.claimant && !p.guest);
   const id=person.id;
   async function issue() {
@@ -85,9 +86,11 @@ function PlayerDetails({person,people,run,groupId}) {
     {person.guest && <>
       {claimant ? <>
         <small>Verify {claimant.name} ({claimant.id.slice(-6)}) Before Linking. History, Tags And Notes Will Move To Their Account. This Cannot Be Undone Here.</small>
-        <button type="button" onClick={()=>{
-          if (window.confirm('Link '+person.name+' To '+claimant.name+' And Merge Their History?')) run('approve',{id,claimant:claimant.id});
-        }}>Link To {claimant.name}</button>
+        <button type="button" onClick={()=>setConfirmState({
+          message:'Link '+person.name+' To '+claimant.name+' And Merge Their History?',
+          action:'approve',
+          payload:{id,claimant:claimant.id},
+        })}>Link To {claimant.name}</button>
       </> : <>
         <small>Share Privately With One Player. The Link Expires In Seven Days. They Must Join, Request A Match And Receive Your Approval.</small>
         <button type="button" onClick={issue}>{person.invited?'Replace':'Create'} Claim Link</button>
@@ -102,9 +105,18 @@ function PlayerDetails({person,people,run,groupId}) {
       {person.invited && <button type="button" onClick={async()=>{
         if (await run('revoke',{id})) setLink('');
       }}>Revoke Link Or Request</button>}
-      <button type="button" onClick={()=>{
-        if (window.confirm('Archive This Guest And Revoke Any Link?')) run('archive',{id});
-      }}>Archive Guest</button>
+      <button type="button" onClick={()=>setConfirmState({
+        message:'Archive This Guest And Revoke Any Link?',
+        action:'archive',
+        payload:{id},
+      })}>Archive Guest</button>
+      {confirmState && <div role="dialog" aria-modal="true" aria-label="Confirm Roster Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',marginTop:8}}>
+        <p>{confirmState.message}</p>
+        <div style={{display:'flex',gap:8,marginTop:8}}>
+          <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
+          <button type="button" onClick={()=>{const next=confirmState;setConfirmState(null);run(next.action,next.payload);}}>Confirm</button>
+        </div>
+      </div>}
     </>}
   </article>;
 }
