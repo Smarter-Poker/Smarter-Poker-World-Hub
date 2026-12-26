@@ -29,6 +29,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as exactEmailPattern from '../src/lib/security/exactEmailPattern.mjs';
 import { fakeDb, fakeRes, loadRoute, routeSource } from './helpers/route-harness.mjs';
 import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 
@@ -293,6 +294,7 @@ async function ensureProfile({ accountEmail, bodyEmail }) {
     apiErrorHandler: { reportApiError() {} },
     antiAbuse: { isDisposableEmail: () => false, normalizeEmail: (e) => String(e).toLowerCase(), hashEmail: () => 'h' },
     welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: false }) },
+    exactEmailPattern,
   }, touched);
   const route = await loadRoute('pages/api/auth/ensure-profile.js', { imports, globals: { process: { env: ENV } } });
   const res = fakeRes();

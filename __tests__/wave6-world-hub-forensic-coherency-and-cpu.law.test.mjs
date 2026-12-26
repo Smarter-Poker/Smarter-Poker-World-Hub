@@ -33,6 +33,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { exactEmailPattern } from '../src/lib/security/exactEmailPattern.mjs';
 import { describe, it } from 'node:test';
 
 import { stripComments } from '../scripts/ci/lib/rpc-calls.mjs';
@@ -841,6 +842,7 @@ describe('LAW: Wave 6 World Hub Forensic Coherency, Sargability, Realtime Scopin
       if (spec.includes('operationalAlerts')) return { authorizedAlert: (_req, secret) => secret === 'wave6-cron-secret-fixture' };
       if (spec.includes('decoyCredentials')) return { refuseIfDecoy: async () => false };
       if (spec.includes('pokerNewsCache') || spec.includes('newsArchiveServer')) return pokerNewsCacheMod;
+      if (spec.includes('exactEmailPattern')) return { exactEmailPattern };
       throw new Error(`Unexpected import in digest.js: ${spec}`);
     });
 

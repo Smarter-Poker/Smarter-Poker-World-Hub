@@ -20,6 +20,7 @@
  *   Body  : { action: 'test', testEmail, segment? }           -> send single [TEST] edition
  *           { action: 'queue_update', badge, title, summary, ctaUrl } -> queue custom Platform Upgrade
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
@@ -309,7 +310,7 @@ export default async function handler(req, res) {
                 const { data: profRows } = await sb
                     .from('profiles')
                     .select('id, username, diamonds, is_vip, vip_expires_at, player_number')
-                    .ilike('email', targetEmail)
+                    .ilike('email', exactEmailPattern(targetEmail))
                     .limit(1);
                 const prof = Array.isArray(profRows) ? profRows[0] : null;
                 if (prof?.id) {
