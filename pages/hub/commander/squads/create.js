@@ -72,8 +72,10 @@ export default function CreateSquadPage() {
       const res = await fetch('/api/commander/venues?commander_enabled=true');
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      const rows = data?.data?.venues || data?.venues;
-      if (data?.success && Array.isArray(rows)) {
+      const rows = Array.isArray(data.data?.venues)
+        ? data.data.venues
+        : (Array.isArray(data?.venues) ? data.venues : null);
+      if (data?.success && rows) {
         setVenues(rows);
       }
     } catch (err) {

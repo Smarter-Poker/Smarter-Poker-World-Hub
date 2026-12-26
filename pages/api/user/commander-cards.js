@@ -72,11 +72,12 @@ export default async function handler(req, res) {
     const venueIds = [...new Set(members.map((m) => m.venue_id).filter((v) => v !== null && v !== undefined))];
     const venueById = new Map();
 
-    if (venueIds.length > 0) {
+    for (let start = 0; start < venueIds.length; start += 50) {
+      const batch = venueIds.slice(start, start + 50);
       const { data: venues, error: venuesErr } = await supabase
         .from('poker_venues')
         .select('id, name, city, state, logo_url')
-        .in('id', venueIds);
+        .in('id', batch);
       if (venuesErr) {
         console.warn('[api/user/commander-cards] venues lookup warning:', venuesErr.message || venuesErr);
       } else {
