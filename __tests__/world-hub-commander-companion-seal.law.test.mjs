@@ -86,7 +86,7 @@ function deployedRewrite(pathname) {
 
 // ── 1. H-05: vercel.json & next.config.js Local Proxy Carve-Outs ─────────────
 
-test('H-05: vercel.json carves out all 4 hardened local Commander proxies BEFORE /api/commander/:path* without upstream re-shadowing', () => {
+test('H-05: vercel.json carves out local moderation & tournament proxies BEFORE /api/commander/:path* while canonical Home Games paths retain external ownership', () => {
   const vercel = JSON.parse(read('vercel.json'));
   const rewrites = vercel.rewrites || [];
   const catchAllIdx = rewrites.findIndex((r) => r.source === '/api/commander/:path*');
@@ -98,24 +98,6 @@ test('H-05: vercel.json carves out all 4 hardened local Commander proxies BEFORE
       sampleIn: `/api/commander/home-games/groups/${SAMPLE_UUID}/posts`,
       sampleOut: `/api/home-games/groups/${SAMPLE_UUID}/posts`,
       localFile: 'pages/api/home-games/groups/[id]/posts.js',
-    },
-    {
-      source: '/api/commander/home-games/groups/:id',
-      sampleIn: `/api/commander/home-games/groups/${SAMPLE_UUID}`,
-      sampleOut: `/api/home-games/groups/${SAMPLE_UUID}`,
-      localFile: 'pages/api/home-games/groups/[id].js',
-    },
-    {
-      source: '/api/commander/home-games/:id/posts',
-      sampleIn: `/api/commander/home-games/${SAMPLE_UUID}/posts`,
-      sampleOut: `/api/home-games/${SAMPLE_UUID}/posts`,
-      localFile: 'pages/api/home-games/[id]/posts.js',
-    },
-    {
-      source: '/api/commander/home-games/join/:code',
-      sampleIn: '/api/commander/home-games/join/ZZ0001',
-      sampleOut: '/api/home-games/join/ZZ0001',
-      localFile: 'pages/api/home-games/join/[code].js',
     },
     {
       source: '/api/commander/tournaments/:id/my-checkin',
@@ -149,14 +131,18 @@ test('H-05: vercel.json carves out all 4 hardened local Commander proxies BEFORE
     );
   }
 
-  // Non-carved Commander routes still proxy upstream
-  assert.equal(
-    deployedRewrite('/api/commander/responsible-gaming/limits'),
-    'https://commander.smarter.poker/api/responsible-gaming/limits',
-  );
+  // Canonical Home Games & non-carved Commander routes retain external ownership on commander.smarter.poker
+  for (const [samplePath, expectedUpstream] of [
+    [`/api/commander/home-games/${SAMPLE_UUID}/posts`, `https://commander.smarter.poker/api/home-games/${SAMPLE_UUID}/posts`],
+    [`/api/commander/home-games/groups/${SAMPLE_UUID}`, `https://commander.smarter.poker/api/home-games/groups/${SAMPLE_UUID}`],
+    ['/api/commander/home-games/join/ZZ0001', 'https://commander.smarter.poker/api/home-games/join/ZZ0001'],
+    ['/api/commander/responsible-gaming/limits', 'https://commander.smarter.poker/api/responsible-gaming/limits'],
+  ]) {
+    assert.equal(deployedRewrite(samplePath), expectedUpstream);
+  }
 });
 
-test('H-05: next.config.js fallback rewrites agree with vercel.json so local pages/api/commander/* run first in dev/self-hosted mode', async () => {
+test('H-05: next.config.js afterFiles and fallback rewrites agree with vercel.json carve-out boundary', async () => {
   const origLoad = Module._load;
   Module._load = function patched(request, ...rest) {
     if (request === '@ducanh2912/next-pwa') return { default: () => (c) => c };
@@ -170,12 +156,17 @@ test('H-05: next.config.js fallback rewrites agree with vercel.json so local pag
     Module._load = origLoad;
   }
   const rewrites = await config.rewrites();
-  assert.ok(
-    rewrites.afterFiles.some(
-      (r) => r.source === '/api/commander/tournaments/:id/my-checkin' && r.destination === '/api/commander-player-checkin/:id',
-    ),
-    'next.config.js afterFiles must route my-checkin through commander-player-checkin',
-  );
+  for (const [src, dest] of [
+    ['/api/commander/home-games/groups/:id/posts', '/api/home-games/groups/:id/posts'],
+    ['/api/commander/tournaments/:id/my-checkin', '/api/commander-player-checkin/:id'],
+    ['/api/commander/tournaments', '/api/commander-tournaments'],
+    ['/api/commander/tournaments/:path*', '/api/commander-tournaments/:path*'],
+  ]) {
+    assert.ok(
+      rewrites.afterFiles.some((r) => r.source === src && r.destination === dest),
+      `next.config.js afterFiles must route ${src} -> ${dest}`,
+    );
+  }
   assert.ok(
     rewrites.fallback.some(
       (r) => r.source === '/api/commander/:path*' && r.destination === 'https://commander.smarter.poker/api/:path*',
@@ -320,18 +311,29 @@ test('M-27: commander-invite/resolve.js never leaks raw plaintext email to unaut
   assert.equal(JSON.stringify(res.body).includes('secret.member@example.com'), false);
 });
 
-test('M-27: pages/api/commander/home-games/[id]/posts.js refuses POST into deactivated/archived home groups with 403', async () => {
-  let upstreamCalled = false;
+test('M-27: pages/api/commander/home-games/[id]/posts.js refuses GET on deactivated home groups with 403 and forwards POST directly to Commander without local DB reads', async () => {
+  let upstreamCalls = 0;
+  let dbCalls = 0;
   const inactiveDb = fakeDb({
     commander_home_groups: [{ id: SAMPLE_UUID, is_active: false }],
   });
 
   const route = await loadRoute('pages/api/commander/home-games/[id]/posts.js', {
     imports: {
-      supabaseServerClient: { createClient: () => inactiveDb },
+      supabaseServerClient: {
+        createClient: () => {
+          dbCalls += 1;
+          return inactiveDb;
+        },
+      },
       serverAuth: { getServerUserWithFallback: async () => ({ user: { id: 'u-1' }, error: null }) },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
-      socialPrivacyServer: { homeGameSocialWriteAccess: async () => ({ allowed: true }) },
+      socialPrivacyServer: {
+        homeGameSocialWriteAccess: async (_service, entity) => {
+          const row = inactiveDb.tables.commander_home_groups.find((g) => g.id === entity.linked_entity_id);
+          return { allowed: Boolean(row && row.is_active !== false) };
+        },
+      },
     },
     globals: {
       process: {
@@ -341,23 +343,36 @@ test('M-27: pages/api/commander/home-games/[id]/posts.js refuses POST into deact
           NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
         },
       },
-      fetch: async () => {
-        upstreamCalled = true;
-        return { status: 201, headers: { get: () => 'application/json' }, text: async () => '{"success":true}' };
+      fetch: async (url) => {
+        upstreamCalls += 1;
+        assert.equal(url, `https://commander.smarter.poker/api/home-games/${SAMPLE_UUID}/posts`);
+        return { status: 403, headers: { get: () => 'application/json' }, text: async () => '{"success":false,"error":"Group inactive"}' };
       },
     },
   });
 
-  const res = fakeRes();
+  // GET refuses deactivated home group locally with 403
+  const getRes = fakeRes();
+  await route.default({
+    method: 'GET',
+    query: { id: SAMPLE_UUID },
+    headers: { authorization: 'Bearer player-jwt' },
+  }, getRes);
+  assert.equal(getRes.statusCode, 403);
+  assert.equal(upstreamCalls, 0);
+
+  // POST forwards straight to canonical Commander with 0 local Supabase reads
+  dbCalls = 0;
+  const postRes = fakeRes();
   await route.default({
     method: 'POST',
     query: { id: SAMPLE_UUID },
     headers: { authorization: 'Bearer player-jwt' },
     body: { content: 'Hello archived group' },
-  }, res);
-
-  assert.equal(res.statusCode, 403);
-  assert.equal(upstreamCalled, false, 'must refuse deactivated group locally before calling upstream Commander');
+  }, postRes);
+  assert.equal(postRes.statusCode, 403);
+  assert.equal(upstreamCalls, 1);
+  assert.equal(dbCalls, 0, 'POST must forward directly to Commander with 0 local Supabase reads');
 });
 
 // ── 4. Venue Website URL Sanitization & Staff-401 Elimination ────────────────

@@ -5063,8 +5063,20 @@ const nextConfig = {
           destination: '/tools/who-wins-calculator',
         },
         {
+          source: '/api/commander/home-games/groups/:id/posts',
+          destination: '/api/home-games/groups/:id/posts',
+        },
+        {
           source: '/api/commander/tournaments/:id/my-checkin',
           destination: '/api/commander-player-checkin/:id',
+        },
+        {
+          source: '/api/commander/tournaments',
+          destination: '/api/commander-tournaments',
+        },
+        {
+          source: '/api/commander/tournaments/:path*',
+          destination: '/api/commander-tournaments/:path*',
         },
       ],
       fallback: [

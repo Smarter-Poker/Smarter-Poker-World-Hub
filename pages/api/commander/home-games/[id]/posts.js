@@ -18,29 +18,8 @@ export default async function handler(req, res) {
   if (typeof id !== 'string' || !UUID.test(id)) return res.status(400).json({ success: false, error: 'Valid Group Identifier Required' });
 
   // Canonical Commander retains post creation, validation and persistence.
-  // Refuse posting into deactivated/archived home groups locally (403) before
-  // relaying upstream. Do not replay a write when transport acknowledgment is uncertain.
+  // Do not replay a write when its transport acknowledgment is uncertain.
   if (req.method === 'POST') {
-    if (!req.headers.authorization) return res.status(401).json({ success: false, error: 'Authentication Required' });
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !serviceKey) return res.status(503).json({ success: false, error: 'Home Games Configuration Unavailable' });
-    try {
-      const service = createClient(url, serviceKey, OPTIONS);
-      const { data: group, error: groupErr } = await service
-        .from('commander_home_groups')
-        .select('id, is_active')
-        .eq('id', id)
-        .maybeSingle();
-      if (groupErr) throw groupErr;
-      if (!group || group.is_active === false) {
-        return res.status(403).json({ success: false, error: 'Home Game Group Is Inactive Or Archived' });
-      }
-    } catch (err) {
-      console.warn('[home-games posts] group check unavailable:', err?.code || err?.name || 'Error');
-      return res.status(503).json({ success: false, error: 'Home Game Group Status Unavailable' });
-    }
-
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
