@@ -216,3 +216,13 @@
 }
 
 .courseLessons [aria-disabled='true'] { color: var(--sd-silver); }
+.landing .resume {
+  background: linear-gradient(90deg, #031329fa 0%, #041429ed 48%, #06172c70),
+    url('/images/academy/graduate-poker-room.webp') center right / cover;
+}
+.chapters .goal { grid-column: 1/-1; color: var(--sd-silver); line-height: 1.35; font-size: .93rem; }
+.chapters button { align-content: start; }
+@media (max-width: 700px) {
+  .landing .resume { background-position: 68% center; }
+  .chapters .goal { font-size: 1rem; }
+}

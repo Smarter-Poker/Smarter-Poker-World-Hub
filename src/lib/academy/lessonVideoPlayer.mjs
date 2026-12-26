@@ -21,7 +21,7 @@ import { foundationHasSpanishCaptions } from '../../content/academy/englishOnlyC
 import { foundationMediaFilename } from '../../content/academy/videoEdition.mjs';
 
 /** Same-origin folders that hold Academy lesson media. */
-export const ACADEMY_MEDIA_PREFIXES = Object.freeze(['/academy/foundations/', '/academy/clips/', '/academy/course2/']);
+export const ACADEMY_MEDIA_PREFIXES = Object.freeze(['/academy/openers/', '/academy/foundations/', '/academy/clips/', '/academy/course2/']);
 
 export const PLAYBACK_RATES = Object.freeze([0.75, 1, 1.25, 1.5, 2]);
 
