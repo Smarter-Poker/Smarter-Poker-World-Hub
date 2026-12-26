@@ -20,6 +20,7 @@ import {
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
+import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../../../src/lib/security/imageHosts.js';
@@ -539,6 +540,13 @@ export default function HomeGamesByCity({
               id="home-games-city-faq"
             />
           </div>
+
+          <HomeGameSeoFooterKit
+            canonicalPath={`/hub/home-games/in/${stateSlug}/${citySlug}`}
+            title={`Poker Home Games In ${cityTitle}, ${stateCode}`}
+            slug={`city-${stateSlug}-${citySlug}`}
+            summary={`Find Active Poker Home Games In ${cityTitle}, ${stateCode} On Smarter.Poker Free For Hosts And Players. Local ${cityTitle} Hosts And Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Leaderboards.`}
+          />
         </div>
       </main>
     </>

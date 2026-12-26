@@ -570,6 +570,8 @@ export const STATIC_PAGES = [
   // Hub — Home Games
   { path: '/hub/home-games/in', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/home-games/near-me', priority: '0.8', changefreq: 'daily' },
+  { path: '/hub/home-games/host-guide', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/home-games/partners', priority: '0.85', changefreq: 'weekly' },
 ];
 
 export const GLOSSARY_PAGES = [

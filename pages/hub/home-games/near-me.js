@@ -31,6 +31,7 @@
 
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import Link from 'next/link';
 import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
@@ -762,6 +763,14 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </div>
           </PokerNearMePanelShell>
         )}
+        <div style={{ maxWidth: 980, margin: '24px auto 0', padding: '0 12px 40px' }}>
+          <HomeGameSeoFooterKit
+            canonicalPath="/hub/home-games/near-me"
+            title="Poker Home Games Near Me"
+            slug="near-me"
+            summary="Discover Active Poker Home Games Near You On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+          />
+        </div>
       </main>
     </div>
   );
