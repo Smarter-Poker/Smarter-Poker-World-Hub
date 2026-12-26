@@ -118,7 +118,6 @@ test('recovery requires authenticated explicit intent, normal return reads never
 import { exactVipSession, recentVipCheckout } from '../src/lib/store/vipCheckoutRecovery.mjs';
 import { subscriptionCheckoutOfferConfirmation } from '../src/lib/store/verifiedCheckoutUrl.mjs';
 import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO } from '../src/lib/store/vipSignupPromo.mjs';
-import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import runtime from '../src/lib/store/stripeRuntimeMode.js';
 
@@ -143,7 +142,7 @@ function discover(data = [open], reservation = {}, has_more = false) {
 
 test('discovering an interrupted checkout never creates payment or returns a hosted URL', async () => {
   const result = await discover();
-  assert.deepEqual(result,{state:'open', sessionId, requestId:'req_1234567890',plan:'monthly',due:100,comeback:false});
+  assert.deepEqual(result,{state:'open', sessionId, requestId:'req_1234567890',plan:'monthly',due:100});
   assert.deepEqual(await discover([{ ...open, status:'complete', payment_status:'paid'}]),
     {state:'receipt', sessionId});
   for (const patch of [{user_id:'other'}, {venue_id:'venue'}, {type:'diamonds'}])
@@ -176,17 +175,21 @@ test('a confirmed return must belong to the requesting customer, checkout and pr
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:'pk_live_sample'}).ready,false);
 });
 
-test('monthly v1 pins first month, expiration-independent recurring terms and distinct comeback consent', () => {
+test('monthly v1 pins first month, expiration-independent recurring terms and no other first-month price', () => {
   assert.equal(VIP_MONTHLY_VERSION,'monthly-usd-1-20-v1');
   assert.deepEqual([VIP_INTRO_OFFER.firstPeriodCents,VIP_INTRO_OFFER.regularCents,VIP_SIGNUP_PROMO.chips,
     VIP_SIGNUP_PROMO.diamonds,VIP_SIGNUP_PROMO.renewalChips,VIP_SIGNUP_PROMO.renewalDiamonds],[100,2000,25,500,20,500]);
-  const plan={id:'vip-monthly',interval:'month',price:20,comebackCents:VIP_COMEBACK_OFFER.firstPeriodCents};
+  const plan={id:'vip-monthly',interval:'month',price:20,introCents:VIP_INTRO_OFFER.firstPeriodCents};
   const review=subscriptionCheckoutOfferConfirmation(accountId,plan);
-  assert.equal(review.totalCents,1000);
+  assert.equal(review.totalCents,100);
   assert.equal(review.unitCents,2000);
-  assert.equal(review.comebackCents,1000);
-  for(const patch of [{introCents:100},{price:19.99},{interval:'year'},{comebackCents:100}])
+  assert.equal(review.introCents,100);
+  for(const patch of [{introCents:1000},{price:19.99},{interval:'year'}])
     assert.equal(subscriptionCheckoutOfferConfirmation(accountId,{...plan,...patch}),null);
+  // No $10 first month (Dan, 2026-12-25): a plan that asks for one is reviewed at the regular $20.
+  const regular=subscriptionCheckoutOfferConfirmation(accountId,{id:'vip-monthly',interval:'month',price:20,['comeback'+'Cents']:1000});
+  assert.equal(regular.totalCents,2000);
+  assert.deepEqual(Object.keys(regular).filter(key=>/cents/i.test(key)).sort(),['totalCents','unitCents']);
   const api=readFileSync('pages/api/store/create-checkout-session.js','utf8');
   assert.match(api,/req.headers\['x-vip-terms'\] !== VIP_MONTHLY_VERSION/);
   assert.match(api,/resume !== matchingSession.id/);

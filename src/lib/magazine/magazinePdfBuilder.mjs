@@ -30,6 +30,7 @@ import {
     magazineReaderHandForPage,
     normalizeIssueManifest,
     stripMagazineDashes,
+    MAGAZINE_FREE_TOOL_COUNT,
 } from './magazineSchema.mjs';
 import { padPagesToSignature } from './magazineImposition.mjs';
 import { MAGAZINE_ITEM_QR_IN, isMagazineFeatureLinkKind, magazineFeatureItemQrUrl } from './magazineFeatureLinks.mjs';
@@ -903,7 +904,7 @@ function renderBackCoverPdfPage(doc, page, issueMeta) {
     );
 
     const pillars = [
-        { badge: '42 FREE TOOLS', title: 'Pro Equity, ICM & Push-Fold Calculators', desc: 'Instant Browser Math For Tournaments And Cash Games.' },
+        { badge: `${MAGAZINE_FREE_TOOL_COUNT} FREE TOOLS`, title: 'Pro Equity, ICM & Push-Fold Calculators', desc: 'Instant Browser Math For Tournaments And Cash Games.' },
         { badge: 'POKER NEAR ME', title: 'Live Cardroom Games & 60-Day Series Radar', desc: 'Verified Tables, Daily Guarantees, And Major Stops.' },
         { badge: 'GTO HAND LAB', title: 'Interactive NLH, ICM & PLO5 Solver Trees', desc: 'Drill Real Championship Spots With EV Diagnostics.' },
         { badge: 'CLUB ID 25450', title: 'Nightly Kings Club Action & Leaderboards', desc: 'Compete In Spins, Heads-Up, And Championship Majors.' },
@@ -1670,7 +1671,9 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
         ? 'Advertisement'
         : (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker
           ? page.kicker
-          : page?.department;
+          : (kind === 'cover_feature' || kind === 'secondary_feature') && page?.kicker
+            ? `${page?.department || 'Features'} • ${page.kicker}`
+            : page?.department;
     doc.text(toPdfSafeText(sectionLabel, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
 
     doc.setFont('times', 'bold');

@@ -87,7 +87,7 @@ export function relaunchSms({ username, owed, clubCode }) {
  * anything not reached stays pending and goes out on the next hourly fire.
  */
 export async function runRelaunchNotice(sb, { sendEmail, sendSms, log = () => {}, deadline = Date.now() + 50000 } = {}) {
-    const summary = { pending: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, muted: 0, deferred: 0, errors: [] };
+    const summary = { pending: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, muted: 0, held: 0, blocked: 0, deferred: 0, errors: [] };
     const { data: rows, error } = await sb.rpc('fn_sp_relaunch_notice_pending', { p_limit: 200 });
     if (error) { summary.errors.push(`pending: ${error.message}`); return summary; }
     summary.pending = (rows || []).length;
@@ -123,8 +123,11 @@ export async function runRelaunchNotice(sb, { sendEmail, sendSms, log = () => {}
             const res = await sendEmail({ to: [r.email], subject: msg.subject, html: msg.html, text: msg.text,
                 idempotencyKey: `tournament-relaunch-20261105-${r.user_id}`, from: RELAUNCH_FROM,
                 headers: { 'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>` } });
-            if (res?.ok) summary.emails_sent++; else summary.emails_failed++;
-            await mark(r.user_id, 'email', !!res?.ok, res?.ok ? null : String(res?.error || 'unknown'));
+            if (res?.held) summary.held++; // no receipt: the next hourly run asks again
+            else {
+                if (res?.ok) summary.emails_sent++; else if (res?.blocked) summary.blocked++; else summary.emails_failed++;
+                await mark(r.user_id, 'email', !!res?.ok, res?.ok ? null : String(res?.error || 'unknown'));
+            }
         }
         if (r.need_sms && r.phone) {
             const to = sendablePhone(r.phone);
@@ -132,9 +135,10 @@ export async function runRelaunchNotice(sb, { sendEmail, sendSms, log = () => {}
             else if (textedPhones.has(to)) { summary.texts_duplicate_phone = (summary.texts_duplicate_phone || 0) + 1; await mark(r.user_id, 'sms', false, 'duplicate_phone'); }
             else {
                 textedPhones.add(to);
-                const res = await sendSms(relaunchSms({ username: r.username, owed, clubCode: r.club_code }), { to, sb });
+                const res = await sendSms(relaunchSms({ username: r.username, owed, clubCode: r.club_code }), { to, sb, messageKey: `tournament-relaunch-20261105-${r.user_id}` });
+                if (res?.held) { summary.held++; continue; }
                 const timedOut = /timeout|timed out|aborted/i.test(String(res?.error || ''));
-                if (res?.ok) summary.texts_sent++; else summary.texts_failed++;
+                if (res?.ok) summary.texts_sent++; else if (res?.blocked) summary.blocked++; else summary.texts_failed++;
                 // A text has no idempotency key: a timeout is never resent.
                 // On success the detail is Twilio's message id, so the carrier's final
                 // result (sms_delivery_receipts) can be joined to this player.

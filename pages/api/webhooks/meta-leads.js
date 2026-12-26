@@ -12,6 +12,7 @@
  *   (Meta Conversions API for CRM matching on signup), and fires an idempotent
  *   instant abandoned-lead recovery email via Resend.
  */
+import { latestSendTime } from '../../../src/lib/promoCampaigns/sendRules.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
@@ -147,6 +148,22 @@ export default async function handler(req, res) {
     // Every Meta Lead Ad defaults to 25 Promo Chips unless explicitly classified as ticket35 (Dan 2026-12-21).
     if (!offerType) {
       offerType = 'chips25';
+    }
+    // Auto-register newly observed Meta ad creatives (e.g. duplicated "... - Copy" ads)
+    // in club_invite_ad_offer_map without overwriting explicit operator mappings.
+    if (supabase && adId && (offerType === 'chips25' || offerType === 'ticket35')) {
+      try {
+        await supabase
+          .from('club_invite_ad_offer_map')
+          .upsert(
+            {
+              ad_or_campaign_id: adId,
+              offer_type: offerType,
+              label: (adName || adId).slice(0, 160),
+            },
+            { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true }
+          );
+      } catch { /* non-blocking ad_offer_map auto-registration */ }
     }
     const prefillBase = {
       firstName,
@@ -345,7 +362,7 @@ export default async function handler(req, res) {
             html: d1.html,
             text: d1.text,
             idempotencyKey: d1.idempotencyKey,
-            scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+            scheduledAt: latestSendTime(nowMs + 24 * 60 * 60 * 1000).toISOString(),
             retryOn429: true,
           });
           if (d1Res.ok && d1Res.id) {
@@ -375,7 +392,7 @@ export default async function handler(req, res) {
             html: d3.html,
             text: d3.text,
             idempotencyKey: d3.idempotencyKey,
-            scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+            scheduledAt: latestSendTime(nowMs + 71 * 60 * 60 * 1000).toISOString(),
             retryOn429: true,
           });
           if (d3Res.ok && d3Res.id) {

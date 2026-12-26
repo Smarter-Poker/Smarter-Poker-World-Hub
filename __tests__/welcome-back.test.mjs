@@ -48,7 +48,7 @@ test('every awarded player gets an email and, with a phone on file, a text; both
     assert.deepEqual(emails[0].to, ['phil@example.com']);
     assert.equal(emails[0].idempotencyKey, 'welcome-back-u1');
     assert.equal(emails[0].from, WELCOME_BACK_FROM, 'players hear from noreply@, not the owner alerts address');
-    assert.match(emails[0].subject, /25 free chips are waiting for you, Philivey/);
+    assert.match(emails[0].subject, /^25 Free Chips Were Added To Your KINGS CLUB Wallet, Philivey$/);
     assert.match(emails[0].html, /KINGS CLUB/);
     assert.equal(texts.length, 1, 'Breezy has no phone, so no text');
     assert.equal(texts[0][1].to, '+13125550001');
@@ -127,6 +127,15 @@ test('phones are dialled as E.164 and junk is skipped', () => {
     assert.equal(sendablePhone('07700900123'), null, 'a trunk-zero national number cannot be dialed from here');
     assert.equal(sendablePhone('12345'), null);
     assert.equal(sendablePhone(null), null);
+});
+
+test('the chips message is true for a player who has already played', () => {
+    // 44 of 111 of these in a week reached a player who had already taken a seat (2026-12-26).
+    const e = welcomeBackEmail({ username: 'Phil', club: 'KINGS CLUB' });
+    for (const words of [e.subject, e.text, e.html, welcomeBackSms({ username: 'Phil', club: 'KINGS CLUB' })]) {
+        assert.doesNotMatch(words, /not played|first hand|waiting for you|just (added|landed)/i);
+        assert.match(words, /25 free chips/i);
+    }
 });
 
 test('the messages name the club, the amount and the link, and the email escapes names', () => {

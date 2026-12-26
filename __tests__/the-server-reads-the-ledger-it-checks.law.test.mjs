@@ -4,10 +4,12 @@
 // 20261222180335 had already taken that right away from the server, and each
 // route read the refusal as "no rows": the chargeback check counted 0 for
 // everyone, and the partner P&L showed zeros. No alert existed for it.
+import { stampCatalogRowClickUrl } from '../src/lib/offerwall/feed/aggregate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
+import { openTask } from '../src/lib/offerwall/openTask.mjs';
 import { LEDGER_ALERT, LEDGER_ALERT_SOURCE, checkLedgerReadable } from '../src/lib/offerwall/ledgerReadAlert.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -53,7 +55,7 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
         reportLedgerUnreadable: async (error, reader) => { alerts.push({ code: error?.code, reader }); },
       },
-      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
     },
     real: [
       '../../../src/lib/offerwall/activity.mjs',
@@ -63,6 +65,10 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/adapters/offery.mjs',
       '../../../src/lib/offerwall/providers.mjs',
       '../../../src/lib/offerwall/launchInspect.mjs',
+      '../../../src/lib/offerwall/samePerson.mjs',
+      '../../../src/lib/offerwall/taskStanding.mjs',
+      '../../../src/lib/offerwall/listedTerms.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
     ],
   });
   const res = fakeRes();
@@ -86,15 +92,25 @@ test('a readable ledger with no reversals still launches', async () => {
   assert.deepEqual(alerts, []);
 });
 
-test('the player page stops on that answer instead of opening the partner page', () => {
-  const page = readFileSync(new URL('../src/components/diamond-store/UnifiedEarnFeed.jsx', import.meta.url), 'utf8');
-  assert.match(page, /response\.status === 503 && data\?\.code === 'ledger_unreadable'\) \{\s*setLaunchNotice\([^;]*;\s*return;/);
+test('the player page stops on that answer instead of opening the partner page', async () => {
+  const asked = [];
+  const answer = await openTask({ id: 'offery:1', provider: 'offery', title: 'A', clickUrl: 'https://offery.io/c' }, {
+    token: 't',
+    outboundPath: () => null,
+    fetchImpl: async (path) => {
+      asked.push(path);
+      return { ok: false, status: 503, json: async () => ({ code: 'ledger_unreadable', error: 'We Could Not Check Your Offer History. Please Try Again In A Moment.' }) };
+    },
+  });
+  assert.deepEqual([answer.mode, answer.retry, answer.error], ['refused', true, 'We Could Not Check Your Offer History. Please Try Again In A Moment.']);
+  assert.equal(asked.length, 1, 'no start is recorded');
 });
 
 test('the admin P&L is absent, not zero, when the ledger is refused', async () => {
   const route = await loadRoute('pages/api/admin/micro-task-health.js', {
     doubles: {
       '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (fn) => fn },
+      '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
       '../../../src/lib/supabaseServerClient': {
         createClient: () => ({ from: (table) => query(table === 'offerwall_ledger' ? REFUSED : { data: [], error: null }) }),
       },

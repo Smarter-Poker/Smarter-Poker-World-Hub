@@ -33,6 +33,7 @@
  *               `DTSTAMP` + `SEQUENCE:0`, cold-lead `subscribed_at` cutoff, and mobile
  *               `NewsletterCaptureBar` layout + `alwaysVisible` resubscribe mode.
  */
+import { exactEmailPattern } from '../src/lib/security/exactEmailPattern.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -133,7 +134,7 @@ test('FP LAW 2: subscribe.js uses wildcard-escaped .ilike() without maybeSingle(
         /\.maybeSingle\(\)/,
         'pages/api/news/subscribe.js must never call .maybeSingle() on subscriber lookups because duplicate legacy rows throw PGRST116'
     );
-    assert.match(subSrc, /escapeIlikePattern/, 'pages/api/news/subscribe.js must escape % and _ wildcards before .ilike()');
+    assert.match(subSrc, /exactEmailPattern/, 'pages/api/news/subscribe.js must escape % and _ wildcards before .ilike()');
     assert.match(subSrc, /subscribed_at:\s*nowIso/, 'pages/api/news/subscribe.js must stamp subscribed_at on active inserts');
     assert.match(subSrc, /getServerUserWithFallback/, 'pages/api/news/subscribe.js must support authenticated session fallback');
 
@@ -146,11 +147,11 @@ test('FP LAW 2: subscribe.js uses wildcard-escaped .ilike() without maybeSingle(
         .replace(/^export\s+function\s+/gm, 'function ');
     const sandbox = { Buffer, crypto, process, exports: {} };
     vm.runInNewContext(
-        `${snippet}\nexports.escapeIlikePattern = escapeIlikePattern;\nexports.makeUnsubscribeToken = makeUnsubscribeToken;\nexports.verifyUnsubscribeToken = verifyUnsubscribeToken;`,
+        `${snippet}\nexports.makeUnsubscribeToken = makeUnsubscribeToken;\nexports.verifyUnsubscribeToken = verifyUnsubscribeToken;`,
         sandbox
     );
-    const { escapeIlikePattern, makeUnsubscribeToken, verifyUnsubscribeToken } = sandbox.exports;
-    assert.equal(escapeIlikePattern('dan_poker%vip@gmail.com'), 'dan\\_poker\\%vip@gmail.com');
+    const { makeUnsubscribeToken, verifyUnsubscribeToken } = sandbox.exports;
+    assert.equal(exactEmailPattern('dan_poker%vip@gmail.com'), 'dan\\_poker\\%vip@gmail.com');
 
     const savedSecret = process.env.NEWSLETTER_UNSUBSCRIBE_SECRET;
     process.env.NEWSLETTER_UNSUBSCRIBE_SECRET = 'forensic-law-test-secret-20261125';

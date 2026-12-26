@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { US_STATE_REGISTRY, dailyTournamentsStatePath } from '../../lib/seo/usDailyTournamentStates.mjs';
 
 const GEO_SESSION_KEY = 'sp_edge_geo_v1';
@@ -87,11 +88,14 @@ export default function SmarterGeoNearYouStrip({ mode = 'daily-tournaments' }) {
 
   const handleUnlockClick = () => {
     if (typeof window === 'undefined') return;
+    const tag = `${mode}-${stateSlug}`;
+    trackSeoFunnelEvent('seo_geo_strip_cta_clicked', { mode, state: stateSlug, unlock_key: tag });
     window.dispatchEvent(
       new CustomEvent('sp:open-quick-signup', {
         detail: {
           source: 'geo-near-you-strip',
-          context: `${mode}:${stateSlug}`,
+          unlockKey: tag,
+          context: tag,
           redirectPath,
           title: isRoomsMode
             ? `Save ${stateName} Poker Rooms Free`

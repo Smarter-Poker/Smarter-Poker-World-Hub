@@ -28,7 +28,7 @@ export function funnelHealthEvents(health, openRows, nowMs) {
   const firing = issues.filter((i) => !open.has(i.code)).map((i) => ({
     source: FUNNEL_HEALTH_SOURCE, event_key: `${ALERTNAME}:${i.code}:${day}`, alertname: ALERTNAME,
     status: 'firing', severity: i.severity || 'warning',
-    payload: { subject: i.code, summary: i.message, detail: health.metrics || null },
+    payload: { problem_key: `${ALERTNAME}:${i.code}`, subject: i.code, summary: i.message, detail: health.metrics || null },
   }));
   const ended = openRows
     .filter((r) => !now.has(r.payload?.subject) && !unread.has(r.payload?.subject))
@@ -41,6 +41,36 @@ export function funnelHealthEvents(health, openRows, nowMs) {
       },
     }));
   return [...firing, ...ended];
+}
+
+/**
+ * The low chips notice, watched here because it is the one place in this hourly
+ * job that opens an alert and closes it again. On 2026-12-25 its first send
+ * failed four times, was only logged, and the run still answered success. One
+ * list, one stage or one receipt that fails is enough: the others going out must
+ * not hide it. `promoLimit` is what the one-a-day limit could not do
+ * (promoLimit.mjs), and it holds promotions back while it fails. Pure.
+ */
+export function withLowChipsHealth(health, lowChips, promoLimit = null) {
+  const why = lowChips?.error
+    || (lowChips?.failedStages?.length ? `every send failed for: ${lowChips.failedStages.join(', ')}` : null)
+    || (lowChips?.failed > 0 && !(lowChips.emailed + lowChips.texted + lowChips.pushed) ? `all ${lowChips.failed} sends failed` : null)
+    || (lowChips?.skipped?.claim_failed ? `${lowChips.skipped.claim_failed} notice(s) could not be claimed` : null)
+    || (lowChips?.skipped?.receipt_not_saved ? `${lowChips.skipped.receipt_not_saved} receipt(s) could not be saved` : null);
+  const limit = promoLimit?.errors?.length ? promoLimit.errors : null;
+  if (!why && !limit) return health;
+  return {
+    ...health,
+    issues: [...(health?.issues || []),
+      ...(why ? [{
+        code: 'low_chips_notice_failed', severity: 'critical',
+        message: `Players who are out of chips, low, or holding free chips are not being told: ${why}`,
+      }] : []),
+      ...(limit ? [{
+        code: 'promo_limit_failed', severity: 'critical',
+        message: `The one promotional message a day limit is failing, so promotional messages are held back: ${limit.join('; ').slice(0, 600)}`,
+      }] : [])],
+  };
 }
 
 /** Throws when the store cannot be read or written; the next hourly run tries again. */

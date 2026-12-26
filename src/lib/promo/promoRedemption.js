@@ -115,8 +115,8 @@ export async function recordRewardApplied(db, redemptionId, reward) {
 
 /**
  * Promo codes never grant VIP (Dan, 2026-12-17, verbatim: "$1 VIP ONLY COVERS
- * EVERYTHING"). VIP is only ever bought: the $1 first month, the $10 comeback
- * and $20 monthly Card subscription, the paid Diamond and gift terms and
+ * EVERYTHING"). VIP is only ever bought: the $1 first month and the
+ * $20 monthly Card subscription, the paid Diamond and gift terms and
  * Lifetime. These reward types used to write is_vip / vip_expires_at through
  * grantVipUntil (deleted with this change): `vip_days` (VIP30), `vip_trial`,
  * `free_trial` and `lifetime_commander_club_vip` (TODDERFORLIFE). A code that
@@ -127,6 +127,25 @@ export async function recordRewardApplied(db, redemptionId, reward) {
 export const VIP_PROMO_REWARD_TYPES = Object.freeze(['vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip']);
 
 export const VIP_IS_ONLY_BOUGHT_MESSAGE = 'Promo Codes No Longer Include VIP. VIP Is Only Available As A Membership You Join, Starting At $1 For The First Month.';
+
+/** The reward types a redemption really pays. Any other is refused and its claim given back. */
+export const PAID_PROMO_REWARD_TYPES = Object.freeze(['signup_bonus', 'diamonds']);
+
+/** Large Diamond codes need a verified phone, on every page that redeems one. */
+export function promoRewardNeedsPhone(rewardType, rewardValue) {
+    return PAID_PROMO_REWARD_TYPES.includes(rewardType) && rewardValue >= 500;
+}
+export const PROMO_PHONE_REFUSAL = Object.freeze({
+    success: false,
+    error: 'Verify Your Phone Number In Settings To Redeem This Code.',
+    requiresPhoneVerification: true,
+});
+export async function phoneIsVerified(supabase, userId) {
+    const { data } = await supabase.from('profiles').select('phone_verified').eq('id', userId).maybeSingle();
+    return data?.phone_verified === true;
+}
+
+export const PROMO_REWARD_NOT_AVAILABLE_MESSAGE = 'This Promo Code Has No Reward To Give Right Now. Nothing Was Used.';
 
 export function promoRewardGrantsVip(rewardType) {
     return VIP_PROMO_REWARD_TYPES.includes(String(rewardType || ''));

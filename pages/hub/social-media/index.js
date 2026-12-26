@@ -844,17 +844,6 @@ const PostCard = React.memo(
 
           // Secondary operations: notifications (isolated — failure must NOT affect comment UX)
           try {
-            // Trigger reply notification
-            if (parentInfo && parentInfo.authorId !== currentUserId) {
-              const { error: err_notifications_h99dp } = await supabase.from('notifications').insert({
-                user_id: parentInfo.authorId,
-                type: 'reply',
-                message: `replied to your comment`,
-                data: { actor_id: currentUserId, reference_id: post.id },
-              });
-              if (err_notifications_h99dp) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_h99dp.message);
-            }
-
             // Phase 28 Fix: Trigger mention notifications
             const mentions = commentText.match(/@([\w.]+)/g);
             if (mentions && mentions.length > 0) {
@@ -867,18 +856,19 @@ const PostCard = React.memo(
                 // in-list: bounded to 50 deduplicated handles above
                 .in('username', usernames);
               if (mentionedUsers && mentionedUsers.length > 0) {
-                // Filter out self-mentions — don't notify yourself
-                const notifications = mentionedUsers
+                // A row in mentions is what tells the player: the database writes the
+                // notice (trg_notify_mention). A browser may not insert notifications.
+                const rows = mentionedUsers
                   .filter((u) => u.id !== currentUserId)
                   .map((u) => ({
-                    user_id: u.id,
-                    type: 'mention',
-                    message: `mentioned you in a comment`,
-                    data: { actor_id: currentUserId, reference_id: post.id },
+                    post_id: post.id,
+                    comment_id: data.id,
+                    mentioned_user_id: u.id,
+                    mentioned_by_id: currentUserId,
                   }));
-                if (notifications.length > 0) {
-                  const { error: err_notifications_fvbj9 } = await supabase.from('notifications').insert(notifications);
-                  if (err_notifications_fvbj9) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_fvbj9.message);
+                if (rows.length > 0) {
+                  const { error: mentionError } = await supabase.from('mentions').insert(rows);
+                  if (mentionError) console.warn('[Social] Mention was not recorded:', mentionError.message);
                 }
               }
             }
@@ -6617,12 +6607,20 @@ function SocialMediaPage() {
           // Notify other views/tabs of new like
           busEmit.socialPostLiked(postId, user.id, { added: true, reactionType: type || 'like' });
         } else {
-          // Change reaction type on existing like (no count change — no INSERT/DELETE, no trigger)
-          const { error: err_social_likes_x89sm } = await supabase
+          // Swap: add the new reaction, then remove the old one. An UPDATE here
+          // changed nothing and reported no error (no rule allows it).
+          const reaction = type || 'like';
+          const { error: addError } = await supabase
             .from('social_likes')
-            .update({ reaction_type: type || 'like' })
-            .eq('id', existing.id);
-          if (err_social_likes_x89sm) console.warn('[Supabase] Silent mutation failed in social_likes:', err_social_likes_x89sm.message);
+            .upsert({ post_id: postId, user_id: user.id, reaction_type: reaction }, { onConflict: 'post_id,user_id,reaction_type', ignoreDuplicates: true });
+          if (addError) throw new Error(addError.message);
+          const { error: removeError } = await supabase
+            .from('social_likes')
+            .delete()
+            .eq('post_id', postId)
+            .eq('user_id', user.id)
+            .neq('reaction_type', reaction);
+          if (removeError) throw new Error(removeError.message);
 
           // Notify other views/tabs of reaction swap (added:null = no count change)
           busEmit.socialPostLiked(postId, user.id, { added: null, reactionType: type || 'like' });

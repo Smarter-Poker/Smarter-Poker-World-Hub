@@ -1,18 +1,16 @@
 /**
  * Rate Table - Player Hub
  * /hub/commander/rate-table
- * Players rate table atmosphere after a session
+ * Players rate table atmosphere after a session, with guided selector when opened directly
  */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import useSWR from 'swr';
 import { useRouter } from 'next/router';
-import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
-// 2026-07-25 audit fix: use the standard auth helper ('smarter-poker-auth' key)
-// instead of the nonexistent 'sb-access-token' localStorage key.
-import { getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
-  ArrowLeft, Flame, Smile, Zap, Star, Send, CheckCircle2, Loader2
+  ArrowLeft, Flame, Smile, Zap, Star, Send, CheckCircle2, Loader2, MapPin
 } from 'lucide-react';
 
 const LABELS = {
@@ -24,22 +22,95 @@ const LABELS = {
 export default function RateTable() {
   const router = useRouter();
   const { venue_id, table_number, game_type, stakes } = router.query;
+  const { checking: authChecking } = useRequireAuth('/hub/commander/rate-table');
+
+  const [selectedVenueId, setSelectedVenueId] = useState('');
+  const [selectedTableNumber, setSelectedTableNumber] = useState('');
+  const [selectedGameType, setSelectedGameType] = useState('');
+  const [selectedStakes, setSelectedStakes] = useState('');
   const [action, setAction] = useState(3);
   const [friendly, setFriendly] = useState(3);
   const [pace, setPace] = useState(3);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
-  // 2026-07-25 audit fix: submit errors were swallowed - surface them.
   const [error, setError] = useState(null);
 
-  const getToken = () => typeof window !== 'undefined' ? getAccessToken() : null;
+  useEffect(() => {
+    if (!router.isReady) return;
+    if (venue_id) setSelectedVenueId(String(venue_id));
+    if (table_number) setSelectedTableNumber(String(table_number));
+    if (game_type) setSelectedGameType(String(game_type));
+    if (stakes) setSelectedStakes(String(stakes));
+  }, [router.isReady, venue_id, table_number, game_type, stakes]);
+
+  const needsContext = router.isReady && (!venue_id || !table_number);
+
+  const { data: selectorData } = useSWR(
+    !authChecking && needsContext ? 'commander:rate-table:context' : null,
+    async () => {
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const [sessRes, venuesRes] = await Promise.all([
+        token
+          ? fetch('/api/commander/sessions?status=all&limit=10', { headers }).catch(() => ({ ok: false }))
+          : Promise.resolve({ ok: false }),
+        fetch('/api/commander/venues?commander_enabled=true&limit=50').catch(() => ({ ok: false })),
+      ]);
+      const [sessJson, venuesJson] = await Promise.all([
+        sessRes.ok ? sessRes.json().catch(() => ({})) : {},
+        venuesRes.ok ? venuesRes.json().catch(() => ({})) : {},
+      ]);
+      const recentSessions = sessJson?.success
+        ? (sessJson.data?.sessions || sessJson.sessions || []).filter((s) => s?.venue_id)
+        : [];
+      const venues = venuesJson?.success && Array.isArray(venuesJson.data?.venues)
+        ? venuesJson.data.venues
+        : [];
+      return { recentSessions, venues };
+    }
+  );
+
+  const recentSessions = selectorData?.recentSessions || [];
+  const availableVenues = selectorData?.venues || [];
+
+  // Auto-select most recent session if opened queryless and nothing chosen yet
+  useEffect(() => {
+    if (!selectedVenueId && recentSessions.length > 0) {
+      const first = recentSessions[0];
+      setSelectedVenueId(String(first.venue_id));
+      if (!selectedTableNumber && first.table_number) {
+        setSelectedTableNumber(String(first.table_number));
+      }
+      if (!selectedGameType && first.game_type) setSelectedGameType(String(first.game_type));
+      if (!selectedStakes && first.stakes) setSelectedStakes(String(first.stakes));
+    }
+  }, [recentSessions, selectedVenueId, selectedTableNumber, selectedGameType, selectedStakes]);
+
+  const effectiveVenueId = selectedVenueId || (venue_id ? String(venue_id) : '');
+  const effectiveTableNumber = selectedTableNumber || (table_number ? String(table_number) : '');
+  const parsedTableNum = parseInt(effectiveTableNumber, 10);
+  const validTableNum = Number.isInteger(parsedTableNum) && parsedTableNum >= 1 && parsedTableNum <= 200;
+
+  const handleSelectRecentSession = (sess) => {
+    setSelectedVenueId(String(sess.venue_id || ''));
+    setSelectedTableNumber(sess.table_number ? String(sess.table_number) : '');
+    setSelectedGameType(sess.game_type ? String(sess.game_type) : '');
+    setSelectedStakes(sess.stakes ? String(sess.stakes) : '');
+    setError(null);
+  };
 
   const handleSubmit = async () => {
+    if (!router.isReady) return;
+    if (!effectiveVenueId) {
+      setError('Select A Poker Venue Before Submitting Your Rating.');
+      return;
+    }
+    if (!validTableNum) {
+      setError('Enter A Valid Table Number (1 To 200) Before Submitting.');
+      return;
+    }
 
-  if (!router.isReady) return null;
-
-    if (!venue_id || !table_number) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -52,29 +123,29 @@ export default function RateTable() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          venue_id,
-          table_number: parseInt(table_number),
+          venue_id: effectiveVenueId,
+          table_number: parsedTableNum,
           action_level: action,
           friendliness: friendly,
           pace,
-          game_type: game_type || null,
-          stakes: stakes || null,
+          game_type: selectedGameType || game_type || null,
+          stakes: selectedStakes || stakes || null,
           comment: comment.trim() || null
         })
       });
-      // 2026-07-25 audit fix: surface submit failures instead of swallowing them.
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
         setDone(true);
       } else {
-        const msg = json.error?.message || (typeof json.error === 'string' ? json.error : '') || `Failed to submit rating (${res.status})`;
+        const msg = json.error?.message || (typeof json.error === 'string' ? json.error : '') || `Failed To Submit Rating (${res.status})`;
         setError(msg);
       }
     } catch (err) {
       console.warn(err);
       setError('Connection Error. Please Try Again.');
+    } finally {
+      setSubmitting(false);
     }
-    finally { setSubmitting(false); }
   };
 
   const RatingSlider = ({ label, value, onChange, config }) => {
@@ -124,9 +195,15 @@ export default function RateTable() {
     );
   }
 
+  const headerTitle = validTableNum ? `Rate Table ${parsedTableNum}` : 'Rate A Table';
+
   return (
     <CommanderPageShell>
-      <Head><title>Rate Table | Smarter.Poker</title></Head>
+      <SEOHead
+        title="Rate Table"
+        description="Smarter.Poker - The Future Of The Game."
+        noindex={true}
+      />
       <div className="cmd-page min-h-screen">
         <div className="cmd-back-row">
           <button className="cmd-back-link" type="button" onClick={() => router.back()} aria-label="Back">
@@ -140,14 +217,94 @@ export default function RateTable() {
               <Star size={22} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h1>Rate Table {table_number}</h1>
-              {game_type && <p className="text-sm">{game_type} {stakes}</p>}
+              <h1>{headerTitle}</h1>
+              {(selectedGameType || game_type) && (
+                <p className="text-sm">{selectedGameType || game_type} {selectedStakes || stakes}</p>
+              )}
             </div>
           </div>
         </header>
 
         <div className="px-4 pb-6 max-w-[480px] mx-auto flex flex-col gap-3">
           <p className="text-sm text-[#BDD0E2] text-center">How Was The Game?</p>
+
+          {/* Guided Venue & Table Selector when opened without query params */}
+          {(!venue_id || !table_number) && (
+            <div className="cmd-panel p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <MapPin size={18} color="#86DAFF" aria-hidden="true" />
+                <span className="font-bold text-[15px] text-[#F2F7FF]">Select Venue &amp; Table</span>
+              </div>
+
+              {recentSessions.length > 0 && (
+                <div>
+                  <p className="text-xs text-[#9FB3C8] mb-1.5">Recent Sessions</p>
+                  <div className="flex flex-col gap-1.5">
+                    {recentSessions.slice(0, 3).map((sess) => {
+                      const venueLabel = sess.venue_name || sess.poker_venues?.name || `Venue #${sess.venue_id}`;
+                      const isPicked = String(sess.venue_id) === String(effectiveVenueId)
+                        && (!sess.table_number || String(sess.table_number) === String(effectiveTableNumber));
+                      return (
+                        <button
+                          key={sess.id}
+                          type="button"
+                          onClick={() => handleSelectRecentSession(sess)}
+                          className={`text-left px-3 py-2 rounded-lg border text-sm transition-colors ${
+                            isPicked
+                              ? 'border-[#22D3EE] bg-[#22D3EE]/10 text-white'
+                              : 'border-[#445E77] bg-[#0D192E] text-[#BDD0E2] hover:border-[#22D3EE]'
+                          }`}
+                        >
+                          <span className="font-semibold">{venueLabel}</span>
+                          {sess.table_number ? ` • Table ${sess.table_number}` : ''}
+                          {sess.stakes ? ` • ${sess.stakes} ${(sess.game_type || 'NLH').toUpperCase()}` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {!venue_id && (
+                <div>
+                  <label htmlFor="rate-table-venue" className="block text-xs font-semibold text-[#BDD0E2] mb-1">
+                    Poker Venue
+                  </label>
+                  <select
+                    id="rate-table-venue"
+                    value={effectiveVenueId}
+                    onChange={(e) => { setSelectedVenueId(e.target.value); setError(null); }}
+                    className="cmd-input w-full h-11 px-3 text-sm"
+                  >
+                    <option value="">Choose A Venue</option>
+                    {availableVenues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.city ? ` (${[v.city, v.state].filter(Boolean).join(', ')})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {!table_number && (
+                <div>
+                  <label htmlFor="rate-table-number" className="block text-xs font-semibold text-[#BDD0E2] mb-1">
+                    Table Number
+                  </label>
+                  <input
+                    id="rate-table-number"
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={effectiveTableNumber}
+                    onChange={(e) => { setSelectedTableNumber(e.target.value); setError(null); }}
+                    placeholder="Enter Table Number (1-200)"
+                    className="cmd-input w-full h-11 px-3 text-sm"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <RatingSlider label="Action Level" value={action} onChange={setAction} config={LABELS.action_level} />
           <RatingSlider label="Friendliness" value={friendly} onChange={setFriendly} config={LABELS.friendliness} />
@@ -160,7 +317,6 @@ export default function RateTable() {
               className="cmd-input w-full px-3 py-2.5 text-sm resize-y" />
           </div>
 
-          {/* 2026-07-25 audit fix: submit error surfaced in the UI. */}
           {error && (
             <div role="alert" className="rounded-lg border border-[#EF4444] bg-[#EF44441A] px-3 py-2.5 text-[13px] text-[#FCA5A5] text-center">
               {error}

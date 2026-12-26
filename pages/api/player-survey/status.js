@@ -3,6 +3,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { attemptGate, readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
+import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 import { featuredSurveyOffer } from '../../../src/lib/playerSurvey/featured.mjs';
 import { settleSurveyReferralChips } from '../../../src/lib/playerSurvey/referralChips.mjs';
 
@@ -19,6 +20,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, LIMITS.read)) return;
+  res.setHeader('Cache-Control', 'private, no-store');
 
   let db;
   try {
@@ -51,9 +53,11 @@ export default async function handler(req, res) {
     }
 
     const gate = attemptGate(row);
+    const over = surveyIsOver(row);
     return res.status(200).json({
-      featured: featuredSurveyOffer({ userId, completed: rewarded }),
+      featured: featuredSurveyOffer({ userId, completed: over }),
       rewarded,
+      over,
       rewardPending: Boolean(row?.quality_passed) && !rewarded,
       status: row?.status || 'none',
       qualityPassed: Boolean(row?.quality_passed),

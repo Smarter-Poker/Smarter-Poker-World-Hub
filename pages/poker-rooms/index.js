@@ -25,8 +25,11 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallPrompt';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
@@ -249,6 +252,15 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <section aria-label="Poker Rooms Quick Navigation" style={styles.heroPlate}>
+          <AiQuickAnswerBox
+            label="Quick Answer: Live US Poker Rooms Directory (2027)"
+            summary={`Smarter.Poker Tracks ${venueCountLabel} Listed Live Poker Rooms Across 51 US Jurisdictions With Cash-Game Limits, Rake Benchmarks, Airport Travel Corridors, And Daily Tournament Schedules.`}
+            links={[
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              { href: '/poker-rooms/states', label: 'Browse All 51 State Guides' },
+              { href: '/hub/poker-near-me/lobby', label: 'Interactive Live Venue Map' },
+            ]}
+          />
           <p style={styles.lead}>
             <strong>Direct Answer:</strong> Smarter.Poker Provides The Most Comprehensive Quantitative Live Poker Intelligence Network On The Web: Compare <strong>10 Border-State &amp; Airport Travel Corridors</strong>, <strong>6 National Game-Format Venue Directories (PLO, Bomb Pots, Dailies, Bad Beat Jackpots, Time-Rake Clubs, And High-Stakes Cash)</strong>, <strong>12 US Regional Metro Guides</strong>, <strong>51 US State &amp; DC Tax &amp; Legality Profiles</strong>, <strong>10 International Poker Capitals</strong>, A <strong>12-Month Seasonal Migration Calendar</strong>, And <strong>Live Casino Floor Security &amp; Dispute Protocols</strong>.
           </p>
@@ -444,7 +456,14 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterPwaInstallPrompt label="Add Live Poker Rooms To Home Screen" />
           <SmarterGeoNearYouStrip mode="poker-rooms" />
+          <SmarterExitIntentOffer
+            context="poker-rooms-hub"
+            redirectPath="/poker-rooms"
+            headline="Before You Go: Save Your Favorite Live Poker Rooms Free"
+            subline="Track Listed U.S. Cardrooms, Live Cash Games, Bankroll Results & Claim 500 Free Diamonds."
+          />
           <SmarterScheduleAlertBar
             variant="map"
             label="US Poker Rooms"

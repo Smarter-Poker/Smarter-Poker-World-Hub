@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -5,6 +6,7 @@ import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageH
 import styles from '../../../src/components/magazine/MagazineLive.module.css';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
 import { sendMagazineEvent } from '../../../src/lib/magazine/magazineReaderMetrics.mjs';
+import { MAGAZINE_LIVE_VIEW_EVENT, sendMagazineReaderCount } from '../../../src/lib/magazine/magazineReaderCounts.mjs';
 import {
     MAGAZINE_FEATURE_CLICK_EVENT,
     MAGAZINE_WEB_MEDIUMS,
@@ -223,6 +225,12 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
     const issueLabel = board?.issue?.periodLabel || '';
     const printsOn = board?.issue?.nextIssueDateLabel || '';
     const updated = updatedLabel(board?.generatedAt);
+
+    // One Live Edition view per tab session per day: the exposure Readers' Favorites
+    // divides clicks by (magazineReaderCounts.mjs). It needs no analytics key.
+    useEffect(() => {
+        sendMagazineReaderCount(MAGAZINE_LIVE_VIEW_EVENT, { view: '' });
+    }, []);
 
     const jsonLd = {
         '@context': 'https://schema.org',

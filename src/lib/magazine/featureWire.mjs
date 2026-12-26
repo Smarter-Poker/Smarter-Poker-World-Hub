@@ -192,8 +192,13 @@ export async function routeIsLive(url, { fetchImpl = fetch } = {}) {
 /** Writer model: the same model the site's translate route already uses. */
 export const FEATURE_WIRE_MODEL = 'claude-haiku-4-5-20251001';
 
-/** Used only when the main writer turns work away. */
-export const BACKUP_WRITER_MODEL = 'grok-4.7';
+/**
+ * Used only when the main writer turns work away. On the first live runs
+ * (2026-12-24) grok-4.7 ran every desk out of time, and this model with no
+ * reasoning step kept to the time and not to the lengths asked for. A short
+ * step on one or two pieces a call does both.
+ */
+export const BACKUP_WRITER_MODEL = 'grok-4.3';
 
 const MAX_PRS_PER_RUN = 80;
 const MAX_BODY_CHARS = 700;
@@ -328,6 +333,7 @@ export function buildFeatureWirePrompt(prs = []) {
         'You are the product desk of Smarter.Poker Magazine. You turn merged pull requests into release notes for poker players.',
         'Keep ONLY changes a player would notice and care about: new features, pages, modes and tools, or meaningful improvements to existing ones.',
         'Leave out security hardening, refactors, CI, tests, migrations, internal admin and operations tooling, monitoring, restorative bug fixes, financial operations, simulated players, and anything naming a specific player.',
+        'Write only what a player sees and does. Never say how it works behind the scenes: no servers, caches, routes, search engine tags, databases, providers, limits checks, fraud or abuse checks, staff tools or reports. A change that is only that is left out.',
         'Several pull requests that ship one feature become ONE note citing all of them.',
         'Write for readers, in plain English and in your own words, never pasted PR text. Describe only what the pull request text says shipped. Never invent numbers, prices, dates or features.',
         'Rules for every note: title in Title Case under 60 characters; summary of 20 to 40 words saying what a player can now do; writeup of 60 to 180 words, a short feature article explaining what it is, where to find it and why it helps a player;',
@@ -370,6 +376,19 @@ function hasForbiddenMarks(text) {
 }
 
 /**
+ * Words for how a feature is built or run, not for what a player does. On
+ * 2026-12-25 banked notes told readers of a phone check that "caches the
+ * verdict per SHA-256 phone hash" and lets lookup errors through, of JSON-LD,
+ * and of a staff funnel: none of it helps a player, and some helps an abuser.
+ */
+const BEHIND_THE_SCENES = /\b(?:sha-?\d+|hash(?:e[sd])?|json(?:-ld)?|open graph|meta descriptions?|canonical|sitemaps?|structured data|cach(?:e|es|ed|ing)|fails? open|twilio|voip|lookup|apis?|endpoints?|slugs?|cron|database|migrations?|config(?:uration)?|funnel|escrow|staff|admins?|retry|retries|servers?|https?|pull requests?|fraud|guardrails?)\b|[a-z]_[a-z]/i;
+
+/** The first behind-the-scenes word in a note, or ''. Pure. */
+export function behindTheScenes(note) {
+    return str([note?.title, note?.summary, note?.writeup].map(str).join('\n').match(BEHIND_THE_SCENES)?.[0]);
+}
+
+/**
  * Checks one writer note against the release note rules. Returns the clean
  * note, or null when any rule fails. `allowed` maps prKey -> pull request.
  */
@@ -389,6 +408,7 @@ export function validateReleaseNote(note, allowed) {
     if (!RELEASE_NOTE_AREAS.includes(area)) return null;
     if (!PATH_RE.test(path) || path.length > 120 || path.includes('//')) return null;
     if ([note.title, note.summary, note.writeup].some(hasForbiddenMarks)) return null;
+    if (behindTheScenes(note)) return null;
     const prs = [];
     const seen = new Set();
     for (const p of Array.isArray(note.prs) ? note.prs : []) {
@@ -463,7 +483,8 @@ export function releaseNotesFromVault(vaultItems = []) {
                 prs: Array.isArray(m.prs) ? m.prs : [],
             };
         })
-        .filter((n) => n.id && n.shippedOn && n.title && n.prs.length > 0);
+        // A note banked before this rule, that explains the machinery, never prints.
+        .filter((n) => n.id && n.shippedOn && n.title && n.prs.length > 0 && !behindTheScenes(n));
 }
 
 /**
@@ -506,6 +527,29 @@ export async function writerFailureText(res) {
     return `feature wire writer answered ${status}${detail ? ` (${detail})` : ''}`;
 }
 
+/** The backup writer's key: an account the site already uses (xAI). */
+export function backupWriterKey(env = process.env) {
+    return str(env?.XAI_API_KEY).trim();
+}
+
+/** A desk may run when either writer has a key. Pure. */
+export function hasWriterKey(apiKey, env = process.env) {
+    return Boolean(str(apiKey).trim() || backupWriterKey(env));
+}
+
+// Work the backup carried in this run, so the run's record says the main
+// account still refuses while the magazine keeps getting its write-ups.
+let backupUses = { uses: 0, reason: '' };
+function noteBackupWriterUse(reason) {
+    backupUses = { uses: backupUses.uses + 1, reason: str(reason).replace(/(?:sk|xai)-[A-Za-z0-9_-]+/g, '[key]').slice(0, 200) };
+}
+/** Returns the backup writer's work since the last call, and starts the count again. */
+export function takeBackupWriterUses() {
+    const out = backupUses;
+    backupUses = { uses: 0, reason: '' };
+    return out;
+}
+
 /**
  * One writer for every magazine desk. When the main writer turns the work away
  * (no credit, a refused key, an overload), the backup writer gets the same
@@ -513,7 +557,13 @@ export async function writerFailureText(res) {
  * 2026-12-24 one empty account stopped every write-up for two days. A timeout
  * is not retried here, so a slow provider cannot use up the run's time.
  */
-export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = process.env.XAI_API_KEY || '' }) {
+export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = backupWriterKey() }) {
+    // No main key at all: the backup carries the work instead of every desk stopping.
+    if (!str(apiKey).trim() && backupKey) {
+        const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
+        noteBackupWriterUse('main writer key missing');
+        return text;
+    }
     try {
         return await callMainWriter({ system, user, apiKey, fetchImpl });
     } catch (err) {
@@ -521,6 +571,7 @@ export async function callWriter({ system, user, apiKey, fetchImpl, backupKey = 
         try {
             const text = await callBackupWriter({ system, user, apiKey: backupKey, fetchImpl });
             console.warn('[featureWire] backup writer used:', err.message);
+            noteBackupWriterUse(err.message);
             return text;
         } catch (backupErr) {
             // The main writer's reason comes first: it names what to fix.
@@ -534,7 +585,7 @@ async function callBackupWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.x.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(35_000),
+        signal: AbortSignal.timeout(60_000),
         body: JSON.stringify({
             model: BACKUP_WRITER_MODEL,
             max_tokens: 8000,
@@ -593,10 +644,38 @@ export async function runFeatureWire(
         liveCheck = null,
     } = {}
 ) {
-    const since = /^\d{4}-\d{2}-\d{2}$/.test(sinceDay)
+    let since = /^\d{4}-\d{2}-\d{2}$/.test(sinceDay)
         ? sinceDay
         : new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
     const summary = { since, fetched: 0, candidates: 0, unseen: 0, deferred: 0, written: 0, banked: 0, dropped: 0, offPage: 0, notLive: 0, moved: [], errors: [] };
+
+    // What is told already. A banked note that explains the machinery never
+    // prints, so its feature is told again: the look back reaches it, for as
+    // long as the week the wire ever looks back.
+    const cited = new Set();
+    for (const n of registry || []) for (const p of n?.prs || []) cited.add(prKey(p.repo, p.number));
+    try {
+        const periods = [...new Set([since.slice(0, 7), now.toISOString().slice(0, 7)])];
+        const { data } = await sb
+            .from('magazine_vault_items')
+            .select('source_id, headline, deck, body_text, metadata_json')
+            .eq('source_type', RELEASE_NOTE_SOURCE_TYPE)
+            // in-list: at most two issue periods
+            .in('issue_period', periods.slice(0, 2))
+            .limit(500);
+        const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
+        for (const row of data || []) {
+            const shipped = str(row?.metadata_json?.shippedOn);
+            if (shipped >= weekAgo && behindTheScenes({ title: row?.headline, summary: row?.deck, writeup: row?.body_text })) {
+                if (shipped < since) since = shipped;
+                continue;
+            }
+            for (const p of row?.metadata_json?.prs || []) cited.add(prKey(p.repo, p.number));
+        }
+    } catch (err) {
+        summary.errors.push(`read banked notes: ${str(err?.message || err).slice(0, 160)}`);
+    }
+    summary.since = since;
 
     const fetched = [];
     const liveRepos = [];
@@ -609,22 +688,6 @@ export async function runFeatureWire(
         fetched.push(...prs);
     }
     summary.fetched = fetched.length;
-
-    const cited = new Set();
-    for (const n of registry || []) for (const p of n?.prs || []) cited.add(prKey(p.repo, p.number));
-    try {
-        const periods = [...new Set([since.slice(0, 7), now.toISOString().slice(0, 7)])];
-        const { data } = await sb
-            .from('magazine_vault_items')
-            .select('source_id, metadata_json')
-            .eq('source_type', RELEASE_NOTE_SOURCE_TYPE)
-            // in-list: at most two issue periods
-            .in('issue_period', periods.slice(0, 2))
-            .limit(500);
-        for (const row of data || []) for (const p of row?.metadata_json?.prs || []) cited.add(prKey(p.repo, p.number));
-    } catch (err) {
-        summary.errors.push(`read banked notes: ${str(err?.message || err).slice(0, 160)}`);
-    }
 
     const candidates = prefilterPullRequests(fetched)
         .filter((pr) => !cited.has(prKey(pr.repo, pr.number)))
@@ -659,7 +722,7 @@ export async function runFeatureWire(
         summary.errors.push(`github rate limit: none of ${summary.candidates} pull requests could be checked this run`);
     }
     if (!visible.length) return summary;
-    if (!apiKey) {
+    if (!hasWriterKey(apiKey)) {
         summary.errors.push('writer key missing');
         return summary;
     }

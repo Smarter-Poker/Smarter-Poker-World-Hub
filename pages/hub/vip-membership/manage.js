@@ -239,7 +239,6 @@ export default function VipManagePage() {
                 ...EMPTY_MEMBERSHIP,
                 ...withVerifiedBilling(body.membership),
                 signupOffer: body.introOffer?.eligible === true,
-                comebackOffer: body.comebackOffer?.eligible === true,
               },
               message: '',
             }
@@ -850,14 +849,7 @@ export default function VipManagePage() {
             )}
 
             {!billingProblem && !membership.isVip && !membership.recurring && !membership.partial && (
-              membership.comebackOffer ? (
-                <>
-                  <p className={m.copy}>Come Back For $10 For One Month. Then $20/Month Until You Cancel.</p>
-                  <VipCta href={VIP_MONTHLY_PURCHASE_PATH}>Review Comeback Offer</VipCta>
-                </>
-              ) : (
-                <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
-              )
+              <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
             )}
 
             {membership.isVip && !membership.recurring && !billingProblem && !membership.partial && (

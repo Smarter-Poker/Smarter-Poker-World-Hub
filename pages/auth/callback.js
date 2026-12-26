@@ -45,7 +45,7 @@ import {
     isUserCancelledOAuth,
     reportAuthError,
 } from '../../src/lib/authErrors';
-import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { PENDING_PROMO_KEY, PENDING_REFERRAL_KEY, redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
 import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
@@ -55,6 +55,8 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral, prepareSignInFirstScreen } from '../../src/lib/firstStops.mjs';
 import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
@@ -63,6 +65,10 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
+import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryReturn.mjs';
+import {
+    RESEND_WAIT_S, attachEmailError, attachEmailReturnUrl, heldSignupNext, holdSocialSignup,
+} from '../../src/lib/auth/noEmailSignup.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -90,6 +96,9 @@ export default function AuthCallback() {
     const [recoveryBusy, setRecoveryBusy] = useState(false);
     const [recoveryNotice, setRecoveryNotice] = useState('');
     const [recoveryError, setRecoveryError] = useState('');
+    const [recoveryWait, setRecoveryWait] = useState(0);
+    // The signup held on the account while its email is collected.
+    const heldSignupRef = useRef(null);
     // Guard against StrictMode double-invocation in dev and any router re-render
     // racing the in-flight exchange. Without this, exchangeCodeForSession can
     // be called twice and the second call fails with "code has already been used".
@@ -289,14 +298,19 @@ export default function AuthCallback() {
                         ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
                         : 'Please Try Again Or Continue With Email Below.';
                     let retryOrigin = '/auth/login';
+                    let savedRecoverySearch = '';
                     try {
                         const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
                         if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                        savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
                     } catch (_e) { /* private mode */ }
+                    const recoverySignupHref = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
+                    const retryHref = retryOrigin === '/auth/signup' ? recoverySignupHref : retryOrigin;
                     setOauthErrorRecovery({
                         headline: friendlyHeadline,
                         detail: friendlyDetail,
-                        retryHref: retryOrigin,
+                        retryHref,
+                        emailHref: recoverySignupHref,
                     });
                     if (wasCanceled) {
                         return goLogin('Sign-in was canceled. Please try again.', 'canceled');
@@ -419,7 +433,34 @@ export default function AuthCallback() {
                     // prompt them right here to attach an email address or sign
                     // out cleanly into email signup.
                     setNeedsEmailProvider(pretty);
-                    setStatus(`Add Your Email To Finish ${pretty} Sign-In`);
+                    setStatus(`Add Your Email To Finish Your ${pretty} Signup`);
+                    // Held on the account before the player is asked anything:
+                    // the emailed link may be opened in another browser, where
+                    // this address, its cookies and its storage do not exist.
+                    const one = (value) => (Array.isArray(value) ? value[0] : value);
+                    const headed = [router.query.next, router.query.redirect].map(one).find((path) => isSafeRelativePath(path)) || null;
+                    let carried = false;
+                    try {
+                        carried = Boolean(window.localStorage.getItem(PENDING_PROMO_KEY) || window.localStorage.getItem(PENDING_REFERRAL_KEY));
+                    } catch { /* storage refused */ }
+                    heldSignupRef.current = {
+                        accountId: user.id,
+                        referralExpected: one(router.query.signup_referral) || null,
+                        next: heldSignupNext({
+                            destination: headed,
+                            referral: playerHasReferral({
+                                signals: [one(router.query.signup_referral), carried, readPendingPromoSignupToken()],
+                                metadata: user.user_metadata,
+                            }),
+                            paidTraining: firstTouchIsPaidTraining(firstTouchMetadata()),
+                        }),
+                        saved: false,
+                    };
+                    heldSignupRef.current.saved = await holdSocialSignup({ accessToken: session.access_token, ...heldSignupRef.current });
+                    try {
+                        const acquisition = attributionForNewAccount(user, window, Date.now(), one(router.query.attr) || null);
+                        if (acquisition) await supabase.auth.updateUser({ data: acquisition });
+                    } catch { /* attribution never blocks a signup */ }
                     return;
                 }
 
@@ -468,6 +509,9 @@ export default function AuthCallback() {
                         // A subsequent app load will retry ensure-profile.
                         const body = await resp.text().catch(() => '');
                         console.warn('[auth-callback] ensure-profile non-200:', resp.status, body);
+                        // The profile could not be read, so ask: a new player whose
+                        // profile was slow lost the opening and the offer altogether.
+                        newPlayerNeedsPhone = isBrandNewAccount(user) && !user.user_metadata?.phone_prompt_dismissed_at;
                         reportAuthError('profile_provision', {
                             message: `ensure-profile ${resp.status}: ${String(body).slice(0, 300)}`,
                             status: resp.status,
@@ -493,6 +537,7 @@ export default function AuthCallback() {
                 } catch (epErr) {
                     // Non-blocking
                     console.warn('[auth-callback] ensure-profile error (non-blocking):', epErr);
+                    newPlayerNeedsPhone = isBrandNewAccount(user) && !user.user_metadata?.phone_prompt_dismissed_at;
                     reportAuthError('profile_provision', epErr);
                 }
 
@@ -548,25 +593,32 @@ export default function AuthCallback() {
                         };
                         const ftMeta = firstTouchMetadata(window, nowMs) || {};
                         const seoFunnelSid = getSeoFunnelSessionId();
-                        trackSeoFunnelEvent('seo_signup_completed', {
-                            user_id: user.id,
-                            auth_method: oauthProvider,
-                            seo_funnel_sid: seoFunnelSid,
-                            ...ftMeta,
-                        });
                         const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
                         const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
                         let fallbackExpVariant = null;
                         if (!existingMeta.experiment_variant && !ftMeta.experiment_variant) {
                             try {
                                 const expMod = await import('../../src/lib/seo/seoExperiment');
-                                fallbackExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+                                const expVal = expMod?.getSeoOfferExperiment?.();
+                                fallbackExpVariant = (typeof expVal === 'string' ? expVal : expVal?.variant) || null;
                             } catch { /* non-blocking */ }
                         }
+                        const resolvedUnlockKey = cleanTag(rawUnlock) || ftMeta.unlock_key || null;
+                        const resolvedSeoSource = cleanTag(rawSrc) || ftMeta.seo_source || null;
+                        const resolvedExpVariant = ftMeta.experiment_variant || fallbackExpVariant || null;
+                        trackSeoFunnelEvent('seo_signup_completed', {
+                            user_id: user.id,
+                            auth_method: oauthProvider,
+                            seo_funnel_sid: seoFunnelSid,
+                            ...ftMeta,
+                            ...(resolvedUnlockKey ? { unlock_key: resolvedUnlockKey } : {}),
+                            ...(resolvedSeoSource ? { seo_source: resolvedSeoSource } : {}),
+                            ...(resolvedExpVariant ? { experiment_variant: resolvedExpVariant } : {}),
+                        });
                         const candidates = {
-                            unlock_key: cleanTag(rawUnlock) || ftMeta.unlock_key || null,
-                            seo_source: cleanTag(rawSrc) || ftMeta.seo_source || null,
-                            experiment_variant: ftMeta.experiment_variant || fallbackExpVariant || null,
+                            unlock_key: resolvedUnlockKey,
+                            seo_source: resolvedSeoSource,
+                            experiment_variant: resolvedExpVariant,
                             acquisition_ai_engine: ftMeta.acquisition_ai_engine || null,
                             acquisition_landing_path: ftMeta.acquisition_landing_path || null,
                         };
@@ -604,6 +656,11 @@ export default function AuthCallback() {
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
                 const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
+                // Read before it is redeemed, which removes it: a promo code is an offer.
+                let carriedCode = false;
+                try {
+                    carriedCode = Boolean(window.localStorage.getItem(PENDING_PROMO_KEY) || window.localStorage.getItem(PENDING_REFERRAL_KEY));
+                } catch (_e) { /* storage refused */ }
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
@@ -760,6 +817,15 @@ export default function AuthCallback() {
                     nextPath = user.user_metadata.club_join_path;
                 }
 
+                // The World Hub's own answer for an unverified player, on every door.
+                const askFirstScreen = newPlayerNeedsPhone
+                    ? await prepareSignInFirstScreen({
+                        user,
+                        storage: window.localStorage,
+                        readSteps: () => readWelcomeSteps({ token: session?.access_token }),
+                    })
+                    : null;
+                const carriedOffer = carriedCode || readPendingPromoSignupToken();
                 const inviteDest = inviteJoinPath;
 
 
@@ -775,7 +841,7 @@ export default function AuthCallback() {
                     && typeof signupCameFromReferral === 'function'
                     && isBrandNewAccount(user)
                     && !signupCameFromReferral({
-                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code, carriedOffer],
                         metadata: user.user_metadata,
                     });
                 const destination = nextPath
@@ -806,9 +872,27 @@ export default function AuthCallback() {
                         ? isSafeRelativePath(destination)
                         : Boolean(nextPath || safeClubArenaPath(destination)))
                 );
-                const dest = newPlayerNeedsPhone && !isCommanderOrigin
-                    ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
-                    : destination;
+                // NO REFERRAL CODE (Dan, 2026-12-25): a brand-new, unreferred account
+                // goes to the tutorial and the Welcome Aboard card, wherever it was
+                // headed. firstStops.mjs owns the rule for every door.
+                const welcomeFirst = typeof newPlayerFirstScreen === 'function'
+                    && isBrandNewAccount(user)
+                    && !isCommanderOrigin
+                    && !(typeof commanderInviteDest !== 'undefined' && commanderInviteDest)
+                    ? newPlayerFirstScreen({
+                        referral: isInvitedDestination(inviteDest) || playerHasReferral({
+                            signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code, carriedOffer],
+                            metadata: user.user_metadata,
+                        }),
+                        destination,
+                        paidTraining: typeof firstTouchIsPaidTraining === 'function' && firstTouchIsPaidTraining(firstTouchMetadata()),
+                    })
+                    : null;
+                const dest = welcomeFirst
+                    ? welcomeFirst
+                    : newPlayerNeedsPhone && !isCommanderOrigin
+                        ? askFirstScreen(canForwardNext ? destination : '/hub')
+                        : destination;
 
 
 
@@ -881,25 +965,45 @@ export default function AuthCallback() {
         handleCallback();
     }, [router, router.isReady]);
 
+    useEffect(() => {
+        if (recoveryWait <= 0) return undefined;
+        const timer = setTimeout(() => setRecoveryWait((left) => left - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [recoveryWait]);
+
     const handleAttachRecoveryEmail = async (e) => {
         e.preventDefault();
-        if (recoveryBusy) return;
+        if (recoveryBusy || recoveryWait > 0) return;
         const clean = recoveryEmail.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-            setRecoveryError('Please enter a valid email address.');
+            setRecoveryError('Please Enter A Valid Email Address.');
             return;
         }
         setRecoveryBusy(true);
         setRecoveryError('');
         setRecoveryNotice('');
         try {
-            const { error: updErr } = await supabase.auth.updateUser({ email: clean });
+            // No link goes out until the signup it returns to is on the account.
+            const held = heldSignupRef.current;
+            if (held && !held.saved) {
+                const { data: live } = await supabase.auth.getSession();
+                held.saved = await holdSocialSignup({ accessToken: live?.session?.access_token, ...held });
+                if (!held.saved) {
+                    setRecoveryError('We Could Not Save Your Signup. Please Check Your Connection And Try Again.');
+                    return;
+                }
+            }
+            const { error: updErr } = await supabase.auth.updateUser(
+                { email: clean },
+                { emailRedirectTo: attachEmailReturnUrl(window.location.origin) }
+            );
             if (updErr) throw updErr;
+            setRecoveryWait(RESEND_WAIT_S);
             setRecoveryNotice(
-                `We sent a confirmation link to ${clean}. Open that link to finish activating your Smarter.Poker account.`
+                `We Sent A Link To ${clean}. Open It To Finish Creating Your Account. Check Your Spam Folder If You Do Not See It.`
             );
         } catch (err) {
-            setRecoveryError(err?.message || 'Unable to attach that email right now. Please try Email Signup below.');
+            setRecoveryError(attachEmailError(err));
         } finally {
             setRecoveryBusy(false);
         }
@@ -907,13 +1011,18 @@ export default function AuthCallback() {
 
     const handleCancelNoEmailSession = async () => {
         setRecoveryBusy(true);
+        let savedRecoverySearch = '';
+        try {
+            savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
+        } catch {
+            /* storage unavailable */
+        }
         try {
             await supabase.auth.signOut({ scope: 'local' });
         } catch {
             /* best effort */
         }
-        const iab = typeof window !== 'undefined' ? detectInAppBrowser(window.navigator?.userAgent || '') : detectInAppBrowser('');
-        const target = iab.isMetaIAB ? '/auth/signup' : '/auth/signup';
+        const target = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
         router.replace(target);
     };
 
@@ -1002,7 +1111,7 @@ export default function AuthCallback() {
                             Try Again
                         </a>
                         <a
-                            href="/auth/signup"
+                            href={oauthErrorRecovery.emailHref || '/auth/signup'}
                             style={{
                                 display: 'block',
                                 textAlign: 'center',
@@ -1062,7 +1171,7 @@ export default function AuthCallback() {
                         )}
                         <button
                             type="submit"
-                            disabled={recoveryBusy}
+                            disabled={recoveryBusy || recoveryWait > 0}
                             style={{
                                 width: '100%',
                                 minHeight: 44,
@@ -1072,10 +1181,11 @@ export default function AuthCallback() {
                                 color: '#071222',
                                 fontWeight: 700,
                                 fontSize: 15,
-                                cursor: 'pointer',
+                                cursor: recoveryWait > 0 ? 'default' : 'pointer',
+                                opacity: recoveryWait > 0 ? 0.55 : 1,
                             }}
                         >
-                            {recoveryBusy ? 'Sending Confirmation…' : 'Send Confirmation Link'}
+                            {recoveryBusy ? 'Sending Confirmation…' : recoveryWait > 0 ? `Send Again In ${recoveryWait}s` : 'Send Confirmation Link'}
                         </button>
                     </form>
                     <button

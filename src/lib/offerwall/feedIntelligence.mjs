@@ -119,13 +119,30 @@ export function normalizeGeoList(list) {
   return out;
 }
 
-/** An offer with no geo list is treated as unrestricted. */
+/** An offer with no geo list is treated as unrestricted. `!US` is an excluded country. */
 export function offerMatchesGeoBucket(offer, bucket = DEFAULT_GEO_BUCKET) {
   const wanted = normalizeGeoBucket(bucket) || DEFAULT_GEO_BUCKET;
-  const geo = normalizeGeoList(offer?.geo);
+  const stated = normalizeGeoList(offer?.geo);
+  if (stated.some((code) => code === `!${wanted}`)) return false;
+  const geo = stated.filter((code) => !code.startsWith('!'));
   if (geo.length === 0) return true;
   if (geo.some((code) => WORLDWIDE.has(code))) return true;
   return geo.some((code) => geoBucketOf(code) === wanted);
+}
+
+/**
+ * Is this offer open in this very country, by what the partner stated? `!DE` is
+ * a country it excluded. An unknown country, or an offer that states none, is
+ * never a reason to hide.
+ */
+export function offerOpenIn(offer, country) {
+  const code = String(country || '').trim().toUpperCase();
+  const here = code === 'UK' ? 'GB' : code;
+  const stated = normalizeGeoList(offer?.geo).map((item) => (item === 'UK' ? 'GB' : item));
+  if (!here || stated.length === 0) return true;
+  if (stated.includes(`!${here}`)) return false;
+  const open = stated.filter((item) => !item.startsWith('!'));
+  return open.length === 0 || open.includes(here) || open.some((item) => WORLDWIDE.has(item));
 }
 
 export function filterOffersByGeo(offers, bucket = DEFAULT_GEO_BUCKET) {
@@ -232,20 +249,27 @@ export function bundleIdOf(offer) {
 /** Marks offers whose app the player already launched or finished at any partner. */
 export function markPreviouslyInstalled(offers, activityRows = []) {
   const names = new Set();
+  const bundles = new Set();
   const own = new Set();
   for (const row of Array.isArray(activityRows) ? activityRows : []) {
     if (!['click', 'start', 'credit', 'completion', 'payout'].includes(row?.event)) continue;
     const key = normalizeAppKey(row?.title);
     if (key.length >= 4) names.add(key);
+    const bundle = bundleIdOf(row);
+    if (bundle) bundles.add(bundle);
     const provider = String(row?.provider || '').trim();
     const rawId = String(row?.offer_id || '').trim();
     if (provider && rawId) own.add(`${provider}:${rawId.startsWith(`${provider}:`) ? rawId.slice(provider.length + 1) : rawId}`);
   }
   return (Array.isArray(offers) ? offers : []).map((offer) => {
-    if (!offer || offer.kind === 'wall' || offer.repeatable) return offer;
+    // Two surveys share a name without being the same thing.
+    if (!offer || offer.kind === 'wall' || offer.repeatable || offer.category === 'surveys') return offer;
     const key = normalizeAppKey(offer.title);
+    const bundle = bundleIdOf(offer);
     const { provider, id } = offerRef(offer);
-    const sameOfferOtherPartner = key.length >= 4 && names.has(key) && !own.has(`${provider}:${id}`);
+    const matchesName = key.length >= 4 && names.has(key);
+    const matchesBundle = Boolean(bundle) && bundles.has(bundle);
+    const sameOfferOtherPartner = (matchesName || matchesBundle) && !own.has(`${provider}:${id}`);
     const sameOffer = own.has(`${provider}:${id}`) && (offer.inProgress || offer.completed);
     if (sameOfferOtherPartner || sameOffer) return { ...offer, previouslyInstalled: true };
     return offer;
@@ -317,12 +341,9 @@ export function applyForYouRanking(offers, context = {}) {
 
 export const LAUNCH_FAILED_REASON = 'launch_failed';
 export const UNPAID_CLAIMS_REASON = 'unpaid_claims';
+/** Set on an expired row when the partner itself stopped listing the task. */
+export const PARTNER_ENDED_REASON = 'partner_ended';
 export const MISSING_CLAIM_QUARANTINE_THRESHOLD = 5;
-
-export function isDeadLaunchStatus(status) {
-  const code = Number(status);
-  return code === 404 || code === 410 || (code >= 500 && code <= 599);
-}
 
 /**
  * Hide a catalog offer whose partner link is dead. Only a live, unhidden row
@@ -432,9 +453,30 @@ export function createBaseCatalogCache({ ttlMs = BASE_CATALOG_TTL_MS, now = Date
 }
 
 export const baseCatalogCache = createBaseCatalogCache();
+export const ratingRowsCache = createBaseCatalogCache();
+export const outcomeRowsCache = createBaseCatalogCache();
+
+const sharedFeedCacheClearers = new Set();
+
+export function registerSharedFeedCacheClearer(fn) {
+  if (typeof fn === 'function') sharedFeedCacheClearers.add(fn);
+}
 
 export function clearBaseCatalogCache() {
   baseCatalogCache.clear();
+}
+
+export function clearSharedFeedCaches() {
+  baseCatalogCache.clear();
+  ratingRowsCache.clear();
+  outcomeRowsCache.clear();
+  for (const clearFn of sharedFeedCacheClearers) {
+    try {
+      clearFn();
+    } catch {
+      // Never let one cache callback block clearing the rest.
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

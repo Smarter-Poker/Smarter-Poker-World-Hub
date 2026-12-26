@@ -23,9 +23,17 @@
  * pays the chips at most once (fixed op id per invoice) and never pays the
  * Diamonds twice. This file decides nothing about who is owed what.
  *
- * `chip_dumping_disqualified` is a ruling, not a delay, and is not retried.
+ * `chip_dumping_disqualified` is asked again too (2026-12-25). Nothing here
+ * judges it: the database asks the current chip dumping rule each time, and
+ * refuses again while a case stands. A case that is released, or a rule that
+ * was wrong, used to leave the member unpaid until they pressed a button.
+ *
+ * The row asked longest ago goes first, so refusals that never end cannot use
+ * up the run and hide a newer one.
  */
-export const OWED_VIP_RENEWAL_STATUSES = Object.freeze(['failed', 'frozen', 'no_union_club']);
+export const OWED_VIP_RENEWAL_STATUSES = Object.freeze([
+  'failed', 'frozen', 'no_union_club', 'chip_dumping_disqualified',
+]);
 export const VIP_RENEWAL_REDRIVE_LIMIT = 100;
 
 export async function redriveOwedVipRenewalChips(supabase, {
@@ -41,7 +49,7 @@ export async function redriveOwedVipRenewalChips(supabase, {
     // in-list: bounded by the fixed set of owed statuses
     .in('status', OWED_VIP_RENEWAL_STATUSES)
     .is('reversed_at', null)
-    .order('paid_at', { ascending: true })
+    .order('updated_at', { ascending: true })
     .limit(cap + 1);
   if (error) throw new Error(`owed VIP renewal read failed: ${error.message || 'unknown'}`);
   const owed = Array.isArray(rows) ? rows : [];

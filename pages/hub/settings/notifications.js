@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import PushNotificationToggle from '../../../src/components/notifications/PushNotificationToggle';
+import LowChipTextsCard from '../../../src/components/notifications/LowChipTextsCard';
 import { applyWireSubscriptionMode } from '../../../src/components/news/NewsletterCaptureBar';
 
 // Mounted with key={userId}, so signing in as a different member always starts from a clean card.
@@ -184,7 +185,8 @@ export default function NotificationSettingsPage() {
                 <meta name="robots" content="noindex" />
             </Head>
 
-            <div className="min-h-screen bg-[#0B1120] px-4 py-8 text-white">
+            {/* The inherited site font reads a variable <html> does not have, which falls back to Times. */}
+            <div className="min-h-screen bg-[#0B1120] px-4 py-8 text-white" style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
                 <div className="mx-auto w-full max-w-2xl">
                     <button
                         type="button"
@@ -216,6 +218,7 @@ export default function NotificationSettingsPage() {
                         ) : (
                             <>
                                 <PushNotificationToggle />
+                                <LowChipTextsCard key={`texts-${userId}`} />
                                 <WeeklyWireCadenceCard key={userId} />
                             </>
                         )}

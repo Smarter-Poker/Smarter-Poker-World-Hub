@@ -2,8 +2,9 @@
  * Offerwall postbacks.
  * GET or POST /api/offerwall/:provider
  *
- * Each provider verifies its own signature or IP allowlist, then
- * fn_offerwall_settle credits or reverses diamonds once per transaction.
+ * Each provider verifies its own signature or IP allowlist. The message is
+ * then stored, and fn_offerwall_settle credits, holds or reverses Diamonds once
+ * per transaction. postbackInbox.mjs owns everything after the verification.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -14,17 +15,8 @@ import {
   publicRequestUrl,
   readRawBody,
   rapidoreachPostbackStatus,
-  settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
-import { reportHeldConversion, reportSettlement, reportStreakBonusFailure } from '../../../src/lib/offerwall/settlementAlert.mjs';
-import {
-  activityDiamonds,
-  activityEventFromSettle,
-  offerIdFromPostback,
-  recordOfferwallActivity,
-} from '../../../src/lib/offerwall/activity.mjs';
-
-import { payStreakBonuses } from '../../../src/lib/offerwall/streakBonus.mjs';
+import { receivePartnerMessage } from '../../../src/lib/offerwall/postbackInbox.mjs';
 
 export const config = {
   api: {
@@ -111,6 +103,7 @@ export default async function handler(req, res) {
   // offer that player really opened. It never credits.
   if (event.held) {
     const heldUserId = stableOfferwallUserId(event.userId);
+    if (!heldUserId) return sendProviderResult(res, provider, 403, provider.failureBody || 'Forbidden');
     const { data: opened, error: openedError } = await supabase
       .from('offerwall_user_activity')
       .select('id')
@@ -124,42 +117,14 @@ export default async function handler(req, res) {
     event = { ...event, transactionId: `held:${event.offerId}:${heldUserId}` };
   }
 
-  const result = await settleWithDatabase(supabase, {
+  const result = await receivePartnerMessage(supabase, {
     ...event,
     provider: provider.id,
     raw: { query, body, ip, listedDiamonds: event.listedDiamonds },
   }, process.env);
-  await reportSettlement({ ...event, provider: provider.id }, result);
-  if (event.held && result?.ok && !result.duplicate) {
-    await reportHeldConversion({ ...event, provider: provider.id });
-  }
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
-  }
-
-  const activityEvent = activityEventFromSettle(event, result);
-  const activityUserId = stableOfferwallUserId(event.userId);
-  if (activityEvent && activityUserId) {
-    await recordOfferwallActivity(supabase, {
-      userId: activityUserId,
-      provider: provider.id,
-      offerId: offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
-      event: activityEvent,
-      transactionId: event.transactionId,
-      diamonds: activityDiamonds(event, result),
-      title: query.offer_name || query.of_name || query.campaign_name || '',
-    });
-  }
-
-  // A repeat of a paid conversion is checked too, so an award that failed is
-  // paid the next time the partner calls.
-  if (event.kind === 'credit' && activityUserId && ['credited', 'duplicate'].includes(result.status)) {
-    try {
-      await payStreakBonuses(supabase, { userId: activityUserId });
-    } catch (error) {
-      await reportStreakBonusFailure({ provider: provider.id, transactionId: event.transactionId, userId: activityUserId }, error);
-    }
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,

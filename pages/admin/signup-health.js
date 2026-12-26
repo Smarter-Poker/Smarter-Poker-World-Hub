@@ -42,6 +42,7 @@ import {
     evaluateAuthProviderReadiness,
 } from '../../src/lib/acquisition/abSignificance.mjs';
 import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
+import WelcomeFlowCard from '../../src/components/admin/WelcomeFlowCard';
 
 /**
  * [2026-07-25] REACHABILITY FIX — same as /admin/auth-health: browsers never
@@ -919,6 +920,11 @@ export default function SignupHealthDashboard(props) {
                     }));
                 }}
             />
+
+            <section className={consoleStyles.panel} style={S.section} aria-label="New Player Screens">
+                <h2 style={S.h2}>New Player Screens</h2>
+                {typeof WelcomeFlowCard === 'function' && <WelcomeFlowCard />}
+            </section>
 
             <section className={consoleStyles.panel} style={S.section} aria-label="Club Join Delivery">
                 <h2 style={S.h2}>Club Join Delivery · Last 7 Days</h2>

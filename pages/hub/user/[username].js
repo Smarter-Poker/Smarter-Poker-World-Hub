@@ -39,6 +39,8 @@ import ProfileSkeleton from '../../../src/components/skeletons/ProfileSkeleton';
 import ContentSkeleton from '../../../src/components/skeletons/ContentSkeleton';
 import PokerSkeleton from '../../../src/components/skeletons/PokerSkeleton';
 import { authedFetch, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import PinToHubButton from '../../../src/components/hub/PinToHubButton';
+import { playerPlace } from '../../../src/lib/hub/shortcuts.mjs';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
@@ -3474,27 +3476,7 @@ export default function UserProfilePage() {
       invalidateProfileCache();
       busEmit.friendRequestSent(targetId);
       notifyFriendsSync();
-      // Insert in-app notification for the recipient
-      const senderName =
-        currentUser?.user_metadata?.display_name ||
-        currentUser?.user_metadata?.username ||
-        currentUser?.user_metadata?.poker_alias ||
-        'Someone';
-      const senderUsername = currentUser?.user_metadata?.username || currentUser?.id;
-      supabase
-        .from('notifications')
-        .insert({
-          user_id: targetId,
-          actor_id: currentUser.id,
-          type: 'friend_request',
-          title: senderName,
-          message: 'sent you a friend request',
-          action_url: `/hub/user/${senderUsername}`,
-          data: { sender_id: currentUser.id, sender_name: senderName },
-          read: false,
-        })
-        .then()
-        .catch((e) => console.warn('[profile] Notification insert (non-fatal):', e));
+      // The recipient's notice is written by the database (trg_notify_friend_request).
     } catch (e) {
       // Rollback optimistic update on failure
       setFriendRequestSent(false);
@@ -4989,6 +4971,15 @@ export default function UserProfilePage() {
               </>
             ) : (
               <>
+                <PinToHubButton
+                  place={playerPlace(profile)}
+                  userId={getAuthUser()?.id}
+                  starColor="#86daff"
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '10px 16px', borderRadius: 8, border: '1px solid #2b5f8f',
+                    background: '#0a2145', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+                  }}
+                />
                 {isFriend ? (
                   <button
                     onClick={() => setShowUnfriendConfirm(true)}
@@ -7372,10 +7363,11 @@ export default function UserProfilePage() {
                       blocker_id: currentUser.id,
                       blocked_id: profile.id,
                     });
-                    if (err_blocked_users_iabdf) console.warn('[Supabase] Silent mutation failed in blocked_users:', err_blocked_users_iabdf.message);
-                    setProfileMenuMsg('User blocked');
+                    // 23505: already blocked, which is what the player asked for.
+                    if (err_blocked_users_iabdf && err_blocked_users_iabdf.code !== '23505') throw err_blocked_users_iabdf;
+                    setProfileMenuMsg('User Blocked');
                   } catch (e) {
-                    setProfileMenuMsg('Already blocked or error');
+                    setProfileMenuMsg('Block Failed. Please Try Again.');
                   } finally {
                     btn.disabled = false;
                     btn.textContent = 'Block';
@@ -7483,7 +7475,9 @@ export default function UserProfilePage() {
                   btn.dataset.submitting = 'true';
                   btn.textContent = 'Submitting...';
                   if (!currentUser?.id || !profile?.id) {
-                    setProfileMenuMsg('Please log in');
+                    setProfileMenuMsg('Please Log In');
+                    btn.dataset.submitting = 'false';
+                    btn.textContent = 'Submit Report';
                     setTimeout(() => setProfileMenuMsg(''), 2000);
                     setShowReportInput(false);
                     setReportReason('');
@@ -7492,13 +7486,17 @@ export default function UserProfilePage() {
                   try {
                     const { error: err_user_reports_dhzg0 } = await supabase.from('user_reports').insert({
                       reporter_id: currentUser.id,
-                      reported_id: profile.id,
+                      reported_user_id: profile.id,
                       reason: reportReason.trim(),
                     });
-                    if (err_user_reports_dhzg0) console.warn('[Supabase] Silent mutation failed in user_reports:', err_user_reports_dhzg0.message);
-                    setProfileMenuMsg('Report submitted');
+                    if (err_user_reports_dhzg0) throw err_user_reports_dhzg0;
+                    setProfileMenuMsg('Report Submitted');
                   } catch (e) {
-                    setProfileMenuMsg('Report failed');
+                    // Keep the window and what they wrote, so they can try again.
+                    console.warn('[Profile] Report was not saved:', e?.message || e);
+                    setProfileMenuMsg('Report Failed. Please Try Again.');
+                    setTimeout(() => setProfileMenuMsg(''), 4000);
+                    return;
                   } finally {
                     btn.dataset.submitting = 'false';
                     btn.textContent = 'Submit Report';

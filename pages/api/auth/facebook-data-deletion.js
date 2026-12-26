@@ -18,6 +18,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { verifyMetaSignedRequest } from '../../../src/lib/meta/signedRequest.mjs';
+import { closeForDataDeletion, reportQueuedDataDeletion } from '../../../src/lib/account/dataDeletion.mjs';
 
 const CODE_RE = /^sp-del-[a-f0-9]{16,32}$/i;
 
@@ -112,21 +113,43 @@ export default async function handler(req, res) {
   try {
     const supabase = getSupabase();
     let matchedUserId = null;
+    let lookupFailed = null;
     try {
-      const { data: uid } = await supabase.rpc('fn_find_user_by_oauth_provider_id', {
+      const { data: uid, error: lookupErr } = await supabase.rpc('fn_find_user_by_oauth_provider_id', {
         p_provider: 'facebook',
         p_provider_id: verified.userId,
       });
-      if (typeof uid === 'string' && uid) matchedUserId = uid;
-    } catch {
-      /* lookup failure still records the compliance callback for manual fulfillment */
+      if (lookupErr) lookupFailed = lookupErr.message || 'lookup refused';
+      else if (typeof uid === 'string' && uid) matchedUserId = uid;
+    } catch (err) {
+      lookupFailed = err?.message || 'lookup failed';
     }
 
-    let status = matchedUserId ? 'queued' : 'no_account_found';
+    // A lookup that failed is not proof that there is no account.
+    let status = matchedUserId || lookupFailed ? 'queued' : 'no_account_found';
     const detail = {
       issued_at: verified.issuedAt,
       account_matched: Boolean(matchedUserId),
+      ...(lookupFailed ? { closure_deferred: `account_lookup_failed: ${lookupFailed}` } : {}),
     };
+
+    // Written down before anything is closed. Closing cannot be undone, and until
+    // 2026-12-25 the record came last, so an account could be erased with
+    // nothing left to say who asked. A request that cannot be recorded closes
+    // nothing: Meta gets a 503 and sends it again.
+    const { error: insertErr } = await supabase.from('meta_compliance_callbacks').insert({
+      confirmation_code: confirmationCode,
+      callback_type: 'data_deletion',
+      fb_user_id: verified.userId,
+      matched_user_id: matchedUserId,
+      status: matchedUserId ? 'received' : status,
+      detail,
+      completed_at: status === 'no_account_found' ? new Date().toISOString() : null,
+    });
+    if (insertErr) {
+      console.error('[facebook-data-deletion] persist failed:', insertErr.message);
+      return res.status(503).json({ error: 'Unable to record deletion request.' });
+    }
 
     if (matchedUserId) {
       // Remove any mirrored Facebook OAuth avatars immediately from the avatars bucket
@@ -144,37 +167,29 @@ export default async function handler(req, res) {
         /* non-blocking */
       }
 
-      // Attempt transactional account closure through the authoritative financial-safe RPC.
-      // If financial balances/seats/ownership exist, fn_close_account refuses safely and the
-      // request remains `queued` for support review while preserving financial integrity.
-      try {
-        const { data: closeRes, error: closeErr } = await supabase.rpc('fn_close_account', {
-          p_user_id: matchedUserId,
-          p_reason: `meta_data_deletion:${confirmationCode}`,
-        });
-        if (!closeErr && closeRes && closeRes.ok !== false && !closeRes.refusal) {
-          status = 'completed';
-          detail.closure = 'completed_via_fn_close_account';
-        } else {
-          detail.closure_deferred = closeRes?.refusal || closeErr?.message || 'requires_review';
-        }
-      } catch (err) {
-        detail.closure_deferred = err?.message || 'requires_review';
+      const closure = await closeForDataDeletion(supabase, matchedUserId);
+      status = closure.status;
+      Object.assign(detail, closure.detail);
+
+      const { error: outcomeErr } = await supabase
+        .from('meta_compliance_callbacks')
+        .update({ status, detail, completed_at: status === 'completed' ? new Date().toISOString() : null })
+        .eq('confirmation_code', confirmationCode);
+      if (outcomeErr) {
+        // The request is on record as received; a person has to finish the line.
+        console.error('[facebook-data-deletion] outcome not recorded:', confirmationCode, outcomeErr.message);
+        if (status === 'completed') detail.closure_deferred = 'closed_but_outcome_not_recorded';
+        status = 'queued';
       }
     }
 
-    const { error: insertErr } = await supabase.from('meta_compliance_callbacks').insert({
-      confirmation_code: confirmationCode,
-      callback_type: 'data_deletion',
-      fb_user_id: verified.userId,
-      matched_user_id: matchedUserId,
-      status,
-      detail,
-      completed_at: status === 'completed' || status === 'no_account_found' ? new Date().toISOString() : null,
-    });
-    if (insertErr) {
-      console.error('[facebook-data-deletion] persist failed:', insertErr.message);
-      return res.status(503).json({ error: 'Unable to record deletion request.' });
+    // `queued` promises the person that someone finishes it, so someone is told.
+    if (status === 'queued') {
+      try {
+        await reportQueuedDataDeletion({ confirmationCode, detail });
+      } catch (alertErr) {
+        console.error('[facebook-data-deletion] queued request not alerted:', confirmationCode, alertErr?.message || alertErr);
+      }
     }
 
     return res.status(200).json({

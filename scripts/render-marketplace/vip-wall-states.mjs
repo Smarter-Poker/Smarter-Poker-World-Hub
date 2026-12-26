@@ -17,7 +17,6 @@ const status = (membership, state) => ({
   phoneOffer: { eligible: false, reason: 'claimed' },
   menuOffer: offer(state),
   introOffer: { firstPeriodCents: 100, regularCents: 2000, interval: 'month', eligible: state === 'intro', reason: state === 'intro' ? 'eligible' : 'already_subscribed', checkoutOpensAt: null, bankrollChallenge: null },
-  comebackOffer: { eligible: false, firstPeriodCents: 1000, regularCents: 2000, reason: 'never_lapsed' },
   membership: {
     isVip: false, tier: null, expiresAt: null, source: 'none', subscriptionStatus: null, currentPeriodEnd: null,
     cancelAtPeriodEnd: false, recurring: false, canSwitch: false, canCancel: false, partial: false,

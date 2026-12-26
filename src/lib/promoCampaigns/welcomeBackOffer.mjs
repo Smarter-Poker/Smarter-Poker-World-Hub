@@ -27,15 +27,17 @@
  *
  * VIP IS NOT PART OF THE OFFER (Dan, 2026-12-17: "$1 VIP ONLY COVERS
  * EVERYTHING"). Until then step 4 activated 30 days of VIP on
- * `public.profiles`. VIP is only ever bought ($1 first month, $10 comeback,
+ * `public.profiles`. VIP is only ever bought ($1 first month,
  * $20 monthly, Diamond/gift terms, Lifetime). The chips and Diamonds stay.
  * Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
  */
 import crypto from 'crypto';
+import { KINGS_CLUB_CODE, cleanWelcomeBackTokenShape } from './welcomeBackLink.mjs';
+
+export { KINGS_CLUB_CODE, WELCOME_BACK_STORAGE_KEY, cleanWelcomeBackTokenShape } from './welcomeBackLink.mjs';
 
 export const WELCOME_BACK_CODE = 'WELCOME_BACK_3WK_202611';
 export const WELCOME_BACK_CODES = [WELCOME_BACK_CODE, 'sp_welcome_back_202611'];
-export const WELCOME_BACK_STORAGE_KEY = 'sp_welcome_back_offer_token';
 export const WELCOME_BACK_INACTIVE_DAYS = 21;
 export const WELCOME_BACK_CHIPS = 25;
 export const WELCOME_BACK_DIAMONDS = 500;
@@ -45,11 +47,9 @@ export const WELCOME_BACK_TTL_DAYS = 30;
 
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
 export const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
-export const KINGS_CLUB_CODE = '25450';
 
 const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TOKEN_SHAPE_RE = /^[A-Za-z0-9_-]{8,320}\.[A-Za-z0-9_-]{16,128}$/;
 
 export const DEFAULT_WELCOME_BACK_DRAFT = {
     subject: 'We Miss You At The Tables: Accept 25 Free Chips & 500 Free Diamonds',
@@ -95,11 +95,6 @@ export function deterministicUuid(seed) {
     const v4Nibble = `4${hex.slice(13, 16)}`;
     const variantNibble = `${((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}`;
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${v4Nibble}-${variantNibble}-${hex.slice(20, 32)}`;
-}
-
-export function cleanWelcomeBackTokenShape(raw) {
-    const value = typeof raw === 'string' ? raw.trim() : '';
-    return TOKEN_SHAPE_RE.test(value) ? value : null;
 }
 
 export function signWelcomeBackOfferToken({

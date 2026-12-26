@@ -1,4 +1,7 @@
-import { useSignInOpening } from '../../src/world/components/CinematicIntro';
+import { OPENING_Z_INDEX, useSignInOpening } from '../../src/world/components/CinematicIntro';
+import { browserFirstSignInOpeningDue, browserRecordFirstSignInOpening } from '../../src/lib/firstSignInOpening.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, referralMetadata } from '../../src/lib/firstStops.mjs';
+import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — SIGN UP REGISTRATION NODE
    Email/Password Registration with Supabase OTP Email Verification
@@ -7,6 +10,7 @@ import { useSignInOpening } from '../../src/world/components/CinematicIntro';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useState, useEffect, useRef } from 'react';
+import Head from 'next/head';
 import useSignupReferral from '../../src/components/auth/useSignupReferral';
 import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
@@ -18,7 +22,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
 import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
-import { isEmailVerificationCode, defaultSignupNext, signupCameFromReferral, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
+import { isEmailVerificationCode, defaultSignupNext, firstTouchIsPaidTraining, signupCameFromReferral, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
 import {
   PENDING_PROMO_KEY,
   RESEND_COOLDOWN_SECONDS,
@@ -26,6 +30,11 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import {
+  writeRecentSignupHint,
+  readRecentSignupHint,
+  clearRecentSignupHint,
+} from '../../src/lib/acquisition/recentSignupHint.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { validateSignupEmail, needsEmailRepair } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
@@ -87,7 +96,7 @@ import {
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
-import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
+import { signupBirthMonthError, socialProfileValues, US_STATES, renewFinishedSignup } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
@@ -414,13 +423,49 @@ export async function getServerSideProps({ req, res, query }) {
   } catch { /* non-blocking device cookie */ }
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const requestedOffer = inferKingsClubAdOfferFromCampaign({
+    let resolvedOffer = null;
+    try {
+      const [offerMod, adminMod] = await Promise.all([
+        import('../../src/lib/acquisition/kingsClubAdOffers.mjs').catch(() => null),
+        import('../../lib/supabaseAdmin').catch(() => null),
+      ]);
+      const adminDbForOffer = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
+      if (typeof offerMod?.resolveKingsClubAdOfferWithMap === 'function') {
+        resolvedOffer = await Promise.race([
+          offerMod.resolveKingsClubAdOfferWithMap(adminDbForOffer, {
+            offer: query?.offer || initialPrefill?.offer,
+            adId: initialPrefill?.adId || query?.ad_id,
+            utmCampaign: query?.utm_campaign,
+            utmContent: query?.utm_content,
+            utmSource: query?.utm_source,
+            fbclid: query?.fbclid,
+          }),
+          new Promise((resolve) => setTimeout(() => resolve({
+            offerType: inferKingsClubAdOfferFromCampaign({
+              offer: query?.offer || initialPrefill?.offer,
+              utmCampaign: query?.utm_campaign,
+              utmContent: query?.utm_content,
+              utmSource: query?.utm_source,
+              fbclid: query?.fbclid,
+            }),
+            adId: offerMod.extractMetaAdIdFromParams({
+              adId: initialPrefill?.adId || query?.ad_id,
+              utmContent: query?.utm_content,
+            }),
+          }), 1200)),
+        ]);
+      }
+    } catch {
+      resolvedOffer = null;
+    }
+    const requestedOffer = resolvedOffer?.offerType || inferKingsClubAdOfferFromCampaign({
       offer: query?.offer || initialPrefill?.offer,
       utmCampaign: query?.utm_campaign,
       utmContent: query?.utm_content,
       utmSource: query?.utm_source,
       fbclid: query?.fbclid,
     });
+    const requestedAdId = initialPrefill?.adId || resolvedOffer?.adId || null;
     let referral = await binding.readOrPromoteSignupReferral(req, res);
     // The server binds every form a shared link takes, so a referral no longer
     // depends on the browser's follow-up request finishing (2026-12-22).
@@ -428,10 +473,10 @@ export async function getServerSideProps({ req, res, query }) {
     if (linked && !linked.maybePromo) {
       referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
-    if (referral?.kind === 'club' && (requestedOffer || initialPrefill?.adId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
+    if (referral?.kind === 'club' && (requestedOffer || requestedAdId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
       referral = binding.upgradeSignupReferralOffer(req, res, {
         adOffer: requestedOffer,
-        adId: initialPrefill?.adId || null,
+        adId: initialPrefill?.adId || resolvedOffer?.adId || null,
         formId: initialPrefill?.formId || null,
       }) || referral;
     }
@@ -477,6 +522,24 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
+  // THE SPADE BOOM IS FIRST (Dan, 2026-12-25; CLAUDE.md 10.73). The opening
+  // plays before the first screen a brand-new player is shown, whichever
+  // screen that is (the club welcome card, the welcome gift). An email signup
+  // ignores the sign-in flag: no button opening can have covered it, so a
+  // stale flag in this tab never hides it. Never throws, never blocks signup.
+  // From the moment the account is signed in until its first screen, this page
+  // shows nothing of its own: no form, no success card behind or after the opening.
+  const [handingOff, setHandingOff] = useState(false);
+  const playFirstSignInOpening = async (userId, { honorSignInFlag = false } = {}) => {
+    try {
+      if (!userId) return;
+      setHandingOff(true);
+      if (browserFirstSignInOpeningDue(userId, { honorSignInFlag })) await beginOpening();
+      browserRecordFirstSignInOpening(userId);
+      // Counted where it plays: a player who left at the club card was never seen.
+      if (typeof recordWelcomeStep === 'function') recordWelcomeStep('opening', { token: getAccessToken() });
+    } catch { /* presentation never blocks signup */ }
+  };
 
   // Step: 'info' → 'email_pending' → 'success' → redirect
   const [step, setStep] = useState('info');
@@ -484,6 +547,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const socialStep = router.query?.profile === 'social';
   const formStep = socialStep ? 2 : emailStep;
   const [socialUserId, setSocialUserId] = useState(null);
+  const [keepsAvatar, setKeepsAvatar] = useState(false);
   const [socialCompletion, setSocialCompletion] = useState(null);
   const [socialLookupError, setSocialLookupError] = useState(false);
   const [socialLookupAttempt, setSocialLookupAttempt] = useState(0);
@@ -532,6 +596,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
   const [prefillApplied, setPrefillApplied] = useState(false);
+  const [prefillPhoneSaved, setPrefillPhoneSaved] = useState(false);
   const [clubCompletion, setClubCompletion] = useState(null);
   const [copiedAlias, setCopiedAlias] = useState(false);
   const [failedHostAvatar, setFailedHostAvatar] = useState(false);
@@ -551,8 +616,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         adOffer: normalizeKingsClubAdOffer(rawClubReferral.adOffer) || matchedRouteBOffer || resolvedOfferFromQuery || null,
       }
     : null;
+  const rawUtmContent = Array.isArray(router.query?.utm_content) ? router.query.utm_content[0] : router.query?.utm_content;
+  const rawUtmCampaign = Array.isArray(router.query?.utm_campaign) ? router.query.utm_campaign[0] : router.query?.utm_campaign;
   const clubPromo = clubReferral && typeof resolveClubInvitePromo === 'function'
-    ? resolveClubInvitePromo(clubReferral)
+    ? resolveClubInvitePromo(clubReferral, {
+        utmContent: typeof rawUtmContent === 'string' ? rawUtmContent : '',
+        utmCampaign: typeof rawUtmCampaign === 'string' ? rawUtmCampaign : '',
+      })
     : null;
   const clubDisplayName = clubPromo?.clubDisplayName || clubReferral?.clubName || 'Kings Club';
   const clubInitials = (clubDisplayName || 'KC')
@@ -599,6 +669,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     };
     if (clubCompletion && !fired.has('completed')) {
       fired.add('completed');
+      try {
+        writeRecentSignupHint(window.localStorage, { provider: 'account', alias: clubCompletion.alias || '' });
+      } catch { /* storage unavailable */ }
       try {
         if (typeof capture === 'function') capture('invite_signup_completed', { ...baseProps, alias: clubCompletion.alias });
       } catch { /* analytics never blocks signup */ }
@@ -683,11 +756,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         }));
         if (data.phone && typeof rememberPrefillPhone === 'function') {
           rememberPrefillPhone(data.phone);
+          setPrefillPhoneSaved(true);
         }
         if (data.offerType) {
           setMatchedRouteBOffer(normalizeKingsClubAdOffer(data.offerType));
         }
+        setPrefillApplied(true);
         setRouteBStatus('matched');
+        if (typeof document !== 'undefined') {
+          setTimeout(() => {
+            const pwEl = document.getElementById('signup-password');
+            if (pwEl && typeof pwEl.focus === 'function') {
+              try { pwEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* optional */ }
+              pwEl.focus();
+            }
+          }, 80);
+        }
       } else {
         setRouteBStatus('not_found');
       }
@@ -805,6 +889,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [resendNote, setResendNote] = useState('');
   const [signupClubPath, setSignupClubPath] = useState(null);
   const [existingAccount, setExistingAccount] = useState(false);
+  const [recentSignupHint, setRecentSignupHint] = useState(null);
+  useEffect(() => {
+    try {
+      const hint = readRecentSignupHint(window.localStorage);
+      if (hint) setRecentSignupHint(hint);
+    } catch { /* storage may be unavailable */ }
+  }, []);
+  const dismissRecentSignupHint = () => {
+    setRecentSignupHint(null);
+    try { clearRecentSignupHint(window.localStorage); } catch { /* storage may be unavailable */ }
+  };
   const signInToExistingAccount = () => {
     try { sessionStorage.setItem('login_email_prefill', formData.email.trim().toLowerCase()); } catch { /* storage may be unavailable */ }
     router.push(authSwitchHref('/auth/login', router.query));
@@ -875,10 +970,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Session Unavailable');
       // Server-managed enrollment may be newer than the browser's cached user metadata.
-      const started = await fetch('/api/profile/signup-details', { method: 'POST',
+      const begin = (referralExpected) => fetch('/api/profile/signup-details', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected: router.query?.signup_referral || null }),
+        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected }),
       });
+      let started = await begin(router.query?.signup_referral || null);
+      // This link's code is not the referral on the account (the first link wins).
+      // Every retry said the same, so the player could never leave this screen.
+      // The account's own referral is shown on the form, where it can be read.
+      if (started.status === 409) started = await begin(null);
       if (!current) return;
       if (started.status === 403) { window.location.replace(socialNext); return; }
       if (!started.ok) throw new Error('Signup Could Not Be Resumed');
@@ -888,7 +988,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         referralEntry.showAccountReferral(enrollment.referral);
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
+      if (enrollment.completed && typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+      if (!current) return;
       if (enrollment.completed) {
+        // A Google or Facebook button plays the opening as its sign-in
+        // gesture; it plays here only when that one did not.
+        await playFirstSignInOpening(account.id, { honorSignInFlag: true });
+        if (!current) return;
         const completedClubRef = enrollment.referral?.kind === 'club' ? enrollment.referral : clubReferral;
         const completedDest = enrollment.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(enrollment.next)
           ? enrollment.next
@@ -921,22 +1027,31 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // The Poker Avatar is always library art, never the sign-in picture.
         const defaultAvatar = (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url) || '';
         const seedName = metaFirst || 'Player';
-        const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        // A player who already plays under a name starts from it, not a new one.
+        const chosen = enrollment.chosen || null;
+        const suggested = chosen?.username || suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        setKeepsAvatar(chosen?.keepsAvatar === true);
         setFormData((prev) => ({
           ...prev,
           firstName: prev.firstName || metaFirst,
           lastName: prev.lastName || metaLast,
           pokerAlias: (!aliasEditedRef.current && !prev.pokerAlias && suggested) ? suggested : prev.pokerAlias,
-          avatarUrl: prev.avatarUrl || defaultAvatar,
+          avatarUrl: chosen?.keepsAvatar ? '' : (prev.avatarUrl || defaultAvatar),
         }));
+        // THE SPADE BOOM IS FIRST: a sign-in sheet or Google One Tap plays no
+        // opening of its own, so it plays here, before the first field is drawn.
+        await playFirstSignInOpening(account.id, { honorSignInFlag: true });
+        if (!current) return;
         setSocialUserId(account.id);
+        setHandingOff(false);
       }
     }).catch(() => { if (current) setSocialLookupError(true); });
     return () => { current = false; };
   }, [router.isReady, socialStep, socialNext, socialLookupAttempt]);
 
   const avatarOptions = Array.isArray(SIGNUP_AVATAR_OPTIONS) ? SIGNUP_AVATAR_OPTIONS : [];
-  const requireAvatarChoice = avatarOptions.length > 0;
+  // The portrait they already hold stays unless they pick another.
+  const requireAvatarChoice = avatarOptions.length > 0 && !keepsAvatar;
   const finishSocialProfile = async (event) => {
     event.preventDefault();
     if (loading || !socialUserId || aliasStatus !== 'available') return;
@@ -998,6 +1113,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+      await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
       if (clubReferral) {
         setClubCompletion({
           alias: pokerAlias,
@@ -1014,6 +1131,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       }
     } catch (failure) {
       setError(failure.message || 'Your Profile Could Not Be Saved. Please Try Again.');
+      setHandingOff(false);
       setLoading(false);
     }
   };
@@ -1021,9 +1139,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // A referral flow (a code typed or linked, an arena invite, a promo token
   // or code, a Reddit offer) keeps the club lobby; every other brand-new
   // player starts the Poker Academy (signupExperience.mjs defaultSignupNext).
-  const signupContinueNext = (invitePath, metadata = null) => {
+  const signupHasReferral = (metadata = null) => {
     const rawPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
-    const referral = typeof signupCameFromReferral === 'function' && signupCameFromReferral({
+    return typeof signupCameFromReferral === 'function' && signupCameFromReferral({
       signals: [
         referralEntry?.hasInput,
         arenaInviteOffer,
@@ -1034,6 +1152,18 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       ],
       metadata,
     });
+  };
+  // NO REFERRAL CODE (Dan, 2026-12-25): straight to the tutorial, then the
+  // Welcome Aboard card, wherever they were headed. firstStops.mjs owns the rule.
+  const firstScreenAfterSignup = (next, invitePath, metadata = null) => (
+    newPlayerFirstScreen({
+      referral: signupHasReferral(referralMetadata(metadata)) || isInvitedDestination(invitePath),
+      destination: next || null,
+      paidTraining: firstTouchIsPaidTraining(firstTouchMetadata()),
+    }) || `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
+  );
+  const signupContinueNext = (invitePath, metadata = null) => {
+    const referral = signupHasReferral(metadata);
     return defaultSignupNext({
       firstTouch: firstTouchMetadata(),
       invitePath: invitePath || null,
@@ -1367,6 +1497,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         ? referralEntry.referral
         : (referralEntry.hasInput ? await referralEntry.verify(true) : null);
       const attributionNonce = beginOAuthAttribution();
+      // The email form keeps a promo code for later; this button dropped it.
+      if (formData.promoCode && promoValid && !isRedditOfferToken(formData.promoCode)) {
+        try { localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode); } catch { /* storage refused */ }
+      }
       const callbackBase =
         typeof buildCallbackUrl === 'function'
           ? buildCallbackUrl()
@@ -1404,6 +1538,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const { data, error } = oauthResp || {};
       if (error) throw error;
       if (!data?.url) throw new Error('Unable To Start Sign In.');
+      try {
+        writeRecentSignupHint(window.localStorage, { provider, alias: formData?.email || '' });
+      } catch { /* storage unavailable */ }
       await opening;
       window.location.assign(data.url);
     } catch (err) {
@@ -1448,6 +1585,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     const safeEmail = prefill.email;
     // Signup collects no phone; the verify-phone step prefills it from here.
     if (prefill.phone) rememberPrefillPhone(prefill.phone);
+    if (prefill.phone) setPrefillPhoneSaved(true);
     if (safeEmail || safeFirst || safeLast) {
       setPrefillApplied(true);
       setFormData((prev) => ({
@@ -1456,6 +1594,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         firstName: prev.firstName && prev.firstName.trim() ? prev.firstName : (safeFirst || prev.firstName),
         lastName: prev.lastName && prev.lastName.trim() ? prev.lastName : (safeLast || prev.lastName),
       }));
+      if (safeFirst && safeEmail && typeof document !== 'undefined') {
+        setTimeout(() => {
+          const pwEl = document.getElementById('signup-password');
+          if (pwEl && typeof pwEl.focus === 'function') pwEl.focus();
+        }, 120);
+      }
     }
     const codeRaw = one(router.query.authError);
     const providerRaw = one(router.query.provider);
@@ -1616,7 +1760,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (!signupExpVariant) {
         try {
           const expMod = await import('../../src/lib/seo/seoExperiment');
-          signupExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+          const expVal = expMod?.getSeoOfferExperiment?.();
+          signupExpVariant = (typeof expVal === 'string' ? expVal : expVal?.variant) || null;
         } catch { /* non-blocking */ }
       }
 
@@ -1739,19 +1884,29 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (authData?.user?.id) {
           const seoFunnelSid = getSeoFunnelSessionId();
           const ftProps = firstTouchMetadata();
+          const queryAttrProps = {
+            ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
+            ...(querySeoSource ? { seo_source: querySeoSource } : {}),
+            ...(signupExpVariant ? { experiment_variant: signupExpVariant } : {}),
+          };
           capture(FunnelEvents.SIGNUP, {
             has_referral: Boolean(selectedReferral),
             has_promo: Boolean(formData.promoCode),
             phone_verified: false,
             seo_funnel_sid: seoFunnelSid,
             ...ftProps,
+            ...queryAttrProps,
           });
           trackSeoFunnelEvent('seo_signup_completed', {
             user_id: authData.user.id,
             auth_method: 'email',
             seo_funnel_sid: seoFunnelSid,
             ...ftProps,
+            ...queryAttrProps,
           });
+          try {
+            writeRecentSignupHint(window.localStorage, { provider: 'email', alias: formData.pokerAlias || formData.email });
+          } catch { /* storage unavailable */ }
           // For auto-confirmed signups (session present), defer reportSignupConversion
           // until AFTER resolveSignupClubPath claims & joins the club so
           // /api/meta/complete-registration sees club_invite_attributions + club_members.
@@ -1785,6 +1940,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // everything code confirmation gives: promo/referral codes redeemed,
         // player number shown, and the same invitation path.
         const session = authData.session;
+        // Starts now, alongside the redemptions below, and is awaited before
+        // any first screen is drawn.
+        const firstOpening = playFirstSignInOpening(authData?.user?.id);
         const fetchPlayerNumber = async () => {
           if (!authData?.user) return;
           try {
@@ -1835,6 +1993,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         } catch { /* conversion telemetry never blocks signup */ }
         const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
         const next = commanderClaimDest || signupContinueNext(clubNext, authData?.user?.user_metadata);
+        await firstOpening;
         setSignupClubPath(next);
         setStep('success');
         const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -1855,11 +2014,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           // (Verify or Skip), with or without a club invite (2026-10-23): an
           // uninvited player used to stop here on a screen whose main button
           // went straight to the lobby, and never saw the offer.
-          window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
+          window.location.replace(commanderClaimDest
+            ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
+            : firstScreenAfterSignup(next, clubNext, authData?.user?.user_metadata));
         }
       }
     } catch (err) {
       console.warn('Signup error:', err);
+      setHandingOff(false);
       // Only Auth's explicit duplicate result opens recovery; no email lookup.
       if (isExistingSignup(null, err)) {
         setExistingAccount(true);
@@ -1979,6 +2141,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (verifyError) throw verifyError;
 
       console.log('Email verified:', data);
+      // The code signs this browser in: the opening starts now and is awaited
+      // before any first screen is drawn.
+      const firstOpening = playFirstSignInOpening(data?.user?.id);
 
       // Everything after the code is independent, so it runs at once: the
       // player waited for each of these in turn before reaching Club Arena.
@@ -2022,6 +2187,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       ]);
       const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
       const next = commanderClaimDest || signupContinueNext(clubNext, data?.user?.user_metadata);
+      await firstOpening;
       setSignupClubPath(next);
       setStep('success');
       const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -2034,10 +2200,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       } else {
         // Offer the earned welcome package before entering Club Arena, invited
         // or not. Verification and Skip For Now both continue to the club.
-        window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
+        window.location.replace(commanderClaimDest
+          ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
+          : firstScreenAfterSignup(next, clubNext, data?.user?.user_metadata));
       }
     } catch (err) {
       console.warn('Verification error:', err);
+      setHandingOff(false);
       setError(err.message || 'Invalid Verification Code. Please Try Again.');
     } finally {
       setVerifying(false);
@@ -2056,8 +2225,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, verificationCode, verifying]);
 
+  // PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena (src/components/legal/promoPlayThroughTerms.ts), word for word, then the cashout limits.
   const promoPlayThroughTerms =
-    'Qualifying Fees Equal To Four Times All Promo Chips Received Are Required Before Cashing Out Any Promo Chips Or Promo Profits. Beyond That 4x Threshold, Promo Profits Require Twice Their Amount In Additional Qualifying Fees To Cash Out. Cashouts Are Locked Until 100% Of Requirements Are Met And At Least 14 Days Have Elapsed Since Signup. Promo-Only Players Who Have Never Deposited Are Limited To Stakes Up To 0.25/0.50 While Locked, Are Capped At 10x Total Promo Chips Granted, And Collect Approved Cashouts On The 15th Of Every Month. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
+    'All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.';
 
 
   const accountMissing = [];
@@ -2334,7 +2504,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         })()}
       </div>
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
-        <legend>Choose Your Poker Avatar</legend>
+        <legend>{keepsAvatar ? 'Keep Your Poker Avatar, Or Pick A New One' : 'Choose Your Poker Avatar'}</legend>
         <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
           {avatarOptions.map((opt) => {
             const selected = formData.avatarUrl === opt.url;
@@ -2373,9 +2543,31 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const signupOgDescription = 'Create A Free Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling.';
   const signupOgAlt = 'Create Your Free Smarter.Poker Account';
 
+  // Signed in and on the way to the first screen: the opening, then a plain
+  // cover. The form and the old success card are not drawn at all, so neither
+  // can show behind, between or after them. The form's values are state, so a
+  // failed signup brings it back filled in.
+  // Until Step 2 knows its account it draws nothing either: the opening may be due.
+  const findingAccount = socialStep && !socialUserId && !socialLookupError;
+  if ((handingOff || findingAccount) && !clubCompletion && !socialCompletion) {
+    return (
+      <>
+        {OpeningComponent}
+        <div data-testid="signup-handoff-cover" aria-busy="true" style={{ position: 'fixed', inset: 0, zIndex: OPENING_Z_INDEX - 1, background: '#020306' }} />
+      </>
+    );
+  }
+
   return (
     <>
       {OpeningComponent}
+      {typeof Head === 'function' && (
+        <Head>
+          <link rel="preconnect" href="https://www.facebook.com" />
+          <link rel="preconnect" href="https://graph.facebook.com" />
+          <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
+        </Head>
+      )}
       <SEOHead
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
@@ -2631,65 +2823,43 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
-          {formStep === 1 && iabInfo?.isMetaIAB && (() => {
-            const escapeUrl = resolveEscapeSignupUrl();
-            const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
-              ? buildAndroidChromeIntentUrl(escapeUrl)
-              : '';
-            return (
-              <>
-                <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
-                  <span>
-                    {iabInfo.isAndroid
-                      ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Open In Chrome.`
-                      : `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
-                  </span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                    {androidChromeHref && (
-                      <a
-                        href={androidChromeHref}
-                        className="bridge-link"
-                        data-testid="signup-iab-open-chrome-btn"
-                        style={{ fontWeight: 700 }}
-                        onClick={() => {
-                          if (typeof sendInviteFunnelBeacon === 'function') {
-                            sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
-                          }
-                        }}
-                      >
-                        Open In Chrome
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="bridge-link"
-                      data-testid="signup-iab-copy-link-btn"
-                      onClick={handleCopySignupLink}
-                    >
-                      {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
-                    </button>
-                  </div>
-                </div>
-                <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
-                  Already Have An Account?{' '}
-                  <button
-                    type="button"
-                    className="bridge-link"
-                    disabled={Boolean(oauthLoading) || loading}
-                    onClick={() => handleOAuthSignIn('facebook')}
-                  >
-                    Sign In With Facebook In One Tap
-                  </button>
-                </p>
-              </>
-            );
-          })()}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
-            <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
-              We Filled In The Details You Already Gave Us. Check Them, Then Choose A Password.
-            </p>
+            <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
+              <strong>
+                Almost Done{formData.firstName ? `, ${formData.firstName.trim()}` : ''}! Your Facebook Details Are Already Filled In.
+              </strong>
+              <p style={{ margin: '4px 0 6px' }}>
+                We Pre-Filled Your Name{formData.email ? ', Email' : ''}{prefillPhoneSaved ? ' & Phone' : ''} From Facebook - No Re-Typing Needed. Tap{' '}
+                <strong>Continue With Facebook</strong> Below For 1-Click Account Creation, Or{' '}
+                <button
+                  type="button"
+                  className="bridge-link"
+                  data-testid="signup-prefill-jump-password"
+                  onClick={() => handleFocusEmailOrPhoneSignup({ skipBeacon: true })}
+                >
+                  Choose A Password Below
+                </button>{' '}
+                To Finish Creating Your Account.
+              </p>
+            </div>
+          )}
+          {formStep === 1 && recentSignupHint && (
+            <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-returning-device-hint">
+              <strong>Already Created An Account On This Device?</strong>{' '}
+              <span>
+                You Recently Started Signing Up With {recentSignupHint.providerLabel}
+                {recentSignupHint.maskedAlias ? ` (${recentSignupHint.maskedAlias})` : ''}. Sign In Instead So You Keep Your Free Bonus Eligibility.
+              </span>{' '}
+              <button type="button" className="bridge-link" data-testid="signup-returning-device-signin" onClick={signInToExistingAccount}>
+                Sign In To Your Account
+              </button>{' '}
+              ·{' '}
+              <button type="button" className="bridge-link" data-testid="signup-returning-device-dismiss" onClick={dismissRecentSignupHint}>
+                Dismiss
+              </button>
+            </div>
           )}
           {formStep === 1 && (() => {
             const facebookFirst = clubReferral ? Boolean(iabInfo.googleBlocked) : promoteFacebook;
@@ -2704,9 +2874,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         {oauthLoading === 'facebook'
                           ? 'Connecting To Facebook…'
                           : iabInfo?.googleBlocked
-                            ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
-                            : 'Continue With Facebook'}
+                            ? `Continue With Facebook (1-Click - Fastest In ${iabInfo.appName || 'App'})`
+                            : 'Continue With Facebook - 1-Click Account'}
                       </button>
+                      {(iabInfo?.isMetaIAB || promoteFacebook) && (
+                        <p className="signup-iab-google-note" data-testid="signup-facebook-oneclick-note" style={{ marginTop: 2, marginBottom: 6 }}>
+                          Uses Your Facebook Name &amp; Email Automatically - 1 Click, No Form To Re-Enter.
+                        </p>
+                      )}
                       {!iabInfo?.googleBlocked ? (
                         <button
                           type="button"
@@ -2766,11 +2941,73 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                        {oauthLoading === 'facebook'
+                          ? 'Connecting To Facebook…'
+                          : promoteFacebook
+                            ? 'Continue With Facebook - 1-Click Account'
+                            : 'Continue With Facebook'}
                       </button>
+                      {promoteFacebook && (
+                        <p className="signup-iab-google-note" data-testid="signup-facebook-oneclick-note" style={{ marginTop: 2, marginBottom: 6 }}>
+                          Uses Your Facebook Name &amp; Email Automatically - 1 Click, No Form To Re-Enter.
+                        </p>
+                      )}
                     </>
                   )}
                 </div>
+                {iabInfo?.isMetaIAB && (() => {
+                  const escapeUrl = resolveEscapeSignupUrl();
+                  const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+                    ? buildAndroidChromeIntentUrl(escapeUrl)
+                    : '';
+                  return (
+                    <>
+                      <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 4, marginBottom: 8 }}>
+                        Already Have An Account?{' '}
+                        <button
+                          type="button"
+                          className="bridge-link"
+                          disabled={Boolean(oauthLoading) || loading}
+                          onClick={() => handleOAuthSignIn('facebook')}
+                        >
+                          Sign In With Facebook In One Tap
+                        </button>
+                      </p>
+                      <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
+                        <span>
+                          {iabInfo.isAndroid
+                            ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Above With 1-Click Facebook Or Email Below. Prefer Google? Open In Chrome.`
+                            : `Inside ${iabInfo.appName || 'This App'}? Sign Up Above With 1-Click Facebook Or Email Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                          {androidChromeHref && (
+                            <a
+                              href={androidChromeHref}
+                              className="bridge-link"
+                              data-testid="signup-iab-open-chrome-btn"
+                              style={{ fontWeight: 700 }}
+                              onClick={() => {
+                                if (typeof sendInviteFunnelBeacon === 'function') {
+                                  sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
+                                }
+                              }}
+                            >
+                              Open In Chrome
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            className="bridge-link"
+                            data-testid="signup-iab-copy-link-btn"
+                            onClick={handleCopySignupLink}
+                          >
+                            {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
                 {iabInfo?.isInAppBrowser && !iabInfo?.isMetaIAB && (
                   <p className="bridge-foot" data-testid="signup-iab-copy-link" style={{ marginTop: 4, marginBottom: 8 }}>
                     Prefer Safari Or Chrome?{' '}
@@ -2784,8 +3021,54 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                     </button>
                   </p>
                 )}
+                {clubReferral && !prefillApplied && iabInfo?.isMetaIAB && (
+                  <div className="signup-route-b-box" data-testid="signup-route-b-phone-match" style={{ marginTop: 10, marginBottom: 6 }}>
+                    {routeBStatus === 'matched' ? (
+                      <p className="signup-route-b-success" role="status" data-testid="signup-route-b-matched">
+                        Found Your Facebook Info. We Filled In Your Name And Email Below - Just Pick A Password.
+                      </p>
+                    ) : (
+                      <>
+                        <label className="signup-route-b-label" htmlFor={fid('route-b-phone')}>
+                          Just Filled Out Our Facebook Form? Enter Your Phone Number To Pull In Your Name &amp; Email Automatically
+                        </label>
+                        <div className="signup-route-b-row">
+                          <input
+                            id={fid('route-b-phone')}
+                            type="text"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="(555) 123-4567"
+                            value={routeBPhone}
+                            disabled={routeBBusy}
+                            onChange={(e) => { setRouteBPhone(e.target.value); if (routeBStatus) setRouteBStatus(''); }}
+                          />
+                          <button
+                            type="button"
+                            className="signup-route-b-btn"
+                            data-testid="signup-route-b-submit"
+                            disabled={routeBBusy || routeBPhone.replace(/\D/g, '').length < 7}
+                            onClick={handleRouteBMatch}
+                          >
+                            {routeBBusy ? 'Checking…' : 'Autofill'}
+                          </button>
+                        </div>
+                        {routeBStatus === 'not_found' && (
+                          <small className="signup-route-b-note" role="status">
+                            No Recent Facebook Form Match Found For That Number. Tap Continue With Facebook Above Or Enter Your Details Below.
+                          </small>
+                        )}
+                        {routeBStatus === 'error' && (
+                          <small className="signup-route-b-note" role="alert">
+                            Enter A Valid 10-Digit Phone Number Or Continue Below.
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
                 <div className="bridge-divider">Or Use Email</div>
-                {clubReferral && !prefillApplied && (
+                {clubReferral && !prefillApplied && !iabInfo?.isMetaIAB && (
                   <div className="signup-route-b-box" data-testid="signup-route-b-phone-match">
                     {routeBStatus === 'matched' ? (
                       <p className="signup-route-b-success" role="status" data-testid="signup-route-b-matched">

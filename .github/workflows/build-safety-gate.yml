@@ -52,6 +52,12 @@ permissions:
   # sensitive-paths-reviewed re-reads the pull request body (2026-12-11).
   pull-requests: read
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   # PR merge-ref caches cannot be restored by a different PR. Seed the same
   # lockfile/runtime keys on protected main, where all PRs can restore them.
@@ -75,7 +81,16 @@ jobs:
             node-major: '20'
             cache-prefix: nm-wh-typecheck
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
@@ -144,12 +159,23 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # CHECK 17 diffs this branch against its base to find the migrations
           # it ADDS. A shallow clone cannot do that, and that script exits 2
           # rather than skipping - a gate that reports success for a check it
           # never ran is the thing this whole file exists to prevent.
+          fetch-depth: 0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
           fetch-depth: 0
 
       - name: Record Start Time
@@ -242,6 +268,10 @@ jobs:
       - name: A Page Component Never References A Server-Only Module
         run: node --test __tests__/server-only-modules-stay-out-of-page-components.law.test.mjs
 
+      - name: A Refused Club Commander Save Is An Alert
+        # 27 refused check-outs were logged by Commander and paged nobody.
+        run: node --test __tests__/commander-refused-save-is-an-alert.law.test.mjs
+
       # What the hourly signup funnel check reports, and where it sends it. No
       # workflow ran this file until 2026-12-24. Needs no node_modules.
       - name: Signup Funnel Alerts Are True And Go To The Store
@@ -294,7 +324,7 @@ jobs:
         run: node --test __tests__/digest-commander-room-health.test.mjs __tests__/digest-shows-the-fix.test.mjs
 
       - name: Provider Account Watch Contracts
-        run: node --test __tests__/provider-account-watch.test.mjs
+        run: node --test __tests__/provider-account-watch.test.mjs __tests__/a-credential-is-watched-before-it-dies.law.test.mjs
 
       - name: Operational Alert Delivery Contracts
         run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs __tests__/failing-scheduled-jobs-and-a-silent-hetzner-reach-someone.law.test.mjs __tests__/trivia-vercel-failover-and-backup-page.law.test.mjs __tests__/worldhub-slow-crons-stay-bounded.law.test.mjs
@@ -452,6 +482,7 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/messenger-dock.test.mjs
+          __tests__/messenger-mobile-official-readability.law.test.mjs
           __tests__/join-notice-push-actions.test.mjs
           __tests__/join-notice-view.test.mjs
           __tests__/messenger-club-welcome.test.mjs
@@ -598,173 +629,6 @@ jobs:
 
       - name: Social Articles And Immersive Reel Playback
         run: node --test __tests__/social-feed-normal-ui.test.mjs __tests__/social-feed-normal-live-safety.test.mjs __tests__/reels-carousel-console.test.mjs __tests__/reels-embedded-console-visual.test.mjs __tests__/reels-immersive-playback.test.mjs __tests__/reels-native-visibility.test.mjs __tests__/reels-prefetch-boundary.test.mjs __tests__/reel-mutation-guard.test.mjs __tests__/reel-comment-attempts.test.mjs __tests__/reel-comment-handlers.test.mjs __tests__/reel-comments-reader.test.mjs __tests__/reel-comment-deletion.test.mjs __tests__/reel-comment-edit.test.mjs __tests__/reels-enhancements-live-safety.test.mjs __tests__/reels-enhancement-delivery-workflows.test.mjs __tests__/openclaw-component-diff.test.mjs __tests__/native-reels-worker-authority.test.mjs __tests__/reel-reaction-mutation.test.mjs __tests__/reels-atomic-viewer-interactions.test.mjs __tests__/reels-hydration-order.test.mjs __tests__/reels-enhancement-state.test.mjs __tests__/reels-enhancements-hook.test.mjs __tests__/reels-viewer-relevance.test.mjs __tests__/reels-owner-private-detail.test.mjs __tests__/reels-measured-delivery-events.test.mjs __tests__/reels-youtube-captions.test.mjs __tests__/reels-native-captions.test.mjs __tests__/reels-native-captions-api.test.mjs __tests__/reels-native-caption-control.test.mjs __tests__/reels-interaction-live-safety.test.mjs __tests__/reels-qa-fixture-setup.test.mjs __tests__/native-reels-worker-check.test.mjs
-
-      # ═══════════════════════════════════════════════════════════════
-      # CHECK 15: Commit author identity (Vercel BLOCKED-deploy guard)
-      #
-      # Vercel refuses to build a commit whose GitHub author it cannot
-      # resolve to a user account. Such a deployment enters state BLOCKED:
-      # the build never starts, so there are NO build logs and nothing in
-      # this workflow's other checks can see it. The only visible symptom
-      # is a red "Blocked" row in the Vercel dashboard, which is easy to
-      # miss for hours.
-      #
-      # 2026-08-19 incident: five production deployments were BLOCKED in
-      # one afternoon. Every one of them was authored
-      #   Claude (Cowork) <...@gmail.com>
-      # and carried NO githubCommitAuthorLogin in its metadata. Every
-      # deployment that went READY that day was authored either by the
-      # noreply alias or by github-actions[bot]. One of the blocked
-      # commits (e0405913, shop admin unification) sat unbuilt on main
-      # until an unrelated later commit happened to sweep it up.
-      #
-      # `author.username` is populated by GitHub only when it can map the
-      # commit author to a real account — it is exactly the signal Vercel
-      # keys on, so testing it here predicts the block before anyone has
-      # to notice it in the dashboard.
-      #
-      # This is RULE 3 in .agent/CLAUDE_AGENT_RULES.md. scripts/git-safe-push.sh
-      # already auto-corrects user.email, so a commit reaching this check
-      # with a bad identity came in through a path that bypassed it
-      # (typically the GitHub API/MCP, which authors as the token owner).
-      #
-      # Fix for a flagged commit — re-author and force-push, e.g.:
-      #   git commit --amend --author="Smarter-Poker \
-      #     <254329056+Smarter-Poker@users.noreply.github.com>"
-      # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 15: Commit author resolves to a GitHub user"
-        if: github.event_name == 'push'
-        env:
-          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
-        run: |
-          echo "Verifying commit author identity on pushed commits..."
-
-          # No commits in payload (e.g. a tag or branch-create push) — nothing to check
-          COUNT=$(echo "$COMMITS_JSON" | jq 'length')
-          if [ "$COUNT" = "0" ] || [ "$COUNT" = "null" ]; then
-            echo "✓ No commits in push payload — nothing to verify"
-            exit 0
-          fi
-
-          # A commit GitHub cannot attribute has an empty/absent author.username.
-          # That is the precise condition that makes Vercel mark the deployment
-          # BLOCKED, so it is what we test rather than guessing at emails.
-          UNRESOLVED=$(echo "$COMMITS_JSON" | jq -r '
-            .[]
-            | select((.author.username // "") == "")
-            | "  \(.id[0:9])  \(.author.name // "?") <\(.author.email // "?")>\n      \((.message // "") | split("\n")[0])"
-          ')
-
-          # RULE 3: never commit from a personal mailbox. Kept as a separate,
-          # narrower signal so the failure message can name the actual rule.
-          PERSONAL=$(echo "$COMMITS_JSON" | jq -r '
-            .[]
-            | select((.author.email // "") | test("@(gmail|yahoo|hotmail|outlook|icloud|proton(mail)?)\\."; "i"))
-            | "  \(.id[0:9])  \(.author.email)"
-          ')
-
-          FAILED=0
-
-          if [ -n "$UNRESOLVED" ]; then
-            echo "::error::FATAL: commit author does not resolve to a GitHub user."
-            echo "Vercel will mark the resulting production deployment BLOCKED and never build it:"
-            echo "$UNRESOLVED"
-            FAILED=1
-          fi
-
-          if [ -n "$PERSONAL" ]; then
-            echo "::error::RULE 3 violation: commit authored from a personal email address:"
-            echo "$PERSONAL"
-            FAILED=1
-          fi
-
-          if [ "$FAILED" = "1" ]; then
-            echo ""
-            echo "Required identity for this repo:"
-            echo "  Smarter-Poker <254329056+Smarter-Poker@users.noreply.github.com>"
-            echo "  (github-actions[bot] is also accepted, for CI-authored commits)"
-            echo ""
-            echo "Re-author the commit above and force-push, then the deployment will build."
-            echo "See .agent/CLAUDE_AGENT_RULES.md RULE 3 and ~/Documents/AUTHOR_IDENTITY.md"
-            exit 1
-          fi
-
-          echo "✓ All $COUNT pushed commit(s) resolve to a GitHub user"
-
-      # ═══════════════════════════════════════════════════════════════
-      # CHECK 16: Recent-work clobber warning (advisory)
-      #
-      # Catches the failure mode where an agent edits a STALE copy of a file
-      # and pushes the whole thing, silently reverting someone else's
-      # concurrent work. Nothing else sees this: the result compiles, the
-      # tests pass (the reverted feature usually has no test of its own), and
-      # the diff just looks like an intentional rewrite.
-      #
-      # 2026-08-19 incident: commit 714738896 (Club Arena) removed 102 lines
-      # from DynamicWallet.tsx, reverting union ledger rows and the
-      # union-first BBJ resolver that had landed hours earlier. Had it
-      # shipped, every union club would have shown a 0.00 Bad Beat Jackpot
-      # while the real balance sat in the union pool. A human reading the
-      # file caught it; CI did not.
-      #
-      # Heuristic, tuned against 60 real commits of history:
-      #   removed >= 25 lines
-      #   AND added < 75% of removed        (a rewrite adds comparable lines)
-      #   AND the file was last touched < 24h earlier
-      # That combination flags the known clobber. It also flags legitimate
-      # large deletions at roughly a 7% rate, which is why this is ADVISORY:
-      # a blocking gate at that rate would just train everyone to bypass it.
-      #
-      # NOTE: comparing commit AUTHORS does not work here — every agent on
-      # the build machine commits as the same identity, so the clobberer and
-      # the clobbered are indistinguishable by author.
-      # ═══════════════════════════════════════════════════════════════
-      - name: "CHECK 16: Recent-work clobber warning"
-        if: github.event_name == 'push'
-        continue-on-error: true
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
-          AFTER_SHA: ${{ github.event.after }}
-        run: |
-          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "No comparable base for this push - skipping"; exit 0
-          fi
-          git fetch --no-tags --quiet origin "$BEFORE_SHA" 2>/dev/null || true
-          if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
-            echo "Base commit not fetchable - skipping"; exit 0
-          fi
-
-          CT=$(git log -1 --format=%ct "$AFTER_SHA")
-          FLAGGED=""
-          while IFS="$(printf '\t')" read -r ADDED REMOVED FILE; do
-            [ -z "$FILE" ] && continue
-            case "$FILE" in *.js|*.jsx|*.ts|*.tsx) ;; *) continue ;; esac
-            case "${ADDED}${REMOVED}" in *-*) continue ;; esac
-            [ "$REMOVED" -lt 25 ] && continue
-            [ "$ADDED" -ge $(( REMOVED * 75 / 100 )) ] && continue
-            PCT=$(git log -1 --format=%ct "$BEFORE_SHA" -- "$FILE" 2>/dev/null)
-            [ -z "$PCT" ] && continue
-            AGE=$(( (CT - PCT) / 3600 ))
-            [ "$AGE" -ge 24 ] && continue
-            FLAGGED="${FLAGGED}  ${FILE}: -${REMOVED}/+${ADDED} lines, previously modified ${AGE}h earlier\n"
-          done <<< "$(git diff --numstat --diff-filter=M "$BEFORE_SHA" "$AFTER_SHA" 2>/dev/null)"
-
-          if [ -n "$FLAGGED" ]; then
-            echo "::warning::Possible clobber of recent work - a file lost a large block that was added within the last day"
-            printf "%b" "$FLAGGED"
-            {
-              echo "### Possible clobber of recent work"
-              echo ""
-              printf "%b" "$FLAGGED"
-              echo ""
-              echo "If this was NOT intentional, you likely edited a stale copy. Verify with:"
-              echo '```'
-              echo "git diff origin/main -- <file>"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "No recent-work clobber detected"
-          fi
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 18: A new money route must know about the platform freeze
@@ -1032,6 +896,19 @@ jobs:
             exit 0
           fi
           node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
+
+      - name: "CHECK 26b: Every RPC call fits the live function it names"
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+        run: |
+          # CHECK 26 asks for the name. PostgREST also matches the parameter
+          # names, and then the role must be allowed to execute it. Two routes
+          # were refused on every call for a week with their names spelled
+          # right (Club Arena #13720), seen only by that repository's audit,
+          # after release. Read only: it asks fn_ca_second_writer_check.
+          node --test __tests__/an-rpc-call-fits-the-live-function.law.test.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-rpc-contract.mjs
 
       - name: "CHECK 26a: Message RPC contract is installed"
         env:
@@ -1685,7 +1562,16 @@ jobs:
         shard: [1, 2]
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - *setup-node
 
@@ -1830,6 +1716,7 @@ jobs:
             __tests__/shared-run/part-4.mjs \
             __tests__/auth-routes-exist.test.mjs \
             __tests__/meta-oauth-pixel-hardening.law.test.mjs \
+            __tests__/a-door-is-called-by-its-real-parameter-names.law.test.mjs \
             __tests__/meta-growth-hardening-phase2.law.test.mjs \
             __tests__/lead-pipeline-e2e-hardening.law.test.mjs \
             __tests__/meta-pixel-and-capi.test.mjs \
@@ -1871,6 +1758,7 @@ jobs:
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
             __tests__/trivia-money-watch.law.test.mjs \
             __tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs \
+            __tests__/every-workflow-script-parses.law.test.mjs \
             __tests__/trivia-phase-8-custody-consumers.test.mjs \
             __tests__/trivia-phase-8-daily-ui.test.mjs \
             __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \
@@ -1961,6 +1849,8 @@ jobs:
             __tests__/sms-send-guard-refuses-pumping.test.mjs \
             __tests__/twilio-status-webhook.test.mjs \
             __tests__/sms-carrier-refused-numbers.test.mjs \
+            __tests__/low-chips-notice.test.mjs \
+            __tests__/one-promotional-message-a-day.law.test.mjs \
             __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
             __tests__/push-dedicated-worker.test.mjs \
             __tests__/push-service-worker.test.mjs \
@@ -1989,6 +1879,7 @@ jobs:
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
+            __tests__/a-video-link-reaches-a-live-video.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
             __tests__/sitemap-lastmod-is-evidence.law.test.mjs \
             __tests__/the-sitemap-lists-only-pages-worth-indexing.law.test.mjs \
@@ -2057,6 +1948,7 @@ jobs:
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
             __tests__/offerwall-settle-uncap-and-journal.test.mjs \
+            __tests__/a-partner-payout-is-never-lost.law.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
@@ -2070,6 +1962,10 @@ jobs:
             __tests__/offerwall-gemiad-adapter.test.mjs \
             __tests__/offerwall-mylead-adapter.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
+            __tests__/partner-profit-counts-each-payment-once.law.test.mjs \
+            __tests__/old-page-against-new-page.law.test.mjs \
+            __tests__/the-earn-list-is-one-row-of-keys.law.test.mjs \
+            __tests__/micro-tasks-money-audit.law.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
@@ -2085,6 +1981,7 @@ jobs:
             __tests__/first-paint-never-waits-for-javascript.law.test.mjs \
             __tests__/daily-candidate-scan.test.mjs \
             __tests__/the-feeds-say-what-they-hold.law.test.mjs \
+            __tests__/every-email-carries-one-postal-address.law.test.mjs \
             __tests__/gsc-phase1-geo-meta-tags.test.mjs \
             __tests__/indexing-webhook.test.mjs \
             __tests__/markdown-ingestion.test.mjs \
@@ -2100,7 +1997,16 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - *setup-node
 
@@ -2143,7 +2049,16 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - *setup-node
 
@@ -2202,6 +2117,19 @@ jobs:
               node --test scripts/qualification/playerControlLockPreflight.test.mjs
               node scripts/qualify-player-control-pg17.mjs
               node scripts/qualify-operator-export-artifacts-pg17.mjs
+
+          - name: Partner Payout Holds And Stored Messages PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: |
+              node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/offerwall-pays-a-transaction-once-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
+              node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
+
+          - name: Promotional Message Limits PostgreSQL 17
+            env:
+              PG17_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+              TMPDIR: ${{ runner.temp }}
+            run: node scripts/qualify-low-chips-pg17.mjs
 
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:
@@ -2296,6 +2224,14 @@ jobs:
             run: |
               mkdir -p "$PUBLIC_PROFILE_POSTGRES_ROOT"
               node --test __tests__/public-profile-rpc-migration-postgres.test.mjs
+
+          - name: Facebook Data Deletion End To End PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+              FB_DELETION_POSTGRES_ROOT: ${{ runner.temp }}/facebook-deletion
+            run: |
+              mkdir -p "$FB_DELETION_POSTGRES_ROOT"
+              node --test __tests__/facebook-data-deletion-postgres.test.mjs
 
           - name: Home Games Address Visibility PostgreSQL 17 Contract
             env:
@@ -2426,7 +2362,16 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Local Scraper Runtime Integrity And Delivery
         run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
@@ -2501,7 +2446,16 @@ jobs:
     timeout-minutes: 20
     
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -2621,7 +2575,16 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

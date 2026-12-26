@@ -203,7 +203,9 @@ export const OFFERWALL_PROVIDERS = [
         payoutUsd: num(q(query, 'amount_usd')),
         test: false,
         fraudFlags: reconcileFlags([], q(query, 'amount_usd'), q(query, 'amount_local'), share),
-        verified: Boolean(hash) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
+        // CPX signs a player's own link with the same rule, over the player id, and
+        // the player can read it there. A transaction is never a player id.
+        verified: Boolean(hash) && !UUID_RE.test(q(query, 'trans_id').trim()) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
       };
     },
   },
@@ -339,7 +341,7 @@ export const OFFERWALL_PROVIDERS = [
     requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY', 'OFFERWALLGG_PLACEMENT_ID'],
     frameHosts: ['https://offerwall.gg'],
     successBody: 'OK',
-    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}&offerId={offerId}&goalId={goalId}',
     buildWallUrl({ userId, env }) {
       // Docs: https://offerwall.gg/wall/{publicKey}?userId={userId}. The
       // placement id gates the card; the public key is what the wall URL uses.
@@ -371,6 +373,7 @@ export const OFFERWALL_PROVIDERS = [
         userId,
         transactionId,
         referenceId: transactionId,
+        offerId: q(fields, 'offerId', 'offer_id'),
         kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
         diamonds: reversal ? -Math.abs(diamonds) : (credit || screenout) ? Math.max(0, diamonds) : 0,
         listedDiamonds: readListedDiamonds(fields, share),
@@ -924,6 +927,7 @@ export const OFFERWALL_PROVIDERS = [
     category: 'offers',
     kind: 'native',
     requiredEnv: ['MYLEAD_POSTBACK_SECRET'],
+    acceptedSecretEnv: ['MYLEAD_POSTBACK_SECRET', 'MYLEAD_SECRET_KEY'],
     frameHosts: ['https://mylead.global', 'https://www.mylead.global', 'https://api.mylead.global'],
     successBody: 'OK',
     failureBody: 'Invalid postback',
@@ -999,7 +1003,10 @@ export function getProvider(id) {
 }
 
 export function enabledProviders(env = process.env) {
-  return OFFERWALL_PROVIDERS.filter((provider) => envSet(env, provider.requiredEnv));
+  return OFFERWALL_PROVIDERS.filter((provider) => (
+    envSet(env, provider.requiredEnv)
+    || (Array.isArray(provider.acceptedSecretEnv) && provider.acceptedSecretEnv.some((name) => envSet(env, [name])))
+  ));
 }
 
 function flagOn(value) {

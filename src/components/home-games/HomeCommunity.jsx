@@ -41,6 +41,7 @@ function Community({groupId,userId,manage}) {
   useEffect(() => { setFilter(''); }, [tab]);
   const [time,setTime]=useState(Date.now);
   const [rulesOpen,setRulesOpen]=useState(false);
+  const [confirmState,setConfirmState]=useState(null);
   const mounted=useRef(false);
   const generation=useRef(0);
   const locked=useRef(false);
@@ -101,10 +102,14 @@ function Community({groupId,userId,manage}) {
     return ()=>clearInterval(id);
   },[tab,data]);
 
-  async function act(action,payload={},form){
+  async function act(action,payload={},form,confirmed=false){
     if (locked.current || !data) return;
     if (!navigator.onLine) { setError('You Are Offline. Nothing Was Sent. Your Text Is Still Here.'); return; }
-    if (confirmations[action] && !window.confirm(confirmations[action])) return;
+    if (confirmations[action] && !confirmed) {
+      setConfirmState({ message: confirmations[action], action, payload, form });
+      return;
+    }
+    setConfirmState(null);
     locked.current=true;
     generation.current++;
     setBusy(true);setError('');
@@ -151,6 +156,13 @@ function Community({groupId,userId,manage}) {
     {offline ? <p role="status">{data?'Offline. Showing What Was Last Verified, It May Have Changed.':'Offline. Reconnect To See Your Game.'}</p> :
       stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
     {error && <p role="alert">{error}</p>}
+    {confirmState && <div role="dialog" aria-modal="true" aria-label="Confirm Community Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+      <p>{confirmState.message}</p>
+      <div style={{display:'flex',gap:8,marginTop:8}}>
+        <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
+        <button type="button" disabled={busy} onClick={()=>act(confirmState.action,confirmState.payload,confirmState.form,true)}>Confirm</button>
+      </div>
+    </div>}
     {data && <fieldset disabled={busy} aria-busy={busy} hidden={away}>
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}

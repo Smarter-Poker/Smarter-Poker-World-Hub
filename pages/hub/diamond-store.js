@@ -14,6 +14,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
 import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
+import { isTaskListLink } from '../../src/lib/offerwall/unifiedEarnFeed.mjs';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -41,7 +42,6 @@ import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
 import { useVipOfferSeen } from '../../src/lib/store/vipOfferSeen';
 import { VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_VERSION } from '../../src/lib/store/vipSignupPromo.mjs';
-import { VIP_COMEBACK_OFFER } from '../../src/lib/store/vipComebackOffer.mjs';
 import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
 import { vipCheckoutAnalytics } from '../../src/lib/store/vipCheckoutAnalytics.mjs';
 import {
@@ -631,7 +631,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Do I Keep My 500 Bonus Diamonds?',
-    a: 'Yes. The 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay In Your Account. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
+    a: 'Yes. You Get 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal. The Diamonds Stay In Your Account. The 20 Promo Chips Can Be Played Right Away And Expire After 30 Days. Pay Four Times Them In Qualifying Fees Before Then And They Are Yours To Cash Out, From 14 Days After Signup. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
   },
   {
     q: 'Does A New Term Stack With The One I Have?',
@@ -826,6 +826,10 @@ export default function DiamondStorePage({
   const activeTab = initialTab || 'diamonds';
   const rewardsSubTab = filters.rewardsSubTab;
   const setRewardsSubTab = (val) => setFilter('rewardsSubTab', val);
+  // A link to a task opens the list the task is in, not the Overview.
+  useEffect(() => {
+    if (router.isReady && activeTab === 'rewards' && isTaskListLink(router.query)) setFilter('rewardsSubTab', 'earn');
+  }, [router.isReady, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const handleRewardsTabKeyDown = (event, currentTab) => {
     const currentIndex = REWARD_TABS.indexOf(currentTab);
     let nextIndex = null;
@@ -918,8 +922,6 @@ export default function DiamondStorePage({
      running (Diamonds, a gift; never a free month, which checkout admits)
      means Card checkout opens only when it ends: say so on the page instead
      of letting the button be refused. */
-  const comebackAvailable = vipIntro.eligible === false && vipIntro.menuOffer?.state === 'comeback'
-    && vipIntro.menuOffer.firstPeriodCents === VIP_COMEBACK_OFFER.firstPeriodCents;
   const [foundCheckout, setFoundCheckout] = useState(null);
   const vipLookup = useRef(null);
   // replaceState removes Stripe parameters from the address bar, but Next
@@ -2241,13 +2243,11 @@ export default function DiamondStorePage({
        already told this page the account is eligible. The API re-decides it
        and refuses a checkout whose amount due today differs. */
     const introReviewed = !plan.oneTime && plan.interval === 'month' && vipIntro.eligible === true;
-    const welcomeBack = comebackAvailable && !plan.oneTime && plan.interval === 'month';
     const offerConfirmation = plan.oneTime
       ? lifetimeCheckoutOfferConfirmation(expectedAccountId, plan)
       : subscriptionCheckoutOfferConfirmation(
           expectedAccountId,
-          introReviewed ? { ...plan, introCents: VIP_INTRO_OFFER.firstPeriodCents }
-            : welcomeBack ? { ...plan, comebackCents: VIP_COMEBACK_OFFER.firstPeriodCents } : plan
+          introReviewed ? { ...plan, introCents: VIP_INTRO_OFFER.firstPeriodCents } : plan
         );
     if (!offerConfirmation) {
       showStoreToast(
@@ -2298,7 +2298,6 @@ export default function DiamondStorePage({
         entry: storedVipSignupEntry() || 'none',
         // The amount due today: $1 when the $1 terms were the terms reviewed.
         ...vipCheckoutAnalytics(plan, introReviewed),
-        ...(welcomeBack ? { value_usd: offerConfirmation.totalCents / 100, comeback_offer: true } : {}),
       });
       const response = await boundedCommerceFetch('/api/store/create-checkout-session', {
         method: 'POST',
@@ -2387,7 +2386,7 @@ export default function DiamondStorePage({
         return false;
       }
       if (resume) setFoundCheckout({ owner: expectedAccountId, state: 'unknown' });
-      if (['VIP_COMEBACK_OFFER_AVAILABLE', 'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE', 'OFFER_CONFIRMATION_MISMATCH'].includes(String(error?.code || ''))) {
+      if (['VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE', 'OFFER_CONFIRMATION_MISMATCH'].includes(String(error?.code || ''))) {
         // The price this account is owed changed under the page. Read it again
         // so the label and the next confirmation match what the server charges.
         vipIntro.refresh();
@@ -3598,7 +3597,6 @@ export default function DiamondStorePage({
   }, [clubShopClubId, clubShopSnapshotOwned, committedStoreAccountId, visibleClubShopItems]);
 
   const lifetimeSelected = selectedVIPPlan?.interval === 'lifetime';
-  const selectedComeback = selectedVIPPlan?.interval === 'month' && comebackAvailable;
   const selectedVipIntro = selectedVIPPlan?.interval === 'month' && vipIntro.display;
   const rewardsVipIntroState = vipIntro.display ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular';
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
@@ -3608,7 +3606,6 @@ export default function DiamondStorePage({
       ? `Buy VIP Lifetime With Card: $${formatStoreUsd(selectedVIPPlan?.price || 500)} Once`
       : selectedVipIntro
         ? `Subscribe With Card: $1 First Month, Then $${formatStoreUsd(selectedVIPPlan?.price || 20)}/Month`
-        : selectedComeback ? 'Subscribe With Card: $10 First Month, Then $20/Month'
         : `Subscribe With Card: $${formatStoreUsd(selectedVIPPlan?.price || 20)}/${selectedVIPPlan?.interval === 'year' ? 'Year' : 'Month'}`
     : 'Card Checkout Is Not Available For This Plan';
   /* Presentation only: the same label, lettered on two lines of the plate.
@@ -3631,9 +3628,7 @@ export default function DiamondStorePage({
   const vipWallTerms = vipIntro.display
     ? { ...vipWallOffer('intro', vipIntroPlateProps('intro')), notice: vipWallNotice,
         ...(vipWallNewCard ? { cta: 'Continue With A Different Card' } : {}) }
-    : comebackAvailable
-      ? vipWallOffer('comeback', { amount: `$${VIP_COMEBACK_OFFER.firstPeriodCents / 100}`, unit: 'First Month', uniform: true })
-      : vipWallOffer('regular', vipIntroPlateProps(vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular'));
+    : vipWallOffer('regular', vipIntroPlateProps(vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular'));
   /* A card member, a Lifetime member or a failed renewal has nothing to buy
      here: checkout refuses all three, and Manage switches plans. */
   const vipWallMembership = vipWall.status?.membership;
@@ -3892,12 +3887,12 @@ export default function DiamondStorePage({
 
                   {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
-                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : selectedComeback ? 'Monthly VIP: $10 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Pick Monthly, Yearly Or Lifetime'}</h2>
+                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Pick Monthly, Yearly Or Lifetime'}</h2>
                       <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Cancel Monthly Or Yearly Anytime. Lifetime Never Renews.'}</p>
                     </div>
                     {!vipProduct && <>
                     <div className={vipStyles.plans} role="region" aria-label="VIP Membership Plans">
-                      <VIPCard plan={VIP_MEMBERSHIP.monthly} isSelected={selectedVIP === 'vip-monthly'} onSelect={setSelectedVIP} introOffer={vipIntro.display} comebackOffer={comebackAvailable} />
+                      <VIPCard plan={VIP_MEMBERSHIP.monthly} isSelected={selectedVIP === 'vip-monthly'} onSelect={setSelectedVIP} introOffer={vipIntro.display} />
                       <VIPCard plan={VIP_MEMBERSHIP.yearly} isSelected={selectedVIP === 'vip-yearly'} onSelect={setSelectedVIP} />
                       <VIPCard plan={VIP_MEMBERSHIP.lifetime} isSelected={selectedVIP === 'vip-lifetime'} onSelect={setSelectedVIP} />
                     </div>
@@ -3914,11 +3909,11 @@ export default function DiamondStorePage({
                             with its renewal terms as the line under the figure. */}
                         <VipPricePlate
                           {...(selectedVIPPlan.interval === 'month'
-                            ? selectedComeback ? { amount: '$10', unit: 'First Month' } : vipIntroPlateProps(selectedVipIntro ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular')
+                            ? vipIntroPlateProps(selectedVipIntro ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular')
                             : selectedVIPPlan.oneTime
                               ? { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: 'One Payment' }
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
-                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : selectedComeback ? 'Welcome Back. $10 Today, Then $20/Month. Cancel Anytime.' : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
+                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
                         />
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>

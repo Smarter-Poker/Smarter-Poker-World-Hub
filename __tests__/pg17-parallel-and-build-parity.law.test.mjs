@@ -133,6 +133,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /node --test __tests__\/public-profile-rpc-migration-postgres\.test\.mjs/,
   },
   {
+    name: 'Facebook Data Deletion End To End PostgreSQL 17',
+    commandMatch: /node --test __tests__\/facebook-data-deletion-postgres\.test\.mjs/,
+  },
+  {
     name: 'Home Games Address Visibility PostgreSQL 17 Contract',
     commandMatch: /node --test __tests__\/home-games-address-visibility-postgres\.test\.mjs/,
   },
@@ -214,6 +218,14 @@ const EXPECTED_PG17_SUITES = [
   },  {
     name: 'VIP Card Signup Over Any Running Term PostgreSQL 17',
     commandMatch: /node --test __tests__\/vip-card-signup-over-any-running-term\.test\.mjs/,
+  },
+  {
+    name: 'Partner Payout Holds And Stored Messages PostgreSQL 17',
+    commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs __tests__\/offerwall-pays-a-transaction-once-postgres\.test\.mjs/,
+  },
+  {
+    name: 'Promotional Message Limits PostgreSQL 17',
+    commandMatch: /node scripts\/qualify-low-chips-pg17\.mjs/,
   },
 ];
 

@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/api-docs';
 const PAGE_TITLE = 'Club Commander API & Embed Docs';
@@ -126,6 +127,13 @@ export default function ClubCommanderApiDocsPage() {
             Open Zero-Cookie Embed Builder
           </Link>
         </div>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/api-docs"
+          title={PAGE_TITLE}
+          summary={PAGE_DESC}
+          slug="api-docs"
+        />
       </main>
     </div>
   );

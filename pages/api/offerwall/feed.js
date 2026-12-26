@@ -12,18 +12,31 @@ import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAcces
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { fillMissingStepsLater } from '../../../src/lib/offerwall/engine/missingSteps.mjs';
 import {
   applyForYouRanking,
   baseCatalogCache,
-  createBaseCatalogCache,
   computeOfferSignals,
   filterOffersByGeo,
   geoBucketOf,
   markPreviouslyInstalled,
   normalizeGeoBucket,
+  outcomeRowsCache,
   priorListedPayouts,
+  ratingRowsCache,
   scrubOfferCopy,
 } from '../../../src/lib/offerwall/feedIntelligence.mjs';
+import {
+  feedGuidance,
+  readDiamondBalance,
+  readGoalPrices,
+  readRecentPayouts,
+  within,
+} from '../../../src/lib/offerwall/feed/playerGuidance.mjs';
+import { releaseDueHolds } from '../../../src/lib/offerwall/payoutHold.mjs';
+import { loadActivityRows, loadLedgerRows } from '../../../src/lib/offerwall/playerRows.mjs';
+import { settleUnfinishedFor } from '../../../src/lib/offerwall/postbackInbox.mjs';
+import { readSavedTasks } from '../../../src/lib/offerwall/savedTasks.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 
 async function loadSurveyRow(supabase, userId) {
@@ -41,54 +54,21 @@ async function loadSurveyRow(supabase, userId) {
   }
 }
 
-async function loadLedgerRows(supabase, userId) {
-  if (typeof supabase?.from !== 'function') return [];
-  try {
-    const query = supabase
-      .from('offerwall_ledger')
-      .select('provider, status, diamonds, created_at, raw_payload')
-      .eq('user_id', userId);
-    if (typeof query?.in !== 'function') return [];
-    const filtered = query.in('status', ['credited', 'screened_out']);
-    const ordered = typeof filtered?.order === 'function'
-      ? filtered.order('created_at', { ascending: false })
-      : filtered;
-    const limited = typeof ordered?.limit === 'function' ? ordered.limit(500) : ordered;
-    const { data, error } = await limited;
-    if (error) console.error('[offerwall/feed] completed offers could not be read:', error.message);
-    return !error && Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
+const CATALOG_COLUMNS = 'id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at';
 
-async function loadActivityRows(supabase, userId) {
-  if (typeof supabase?.from !== 'function') return [];
-  try {
-    const query = supabase
-      .from('offerwall_user_activity')
-      .select('provider, offer_id, event, diamonds, listed_diamonds, claimed_minutes, title, category, repeatable, created_at')
-      .eq('user_id', userId);
-    if (typeof query?.order !== 'function') return [];
-    const ordered = query.order('created_at', { ascending: false });
-    const limited = typeof ordered?.limit === 'function' ? ordered.limit(1000) : ordered;
-    const { data, error } = await limited;
-    return !error && Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+function readCatalog(supabase, columns) {
+  const query = supabase.from('micro_task_offers').select(columns);
+  if (typeof query?.in !== 'function') return { data: [], error: null };
+  const filtered = query.in('status', ['live', 'featured', 'probation']);
+  return typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
 }
 
 async function loadCatalogRowsUncached(supabase) {
   if (typeof supabase?.from !== 'function') return [];
   try {
-    const query = supabase
-      .from('micro_task_offers')
-      .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at');
-    if (typeof query?.in !== 'function') return [];
-    const filtered = query.in('status', ['live', 'featured', 'probation']);
-    const limited = typeof filtered?.limit === 'function' ? filtered.limit(3000) : filtered;
-    const { data, error } = await limited;
+    let { data, error } = await readCatalog(supabase, `${CATALOG_COLUMNS}, app_image`);
+    // app_image arrives with its migration. The list never waits for it.
+    if (error?.code === '42703') ({ data, error } = await readCatalog(supabase, CATALOG_COLUMNS));
     if (error || !Array.isArray(data)) return [];
     return data.filter((row) => String(row?.hidden_reason || '').trim() === '');
   } catch {
@@ -96,14 +76,7 @@ async function loadCatalogRowsUncached(supabase) {
   }
 }
 
-/**
- * Rows every player shares. Kept 60 seconds beside the catalog, so a warm
- * request reads only the signed-in player's own rows.
- */
-const ratingRowsCache = createBaseCatalogCache();
-const outcomeRowsCache = createBaseCatalogCache();
-
-/** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync. */
+/** Gated base catalog: 60s stale-while-revalidate, cleared by an admin sync or quarantine. */
 function loadCatalogRows(supabase) {
   return baseCatalogCache.get(() => loadCatalogRowsUncached(supabase));
 }
@@ -144,7 +117,7 @@ async function loadGlobalOutcomeRows(supabase) {
   try {
     const query = supabase
       .from('offerwall_user_activity')
-      .select('user_id, provider, offer_id, event, duration_seconds, created_at');
+      .select('user_id, provider, offer_id, event, diamonds, duration_seconds, created_at');
     if (typeof query?.in !== 'function') return [];
     // in-list: the two events a time to credit is measured from
     const filtered = query.in('event', ['start', 'credit']);
@@ -197,6 +170,24 @@ async function loadReferralProgress(supabase, userId) {
   }
 }
 
+// Reading a page never waits long for a payment that is finishing.
+const SETTLE_BUDGET_MS = 2500;
+const GUIDANCE_BUDGET_MS = 1500;
+
+/** Finish what a partner reported and pay what is due, then read what the player has. */
+async function loadPlayerMoney(supabase, userId) {
+  await within(SETTLE_BUDGET_MS, async () => {
+    // In this order: a settled payment can be one that is already due.
+    await settleUnfinishedFor(supabase, userId, process.env);
+    await releaseDueHolds(supabase, { userId });
+  });
+  return Promise.all([
+    loadLedgerRows(supabase, userId),
+    loadActivityRows(supabase, userId),
+    within(GUIDANCE_BUDGET_MS, () => readDiamondBalance(supabase, userId)),
+  ]);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -225,15 +216,20 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(user.id);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
-  const [session, surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows, referralProgress] = await Promise.all([
+  const [
+    session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
+    referralProgress, prices, recentPayouts, saved,
+  ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
-    loadLedgerRows(supabase, stableId),
-    loadActivityRows(supabase, stableId),
+    loadPlayerMoney(supabase, stableId),
     loadCatalogRows(supabase),
     ratingRowsCache.get(() => loadPlayerRatingRows(supabase)),
     outcomeRowsCache.get(() => loadGlobalOutcomeRows(supabase)),
     loadReferralProgress(supabase, stableId),
+    within(GUIDANCE_BUDGET_MS, () => readGoalPrices(supabase, stableId), []),
+    within(GUIDANCE_BUDGET_MS, () => readRecentPayouts(supabase), []),
+    within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
   ]);
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
@@ -255,10 +251,14 @@ export default async function handler(req, res) {
     referralProgress,
   });
 
+  // After the answer: a few tasks learn their goals, for the next player too.
+  fillMissingStepsLater(supabase, catalogRows);
+
   const requestedGeo = normalizeGeoBucket(Array.isArray(req.query?.geo) ? req.query.geo[0] : req.query?.geo);
   const geoBucket = requestedGeo || geoBucketOf(req.headers?.['x-vercel-ip-country'] || '');
   const sort = String(Array.isArray(req.query?.sort) ? req.query.sort[0] : (req.query?.sort || '')).trim().toLowerCase();
   const overlaid = applyUserOverlay(feed.offers, { geoBucket, sort, surveyRow, activityRows });
+  const guidance = feedGuidance({ offers: overlaid, inProgress: feed.inProgress, completed: feed.completed, balance, prices });
 
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Server-Timing', `auth;dur=${verified - started}, load;dur=${loaded - verified}, build;dur=${Date.now() - loaded}`);
@@ -269,13 +269,24 @@ export default async function handler(req, res) {
     unlimited: feed.unlimited,
     categories: feed.categories,
     featured: feed.featured || null,
-    offers: overlaid,
+    offers: guidance.offers,
     completed: feed.completed,
     inProgress: feed.inProgress,
+    // A history that could not be read is not an empty one: a page keeps what it holds.
+    historyKnown: ledgerRows !== null && activityRows !== null,
+    starters: guidance.starters,
+    goal: guidance.goal,
+    because: guidance.because,
+    recentPayouts,
+    saved: saved || [],
+    // An unread list is not an empty one: a page keeps what it holds.
+    savedKnown: saved !== null,
     streak: feed.streak,
     referralProgress: feed.referralProgress,
     anomalies: feed.anomalies,
     failures: feed.failures,
+    // A survey partner is still answering: ask once more in a few seconds.
+    surveysPending: feed.surveysPending === true,
     providers: feed.providers,
     beforeGate: feed.beforeGate,
     afterGate: feed.afterGate,

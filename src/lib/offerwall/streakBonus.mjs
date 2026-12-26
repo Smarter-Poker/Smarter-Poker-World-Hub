@@ -4,7 +4,8 @@
  * never promised a bonus that does not exist.
  *
  * A streak day is an America/Chicago day with at least one partner-paid credit.
- * A screen-out consolation is house money and does not extend a streak.
+ * A large reward that is held was still reported by the partner that day, so it
+ * counts. A screen-out consolation is house money and does not extend a streak.
  */
 export const STREAK_BONUSES = Object.freeze([
   Object.freeze({ days: 3, diamonds: 50, actionKey: 'micro_task_streak_3' }),
@@ -28,7 +29,7 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
   let earnedTodayCount = 0;
   const today = chicagoDay(now);
   for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    if (String(row?.status || '').trim().toLowerCase() !== 'credited') continue;
+    if (!['credited', 'held'].includes(String(row?.status || '').trim().toLowerCase())) continue;
     const at = Date.parse(row?.created_at || '');
     if (!Number.isFinite(at)) continue;
     const day = chicagoDay(at);
@@ -66,7 +67,7 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
     .select('status, created_at')
     .eq('user_id', userId)
     .eq('kind', 'credit')
-    .eq('status', 'credited')
+    .in('status', ['credited', 'held', 'reversed'])
     .gte('created_at', new Date(now - HISTORY_DAYS * 86_400_000).toISOString())
     .order('created_at', { ascending: false })
     .limit(HISTORY_ROWS);
@@ -75,16 +76,21 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
   // A streak that reaches the edge of what was read began earlier than its first
   // visible day, so that day is not its name. Its bonuses were paid long ago.
   const edgeDay = chicagoDay(now - (HISTORY_DAYS - 1) * 86_400_000);
-  if (streak.startDay <= edgeDay || data.length >= HISTORY_ROWS) return [];
+  // A payment taken back leaves the streak shorter, but the run keeps its name:
+  // a new name would pay the same bonuses again.
+  const seen = new Set(data.map((row) => chicagoDay(Date.parse(row.created_at))));
+  let runStart = streak.startDay;
+  while (runStart && seen.has(dayBefore(runStart))) runStart = dayBefore(runStart);
+  if (runStart <= edgeDay || data.length >= HISTORY_ROWS) return [];
   const paid = [];
   for (const bonus of STREAK_BONUSES) {
     if (streak.currentDays < bonus.days) continue;
     const { data: award, error: awardError } = await supabase.rpc('award_diamonds_v2', {
       p_user_id: userId,
       p_action_key: bonus.actionKey,
-      p_reference_id: `${bonus.actionKey}:${userId}:${streak.startDay}`,
+      p_reference_id: `${bonus.actionKey}:${userId}:${runStart}`,
       p_target_id: null,
-      p_metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: streak.startDay },
+      p_metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: runStart },
     });
     if (awardError) throw new Error(`${bonus.actionKey} not paid: ${awardError.message}`);
     if (award?.success) paid.push({ actionKey: bonus.actionKey, diamonds: award.awarded });

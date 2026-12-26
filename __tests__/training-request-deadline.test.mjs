@@ -57,7 +57,8 @@ async function loadAuthedFetch(fetchImpl, { immediateDeadline = false } = {}) {
     read('src/lib/training/boundedTrainingFetch.js'),
     { context },
   );
-  const reactModule = new vm.SyntheticModule(['useState', 'useEffect'], function initialize() {
+  const reactModule = new vm.SyntheticModule(['useState', 'useEffect', 'useRef'], function initialize() {
+    this.setExport('useRef', (current) => ({ current }));
     this.setExport('useState', () => { throw new Error('React state is not used in this transport test'); });
     this.setExport('useEffect', () => { throw new Error('React effects are not used in this transport test'); });
   }, { context });

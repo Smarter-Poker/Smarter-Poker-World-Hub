@@ -14,54 +14,68 @@
 
 export const SUPPORTED_CHANNELS = Object.freeze(['sms', 'call', 'whatsapp']);
 
+// THE MENU IS THE COUNTRIES THE SERVER WILL TEXT (2026-12-25). `regions` are the
+// smsSendGuard.mjs SMS_ALLOWED_COUNTRIES entries each row stands for; that list
+// matches the Twilio account's geo permissions. Until this date the menu was a
+// separate hand-written list: it offered Mexico, Brazil, India and fifteen more
+// the server refuses, and left out sixteen it accepts, Hungary and Croatia among
+// them. Change both together: __tests__/the-phone-country-menu-is-what-we-text.law.test.mjs.
+// `names` are the profile country names (src/lib/countries.js) a row covers.
+const row = (code, name, regions, names = [name]) => Object.freeze({
+    code, label: `${name} (${code})`, short: code, regions: Object.freeze(regions), names: Object.freeze(names),
+});
 export const COUNTRY_CODES = Object.freeze([
-    { code: '+1',   label: 'US / Canada (+1)',     short: '+1' },
-    { code: '+44',  label: 'United Kingdom (+44)', short: '+44' },
-    { code: '+61',  label: 'Australia (+61)',      short: '+61' },
-    { code: '+49',  label: 'Germany (+49)',        short: '+49' },
-    { code: '+33',  label: 'France (+33)',         short: '+33' },
-    { code: '+34',  label: 'Spain (+34)',          short: '+34' },
-    { code: '+39',  label: 'Italy (+39)',          short: '+39' },
-    { code: '+31',  label: 'Netherlands (+31)',    short: '+31' },
-    { code: '+353', label: 'Ireland (+353)',       short: '+353' },
-    { code: '+55',  label: 'Brazil (+55)',         short: '+55' },
-    { code: '+52',  label: 'Mexico (+52)',         short: '+52' },
-    { code: '+91',  label: 'India (+91)',          short: '+91' },
-    { code: '+63',  label: 'Philippines (+63)',    short: '+63' },
-    { code: '+46',  label: 'Sweden (+46)',         short: '+46' },
-    { code: '+47',  label: 'Norway (+47)',         short: '+47' },
-    { code: '+45',  label: 'Denmark (+45)',        short: '+45' },
-    { code: '+358', label: 'Finland (+358)',       short: '+358' },
-    { code: '+48',  label: 'Poland (+48)',         short: '+48' },
-    { code: '+351', label: 'Portugal (+351)',      short: '+351' },
-    { code: '+41',  label: 'Switzerland (+41)',    short: '+41' },
-    { code: '+43',  label: 'Austria (+43)',        short: '+43' },
-    { code: '+32',  label: 'Belgium (+32)',        short: '+32' },
-    { code: '+420', label: 'Czechia (+420)',       short: '+420' },
-    { code: '+30',  label: 'Greece (+30)',         short: '+30' },
-    { code: '+40',  label: 'Romania (+40)',        short: '+40' },
-    { code: '+380', label: 'Ukraine (+380)',       short: '+380' },
-    { code: '+81',  label: 'Japan (+81)',          short: '+81' },
-    { code: '+82',  label: 'South Korea (+82)',    short: '+82' },
-    { code: '+66',  label: 'Thailand (+66)',       short: '+66' },
-    { code: '+84',  label: 'Vietnam (+84)',        short: '+84' },
-    { code: '+65',  label: 'Singapore (+65)',      short: '+65' },
-    { code: '+60',  label: 'Malaysia (+60)',       short: '+60' },
-    { code: '+62',  label: 'Indonesia (+62)',      short: '+62' },
-    { code: '+886', label: 'Taiwan (+886)',        short: '+886' },
-    { code: '+852', label: 'Hong Kong (+852)',     short: '+852' },
-    { code: '+64',  label: 'New Zealand (+64)',    short: '+64' },
-    { code: '+27',  label: 'South Africa (+27)',   short: '+27' },
-    { code: '+54',  label: 'Argentina (+54)',      short: '+54' },
-    { code: '+57',  label: 'Colombia (+57)',       short: '+57' },
-    { code: '+56',  label: 'Chile (+56)',          short: '+56' },
-    { code: '+51',  label: 'Peru (+51)',           short: '+51' },
-    { code: '+506', label: 'Costa Rica (+506)',    short: '+506' },
-    { code: '+972', label: 'Israel (+972)',        short: '+972' },
-    { code: '+971', label: 'UAE (+971)',           short: '+971' },
-    { code: '+90',  label: 'Turkey (+90)',         short: '+90' },
-    { code: 'other', label: 'Other (+)',           short: 'Other' },
+    row('+1', 'US / Canada', ['US', 'CA'], ['United States', 'Canada']),
+    row('+44', 'United Kingdom', ['GB', 'GG', 'JE', 'IM']),
+    row('+61', 'Australia', ['AU']),
+    row('+376', 'Andorra', ['AD']),
+    row('+43', 'Austria', ['AT']),
+    row('+32', 'Belgium', ['BE']),
+    row('+359', 'Bulgaria', ['BG']),
+    row('+385', 'Croatia', ['HR']),
+    row('+357', 'Cyprus', ['CY']),
+    row('+420', 'Czechia', ['CZ'], ['Czech Republic']),
+    row('+45', 'Denmark', ['DK']),
+    row('+372', 'Estonia', ['EE']),
+    row('+358', 'Finland', ['FI']),
+    row('+33', 'France', ['FR']),
+    row('+49', 'Germany', ['DE']),
+    row('+30', 'Greece', ['GR']),
+    row('+852', 'Hong Kong', ['HK']),
+    row('+36', 'Hungary', ['HU']),
+    row('+354', 'Iceland', ['IS']),
+    row('+353', 'Ireland', ['IE']),
+    row('+39', 'Italy', ['IT']),
+    row('+81', 'Japan', ['JP']),
+    row('+371', 'Latvia', ['LV']),
+    row('+423', 'Liechtenstein', ['LI']),
+    row('+370', 'Lithuania', ['LT']),
+    row('+352', 'Luxembourg', ['LU']),
+    row('+356', 'Malta', ['MT']),
+    row('+377', 'Monaco', ['MC']),
+    row('+31', 'Netherlands', ['NL']),
+    row('+64', 'New Zealand', ['NZ']),
+    row('+47', 'Norway', ['NO']),
+    row('+48', 'Poland', ['PL']),
+    row('+351', 'Portugal', ['PT']),
+    row('+40', 'Romania', ['RO']),
+    row('+378', 'San Marino', ['SM']),
+    row('+65', 'Singapore', ['SG']),
+    row('+421', 'Slovakia', ['SK']),
+    row('+386', 'Slovenia', ['SI']),
+    row('+82', 'South Korea', ['KR']),
+    row('+34', 'Spain', ['ES']),
+    row('+46', 'Sweden', ['SE']),
+    row('+41', 'Switzerland', ['CH']),
+    row('+886', 'Taiwan', ['TW']),
+    Object.freeze({ code: 'other', label: 'Other (+)', short: 'Other', regions: Object.freeze([]), names: Object.freeze([]) }),
 ]);
+
+/** The menu row for a profile's country name, or null when it is unknown or not one we can text. */
+export function dialCodeForCountryName(name) {
+    const wanted = String(name || '').trim();
+    return (wanted && COUNTRY_CODES.find((entry) => entry.names.includes(wanted))?.code) || null;
+}
 
 /**
  * Normalize a US or international phone input into strict E.164 (+<cc><number>).
@@ -109,7 +123,8 @@ export function normalizePhone(raw, defaultDialCode = '+1') {
 
     const ccDigits = cleanDial.slice(1);
     // Avoid doubling the country code if the user already typed it without '+'
-    if (digits.startsWith(ccDigits) && digits.length >= ccDigits.length + 7 && digits.length <= 15) {
+    // (an Italian mobile may itself start 39: 392 123 4567 is national).
+    if (digits.startsWith(ccDigits) && digits.length >= ccDigits.length + (cleanDial === '+39' ? 9 : 7) && digits.length <= 15) {
         return '+' + digits;
     }
 
@@ -138,7 +153,8 @@ export function isValidPhoneE164(e164) {
 export function formatPhoneDisplay(value, countryCode = '+1') {
     const raw = String(value || '');
     if (countryCode === '+1' && !raw.trim().startsWith('+') && !raw.trim().startsWith('00')) {
-        const cleaned = raw.replace(/\D/g, '').slice(0, 10);
+        // No US or Canadian area code starts with 1: a leading 1 is the country code.
+        const cleaned = raw.replace(/\D/g, '').replace(/^1/, '').slice(0, 10);
         if (cleaned.length <= 3) return cleaned;
         if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
         return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;

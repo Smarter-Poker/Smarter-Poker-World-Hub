@@ -13,6 +13,7 @@ import {
   readScreenoutConsolationCap,
   readShare,
 } from './money.mjs';
+import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS } from './holdPolicy.mjs';
 import { stableOfferwallUserId } from './providers.mjs';
 import {
   offerIdFromPostback,
@@ -202,24 +203,29 @@ export function createMemoryLedger() {
           rows.set(id, { ...event, userId, status, diamonds: 0 });
           return { ok: true, status, diamonds: 0 };
         }
-        balances.set(userId, (balances.get(userId) || 0) + diamonds);
         daily.set(dayKey, used + diamonds);
+        if (diamonds >= HOLD_THRESHOLD_DIAMONDS && !event.startedBeforeHolds) {
+          const releaseAt = new Date(new Date(event.day || Date.now()).getTime() + HOLD_DAYS * 86_400_000).toISOString();
+          rows.set(id, { ...event, userId, status: 'held', diamonds, releaseAt });
+          return { ok: true, status: 'held', diamonds, release_at: releaseAt };
+        }
+        balances.set(userId, (balances.get(userId) || 0) + diamonds);
         rows.set(id, { ...event, userId, status: 'credited', diamonds });
         return { ok: true, status: 'credited', diamonds };
       }
       if (event.kind === 'reversal') {
         const credit = rows.get(key(event.provider, event.referenceId || event.transactionId, 'credit'));
-        if (!credit || credit.status !== 'credited') {
+        if (!credit || !['credited', 'held'].includes(credit.status)) {
           rows.set(id, { ...event, userId, status: 'reversal_without_credit', diamonds: 0 });
           return { ok: true, status: 'reversal_without_credit', diamonds: 0 };
         }
-        const want = Math.abs(credit.diamonds);
+        const want = credit.status === 'held' ? 0 : Math.abs(credit.diamonds);
         const have = balances.get(userId) || 0;
         const debited = Math.min(want, have);
         balances.set(userId, have - debited);
         credit.status = 'reversed';
-        rows.set(id, { ...event, userId, status: 'reversed', diamonds: -debited, unrecovered: want - debited });
-        return { ok: true, status: 'reversed', diamonds: -debited, unrecovered: want - debited };
+        rows.set(id, { ...event, userId, status: 'reversed', diamonds: 0 - debited, unrecovered: want - debited });
+        return { ok: true, status: 'reversed', diamonds: 0 - debited, unrecovered: want - debited };
       }
       return { ok: false, status: 'ignored', diamonds: 0 };
     },
@@ -235,6 +241,21 @@ export function rapidoreachPostbackStatus(result) {
 
 export async function lookupListedDiamondsFallback(supabase, { userId, provider, offerId }) {
   if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return 0;
+  // The catalog first: it is what the feed listed. A player's own activity row
+  // only answers for an offer the catalog does not hold.
+  try {
+    const { data: offerRow } = await supabase
+      .from('micro_task_offers')
+      .select('payout_diamonds')
+      .eq('provider', provider)
+      .eq('offer_id', offerId)
+      .gt('payout_diamonds', 0)
+      .limit(1)
+      .maybeSingle();
+    if (Number(offerRow?.payout_diamonds) > 0) {
+      return Math.trunc(Number(offerRow.payout_diamonds));
+    }
+  } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   if (userId) {
     try {
       const { data: actRow } = await supabase
@@ -252,25 +273,45 @@ export async function lookupListedDiamondsFallback(supabase, { userId, provider,
       }
     } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   }
-  try {
-    const { data: offerRow } = await supabase
-      .from('micro_task_offers')
-      .select('payout_diamonds')
-      .eq('provider', provider)
-      .eq('offer_id', offerId)
-      .gt('payout_diamonds', 0)
-      .limit(1)
-      .maybeSingle();
-    if (Number(offerRow?.payout_diamonds) > 0) {
-      return Math.trunc(Number(offerRow.payout_diamonds));
-    }
-  } catch { /* SQL fn_offerwall_settle performs the same lookup atomically */ }
   return 0;
+}
+
+// MyLead can approve a conversion after it rejected it.
+const APPROVES_AFTER_REJECTING = new Set(['mylead']);
+
+/**
+ * Why a message may not pay, or ''. The ledger keeps one row per transaction AND
+ * kind, and partners do not sign the kind, so a paid task sent again as a
+ * screen-out was a second payment. A reversal can also arrive before its credit.
+ */
+async function alreadyDecided(supabase, event) {
+  if (event.test || !['credit', 'screenout'].includes(event.kind)) return '';
+  const { data, error } = await supabase
+    .from('offerwall_ledger')
+    .select('kind, status')
+    .eq('provider', event.provider)
+    .eq('transaction_id', String(event.transactionId))
+    .limit(10);
+  if (error) throw new Error(`earlier rows unread: ${error.message}`);
+  const rows = data || [];
+  if (rows.some((row) => row.kind === (event.kind === 'credit' ? 'screenout' : 'credit'))) return 'duplicate';
+  if (event.kind === 'credit' && !APPROVES_AFTER_REJECTING.has(event.provider)
+    && rows.some((row) => row.status === 'reversal_without_credit')) return 'already_reversed';
+  return '';
 }
 
 export async function settleWithDatabase(supabase, event, env = process.env) {
   const userId = stableOfferwallUserId(event.userId);
   if (!userId) return { ok: false, status: 'unknown_user', diamonds: 0 };
+
+  let decided;
+  try {
+    decided = await alreadyDecided(supabase, event);
+  } catch (error) {
+    // The partner is asked to send it again, and the stored message waits.
+    return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };
+  }
+  if (decided) return { ok: true, status: decided, diamonds: 0, duplicate: true };
 
   const share = readShare(env, event.provider || '');
   const offerId = event.offerId

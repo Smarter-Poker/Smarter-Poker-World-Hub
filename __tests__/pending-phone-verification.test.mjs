@@ -52,6 +52,7 @@ test('mounted verification page restores the code field after reload without sen
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
             if(name.endsWith('/SEOHead'))return {default:()=>null};
             if(name.endsWith('/authUtils'))return {useRequireAuth:path=>{returns.push(path);return {user:{id:'test-player'},checking:false};},getAccessToken:()=>'',authedFetch:async(...args)=>{sends.push(args);return {ok:true,json:async()=>({success:true})};}};
@@ -158,6 +159,7 @@ test('successful verification shows one confirmation for exactly two seconds the
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
                 if(name.endsWith('/SEOHead'))return {default:()=>null};
                 if(name.endsWith('/authUtils'))return {useRequireAuth:()=>({user:{id:'test-player'},checking:false}),getAccessToken:()=>'',authedFetch:async()=>({ok:true,status:200,json:async()=>({success:true,vipGranted:true,vipDays:30,welcomeDiamonds:500,diamondsAwarded:25,packageStatus:paid?'granted':undefined})})};

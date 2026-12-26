@@ -352,7 +352,10 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
         }
         if (!best) return null;
         used.add(best.key);
-        return { url: best.webUrl, master: best.masterUrl, role: 'photo', caption: best.headline };
+        // A photo taken from another story is credited but never captioned: its
+        // headline names that story, not this page's (page 12 of December 2026
+        // printed a PLO High Roller headline under a story on the festival's profit).
+        return { url: best.webUrl, master: best.masterUrl, role: 'photo', caption: '' };
     };
 
     // Pass 2: fill pages that still need a picture.
@@ -552,10 +555,10 @@ function applyEditorialHygiene(pages, runIndex) {
         const start = idx - ri;
         let end = idx;
         while (pages[end + 1] && pages[end + 1].kind === p.kind && (runIndex.get(pages[end + 1]) || 0) > 0) end += 1;
-        const storyText = pages
-            .slice(start, end + 1)
-            .flatMap((page) => page.paragraphs || [])
-            .join(' ');
+        // A page that carries another story of the month (it has a kicker of its own)
+        // is its own story: its quote never comes from the lead, nor the lead's from it.
+        const storyPages = p.kicker ? [p] : pages.slice(start, end + 1).filter((page) => !page.kicker);
+        const storyText = storyPages.flatMap((page) => page.paragraphs || []).join(' ');
         const storyKey = normalizeQuoteKey(storyText);
         const current = stripMagazineDashes(p.pullQuote || '');
         const currentKey = normalizeQuoteKey(current);
@@ -568,7 +571,7 @@ function applyEditorialHygiene(pages, runIndex) {
         }
         p.pullQuote = '';
         if (!wantsQuote) return;
-        const otherPages = pages.slice(start, end + 1).filter((page) => page !== p);
+        const otherPages = storyPages.filter((page) => page !== p);
         const pick = pickStoryPullQuote(
             otherPages.flatMap((page) => page.paragraphs || []),
             usedQuotes

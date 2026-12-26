@@ -15,7 +15,6 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS, durableCallerKey } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
-    normalizePhone,
     isValidPhoneE164,
     normalizeChannel,
     describeOtpDeliveryError,
@@ -24,8 +23,9 @@ import {
     twilioVerifyConfigured,
     TWILIO_VERIFY_MARKER,
     recentCodeSend,
+    dialCodeForCountryName,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType } from '../../../src/lib/smsSendGuard.mjs';
+import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType, resolvePhone } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -98,11 +98,16 @@ export default async function handler(req, res) {
           const creds = twilioCredentials();
           const hasVerify = twilioVerifyConfigured(creds);
           let pendingAdOffer = null;
+          let homeDialCode = null;
           if (typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
               try {
                   const sb = getSupabase();
                   const { userId: authedId } = await resolveAuthedUser(req, sb);
                   if (authedId) {
+                      // profiles.country is not readable by the browser; only the
+                      // dial code leaves here, and only for the caller's own account.
+                      const { data: home } = await sb.from('profiles').select('country').eq('id', authedId).maybeSingle();
+                      homeDialCode = dialCodeForCountryName(home?.country);
                       const { resolveUserKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
                       const { describeKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOffers.mjs');
                       const resolved = await resolveUserKingsClubAdOffer(sb, { userId: authedId });
@@ -130,6 +135,7 @@ export default async function handler(req, res) {
                   whatsapp: hasVerify && creds.verifyWhatsAppEnabled,
                   internationalSms: hasVerify,
               },
+              ...(homeDialCode ? { homeDialCode } : {}),
               ...(pendingAdOffer ? { pendingAdOffer } : {}),
           });
       }
@@ -187,7 +193,7 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Phone number is required' });
           }
 
-          const cleanPhone = normalizePhone(phone, countryCode || '+1');
+          const cleanPhone = resolvePhone(phone, countryCode || '+1');
           if (!isValidPhoneE164(cleanPhone)) {
               return res.status(400).json({
                   success: false,

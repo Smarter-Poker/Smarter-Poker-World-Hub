@@ -43,6 +43,7 @@ import ipaddress
 import urllib.parse
 import re
 import sys
+import tempfile
 import time
 import json
 import hashlib
@@ -100,7 +101,17 @@ CRON_SECRET  = _load_cron_secret()
 # the exact cross-host rotation coupling that caused the outage.
 WORKERS_CRON_SECRET = os.environ.get('WORKERS_CRON_SECRET', '')
 
-LOG_DIR      = Path(os.environ.get('SP_LOG_DIR') or (Path.home() / '.smarter-poker' / 'logs'))
+# Only the running service may write the host's real logs, PID file and alert
+# state. Importing this module (which the tests do) used to open
+# ~/.smarter-poker/logs, so every test run on the owner's Mac wrote its
+# simulated failures there and could read or replace the real alert state.
+def _default_log_dir():
+    if __name__ == '__main__':
+        return Path.home() / '.smarter-poker' / 'logs'
+    return tempfile.mkdtemp(prefix='openclaw-import-')
+
+
+LOG_DIR      = Path(os.environ.get('SP_LOG_DIR') or _default_log_dir())
 LOG_FILE     = LOG_DIR / 'openclaw-cron.log'
 REQUEST_TIMEOUT = 120  # seconds — cron jobs can be slow
 
@@ -938,7 +949,8 @@ ALL_CRONS = [
     # 2026-09-08, when transient database contention timed out the 08:10 pass.
     ('/api/cron/training-cache-drift-audit',      dict(hour=8, minute=10)),
     ('/api/cron/training-cache-drift-audit',      dict(hour=8, minute=25)),
-    ('/api/cron/commander-daily-aggregate',       dict(hour=10, minute=0)),
+    # commander-daily-aggregate retired 2026-12-25: it never stored a day. Commander's
+    # /api/internal/commander-cage-reconciliation (below) stores them now.
     ('/api/cron/freeroll-qualification-sync',     dict(hour='*/6', minute=0)),
 
     # ══ WAVE 3 (2026-04-24 — highest-risk; closes Phase 2A) ══════════════════
@@ -970,7 +982,13 @@ ALL_CRONS = [
     # again 2026-06-14 -> 2026-07-18, so the 00:05 instant was missed outright
     # in both July and September. Daily also means someone who subscribes on
     # the 2nd is paid on the 2nd rather than waiting thirty days.
-    ('/api/cron/vip-stipend',                     dict(hour=9, minute=0)),   # daily 09:00 UTC - idempotent per user per month  # ONLY scheduler since 2026-09-03: the vercel.json copy ('0 9 1 * *') was removed - same path, same instant on the 1st, two callers.
+    #
+    # CHICAGO TIME, OUTSIDE EVERY BREAK (2026-12-25). It ran at 09:00 UTC, which
+    # is 3 AM in Chicago in winter and 4 AM in summer. The platform is in its
+    # maintenance break at 1, 4, 7 and 10 o'clock Chicago time, and a break
+    # refuses the owed renewal chips this job retries. From March to November
+    # that retry would have been refused every day.
+    ('/api/cron/vip-stipend',                     dict(hour=5, minute=20, timezone='America/Chicago')),   # daily 5:20 AM Chicago - idempotent per user per month  # ONLY scheduler since 2026-09-03: the vercel.json copy ('0 9 1 * *') was removed - same path, same instant on the 1st, two callers.
     ('/api/cron/collusion-scan',                  dict(minute='*/30')),       # every 30 min — 4-pattern detector incl. TIMING_CORRELATION (x67c)
     ('/api/cron/chip-supply-snapshot',            dict(minute=0)),           # hourly — M4 chip-conservation series. fn_snapshot_chip_supply existed but was never scheduled: ONE row (2026-08-08), so deltas stayed NULL and nothing ever reconciled.
     # ('/api/cron/solver-watchdog', dict(minute=20)) — RETIRED 2026-08-27.
@@ -1010,6 +1028,10 @@ ALL_CRONS = [
     # caught even when no users are loading the social-media feed.
     ('/api/cron/cleanup-stale-streams',           dict(minute='*/5')),       # every 5 min
     ('/api/cron/live-reminders',                  dict(minute='*/5')),       # every 5 min
+    # Micro Task reminders (owner order, 2026-12-25): 5:11 and 6:11 PM Central in
+    # winter, an hour later in summer. The database allows one a player a day, so
+    # the second run only reaches whoever the first did not.
+    ('/api/cron/live-reminders?mode=micro-tasks', dict(hour='23,0', minute=11)),
     # STREAM-POLISH-R4 STORY-EXPIRY-1: hard-delete stories whose
     # expires_at + 24h grace has elapsed. Audit found ~23k expired
     # rows accumulated because nothing was actually deleting them.
@@ -1019,8 +1041,9 @@ ALL_CRONS = [
     # Finds social_pages with missing avatar_url / cover_url / description,
     # inserts an in-app notification for the owner_id nudging them to finish
     # their profile. 7-day dedup via social_pages.metadata.nudge_sent_at.
-    # Fires every 3 days at 09:30 UTC — low-traffic, non-critical.
-    ('/api/cron/social-page-completion-nudge',    dict(day='*/3', hour=9, minute=30)),
+    # Every 3 days at 17:30 UTC: 11:30 AM Central, 12:30 PM in summer. It rings
+    # phones, so it keeps the promotional hours (at 09:30 UTC it rang at 3:30 AM).
+    ('/api/cron/social-page-completion-nudge',    dict(day='*/3', hour=17, minute=30)),
 
     # ── Welcome-back chips (Dan 2026-11-04) ───────────────────────────────
     # Every real player who signed up 24+ hours ago and has not played a hand
@@ -1039,8 +1062,10 @@ ALL_CRONS = [
     # Daily Micro Task catalog refresh at 4:00 AM America/Chicago (owner,
     # 2026-12-23: drop the hourly sync). Fires at 09:07 UTC under CDT and
     # 10:07 UTC under CST. The handler no-ops unless Chicago hour is 4.
+    # The other hours are the light refresh through the day (owner, 2026-12-25):
+    # what is still listed, and at what price. Same handler, about every 4 hours.
     # Never vercel.json. Off the :00 crowd and the :50-:03 UTC break.
-    ('/api/cron/micro-task-sync',                 dict(hour='9,10', minute=7)),
+    ('/api/cron/micro-task-sync',                 dict(hour='1,5,9,10,13,17,21', minute=7)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════
@@ -1962,7 +1987,6 @@ WORKERS_PREFERRED = {
     '/api/cron/collusion-scan':                '/cron/collusion-scan',
     '/api/cron/chip-supply-snapshot':          '/cron/chip-supply-snapshot',
     # '/api/cron/solver-watchdog' — retired 2026-08-27, see the schedule block above.
-    '/api/cron/commander-daily-aggregate':     '/cron/commander-daily-aggregate',
     '/api/cron/daily-challenges':              '/cron/daily-challenges',
     '/api/cron/freeroll-qualification-sync':   '/cron/freeroll-qualification-sync',
     '/api/cron/hard-stop':                     '/cron/hard-stop',

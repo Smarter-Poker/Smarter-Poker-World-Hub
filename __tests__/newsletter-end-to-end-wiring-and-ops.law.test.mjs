@@ -409,7 +409,7 @@ test('LAW P2-4: marketing_enabled=false mutes promos/lifecycle while honoring ex
 
     const resendSrc = readRepoFile('pages/api/webhooks/resend.js');
     assert.doesNotMatch(resendSrc, /\.from\('profiles'\)[\s\S]{0,120}maybeSingle\(\)/, 'resend.js must not use maybeSingle() on profiles email lookup');
-    assert.match(resendSrc, /\.ilike\('email',\s*email\)/, 'resend.js must match emails case-insensitively');
+    assert.match(resendSrc, /\.ilike\('email',\s*exactEmailPattern\(email\)\)/, 'resend.js must match emails case-insensitively');
 
     const subscribeSrc = readRepoFile('pages/api/news/subscribe.js');
     assert.match(subscribeSrc, /wasSnoozed/, 'POST /api/news/subscribe must clear active snooze:* when user re-subscribes');
@@ -528,7 +528,8 @@ test('LAW P2-6: all 4 email engines include masthead crest, hidden preheader, Em
         assert.match(item.html, /mso-hide:all/, 'Every email must include hidden inbox preheader');
         assert.match(
             item.html,
-            /https:\/\/smarter\.poker\/api\/news\/email-image\?brand=crest/,
+            // The official logo (Dan, 2026-12-17) is hosted art; older mails still carry the crest.
+            /https:\/\/smarter\.poker\/(?:api\/news\/email-image\?brand=crest|images\/email\/smarter-poker-logo\.png)/,
             'Every email must include the first-party Smarter.Poker masthead crest'
         );
         assert.match(item.html, /Email Preferences/, 'Every email must expose 1-click Email Preferences');

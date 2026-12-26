@@ -36,6 +36,26 @@ export default function ReliabilityIncidentControls({ incidentId, href, content,
     </div>;
 }
 
+// One-tap Copy Report and optional Open Queue above a database-routed Bug Report
+// from Smarter.Poker Official, so mobile readers can copy the full report inside
+// a single touch gesture without fighting long-press reaction popups.
+export function OfficialBugReportControls({ queueHref, content, theme: C }) {
+    const control = {
+        flex: '1 1 132px', minHeight: 44, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center',
+        justifyContent: 'center', padding: '8px 12px', borderRadius: 10, border: `1px solid ${C.border}`,
+        background: C.card, color: C.blue, fontSize: 14, fontWeight: 700, lineHeight: 1.2, textAlign: 'center',
+        textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit',
+    };
+    return <div data-testid="official-bug-report-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, maxWidth: '100%' }}>
+        {queueHref && <Link href={queueHref} data-testid="open-bug-queue" onClick={(event) => event.stopPropagation()} style={control}>
+            Open Queue
+        </Link>}
+        <CopyAgentHandoffButton getText={() => (typeof content === 'string' ? content : '')}
+            label="Copy Report" copiedLabel="Report Copied" testId="copy-bug-report"
+            style={control} statusStyle={{ fontSize: 12, fontWeight: 600 }} />
+    </div>;
+}
+
 // Keep the heading and time above the incident actions and body.
 export function ReliabilityMessageHeader({ label, sentAt, theme: C }) {
     return <div data-testid="reliability-incident-header" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>

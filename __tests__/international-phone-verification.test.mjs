@@ -89,6 +89,7 @@ test('channel normalization, Voice TwiML, WhatsApp address, and display formatti
 
     assert.equal(formatPhoneDisplay('2025550123', '+1'), '(202) 555-0123');
     assert.equal(formatPhoneDisplay('7911 123456', '+44'), '7911123456');
+    // The menu is held to the server's list by the-phone-country-menu-is-what-we-text.law.test.mjs.
     assert.ok(COUNTRY_CODES.length >= 40);
     assert.ok(COUNTRY_CODES.some((c) => c.code === '+44'));
     assert.ok(COUNTRY_CODES.some((c) => c.code === 'other'));

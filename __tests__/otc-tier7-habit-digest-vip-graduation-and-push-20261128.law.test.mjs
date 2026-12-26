@@ -11,7 +11,7 @@
  *      Title Case, zero em/en dashes, zero banned gold, and zero PII.
  *   3. `runOrganicWelcomeDrip` Phase E (Day-7 144h-336h, Day-21 480h-576h) and Phase F (Day-25 VIP
  *      576h-696h) for phone-verified organic users in the SAME single bounded
- *      `listUsers({ page: 1, perPage: 100 })` pass while 100% preserving Phases A-D.
+ *      `listUsers({ page: 1, perPage: 1000 })` pass while 100% preserving Phases A-D.
  *   4. `runOrganicWelcomeDrip` Phase D Web Push Mirror (`sendPush({ userId, title, body, url, spotId })`)
  *      running in an isolated non-blocking `try/catch` where push success increments
  *      `summary.reminderPushesSent` and push failure NEVER fails email delivery or prevents stamping
@@ -242,7 +242,7 @@ test('OTC TIER 7 LAW 3 - runOrganicWelcomeDrip Phase E (Day-7 & Day-21 Habit Dig
         sp_saved_spots_v1: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
       },
     },
-    // Day-21 eligible #2: exact upper boundary 576h -> capped when maxDay21Sends = 1
+    // Day-21 eligible #2: 575h, the last hour before Day 25 is due -> capped when maxDay21Sends = 1
     {
       id: 'd21-high-576h',
       email: 'day21-576h@gmail.com',
@@ -251,7 +251,7 @@ test('OTC TIER 7 LAW 3 - runOrganicWelcomeDrip Phase E (Day-7 & Day-21 Habit Dig
         first_name: 'Owen',
         phone_verified: true,
         acquisition_landing_path: '/hub/poker-series',
-        organic_welcome_sent_at: hoursAgo(576),
+        organic_welcome_sent_at: hoursAgo(575),
         organic_welcome_track: 'series-reminder',
         organic_day7_sent_at: hoursAgo(400),
       },
@@ -326,7 +326,7 @@ test('OTC TIER 7 LAW 3 - runOrganicWelcomeDrip Phase E (Day-7 & Day-21 Habit Dig
   });
 
   assert.equal(listCalls.length, 1, 'Phase E MUST share ONE bounded listUsers call');
-  assert.deepEqual(listCalls[0], { page: 1, perPage: 100 });
+  assert.deepEqual(listCalls[0], { page: 1, perPage: 1000 });
   assert.equal(run1.sent, 0);
   assert.equal(run1.day1Sent, 0);
   assert.equal(run1.day3Sent, 0);
@@ -816,7 +816,7 @@ test('OTC TIER 7 LAW 5 - Phase D Web Push Mirror tracks reminderPushesSent on su
   });
 
   assert.equal(allCtx.calls.length, 1, 'Phases A-F MUST execute in ONE single bounded listUsers call');
-  assert.deepEqual(allCtx.calls[0], { page: 1, perPage: 100 });
+  assert.deepEqual(allCtx.calls[0], { page: 1, perPage: 1000 });
   assert.equal(allRun.sent, 1);
   assert.equal(allRun.day1Sent, 1);
   assert.equal(allRun.day3Sent, 1);
@@ -831,7 +831,7 @@ test('OTC TIER 7 LAW 5 - Phase D Web Push Mirror tracks reminderPushesSent on su
 
 test('OTC TIER 7 LAW 6 - signup-welcome-back.js wires Phase E/F caps & windows + non-blocking Web Push mirror with ZERO net-new cron routes and clean hygiene', () => {
   const cronSrc = read('pages/api/cron/signup-welcome-back.js');
-  assert.match(cronSrc, /import \{ notify \} from '\.\.\/\.\.\/\.\.\/src\/lib\/notify'/);
+  assert.match(cronSrc, /import \{ notify as notifyPlayer \} from '\.\.\/\.\.\/\.\.\/src\/lib\/notify'/);
   assert.match(cronSrc, /sendPush:\s*sendSeriesReminderPush/);
   assert.match(cronSrc, /maxDay7Sends:\s*20/);
   assert.match(cronSrc, /maxDay21Sends:\s*20/);

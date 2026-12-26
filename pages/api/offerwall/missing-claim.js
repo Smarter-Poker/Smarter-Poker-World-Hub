@@ -49,7 +49,6 @@ export default async function handler(req, res) {
     offerId: body.offerId || body.offer_id,
     title: body.title || '',
     category: body.category || '',
-    diamonds: body.diamonds ?? body.payoutDiamonds ?? 0,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');

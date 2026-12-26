@@ -6,6 +6,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallPrompt';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
@@ -269,7 +271,16 @@ export default function UsDailyTournamentsDirectory({
         </header>
 
 
+        <SmarterPwaInstallPrompt label="Add Daily Poker Schedules To Home Screen" />
+
         <SmarterGeoNearYouStrip mode="daily-tournaments" />
+
+        <SmarterExitIntentOffer
+          context="daily-tournaments-hub"
+          redirectPath="/daily-tournaments"
+          headline="Before You Go: Save Nightly Tournament Alerts & Claim 500 Free Diamonds"
+          subline="Track U.S. Daily Guarantees, Save Favorite Rooms & Join KINGS CLUB With Your Free Account."
+        />
 
         <SmarterScheduleAlertBar
           variant="daily"
@@ -389,7 +400,7 @@ export default function UsDailyTournamentsDirectory({
           linkText="U.S. Daily Poker Tournaments | Smarter.Poker"
         />
 
-        <SmarterAccountUnlockGate variant="video-drill" />
+        <SmarterAccountUnlockGate variant="video-drill" context="daily-tournaments-index" redirectPath="/daily-tournaments" />
       </main>
     </div>
   );

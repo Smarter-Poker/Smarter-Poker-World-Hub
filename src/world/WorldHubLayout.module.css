@@ -44,6 +44,24 @@
     text-transform: uppercase;
 }
 
+/* The word sits in the heading row; the tap area fills the gaps around it. */
+.customize {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-gap) - 12px);
+    min-width: 56px;
+    height: 40px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: #86daff;
+    font: 700 14px/1 Inter, system-ui, sans-serif;
+    text-align: right;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.customize:focus-visible { outline: 2px solid #fff; }
+
 .recentCards {
     display: flex;
     align-items: flex-end;

@@ -88,6 +88,7 @@ privacy|Ajuste sua privacidade
 notifications|Veja suas últimas novidades
 notification-settings|Escolha quais alertas você recebe
 customize|Escolha quais cartões aparecem no seu Hub
+shortcuts|Escolha suas caixas azuis e as páginas da linha de baixo
 display|Escolha tamanho do texto, contraste, movimento e idioma
 help|Leia respostas ou procure ajuda
 guides|Leia instruções passo a passo
@@ -167,13 +168,103 @@ xTraining|Aulas, jogos de treino, tabelas e ferramentas
 xMedia|Amigos, notícias, vídeos, trivia e a loja
 tapAnything|Toque em algo para saber o que faz
 whatsThis|O que é isto?
-new-0|Treine em uma mesa real contra o computador
-new-1|Siga passos simples para o que os jogadores mais perguntam
-new-2|Toque em qualquer coisa no seu Hub para saber o que faz
-new-3|Escolha idioma, tamanho do texto e um Hub mais simples
+newPractice|Treine em uma mesa real contra o computador
+newSteps|Siga passos simples para o que os jogadores mais perguntam
+newExplain|Toque em qualquer coisa no seu Hub para saber o que faz
+newDisplay|Escolha idioma, tamanho do texto e um Hub mais simples
 lookTitle|O que você estava procurando?
 lookHint|Conte em poucas palavras. Não inclua nomes nem dados pessoais.
 lookSend|Enviar
 lookThanks|Obrigado. Lemos todas as mensagens.
 lookFailed|Não foi possível enviar. Tente de novo.
+cutTitle|Personalizar meus atalhos
+cutBoxes|Caixas azuis
+cutLeft|Caixa da esquerda
+cutRight|Caixa da direita
+cutAutoLeft|Automático: o último clube em que você jogou
+cutAutoRight|Automático: seu torneio ou o próximo Free Buy
+cutNone|Nada
+cutSeat|A caixa da esquerda leva você à sua mesa enquanto tiver um lugar, e ao seu torneio quando ele está para começar.
+cutRow|Linha de baixo ({0} de {1} fixados)
+cutUp|Subir
+cutRemove|Remover
+cutEmpty|Nada fixado ainda. A linha mostra os últimos lugares que você visitou.
+cutAdd|Adicionar uma página, clube ou recurso
+cutTry|Tente o nome de um clube ou torneios
+cutFrom|Para guardar um jogador ou sala de pôquer, abra e toque em Adicionar ao meu Hub.
+cutFull|Sua linha está cheia. Remova um para adicionar outro.
+cutSearching|Buscando
+cutDown|A busca de páginas não está disponível agora.
+cutReset|Voltar ao automático
+savedHere|Salvo só neste aparelho. Verifique sua conexão e tente de novo.
+cutClubs|Meus clubes
+cutPlaces|Lugares salvos e recentes
+cutFeatures|Recursos
+kind-page|Página social
+kind-club|Clube do Poker Arena
+kind-player|Jogador
+kind-room|Sala de pôquer
+kind-feature|Recurso
+cutRequests|Pedidos de saque
+cutGone|Não está mais aqui
+cutEdit|Editar
+rowMine|Meus atalhos
+rowStart|Comece aqui
+rowRecent|Visitados recentemente
+rowSuggested|Recentes e sugeridos
+rowMixed|Atalhos e recentes
+addHub|Adicionar ao meu Hub
+onHub|No meu Hub
+pinned|Fixado no seu World Hub
+unpinned|Removido do seu World Hub
+hubFull|Sua linha do Hub está cheia. Toque em Editar no World Hub para remover um.
+toolSearch|Buscar
+toolView|Visualização do Hub
+toolCarousel|Visualização em carrossel
+toolGrid|Visualização em grade
+toolCards|Todos os cartões do Hub
+toolExplore|Ver todos os recursos
+gTables1|{0} mesa
+gTables|{0} mesas
+gUnion1|{0} mesa da união
+gUnion|{0} mesas da união
+gUnionShort|{0} união
+gSeats1|{0} lugar livre
+gSeats|{0} lugares livres
+gOpen1|{0} livre
+gOpen|{0} livres
+gWait|Lista de espera aberta
+gWaitShort|Lista de espera
+gLobby|Abra o lobby do seu clube
+gMinutes1|Em {0} minuto
+gMinutes|Em {0} minutos
+gTomorrow|Amanhã {0}
+gArena|Abra seus clubes e mesas
+gTour|Seu torneio
+gPlaying|Jogando agora
+gStarts|Começa: {0}
+gStarting|Começando agora
+gBagged|Fichas guardadas para o próximo dia
+gWaiting|{0} aguardando
+gNoneWaiting|Nenhum aguardando
+gSeat|Voltar à sua mesa
+gSeatHint|Seu lugar está esperando
+gMyClub|Meu clube
+gJoin|Entre no seu primeiro clube
+gJoinHint|Tem um código? Comece aqui
+gFree|Próximo Free Buy
+gPage|Ver página
+gRoom|Ver sala
+gProfile|Ver perfil
+gNow|Abrir agora
+gLive1|{0} mesa ao vivo
+gLive|{0} mesas ao vivo
+gLiveShort|{0} ao vivo
+gPost1|{0} post novo
+gPosts|{0} posts novos
+gNewShort1|{0} novo
+gNewShort|{0} novos
+gGames|Seus jogos
+newBoxes|Escolha o que suas caixas azuis e a linha de baixo mostram
+newPins|Toque em Adicionar ao meu Hub em qualquer página que quiser guardar
 `);

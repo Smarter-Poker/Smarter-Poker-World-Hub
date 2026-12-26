@@ -139,17 +139,17 @@ test('importMarketingLeads skips carrier-suppressed phones without inserting the
     );
 });
 
-test('resolvePromoAudience excludes carrier-suppressed commander_members phones even when sms_delivery_receipts.to_number is blanked', async () => {
+test('resolvePromoAudience excludes carrier-suppressed phones even when sms_delivery_receipts.to_number is blanked', async () => {
     const tables = {
-        newsletter_subscribers: [],
+        newsletter_subscribers: [
+            { id: '1', email: 'sms:+15025550006', is_active: true },
+            { id: '2', email: 'sms:+15025550099', is_active: true },
+        ],
         notification_preferences: [],
         // Production trigger blanks to_number on 30006/30005 receipts; old reader missed these.
         sms_delivery_receipts: [{ to_number: null, status: 'undelivered', error_code: 30006 }],
         profiles: [],
-        commander_members: [
-            { id: '1', email: null, phone: '+15025550006' },
-            { id: '2', email: null, phone: '+15025550099' },
-        ],
+        commander_members: [],
         commander_onboarding_leads: [],
         commander_leads: [],
         commander_home_members: [],
@@ -157,7 +157,7 @@ test('resolvePromoAudience excludes carrier-suppressed commander_members phones 
     const makeQuery = (rows) => {
         const q = {
             select() { return q; },
-            eq() { return q; },
+            eq(column, value) { rows = rows.filter((r) => !(column in r) || r[column] === value); return q; },
             in() { return q; },
             or() { return q; },
             not() { return q; },
@@ -209,7 +209,8 @@ test('every player-targeted sendSms caller passes sb explicitly so carrier suppr
     ];
     for (const rel of callers) {
         const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
-        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{([^}]*)\}\)/g)];
+        // A template such as `key:${id}` inside the object does not end it.
+        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{((?:[^{}]|\$\{[^}]*\})*)\}\)/g)];
         assert.ok(matches.length > 0, `${rel} should call sendSms with an options object`);
         for (const m of matches) {
             assert.match(m[1], /\bsb\b/, `${rel} sendSms call must pass sb explicitly: ${m[0]}`);

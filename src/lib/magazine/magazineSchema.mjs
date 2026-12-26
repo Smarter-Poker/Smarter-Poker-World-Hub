@@ -8,6 +8,89 @@
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 
 export const MAGAZINE_MASTHEAD = 'Smarter.Poker Magazine';
+
+/**
+ * How many free tools the Smarter.Poker tools directory lists (/tools, "All 52
+ * Tools"). Every page that counts the tools prints this number; the December
+ * draft printed 42 on three pages while the site said 52 (2026-12-25).
+ * __tests__/magazine-feature-runs.law.test.mjs fails when the directory's count moves.
+ */
+export const MAGAZINE_FREE_TOOL_COUNT = 52;
+
+/**
+ * The reader welcome offer on the inside front cover (p. 2), in one place.
+ *
+ * Why it lives here (2026-12-25): each issue stored its own copy of the offer
+ * in manifest_json. When the offer changed on Dec 17, the published November
+ * issue kept advertising the retired welcome package (chips, a month of free
+ * VIP and Diamonds) until it was found by hand on Dec 25. The page is a house
+ * ad, not editorial, so it must always show the offer that stands today:
+ * normalizeIssueManifest prints this copy on every house welcome page of
+ * every issue, and the PDF route treats a stored copy that differs as a stale
+ * PDF. Change the offer here and every issue, web and PDF, follows.
+ */
+/** The most paragraph characters the house welcome page holds (its page budget in the quality gate). */
+export const MAGAZINE_WELCOME_PARA_CHARS = 400;
+
+export const MAGAZINE_WELCOME_OFFER = Object.freeze({
+    headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+    subheadline: `Join Kings Club (Club Code 25450) On Club Arena & Train With ${MAGAZINE_FREE_TOOL_COUNT} Free Pro Poker Tools`,
+    byline: 'Exclusive Reader Welcome Offer',
+    ctaLabel: 'Claim Your 500 Free Diamonds',
+    paragraphs: Object.freeze([
+        'Create your free account via the QR code or link on this page and verify your phone for 500 free Diamonds. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
+        'Take a seat in 24/7 No-Limit Holdem, PLO4, PLO5, private 1v1 Heads-Up matches, and 3-handed Spin games with sub-second dealing and live Bad Beat Jackpot pools.',
+    ]),
+    stats: Object.freeze([
+        Object.freeze({ label: 'Kings Club Bonus', value: '25 Chips', detail: 'With $1 VIP, Club Code 25450' }),
+        Object.freeze({ label: 'Phone Verify', value: '500 Diamonds', detail: 'Free, Once Per Account' }),
+        Object.freeze({ label: 'Diamond Vault', value: '500 Diamonds', detail: 'With $1 First Month Of VIP' }),
+    ]),
+});
+
+/** True for the house welcome page (p. 2 house ad), never a sold sponsor page. */
+export function isHouseWelcomePage(page) {
+    return Boolean(page) && page.kind === 'house_promo_spread' && !(page.meta && typeof page.meta === 'object' && page.meta.sponsor);
+}
+
+/**
+ * The offer's paragraphs that fit the page, in order, the first always kept.
+ * On 2026-12-26 the offer grew a second paragraph (413 of 400 characters);
+ * the compile fitted it, but every stored issue reprinted it whole and the
+ * release check found page 2 running past the page. Pure.
+ */
+export function welcomeOfferParagraphs(limit = MAGAZINE_WELCOME_PARA_CHARS) {
+    const out = [];
+    let used = 0;
+    for (const p of MAGAZINE_WELCOME_OFFER.paragraphs) {
+        if (out.length && used + p.length > limit) break;
+        out.push(p);
+        used += p.length;
+    }
+    return out;
+}
+
+/** The page with today's welcome offer printed on it; any other page unchanged. Pure. */
+export function withCurrentWelcomeOffer(page) {
+    if (!isHouseWelcomePage(page)) return page;
+    const o = MAGAZINE_WELCOME_OFFER;
+    return {
+        ...page,
+        headline: o.headline,
+        subheadline: o.subheadline,
+        byline: o.byline,
+        ctaLabel: o.ctaLabel,
+        paragraphs: welcomeOfferParagraphs(),
+        stats: o.stats.map((st) => ({ ...st })),
+    };
+}
+
+/** True when a stored house welcome page no longer shows today's offer. Pure. */
+export function welcomeOfferIsStale(rawPages) {
+    return (Array.isArray(rawPages) ? rawPages : []).some(
+        (p) => isHouseWelcomePage(p) && String(p.headline || '') !== MAGAZINE_WELCOME_OFFER.headline
+    );
+}
 export const MAGAZINE_TAGLINE = 'Strategy, Tournaments, Live Series & The Modern Poker Ecosystem';
 export const MAGAZINE_SITE_URL = 'https://smarter.poker';
 export const MAGAZINE_STORAGE_BUCKET = 'magazine-assets';
@@ -971,6 +1054,8 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
               leadItemIndex: Number.isInteger(p?.leadItemIndex) ? p.leadItemIndex : 0,
           }))
         : [];
+    // The inside front cover always carries today's offer (MAGAZINE_WELCOME_OFFER).
+    for (let i = 0; i < pages.length; i += 1) pages[i] = withCurrentWelcomeOffer(pages[i]);
     if (pages.some((p) => p.showQr === null)) {
         const qrPlan = planMagazineQrCodes(pages);
         for (const page of pages) {

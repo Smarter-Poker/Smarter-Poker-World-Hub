@@ -5,7 +5,7 @@
  * - Unions live adapter offers with `micro_task_offers` catalog rows (stamping
  *   the signed-in player's attributed `clickUrl` via `adapter.buildClickUrl`),
  *   so rate-limited or degraded live partners seamlessly serve from catalog in <50ms.
- * - Excludes `hidden_reason = 'x_frame_blocked'` and server-side non-repeatable
+ * - Excludes hidden catalog rows and server-side non-repeatable
  *   `completedOfferIds`.
  * - Computes `completed`, `inProgress` (`canClaimMissing: ageHours >= 24`,
  *   `claimSubmitted`), and personalized `recommended` (`matchReason`).
@@ -13,6 +13,7 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
+import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
@@ -22,6 +23,7 @@ import {
   buildPlayerRatings,
   cleanMicroTaskTitle,
   describeMicroTask,
+  taskDetails,
   playerRatingOf,
   ratingKeyOf,
 } from '../ratings.mjs';
@@ -39,11 +41,26 @@ import {
   getOfferwallAdapter,
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
-import { CATALOG_SYNC_USER_ID } from '../engine/registry.mjs';
+import { listingProof } from '../listedTerms.mjs';
+import { CATALOG_COUNTRY, CATALOG_SYNC_USER_ID, getMicroTaskProvider } from '../engine/registry.mjs';
 import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engine/sync.mjs';
+import { offerOpenIn, registerSharedFeedCacheClearer } from '../feedIntelligence.mjs';
+import {
+  WAITING_AFTER_HOURS,
+  compareByEffort,
+  deviceMatchOf,
+  effortOf,
+  firstPayoutOf,
+  isMoneyTask,
+  stageOf,
+  warningsOf,
+} from '../guidance.mjs';
+import { clearPlayerSurveys } from '../playerSurveys.mjs';
+import { holdDaysFor } from '../holdPolicy.mjs';
+import { whatToDo } from '../whatToDo.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
-const MISSING_CLAIM_MIN_HOURS = 24;
+const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;
 export const FAST_CREDIT_MAX_MINUTES = 15;
 
 export function buildSurveyTargetingParams(surveyRow, country = '') {
@@ -271,9 +288,11 @@ function countPaidMilestones(milestones, paidTokens) {
   return milestones.filter((milestone) => isMilestonePaid(milestone, paidTokens)).length;
 }
 
-/** The milestones that pay something. A step worth nothing never keeps an offer open. */
+/** The steps an offer needs. A bonus step, or one worth nothing, never keeps it open. */
 function payingMilestones(milestones) {
-  return (Array.isArray(milestones) ? milestones : []).filter((milestone) => Number(milestone?.payoutDiamonds) > 0);
+  return (Array.isArray(milestones) ? milestones : []).filter(
+    (milestone) => Number(milestone?.payoutDiamonds) > 0 && milestone.optional !== true,
+  );
 }
 
 // CPX allows a survey list to be kept 120 seconds at most.
@@ -289,6 +308,16 @@ function headerText(value) {
 function countryOf(req) {
   const country = headerText(req?.headers?.['x-vercel-ip-country']).toUpperCase();
   return /^[A-Z]{2}$/.test(country) ? country : '';
+}
+
+/** Vercel sends the city percent-encoded. */
+function cityOf(req) {
+  const city = headerText(req?.headers?.['x-vercel-ip-city']);
+  try {
+    return decodeURIComponent(city);
+  } catch {
+    return city;
+  }
 }
 
 function detectClientDevice(userAgent, surveyRow) {
@@ -331,23 +360,17 @@ export function readOfferFeedCache(key, now = Date.now()) {
   return hit.value;
 }
 
-export function writeOfferFeedCache(key, value, now = Date.now()) {
-  cache.set(key, { expires: now + OFFER_FEED_CACHE_MS, value });
+/** `madeAt`: when the oldest part of it was made, so nothing is kept longer than allowed. */
+export function writeOfferFeedCache(key, value, now = Date.now(), madeAt = now) {
+  cache.set(key, { expires: Math.min(now, madeAt) + OFFER_FEED_CACHE_MS, value });
 }
 
 export function clearOfferFeedCache() {
   cache.clear();
+  clearPlayerSurveys();
 }
 
-function sortByHighestPayout(offers) {
-  return [...offers].sort((left, right) => {
-    const delta = (right.payoutDiamonds || 0) - (left.payoutDiamonds || 0);
-    if (delta !== 0) return delta;
-    const minDelta = (left.estimatedMinutes || 999) - (right.estimatedMinutes || 999);
-    if (minDelta !== 0) return minDelta;
-    return String(left.id || '').localeCompare(String(right.id || ''));
-  });
-}
+registerSharedFeedCacheClearer(clearOfferFeedCache);
 
 /** Hosted walls stay hidden for AdMantum, RewardTym, Offerwall.GG, GemiAd, and MyLead. */
 export function dropHiddenHostedWalls(offers) {
@@ -438,6 +461,69 @@ function extractOfferIdFromPayload(rawPayload) {
     }
   }
   return '';
+}
+
+const NOT_PAID_STATUSES = new Set(['below_one_diamond', 'daily_cap']);
+const SETTLED_STATUSES = new Set(['credited', 'screened_out']);
+
+function statusOf(row) {
+  const status = String(row?.status || 'credited').trim().toLowerCase();
+  // Before December 24, 2026 a payment under one Diamond was stored as daily_cap.
+  const usd = Number(row?.payout_usd);
+  return status === 'daily_cap' && usd > 0 && usd < 0.01 ? 'below_one_diamond' : status;
+}
+
+/**
+ * What the ledger says about each task, keyed `<provider>:<offer_id>`. A row
+ * whose postback named no offer is matched by its transaction to the activity
+ * row the same postback wrote.
+ */
+function ledgerVerdicts(ledgerRows, activityRows) {
+  const offerByTransaction = new Map();
+  for (const row of Array.isArray(activityRows) ? activityRows : []) {
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const event = String(row?.event || '').trim().toLowerCase();
+    if (!prov || !row?.transaction_id || event === 'start' || event === 'click' || event === 'missing_claim') continue;
+    offerByTransaction.set(`${prov}|${row.transaction_id}`, cleanRawOfferId(prov, row.offer_id));
+  }
+  const keyed = (Array.isArray(ledgerRows) ? ledgerRows : []).map((row) => {
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const oid = cleanRawOfferId(prov, extractOfferIdFromPayload(row?.raw_payload))
+      || offerByTransaction.get(`${prov}|${row?.transaction_id}`) || '';
+    return { row, prov, oid, key: prov && oid ? `${prov}:${oid}` : '', status: statusOf(row) };
+  });
+  const verdicts = new Map();
+  for (const { row, key, status } of keyed) {
+    // A reversal is written twice: on the credit it takes back and as its own row.
+    if (!key || row?.kind === 'reversal') continue;
+    const verdict = verdicts.get(key) || { rows: [] };
+    verdict.rows.push({
+      status,
+      diamonds: Math.max(0, Math.floor(Number(row?.diamonds) || 0)),
+      at: row?.created_at || '',
+      releaseAt: row?.release_at || null,
+    });
+    verdicts.set(key, verdict);
+  }
+  const newest = (rows) => rows.reduce((a, b) => ((Date.parse(b.at) || 0) > (Date.parse(a.at) || 0) ? b : a));
+  for (const verdict of verdicts.values()) {
+    const of = (test) => verdict.rows.filter((item) => test(item.status));
+    const held = of((status) => status === 'held');
+    const paid = of((status) => status === 'credited');
+    const out = of((status) => status === 'screened_out');
+    const back = of((status) => status === 'reversed' || status === 'already_reversed');
+    const nothing = of((status) => NOT_PAID_STATUSES.has(status));
+    const group = [held, paid, out, back, nothing].find((rows) => rows.length) || [];
+    const last = group.length ? newest(group) : null;
+    Object.assign(verdict, {
+      status: last ? last.status : (of((status) => status === 'pending').length ? 'pending' : ''),
+      total: group.reduce((sum, item) => sum + item.diamonds, 0),
+      last: last ? last.diamonds : 0,
+      at: last ? last.at : '',
+      releaseAt: held.map((item) => item.releaseAt).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null,
+    });
+  }
+  return { keyed, verdicts };
 }
 
 /** Measured or partner-stated minutes stored for a catalog row, or null. */
@@ -534,6 +620,13 @@ export function buildUserOfferHistory({
     }
 
     if (event === 'credit' || event === 'completion' || event === 'payout' || event === 'screened_out') {
+      const isUnpaidClaimClosure = event === 'payout'
+        && String(row?.transaction_id || '').startsWith('claim_resolved:')
+        && Math.floor(Number(row?.diamonds || 0)) <= 0;
+      if (isUnpaidClaimClosure) {
+        startedMap.delete(key);
+        continue;
+      }
       reversedSet.delete(key);
       if (!repeatable && oid !== 'wall') {
         completedOfferIds.add(key);
@@ -551,16 +644,17 @@ export function buildUserOfferHistory({
     }
   }
 
-  // Merge authoritative ledger rows (credited / screened_out).
-  for (let i = 0; i < (Array.isArray(ledgerRows) ? ledgerRows.length : 0); i += 1) {
-    const row = ledgerRows[i];
-    const prov = String(row?.provider || '').trim().toLowerCase();
-    if (!prov) continue;
-    const extractedOid = cleanRawOfferId(prov, extractOfferIdFromPayload(row?.raw_payload));
-    const key = extractedOid ? `${prov}:${extractedOid}` : `${prov}:ledger-${i}`;
-    const catRow = extractedOid ? catalogByKey.get(key) : null;
-    const startedRow = extractedOid ? startedMap.get(key) : null;
-    if (extractedOid && !reversedSet.has(key) && !startedRow?.repeatable) {
+  // The ledger decides what a task paid. Credits and screen-outs first.
+  const { keyed, verdicts } = ledgerVerdicts(ledgerRows, activityRows);
+  const isRepeatable = (key) => Boolean(startedMap.get(key)?.repeatable);
+  const hasSteps = (key) => payingMilestones(catalogByKey.get(key)?.milestones).length > 1;
+  for (let i = 0; i < keyed.length; i += 1) {
+    const { row, prov, oid, status } = keyed[i];
+    if (!prov || !SETTLED_STATUSES.has(status)) continue;
+    const key = keyed[i].key || (row?.transaction_id ? `${prov}:tx-${row.transaction_id}` : `${prov}:ledger-${i}`);
+    const catRow = oid ? catalogByKey.get(key) : null;
+    const startedRow = oid ? startedMap.get(key) : null;
+    if (oid && !reversedSet.has(key) && !startedRow?.repeatable) {
       completedOfferIds.add(key);
     }
     if (catRow?.category) creditedCategories.add(catRow.category);
@@ -571,9 +665,47 @@ export function buildUserOfferHistory({
         title: String(startedRow?.title || catRow?.title || row?.raw_payload?.offerName || `${prov} Offer`).trim(),
         diamonds: Math.max(0, Math.floor(Number(row?.diamonds || 0) || 0)),
         completedAt: row?.created_at || '',
-        status: String(row?.status || 'credited'),
+        status,
       });
     }
+  }
+
+  const heldKeys = new Set();
+  for (const [key, verdict] of verdicts) {
+    if (!verdict.status || verdict.status === 'pending') continue;
+    const prov = key.slice(0, key.indexOf(':'));
+    const catRow = catalogByKey.get(key);
+    const startedRow = startedMap.get(key);
+    const title = String(startedRow?.title || completedMap.get(key)?.title || catRow?.title || `${prov} Offer`).trim();
+    if (verdict.status === 'held') {
+      // Finished, and the Diamonds are on their way: it is shown with the open tasks.
+      heldKeys.add(key);
+      completedMap.delete(key);
+      if (hasSteps(key) || isRepeatable(key)) completedOfferIds.delete(key);
+      else completedOfferIds.add(key);
+      if (!startedRow) {
+        startedMap.set(key, {
+          id: key,
+          offerId: key.slice(prov.length + 1),
+          provider: prov,
+          title,
+          category: String(catRow?.category || 'other').trim(),
+          payoutDiamonds: verdict.total,
+          estimatedMinutes: catalogMinutes(catRow),
+          startedAt: verdict.at,
+          repeatable: false,
+        });
+      }
+      continue;
+    }
+    if (verdict.status === 'reversed' || verdict.status === 'already_reversed') completedOfferIds.delete(key);
+    else if (NOT_PAID_STATUSES.has(verdict.status) && !isRepeatable(key)) completedOfferIds.add(key);
+    completedMap.set(key, {
+      ...(completedMap.get(key) || { id: key, provider: prov, title }),
+      diamonds: isRepeatable(key) ? verdict.last : verdict.total,
+      completedAt: verdict.at,
+      status: verdict.status === 'already_reversed' ? 'reversed' : verdict.status,
+    });
   }
 
   // A multi-step offer pays per milestone. It is finished when the last paying
@@ -583,7 +715,9 @@ export function buildUserOfferHistory({
     if (!completedOfferIds.has(key)) continue;
     const paying = payingMilestones(catRow.milestones);
     const paidCount = countPaidMilestones(paying, paidMilestones.get(key.toLowerCase()));
-    if (paidCount === 0 || paidCount >= paying.length) continue;
+    // A step that paid under one Diamond leaves the other steps open.
+    const onlyUnpaid = paying.length > 1 && NOT_PAID_STATUSES.has(verdicts.get(key)?.status);
+    if ((paidCount === 0 && !onlyUnpaid) || paidCount >= paying.length) continue;
     const paidRow = completedMap.get(key);
     completedOfferIds.delete(key);
     completedMap.delete(key);
@@ -602,13 +736,30 @@ export function buildUserOfferHistory({
     }
   }
 
+  // What it was, for the card in the player's history.
+  for (const [key, item] of completedMap) {
+    const catRow = catalogByKey.get(key);
+    const own = isFeaturedPlayerSurvey(item);
+    const category = own ? 'surveys' : String(startedMap.get(key)?.category || catRow?.category || 'other').trim();
+    completedMap.set(key, {
+      ...item,
+      ...stageOf({ status: item.status, diamonds: item.diamonds, at: item.completedAt }),
+      title: cleanMicroTaskTitle(item.title),
+      category,
+      image: withFirstPartyHeroImage({ ...item, category, image: String(catRow?.hero_image || '') }).image,
+    });
+  }
+
   const completed = [...completedMap.values()].sort(
     (a, b) => (Date.parse(b.completedAt || '') || 0) - (Date.parse(a.completedAt || '') || 0),
   );
 
   const inProgress = [];
   for (const [key, item] of startedMap.entries()) {
-    if (completedOfferIds.has(key) || completedMap.has(key)) continue;
+    const held = heldKeys.has(key);
+    if (!held && (completedOfferIds.has(key) || completedMap.has(key))) continue;
+    const verdict = verdicts.get(key);
+    const ownSurvey = isFeaturedPlayerSurvey(item);
     const startedMs = Date.parse(item.startedAt || '');
     const ageHours = Number.isFinite(startedMs) ? Math.max(0, (now - startedMs) / 3_600_000) : 0;
     const remainingClaimHours = Math.max(0, Math.round((MISSING_CLAIM_MIN_HOURS - ageHours) * 10) / 10);
@@ -617,16 +768,27 @@ export function buildUserOfferHistory({
       id: item.id,
       offerId: item.offerId,
       provider: item.provider,
-      title: item.title,
+      title: cleanMicroTaskTitle(item.title),
       category: item.category,
+      image: withFirstPartyHeroImage({ ...item, image: String(catalogByKey.get(key)?.hero_image || '') }).image,
       payoutDiamonds: item.payoutDiamonds,
       diamonds: item.payoutDiamonds,
       estimatedMinutes: item.estimatedMinutes,
       startedAt: item.startedAt,
       ageHours: Math.round(ageHours * 10) / 10,
       remainingClaimHours,
-      canClaimMissing: ageHours >= MISSING_CLAIM_MIN_HOURS && !claimSubmitted,
+      // Our own survey pays on the spot: no partner is late with it.
+      canClaimMissing: ageHours >= MISSING_CLAIM_MIN_HOURS && !claimSubmitted && !ownSurvey && !held,
       claimSubmitted,
+      ...stageOf({
+        status: held || verdict?.status === 'pending' ? verdict.status : '',
+        diamonds: held ? verdict.total : item.payoutDiamonds,
+        releaseAt: verdict?.releaseAt || null,
+        ageHours,
+        claimSubmitted,
+        ownSurvey,
+        surveyFailed: ownSurvey && surveyRow?.status === 'failed',
+      }),
     });
   }
   inProgress.sort((a, b) => (Date.parse(b.startedAt || '') || 0) - (Date.parse(a.startedAt || '') || 0));
@@ -639,7 +801,7 @@ export function buildUserOfferHistory({
   };
 }
 
-function stampCatalogRowClickUrl(row, { userId, env }) {
+export function stampCatalogRowClickUrl(row, { userId, env }) {
   const provider = String(row?.provider || '').trim().toLowerCase();
   const offerId = cleanRawOfferId(provider, row?.offer_id || row?.id);
   const rawTracking = String(row?.tracking_url || row?.clickUrl || '').trim();
@@ -685,6 +847,8 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
     if (!row || typeof row !== 'object') continue;
     const provider = String(row.provider || '').trim().toLowerCase();
     if (!provider || provider === 'smarter' || provider === 'smarterpoker') continue;
+    // These links belong to one player each, so a stored one is somebody else's.
+    if (getMicroTaskProvider(provider)?.perPlayer) continue;
     const status = String(row.status || '').trim().toLowerCase();
     if (status && status !== 'live' && status !== 'featured' && status !== 'probation') continue;
     const hiddenReason = String(row.hidden_reason || '').trim();
@@ -705,6 +869,7 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       payoutUsd: row.payout_usd,
       estimatedMinutes: row.estimated_minutes ?? row.claimed_minutes,
       devices: Array.isArray(row.devices) ? row.devices : [],
+      geo: Array.isArray(row.geo) ? row.geo : [],
       repeatable: false,
       milestones: Array.isArray(row.milestones) ? row.milestones : [],
       clickUrl,
@@ -712,6 +877,8 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       conversion: row.conversion,
       requirements: row.requirements || '',
       createdAt: row.first_seen_at || row.updated_at || '',
+      expiresAt: row.expires_at ?? row.expiresAt ?? row.ends_at ?? row.endsAt
+        ?? row.metadata?.expiresAt ?? row.metadata?.expires_at ?? null,
       successRate: row.measured_success_rate,
     }, env);
     if (!normalized) continue;
@@ -806,7 +973,9 @@ export async function buildOfferFeed({
     now,
   });
 
-  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  // A held payment that is released changes a status, not a count.
+  const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
+  const historyStamp = `${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -824,8 +993,9 @@ export async function buildOfferFeed({
   // The catalog is synced from a United States address, so it holds offers that
   // track for United States players. Everyone else gets offers the partners
   // return for their own address and country.
-  const catalogServesPlayer = !country || country === 'US';
+  const catalogServesPlayer = !country || country === CATALOG_COUNTRY;
   const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
+  const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
@@ -839,6 +1009,7 @@ export async function buildOfferFeed({
     lang,
     req,
     country,
+    city: cityOf(req),
     surveyCompleted: completedFlag,
     completedOfferIds: completedList,
     skipProviders,
@@ -861,7 +1032,9 @@ export async function buildOfferFeed({
 
   const unioned = [...byExactId.values()].filter((offer) => {
     if (!offer) return false;
-    if (offer.hidden_reason === 'x_frame_blocked' || offer.hidden_reason === 'low_player_rating') return false;
+    if (offer.hidden_reason === 'low_player_rating') return false;
+    // Before the duplicates are settled, so a copy closed here never replaces an open one.
+    if (!offerOpenIn(offer, country || CATALOG_COUNTRY)) return false;
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {
       return false;
     }
@@ -884,6 +1057,13 @@ export async function buildOfferFeed({
     unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
   );
 
+  const paidOfferIds = new Set(
+    (Array.isArray(globalOutcomeRows) ? globalOutcomeRows : [])
+      .filter((row) => row?.event === 'credit' && Number(row.diamonds) > 0)
+      .map((row) => `${row.provider}:${cleanRawOfferId(row.provider, row.offer_id)}`.toLowerCase()),
+  );
+
+  const withPicture = new Set((Array.isArray(catalogRows) ? catalogRows : []).filter((row) => row?.app_image).map((row) => row.id));
   const clientDevice = detectClientDevice(userAgent, surveyRow);
   const userRatingsByKey = new Map();
   for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
@@ -897,7 +1077,7 @@ export async function buildOfferFeed({
   }
 
   const decorated = decorateRecommendations(
-    sortByHighestPayout([...featuredKept, ...gated])
+    [...featuredKept, ...gated]
       .map((offer) => {
         const withArt = withFirstPartyHeroImage(offer);
         const offerKeyLower = ratingKeyOf(withArt);
@@ -918,10 +1098,29 @@ export async function buildOfferFeed({
             return { ...m, paid: isPaid };
           });
         }
+        const warnings = warningsOf(withArt);
+        const firstPayout = firstPayoutOf({ milestones });
+        // A hold is decided on each payment, so the largest step is what counts.
+        const largestPayment = Math.max(0, ...payingMilestones(milestones).map((m) => m.payoutDiamonds)) || withArt.payoutDiamonds;
+        // The partner's own address for the picture stays on the server.
+        const { partnerImage: _partnerImage, ...shown } = withArt;
         return {
-          ...withArt,
+          ...shown,
+          appImage: withPicture.has(withArt.id) ? appImagePath(withArt.id) : null,
+          effort: effortOf(withArt, warnings),
+          firstPayout,
+          toDo: whatToDo({ ...withArt, milestones }, { device: clientDevice, ownSurvey: isFeaturedPlayerSurvey(withArt) }),
+          warnings,
+          moneyTask: isMoneyTask(warnings),
+          holdDays: isFeaturedPlayerSurvey(withArt) ? null : holdDaysFor(largestPayment) || null,
+          deviceMatch: deviceMatchOf(withArt, clientDevice),
+          paidBefore: paidOfferIds.has(offerKeyLower),
           title: cleanMicroTaskTitle(withArt.title),
           description: describeMicroTask(withArt),
+          details: isFeaturedPlayerSurvey(withArt) ? '' : taskDetails(withArt),
+          ...(catalogIds.has(withArt.id) || isFeaturedPlayerSurvey(withArt)
+            ? {}
+            : { listingProof: listingProof({ userId, provider: withArt.provider, offerId: withArt.id, diamonds: withArt.payoutDiamonds, repeatable: withArt.repeatable === true }, env) }),
           // Replaces the partner's own score, which is not a player rating.
           rating: ratingInfo.rating,
           ratingCount: ratingInfo.ratingCount,
@@ -939,14 +1138,33 @@ export async function buildOfferFeed({
       surveyRow,
     },
   );
-  const pinned = pinFeaturedOffers(decorated);
+  const pinned = pinFeaturedOffers(decorated.sort(compareByEffort));
   const offers = pinned.offers;
+
+  const offerById = new Map(offers.map((offer) => [offer.id, offer]));
+  const catalogOfferById = new Map(
+    catalogNormalized.map((offer) => [offer.id, withFirstPartyHeroImage(offer)]),
+  );
 
   const inProgress = history.inProgress.map((item) => {
     const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
+    const source = offerById.get(item.id) || catalogOfferById.get(item.id) || null;
+    const paidTokens = paidMilestonesByOffer.get(String(item.id || '').toLowerCase()) || null;
+    let milestones = Array.isArray(source?.milestones) ? source.milestones : [];
+    let paidMilestones = 0;
+    if (milestones.length > 0) {
+      milestones = milestones.map((m) => {
+        const isPaid = typeof m?.paid === 'boolean' ? m.paid : isMilestonePaid(m, paidTokens);
+        if (isPaid) paidMilestones += 1;
+        return { ...m, paid: isPaid };
+      });
+    }
     return {
       ...item,
       typicalCreditMinutes,
+      ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
+      ...(source?.image ? { image: source.image } : {}),
+      ...(source?.clickUrl ? { startUrl: source.clickUrl } : {}),
     };
   });
 
@@ -975,7 +1193,7 @@ export async function buildOfferFeed({
   const anomalies = detectPartnerAnomalies({
     providers,
     recentSyncs,
-    ledgerRows,
+    ledgerRows: (Array.isArray(ledgerRows) ? ledgerRows : []).filter((row) => SETTLED_STATUSES.has(statusOf(row))),
     now,
   });
   const streak = computeStreak(ledgerRows, now);
@@ -1008,6 +1226,7 @@ export async function buildOfferFeed({
     })),
     dailyCap,
     unlimited: dailyCap === null,
+    surveysPending: loaded.pending,
     cached: false,
     generatedAt: new Date(now).toISOString(),
   };
@@ -1023,8 +1242,9 @@ export async function buildOfferFeed({
     failures: effectiveFailures.map((item) => item.provider),
   });
 
-  if (OFFERWALL_ADAPTERS.length > 0) {
-    writeOfferFeedCache(key, value, now);
+  // A list that still waits for surveys is not kept, or the next read would miss them.
+  if (OFFERWALL_ADAPTERS.length > 0 && !loaded.pending) {
+    writeOfferFeedCache(key, value, now, loaded.madeAt ?? now);
   }
   return value;
 }

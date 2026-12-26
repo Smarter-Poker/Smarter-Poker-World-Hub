@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LIVE_CHECKS, decide, verdict } from '../scripts/ci/live-drift.mjs';
+import { isSecondTryOf } from './checkout-twice.mjs';
 
 const { load } = createRequire(import.meta.url)('js-yaml');
 const WRAPPER = resolve('scripts/ci/only-new-problems.mjs');
@@ -97,9 +98,12 @@ test('no required check may ignore its own failure', () => {
             seen.add(job.name);
             for (const part of [job, ...[job.needs ?? []].flat().map((key) => jobs[key])]) {
                 assert.ok(!part['continue-on-error'], `${job.name} cannot fail`);
-                for (const step of part.steps) {
+                for (const [index, step] of part.steps.entries()) {
                     // A cache that cannot be read only costs time.
                     if (step.uses?.startsWith('actions/cache')) continue;
+                    // A download that did not finish is asked for again by the very next
+                    // step, and that one may not ignore anything.
+                    if (isSecondTryOf(step, part.steps[index + 1])) continue;
                     assert.ok(!step['continue-on-error'] || /advisory|warning/i.test(step.name ?? ''), `${job.name}: "${step.name}" ignores its failure`);
                 }
             }
@@ -128,4 +132,23 @@ test('each of these runs in one required place only', () => {
     assert.doesNotMatch(gate, /node scripts\/ci\/(only-new-problems\.mjs scripts\/ci\/)?check-phantom-tables\.mjs/, 'the required U4.2 runs it');
     assert.doesNotMatch(gate, /name: "CHECK 4: No merge conflict markers"/, 'the required No Conflict Markers runs it');
     assert.match(workflow('no-conflict-markers.yml'), /src\/ pages\/ data\/; then/);
+});
+
+// Two gate checks asked for a push inside a job that only runs on pull requests.
+// They read as protection for months and never ran (2026-12-24).
+test('no step waits for an event its job never runs on', () => {
+    const events = (condition) => [...String(condition ?? '').matchAll(/github\.event_name == '(\w+)'/g)].map((match) => match[1]);
+    const dead = [];
+    for (const file of readdirSync('.github/workflows').filter((f) => /\.ya?ml$/.test(f))) {
+        for (const [key, job] of Object.entries(load(workflow(file))?.jobs ?? {})) {
+            const ran = events(job.if);
+            if (!ran.length) continue;
+            for (const step of job.steps ?? []) {
+                const wanted = events(step.if);
+                // A step that also names another reason to run is not judged here.
+                if (wanted.length && !/!=|\|\| (?!github\.event_name)/.test(step.if) && !wanted.some((event) => ran.includes(event))) dead.push(`${file} ${key}: ${step.name}`);
+            }
+        }
+    }
+    assert.deepEqual(dead, []);
 });

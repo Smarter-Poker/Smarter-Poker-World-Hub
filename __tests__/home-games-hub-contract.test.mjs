@@ -162,15 +162,29 @@ export function classifyCall(call, file) {
   return routes.length ? { kind: 'commander', routes } : { kind: 'missing', routes: [] };
 }
 
+const LOCAL_RELAY_PREFIXES = [
+  ['/api/commander-home-join/', '/api/commander/home-games/join/'],
+];
+
 /** Every call site under the contract's source roots, minus this repo's own forwarding API routes. */
 function allCalls() {
   const out = [];
+  const prefixes = [...contract.hub_prefixes, ...LOCAL_RELAY_PREFIXES.map(([p]) => p.replace(/\/$/, ''))];
   for (const root of contract.hub_source_roots) {
     for (const p of walk(path.join(repoRoot, root))) {
       const file = path.relative(repoRoot, p).split(path.sep).join('/');
       if (file.startsWith('pages/api/')) continue;
       const source = readFileSync(p, 'utf8');
-      for (const c of contract.hub_prefixes.flatMap((prefix) => scanHubCalls(source, prefix))) out.push({ ...c, file, ...classifyCall(c, file) });
+      for (const rawCall of prefixes.flatMap((prefix) => scanHubCalls(source, prefix))) {
+        let normalizedPath = rawCall.path;
+        for (const [aliasPrefix, canonicalPrefix] of LOCAL_RELAY_PREFIXES) {
+          if (normalizedPath.startsWith(aliasPrefix)) {
+            normalizedPath = canonicalPrefix + normalizedPath.slice(aliasPrefix.length);
+          }
+        }
+        const c = { ...rawCall, path: normalizedPath };
+        out.push({ ...c, file, ...classifyCall(c, file) });
+      }
     }
   }
   return out;

@@ -1,10 +1,12 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
    Empire Hub Synchronization Protocol | Next.js Unified
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import Head from 'next/head';
@@ -28,7 +30,7 @@ import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
 import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../src/lib/authUtils';
 import { claimReward } from '../../src/lib/claimReward';
 import { warmCache } from '../../src/lib/cacheWarmer';
 import { reapStaleCaches } from '../../src/lib/cacheReaper';
@@ -95,6 +97,10 @@ export default function HubPage() {
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
+    // The player has been sent to their first screen and this page is only waiting
+    // for it to load. A check that ran in that gap read "already sent", took the
+    // flag above down, and the Hub's own tutorial played before the opening.
+    const sentToFirstScreen = useRef(false);
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
@@ -106,6 +112,7 @@ export default function HubPage() {
         let cancelled = false;
         let generation = 0;
         const checkPhoneWelcome = async () => {
+            if (sentToFirstScreen.current) return;
             const request = ++generation;
             setPhonePromptEligible(null);
             try {
@@ -117,6 +124,19 @@ export default function HubPage() {
                 if (error) throw error;
                 if (cancelled || request !== generation || !profile) return;
                 const eligible = shouldOfferPhoneWelcome(profile);
+                const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
+                let skippedThisSession = false;
+                try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
+                let shownThisSession = false;
+                try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
+                // Step 2 is owed whatever the phone says, and skipping a phone offer
+                // is not skipping it: verified players with no age were never asked.
+                const owesDetails = owesSignupDetails(authUser);
+                const willAsk = !shownThisSession && (owesDetails || (eligible && !dismissed && !skippedThisSession));
+                // Together: published apart, the Hub's own tutorial could start (and be
+                // spent) before the player was sent to the welcome screens. A newer
+                // check also takes the flag down when it has nobody to send.
+                setRedirectingToWelcome(willAsk);
                 setPhonePromptEligible(eligible);
                 setPendingVipChipsNudge(profile.phone_verified === false && profile.is_vip === true);
                 setPlaceholderAliasNudge(
@@ -136,20 +156,35 @@ export default function HubPage() {
                 } catch (_clubErr) {
                     // Fail open: never block the hub on club membership lookup
                 }
-                if (!eligible) return;
-                const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
-                let skippedThisSession = false;
-                try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
-                let shownThisSession = false;
-                try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
-                if (!dismissed && !skippedThisSession && !shownThisSession) {
+                if (!eligible && !owesDetails) return;
+                if (willAsk) {
+                    // A new player with no referral gets the tutorial and the
+                    // welcome cards, once per account, never the referral offer card.
+                    const firstScreen = await hubFirstScreen({
+                        user: authUser,
+                        storage: window.localStorage,
+                        readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
+                    });
+                    // A newer check has taken over (the profile settled while the
+                    // account answered): it decides. Nothing may be marked as
+                    // shown before this line, or the newer check reads "already
+                    // shown" and the player gets no welcome (live, 2026-12-25).
+                    if (cancelled || request !== generation) return;
                     // Once per session: leaving the welcome screen by any route
                     // (header, back button) does not bounce the player back.
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
-                    setRedirectingToWelcome(true);
-                    router.replace('/hub/verify-phone?welcome=1');
+                    if (firstScreen) {
+                        sentToFirstScreen.current = true;
+                        Promise.resolve(router.replace(firstScreen)).catch(() => {
+                            sentToFirstScreen.current = false;
+                            if (!cancelled) setRedirectingToWelcome(false);
+                        });
+                    } else setRedirectingToWelcome(false);
                 }
-            } catch (_e) { /* never block the hub on this */ }
+            } catch (_e) {
+                /* never block the hub on this */
+                if (!cancelled && request === generation) setRedirectingToWelcome(false);
+            }
         };
         void checkPhoneWelcome();
         window.addEventListener('profile-updated', checkPhoneWelcome);

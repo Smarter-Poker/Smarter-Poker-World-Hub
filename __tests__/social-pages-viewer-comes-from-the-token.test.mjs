@@ -44,7 +44,8 @@ function seed() {
     ],
     profiles: [{ id: OWNER, username: 'owner_player', avatar_url: null }],
     club_members: [{ user_id: MEMBER, club_id: CLUB, status: 'active' }],
-    commander_staff: [{ id: 1, venue_id: VENUE, user_id: STAFF, linked_user_id: null, is_active: true, role: 'dealer' }],
+    // A whole number there, text on the page: production's own column types.
+    commander_staff: [{ id: 1, venue_id: Number(VENUE), user_id: STAFF, linked_user_id: null, is_active: true, role: 'dealer' }],
     venue_managers: [],
     social_page_followers: [{ id: 1, page_id: PUBLIC_PAGE, user_id: FOLLOWER }],
     slug_history: [],

@@ -280,3 +280,5 @@
 @media (prefers-reduced-motion: reduce) {
     .directory { animation: none; }
 }
+
+.how:disabled { opacity: .4; cursor: default; }

@@ -16,6 +16,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import CarriedComparison from '../../src/components/seo/CarriedComparison';
@@ -193,6 +194,12 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage({ carried = null
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-free-online-poker-clubs-with-friends" redirectPath={PAGE_PATH} />
+        <SmarterExitIntentOffer
+          context="compare-best-free-online-poker-clubs-with-friends"
+          redirectPath="/hub/club-arena"
+          headline="Before You Go: Join KINGS CLUB & Claim 500 Free Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Play Private Clubs With Friends, Join Five Free Daily Tournaments, And Track Your Hand History."
+        />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher title="Best Free Online Poker Clubs With Friends (2027)" canonicalUrl={PAGE_URL} />
         </div>

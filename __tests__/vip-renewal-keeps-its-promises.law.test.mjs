@@ -133,8 +133,9 @@ function fakeLedger(rows, answers) {
 }
 
 test('the daily retry asks the database again for every owed renewal and decides nothing itself', async () => {
-  assert.deepEqual([...OWED_VIP_RENEWAL_STATUSES], ['failed', 'frozen', 'no_union_club'],
-    'a chip-dumping disqualification is a ruling, not a delay, and is never retried');
+  // A chip dumping refusal is asked again too: the database applies the rule in
+  // force and refuses while the case stands (the PostgreSQL proof runs it).
+  assert.deepEqual([...OWED_VIP_RENEWAL_STATUSES], ['failed', 'frozen', 'no_union_club', 'chip_dumping_disqualified']);
   const row = (id, status) => ({ stripe_invoice_id: id, user_id: 'u-' + id, stripe_subscription_id: 'sub_' + id,
     amount_paid_cents: 2000, paid_at: '2027-01-11T22:31:00+00:00', status, reversed_at: null });
   const db = fakeLedger(

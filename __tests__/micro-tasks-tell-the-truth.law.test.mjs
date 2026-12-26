@@ -22,6 +22,9 @@ import { pickFeaturedOffers } from '../src/lib/offerwall/engine/learn.mjs';
 import { buildOfferFeed, clearOfferFeedCache } from '../src/lib/offerwall/feed/aggregate.mjs';
 import * as feedClient from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import * as art from '../src/lib/offerwall/microTaskArt.mjs';
+import { justFinished } from '../src/lib/offerwall/creditWatch.mjs';
+import { createElement, loadJsx, renderToStaticMarkup } from './helpers/render-jsx.mjs';
+import { mountEarnFeed } from './helpers/earn-feed-page.mjs';
 import { describeMicroTask } from '../src/lib/offerwall/ratings.mjs';
 import { reportSurveyReward } from '../src/lib/offerwall/settlementAlert.mjs';
 import { awardSurveyDiamonds } from '../src/lib/playerSurvey/server.mjs';
@@ -29,7 +32,7 @@ import { surveyIsOver } from '../src/lib/playerSurvey/constants.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
-const { filterOffers, normalizeOfferRow, quickFilterCounts, sortOffers } = feedClient;
+const { normalizeOfferRow } = feedClient;
 
 const PROVIDER = 'truth-partner';
 const click = (id) => `https://offerwall.gg/wall/pub/click/${id}?userId=[USER_ID]`;
@@ -83,17 +86,11 @@ test('a rating is the average of real player ratings, and only those reach Top R
   const offer = feed.offers.find((row) => row.id === key);
   // Club Arena shows stars only when playerRatingsCount is above 0.
   assert.deepEqual([offer.rating, offer.ratingCount, offer.playerRatingsCount, offer.userRating], [4.5, 2, 2, 5]);
-
-  const rated = normalizeOfferRow(offer);
-  const unrated = { ...rated, id: 'x:2', rating: null, ratingCount: 0, payoutDiamonds: 99999 };
-  assert.deepEqual(sortOffers([unrated, rated], 'rating_desc').map((row) => row.id), [key, 'x:2']);
-  assert.deepEqual(filterOffers([unrated, rated], { quick: 'top_rated' }).map((row) => row.id), [key]);
-  assert.equal(quickFilterCounts([unrated, { ...unrated, rating: 5 }]).top_rated, 0);
 });
 
 test('no source turns a hash, a payment or a partner score into stars', () => {
   assert.doesNotMatch(read('src/lib/offerwall/ratings.mjs'), /seed|fnv|imul|outcome/i);
-  for (const file of ['TournamentStyleOfferCard', 'UnifiedEarnFeed']) {
+  for (const file of ['TournamentStyleOfferCard', 'TaskSheet', 'UnifiedEarnFeed']) {
     assert.doesNotMatch(read(`src/components/diamond-store/${file}.jsx`), /\|\| 4\.5|: 4\.5|Math\.max\(7/, file);
   }
 });
@@ -146,23 +143,6 @@ test('an unstated time stays unknown from the partner to the screen', async () =
   assert.equal(stated.estimatedMinutes, 25);
 });
 
-test('tasks with no known time sort last by time and match no time filter', () => {
-  const rows = [
-    { id: 'none', payoutDiamonds: 100, estimatedMinutes: null },
-    { id: 'long', payoutDiamonds: 100, estimatedMinutes: 40 },
-    { id: 'short', payoutDiamonds: 100, estimatedMinutes: 3 },
-  ];
-  const ids = (sort) => sortOffers(rows, sort).map((row) => row.id);
-  assert.deepEqual(ids('time_asc'), ['short', 'long', 'none']);
-  assert.deepEqual(ids('time_desc'), ['long', 'short', 'none']);
-  assert.deepEqual(ids('reward_desc'), ['short', 'long', 'none']);
-  assert.deepEqual(ids('rate'), ['short', 'long', 'none']);
-  assert.deepEqual(filterOffers(rows, { quick: 'quick_wins' }).map((row) => row.id), ['short']);
-  for (const duration of ['quick', 'short', 'medium', 'long']) {
-    assert.equal(filterOffers(rows, { duration }).some((row) => row.id === 'none'), false, duration);
-  }
-});
-
 test('an unknown time neither lifts nor buries an offer when Featured is picked', () => {
   const offers = [
     { id: 'a:known-good', provider: 'a', payoutDiamonds: 1000, estimatedMinutes: 10 },
@@ -174,7 +154,7 @@ test('an unknown time neither lifts nor buries an offer when Featured is picked'
 
 test('the sync stores no time for an offer whose partner stated none', () => {
   const sync = read('src/lib/offerwall/engine/sync.mjs');
-  assert.match(sync, /const estimatedMinutes = statedOfferMinutes\(offer\);/);
+  assert.match(sync, /estimatedMinutes: statedOfferMinutes\(offer\),/);
   assert.match(sync, /claimed_minutes: offer\.estimatedMinutes,/);
   for (const file of ['engine/sync', 'adapters/contract', 'feed/aggregate', 'unifiedEarnFeed']) {
     assert.doesNotMatch(read(`src/lib/offerwall/${file}.mjs`), /DEFAULT_MINUTES|estimateOfferMinutes/, file);
@@ -238,6 +218,7 @@ test('only a player who opened or finished the task can rate it, and the answer 
     real: [
       '../../../src/lib/offerwall/providers.mjs',
       '../../../src/lib/offerwall/feed/aggregate.mjs',
+      '../../../src/lib/offerwall/feedIntelligence.mjs',
       '../../../src/lib/offerwall/ratings.mjs',
       '../../../src/lib/playerSurvey/constants.mjs',
     ],
@@ -273,7 +254,7 @@ test('the earning claims say what the settlement does', () => {
   assert.match(feedClient.SURVEY_DISCLOSURE, /partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day/);
   assert.doesNotMatch(jsx, /Guarantee:|Protection|Unlimited Daily Earnings/);
   assert.match(jsx, /feed\.unlimited\s*\? 'No Daily Limit On Completed Tasks'/);
-  assert.match(jsx, /isSurveyOffer\(selected\) && !isFeaturedPlayerSurvey\(selected\) \? \(\s*<div className=\{styles\.guaranteeBanner\}>/);
+  assert.match(read('src/components/diamond-store/TaskSheet.jsx'), /isSurveyOffer\(offer\) && !isFeaturedPlayerSurvey\(offer\) \? \(\s*<p className=\{styles\.notice\}><strong>If You Are Screened Out:/);
 });
 
 test('a finished task that paid nothing is recorded as finished with 0 Diamonds', () => {
@@ -391,4 +372,43 @@ test('an unpaid survey opens one alert per player and payment closes it', async 
   assert.equal(await reportSurveyReward({ userId: USER }, { paid: true }, io), 'resolved');
   assert.deepEqual(rows.map((row) => row.status), ['firing', 'resolved']);
   assert.deepEqual(rows[1].payload.resolves_event_ids, ['open-1']);
+});
+
+test('only Diamonds that arrived carry a plus, and a payment asks about the task it finished', async () => {
+  const { CompletedTasks } = await loadJsx(join(ROOT, 'src/components/diamond-store/TaskProgress.jsx'));
+  const at = (minute) => new Date(Date.UTC(2026, 11, 25, 12, minute)).toISOString();
+  const task = (id, stage, diamonds, minute) => ({ id, provider: 'p', title: `Task ${id}`, stage, status: stage === 'paid' ? 'credited' : stage, diamonds, completedAt: at(minute) });
+  const { completed } = feedClient.readFeedPayload({ completed: [task('back', 'reversed', 500, 50), task('paid', 'paid', 40, 30), task('none', 'not_paid', 0, 5)] });
+  const html = renderToStaticMarkup(createElement(CompletedTasks, { rows: completed, referral: { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 } }));
+  assert.match(html, />500 Diamonds</);
+  assert.match(html, />\+40 Diamonds</);
+  assert.doesNotMatch(html, /\+500|\+0 |>0 Diamonds/);
+
+  assert.equal(justFinished(completed, at(10))?.id, 'paid');
+  // A step of a task still open pays, and the newest finished task is an older one.
+  assert.equal(justFinished(completed, at(30)), null);
+  assert.equal(justFinished([], at(10)), null);
+});
+
+test('the stars on the credit message light up and say what happened', async () => {
+  const done = { id: 'p:1', provider: 'p', title: 'Weather Now', stage: 'paid', status: 'credited', diamonds: 40, completedAt: '2026-12-25T12:30:00Z' };
+  const page = await mountEarnFeed({
+    feed: { userId: 'a', offers: [], completed: [done] },
+    storage: { 'earn-diamonds-credit-seen:a': '2026-12-25T12:00:00Z' },
+    payments: [{ amount: 40, transaction_type: 'offerwall_reward', created_at: '2026-12-25T12:30:00Z' }],
+  });
+  try {
+    assert.match(page.text(), /How Was Weather Now\?/);
+    const star = () => page.root.findAll((node) => node.type === 'button' && node.props['aria-label'] === 'Rate 4 Stars')[0];
+    page.answer('rate', 503, { error: 'Could Not Save Rating Right Now' });
+    await page.act(() => star().props.onClick());
+    assert.match(page.text(), /Could Not Save Rating Right Now/);
+    assert.doesNotMatch(star().props.className, /starOn/);
+    page.answer('rate', 200, { ok: true });
+    await page.act(() => star().props.onClick());
+    assert.match(page.text(), /Saved Your 4-Star Rating!/);
+    assert.match(star().props.className, /starOn/);
+  } finally {
+    page.close();
+  }
 });

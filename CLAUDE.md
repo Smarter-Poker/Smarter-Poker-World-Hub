@@ -113,6 +113,14 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**RUN THE LAWS ON A MIGRATION BEFORE IT IS INSTALLED, NOT AFTER (2026-12-25).**
+   Save the file under `supabase/migrations/` first and run
+   `node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs`.
+   A `CREATE OR REPLACE FUNCTION` must compare `md5(pg_get_functiondef(...))` with
+   the body you read, or declare the function new. Installed bytes cannot be
+   corrected, and six authors in December met this law only when the push refused
+   a migration already in production.
+
 **A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
    The migration endpoint (MCP `apply_migration`) is this repository's install
    route for the objects this repository's migrations define. It is not a route
@@ -178,14 +186,13 @@ shared-clone local-build script and its skip flags are not the active route.
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
 - CHECK 4: moved 2026-12-24 to the required `No Conflict Markers`, its only home
 - CHECK 5: TypeScript compilation (advisory, does not block)
-- CHECK 15: Commit author resolves to a GitHub user (RULE 3). Vercel will not
-  build a commit it cannot attribute — the deployment goes to **BLOCKED** with
-  no build logs at all, so nothing else in this gate can see it and the only
-  symptom is a red row in the Vercel dashboard. Added 2026-08-19 after five
-  production deployments were blocked in one afternoon, every one of them
-  authored `Claude (Cowork) <...@gmail.com>`. Commits must be authored
-  `Smarter-Poker <254329056+Smarter-Poker@users.noreply.github.com>` or
-  `github-actions[bot]`.
+- CHECK 15 (commit author) and the advisory clobber warning were removed 2026-12-24.
+  Both ran only on a push, inside a job that never runs on a push, so neither had
+  run since. Main takes only GitHub's squash merges, whose author is always a real
+  account. Commits must still be authored
+  `Smarter-Poker <254329056+Smarter-Poker@users.noreply.github.com>` (RULE 3):
+  a commit Vercel cannot attribute goes to **BLOCKED** with no build logs;
+  `scripts/guard-commit-identity.sh` refuses it before the push.
 
 Has `cancel-in-progress: true` so rapid pushes don't queue 15 stale builds.
 
@@ -483,8 +490,12 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it with money: the $1 first month, the $10 comeback and $20 monthly Card
-subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+it with money: the $1 first month and the $20 monthly Card subscription,
+card-paid gift terms and Lifetime by card. The $10 comeback price was removed
+on 2026-12-25 by the owner's ruling ("THERE IS NO $10 VIP PRICE", then
+"THEY PAY $20 OR DON'T GET IT, THEY CAN QUIT ANYTIME THEY WANT, BUT WE AREN'T REDUCING THE PRICE EVER."):
+a returning or lapsed member is offered the regular $20 month and nothing
+cheaper. Pinned by `__tests__/vip-has-no-ten-dollar-price.law.test.mjs`. **Diamonds do not buy
 VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
 plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
 refuses on its own (Club Arena migration 20261223045248). The first version
@@ -795,6 +806,80 @@ address in full. Pinned by
 `__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
 the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
 
+## 10.73 THE SPADE BOOM IS FIRST (Dan, 2026-12-25, BINDING)
+
+Dan, verbatim: "the first thing any player see's when they sign in for the
+first time is the smarter poker 'spade boom animation'. thats ALWAYS THE VERY
+FIRST THING ANY PLAYER MUST SEE BEFORE ANYTHING ELSE APPEARS."
+
+After it: WITH a referral code, the offer (`/hub/verify-phone?welcome=1`), then
+the tutorial. With NO referral code, `/hub/welcome`: the tutorial (watched or
+skipped), the Welcome Aboard card, and after Claim is verified or skipped,
+Choose Your First Stop. The owner approved both cards' artwork.
+
+- `src/lib/firstSignInOpening.mjs` owns "has this account been shown the opening".
+- `newPlayerFirstScreen` in `src/lib/firstStops.mjs` owns which lane. Signup,
+  `/auth/callback`, Google One Tap and the World Hub all ask that file. A new
+  sign-in door asks it too; none decides alone. A plain address the player was
+  headed for is not a referral: it travels as `?next=` and Skip returns to it.
+- A first screen draws nothing until `useFirstSignInOpening` has settled, and it
+  is not settled until `router.isReady`. Signup draws nothing of its own once
+  the account is signed in. The opening is above every header
+  (`OPENING_Z_INDEX`), and `/hub/welcome` has no site chrome or prompts.
+
+Why it broke, four ways: the opening was wired to buttons an email signup never
+presses; a static page does not know its own address on the first render, so the
+offer painted for 27 ms first; the header's layer was above the opening; and
+each door chose its own destination. 1,752 source and component tests passed
+with three of those present, because only a browser sees what is on screen.
+Proof: `e2e/041-first-sign-in-flow.spec.ts` (a frame log, browser gate),
+`__tests__/the-spade-boom-is-first-on-first-sign-in.law.test.mjs`,
+`__tests__/a-player-with-no-referral-code-gets-the-welcome-cards.law.test.mjs`.
+
+**The cards are shown once per ACCOUNT, and never without their words.**
+`public.welcome_flow_steps` keeps the first time each account reached each step
+(`src/lib/welcomeProgress.mjs`, `/api/hub/welcome-progress`; counts at
+`/admin/signup-health`, New Player Screens). `hubFirstScreen` decides what the
+World Hub opens: a new player with no referral gets the cards once or stays on
+the Hub, never the referral offer. The Hub marks the welcome as shown only on the
+line that sends the player there: marked earlier, a restarted check read "already
+shown" and nobody was sent (live, 2026-12-25; only the live check saw it). A card whose art fails or takes 3 seconds is
+drawn in plain text (`PlainStopsCard`), because its words are painted into the
+art and the buttons over it are invisible. The line under Claim is live text,
+never art: the Diamonds arrive when the phone is verified, and December 23 to 31
+signups are told about their 25 chips. The published screens are opened every
+four hours by the `first-sign-in` job of `hub-live-check.yml`.
+
+**Every door asks one rule, and one phone has one spelling (2026-12-25 audit).**
+A sign-in that finds an unverified phone asks `prepareSignInFirstScreen`; Google
+One Tap asks the server who referred the player (`signup-details`, action
+`referral`); Step 2 plays the opening when no button did; the Reddit `/start`
+page plays its own copy (`public/start/lib/opening.mjs`) and pays its bonus
+before anything else. A phone number is written only by `resolvePhone`
+(`src/lib/smsSendGuard.mjs`), and `checkSmsDestination` refuses any other
+spelling: +4407911... and +447911... were one handset and two rewards. A reward
+on a card is live text and is what THIS player is paid (the art printed the
+inviter's 10 chips). Why each broke:
+`docs/changelog/2026-12-25-new-player-path-audit.md`. Pinned by
+`__tests__/every-door-asks-one-rule.law.test.mjs`,
+`__tests__/one-phone-has-one-spelling.law.test.mjs` and the browser spec.
+
+**Step 2 never takes back a name (2026-12-26).** A player who left Step 2 may
+already play under a name: `begin` returns it (`chosenIdentity`), the form starts
+from it and preselects no portrait over theirs. The Hub sends a player who owes
+Step 2 to it once a visit, phone verified or not, and sends any player once
+(`sentToFirstScreen`). The opening is counted where it plays. Pinned by
+`__tests__/a-player-keeps-the-name-they-chose.law.test.mjs`.
+
+**A signup is held on the ACCOUNT before a door waits on anything (2026-12-25).**
+Facebook may share no email. `/auth/callback` then calls `holdSocialSignup`
+(`src/lib/auth/noEmailSignup.mjs`) before it asks for one, and the emailed link
+returns to `/auth/callback`. It used to save nothing and return to the front
+page, losing the invite and Step 2 (the age check). Storage, cookies and the
+address do not reach the browser a link opens in. Why it broke:
+`docs/changelog/2026-12-25-a-signup-with-no-email-keeps-its-invite.md`. Pinned by
+`__tests__/a-signup-with-no-email-keeps-its-invite.law.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.
@@ -817,6 +902,29 @@ and session safeguards that prevent that failure.
 
 
 ---
+
+## 10.86 AN EMAIL IS MATCHED EXACTLY (2026-12-26)
+
+Emails are looked up with `.ilike()` because stored case can differ. `_`, `%` and
+`*` are legal in an address and mean "anything" there. Every such lookup passes
+`exactEmailPattern(value)` (`src/lib/security/exactEmailPattern.mjs`); no other
+escape is written by hand. The same fault was fixed in one route on 2026-08-04 and
+copied into eight more, because the fix was a line and not a rule. Pinned by
+`__tests__/an-email-is-matched-exactly.law.test.mjs`.
+
+## 10.87 A SAVE THE PLAYER IS TOLD ABOUT WAS SAVED (2026-12-26)
+
+Supabase answers a refused write with `{ error }`; it does not throw. Never log that
+error and then show success: `if (error) throw error`, then the message. An UPDATE no
+row rule allows is worse: it changes 0 rows and returns no error. A browser never
+inserts into `notifications`; the database or a server route writes the notice.
+Column and table names in `pages`, `src` and `lib` are checked against
+`scripts/ci/world-hub-schema-manifest.json`, a copy of the LIVE schema, never built
+from migration files. Refresh it as the header of
+`scripts/ci/check-world-hub-schema-contract.mjs` says. Why each broke:
+`docs/changelog/2026-12-26-a-save-the-player-is-told-about-was-saved.md`. Pinned by
+`__tests__/a-save-the-player-is-told-about-was-saved.law.test.mjs` and
+`scripts/ci/test-world-hub-schema-contract.mjs`.
 
 ## 10.9 NEVER SCHEDULE ANYTHING ON THE CLAUDE SCHEDULER (Dan, 2026-09-04, BINDING)
 
@@ -1022,7 +1130,11 @@ GitHub's environment to execute:
   labelled `hub-live` while it fails. It needs a browser and issue access,
   which Open Claw does not hold. Added 2026-12-22 (owner:
   alert if the Hub, search or the tour breaks). Pinned by
-  `__tests__/hub-my-games.test.mjs`.
+  `__tests__/hub-my-games.test.mjs`. Since 2026-12-25 the same run, with no
+  second schedule, has a second job, `first-sign-in`: it opens the new-player
+  screens (CLAUDE.md 10.73) with every account, API and tracker request answered
+  or refused in the browser, so it signs nobody up and writes nothing, and opens
+  or closes one `first-sign-in-live` GitHub issue.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
@@ -1083,6 +1195,19 @@ GitHub's environment to execute:
   fixture, the mint step states one adult date through the fixture's own
   session (`fn_set_my_birthday`), once (2026-12-18). Pinned
   by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
+  Since 2026-12-25 the same run, with no second schedule, has a second job,
+  `promotions`: after the menu job, pass or fail, it opens the fixture's club
+  Promotions page and Micro Tasks at 393px and 375px
+  (`scripts/qualification/promotionsLive.mjs`) and checks that the counts,
+  words, width, tasks and one task's details are what a player should see and
+  that the feed answers within 10 seconds (and refuses a signed-out caller
+  with a JSON 401). It never presses Launch Task: every `/api/offerwall/`
+  address but the feed, and every host that is not ours, is aborted in the
+  browser, and the page's own counters are answered there, so it changes
+  nothing. The club is the one `/api/hub/my-games` names for the fixture; with
+  none the outcome is could-not-tell, never a pass. It opens or closes one
+  `promotions-phone-check` GitHub issue. Pinned by
+  `__tests__/promotions-phone-check-changes-nothing.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:

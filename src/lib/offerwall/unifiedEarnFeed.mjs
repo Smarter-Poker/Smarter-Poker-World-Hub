@@ -1,44 +1,22 @@
 /**
- * Client helpers for the unified Earn Diamonds sortable menu.
+ * Client helpers for the Earn Diamonds task list.
  * GET /api/offerwall/feed returns:
- *   { userId, dailyCap, unlimited, categories: [{id,label,count}],
+ *   { userId, dailyCap, unlimited, starters: [id],
  *     offers: [NormalizedOffer], completed, inProgress,
  *     failures, providers, cached, generatedAt }
  */
 
 import {
-  OFFER_CATEGORIES,
   categoryLabel as baseCategoryLabel,
   statedOfferMinutes,
   normalizeMilestones,
 } from './adapters/contract.mjs';
-import { cleanMicroTaskTitle, describeMicroTask } from './ratings.mjs';
+import { EFFORT_LABELS } from './guidance.mjs';
+import { cleanMicroTaskTitle, describeMicroTask, plainPartnerText } from './ratings.mjs';
 import { SCREENOUT_DISCLOSURE } from './screenout.mjs';
 import { dedupeAdjacentOfferArt } from './microTaskArt.mjs';
 
-export { dedupeAdjacentOfferArt };
-
-export const QUICK_FILTER_PRESETS = Object.freeze([
-  Object.freeze({ id: 'quick_wins', label: 'Quick Wins (< 5 Min)' }),
-  Object.freeze({ id: 'high_reward', label: '1,000+ Diamonds' }),
-  Object.freeze({ id: 'top_rated', label: 'Top Rated (4.5+)' }),
-  Object.freeze({ id: 'saved', label: 'Saved' }),
-]);
-
-export function buildEarnDiamondsDeepLink(
-  { category = '', sort = '', quick = '', offer = '' } = {},
-  basePath = '/hub/smarter-rewards',
-) {
-  const params = new URLSearchParams();
-  if (category) params.set('category', String(category).trim());
-  if (sort && normalizeSortId(sort) !== DEFAULT_SORT_ID) {
-    params.set('sort', normalizeSortId(sort));
-  }
-  if (quick) params.set('quick', String(quick).trim());
-  if (offer) params.set('offer', String(offer).trim());
-  const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
-}
+export { EFFORT_LABELS, dedupeAdjacentOfferArt };
 
 export function formatRemainingClaimCountdown(remainingHours) {
   const hoursFloat = Number(remainingHours);
@@ -54,97 +32,15 @@ export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
 export const MISSING_CLAIM_PATH = '/api/offerwall/missing-claim';
 export const RATE_PATH = '/api/offerwall/rate';
-export const DAILY_CAP_DEFAULT = null;
-export const QUICK_WIN_MINUTES = 5;
+export const SAVED_PATH = '/api/offerwall/saved';
 export const PAGE_SIZE = 48;
 export const SURVEY_DISCLOSURE = SCREENOUT_DISCLOSURE;
 
-export const RELIABLE_CATEGORY_IDS = Object.freeze([
-  'videos',
-  'app-installs',
-  'games',
-  'signups',
-]);
-
-export const SORT_OPTIONS = Object.freeze([
-  { id: 'reward_desc', label: 'Earn: High To Low' },
-  { id: 'reward_asc', label: 'Earn: Low To High' },
-  { id: 'time_asc', label: 'Time Needed: Low To High' },
-  { id: 'time_desc', label: 'Time Needed: High To Low' },
-  { id: 'rating_desc', label: 'Highest Rated' },
-  { id: 'rate', label: 'Best Diamonds Per Minute' },
-  { id: 'success', label: 'Highest Likelihood' },
-  { id: 'for_you', label: 'For You' },
-  { id: 'recommended', label: 'Matched For You' },
-  { id: 'newest', label: 'Newest' },
-]);
-
-export const DEFAULT_SORT_ID = 'reward_desc';
-
-const SORT_ALIASES = Object.freeze({
-  reward: 'reward_desc',
-  reward_desc: 'reward_desc',
-  reward_asc: 'reward_asc',
-  fastest: 'time_asc',
-  time_asc: 'time_asc',
-  time_desc: 'time_desc',
-  rating: 'rating_desc',
-  rating_desc: 'rating_desc',
-  rate: 'rate',
-  success: 'success',
-  recommended: 'recommended',
-  for_you: 'for_you',
-  foryou: 'for_you',
-  newest: 'newest',
-});
-
-export function normalizeSortId(raw) {
-  const key = String(raw || '').trim().toLowerCase();
-  return SORT_ALIASES[key] || DEFAULT_SORT_ID;
-}
-
-export const EARN_MENU_CATEGORIES = Object.freeze([
-  Object.freeze({ id: 'surveys', label: 'Surveys' }),
-  Object.freeze({ id: 'games', label: 'Games' }),
-  Object.freeze({ id: 'app-installs', label: 'App Installs' }),
-  Object.freeze({ id: 'videos', label: 'Videos' }),
-  Object.freeze({ id: 'signups', label: 'Sign-Ups' }),
-  Object.freeze({ id: 'quizzes', label: 'Quizzes' }),
-  Object.freeze({ id: 'other', label: 'Other' }),
-]);
-
-export const DURATION_BUCKETS = Object.freeze([
-  { id: 'quick', label: 'Under 5 Min', max: 5 },
-  { id: 'short', label: '5-15 Min', min: 5, max: 15 },
-  { id: 'medium', label: '15-30 Min', min: 15, max: 30 },
-  { id: 'long', label: '30+ Min', min: 30 },
-]);
-
-export const DEVICE_FILTERS = Object.freeze([
-  { id: 'my_device', label: 'My Device' },
-  { id: 'ios', label: 'iOS' },
-  { id: 'android', label: 'Android' },
-  { id: 'desktop', label: 'Desktop' },
-]);
-
-export const FEED_PREFS_KEY = 'smarter-earn-feed-prefs';
 export const FEED_FAVORITES_KEY = 'smarter-earn-feed-favorites';
 export const FEED_STARTED_KEY = 'smarter-earn-feed-started';
 
-export const FEED_CATEGORIES = OFFER_CATEGORIES;
-
 export function categoryLabel(id) {
-  if (id === 'signups') return 'Sign-Ups';
-  return EARN_MENU_CATEGORIES.find((item) => item.id === id)?.label || baseCategoryLabel(id);
-}
-
-export function detectBrowserDevice(userAgent = '') {
-  const ua = String(
-    userAgent || (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
-  ).toLowerCase();
-  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
-  if (/android/.test(ua)) return 'android';
-  return 'desktop';
+  return id === 'signups' ? 'Sign-Ups' : baseCategoryLabel(id);
 }
 
 function finiteNumber(value) {
@@ -171,14 +67,6 @@ export function minutesLabel(offer) {
   return minutes === null ? '' : `${Math.max(1, Math.round(minutes))} Min`;
 }
 
-/** Shorter first (or longer first). A task with no known time always comes last. */
-function compareMinutes(left, right, direction = 1) {
-  const a = minutesOf(left);
-  const b = minutesOf(right);
-  if (a === null || b === null) return Number(a === null) - Number(b === null);
-  return (a - b) * direction;
-}
-
 /** Average player stars, or null when no player has rated the task. */
 export function playerStarsOf(offer) {
   const rating = finiteNumber(offer?.rating);
@@ -190,11 +78,6 @@ export function playerStarsOf(offer) {
 export function ratingCountLabel(offer) {
   const count = Math.floor(Number(offer?.ratingCount) || 0);
   return `${count.toLocaleString('en-US')} Player Rating${count === 1 ? '' : 's'}`;
-}
-
-export function diamondsPerMinute(offer) {
-  const minutes = minutesOf(offer);
-  return minutes === null ? 0 : diamondsOf(offer) / minutes;
 }
 
 export function isSurveyOffer(offer) {
@@ -300,44 +183,6 @@ export function pinFeaturedSurvey(offers) {
   return [...featured, ...rest];
 }
 
-export function isQuickWin(offer) {
-  const minutes = minutesOf(offer);
-  return minutes !== null && minutes < QUICK_WIN_MINUTES;
-}
-
-function createdAtValue(offer) {
-  const raw = offer?.createdAt || offer?.created_at || '';
-  const time = Date.parse(raw);
-  return Number.isFinite(time) ? time : 0;
-}
-
-export function successRateOf(offer) {
-  const raw = offer?.successRate ?? offer?.conversion ?? offer?.conversionRate ?? offer?.completionRate ?? offer?.payoutLikelihood;
-  const amount = finiteNumber(raw);
-  if (amount !== null && amount > 0) {
-    return amount > 1 ? Math.min(100, amount) : Math.max(0, amount * 100);
-  }
-  return 0;
-}
-
-export function durationBucketOf(offer) {
-  const minutes = minutesOf(offer);
-  if (minutes === null) return '';
-  if (minutes < 5) return 'quick';
-  if (minutes < 15) return 'short';
-  if (minutes < 30) return 'medium';
-  return 'long';
-}
-
-export function offerMatchesDevice(offer, device, userAgent = '') {
-  if (!device) return true;
-  const effectiveDevice = device === 'my_device' ? detectBrowserDevice(userAgent) : device;
-  const devices = Array.isArray(offer?.devices) ? offer.devices.map((item) => String(item).toLowerCase()) : [];
-  if (!devices.length) return true;
-  if (effectiveDevice === 'desktop') return devices.includes('desktop') || devices.includes('web');
-  return devices.includes(effectiveDevice);
-}
-
 export function offerMatchesSearch(offer, query) {
   const needle = String(query || '').trim().toLowerCase();
   if (!needle) return true;
@@ -359,77 +204,27 @@ export function hideCompletedOffers(offers, completed = []) {
   });
 }
 
-export function offerStatus(offer, { startedIds = [], completedIds = [] } = {}) {
-  const id = String(offer?.id || '');
-  if (offer?.completed || completedIds.includes(id)) return 'Completed';
-  if (offer?.pending) return 'Pending Credit';
-  if (offer?.inProgress || startedIds.includes(id)) return 'In Progress';
-  return 'Start';
+/** Diamonds really arrived for this finished task. */
+export function wasPaid(row) {
+  if (!(row?.diamonds > 0)) return false;
+  return row.stage ? row.stage === 'paid' || row.stage === 'screened_out' : row.status !== 'reversed';
 }
 
-function compareIds(left, right) {
-  return String(left?.id || left?.title || '').localeCompare(String(right?.id || right?.title || ''));
-}
-
-export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
-  const mode = normalizeSortId(sort);
-  const rows = Array.isArray(offers) ? [...offers] : [];
-  rows.sort((left, right) => {
-    if (mode === 'reward_desc') {
-      return diamondsOf(right) - diamondsOf(left)
-        || compareMinutes(left, right)
-        || compareIds(left, right);
-    }
-    if (mode === 'reward_asc') {
-      return diamondsOf(left) - diamondsOf(right)
-        || compareMinutes(left, right)
-        || compareIds(left, right);
-    }
-    if (mode === 'time_asc') {
-      return compareMinutes(left, right)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'time_desc') {
-      return compareMinutes(left, right, -1)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'rating_desc') {
-      return (playerStarsOf(right) || 0) - (playerStarsOf(left) || 0)
-        || (Number(right?.ratingCount) || 0) - (Number(left?.ratingCount) || 0)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'newest') {
-      return createdAtValue(right) - createdAtValue(left)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'success') {
-      return successRateOf(right) - successRateOf(left)
-        || diamondsPerMinute(right) - diamondsPerMinute(left)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'for_you') {
-      return (Number(right?.forYouScore) || 0) - (Number(left?.forYouScore) || 0)
-        || diamondsOf(right) - diamondsOf(left)
-        || compareIds(left, right);
-    }
-    if (mode === 'recommended') {
-      const recDelta = Number(Boolean(right?.recommended)) - Number(Boolean(left?.recommended));
-      if (recDelta !== 0) return recDelta;
-      return diamondsOf(right) - diamondsOf(left)
-        || compareMinutes(left, right)
-        || compareIds(left, right);
-    }
-    // 'rate': Best Diamonds Per Minute
-    return diamondsPerMinute(right) - diamondsPerMinute(left)
-      || diamondsOf(right) - diamondsOf(left)
-      || compareIds(left, right);
-  });
-  return rows;
+/** A newer feed over the one on screen. A history that could not be read is not an empty one. */
+export function newerFeed(held, next) {
+  if (!next.historyUnread || !held || held.userId !== next.userId) return next;
+  const started = new Set(held.inProgress.map((item) => item.id));
+  return {
+    ...next,
+    offers: hideCompletedOffers(next.offers, held.completed)
+      .map((offer) => (started.has(offer.id) ? { ...offer, inProgress: true } : offer)),
+    completed: held.completed,
+    inProgress: held.inProgress,
+    streak: held.streak,
+    starters: held.starters,
+    because: held.because,
+    historyUnread: held.historyUnread,
+  };
 }
 
 export function stepsOf(offer) {
@@ -447,7 +242,7 @@ export function stepsOf(offer) {
   if (Array.isArray(raw)) {
     return raw.map((item) => String(item || '').trim()).filter(Boolean);
   }
-  const text = String(raw || '').trim();
+  const text = plainPartnerText(raw);
   if (text) return [text];
   const description = String(offer?.description || '').trim();
   return description ? [description] : [];
@@ -459,6 +254,26 @@ export function providerVia(offer, providers = []) {
   const id = String(offer?.provider || '').trim();
   const match = (Array.isArray(providers) ? providers : []).find((row) => row && row.id === id);
   return String(match?.name || id).trim();
+}
+
+/** What the server says a task takes. Nothing is worked out here. */
+function guidanceOf(input) {
+  const first = input.firstPayout && typeof input.firstPayout === 'object' ? input.firstPayout : null;
+  const firstDiamonds = Math.floor(finiteNumber(first?.diamonds) || 0);
+  const holdDays = Math.floor(finiteNumber(input.holdDays) || 0);
+  return {
+    effort: Object.hasOwn(EFFORT_LABELS, String(input.effort)) ? String(input.effort) : '',
+    firstPayout: firstDiamonds > 0 && first.title ? { title: String(first.title), diamonds: firstDiamonds } : null,
+    warnings: Array.isArray(input.warnings) ? input.warnings.map(String) : [],
+    toDo: Array.isArray(input.toDo) ? input.toDo.map(String).filter(Boolean) : [],
+    moneyTask: Boolean(input.moneyTask),
+    holdDays: holdDays > 0 ? holdDays : null,
+    deviceMatch: input.deviceMatch !== false,
+    paidBefore: Boolean(input.paidBefore),
+    // Only our own address: a partner's picture host would see every player.
+    appImage: /^\/api\/offerwall\/art\?/.test(String(input.appImage || '')) ? String(input.appImage) : '',
+    buys: String(input.buys || '').trim(),
+  };
 }
 
 export function normalizeOfferRow(input, providers = []) {
@@ -486,6 +301,10 @@ export function normalizeOfferRow(input, providers = []) {
   const typicalCreditMinutes = finiteNumber(input.typicalCreditMinutes);
   const fastCredit = Boolean(input.fastCredit || (typicalCreditMinutes !== null && typicalCreditMinutes > 0 && typicalCreditMinutes <= 15));
   const estimatedMinutes = minutesOf(input);
+  const previousPayoutRaw = finiteNumber(input.previousPayoutDiamonds ?? input.previous_payout_diamonds);
+  const previousPayoutDiamonds = previousPayoutRaw !== null && previousPayoutRaw > 0
+    ? Math.floor(previousPayoutRaw)
+    : null;
   const cleanTitle = cleanMicroTaskTitle(title);
   const rating = playerStarsOf(input);
   const ratingCount = rating === null ? 0 : Math.floor(Number(input.ratingCount ?? input.rating_count));
@@ -504,6 +323,8 @@ export function normalizeOfferRow(input, providers = []) {
     provider,
     title: cleanTitle,
     description,
+    details: String(input.details || '').trim(),
+    listingProof: String(input.listingProof || ''),
     image: String(input.image || '').trim(),
     partnerImage: String(input.partnerImage || '').trim(),
     category,
@@ -518,19 +339,15 @@ export function normalizeOfferRow(input, providers = []) {
     completed: Boolean(input.completed),
     inProgress: Boolean(input.inProgress || input.in_progress),
     featured: Boolean(input.featured),
-    recommended: Boolean(input.recommended),
+    ...guidanceOf(input),
     payoutBoosted: Boolean(input.payoutBoosted),
+    previousPayoutDiamonds,
     endingSoon: Boolean(input.endingSoon),
     previouslyInstalled: Boolean(input.previouslyInstalled),
-    forYouScore: finiteNumber(input.forYouScore) ?? 0,
-    matchReason: String(input.matchReason || '').trim(),
     rating,
     ratingCount,
     playerRatingsCount: Math.max(0, Math.floor(finiteNumber(input.playerRatingsCount) || 0)),
     userRating: finiteNumber(input.userRating),
-    conversion: finiteNumber(input.conversion),
-    successRate: successRateOf(input),
-    createdAt: input.createdAt || input.created_at || '',
     typicalCreditMinutes: typicalCreditMinutes !== null && typicalCreditMinutes > 0 ? Math.round(typicalCreditMinutes) : null,
     fastCredit,
     paidMilestonesCount,
@@ -567,6 +384,8 @@ export function readFeedPayload(payload) {
     title: String(row?.title || 'Offer'),
     diamonds: Math.max(0, Math.floor(finiteNumber(row?.payoutDiamonds ?? row?.diamonds) || 0)),
     status: String(row?.status || 'credited'),
+    stage: String(row?.stage || ''),
+    stageNote: String(row?.stageNote || ''),
     completedAt: row?.completedAt || row?.createdAt || row?.created_at || '',
     createdAt: row?.createdAt || row?.completedAt || row?.created_at || '',
     providerName: providerVia(row, providers),
@@ -598,9 +417,21 @@ export function readFeedPayload(payload) {
       typicalCreditMinutes: finiteNumber(row?.typicalCreditMinutes) ?? matchedOffer?.typicalCreditMinutes ?? null,
       canClaimMissing: Boolean(row?.canClaimMissing),
       claimSubmitted: Boolean(row?.claimSubmitted),
-      milestones: matchedOffer?.milestones || [],
-      paidMilestonesCount: matchedOffer?.paidMilestonesCount || 0,
-      clickUrl: matchedOffer?.clickUrl || '',
+      stage: String(row?.stage || ''),
+      stageNote: String(row?.stageNote || ''),
+      releaseAt: row?.releaseAt || null,
+      milestones: Array.isArray(row?.milestones) && row.milestones.length > 0
+        ? row.milestones
+        : (matchedOffer?.milestones || []),
+      paidMilestones: finiteNumber(row?.paidMilestones ?? row?.paidMilestonesCount)
+        ?? matchedOffer?.paidMilestonesCount
+        ?? 0,
+      paidMilestonesCount: finiteNumber(row?.paidMilestonesCount ?? row?.paidMilestones)
+        ?? matchedOffer?.paidMilestonesCount
+        ?? 0,
+      image: String(row?.image || matchedOffer?.image || '').trim(),
+      startUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
+      clickUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
     };
   });
   const inProgressIds = new Set(inProgress.map((item) => item.id));
@@ -609,24 +440,6 @@ export function readFeedPayload(payload) {
     ...offer,
     ...(pendingIds.has(offer.id) || offer.pending ? { pending: true } : {}),
     ...(inProgressIds.has(offer.id) || offer.inProgress ? { inProgress: true } : {}),
-  }));
-  const counts = Object.fromEntries(FEED_CATEGORIES.map((item) => [item.id, 0]));
-  for (const offer of marked) {
-    counts[offer.category] = (counts[offer.category] || 0) + 1;
-  }
-  const categories = FEED_CATEGORIES.map((item) => {
-    const fromApi = asList(source.categories).find((row) => row && row.id === item.id);
-    const count = Number.isFinite(Number(fromApi?.count)) ? Number(fromApi.count) : counts[item.id] || 0;
-    return {
-      id: item.id,
-      label: String(fromApi?.label || item.label),
-      count,
-    };
-  });
-  const menuCategories = EARN_MENU_CATEGORIES.map((item) => ({
-    id: item.id,
-    label: item.label,
-    count: counts[item.id] || 0,
   }));
   const earnedRaw = finiteNumber(source.earnedToday);
   const dailyCapRaw = finiteNumber(source.dailyCap);
@@ -653,17 +466,21 @@ export function readFeedPayload(payload) {
   const anomalies = asList(source.anomalies);
   return {
     userId: String(source.userId || ''),
+    saved: source.savedKnown === true && Array.isArray(source.saved) ? source.saved.map(String) : null,
     featured: featuredRow && keepFeedOffer(featuredRow) ? featuredRow : marked.find(isFeaturedPlayerSurvey) || null,
-    offers: pinFeaturedSurvey(sortOffers(marked, DEFAULT_SORT_ID)),
+    // The feed's own order: easy first, and real players' paid tasks before others.
+    offers: pinFeaturedSurvey(marked),
+    starters: asList(source.starters).map(String),
+    because: source.because?.title && asList(source.because.offerIds).length > 0
+      ? { title: String(source.because.title), offerIds: source.because.offerIds.map(String) } : null,
+    surveysPending: source.surveysPending === true,
+    historyUnread: source.historyKnown === false,
     pending,
     inProgress,
-    quickWins: marked.filter(isQuickWin),
     completed,
     streak,
     referralProgress,
     anomalies,
-    categories,
-    menuCategories,
     availableCount: marked.length,
     earnedToday: earnedRaw === null ? null : Math.max(0, Math.floor(earnedRaw)),
     dailyCap,
@@ -675,78 +492,104 @@ export function readFeedPayload(payload) {
   };
 }
 
-/** Live counts shown inside the quick filter pills, under the active filters. */
-export function quickFilterCounts(offers, { favoriteIds = [] } = {}) {
-  const favSet = new Set(Array.isArray(favoriteIds) ? favoriteIds : []);
-  const rows = Array.isArray(offers) ? offers : [];
-  return {
-    quick_wins: rows.filter((offer) => isQuickWin(offer)).length,
-    high_reward: rows.filter((offer) => diamondsOf(offer) >= 1000).length,
-    top_rated: rows.filter((offer) => (playerStarsOf(offer) || 0) >= 4.5).length,
-    saved: rows.filter((offer) => favSet.has(offer.id)).length,
-  };
+// ---------------------------------------------------------------------------
+// The keys over the list. One is lit at a time and there is nothing else to set
+// (Dan, 2026-12-25: "AS EASY AND SIMPLE TO USE AS POSSIBLE").
+// ---------------------------------------------------------------------------
+
+export const TASK_KEYS = Object.freeze([
+  Object.freeze({ id: 'easy', label: 'Easy', none: 'No Easy Tasks' }),
+  Object.freeze({ id: 'top', label: 'Highest Pay', none: 'No Tasks' }),
+  Object.freeze({ id: 'games', label: 'Games', none: 'No Games' }),
+  Object.freeze({ id: 'surveys', label: 'Surveys', none: 'No Surveys' }),
+  Object.freeze({ id: 'saved', label: 'Saved', none: 'No Saved Tasks' }),
+]);
+
+const KEY_SHOWS = {
+  easy: (offer) => offer.effort === 'easy' || isFeaturedPlayerSurvey(offer),
+  top: () => true,
+  games: (offer) => offer.category === 'games',
+  surveys: (offer) => offer.category === 'surveys',
+  saved: (offer, saved) => saved.has(offer.id),
+};
+
+/** Saved appears once something is saved. Easy needs a feed that says how much work a task is. */
+export function shownTaskKeys(offers, savedIds = []) {
+  const rows = asList(offers);
+  const saved = new Set(savedIds);
+  return TASK_KEYS.filter(({ id }) => (id !== 'easy' || rows.some((offer) => offer.effort))
+    && (id !== 'saved' || rows.some((offer) => saved.has(offer.id))));
 }
 
-export function filterOffers(offers, {
-  category = '',
-  device = '',
-  duration = '',
-  provider = '',
-  query = '',
-  quick = '',
-  favoriteIds = [],
-  userAgent = '',
-} = {}) {
-  const favSet = new Set(Array.isArray(favoriteIds) ? favoriteIds : []);
-  return (Array.isArray(offers) ? offers : []).filter((offer) => {
-    if (category && offer.category !== category) return false;
-    if (provider && offer.provider !== provider) return false;
-    if (duration && durationBucketOf(offer) !== duration) return false;
-    if (quick === 'quick_wins' && !isQuickWin(offer)) return false;
-    if (quick === 'high_reward' && diamondsOf(offer) < 1000) return false;
-    if (quick === 'top_rated' && (playerStarsOf(offer) || 0) < 4.5) return false;
-    if (quick === 'saved' && !favSet.has(offer.id)) return false;
-    if (!offerMatchesDevice(offer, device, userAgent)) return false;
-    if (!offerMatchesSearch(offer, query)) return false;
-    return true;
-  });
+/**
+ * The tasks under one key, and how many more another device could do. A search
+ * looks through every task, whichever key is lit.
+ */
+export function listTasks(feed, { key = 'easy', query = '', savedIds = [], allDevices = false } = {}) {
+  const saved = new Set(savedIds);
+  const searching = Boolean(String(query).trim());
+  const wanted = hideCompletedOffers(feed?.offers, feed?.completed)
+    .filter((offer) => (searching ? offerMatchesSearch(offer, query) : KEY_SHOWS[key](offer, saved)));
+  const tasks = allDevices ? wanted : wanted.filter((offer) => offer.deviceMatch !== false);
+  if (key === 'top' && !searching) {
+    tasks.sort((a, b) => diamondsOf(b) - diamondsOf(a) || a.id.localeCompare(b.id));
+  }
+  return { tasks: dedupeAdjacentOfferArt(tasks), elsewhere: wanted.length - tasks.length };
 }
 
-export function visibleOffers(feed, {
-  category = '',
-  sort = DEFAULT_SORT_ID,
-  device = '',
-  duration = '',
-  provider = '',
-  query = '',
-  quick = '',
-  favoriteIds = [],
-  userAgent = '',
-} = {}) {
-  const mode = normalizeSortId(sort);
-  const offers = hideCompletedOffers(feed?.offers, feed?.completed);
-  const filtered = filterOffers(offers, { category, device, duration, provider, query, quick, favoriteIds, userAgent });
-  const sorted = sortOffers(filtered, mode);
-  // Strictly respect time_asc and time_desc ordering without pinning a 5-min survey out of time sequence.
-  const ordered = (mode === 'time_asc' || mode === 'time_desc')
-    ? sorted
-    : pinFeaturedSurvey(sorted);
-  return dedupeAdjacentOfferArt(ordered);
+/** The first task the feed picked for a first win, or null when it picked none. */
+export function nextEasyTask(feed) {
+  return (feed?.starters || []).map((id) => feed.offers.find((offer) => offer.id === id)).find(Boolean) || null;
 }
 
-export function quickWinOffers(feed, {
-  category = '',
-  sort = 'rate',
-  device = '',
-  duration = '',
-  provider = '',
-  query = '',
-} = {}) {
-  const fromApi = Array.isArray(feed?.quickWins) ? feed.quickWins.filter(isQuickWin) : [];
-  const source = hideCompletedOffers(
-    fromApi.length ? fromApi : (feed?.offers || []).filter(isQuickWin),
-    feed?.completed,
-  );
-  const filtered = filterOffers(source, { category, device, duration, provider, query });
-  return sortOffers(filtered, sort);
+/** Tasks like the one that paid this player last, still open and doable here. */
+export function becausePicks(feed) {
+  return (feed?.because?.offerIds || [])
+    .map((id) => feed.offers.find((offer) => offer.id === id))
+    .filter((offer) => offer && offer.deviceMatch !== false && !offer.inProgress);
+}
+
+/** Links saved before December 25, 2026 carry ?category=, ?sort= or ?quick=. '' opens the first key. */
+export function taskKeyFromLink(search) {
+  const params = new URLSearchParams(search || '');
+  const quick = params.get('quick');
+  if (quick === 'saved') return 'saved';
+  const category = params.get('category');
+  if (category === 'games' || category === 'surveys') return category;
+  return quick === 'high_reward' || /^reward(?:_desc)?$/.test(params.get('sort') || '') ? 'top' : '';
+}
+
+/** /hub/smarter-rewards?offer=<id>, and the older filter links, belong to the Earn Diamonds list. */
+export function isTaskListLink(query) {
+  return ['offer', 'category', 'sort', 'quick'].some((name) => Boolean(query?.[name]));
+}
+
+export const taskLink = (offer) => `/hub/smarter-rewards?offer=${encodeURIComponent(offer.id)}`;
+
+/** "Get Paid: 38 Diamonds When The Partner Confirms", or what pays first when that is known. */
+export function payLine(offer) {
+  const first = offer?.firstPayout;
+  if (first && first.diamonds < diamondsOf(offer)) {
+    const place = /^(?:Reach(?:ed)? )?((?:Level|Stage|Wave|Round|Chapter) \S+)$/i.exec(first.title);
+    return `First Payout: ${first.diamonds.toLocaleString('en-US')} Diamonds${place ? ` At ${place[1]}` : `, ${first.title}`}`;
+  }
+  return `Get Paid: ${diamondsOf(offer).toLocaleString('en-US')} Diamonds ${isFeaturedPlayerSurvey(offer) ? 'As Soon As You Finish' : 'When The Partner Confirms'}`;
+}
+
+export function holdLine(offer) {
+  return offer?.holdDays ? `Large Reward: Arrives After A ${offer.holdDays} Day Check` : '';
+}
+
+const PHONES = ['ios', 'android'];
+
+/** The feed says it does not run here, this is not a phone, and it runs on one. */
+export function needsPhone(offer, userAgent = globalThis.navigator?.userAgent || '') {
+  return offer?.deviceMatch === false && !/iphone|ipad|ipod|android/i.test(userAgent)
+    && (offer.devices || []).some((device) => PHONES.includes(String(device).toLowerCase()));
+}
+
+export function phoneLine(offer) {
+  const devices = (offer?.devices || []).map((device) => String(device).toLowerCase());
+  if (PHONES.every((device) => devices.includes(device))) return 'Runs On A Phone';
+  return devices.includes('ios') ? 'Runs On An iPhone Or iPad' : 'Runs On An Android Phone';
 }

@@ -138,7 +138,7 @@ const outletStory = {
 const retelling = {
     headline: 'Miao Takes The WPT World Championship On A Coin Flip',
     deck: 'A ten hour final table in Las Vegas ended when Chenxiang Miao held his nines against ace king, giving him the biggest title of his career.',
-    body: Array.from({ length: 4 }, (_, i) => `Paragraph ${i + 1}: the last day at the Wynn turned into a long grind as stacks shifted again and again before the title was settled on one all in hand where the pair held up for Miao.`).join('\n\n'),
+    body: Array.from({ length: 4 }, (_, i) => `Paragraph ${'ABCD'[i]}: the last day at the Wynn turned into a long grind as stacks shifted again and again before the title was settled on one all in hand where the pair held up for Miao.`).join('\n\n'),
 };
 
 test('OWN 1: an outlet story prints our retelling, or its facts without the outlet\u2019s sentences', async () => {
@@ -152,7 +152,7 @@ test('OWN 1: an outlet story prints our retelling, or its facts without the outl
     const done = O.printableVaultItems([{ ...outletStory, metadata_json: { byline: 'PokerNews', ourWords: ours } }])[0];
     assert.equal(done.headline, retelling.headline);
     assert.equal(done.deck, retelling.deck);
-    assert.match(done.body_text, /^Paragraph 1/);
+    assert.match(done.body_text, /^Paragraph A/);
     assert.equal(done.metadata_json.reportedBy, 'PokerNews', 'the outlet stays credited as the source');
     const edited = O.printableVaultItems([{ ...outletStory, body_text: `${outletStory.body_text}\n\nAn update.`, metadata_json: { ourWords: ours } }])[0];
     assert.equal(edited.ourWords, false, 'a changed source is retold again');
@@ -183,7 +183,7 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     const api = read('pages/api/news/magazine.js');
     const calls = api.match(/buildMagazineManifestFromVault\(\{[\s\S]*?vaultItems[^,\n]*/g) || [];
     assert.ok(calls.length >= 1 && calls.every((c) => /vaultItems: printableVaultItems\(vaultItems\)/.test(c)), 'the email preview builds from printable text too');
-    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48 \}\);/);
+    assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48, startWithinMs: 50_000 \}\);/);
     for (const dir of ['src', 'pages', 'scripts']) {
         const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.(m?js|jsx?|tsx?)$/.test(e.name) ? [`${d}/${e.name}`] : []));
         const files = walk(dir);
@@ -205,7 +205,12 @@ test('OWN 3: every production compile reads printable text, and the daily refres
         }),
     };
     const writer = async ({ user }) => {
-        assert.match(user, /"needsBody":true/);
+        if (/These versions were refused/.test(user)) {
+            assert.match(user, /"id":"v2","problem":"headline is 1 characters, allowed 12 to 100"/, 'it is told what to correct');
+            assert.doesNotMatch(user, /"id":"v1"/, 'a story that passed is not asked for again');
+            return '{"stories":[]}';
+        }
+        assert.match(user, /"bodyWords":"45 to 85"/, 'a body as long as the source can carry');
         return JSON.stringify({ stories: [{ id: 'v1', ...retelling }, { id: 'v2', headline: 'x', deck: 'y', body: '' }] });
     };
     const out = await O.runOwnWordsDesk(sb, { period: '2026-12', apiKey: 'k', writer });
@@ -213,8 +218,135 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     assert.equal(updates[0][0], 'v1');
     assert.equal(updates[0][1].metadata_json.ourWords.headline, retelling.headline);
     assert.equal(updates[0][1].metadata_json.byline, 'PokerNews', 'the row keeps its other metadata');
+    assert.equal(updates[1][0], 'v2');
+    assert.equal(updates[1][1].metadata_json.ourWordsRefused.times, 1);
+    assert.match(updates[1][1].metadata_json.ourWordsRefused.reason, /headline is/, 'the row says why it was refused');
     const noKey = await O.runOwnWordsDesk(sb, { period: '2026-12', apiKey: '', writer });
     assert.deepEqual(noKey.errors, ['writer key missing'], 'a missing key is a failed run, so the owner hears about it');
+});
+
+// OWN 5 (2026-12-25). Why it broke: every full story was asked for 140 words,
+// also from a source of one sentence; a refused story was dropped with no reason
+// kept and went first again, so 51 of them held back 169 that were never tried.
+test('OWN 5: a story is asked for what its source can carry, says why it was refused, and waits its turn', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const text = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+    const full = (id, n, extra = {}) => ({ ...outletStory, id, headline: `Outlet Headline ${id}`, body_text: text(n), ...extra });
+    assert.equal(O.ownWordsBodyRange(full('a', 12)), null, 'one sentence is printed as a brief, never padded');
+    assert.equal(O.ownWordsBodyRange({ ...full('b', 300), section: 'news_brief' }), null);
+    for (const n of [40, 60, 100, 150, 200, 330, 900]) {
+        const r = O.ownWordsBodyRange(full('c', n));
+        assert.ok(r.floor < r.min && r.min + 40 <= r.max, `${n} words: what is asked for is accepted, with room (${JSON.stringify(r)})`);
+        assert.ok(r.min <= Math.max(45, n), `${n} words: never more than the source says`);
+        assert.ok(r.floor >= 30 && r.max <= 480);
+    }
+    const brief = O.checkOurWords(full('d', 12), { ...retelling, body: '' });
+    assert.ok(brief.words, brief.reason);
+    assert.equal(brief.words.body, '');
+    assert.ok(O.currentOurWords({ ...full('d', 12), metadata_json: { ourWords: { ...brief.words } } }), 'and it prints');
+    assert.match(O.checkOurWords(outletStory, { ...retelling, body: 'Too short.' }).reason, /body is 2 words, write 45 to 85/);
+    assert.match(O.checkOurWords(outletStory, { ...retelling, body: outletStory.body_text }).reason, /copies the source: "/);
+
+    const tried = full('old', 200);
+    tried.metadata_json = { ourWordsRefused: { source: O.sourceFingerprint(tried), times: 1 } };
+    const changed = full('new', 200);
+    changed.metadata_json = { ourWordsRefused: { source: 'an older version', times: 9 } };
+    const small = full('small', 0, { section: 'news_brief' });
+    assert.deepEqual(O.ownWordsQueue([tried, small, changed], 9).map((r) => r.id), ['new', 'small', 'old']);
+    const { mergePreservedFlags } = await import('../src/lib/magazine/vaultHarvester.mjs');
+    const prev = { ...tried, source_id: 's' };
+    const again = mergePreservedFlags({ ...prev, metadata_json: {} }, new Map([['poker_news::s', prev]]));
+    assert.equal(again.metadata_json.ourWordsRefused.times, 1, 'a re-harvest does not send it to the front again');
+});
+
+// OWN 6 (2026-12-25). Why it broke: nothing read the figures of a retelling. The
+// backup writer spelled them out in 84 of 257 stories, and the issue passed.
+test('OWN 6: figures print in digits, only the source\u2019s own, and a banked story that breaks this is written again', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const src = { ...outletStory, headline: 'Six Left In $10,400 WPT Championship', deck: '1,710 entrants played for $3,200,000 and a $100K bonus.', body_text: 'JC Tran took 27th for $92,000. The second bracelet was his. Miao has 66,000,000 in chips and 14.9 million in winnings.' };
+    const ok = (t) => assert.equal(O.figureProblem(src, t), '', t);
+    const bad = (t, why) => assert.match(O.figureProblem(src, t), why, t);
+    ['1,710 entrants', '1710 entrants', 'a $3.2 million prize', '$3,200,000', '$100,000 bonus', 'a $100K bonus', '27th place', '6 players remain', 'six players remain', 'his 2nd bracelet', '66 million chips', '$14.9 million', 'in 2026', 'twenty bracelets', 'one of the best', 'a three part promotion'].forEach(ok);
+    bad('one thousand seven hundred ten entrants', /spells out a figure: "one thousand"/);
+    bad('two point four two zero million dollars', /spells out/);
+    bad('twenty eight players', /spells out/);
+    bad('twenty-seventh place', /spells out/);
+    bad('$2.4 million', /figure 2\.4 million is not in the source/);
+    bad('1,711 entrants', /figure 1,711 is not in the source/);
+    bad('$3.2 billion', /3\.2 billion/);
+    bad('he is 41', /figure 41/);
+    assert.equal(O.figureProblem({ ...src, body_text: 'Thirty-six hands later twenty eight were left, for a million.' }, 'After 36 hands 28 were left for $1 million'), '');
+
+    const named = (t) => O.nameProblem({ ...src, body_text: `${src.body_text} Played on Dec. 11 in Nassau by Hagstr\u00f6m.` }, t);
+    ['The win went to JC Tran in Nassau.', 'It ended in December.', 'The World Series of Poker crowned Hagstrom\u2019s run.', 'He won. Nobody else came close.'].forEach((t) => assert.equal(named(t), '', t));
+    assert.match(named('He leads Benny Glaser in the race.'), /"Benny" is not named in the source/);
+    assert.match(named('The win made the Swedish player rich.'), /"Swedish"/);
+    assert.match(named('It ended in October.'), /"October"/);
+    assert.match(O.checkOurWords(outletStory, { ...retelling, deck: retelling.deck.replace('Las Vegas', 'old Monaco') }).reason, /"Monaco" is not named/);
+
+    const spelled = { headline: 'Miao Leads The Final Table In Las Vegas', deck: 'All 1,999 entrants came.', body: 'x', source: O.sourceFingerprint(src) };
+    const row = { ...src, metadata_json: { ourWords: spelled } };
+    assert.equal(O.currentOurWords(row), null);
+    assert.equal(O.printableVaultItems([row])[0].deck, '', 'it does not print');
+    assert.equal(O.ownWordsQueue([row], 5).length, 1, 'it is written again');
+    assert.ok(O.currentOurWords({ ...src, metadata_json: { ourWords: { ...spelled, deck: 'All 1,710 entrants came.' } } }));
+    assert.match(O.buildOwnWordsPrompt([src]).system, /never add one the source does not give/);
+});
+
+test('OWN 7: figures are set in code, whichever writer wrote them', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    const as = {
+        'drew one thousand seven hundred ten entrants': 'drew 1,710 entrants',
+        'two point four two zero million dollars': '$2.42 million',
+        'a ten thousand four hundred dollar event': 'a $10,400 event',
+        'one hundred and five entries': '105 entries',
+        'twenty eight players in twenty-seventh place': '28 players in 27th place',
+        'sixty six million chips': '66 million chips',
+        'three hundred seventy thousand dollars': '$370,000',
+        'a 17758000 dollar prize pool and 1710 entries': 'a $17,758,000 prize pool and 1,710 entries',
+        '$100,000 dollars': '$100,000',
+        'twenty first, twenty second, twenty third and thirty eleven': '21st, 22nd, 23rd and thirty eleven',
+        'In 2026 the 2026 entrants': 'In 2026 the 2,026 entrants',
+        'the two thousand twenty seven championship': 'the 2027 championship',
+        'two thousand thirty three entries': '2,033 entries',
+        'fifty million eight hundred twenty five thousand dollars': '$50,825,000',
+        'two million six hundred thousand': '2,600,000',
+        'six players, one bracelet and a three part plan': 'six players, one bracelet and a three part plan',
+        '$2.42 million, 1,316 entries, 9.5 million, 100K, Day 5': '$2.42 million, 1,316 entries, 9.5 million, 100K, Day 5',
+        'one or two million reasons': 'one or 2 million reasons',
+        '888poker and 21.5 percent of 303438 dollars': '888poker and 21.5 percent of $303,438',
+    };
+    for (const [from, to] of Object.entries(as)) assert.equal(O.setFigures(from), to);
+    for (const t of Object.values(as)) assert.equal(O.setFigures(t), t, 'set once is set for good');
+    const src = { ...outletStory, body_text: '', section: 'news_brief', deck: '1,710 entrants played for $2,420,000.' };
+    const row = { ...src, metadata_json: { ourWords: { headline: 'A Record Field Plays In Las Vegas', deck: 'One thousand seven hundred ten entrants played for 2420000 dollars.', body: '', source: O.sourceFingerprint(src) } } };
+    assert.equal(O.printableVaultItems([row])[0].deck, '1,710 entrants played for $2,420,000.', 'a story banked earlier prints right too');
+});
+
+test('OWN 8: a banked retelling is checked as it prints, so a figure set in code cannot bring back the outlet\u2019s sentence', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    // December 2026 page 12: banked as "eight million dollars", printed as "$8 million".
+    const src = { ...outletStory, section: 'news_brief', body_text: '', headline: 'How Profitable Was The Festival', deck: 'Alex Foxen won the $26,000 Super Main Event for $8 million and the WSOP Player of the Year title at WSOP Paradise 2026.' };
+    const banked = { headline: 'Foxen Takes The Festival Title In Nassau', deck: 'Alex Foxen won the $26,000 Super Main Event for eight million dollars and the WSOP Player of the Year title.', body: '', source: O.sourceFingerprint(src) };
+    assert.match(O.printedTextProblem(src, { ...banked, deck: O.setFigures(banked.deck) }), /copies the source: "alex foxen won the \$26 000 super main event for \$8 million"/);
+    const row = { ...src, metadata_json: { ourWords: banked } };
+    assert.equal(O.currentOurWords(row), null, 'it does not print');
+    assert.equal(O.printableVaultItems([row])[0].deck, '', 'the page carries the headline and facts only');
+    assert.equal(O.ownWordsQueue([row], 5).length, 1, 'and it is written again');
+    assert.match(O.checkOurWords(src, banked).reason, /copies the source/, 'the writer\u2019s answer meets the same check');
+    // One check both ways: the writer's check and the banked check call the same function.
+    const code = read('src/lib/magazine/ownWords.mjs');
+    const fn = (name) => code.slice(code.indexOf(`export function ${name}(`), code.indexOf('\n}\n', code.indexOf(`export function ${name}(`)));
+    assert.match(fn('checkOurWords'), /printedTextProblem\(item, \{ headline, deck, body \}\)/);
+    assert.match(fn('currentOurWords'), /printedTextProblem\(item, ow\)/);
+    assert.doesNotMatch(fn('currentOurWords'), /copiedRunFrom|figureProblem|nameProblem/, 'no second, drifting copy of the rules');
+});
+
+test('ART 1: a photo taken from another story prints with its credit but never that story\u2019s headline as its caption', () => {
+    const code = read('src/lib/magazine/magazineArtDirection.mjs');
+    const pool = code.slice(code.indexOf('const takeFromPool'), code.indexOf('// Pass 2'));
+    assert.match(pool, /role: 'photo', caption: '' \}/);
+    assert.doesNotMatch(pool, /caption: best\.headline/);
 });
 
 test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {

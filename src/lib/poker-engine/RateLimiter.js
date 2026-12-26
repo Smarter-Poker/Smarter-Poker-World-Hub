@@ -48,7 +48,6 @@ const ENDPOINT_LIMITS = {
   'club-arena/join-club': 10,
   'club-arena/leave-club': 10,
   'club-arena/buyin': 30,
-  'club-arena/distribute-promo': 20,
   'club-arena/approve-cashout': CASHOUT_DECISION_LIMIT.max,
   'club-arena/request-cashout': 10,
   'club-arena/marketplace-items': 30,

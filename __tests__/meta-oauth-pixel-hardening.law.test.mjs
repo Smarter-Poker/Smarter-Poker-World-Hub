@@ -317,12 +317,13 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
 
   test('mirrorOAuthAvatar uploads to avatars/<userId>/oauth-facebook.<ext> (covered by delete-account) and blocks SSRF redirects', async () => {
     const userId = '2d1cd6c3-5700-4af9-b2a1-999999999999';
-    // Verify delete-account.js cleans up the exact bucket + folder prefix we upload into.
-    const deleteAccountSrc = readFileSync('pages/api/auth/delete-account.js', 'utf8');
+    // Verify every closing route cleans up the exact bucket + folder prefix we upload into.
+    assert.match(readFileSync('pages/api/auth/delete-account.js', 'utf8'), /await removeTheirPictures\(/);
+    assert.match(readFileSync('src/lib/account/dataDeletion.mjs', 'utf8'), /await removeTheirPictures\(/);
     assert.match(
-      deleteAccountSrc,
+      readFileSync('src/lib/account/theirPictures.mjs', 'utf8'),
       /\{\s*bucket:\s*['"]avatars['"],\s*folder:\s*userId\s*\}/,
-      'delete-account.js theirPictures() must cover avatars/<userId> so mirrored Facebook avatars are erased on closure'
+      'theirPictures() must cover avatars/<userId> so mirrored Facebook avatars are erased on closure'
     );
 
     const uploads = [];
@@ -437,7 +438,7 @@ describe('Law 6 & 7: Phone-Only Facebook Recovery, Meta OG/Domain Tags & Ops Run
   test('callback.js handles phone-only Facebook accounts inline and forwards name fields to CAPI', () => {
     const cb = readFileSync('pages/auth/callback.js', 'utf8');
     assert.match(cb, /data-testid="oauth-no-email-recovery"/);
-    assert.match(cb, /supabase\.auth\.updateUser\(\{\s*email:\s*clean\s*\}\)/);
+    assert.match(cb, /supabase\.auth\.updateUser\(\s*\{\s*email:\s*clean\s*\},\s*\{\s*emailRedirectTo:/);
     assert.match(cb, /supabase\.auth\.signOut\(\{\s*scope:\s*'local'\s*\}\)/);
     assert.match(cb, /fullName:\s*oauthFullName/);
   });

@@ -8,6 +8,12 @@
 # A failure opens (or updates) one GitHub issue labelled hub-live, which
 # Production Alerts intake reads; the next passing run closes it. It never
 # deploys, retries or repairs. Same shape as home-games-live-check.yml.
+#
+# The second job, first-sign-in (2026-12-25), opens the new-player screens on
+# the published site: the opening, the tutorial, both cards, the offer and a
+# full email signup, each answered inside the browser, so nobody is signed up
+# and nothing is written. Its own issue, labelled first-sign-in-live. A job
+# here, not a workflow: no new schedule.
 name: Hub Live Check
 
 on:
@@ -24,6 +30,12 @@ permissions:
 concurrency:
   group: hub-live-check
   cancel-in-progress: false
+
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
 
 jobs:
   live:
@@ -62,7 +74,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/hub-live-session.json"
 
+      # Shorter than the job: a job that hits its own limit is cancelled, and a
+      # cancelled job raises no alert.
       - name: Check the published World Hub as that player
+        timeout-minutes: 12
         run: npx playwright test --config=playwright.hub-live.config.ts
         env:
           HUB_LIVE_SESSION_FILE: ${{ runner.temp }}/hub-live-session.json
@@ -105,4 +120,72 @@ jobs:
         run: |
           for n in $(gh issue list --label hub-live --state open --json number --jq '.[].number'); do
             gh issue close "$n" --comment "The World Hub live check passes again: $RUN_URL"
+          done
+
+  first-sign-in:
+    name: Open The New Player Screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore locked dependencies
+        id: nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Check the published new player screens
+        timeout-minutes: 12
+        run: npx playwright test --config=playwright.first-sign-in-live.config.ts
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: first-sign-in-live-${{ github.run_id }}
+          path: test-results/first-sign-in-live/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Raise or update the new player alert
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create first-sign-in-live --color B60205 --description "The new player screens check is failing" 2>/dev/null || true
+          reason=$(node scripts/ci/hub-live-reason.mjs test-results/first-sign-in-live/report.json)
+          title="New Player Screens Live Check Is Failing"
+          printf '## New Player Screens Live Check Failed\n\n%s\n\nThe rule these screens follow is CLAUDE.md 10.73.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label first-sign-in-live --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+          else
+            gh issue create --title "$title" --label first-sign-in-live --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the new player alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label first-sign-in-live --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The new player screens pass again: $RUN_URL"
           done

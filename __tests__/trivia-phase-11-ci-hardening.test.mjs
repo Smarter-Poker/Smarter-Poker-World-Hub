@@ -220,6 +220,10 @@ test('the existing production-build browser job owns Trivia budgets and installe
     assert.doesNotMatch(pwa, /\.unregister\(\)/, 'unregister leaves the old controlling worker alive and cannot identify a new activation');
     assert.match(pwa, /activateRootWorker\(page, '\/sw\.js\?trivia-release=forward-candidate'/);
     assert.match(pwa, /activateRootWorker\(page, '\/sw\.js', ''\)/);
+    const upgrade = pwa.slice(pwa.indexOf("test('installed Trivia PWA upgrades and rolls back"));
+    assert.match(upgrade, /page\.goto\('\/manifest\.json'\)/, 'a worker with a page request in flight holds its replacement in "installed" for up to five minutes');
+    assert.doesNotMatch(upgrade, /goto\('\/hub/, 'the upgrade must not start on a page that makes requests');
+    assert.match(pwa, /was still "\$\{candidate\.state\}"/, 'a stuck worker names its state instead of hanging to the test limit');
     assert.match(pwa, /active\.state !== 'activated'/, 'cache assertions must wait for activate event.waitUntil to settle');
     assert.match(pwa, /trivia-art-prior-rejected/);
     assert.match(pwa, /trivia-art-forward-candidate/);

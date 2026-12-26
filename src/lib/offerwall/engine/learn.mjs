@@ -1,13 +1,23 @@
 /**
  * Self-learning from offerwall activity and postbacks.
- * Hide or demote when measured success is under 80 percent or measured
- * time is over 1.5x the claimed minutes. Promote the best Diamonds-per-minute
+ * Hide when measured success is under 80 percent or measured time is over 1.5x
+ * the claimed minutes. Promote the best Diamonds-per-minute
  * earners to Featured. The Smarter.Poker Survey stays the top featured task
  * until it is completed.
+ *
+ * A start is a player, not a row: one launch writes a start and a click, and a
+ * player may open a task many times. A player is judged only when the task has
+ * had time to pay: 7 days after they first opened a task with steps, 24 hours
+ * for any other. Nobody is counted as a failure in the middle of a long game.
  */
 
 export const MIN_LEARN_STARTS = 10;
 export const MIN_SUCCESS_RATE = 0.80;
+/** Judged players and still not one payout: 5 keeps it out of Featured, 10 hides it. */
+export const DEMOTE_UNPAID_STARTERS = 5;
+export const HIDE_UNPAID_STARTERS = 10;
+export const JUDGE_AFTER_MS = 24 * 3_600_000;
+export const JUDGE_STEPS_AFTER_MS = 7 * 24 * 3_600_000;
 export const MAX_TIME_RATIO = 1.5;
 export const FEATURED_LIMIT = 5;
 
@@ -29,7 +39,7 @@ export function summarizeOfferActivity(rows) {
       key,
       provider,
       offerId,
-      starts: 0,
+      firstOpened: new Map(),
       credits: 0,
       screenouts: 0,
       reversals: 0,
@@ -37,8 +47,16 @@ export function summarizeOfferActivity(rows) {
       diamonds: 0,
     };
     const event = String(row?.event || '').trim();
-    if (event === 'start' || event === 'click') current.starts += 1;
-    if (event === 'credit' || event === 'completion' || event === 'payout') {
+    if (event === 'start' || event === 'click') {
+      const player = String(row?.user_id || row?.userId || '').trim();
+      const at = Date.parse(row?.created_at || '');
+      const first = current.firstOpened.get(player);
+      // A row that names no player cannot be told apart from another, and a row
+      // with no time is never old enough to judge.
+      if (player && !(first <= at)) current.firstOpened.set(player, Number.isNaN(at) ? first ?? Infinity : at);
+    }
+    // An operator closing a claim without paying writes a payout of 0.
+    if (event === 'credit' || event === 'completion' || (event === 'payout' && Number(row?.diamonds) > 0)) {
       current.credits += 1;
       current.diamonds += Math.max(0, Number(row?.diamonds) || 0);
     }
@@ -52,13 +70,14 @@ export function summarizeOfferActivity(rows) {
   const summaries = [];
   for (const item of byOffer.values()) {
     const attempts = item.credits + item.screenouts;
-    const successRate = attempts > 0 ? item.credits / attempts : (item.starts > 0 ? item.credits / item.starts : null);
+    const successRate = attempts > 0 ? item.credits / attempts : null;
     const medianMinutes = median(item.durations);
     const diamondsPerMinute = medianMinutes && medianMinutes > 0
       ? item.diamonds / Math.max(item.credits, 1) / medianMinutes
       : null;
     summaries.push({
       ...item,
+      starts: item.firstOpened.size,
       successRate,
       screenoutRate: attempts > 0 ? item.screenouts / attempts : null,
       medianMinutes,
@@ -68,12 +87,21 @@ export function summarizeOfferActivity(rows) {
   return summaries;
 }
 
-export function learningDecision(offer, summary) {
+/** Players who opened the task long enough ago for it to have paid them. */
+export function judgedStarters(offer, summary, now = Date.now()) {
+  const steps = Array.isArray(offer?.milestones) ? offer.milestones.length : 0;
+  const wait = offer?.multiStep === true || steps > 1 ? JUDGE_STEPS_AFTER_MS : JUDGE_AFTER_MS;
+  return [...(summary?.firstOpened?.values() || [])].filter((at) => at <= now - wait).length;
+}
+
+export function learningDecision(offer, summary, { now = Date.now() } = {}) {
   if (!summary) return { hide: false, demote: false, reasons: [] };
   const reasons = [];
-  const starts = summary.starts || 0;
+  const judged = judgedStarters(offer, summary, now);
+  const unpaid = !(summary.credits > 0);
   if (summary.reversals > 0) reasons.push('reversal');
-  if (starts >= MIN_LEARN_STARTS && summary.successRate !== null && summary.successRate < MIN_SUCCESS_RATE) {
+  if (unpaid && judged >= DEMOTE_UNPAID_STARTERS) reasons.push('no_payout');
+  if (judged >= MIN_LEARN_STARTS && summary.successRate !== null && summary.successRate < MIN_SUCCESS_RATE) {
     reasons.push('success_below_min');
   }
   const claimed = Number(offer?.estimatedMinutes ?? offer?.estimated_minutes);
@@ -86,7 +114,8 @@ export function learningDecision(offer, summary) {
     reasons.push('time_over_claimed');
   }
   return {
-    hide: reasons.includes('success_below_min') || reasons.includes('reversal') || reasons.includes('time_over_claimed'),
+    hide: reasons.includes('success_below_min') || reasons.includes('reversal') || reasons.includes('time_over_claimed')
+      || (unpaid && judged >= HIDE_UNPAID_STARTERS),
     demote: reasons.length > 0,
     reasons,
   };
@@ -95,7 +124,10 @@ export function learningDecision(offer, summary) {
 export function pickFeaturedOffers(offers, summariesByKey, { surveyCompleted = false } = {}) {
   const featured = [];
   const survey = (Array.isArray(offers) ? offers : []).find((offer) => (
-    offer?.id === 'smarter:player_profile_survey' || offer?.provider === 'smarter'
+    offer?.id === 'smarterpoker:player-survey'
+    || offer?.id === 'smarter:player_profile_survey'
+    || offer?.provider === 'smarterpoker'
+    || offer?.provider === 'smarter'
   ));
   if (survey && !surveyCompleted) featured.push(survey.id);
 

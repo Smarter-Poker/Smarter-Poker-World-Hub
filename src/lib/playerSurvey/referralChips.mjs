@@ -18,28 +18,43 @@ function normPhone(value) {
   return String(value || '').replace(/\D/g, '');
 }
 
+/** An eligibility answer that could not be read is never "eligible": the sweep asks again later. */
+async function answerOf(query) {
+  const { data, error } = await query;
+  if (error) throw new Error(`eligibility_unread: ${error.message || error}`);
+  return data;
+}
+
 export async function settleSurveyReferralChips(db, refereeId) {
-  const { data: referral } = await db
+  try {
+    return await settleOne(db, refereeId);
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+}
+
+async function settleOne(db, refereeId) {
+  const referral = await answerOf(db
     .from('referrals')
     .select('referrer_id, referee_id, status')
     .eq('referee_id', refereeId)
-    .maybeSingle();
+    .maybeSingle());
   if (!referral?.referrer_id) return { ok: true, reason: 'no_referral' };
   if (referral.referrer_id === refereeId) return { ok: false, reason: 'self_referral' };
 
-  const { data: survey } = await db
+  const survey = await answerOf(db
     .from('player_profile_survey')
     .select('rewarded_at, quality_passed')
     .eq('user_id', referral.referrer_id)
-    .maybeSingle();
+    .maybeSingle());
   if (!survey?.rewarded_at) return { ok: true, reason: 'referrer_survey_unpaid' };
 
   const ids = [referral.referrer_id, refereeId];
-  const { data: profiles } = await db
+  const profiles = await answerOf(db
     .from('profiles')
     .select('id, email, phone, phone_verified, email_verified')
     // in-list: bounded to the referrer and the referee
-    .in('id', ids.slice(0, 2));
+    .in('id', ids.slice(0, 2)));
   const byId = Object.fromEntries((profiles || []).map((row) => [row.id, row]));
   const referrer = byId[referral.referrer_id] || {};
   const referee = byId[refereeId] || {};
@@ -48,12 +63,12 @@ export async function settleSurveyReferralChips(db, refereeId) {
     return { ok: true, reason: 'waiting_verify' };
   }
 
-  const { data: member } = await db
+  const member = await answerOf(db
     .from('club_members')
     .select('status, is_active')
     .eq('club_id', KINGS_CLUB_UUID)
     .eq('user_id', refereeId)
-    .maybeSingle();
+    .maybeSingle());
   const joined = member && member.is_active !== false && ['active', 'approved'].includes(member.status || 'active');
   if (!joined) return { ok: true, reason: 'waiting_join' };
 
@@ -64,20 +79,20 @@ export async function settleSurveyReferralChips(db, refereeId) {
     return { ok: false, reason: 'self_referral_email' };
   }
 
-  const { data: blocked } = await db
+  const blocked = await answerOf(db
     .from('club_invite_attributions')
     .select('status')
     .eq('user_id', refereeId)
     .eq('inviter_id', referral.referrer_id)
     .eq('status', 'blocked')
-    .maybeSingle();
+    .maybeSingle());
   if (blocked) return { ok: false, reason: 'self_referral_device' };
 
-  const { data: existing } = await db
+  const existing = await answerOf(db
     .from('player_survey_referral_chip_awards')
     .select('referee_id')
     .eq('referee_id', refereeId)
-    .maybeSingle();
+    .maybeSingle());
   if (existing) return { ok: true, reason: 'already_paid' };
 
   const opId = deterministicUuid(`player-survey-referral-chips:${refereeId}`);
@@ -107,44 +122,52 @@ export async function settleSurveyReferralChips(db, refereeId) {
   return { ok: true, reason: 'paid', chips: REFERRAL_CHIP_AMOUNT };
 }
 
+const PAGE = 100;
+
+/** Referred players of rewarded referrers who have no chips recorded, up to `maxRows`. */
+async function unpaidReferees(db, maxRows) {
+  const pending = new Set();
+  for (let from = 0; pending.size < maxRows; from += PAGE) {
+    const surveys = await answerOf(db
+      .from('player_profile_survey')
+      .select('user_id')
+      .not('rewarded_at', 'is', null)
+      .order('user_id')
+      .range(from, from + PAGE - 1));
+    const referrers = [...new Set((surveys || []).map((row) => row?.user_id).filter(Boolean))];
+    for (let at = 0; referrers.length && pending.size < maxRows; at += PAGE) {
+      const referrals = await answerOf(db
+        .from('referrals')
+        .select('referrer_id, referee_id')
+        // in-list: bounded by PAGE (100) referrers
+        .in('referrer_id', referrers)
+        .order('referee_id')
+        .range(at, at + PAGE - 1));
+      const referees = [...new Set((referrals || [])
+        .filter((row) => row?.referee_id && row.referee_id !== row.referrer_id)
+        .map((row) => row.referee_id))];
+      const awards = referees.length ? await answerOf(db
+        .from('player_survey_referral_chip_awards')
+        .select('referee_id')
+        // in-list: bounded by PAGE (100) referees
+        .in('referee_id', referees)) : [];
+      const paid = new Set((awards || []).map((row) => row.referee_id));
+      for (const id of referees) if (!paid.has(id) && pending.size < maxRows) pending.add(id);
+      if ((referrals || []).length < PAGE) break;
+    }
+    if ((surveys || []).length < PAGE) break;
+  }
+  return [...pending];
+}
+
 export async function settlePendingSurveyReferrals(db, { limit = 100 } = {}) {
   const maxRows = Math.max(1, Math.min(200, Math.trunc(Number(limit) || 100)));
-
-  const { data: rewardedSurveys, error: surveyErr } = await db
-    .from('player_profile_survey')
-    .select('user_id')
-    .not('rewarded_at', 'is', null)
-    .order('rewarded_at', { ascending: false })
-    .limit(maxRows);
-  if (surveyErr) return { ok: false, reason: surveyErr.message, checked: 0, paid: 0, results: [] };
-
-  const referrerIds = [...new Set((rewardedSurveys || []).map((row) => row?.user_id).filter(Boolean))].slice(0, maxRows);
-  if (referrerIds.length === 0) return { ok: true, checked: 0, paid: 0, results: [] };
-
-  const { data: referrals, error: refErr } = await db
-    .from('referrals')
-    .select('referrer_id, referee_id')
-    // in-list: bounded by maxRows (<= 200)
-    .in('referrer_id', referrerIds)
-    .limit(maxRows * 2);
-  if (refErr) return { ok: false, reason: refErr.message, checked: 0, paid: 0, results: [] };
-
-  const candidateReferees = [...new Set(
-    (referrals || [])
-      .filter((row) => row?.referee_id && row.referee_id !== row.referrer_id)
-      .map((row) => row.referee_id),
-  )].slice(0, maxRows);
-  if (candidateReferees.length === 0) return { ok: true, checked: 0, paid: 0, results: [] };
-
-  const { data: awards, error: awardErr } = await db
-    .from('player_survey_referral_chip_awards')
-    .select('referee_id')
-    // in-list: bounded by maxRows (<= 200)
-    .in('referee_id', candidateReferees);
-  if (awardErr) return { ok: false, reason: awardErr.message, checked: 0, paid: 0, results: [] };
-
-  const alreadyAwarded = new Set((awards || []).map((row) => row?.referee_id).filter(Boolean));
-  const pendingReferees = candidateReferees.filter((id) => !alreadyAwarded.has(id)).slice(0, maxRows);
+  let pendingReferees;
+  try {
+    pendingReferees = await unpaidReferees(db, maxRows);
+  } catch (error) {
+    return { ok: false, reason: error.message, checked: 0, paid: 0, results: [] };
+  }
 
   const results = [];
   let paid = 0;

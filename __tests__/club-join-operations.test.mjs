@@ -88,7 +88,7 @@ test('only an authorized operator can retry the exact failed attempt and no tick
         operationalAlerts:{authorizedAlert:()=>false},transactionalEmail:{sendTransactionalEmail:null},
         sendEmailVerification:{sendEmailVerification:unrelated},
         emailVerifyCode:{EMAIL_CODE_TTL_MS:600000,generateSixDigitEmailCode:unrelated,hashEmailVerifyCode:unrelated},
-        delivery:{sendSms:null},signupPrefillToken:{sealPrefillToken:null},
+        delivery:{sendSms:null},promoLimit:{createPromoLimit:unrelated},signupPrefillToken:{sealPrefillToken:null},
         ticketQueueReconcile:{reconcileTicketQueueStatuses:null,flushPendingMetaCapiReceipts:null,evaluateSilentFunnelHealth:null},
         kingsClubAdOffers:{normalizeKingsClubAdOffer:null},kingsClubAdOfferPayout:{attemptKingsClubAdOfferAutoPayout:unrelated},
     }});

@@ -22,6 +22,9 @@ import * as realIsProductionRuntime from '../../src/lib/isProductionRuntime.mjs'
 import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCache.mjs';
 import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
 import { fileURLToPath } from 'node:url';
+import * as realClubMembership from '../../src/lib/clubMembership.mjs';
+import * as realExactEmailPattern from '../../src/lib/security/exactEmailPattern.mjs';
+import * as realPrivatePageViewer from '../../src/lib/social/privatePageViewer.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -98,6 +101,11 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
       || (name === 'refusedRequest' ? realRefusedRequest : undefined)
       // The live-site check is a pure function of the env a route passes it; a route under test gets the real one.
       || (name === 'isProductionRuntime' ? realIsProductionRuntime : undefined)
+      // Exact email matching is a pure string rule; a route under test gets the real one.
+      || (name === 'exactEmailPattern' ? realExactEmailPattern : undefined)
+      // Who may read a private page is one rule shared by two routes; a route under test gets the real one.
+      || (name === 'privatePageViewer' ? realPrivatePageViewer : undefined)
+      || (name === 'clubMembership' ? realClubMembership : undefined)
       // Pure in-memory L1 invalidation helper for club/social_pages metadata.
       || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
       // Pure in-memory L1 invalidation helpers for poker news & venue location pages.

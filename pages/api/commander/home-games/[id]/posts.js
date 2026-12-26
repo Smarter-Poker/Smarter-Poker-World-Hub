@@ -1,3 +1,6 @@
+// Native Home Games post reader & POST relay (`next dev` & law-test route;
+// note: in Vercel production, `/api/commander/:path*` routes directly to
+// Commander unless explicitly rewritten like `/api/home-games/groups/:id/posts`).
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';

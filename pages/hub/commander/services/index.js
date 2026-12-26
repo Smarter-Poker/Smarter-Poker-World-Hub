@@ -14,6 +14,7 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   Coffee,
   Coins,
@@ -93,6 +94,7 @@ function ServiceTypeCard({ service, onSelect, disabled }) {
 }
 
 function ActiveRequestCard({ request, onCancel }) {
+  const normalized = normalizeServiceRequestRecord(request) || request;
   const statusBadge = {
     pending: 'cmd-badge cmd-badge-warning',
     in_progress: 'cmd-badge cmd-badge-primary',
@@ -100,7 +102,7 @@ function ActiveRequestCard({ request, onCancel }) {
     cancelled: 'cmd-badge cmd-badge-chrome'
   };
 
-  const serviceType = SERVICE_TYPES.find(s => s.type === request.request_type);
+  const serviceType = SERVICE_TYPES.find(s => s.type === normalized.request_type);
   const Icon = serviceType?.icon || Coffee;
 
   return (
@@ -115,26 +117,26 @@ function ActiveRequestCard({ request, onCancel }) {
           </div>
           <div>
             <p className="font-medium text-white">{serviceType?.label || 'Request'}</p>
-            <p className="text-sm text-[#9FB3C8]">Table {request.table_number}, Seat {request.seat_number}</p>
+            <p className="text-sm text-[#9FB3C8]">Table {normalized.table_number ?? '-'}, Seat {normalized.seat_number ?? '-'}</p>
           </div>
         </div>
-        <span className={`${statusBadge[request.status] || 'cmd-badge cmd-badge-chrome'}`}>
-          {request.status?.replace('_', ' ')}
+        <span className={`${statusBadge[normalized.status] || 'cmd-badge cmd-badge-chrome'}`}>
+          {normalized.status?.replace('_', ' ')}
         </span>
       </div>
 
-      {request.details && (
-        <p className="text-sm text-[#9FB3C8] mb-3">{request.details}</p>
+      {normalized.detail_text && (
+        <p className="text-sm text-[#9FB3C8] mb-3">{normalized.detail_text}</p>
       )}
 
       <div className="flex items-center justify-between">
         <span className="text-sm text-[#9FB3C8] flex items-center gap-1">
           <Clock className="w-4 h-4" />
-          {new Date(request.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+          {new Date(normalized.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
         </span>
-        {request.status === 'pending' && (
+        {normalized.status === 'pending' && (
           <button
-            onClick={() => onCancel(request.id)}
+            onClick={() => onCancel(normalized.id)}
             className="text-sm text-[#EF4444] font-medium hover:underline"
           >
             Cancel
@@ -312,7 +314,7 @@ export default function ServicesPage() {
     const [sd, rd] = await Promise.all([sessRes.json(), reqRes.json()]);
     return {
       session: sd.success ? sd.data?.session : null,
-      requests: rd.success ? (rd.data?.requests || []) : []
+      requests: rd.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : []
     };
   });
   const session = swrData?.session || null;

@@ -6,15 +6,14 @@ import {
   ATTENTION_MISS_FAIL,
   FAKE_POKER_SITE_ID,
   MEDIAN_FLOOR_SECONDS,
-  MIN_READ_FLOOR_MS,
   MIN_TOTAL_SECONDS,
-  MS_PER_WORD,
   QUALITY_FAIL_FINAL_MESSAGE,
   QUALITY_FAIL_MESSAGE,
   SPEED_MEDIAN_FRACTION,
   TOO_FAST_RATIO,
 } from './constants.mjs';
-import { ATTENTION_QUESTIONS, QUESTION_BY_ID, wordCount } from './questions.mjs';
+import { ATTENTION_QUESTIONS, QUESTION_BY_ID } from './questions.mjs';
+import { minReadMs } from './readingFloor.mjs';
 import { zipAgreesWithState } from './zipState.mjs';
 
 const AGE_BIRTH = {
@@ -45,10 +44,7 @@ const YEARS_MIN = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
 
-/** Time to read the question itself. Nobody reads fifty states to find their own. */
-export function minReadMs(question) {
-  return Math.max(MIN_READ_FLOOR_MS, wordCount(question.prompt) * MS_PER_WORD);
-}
+export { minReadMs };
 
 export function medianFloorSeconds(observedMedianSeconds) {
   const observed = Number(observedMedianSeconds);
@@ -273,6 +269,49 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
     failMessage: passed ? null : QUALITY_FAIL_MESSAGE,
     finalFailMessage: QUALITY_FAIL_FINAL_MESSAGE,
   };
+}
+
+/** Sanitize one player survey answer against its question schema. */
+export function sanitizeValue(question, value) {
+  if (!question || typeof question !== 'object') return null;
+  if (question.type === 'multi') {
+    const allowed = new Set((question.options || []).map((item) => item.id));
+    return (Array.isArray(value) ? value : []).map(String).filter((id) => allowed.has(id));
+  }
+  if (question.type === 'grid') {
+    const rows = new Set((question.rows || []).map((item) => item.id));
+    const cols = new Set((question.columns || []).map((item) => item.id));
+    const out = {};
+    if (value && typeof value === 'object') {
+      for (const [row, col] of Object.entries(value)) {
+        if (rows.has(row) && cols.has(String(col))) out[row] = String(col);
+      }
+    }
+    return out;
+  }
+  if (question.type === 'slider') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(question.min, Math.min(question.max, Math.round(n)));
+  }
+  if (question.type === 'text' || question.type === 'open') {
+    return String(value || '').trim().slice(0, question.maxLength || 280);
+  }
+  const allowed = new Set((question.options || []).map((item) => item.id));
+  const id = String(value || '');
+  return allowed.has(id) ? id : null;
+}
+
+/** True when a value is an answer this question can hold as it was sent. sanitizeValue only drops what is not. */
+export function isWholeAnswer(question, value) {
+  const kept = sanitizeValue(question, value);
+  if (kept === null) return false;
+  if (question.type === 'multi') return Array.isArray(value) && kept.length === value.length;
+  if (question.type === 'grid') {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+      && Object.keys(kept).length === Object.keys(value).length;
+  }
+  return question.type === 'slider' ? kept === Number(value) : typeof value === 'string';
 }
 
 export function typedColumnsFromAnswers(answers = {}) {

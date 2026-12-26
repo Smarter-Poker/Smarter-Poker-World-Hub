@@ -30,6 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { COUNTRY_CODES, normalizePhone } from './phoneVerification.mjs';
 
 export const SMS_ALLOWED_COUNTRIES = Object.freeze([
     // North America (US and Canada only; other +1 regions stay off).
@@ -57,7 +58,7 @@ export const BLOCKED_TWILIO_VOIP_TYPES = Object.freeze([
 ]);
 
 export const VOIP_REFUSAL_MESSAGE =
-    'VoIP and virtual app numbers cannot be used for phone verification. Please use a personal mobile carrier number.';
+    'Free bonus chips and tickets require a standard mobile carrier number (Google Voice, TextNow, and VoIP app numbers cannot be used). Please enter your regular cell number to claim instantly.';
 
 export function isBlockedVoipLineType(lineType) {
     if (typeof lineType !== 'string') return false;
@@ -96,6 +97,8 @@ export function checkSmsDestination(e164) {
         parsed = null;
     }
     if (!parsed || !parsed.isValid()) return { ok: false, reason: 'invalid' };
+    // Another spelling of a real phone is not a second phone.
+    if (parsed.number !== e164) return { ok: false, reason: 'invalid' };
     const country = parsed.country || null;
     if (!country || !SMS_ALLOWED_COUNTRIES.includes(country)) {
         return { ok: false, reason: 'country', country };
@@ -105,6 +108,42 @@ export function checkSmsDestination(e164) {
         return { ok: false, reason: 'line_type', country, type };
     }
     return { ok: true, country, type };
+}
+
+/**
+ * THE ONE ANSWER TO "WHAT NUMBER IS THIS?" (2026-12-25). What a person typed,
+ * with the country they picked, as the single E.164 spelling of that phone.
+ * send-otp and verify-otp both store and compare this and nothing else: rules
+ * of thumb refused Italian mobiles in 391 to 393 (39 read as the country code)
+ * and Hungary's 06 prefix, and let +4407911... and +447911..., one phone, count
+ * as two, so one phone could verify two accounts. A number that is not valid
+ * comes back unparsed for checkSmsDestination to refuse in words.
+ */
+export function resolvePhone(raw, dialCode = '+1') {
+    const text = String(raw ?? '').trim().replace(/^00(?=[1-9])/, '+');
+    const picked = COUNTRY_CODES.find((entry) => entry.code === dialCode) || (dialCode === 'other' ? null : COUNTRY_CODES[0]);
+    const digits = text.replace(/\D/g, '');
+    const attempts = text.startsWith('+')
+        ? [[text]]
+        : [
+            // As people there write it, in each country the menu row covers...
+            ...(picked?.regions || []).map((region) => [text, region]),
+            // ...then with the country code typed but no plus.
+            ...(!picked || digits.startsWith(picked.code.slice(1)) ? [[`+${digits}`]] : []),
+        ];
+    // A reading that is a mobile wins: 49 1512 3456789 is also a valid German landline.
+    let valid = null;
+    for (const [value, region] of attempts) {
+        try {
+            let parsed = parsePhoneNumberFromString(value, region);
+            // To a fixed point: Luxembourg carrier prefixes come off one reading at a time.
+            for (let again = parsed && parsePhoneNumberFromString(parsed.number); again && again.number !== parsed.number; again = parsePhoneNumberFromString(parsed.number)) parsed = again;
+            if (!parsed?.isValid() || (region && `+${parsed.countryCallingCode}` !== picked.code)) continue;
+            if (/MOBILE/.test(parsed.getType() || '')) return parsed.number;
+            valid ||= parsed.number;
+        } catch { /* not a number in this reading */ }
+    }
+    return valid || normalizePhone(raw, dialCode);
 }
 
 const DESTINATION_REFUSALS = Object.freeze({

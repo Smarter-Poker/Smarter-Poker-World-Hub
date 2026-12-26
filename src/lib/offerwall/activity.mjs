@@ -45,7 +45,7 @@ export function offerIdFromPostback(providerId, query = {}, body = {}, fallback 
 }
 
 /** The player finished the task in each of these, whatever it paid. */
-const FINISHED_CREDIT_STATUSES = new Set(['credited', 'daily_cap', 'below_one_diamond', 'duplicate']);
+const FINISHED_CREDIT_STATUSES = new Set(['credited', 'held', 'daily_cap', 'below_one_diamond', 'duplicate']);
 
 /** What the settlement credited. A repeat credits nothing new and keeps the amount of the call. */
 export function activityDiamonds(event, result) {

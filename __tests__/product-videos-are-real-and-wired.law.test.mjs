@@ -80,6 +80,12 @@ test('the three films, posters and captions exist and are what their names say',
   }
 });
 
+test('every film speaks', () => {
+  // They shipped silent on 2026-12-23 because the voice could not be downloaded
+  // that day. A new film gets its track (narrate.py, then render.mjs --sound).
+  assert.deepEqual(PRODUCT_VIDEOS.filter((item) => !item.narrated).map((item) => item.slug), []);
+});
+
 test('each film runs as long as its record says', () => {
   for (const item of PRODUCT_VIDEOS) {
     const seconds = videoSeconds(item);

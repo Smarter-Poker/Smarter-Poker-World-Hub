@@ -6,7 +6,7 @@ import { signupReferralMetadata, referralDestination } from '../../../src/lib/si
 import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
 import * as clubInviteLib from '../../../src/lib/clubInvite';
 const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
-import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
+import { chosenIdentity, mayBeginSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
 
@@ -104,12 +104,14 @@ export default async function handler(req, res) {
                 next: completedNext,
             });
         }
-        if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
+        if (membership.signup_profile_details_pending !== true && !mayBeginSocialSignup(account)) {
             return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
         }
         const previouslyBound = membership.signup_referral || null;
         const cookie = readSignupReferralBinding(req);
         const referral = previouslyBound || cookie;
+        // Read only: who referred this account, without starting Step 2 for one nobody referred.
+        if (req.body.action === 'referral') return res.status(200).json({ success: true, referral: referral ? { code: referral.code, kind: referral.kind } : null });
         if (req.body.referralExpected && String(req.body.referralExpected).toUpperCase() !== String(referral?.code || '').toUpperCase()) {
             return res.status(409).json({ error: 'Your Referral Could Not Be Confirmed. Please Check Your Original Signup Link.' });
         }
@@ -137,7 +139,13 @@ export default async function handler(req, res) {
             // players must pick their Poker Alias and Avatar on Step 2 before
             // joining Kings Club so no placeholder Player... handle joins or alerts the host.
             if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
-            return res.status(200).json({ success: true, referral, next });
+            // The name and portrait they already play under, if they chose any.
+            let chosen = null;
+            try {
+                const { data: held } = await db.from('profiles').select('username,arena_avatar_url').eq('id', caller.id).maybeSingle();
+                chosen = chosenIdentity(held);
+            } catch { /* the form suggests a name instead */ }
+            return res.status(200).json({ success: true, referral, next, ...(chosen ? { chosen } : {}) });
         }
         const { error, profile, metadata } = socialProfileValues(req.body);
         if (error) return res.status(400).json({ error });
@@ -210,15 +218,15 @@ export default async function handler(req, res) {
                 try {
                     const [
                         { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout },
-                        { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser },
+                        { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser, isVerifiedFacebookOAuthUser },
                     ] = await Promise.all([
                         import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
                         import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
                     ]);
-                    // Verified Google OAuth accounts or players arriving from a signed
+                    // Verified Google / Facebook OAuth accounts or players arriving from a signed
                     // email-inbox link (?p= token with emailProven: true matching account.email)
                     // already proved inbox ownership — auto-stamp profiles.email_verified.
-                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account);
+                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account) || isVerifiedFacebookOAuthUser(account);
                     if (!emailAutoVerified && account.email) {
                         try {
                             const { readEmailProvenFromRequest, clearEmailProvenCookie } = await import('../../../src/lib/signupPrefillToken.js');
@@ -287,10 +295,19 @@ export default async function handler(req, res) {
                         try {
                             const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
                             const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
-                            const { claimMetaConversionReceipt, markMetaConversionReceiptSent } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                            const { claimMetaConversionReceipt, markMetaConversionReceiptSent, lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
                             const metaCtx = readMetaReq(req);
                             const kcEventId = `kc_join_${caller.id}_25450`;
-                            const kcLeadId = metaCtx?.attr?.leadId || '';
+                            let kcLeadId = metaCtx?.attr?.leadId || '';
+                            if (!kcLeadId && typeof lookupAndMatchLeadId === 'function') {
+                                try {
+                                    kcLeadId = await lookupAndMatchLeadId(db, {
+                                        email: account.email || '',
+                                        phone: account.phone || profile?.phone || '',
+                                        userId: caller.id,
+                                    }) || '';
+                                } catch { /* non-blocking lead_id lookup */ }
+                            }
                             const kcClaim = await claimMetaConversionReceipt(db, {
                                 userId: caller.id,
                                 eventName: 'KingsClubJoined',

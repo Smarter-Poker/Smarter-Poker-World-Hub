@@ -30,27 +30,29 @@ const REMINDER_72H_TAG = '[reminder_72h_sent]';
 const SMS_RETRIED_TAG = '[sms_retried]';
 
 /**
- * Distinguish transient SMS provider outages (e.g. temporary Twilio 401/429/5xx,
- * network timeouts) from permanent per-recipient outcomes (`no_phone`,
- * `suppressed`, `invalid_phone`) so an account-level provider outage never
- * permanently strands pending chip-offer SMS notifications once Twilio recovers.
+ * True only when Twilio itself refused for a reason that passes (401, 429, 5xx,
+ * not configured), so the text certainly did not go out. A timeout or a dropped
+ * connection is not one: Twilio may have sent it, and a text has no idempotency key.
  */
 export function isRetryableChipOfferSmsError(err) {
-  const s = String(err || '').trim().toLowerCase();
-  if (!s) return false;
-  if (s === 'no_phone' || s.includes('suppressed') || s.includes('invalid_phone') || s.includes('refused by the carrier')) {
-    return false;
-  }
-  return (
-    s.startsWith('twilio 401')
-    || s.startsWith('twilio 429')
-    || s.startsWith('twilio 5')
-    || s.startsWith('twilio threw')
-    || s.includes('timeout')
-    || s.includes('not configured')
-  );
+  return /^twilio (?:401|429|5\d\d|not configured)\b/i.test(String(err || '').trim());
 }
+const REMINDER_72H_FAILED_TAG = '[reminder_72h_failed]';
 const REMINDER_72H_MS = 72 * 60 * 60 * 1000;
+
+/** What is still to be sent for a pending offer. Nothing left: it takes no place in the run. Pure. */
+export function inviteOfferWork(offer, phone, now) {
+  const note = String(offer.note || '');
+  const smsRetry = !offer.sms_sent_at && !note.includes(SMS_RETRIED_TAG)
+    && (isRetryableChipOfferSmsError(offer.sms_error) || (offer.sms_error === 'no_phone' && Boolean(phone)));
+  return {
+    email: !offer.email_sent_at && !offer.email_error,
+    reminder: Boolean(offer.email_sent_at) && !note.includes(REMINDER_72H_TAG) && !note.includes(REMINDER_72H_FAILED_TAG)
+      && now - new Date(offer.email_sent_at).getTime() >= REMINDER_72H_MS,
+    smsFirst: !offer.sms_sent_at && !offer.sms_error,
+    smsRetry,
+  };
+}
 
 function esc(value) {
   return String(value ?? '')
@@ -178,6 +180,8 @@ export async function runKingsClubInviteOffers(
   {
     sendEmail,
     sendSms,
+    // The one-a-day limit for a bell row this runner raises itself.
+    push = (_key, _user, send) => send(),
     autoSeedIndependent = true,
     now = Date.now(),
     log = () => {},
@@ -195,6 +199,8 @@ export async function runKingsClubInviteOffers(
     reminders_72h_sent: 0,
     sms_sent: 0,
     sms_failed: 0,
+    held: 0,
+    blocked: 0,
     errors: [],
   };
 
@@ -225,16 +231,18 @@ export async function runKingsClubInviteOffers(
 
       if (candidates.length > 0) {
         const candIds = candidates.map((c) => c.id).slice(0, 40);
-        const [{ data: existingMembers }, { data: existingOffers }] = await Promise.all([
+        const [{ data: existingMembers }, { data: existingOffers }, { data: boundTicketOffers }] = await Promise.all([
           sb.from('club_members').select('user_id').in('user_id', candIds.slice(0, 40)),
           sb.from('club_invite_chip_offers').select('user_id').eq('club_id', KINGS_CLUB_ID).in('user_id', candIds.slice(0, 40)),
+          sb.from('club_invite_promo_offers').select('user_id').eq('offer_type', 'ticket35').in('user_id', candIds.slice(0, 40)),
         ]);
         const inClubSet = new Set((existingMembers || []).map((m) => m.user_id));
         const hasOfferSet = new Set((existingOffers || []).map((o) => o.user_id));
+        const hasTicket35Set = new Set((boundTicketOffers || []).map((o) => o.user_id));
 
         for (const c of candidates) {
           if (summary.auto_seeded >= 10 || Date.now() >= deadline) break;
-          if (inClubSet.has(c.id) || hasOfferSet.has(c.id)) continue;
+          if (inClubSet.has(c.id) || hasOfferSet.has(c.id) || hasTicket35Set.has(c.id)) continue;
 
           let email = String(c.email || '').trim();
           if (!email && sb?.auth?.admin?.getUserById) {
@@ -247,17 +255,19 @@ export async function runKingsClubInviteOffers(
           }
           if (isInternalOrSyntheticEmail(email) || !validateSignupEmail(email).valid) continue;
 
-          const { error: insErr } = await sb.from('club_invite_chip_offers').insert({
-            user_id: c.id,
-            club_id: KINGS_CLUB_ID,
-            union_id: MIDWAY_UNION_ID,
-            invite_code: KINGS_CLUB_INVITE_CODE,
-            amount: KINGS_CLUB_BONUS_CHIPS,
-            status: 'pending',
-            note: 'Auto-invited 24h independent non-club signup (25 free chips upon joining KINGS CLUB #25450)',
-            notified_at: new Date(now).toISOString(),
-          });
-          if (!insErr) {
+          // The bell, the email and the text below are one message with one key.
+          const invited = await push(`kings-club-invite-25:${c.id}`, c.id, async () => {
+            const { error: insErr } = await sb.from('club_invite_chip_offers').insert({
+              user_id: c.id,
+              club_id: KINGS_CLUB_ID,
+              union_id: MIDWAY_UNION_ID,
+              invite_code: KINGS_CLUB_INVITE_CODE,
+              amount: KINGS_CLUB_BONUS_CHIPS,
+              status: 'pending',
+              note: 'Auto-invited 24h independent non-club signup (25 free chips upon joining KINGS CLUB #25450)',
+              notified_at: new Date(now).toISOString(),
+            });
+            if (insErr) return { ok: false, error: insErr.message };
             summary.auto_seeded += 1;
             try {
               await sb.rpc('fn_raise_notification', {
@@ -278,7 +288,9 @@ export async function runKingsClubInviteOffers(
             } catch (_) {
               /* non-fatal */
             }
-          }
+            return { ok: true };
+          });
+          if (invited?.held) summary.held += 1;
         }
       }
     } catch (err) {
@@ -304,41 +316,47 @@ export async function runKingsClubInviteOffers(
 
   if (Date.now() >= deadline) return summary;
 
-  // 2. Dispatch one-time branded email, 72h reminder, & SMS invites for pending offers
-  // Filter in SQL to rows with remaining outbound channel work so unjoined offers
-  // past row #50 never starve newly seeded players.
+  // 2. Dispatch one-time branded email, 72h reminder, & SMS invites for pending offers.
+  // Only offers with something left to send count against the 50 a run, so finished
+  // ones that wait for the player to join never keep a new player out.
   let offersQuery = sb
     .from('club_invite_chip_offers')
     .select('id, user_id, club_id, invite_code, amount, note, email_sent_at, email_error, sms_sent_at, sms_error')
     .eq('status', 'pending');
-  if (typeof offersQuery?.or === 'function') {
-    offersQuery = offersQuery.or(
-      'and(email_sent_at.is.null,email_error.is.null),and(sms_sent_at.is.null,sms_error.is.null),and(sms_sent_at.is.null,sms_error.ilike.twilio%,note.not.ilike.%[sms_retried]%),and(sms_sent_at.is.null,sms_error.eq.no_phone,note.not.ilike.%[sms_retried]%),and(email_sent_at.not.is.null,note.is.null),and(email_sent_at.not.is.null,note.not.ilike.%[reminder_72h_sent]%)'
-    );
-  }
   if (typeof offersQuery?.order === 'function') {
-    offersQuery = offersQuery.order('created_at', { ascending: true });
+    offersQuery = offersQuery.order('created_at', { ascending: false });
   }
-  const { data: offers, error: offerErr } = await offersQuery.limit(50);
+  const { data: pending, error: offerErr } = await offersQuery.limit(1000);
 
   if (offerErr) {
     summary.errors.push(`offers_query: ${offerErr.message}`);
     return summary;
   }
-  if (!offers || offers.length === 0) return summary;
+  if (!pending || pending.length === 0) return summary;
 
-  const userIds = offers.map((o) => o.user_id).slice(0, 50);
-  const { data: profiles } = await sb
-    .from('profiles')
-    .select('id, username, full_name, email, phone')
-    .in('id', userIds.slice(0, 50));
-
-  const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
+  const userIds = [...new Set(pending.map((o) => o.user_id))];
+  const profileMap = new Map();
+  for (let start = 0; start < userIds.length; start += 100) {
+    const { data: profiles, error: profErr } = await sb
+      .from('profiles')
+      .select('id, username, full_name, email, phone')
+      .in('id', userIds.slice(start, start + 100));
+    if (profErr) {
+      summary.errors.push(`offer_profiles: ${profErr.message}`);
+      return summary;
+    }
+    for (const p of profiles || []) profileMap.set(p.id, p);
+  }
+  const offers = pending.reverse()
+    .filter((o) => profileMap.has(o.user_id)
+      && Object.values(inviteOfferWork(o, sendablePhone(profileMap.get(o.user_id).phone), now)).some(Boolean))
+    .slice(0, 50);
 
   for (const offer of offers) {
     if (Date.now() >= deadline) break;
     const prof = profileMap.get(offer.user_id);
-    if (!prof) continue;
+    const phone = sendablePhone(prof.phone);
+    const work = inviteOfferWork(offer, phone, now);
 
     let email = String(prof.email || '').trim();
     if (!email && sb?.auth?.admin?.getUserById) {
@@ -355,7 +373,7 @@ export async function runKingsClubInviteOffers(
     const amount = Number(offer.amount || KINGS_CLUB_BONUS_CHIPS);
 
     // 2a. Initial invite email channel (NOTE: delivery.mjs sendBulkEmail requires `to` as Array!)
-    if (!offer.email_sent_at && !offer.email_error && typeof sendEmail === 'function') {
+    if (work.email && typeof sendEmail === 'function') {
       const check = validateSignupEmail(email);
       if (!email || !check.valid) {
         summary.emails_skipped_invalid += 1;
@@ -376,7 +394,10 @@ export async function runKingsClubInviteOffers(
             text: msg.text,
             idempotencyKey: `kings-club-invite-25:${offer.user_id}`,
           });
-          if (res?.ok) {
+          // Held for the one-a-day limit: nothing is stamped, the next hour asks again.
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.emails_sent += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
@@ -389,7 +410,7 @@ export async function runKingsClubInviteOffers(
             if (updErr) summary.errors.push(`email_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] emailed ${email}`);
           } else {
-            summary.emails_failed += 1;
+            if (res?.blocked) summary.blocked += 1; else summary.emails_failed += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
@@ -404,14 +425,8 @@ export async function runKingsClubInviteOffers(
           summary.errors.push(`email(${offer.user_id}): ${err?.message || err}`);
         }
       }
-    } else if (
+    } else if (work.reminder && typeof sendEmail === 'function') {
       // 2b. Single polite 72-hour follow-up reminder for unclaimed offers
-      offer.email_sent_at &&
-      typeof sendEmail === 'function' &&
-      !String(offer.note || '').includes(REMINDER_72H_TAG) &&
-      !String(offer.note || '').includes('[reminder_72h_failed]') &&
-      now - new Date(offer.email_sent_at).getTime() >= REMINDER_72H_MS
-    ) {
       const check = validateSignupEmail(email);
       if (email && check.valid) {
         try {
@@ -423,7 +438,9 @@ export async function runKingsClubInviteOffers(
             text: rem.text,
             idempotencyKey: `kings-club-invite-25-rem72:${offer.user_id}`,
           });
-          if (res?.ok) {
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.reminders_72h_sent += 1;
             const nextNote = `${String(offer.note || '').trim()} ${REMINDER_72H_TAG}`.trim();
             const { error: updErr } = await sb
@@ -436,7 +453,7 @@ export async function runKingsClubInviteOffers(
             if (updErr) summary.errors.push(`rem72_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] sent 72h reminder to ${email}`);
           } else {
-            const nextNote = `${String(offer.note || '').trim()} [reminder_72h_failed]`.trim();
+            const nextNote = `${String(offer.note || '').trim()} ${REMINDER_72H_FAILED_TAG}`.trim();
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
@@ -460,45 +477,39 @@ export async function runKingsClubInviteOffers(
     }
 
     // 2c. SMS channel (only when a valid E.164 phone exists on file).
-    // Stamp sms_error='no_phone' when no phone exists so phone-less rows never
-    // permanently occupy the oldest-50 SQL queue window and starve newer offers.
+    // Stamp sms_error='no_phone' when no phone exists, so the row is finished until one is added.
     // Bounded recovery: retry once if a transient provider outage (e.g. Twilio 401/5xx)
     // previously failed, OR if a player who initially had 'no_phone' later verified/added a phone.
-    const alreadyRetriedSms = String(offer.note || '').includes(SMS_RETRIED_TAG);
-    const phone = sendablePhone(prof.phone);
-    const canSendInitialSms = !offer.sms_sent_at && !offer.sms_error;
-    const canRetryTransientSms = !offer.sms_sent_at && !alreadyRetriedSms && isRetryableChipOfferSmsError(offer.sms_error);
-    const canRecoverNoPhoneSms = !offer.sms_sent_at && !alreadyRetriedSms && offer.sms_error === 'no_phone' && Boolean(phone);
-    const isRecoverySmsAttempt = canRetryTransientSms || canRecoverNoPhoneSms;
-
-    if ((canSendInitialSms || isRecoverySmsAttempt) && typeof sendSms === 'function') {
+    if ((work.smsFirst || work.smsRetry) && typeof sendSms === 'function') {
       if (phone) {
         try {
           const body = buildKingsClubInviteSms({ name: displayName, amount, inviteUrl });
-          const res = await sendSms(body, { to: phone, sb });
-          const nextNote = isRecoverySmsAttempt
+          const res = await sendSms(body, { to: phone, sb, messageKey: `kings-club-invite-25:${offer.user_id}` });
+          const nextNote = work.smsRetry
             ? `${String(offer.note || '').trim()} ${SMS_RETRIED_TAG}`.trim()
             : offer.note;
-          if (res?.ok) {
+          if (res?.held) {
+            summary.held += 1;
+          } else if (res?.ok) {
             summary.sms_sent += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 sms_sent_at: new Date(now).toISOString(),
                 sms_error: null,
-                ...(isRecoverySmsAttempt ? { note: nextNote } : {}),
+                ...(work.smsRetry ? { note: nextNote } : {}),
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
             if (updErr) summary.errors.push(`sms_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] texted ${phone}`);
           } else {
-            summary.sms_failed += 1;
+            if (res?.blocked) summary.blocked += 1; else summary.sms_failed += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 sms_error: String(res?.error || 'sms_failed').slice(0, 240),
-                ...(isRecoverySmsAttempt ? { note: nextNote } : {}),
+                ...(work.smsRetry ? { note: nextNote } : {}),
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
@@ -508,7 +519,7 @@ export async function runKingsClubInviteOffers(
           summary.sms_failed += 1;
           summary.errors.push(`sms(${offer.user_id}): ${err?.message || err}`);
         }
-      } else if (canSendInitialSms) {
+      } else if (work.smsFirst) {
         const { error: updErr } = await sb
           .from('club_invite_chip_offers')
           .update({

@@ -24,7 +24,12 @@ export const RECENT_WORLD_CARD_IDS = Object.freeze([
   'toke-tracker',
 ]);
 
-const validCardIds = new Set(RECENT_WORLD_CARD_IDS);
+// One social page or poker room is a place of its own, such as a club's page. The
+// page itself records it, with its name, once it has loaded.
+const PLACE_VISIT = /^(?:page:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|room:[1-9]\d{0,9})$/;
+const ONE_PLACE = /^\/hub\/(?:social-pages\/(?!create$)[^/]+|venues\/[1-9]\d{0,9})$/;
+const cardIds = new Set(RECENT_WORLD_CARD_IDS);
+const validCardIds = { has: (id) => cardIds.has(id) || (typeof id === 'string' && PLACE_VISIT.test(id)) };
 const STORAGE_PREFIX = 'hub-vanguard-recent-worlds:v1:';
 export const EMPTY_RECENT_WORLD_VISITS = Object.freeze([]);
 
@@ -84,16 +89,18 @@ export function selectRecentWorldCards(recentIds, availableIds = RECENT_WORLD_CA
 
 // The row is always four cards. Name what is really in it: a visitor who has
 // opened nothing must never be told that suggested cards are their history.
+// The answer is the name of a phrase in words.mjs.
 export function recentWorldHeading(cardIds, recentIds) {
   const visited = new Set(normalizeRecentWorldVisits(recentIds));
   const count = cardIds.filter((id) => visited.has(id)).length;
-  if (!count) return 'Start Here';
-  return count === cardIds.length ? 'Recently Visited' : 'Recent And Suggested';
+  if (!count) return 'rowStart';
+  return count === cardIds.length ? 'rowRecent' : 'rowSuggested';
 }
 
 export function resolveRecentWorldCardId(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return null;
   const path = value.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+  if (ONE_PLACE.test(path)) return null;
   return worldRoutes.find(({ prefix }) => path === prefix || path.startsWith(`${prefix}/`))?.id || null;
 }
 

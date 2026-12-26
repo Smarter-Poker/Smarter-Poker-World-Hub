@@ -1,16 +1,19 @@
 /**
  * Digital Player Card
  * /hub/commander/player-card
- * QR code for instant check-in, quick actions, membership display
+ * Signed CMDPLR1 QR code for instant check-in, quick actions, and live Commander stats
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { ArrowLeft, QrCode, CreditCard, Users, Clock, Gift, Star, Loader2, RefreshCw, Trophy, Crown } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../src/lib/authUtils';
+import { ArrowLeft, QrCode, CreditCard, Users, Clock, Gift, Star, Loader2, RefreshCw, Trophy, Crown, AlertCircle } from 'lucide-react';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import { isSignedPlayerCardQr } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
+
+const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while open
 
 const TIER_COLORS = {
   bronze: { bg: 'linear-gradient(135deg, #2A4560, #0EA5C6)', text: '#F2F7FF' },
@@ -22,72 +25,195 @@ const TIER_COLORS = {
 
 export default function PlayerCard() {
   const router = useRouter();
-  const [qrData, setQrData] = useState(null);
-  // 2026-07-25 audit fix: real scannable QR image (data URL) - the old SVG
-  // dot pattern was decorative and could not be read by any scanner.
+  const [qrToken, setQrToken] = useState(null);
   const [qrImageUrl, setQrImageUrl] = useState(null);
-  const [qrRefresh, setQrRefresh] = useState(0);
-  const intervalRef = useRef(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState(null);
+  const qrSeqRef = useRef(0);
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/player-card');
   useTrainingBus('player-card');
 
-  const getToken = () => getAccessToken();
-
-  // QR rotation timer
-  useEffect(() => {
-    intervalRef.current = setInterval(() => setQrRefresh(r => r + 1), 30000);
-    return () => clearInterval(intervalRef.current);
+  const resolveBearerToken = useCallback(async () => {
+    try {
+      const fresh = await getFreshAccessToken();
+      if (fresh) return fresh;
+    } catch {
+      /* fall back to cached token */
+    }
+    return getAccessToken();
   }, []);
 
-  // SWR-backed profile fetch (gated until auth ready so swrLocalStorageProvider
-  // never mismatches SSR on repeat visits).
-  const { data: player, isLoading: loading } = useSWR(authChecking ? null : '/api/user/profile', (url) => {
-    const token = getToken();
-    if (!token) return null; // useRequireAuth handles redirect
-    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(json => json.success || json.data ? (json.data || json) : null);
-  });
+  // SWR-backed profile + live Commander stats/comps/sessions fetch
+  const { data: cardBundle, isLoading: loading } = useSWR(
+    authChecking ? null : 'commander:player-card:bundle',
+    async () => {
+      const token = await resolveBearerToken();
+      if (!token) return null;
+      const headers = { Authorization: `Bearer ${token}` };
 
-  useEffect(() => {
-    if (player) generateQR();
-  }, [player, qrRefresh]);
+      const [userRes, cmdProfileRes, statsRes, compsRes, sessionsRes] = await Promise.all([
+        fetch('/api/user/profile', { headers }).catch(() => ({ ok: false })),
+        fetch('/api/commander/profile', { headers }).catch(() => ({ ok: false })),
+        fetch('/api/commander/profile/stats', { headers }).catch(() => ({ ok: false })),
+        fetch('/api/commander/comps/balances', { headers }).catch(() => ({ ok: false })),
+        fetch('/api/commander/sessions?status=all&limit=5', { headers }).catch(() => ({ ok: false })),
+      ]);
 
-  const generateQR = () => {
-    // QR payload: timestamped token for scanning
-    const ts = Date.now();
-    const payload = JSON.stringify({
-      pid: player?.id,
-      ts,
-      exp: ts + 30000, // 30 second expiry
-      v: 1
-    });
-    // Base64 encode for QR
-    const encoded = btoa(payload);
-    setQrData(encoded);
-    // 2026-07-25 audit fix: encode the SAME payload into a real QR image via
-    // the qrcode package so kiosks can actually scan it.
-    import('qrcode')
-      .then(QRCode => (QRCode.default || QRCode).toDataURL(encoded, { width: 180, margin: 1 }))
-      .then(url => setQrImageUrl(url))
-      .catch(err => {
-        console.warn('[player-card] QR render failed:', err?.message || err);
+      const [userJson, cmdProfileJson, statsJson, compsJson, sessionsJson] = await Promise.all([
+        userRes.ok ? userRes.json().catch(() => ({})) : {},
+        cmdProfileRes.ok ? cmdProfileRes.json().catch(() => ({})) : {},
+        statsRes.ok ? statsRes.json().catch(() => ({})) : {},
+        compsRes.ok ? compsRes.json().catch(() => ({})) : {},
+        sessionsRes.ok ? sessionsRes.json().catch(() => ({})) : {},
+      ]);
+
+      const userProfile = userJson?.success || userJson?.data ? (userJson.data || userJson) : null;
+      const cmdProfile = cmdProfileJson?.success ? cmdProfileJson.data?.profile : null;
+      const stats = statsJson?.success ? (statsJson.data?.stats || null) : null;
+      const comps = compsJson?.success ? (compsJson.data || null) : null;
+      const sessions = sessionsJson?.success
+        ? (sessionsJson.data?.sessions || sessionsJson.sessions || [])
+        : [];
+
+      return {
+        player: userProfile || cmdProfile || null,
+        cmdProfile,
+        stats,
+        comps,
+        sessions: Array.isArray(sessions) ? sessions : [],
+      };
+    }
+  );
+
+  const player = cardBundle?.player || null;
+  const cmdProfile = cardBundle?.cmdProfile || null;
+  const stats = cardBundle?.stats || null;
+  const comps = cardBundle?.comps || null;
+  const sessions = cardBundle?.sessions || [];
+
+  const fetchSignedQr = useCallback(async () => {
+    const seq = ++qrSeqRef.current;
+    setQrLoading(true);
+    setQrError(null);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setQrToken(null);
+      setQrImageUrl(null);
+      setQrLoading(false);
+      setQrError('Offline - Reconnect To Load Your Signed Check-In Code');
+      return;
+    }
+
+    try {
+      const token = await resolveBearerToken();
+      if (!token) {
+        if (seq !== qrSeqRef.current) return;
+        setQrToken(null);
         setQrImageUrl(null);
+        setQrError('Sign In Required To Load Check-In Code');
+        return;
+      }
+
+      const res = await fetch('/api/commander/player-card/qr', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
-  };
+      const json = await res.json().catch(() => ({}));
+      if (seq !== qrSeqRef.current) return;
+
+      const candidate = json?.data?.qr_token || json?.qr_token || json?.data?.token || '';
+      if (!res.ok || !json?.success || !isSignedPlayerCardQr(candidate)) {
+        throw new Error(
+          json?.error?.message
+          || (typeof json?.error === 'string' ? json.error : '')
+          || 'Could Not Load Signed Check-In Code'
+        );
+      }
+
+      const QRCode = await import('qrcode');
+      const dataUrl = await (QRCode.default || QRCode).toDataURL(candidate, { width: 180, margin: 1 });
+      if (seq !== qrSeqRef.current) return;
+
+      setQrToken(candidate);
+      setQrImageUrl(dataUrl);
+      setQrError(null);
+    } catch (err) {
+      if (seq !== qrSeqRef.current) return;
+      console.warn('[player-card] Signed QR fetch failed:', err?.message || err);
+      setQrToken(null);
+      setQrImageUrl(null);
+      setQrError('Could Not Load Check-In Code. Check Connection And Retry.');
+    } finally {
+      if (seq === qrSeqRef.current) setQrLoading(false);
+    }
+  }, [resolveBearerToken]);
+
+  // Initial fetch + 4-minute rotation while visible (never fabricates client-side base64)
+  useEffect(() => {
+    if (authChecking) return;
+    fetchSignedQr();
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchSignedQr();
+    }, QR_REFRESH_MS);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden && !qrToken) {
+        fetchSignedQr();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
+    };
+  }, [authChecking, fetchSignedQr]);
+
+  // Derive most recent venue/table context for Rate Table so players never hit a queryless dead-end
+  const recentSessionWithVenue = sessions.find((s) => s?.venue_id);
+  const balanceVenueId = Array.isArray(comps?.balances)
+    ? comps.balances.find((b) => b?.venue_id)?.venue_id
+    : null;
+  const favoriteVenueId = Array.isArray(cmdProfile?.favorite_venues)
+    ? cmdProfile.favorite_venues.find((v) => v?.id)?.id
+    : null;
+  const recentVenueId = recentSessionWithVenue?.venue_id || balanceVenueId || favoriteVenueId || null;
+  const recentTableNumber = recentSessionWithVenue?.table_number || null;
+
+  const rateTableParams = new URLSearchParams();
+  if (recentVenueId) rateTableParams.set('venue_id', String(recentVenueId));
+  if (recentTableNumber) rateTableParams.set('table_number', String(recentTableNumber));
+  if (recentSessionWithVenue?.game_type) rateTableParams.set('game_type', String(recentSessionWithVenue.game_type));
+  if (recentSessionWithVenue?.stakes) rateTableParams.set('stakes', String(recentSessionWithVenue.stakes));
 
   const quickActions = [
     { label: 'Join Waitlist', icon: Users, href: '/hub/commander/venues', color: '#1981EC' },
     { label: 'My Rewards', icon: Gift, href: '/hub/commander/rewards', color: '#22D3EE' },
     { label: 'Tournaments', icon: Trophy, href: '/hub/commander/tournaments', color: '#5AA9FF' },
     { label: 'Session History', icon: Clock, href: '/hub/commander/history', color: '#10B981' },
-    { label: 'Rate Table', icon: Star, href: '/hub/commander/rate-table', color: '#EF4444' },
+    ...(recentVenueId
+      ? [{ label: 'Rate Table', icon: Star, href: `/hub/commander/rate-table?${rateTableParams.toString()}`, color: '#EF4444' }]
+      : []),
     { label: 'Request Service', icon: CreditCard, href: '/hub/commander/services', color: '#3B82F6' },
   ];
 
-  const tier = player?.tier || player?.membership_tier || 'bronze';
+  const tier = player?.tier || player?.membership_tier || cmdProfile?.membership_tier || 'bronze';
   const tierStyle = TIER_COLORS[tier] || TIER_COLORS.bronze;
+
+  const totalSessionsVal = stats?.total_sessions ?? sessions.length ?? 0;
+  const totalHoursVal = stats?.total_hours != null
+    ? `${stats.total_hours}h`
+    : '0h';
+  const rawCompBalance = comps?.balance ?? stats?.total_comps_earned ?? null;
+  const compBalanceVal = rawCompBalance != null && Number.isFinite(Number(rawCompBalance))
+    ? `$${Number(rawCompBalance).toFixed(2)}`
+    : '$0.00';
+  const achievementsList = cmdProfile?.achievements || [];
+  const achievementsVal = stats?.achievements_count ?? achievementsList.length ?? 0;
 
   if (loading) {
     return (
@@ -148,24 +274,23 @@ export default function PlayerCard() {
                 <div>
                   <div style={{ opacity: 0.8, fontSize: 11 }}>Member Since</div>
                   <div style={{ fontWeight: 600 }}>
-                    {player?.created_at ? new Date(player.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'}
+                    {(player?.created_at || cmdProfile?.member_since)
+                      ? new Date(player?.created_at || cmdProfile?.member_since).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+                      : '-'}
                   </div>
                 </div>
                 <div>
                   <div style={{ opacity: 0.8, fontSize: 11 }}>Member ID</div>
-                  <div style={{ fontWeight: 600, fontFamily: 'monospace' }}>{(player?.id || '').slice(0, 8).toUpperCase()}</div>
+                  <div style={{ fontWeight: 600, fontFamily: 'monospace' }}>{(player?.id || cmdProfile?.id || '').slice(0, 8).toUpperCase()}</div>
                 </div>
               </div>
             </div>
 
-            {/* QR Code */}
+            {/* Signed CMDPLR1 QR Code */}
             <div style={{ background: 'white', margin: '0 16px 16px', borderRadius: 14, padding: 16, textAlign: 'center' }}>
               <div style={{ display: 'inline-block', padding: 8, background: 'white', borderRadius: 8 }}>
-                {qrData && qrImageUrl ? (
+                {qrToken && qrImageUrl ? (
                   <div style={{ position: 'relative' }}>
-                    {/* 2026-07-25 audit fix: real scannable QR (qrcode package)
-                        encoding the same qrData payload - replaces the
-                        decorative SVG dot pattern scanners couldn't read. */}
                     <img
                       src={qrImageUrl}
                       alt="Player Check-In QR Code"
@@ -174,11 +299,31 @@ export default function PlayerCard() {
                       style={{ display: 'block' }}
                     />
                     <div style={{ position: 'absolute', bottom: -4, right: -4 }}>
-                      <button type="button" onClick={() => setQrRefresh(r => r + 1)} aria-label="Refresh Code"
-                        style={{ background: '#0A1829', border: '1px solid #445E77', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                        <RefreshCw size={14} color="#86DAFF" aria-hidden="true" />
+                      <button
+                        type="button"
+                        onClick={() => fetchSignedQr()}
+                        disabled={qrLoading}
+                        aria-label="Refresh Code"
+                        style={{ background: '#0A1829', border: '1px solid #445E77', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                      >
+                        <RefreshCw size={14} color="#86DAFF" className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
                       </button>
                     </div>
+                  </div>
+                ) : qrError ? (
+                  <div role="alert" style={{ width: 180, minHeight: 180, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8 }}>
+                    <AlertCircle size={28} color="#EF4444" aria-hidden="true" />
+                    <p style={{ fontSize: 12, color: '#0A1829', fontWeight: 600, lineHeight: 1.35 }}>
+                      {qrError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => fetchSignedQr()}
+                      disabled={qrLoading}
+                      style={{ background: '#0C55C0', color: '#F2F7FF', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Try Again
+                    </button>
                   </div>
                 ) : (
                   <div style={{ width: 180, height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -187,7 +332,7 @@ export default function PlayerCard() {
                 )}
               </div>
               <div style={{ marginTop: 8, fontSize: 12, color: '#2A4560' }}>
-                Scan At Kiosk Or Show To Staff • Refreshes Every 30s
+                Scan At Kiosk Or Show To Staff • Signed Token Auto-Refreshes Every 4m
               </div>
             </div>
           </div>
@@ -207,15 +352,15 @@ export default function PlayerCard() {
           </section>
 
           {/* Stats */}
-          {player && (
+          {(player || stats) && (
             <section className="cmd-panel p-4" aria-labelledby="player-card-stats">
               <h2 id="player-card-stats" className="text-[13px] font-bold text-[#BDD0E2] mb-2.5">My Stats</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
                 {[
-                  { label: 'Total Sessions', val: player.total_sessions || player.session_count || '-' },
-                  { label: 'Hours Played', val: player.total_hours || player.play_hours || '-' },
-                  { label: 'Comp Balance', val: player.comp_balance ? `$${player.comp_balance}` : '-' },
-                  { label: 'Achievements', val: player.achievements_count || player.badges?.length || '-' },
+                  { label: 'Total Sessions', val: totalSessionsVal },
+                  { label: 'Hours Played', val: totalHoursVal },
+                  { label: 'Comp Balance', val: compBalanceVal },
+                  { label: 'Achievements', val: achievementsVal },
                 ].map(s => (
                   <div key={s.label} className="cmd-inset p-2.5 rounded-lg text-center">
                     <div className="text-xl font-extrabold text-white">{s.val}</div>

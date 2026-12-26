@@ -23,6 +23,27 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
+/**
+ * Permanent 308 redirect from legacy singular `/hub/commander/venue/[id]`
+ * to canonical `/hub/commander/venues/[id]` (H-26).
+ */
+export async function getServerSideProps({ params, query }) {
+  const venueId = encodeURIComponent(String(params?.id || ''));
+  const extra = new URLSearchParams();
+  for (const [k, v] of Object.entries(query || {})) {
+    if (k === 'id' || v == null) continue;
+    if (Array.isArray(v)) v.forEach((item) => extra.append(k, String(item)));
+    else extra.set(k, String(v));
+  }
+  const qs = extra.toString();
+  return {
+    redirect: {
+      destination: `/hub/commander/venues/${venueId}${qs ? `?${qs}` : ''}`,
+      statusCode: 308,
+    },
+  };
+}
+
 export default function VenueDetail() {
   const router = useRouter();
   const { id } = router.query;

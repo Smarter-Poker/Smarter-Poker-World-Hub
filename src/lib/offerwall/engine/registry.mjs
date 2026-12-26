@@ -11,6 +11,8 @@ import { adapterEnabled, envReady, flagOn, providerEnabledFlagName } from '../ad
 export const CATALOG_SYNC_USER_ID = 'a0000000-0000-4000-8000-00000000e001';
 export const CATALOG_SYNC_USER_AGENT = 'SmarterPokerMicroTaskEngine/1.0';
 export const CATALOG_SYNC_IP = '8.8.8.8';
+/** The country the catalog is asked for from, and the only one it serves. */
+export const CATALOG_COUNTRY = 'US';
 export const DIAMONDS_PER_USD = 100;
 
 /**
@@ -70,6 +72,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET']),
     postbackSecretEnv: 'RAPIDOREACH_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+    perPlayer: true,
     defaultOff: true,
   }),
   Object.freeze({
@@ -87,6 +90,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['BITLABS_API_TOKEN', 'BITLABS_APP_SECRET']),
     postbackSecretEnv: 'BITLABS_APP_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+    perPlayer: true,
   }),
   Object.freeze({
     id: 'cpx',
@@ -104,6 +108,7 @@ export const MICRO_TASK_PROVIDERS = [
     credentialEnv: Object.freeze(['MYLEAD_API_TOKEN']),
     postbackSecretEnv: 'MYLEAD_POSTBACK_SECRET',
     currencyRate: DIAMONDS_PER_USD,
+    defaultOff: true,
   }),
   Object.freeze({
     id: 'gemiad',

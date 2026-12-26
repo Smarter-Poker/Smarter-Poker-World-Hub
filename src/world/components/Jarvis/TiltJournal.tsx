@@ -8,6 +8,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 // @ts-ignore - JS module
 import { getSafeUser } from '../../../lib/authUtils';
+// @ts-ignore - JS module
+import { notebookId, rowToTiltEntry, tiltEntryToRow } from './jarvisNotebook.mjs';
 
 interface TiltJournalProps {
     onAskJarvis: (question: string) => void;
@@ -58,20 +60,26 @@ export function TiltJournal({ onAskJarvis, onClose }: TiltJournalProps) {
                     setUserId(user.id);
                     const { data, error } = await (supabase
                         .from('tilt_journal') as any)
-                        .select('id, timestamp, trigger, intensity, situation, response, outcome')
+                        .select('id, trigger_event, intensity, reflection, action_taken, created_at')
                         .eq('user_id', user.id)
-                        .order('timestamp', { ascending: false });
+                        .order('created_at', { ascending: false });
 
                     if (!error && data) {
-                        setEntries(data.map((e: any) => ({
-                            id: e.id,
-                            timestamp: e.timestamp,
-                            trigger: e.trigger,
-                            intensity: e.intensity,
-                            situation: e.situation || '',
-                            response: e.response || '',
-                            outcome: e.outcome || ''
-                        })));
+                        let kept = data.map(rowToTiltEntry);
+                        // Entries written before the account could keep them are on this
+                        // device only. Move them to the account once.
+                        if (kept.length === 0) {
+                            let local: TiltEntry[] = [];
+                            try { local = JSON.parse(localStorage.getItem('jarvis_tilt_journal') || '[]'); } catch { local = []; }
+                            if (Array.isArray(local) && local.length > 0) {
+                                kept = local.map(e => ({ ...e, id: notebookId(e.id) }));
+                                const { error: moveError } = await (supabase.from('tilt_journal') as any)
+                                    .insert(kept.map((e: TiltEntry) => tiltEntryToRow(user.id, e)));
+                                if (moveError) console.warn('[TiltJournal] Device entries were not moved:', moveError.message);
+                                else localStorage.setItem('jarvis_tilt_journal', JSON.stringify(kept));
+                            }
+                        }
+                        setEntries(kept);
                         return;
                     }
                 }
@@ -97,16 +105,8 @@ export function TiltJournal({ onAskJarvis, onClose }: TiltJournalProps) {
         if (!userId) return;
 
         try {
-            await (supabase.from('tilt_journal') as any).upsert({
-                id: entry.id,
-                user_id: userId,
-                timestamp: entry.timestamp,
-                trigger: entry.trigger,
-                intensity: entry.intensity,
-                situation: entry.situation,
-                response: entry.response,
-                outcome: entry.outcome
-            });
+            const { error } = await (supabase.from('tilt_journal') as any).upsert(tiltEntryToRow(userId, entry));
+            if (error) console.warn('[TiltJournal] Save error:', error.message);
         } catch (e) {
             console.warn('[TiltJournal] Save error:', e);
         }
@@ -125,7 +125,7 @@ export function TiltJournal({ onAskJarvis, onClose }: TiltJournalProps) {
         if (!newEntry.trigger) return;
 
         const entry: TiltEntry = {
-            id: Date.now().toString(),
+            id: notebookId(null),
             timestamp: new Date().toISOString(),
             ...newEntry
         };

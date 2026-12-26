@@ -1,5 +1,6 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
+import { loadSearchGrowth } from './searchGrowth.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
@@ -1238,6 +1239,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const trivia = await loadTrivia(sb, day, withBudget);
     const homeGames = await loadHomeGames(sb, day, withBudget);
     const hubStuck = await loadHubStuck(sb, day);
+    const searchGrowth = await loadSearchGrowth(sb, day);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -1248,6 +1250,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.trivia = trivia;
     if (digest) digest.home_games = homeGames;
     if (digest) digest.hub_stuck = hubStuck;
+    if (digest && searchGrowth) digest.search_growth = searchGrowth;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {

@@ -40,9 +40,12 @@ async function activateRootWorker(
     if (!candidate) throw new Error(`No service-worker candidate was created for ${script}`);
     if (candidate.state !== 'activated') {
       await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(
+          `The candidate ${script} was still "${candidate.state}" after 45 s. "installed" means the previous worker still has a request in flight.`,
+        )), 45_000);
         candidate.addEventListener('statechange', () => {
-          if (candidate.state === 'activated') resolve();
-          if (candidate.state === 'redundant') reject(new Error(`Service-worker activation failed for ${script}`));
+          if (candidate.state === 'activated') { clearTimeout(timer); resolve(); }
+          if (candidate.state === 'redundant') { clearTimeout(timer); reject(new Error(`Service-worker activation failed for ${script}`)); }
         });
       });
     }
@@ -78,7 +81,7 @@ async function waitForAuthoritativeCaches(page: import('@playwright/test').Page)
   }, CURRENT_TRIVIA_CACHE, { timeout: 30_000 });
 }
 
-test('installed Trivia PWA upgrades and rolls back without retaining rejected art or stale page code', async ({ page }) => {
+test('the installed Trivia page is controlled by the root worker and no page code is cached', async ({ page }) => {
   test.setTimeout(120_000);
 
   const response = await page.goto('/hub/trivia/arcade', { waitUntil: 'load' });
@@ -94,6 +97,30 @@ test('installed Trivia PWA upgrades and rolls back without retaining rejected ar
   const manifest = await page.evaluate(async () => (await fetch('/manifest.json')).json());
   expect(manifest.start_url).toBe('/hub');
   expect(manifest.display).toBe('standalone');
+
+  const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) =>
+    (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname)))).flat());
+  expect(cached.some((path) => /\/_next\/static\/chunks\/pages\//.test(path))).toBe(false);
+  expect(cached).not.toContain('/hub/trivia/arcade');
+  await expect(page.locator('body')).toBeVisible();
+});
+
+// WHY THIS STARTS ON A DOCUMENT WITH NO SCRIPTS (2026-12-25). Chromium leaves a
+// replacement worker in "installed", for up to five minutes, while the worker it
+// replaces has any request in flight. skipWaiting does not change that. The
+// arcade page always has requests out, so this test hung to its limit at random
+// and each hang cost a pull request a twenty-minute rerun. Leaving the page
+// first is not enough: the old worker keeps the request. So the worker under
+// test never serves a page that makes any. The bytes and both directions of the
+// activation are the same.
+test('installed Trivia PWA upgrades and rolls back without retaining rejected art or stale page code', async ({ page }) => {
+  test.setTimeout(150_000);
+
+  const response = await page.goto('/manifest.json');
+  expect(response?.status()).toBe(200);
+  await activateRootWorker(page, '/sw.js', '');
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js'));
 
   await seedRejectedCaches(page);
 

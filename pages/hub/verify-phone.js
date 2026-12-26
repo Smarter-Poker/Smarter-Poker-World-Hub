@@ -45,11 +45,14 @@ import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import { useRouter } from 'next/router';
 import VerificationConsole from '../../src/components/gates/VerificationConsole';
 import VerifyWelcomeChoice from '../../src/components/gates/VerifyWelcomeChoice';
+import { useFirstSignInOpening } from '../../src/world/components/FirstSignInOpening';
+import { WELCOME_PAGE_PATH } from '../../src/lib/firstStops.mjs';
 import { useVipIntroPrompt } from '../../src/lib/store/useVipIntroOffer';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { capture, FunnelEvents } from '../../src/lib/analytics';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
+import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { useRequireAuth, authedFetch, getAccessToken } from '../../src/lib/authUtils';
 import { busEmit } from '../../src/engine/EventBus';
 import { fetchPendingJoinPath, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
@@ -216,7 +219,11 @@ function formatPhone(value, countryCode = '+1') {
 
 export default function VerifyPhonePage() {
     const router = useRouter();
-    const isWelcome = router.query.welcome === '1';
+    // Auth captures its return path on the first render. Next can still have an
+    // empty query at hydration, so recover only allowlisted values from the URL.
+    const initialQuery = router.isReady === false && typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search) : null;
+    const isWelcome = (router.query.welcome ?? initialQuery?.get('welcome')) === '1';
     // Honour any safe same-origin relative path passed in ?next= or ?redirect=
     // (such as a Share & Invite club join page or /hub/personal-assistant/review?hand=<uuid>).
     const isSafeInternalPath = (raw) => {
@@ -232,10 +239,11 @@ export default function VerifyPhonePage() {
         }
         return !/^\/[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) && !raw.includes('://');
     };
-    const rawQueryNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
-    const rawQueryRedirect = Array.isArray(router.query.redirect)
+    const rawQueryNext = (Array.isArray(router.query.next) ? router.query.next[0] : router.query.next)
+        ?? initialQuery?.get('next') ?? undefined;
+    const rawQueryRedirect = (Array.isArray(router.query.redirect)
         ? router.query.redirect[0]
-        : router.query.redirect;
+        : router.query.redirect) ?? initialQuery?.get('redirect') ?? undefined;
     const resolveSafeNext = (raw) => {
         if (typeof safePostAuthInvitePath === 'function') {
             const inviteTarget = safePostAuthInvitePath(raw);
@@ -265,10 +273,6 @@ export default function VerifyPhonePage() {
     const initialPt = safePtShape(rawQueryPt) || (
         typeof window !== 'undefined' ? readPtFromSearch(window.location?.search) : null
     );
-    // Auth captures its return path on the first render. Next can still have an
-    // empty query at hydration, so recover only allowlisted values from the URL.
-    const initialQuery = router.isReady === false && typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search) : null;
     const queryChoice = readWelcomeChoice(router.query.choice ?? initialQuery?.get('choice'));
     const fromRewards = (router.query.from ?? initialQuery?.get('from')) === 'rewards';
     const selfParts = [];
@@ -314,6 +318,12 @@ export default function VerifyPhonePage() {
     const [correctedEmail, setCorrectedEmail] = useState('');
     const [emailOfferUnlocked, setEmailOfferUnlocked] = useState(null);
     const [phone, setPhone] = useState('');
+    const phoneRef = useRef('');
+    // The number the code went to, as the server spelled it. Checking a code uses
+    // this and never rebuilds it from the box: a pasted +33 number under another
+    // country's code was texted correctly and then refused with the right code.
+    const [sentPhone, setSentPhone] = useState('');
+    phoneRef.current = phone;
     const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
@@ -393,6 +403,13 @@ export default function VerifyPhonePage() {
             .then((info) => {
                 if (cancelled || !info) return;
                 if (info.channels) setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                // Start on the player's own country. A number already restored,
+                // prefilled or typed, or a country already picked, is left alone.
+                if (COUNTRY_CODES.some((entry) => entry.code === info.homeDialCode)
+                    && countryCodeRef.current === '+1' && !phoneRef.current) {
+                    setCountryCode(info.homeDialCode);
+                    countryCodeRef.current = info.homeDialCode;
+                }
                 if (info.pendingAdOffer?.offerType === 'chips25' || info.pendingAdOffer?.offerType === 'ticket35') {
                     setPendingAdOffer(info.pendingAdOffer);
                     if (!queryChoice) {
@@ -411,6 +428,7 @@ export default function VerifyPhonePage() {
         if (!user?.id) return;
         const pending = readPendingPhoneVerification(phoneChallengeStorage(), user.id);
         if (pending) {
+            setSentPhone(pending.phone);
             if (typeof splitStoredPhone === 'function' && String(pending.phone || '').startsWith('+')) {
                 const split = splitStoredPhone(pending.phone);
                 setCountryCode(split.countryCode);
@@ -451,10 +469,11 @@ export default function VerifyPhonePage() {
                 if (cancelled || !info?.ok) return;
                 if (info.emailVerified === true) setProfileEmailVerified(true);
                 if (info.suggestedPhone) {
+                    if (phoneRef.current) return;
                     const split = splitStoredPhone(info.suggestedPhone);
                     setCountryCode(split.countryCode);
                     countryCodeRef.current = split.countryCode;
-                    setPhone((current) => current || split.localPhone);
+                    setPhone(split.localPhone);
                     setPrefilledFromLink(true);
                 }
             })
@@ -522,7 +541,16 @@ export default function VerifyPhonePage() {
 
     // useRequireAuth only resolves with a null user on its way to /auth/login,
     // so a missing user keeps the skeleton up instead of flashing the form.
-    const checking = authChecking || !user?.id || !profileChecked;
+    // THE SPADE BOOM IS FIRST (Dan, 2026-12-25; CLAUDE.md 10.73). On a welcome
+    // visit nothing but the loading state may draw until the opening has been
+    // shown for this account, so the gate is part of `checking`: the gift, the
+    // destination banner and every offer below already wait for it.
+    const { openingSettled, OpeningComponent } = useFirstSignInOpening({
+        ready: router.isReady,
+        enabled: isWelcome,
+        userId: user?.id || null,
+    });
+    const checking = authChecking || !user?.id || !profileChecked || !openingSettled;
 
     const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
     const [dupDeniedModal, setDupDeniedModal] = useState(null);
@@ -593,6 +621,15 @@ export default function VerifyPhonePage() {
         if (checking || alreadyVerified) return;
         try { capture(FunnelEvents.PHONE_VERIFY_SHOWN, { welcome: isWelcome }); } catch (_e) { /* analytics is best-effort */ }
     }, [checking, alreadyVerified, isWelcome]);
+    // The referral lane's place in the account's record of its first screens.
+    // An ad lead's welcome opens on the phone form (choose is
+    // skipped for them); it is the same lane, and until 2026-12-25 it was never counted.
+    const toFirstStop = Boolean(nextPath?.startsWith(WELCOME_PAGE_PATH));
+    const offerShown = isWelcome && !toFirstStop && (stage === 'choose' || stage === 'phone') && !checking && !alreadyVerified;
+    useEffect(() => {
+        if (!offerShown || typeof recordWelcomeStep !== 'function') return;
+        for (const step of ['opening', 'offer']) recordWelcomeStep(step, { token: getAccessToken() });
+    }, [offerShown]);
 
     // ── Resend cooldown ─────────────────────────────────────────────────
     useEffect(() => {
@@ -643,14 +680,13 @@ export default function VerifyPhonePage() {
             );
             return;
         }
-        if (typeof overrideChannel === 'string') setChannel(overrideChannel);
         setBusy(true);
         setError('');
         try {
             const payloadPhone =
                 countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
                     ? digits
-                    : normalizedPhone;
+                    : phone.trim();
             const res = await authedFetch('/api/sms/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -665,10 +701,10 @@ export default function VerifyPhonePage() {
                 if (data.suggestedChannel) setCooldown(0);
                 throw new Error(data.error || 'Failed To Send Code');
             }
-            const storedDest =
-                countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
-                    ? digits
-                    : normalizedPhone;
+            const storedDest = data.phone || normalizedPhone;
+            setSentPhone(storedDest);
+            // "Phone Call Sent" only when one was: a repeat tap sends nothing new.
+            if (typeof overrideChannel === 'string' && !data.alreadySent) setChannel(overrideChannel);
             savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
@@ -698,17 +734,13 @@ export default function VerifyPhonePage() {
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
             // 500 phone Diamonds on the authenticated path.
-            const activeDial = countryCodeRef.current || '+1';
-            const verifyPhone =
-                activeDial === '+1' && digits.length === 10
-                    ? digits
-                    : (typeof normalizePhone === 'function' ? normalizePhone(digits, activeDial) : '+' + digits);
+            const verifyPhone = sentPhone || normalizedPhone;
             const res = await authedFetch('/api/sms/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     phone: verifyPhone,
-                    countryCode: activeDial,
+                    countryCode: countryCodeRef.current || '+1',
                     code,
                 }),
             });
@@ -785,7 +817,7 @@ export default function VerifyPhonePage() {
         } finally {
             setBusy(false);
         }
-    }, [busy, code, digits, user?.id, isWelcome, nextPath, choice]);
+    }, [busy, code, sentPhone, normalizedPhone, user?.id, isWelcome, nextPath, choice]);
 
     const skip = useCallback(() => {
         if (busy) return;
@@ -856,6 +888,9 @@ export default function VerifyPhonePage() {
                 : VIP_MONTHLY_PURCHASE_PATH;
             window.location.assign(vipUrl);
         }
+        // A new player with no referral code comes back for Choose Your First
+        // Stop, verified or skipped (Dan, 2026-12-25), ahead of every other landing.
+        else if (nextPath && nextPath.startsWith(WELCOME_PAGE_PATH)) window.location.replace(nextPath);
         else if (emailOfferUnlocked?.playUrl) window.location.replace(emailOfferUnlocked.playUrl);
         else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
             window.location.replace(result.adOffer.playUrl || '/hub/club-arena/?welcome=chips');
@@ -1009,6 +1044,8 @@ export default function VerifyPhonePage() {
     const isDecFreeChipsPromo = isDecemberSignup(user?.created_at);
     const doneLead = packageStatus === 'withheld_disposable'
         ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
+        : result?.packageStatus === 'already_claimed' && !adOfferResult
+            ? 'Your Phone Number Is Verified. The 500 Free Diamonds Were Already Paid For This Account Or This Phone Number.'
         : adOfferResult?.status === 'declined' && ['duplicate_device', 'duplicate_identity'].includes(String(adOfferResult?.reason || '').toLowerCase())
             ? 'Your Phone Number Is Verified. You Already Have Another Account On This Device And Are Not Eligible For Free Chips.'
             : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'ticket35'
@@ -1027,6 +1064,7 @@ export default function VerifyPhonePage() {
 
     return (
         <>
+            {OpeningComponent}
             <SEOHead
                 title={isDecFreeChipsPromo ? 'Verify Your Phone For 25 Free Chips + 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds'}
                 description={isDecFreeChipsPromo
@@ -1148,7 +1186,7 @@ export default function VerifyPhonePage() {
                     </div>
                 </div>
             )}
-            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
+            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && stage !== 'choose' && (
                 <div
                     role="status"
                     aria-live="polite"
@@ -1481,15 +1519,18 @@ export default function VerifyPhonePage() {
             ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}
+                    signedUpAt={user?.created_at}
+                    destinationLabel={pendingDestinationLabel}
                     busy={busy}
                     onChooseVip={() => pickWelcome('vip')}
                     onChoosePhone={() => pickWelcome('phone')}
                     onSkip={skip}
                 />
             ) : (
-            <VerificationConsole checking={checking} alreadyVerified={alreadyVerified} stage={stage}
+            <VerificationConsole signedUpAt={user?.created_at} checking={checking} alreadyVerified={alreadyVerified} stage={stage}
                 balance={currentRewards?.diamond_balance}
-                wheelPath={wheelPath}
+                wheelPath={toFirstStop ? null : wheelPath}
+                toFirstStop={toFirstStop}
                 returningToRewards={fromRewards && !nextPath && !promoChips}
                 busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
                 cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
@@ -1504,7 +1545,7 @@ export default function VerifyPhonePage() {
                 onChannelChange={(nextChannel) => { setChannel(nextChannel); setError(''); }}
                 whatsappEnabled={whatsappEnabled}
                 phoneValid={phoneValid}
-                normalizedPhone={normalizedPhone}
+                normalizedPhone={stage === 'code' && sentPhone ? sentPhone : normalizedPhone}
                 sendCode={() => sendCode()}
                 sendViaChannel={(altChannel) => sendCode(altChannel)}
                 verifyCode={verifyCode}
@@ -1513,6 +1554,8 @@ export default function VerifyPhonePage() {
                 continueLabel={
                     choice === 'vip'
                         ? 'Continue To VIP Checkout'
+                        : toFirstStop
+                        ? 'Choose Your First Stop'
                         : promoChips > 0
                         || safeClubArenaPath(nextPath)
                         || (typeof safePostAuthInvitePath === 'function' && Boolean(safePostAuthInvitePath(nextPath)?.startsWith('/club-invite/')))
@@ -1527,7 +1570,7 @@ export default function VerifyPhonePage() {
                 changePhone={() => { if (!busy) { deliveryWatch.current += 1; setCode(''); clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
                 choice={choice}
                 onChangeChoice={changePick}
-                checkoutHref={VIP_MONTHLY_PURCHASE_PATH}
+                checkoutHref={nextPath ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}` : VIP_MONTHLY_PURCHASE_PATH}
                 showVipUpgradeNudge={choice === 'phone' && (introState === 'intro' || introState === 'verify')}
                 canInstallPwa={!isStandalonePwa && !pwaDismissed && Boolean(deferredInstallPrompt)}
                 isIosSafari={!isStandalonePwa && !pwaDismissed && isIosSafari}

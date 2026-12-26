@@ -4,7 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
 import { QUESTION_BY_ID, QUESTIONS } from '../../../src/lib/playerSurvey/questions.mjs';
-import { typedColumnsFromAnswers } from '../../../src/lib/playerSurvey/quality.mjs';
+import { isWholeAnswer, sanitizeValue, typedColumnsFromAnswers } from '../../../src/lib/playerSurvey/quality.mjs';
 
 function getDb() {
   return createClient(
@@ -19,6 +19,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+  res.setHeader('Cache-Control', 'private, no-store');
 
   let db;
   try {
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         answers: row?.answers || {},
         rewarded: Boolean(row?.rewarded_at),
-        questions: QUESTIONS.map((q) => ({ id: q.id, prompt: q.prompt, type: q.type, options: q.options || null, rows: q.rows || null, columns: q.columns || null })),
+        questions: QUESTIONS.map((q) => ({ id: q.id, prompt: q.prompt, type: q.type, options: q.options || null, rows: q.rows || null, columns: q.columns || null, min: q.min ?? null, max: q.max ?? null, maxLength: q.maxLength ?? null })),
       });
     }
 
@@ -43,8 +44,13 @@ export default async function handler(req, res) {
     const incoming = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
     const next = { ...(row.answers || {}) };
     for (const [id, value] of Object.entries(incoming)) {
-      if (!QUESTION_BY_ID[id] || QUESTION_BY_ID[id].attention) continue;
-      next[id] = value;
+      const question = QUESTION_BY_ID[id];
+      if (!question || question.attention) continue;
+      // Refused whole: a part that is dropped would erase the answer already saved.
+      if (!isWholeAnswer(question, value)) {
+        return res.status(400).json({ error: 'That Answer Could Not Be Saved. Please Choose It Again.', questionId: id });
+      }
+      next[id] = sanitizeValue(question, value);
     }
     const typed = typedColumnsFromAnswers(next);
     const { error } = await db.from('player_profile_survey').update({

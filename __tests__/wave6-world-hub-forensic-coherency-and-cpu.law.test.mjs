@@ -33,6 +33,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { exactEmailPattern } from '../src/lib/security/exactEmailPattern.mjs';
 import { describe, it } from 'node:test';
 
 import { stripComments } from '../scripts/ci/lib/rpc-calls.mjs';
@@ -45,6 +46,8 @@ import * as channelPureMod from '../src/lib/videoLibraryChannels.mjs';
 import * as catalogCacheMod from '../src/lib/videoLibraryCatalogCache.mjs';
 import * as clubMetadataCacheMod from '../src/lib/messenger/clubMetadataCache.mjs';
 import * as pokerNewsCacheMod from '../src/lib/news/pokerNewsCache.mjs';
+import * as clubMembership from '../src/lib/clubMembership.mjs';
+import * as privatePageViewer from '../src/lib/social/privatePageViewer.mjs';
 import { publicAccents } from '../src/lib/rewards/profileCosmetics.mjs';
 import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 import * as nodeCrypto from 'node:crypto';
@@ -839,6 +842,7 @@ describe('LAW: Wave 6 World Hub Forensic Coherency, Sargability, Realtime Scopin
       if (spec.includes('operationalAlerts')) return { authorizedAlert: (_req, secret) => secret === 'wave6-cron-secret-fixture' };
       if (spec.includes('decoyCredentials')) return { refuseIfDecoy: async () => false };
       if (spec.includes('pokerNewsCache') || spec.includes('newsArchiveServer')) return pokerNewsCacheMod;
+      if (spec.includes('exactEmailPattern')) return { exactEmailPattern };
       throw new Error(`Unexpected import in digest.js: ${spec}`);
     });
 
@@ -999,6 +1003,8 @@ describe('LAW: Wave 6 World Hub Forensic Coherency, Sargability, Realtime Scopin
           resolveCanonicalClubSlug: () => null,
         };
       }
+      if (spec.includes('privatePageViewer')) return privatePageViewer;
+      if (spec.includes('clubMembership')) return clubMembership;
       throw new Error(`Unexpected import in social/pages/index.js: ${spec}`);
     });
 

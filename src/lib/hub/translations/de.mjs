@@ -88,6 +88,7 @@ privacy|Passe deine Privatsphäre an
 notifications|Sieh deine letzten Neuigkeiten
 notification-settings|Wähle, welche Hinweise du bekommst
 customize|Wähle, welche Karten in deinem Hub erscheinen
+shortcuts|Wähle deine blauen Felder und die Seiten der unteren Reihe
 display|Wähle Textgröße, Kontrast, Bewegung und Sprache
 help|Lies Antworten oder finde Hilfe
 guides|Lies Anleitungen Schritt für Schritt
@@ -167,13 +168,103 @@ xTraining|Lektionen, Übungsspiele, Charts und Werkzeuge
 xMedia|Freunde, News, Videos, Quiz und der Shop
 tapAnything|Tippe auf etwas und erfahre, was es tut
 whatsThis|Was ist das?
-new-0|Übe an einem echten Tisch gegen den Computer
-new-1|Folge einfachen Schritten für die häufigsten Fragen
-new-2|Tippe in deinem Hub auf etwas und erfahre, was es tut
-new-3|Wähle Sprache, Textgröße und einen einfacheren Hub
+newPractice|Übe an einem echten Tisch gegen den Computer
+newSteps|Folge einfachen Schritten für die häufigsten Fragen
+newExplain|Tippe in deinem Hub auf etwas und erfahre, was es tut
+newDisplay|Wähle Sprache, Textgröße und einen einfacheren Hub
 lookTitle|Wonach hast du gesucht?
 lookHint|Sag es uns in wenigen Worten. Bitte keine Namen oder persönlichen Angaben.
 lookSend|Senden
 lookThanks|Danke. Wir lesen jede Nachricht.
 lookFailed|Das wurde nicht gesendet. Bitte versuche es noch einmal.
+cutTitle|Meine Kurzwege anpassen
+cutBoxes|Blaue Felder
+cutLeft|Linkes Feld
+cutRight|Rechtes Feld
+cutAutoLeft|Automatisch: der Club, in dem du zuletzt gespielt hast
+cutAutoRight|Automatisch: dein Turnier oder der nächste Free Buy
+cutNone|Nichts
+cutSeat|Das linke Feld führt dich zu deinem Tisch, solange du einen Platz hast, und kurz vor dem Start zu deinem Turnier.
+cutRow|Untere Reihe ({0} von {1} angeheftet)
+cutUp|Nach oben
+cutRemove|Entfernen
+cutEmpty|Noch nichts angeheftet. Die Reihe zeigt, wo du zuletzt warst.
+cutAdd|Seite, Club oder Funktion hinzufügen
+cutTry|Versuche einen Clubnamen oder Turniere
+cutFrom|Um einen Spieler oder Pokerraum zu behalten, öffne ihn und tippe auf Zu meinem Hub.
+cutFull|Deine Reihe ist voll. Entferne etwas, um Neues hinzuzufügen.
+cutSearching|Suche läuft
+cutDown|Die Seitensuche ist gerade nicht verfügbar.
+cutReset|Auf automatisch zurücksetzen
+savedHere|Nur auf diesem Gerät gespeichert. Prüfe deine Verbindung und versuche es erneut.
+cutClubs|Meine Clubs
+cutPlaces|Gespeicherte und letzte Orte
+cutFeatures|Funktionen
+kind-page|Social-Seite
+kind-club|Poker-Arena-Club
+kind-player|Spieler
+kind-room|Pokerraum
+kind-feature|Funktion
+cutRequests|Auszahlungsanfragen
+cutGone|Nicht mehr da
+cutEdit|Ändern
+rowMine|Meine Kurzwege
+rowStart|Hier starten
+rowRecent|Zuletzt besucht
+rowSuggested|Zuletzt besucht und empfohlen
+rowMixed|Kurzwege und Letzte
+addHub|Zu meinem Hub
+onHub|In meinem Hub
+pinned|An deinen World Hub angeheftet
+unpinned|Von deinem World Hub entfernt
+hubFull|Deine Hub-Reihe ist voll. Tippe im World Hub auf Ändern, um etwas zu entfernen.
+toolSearch|Suchen
+toolView|Hub-Ansicht
+toolCarousel|Karussellansicht
+toolGrid|Rasteransicht
+toolCards|Alle Hub-Karten
+toolExplore|Alle Funktionen ansehen
+gTables1|{0} Tisch
+gTables|{0} Tische
+gUnion1|{0} Union-Tisch
+gUnion|{0} Union-Tische
+gUnionShort|{0} Union
+gSeats1|{0} freier Platz
+gSeats|{0} freie Plätze
+gOpen1|{0} frei
+gOpen|{0} frei
+gWait|Warteliste offen
+gWaitShort|Warteliste
+gLobby|Öffne deine Club-Lobby
+gMinutes1|In {0} Minute
+gMinutes|In {0} Minuten
+gTomorrow|Morgen {0}
+gArena|Öffne deine Clubs und Tische
+gTour|Dein Turnier
+gPlaying|Läuft gerade
+gStarts|Start: {0}
+gStarting|Startet jetzt
+gBagged|Chips für den nächsten Tag verpackt
+gWaiting|{0} offen
+gNoneWaiting|Keine offen
+gSeat|Zurück an deinen Tisch
+gSeatHint|Dein Platz wartet
+gMyClub|Mein Club
+gJoin|Tritt deinem ersten Club bei
+gJoinHint|Clubcode? Hier starten
+gFree|Nächster Free Buy
+gPage|Seite öffnen
+gRoom|Raum öffnen
+gProfile|Profil öffnen
+gNow|Jetzt öffnen
+gLive1|{0} Tisch live
+gLive|{0} Tische live
+gLiveShort|{0} live
+gPost1|{0} neuer Beitrag
+gPosts|{0} neue Beiträge
+gNewShort1|{0} neu
+gNewShort|{0} neu
+gGames|Deine Spiele
+newBoxes|Wähle, was deine blauen Felder und die untere Reihe zeigen
+newPins|Tippe auf jeder Seite, die du behalten willst, auf Zu meinem Hub
 `);

@@ -18,6 +18,9 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -277,6 +280,28 @@ export default function PotOddsCalculatorPage({
           ctaLabel="Save Pot Odds Spot Free"
           summaryText={`Pot $${metrics.safePot}, Facing Bet $${metrics.safeBet} (${metrics.betPctOfPot}% Pot): Pot Odds ${metrics.potOddsRatio}:1, Req Equity ${metrics.reqEquity}%, MDF ${metrics.mdf}%`}
           redirectPath={canonicalPath}
+        />
+        <SmarterShareableResultCard
+          path="/tools/pot-odds-calculator"
+          campaignSlug="pot-odds-calculator"
+          title="Share This Pot Odds & MDF Spot With Your Study Group"
+          shareText="Check Out This Poker Pot Odds & MDF Calculation On Smarter.Poker!"
+          ctaLabel="Save Pot Odds Spots & Get 500 Free Diamonds"
+        />
+        <AiQuickAnswerBox
+          label="Quick Answer: Poker Pot Odds & MDF Calculator (2027)"
+          summary="Calculate Exact Required Call Equity, Pot Odds Ratios, Minimum Defense Frequency (MDF), And Rule-Of-2/4 Draw Odds Instantly In Your Browser On Smarter.Poker."
+          links={[
+            { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+            { href: '/tools/preflop-ranges', label: 'GTO Preflop Ranges' },
+            { href: '/learn/poker-hand-rankings', label: 'Poker Hand Rankings' },
+          ]}
+        />
+        <SmarterExitIntentOffer
+          context="tools-pot-odds-calculator"
+          redirectPath={canonicalPath}
+          headline="Before You Go: Save Your Pot Odds & Claim 500 Free Diamonds"
+          subline="Create Your Free Account To Save Poker Math Spots, Track Rooms & Join KINGS CLUB."
         />
         <SmarterAccountUnlockGate
           variant="calculator-pro"

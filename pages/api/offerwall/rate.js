@@ -11,14 +11,20 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { clearOfferFeedCache } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { clearSharedFeedCaches } from '../../../src/lib/offerwall/feedIntelligence.mjs';
 import { buildPlayerRatings, playerRatingOf } from '../../../src/lib/offerwall/ratings.mjs';
 import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../../src/lib/playerSurvey/constants.mjs';
 
 const TOOK_PART_EVENTS = ['start', 'click', 'credit', 'completion', 'screened_out', 'payout', 'reversal'];
 
+function isPlayerSurveyRef(provider, offerId) {
+  return (provider === SURVEY_PROVIDER && offerId === SURVEY_FEATURED_ID)
+    || (provider === 'smarter' && offerId === 'player_profile_survey');
+}
+
 /** True when this player opened or finished the task. Throws when that cannot be read. */
 async function tookPart(supabase, { userId, provider, offerId }) {
-  const isSurvey = provider === SURVEY_PROVIDER && offerId === SURVEY_FEATURED_ID;
+  const isSurvey = isPlayerSurveyRef(provider, offerId);
   const query = isSurvey
     ? supabase.from('player_profile_survey').select('user_id').eq('user_id', userId)
     : supabase
@@ -69,16 +75,20 @@ export default async function handler(req, res) {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const provider = String(body.provider || '').trim().toLowerCase().slice(0, 64);
-  const rawOfferId = cleanOfferId(provider, body.offerId || body.offer_id || body.id);
+  const inputProvider = String(body.provider || '').trim().toLowerCase().slice(0, 64);
+  const inputOfferId = cleanOfferId(inputProvider, body.offerId || body.offer_id || body.id);
   const ratingNum = Number(body.rating);
 
-  if (!provider || !rawOfferId) {
+  if (!inputProvider || !inputOfferId) {
     return res.status(400).json({ error: 'Missing provider or offerId' });
   }
   if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
     return res.status(400).json({ error: 'Rating must be between 1 and 5 stars' });
   }
+
+  const isLegacySurvey = inputProvider === 'smarter' && inputOfferId === 'player_profile_survey';
+  const provider = isLegacySurvey ? SURVEY_PROVIDER : inputProvider;
+  const rawOfferId = isLegacySurvey ? SURVEY_FEATURED_ID : inputOfferId;
 
   const roundedRating = Math.round(ratingNum * 2) / 2; // 0.5-star increments
   const offerKey = `${provider}:${rawOfferId}`.toLowerCase();
@@ -122,6 +132,7 @@ export default async function handler(req, res) {
   // answer, so the page keeps the one it has.
   const average = readErr ? {} : playerRatingOf(buildPlayerRatings(ratingRows).get(offerKey));
 
+  clearSharedFeedCaches();
   clearOfferFeedCache();
 
   return res.status(200).json({

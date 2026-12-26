@@ -3,7 +3,7 @@
 #
 # This repo deploys through Vercel's git integration. There is no workflow to
 # watch, so a build that errors, sits queued, is superseded and never retried,
-# or is BLOCKED because Vercel cannot attribute the commit author (CHECK 15)
+# or is BLOCKED because Vercel cannot attribute the commit author
 # leaves main moving while smarter.poker serves something older. Nothing said
 # so — every gate here answers "did it merge".
 #
@@ -59,6 +59,12 @@ permissions:
 concurrency:
   group: publish-watchdog
   cancel-in-progress: false
+
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
 
 jobs:
   watch:

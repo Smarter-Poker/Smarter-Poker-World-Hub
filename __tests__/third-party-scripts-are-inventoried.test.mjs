@@ -7,6 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import frameHosts from '../src/lib/security/frameHosts.js';
+
+const { FRAME_SOURCES } = frameHosts;
 
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -84,6 +87,7 @@ test('Google One Tap is allowed in every directive its client needs, scoped to /
     const google = (name) => directive(name).filter((t) => t.startsWith('https://accounts.google.com'));
     assert.deepEqual(google('script-src'), ['https://accounts.google.com']);
     assert.deepEqual(google('connect-src'), ['https://accounts.google.com/gsi/']);
-    assert.deepEqual(google('frame-src'), ['https://accounts.google.com/gsi/']);
+    // frame-src has its own list, which the Micro Tasks launch reads too.
+    assert.deepEqual(FRAME_SOURCES.filter((t) => t.startsWith('https://accounts.google.com')), ['https://accounts.google.com/gsi/']);
     assert.deepEqual(google('style-src'), ['https://accounts.google.com/gsi/style']);
 });

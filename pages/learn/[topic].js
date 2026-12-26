@@ -30,6 +30,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { firstThatFits, fitMetaDescription } from '../../src/lib/seo/titleFit.js';
@@ -109,6 +111,11 @@ export function lessonSchema(lesson) {
         contentUrl: imageUrl,
         encodingFormat: 'image/svg+xml',
         caption: `${lesson.title} Reference Chart On Smarter.Poker`,
+        license: `${SITE_URL}/terms`,
+        acquireLicensePage: url,
+        creditText: 'Smarter.Poker',
+        copyrightNotice: 'Copyright Smarter Software Inc.',
+        creator: { '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'Smarter.Poker' },
       },
       speakable: {
         '@type': 'SpeakableSpecification',
@@ -378,7 +385,23 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
             </p>
           </section>
 
+          <AiQuickAnswerBox
+            label={`Quick Answer (2027) - ${lesson.title}`}
+            summary={`${lesson.summary} Practice This Concept With Free Poker Calculators, Daily GTO Spots, And Strategy Guides On Smarter.Poker.`}
+            links={[
+              { label: 'Best Free GTO Trainers (2027)', href: '/compare/best-free-gto-poker-trainers-2027' },
+              { label: 'Free Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
+              { label: 'Daily Poker Freerolls', href: '/freerolls' },
+            ]}
+          />
+
           <AcademyContextualBridge topic="general" />
+          <SmarterExitIntentOffer
+            context={`learn-topic-${lesson.slug}`}
+            redirectPath={path}
+            headline={`Before You Go: Save ${lesson.title} & Claim 500 Free Diamonds`}
+            subline="Create Your Free Account To Save Study Notes, Track Poker Rooms & Join KINGS CLUB."
+          />
           <SmarterAccountUnlockGate
             variant={lesson.category === 'Preflop' ? 'solver-matrix' : 'study-deck'}
             context={`learn-topic-${lesson.slug}`}

@@ -61,6 +61,12 @@ concurrency:
   group: global-footer-e2e-${{ github.ref }}
   cancel-in-progress: true
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   # REQUIRED BROWSER GATES (2026-11-28). The job below took about 34 minutes
   # and was not required, so other workstreams' merges broke it three times in
@@ -92,11 +98,17 @@ jobs:
   # A required check that never reports blocks every PR, so the workflow's
   # pull_request trigger stays unfiltered. Each spec keeps its own retry policy
   # from playwright.config.ts. ADDING A GATE: put it in a part, never here.
+  #
+  # NO PART RUNS LONG (2026-12-25). A pull request waits for its slowest part.
+  # Four parts held two unrelated suites each and set the wait (footer 8.6
+  # minutes, library 8, headers 7, menus 6.5); each suite has its own part now.
+  # Poker Near Me (526 s, not required) is two halves outside the Trivia job,
+  # so a late failure there no longer costs a twenty-minute rerun.
   required-browser-gates:
     name: Required browser gates
     # always(): without it a failed part would SKIP this job, and GitHub counts
     # a skipped required check as passed.
-    needs: [browser-contracts, browser-build, browser-home, browser-footer, browser-headers, browser-security, browser-performance, browser-library, browser-menus]
+    needs: [browser-contracts, browser-build, browser-home, browser-first-sign-in, browser-footer, browser-footer-routes, browser-headers, browser-charts, browser-security, browser-performance, browser-assistant, browser-library, browser-menus, browser-menus-mobile]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -108,7 +120,7 @@ jobs:
         run: |
           echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
           echo "$PARTS" | jq -e '
-            length == 9
+            length == 14
             and .["browser-contracts"].result == "success"
             and .["browser-build"].result == "success"
             and (.["browser-build"].outputs.app as $app
@@ -128,6 +140,16 @@ jobs:
 
     steps:
       - &checkout
+        name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - &checkout-again
+        name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - &setup-node
@@ -195,7 +217,18 @@ jobs:
 
     steps:
       # Two commits: the change is this merge commit against its first parent.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
 
@@ -241,7 +274,7 @@ jobs:
           if-no-files-found: error
 
   browser-home:
-    name: "Browser: World Hub order, one-frame rule and canaries"
+    name: "Browser: World Hub order and one-frame rule"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -249,6 +282,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -346,6 +380,48 @@ jobs:
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-one-frame
 
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-home-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # 2026-12-26: these ran behind World Hub order, which alone takes 170 to 230
+  # seconds, so that job was the slowest a pull request waited for (390 seconds,
+  # the next about 300). Same commands, their own machine.
+  browser-first-sign-in:
+    name: "Browser: first sign-in order, canaries and Meta sign-in"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
       # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
       # World Hub got six runners per box: two pull requests reaching this step
       # together, and the second died with EADDRINUSE. Same fix as Club Arena's
@@ -425,6 +501,16 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      # A new player's first screens, frame by frame: the opening, the tutorial,
+      # the welcome cards or the offer. CLAUDE.md 10.73.
+      - name: First sign-in order (opening, tutorial, welcome cards)
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/041-first-sign-in-flow.spec.ts --project=chromium --no-deps --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       - name: Verify Meta IAB auth UX, Pixel 1146750628163022, WebView guard and /data-deletion
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/meta-growth-hardening.spec.ts --project=meta-growth-chromium --workers=1
@@ -446,14 +532,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-home-results
+          name: browser-first-sign-in-results
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
   browser-footer:
-    name: "Browser: footer position and geometry"
+    name: "Browser: footer position"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -461,6 +547,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -498,9 +585,56 @@ jobs:
           FOOTER_POSITION_CONTRACT: 'footer remains fixed, complete, and non-scrolling|every footer drops while the reader travels down|a small inner scroller cannot countermand'
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-footer-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-footer-routes:
+    name: "Browser: footer routes and geometry"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
       # The footer POSITION contract (fixed at bottom 0 at 16 viewports, the
       # hide-on-scroll travel, the inner-scroller case) runs in the required
-      # job above. This step runs the rest of the same spec, so no test runs
+      # part above. This step runs the rest of the same spec, so no test runs
       # twice and none is dropped.
       - name: Verify footer routes and geometry
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
@@ -520,14 +654,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-footer-results
+          name: browser-footer-routes-results
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
   browser-headers:
-    name: "Browser: image headers, Preflop Charts and Stable Admin"
+    name: "Browser: image headers"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -535,6 +669,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -577,28 +712,6 @@ jobs:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
-      - name: Verify Stable Admin tab and nested navigation
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/025-horses-console-phase9.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=1
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Preflop Charts signed in and signed out, at phone, tablet and desktop
-      # widths (2026-11-28). The #SmarterDesign pass on Preflop Charts was
-      # checked by a throwaway harness that never ran in CI; it is what found
-      # the last gold tokens and the "RunS"/"40S" capitalisation bugs. This
-      # spec is that harness made permanent. It fabricates its session and
-      # answers every request itself, so it needs no secrets and no account.
-      - name: Verify Preflop Charts signed in and signed out at three widths
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/036-preflop-charts.spec.ts --project=chromium --no-deps --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
       # Every other image header with the painted "?" (Poker Tools, Memory
       # Games, Training calculators, VIP, the store's VIP tab): icon, corner
       # clearance, and no page skin boxing it at rest or on keyboard focus.
@@ -622,6 +735,75 @@ jobs:
             test-results/
           retention-days: 14
 
+  browser-charts:
+    name: "Browser: Preflop Charts and Stable Admin"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
+      - name: Verify Stable Admin tab and nested navigation
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/025-horses-console-phase9.spec.ts --project=chromium --project=mobile-chrome --no-deps --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Preflop Charts signed in and signed out, at phone, tablet and desktop
+      # widths (2026-11-28). The #SmarterDesign pass on Preflop Charts was
+      # checked by a throwaway harness that never ran in CI; it is what found
+      # the last gold tokens and the "RunS"/"40S" capitalisation bugs. This
+      # spec is that harness made permanent. It fabricates its session and
+      # answers every request itself, so it needs no secrets and no account.
+      - name: Verify Preflop Charts signed in and signed out at three widths
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/036-preflop-charts.spec.ts --project=chromium --no-deps --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-charts-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
   browser-security:
     name: "Browser: security scan of the build"
     needs: browser-build
@@ -631,6 +813,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -703,6 +886,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -769,8 +953,8 @@ jobs:
             test-results/
           retention-days: 14
 
-  browser-library:
-    name: "Browser: Personal Assistant and Video Library"
+  browser-assistant:
+    name: "Browser: Personal Assistant"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -778,6 +962,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -805,6 +990,45 @@ jobs:
           CI: true
           PERSONAL_ASSISTANT_BROWSER_WORK_ROOT: ${{ runner.temp }}
           PERSONAL_ASSISTANT_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/personal-assistant
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-assistant-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-library:
+    name: "Browser: Video Library"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
 
       # Every qualification below runs on its own once the build succeeds
       # (2026-11-27). Without a guard, one failing Video Library check skipped
@@ -854,7 +1078,7 @@ jobs:
           retention-days: 14
 
   browser-menus:
-    name: "Browser: World menu"
+    name: "Browser: World menu presentation"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -862,6 +1086,7 @@ jobs:
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -938,6 +1163,53 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - *stop-server
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-menus-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  browser-menus-mobile:
+    name: "Browser: World menu on mobile"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
+
       - name: Verify Phase 3 mobile World menu behavior
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/024-world-menu-mobile-phase3.spec.ts --project=world-menu-phase3-chromium --project=world-menu-phase3-webkit --workers=1
@@ -951,7 +1223,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-menus-results
+          name: browser-menus-mobile-results
           path: |
             playwright-report/
             test-results/
@@ -965,16 +1237,21 @@ jobs:
   # their own build: each job now finishes in about 20 minutes. Every gate
   # still runs exactly once; nothing was dropped.
 
-  pnm-trivia-marketplace:
+  pnm-render:
     # Not required, so not in the merge queue. It uses the shared build.
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live)) }}
-    name: Poker Near Me, Trivia and Marketplace browser gates
+    name: "Poker Near Me rendered styles (${{ matrix.shard }}/2)"
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - *checkout
+      - *checkout-again
 
       - *setup-node
 
@@ -1007,11 +1284,59 @@ jobs:
       # (e2e/fixtures/pnmSmarterDesignFixtures.ts) and needs no secrets.
       - name: Verify Poker Near Me #SmarterDesign rendered styles
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/pnm-smarterdesign-render.spec.ts --project=pnm-smarterdesign-chromium --project=pnm-smarterdesign-webkit --workers=2
+        run: npx playwright test e2e/pnm-smarterdesign-render.spec.ts --project=pnm-smarterdesign-chromium --project=pnm-smarterdesign-webkit --workers=2 --shard=${{ matrix.shard }}/2
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - *stop-server
+
+      - name: Upload Poker Near Me results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pnm-render-results-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  pnm-trivia-marketplace:
+    # Not required, so not in the merge queue. It uses the shared build.
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live)) }}
+    name: Home Games, Trivia and Marketplace browser gates
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+
+    steps:
+      - *checkout
+      - *checkout-again
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
+
+      - *reserve-port
+
+      - *start-server
+
+      - *wait-for-server
 
       # Home Games with several signed-in phones on one game, a phone that
       # loses its signal, and every page at 320 pixels, in Chromium and WebKit.
@@ -1083,7 +1408,7 @@ jobs:
 
       - *stop-server
 
-      - name: Upload Poker Near Me, Trivia and Marketplace results
+      - name: Upload Home Games, Trivia and Marketplace results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -1098,9 +1423,18 @@ jobs:
     name: Video Library Phase 5 Authenticated Live Verification
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.video_library_phase5_live }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -1139,9 +1473,18 @@ jobs:
     name: Video Library Phase 6 Authenticated Live Verification
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.video_library_phase6_live }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -1183,7 +1526,16 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -1223,9 +1575,18 @@ jobs:
     name: Reliability Incident Non-Owner Live Verification
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.reliability_incident_non_owner_live }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -1260,7 +1621,16 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -1310,7 +1680,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22

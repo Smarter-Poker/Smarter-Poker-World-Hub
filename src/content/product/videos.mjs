@@ -17,8 +17,8 @@
  */
 const video = (record) => Object.freeze({
   uploadDate: '2026-12-23',
-  revision: 1,
-  narrated: false,
+  revision: 2,
+  narrated: true,
   youtubeId: null,
   width: 1920,
   height: 1080,

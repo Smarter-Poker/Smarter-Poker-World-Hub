@@ -10,6 +10,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -122,6 +123,13 @@ export default function PokerSeries2027IndexPage() {
         </section>
 
 
+        <SmarterExitIntentOffer
+          context="poker-series-2027-hub"
+          redirectPath="/poker-series/2027"
+          headline="Before You Go: Unlock 2027 Poker Series Alerts & 500 Free Diamonds"
+          subline="Save Custom Stop Schedules, Sync Calendar Feeds & Join KINGS CLUB With Your Free Account."
+        />
+
         <SmarterScheduleAlertBar
           variant="series-2027"
           label="2027 Poker Tournament Series"
@@ -196,6 +204,7 @@ export default function PokerSeries2027IndexPage() {
 
         <SmarterAccountUnlockGate
           context="poker-series-2027-index"
+          redirectPath="/poker-series/2027"
           headline="Track Every 2027 Poker Stop & Train Tournament ICM Free"
           subhead="Save 2027 Series Alerts, Log Bankroll Sessions, And Complete All 20 Free Poker Academy Courses."
         />

@@ -57,6 +57,10 @@ import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../mon
  * @property {object} [query] Present for verifyPostback.
  * @property {object} [body] Present for verifyPostback.
  * @property {string} [requestUrl] Present for verifyPostback.
+ * @property {string} [city]
+ * @property {string} [country] ISO 3166-1 alpha-2.
+ * @property {(reason: string) => void} [onIncomplete] Called when part of the
+ *   partner's answer is missing. Offers that are absent then prove nothing.
  */
 
 /**
@@ -83,6 +87,8 @@ import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../mon
  * @property {(ctx: OfferwallAdapterContext) => string|Promise<string>} buildClickUrl
  *   Must return a URL that carries ctx.userId (or the provider's documented subid form).
  * @property {(ctx: OfferwallAdapterContext) => OfferwallPostbackResult|Promise<OfferwallPostbackResult>} verifyPostback
+ * @property {(ctx: { offerId: string, env: object, fetchImpl?: typeof fetch, signal?: AbortSignal }) => Promise<boolean|null>} [stillListed]
+ *   Does the partner still list this one offer? null when it could not tell.
  * @property {(ctx: OfferwallAdapterContext) => NormalizedOffer|null|Promise<NormalizedOffer|null>} getFallbackTile
  *   Survey routers with no per-offer API return one repeatable wall tile. Others return null.
  */
@@ -170,11 +176,12 @@ export function normalizeMilestones(raw, env = process.env, provider = '') {
         }
       }
     }
-    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? `${i + 1}`).trim();
+    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? item.goalId ?? `${i + 1}`).trim();
     out.push({
       ...(rawId ? { id: rawId } : {}),
       title,
       payoutDiamonds: Math.max(0, payoutDiamonds),
+      ...(item.optional === true ? { optional: true } : {}),
     });
   }
   return out;
@@ -220,6 +227,55 @@ export function normalizeDevices(raw) {
     if (mapped && !devices.includes(mapped)) devices.push(mapped);
   }
   return devices;
+}
+
+export function normalizeGeo(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[,|/]/);
+  const geo = [];
+  for (const item of list) {
+    const code = String(item || '').trim().toUpperCase();
+    if (code && !geo.includes(code)) geo.push(code);
+  }
+  return geo;
+}
+
+const COUNTRY_ALIASES = Object.freeze({ USA: 'US', UK: 'GB', WORLDWIDE: '*', GLOBAL: '*', ALL: '*', WW: '*' });
+// AdMantum and OGAds end a title with the network's own code: "Rextrix - CPE - US,BR,MX".
+const TITLE_COUNTRIES = /\bCP[A-Z]\s*-\s*([A-Z]{2}(?:\s*,\s*[A-Z]{2})*)\s*$/;
+
+function countryCodes(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw ?? '').split(/[,|/;]/);
+  const codes = [];
+  for (const item of list) {
+    const text = String(item && typeof item === 'object' ? item.code ?? item.iso ?? item.country ?? '?' : item ?? '').trim().toUpperCase();
+    if (!text) continue;
+    const code = COUNTRY_ALIASES[text] || text;
+    // One name we cannot read makes the list incomplete, and an incomplete list hides people it should not.
+    if (code !== '*' && !/^[A-Z]{2}$/.test(code)) return [];
+    if (!codes.includes(code)) codes.push(code);
+  }
+  return codes;
+}
+
+/**
+ * The countries a partner says an offer is open in, from its raw row. `!DE` is a
+ * country it excludes. [] when it states none that we can read: unknown, never
+ * "nowhere".
+ */
+export function statedCountries(row) {
+  if (!row || typeof row !== 'object') return [];
+  const targeting = row.geo_targeting ?? row.geoTargeting ?? {};
+  const stated = [
+    targeting.allowed_countries, row.countries, row.country, row.offer_countries, row.offer_country, row.country_codes,
+    TITLE_COUNTRIES.exec(String(row.name ?? row.offer_title ?? row.title ?? '').trim())?.[1],
+  ];
+  let allowed = [];
+  for (const value of stated) {
+    allowed = countryCodes(value);
+    if (allowed.length) break;
+  }
+  const excluded = countryCodes(targeting.excluded_countries ?? row.excluded_countries);
+  return [...allowed, ...excluded.filter((code) => code !== '*').map((code) => `!${code}`)];
 }
 
 /**
@@ -268,12 +324,24 @@ export function normalizeOffer(input, env = process.env) {
   const payoutDiamonds = readPayoutDiamonds(input, env);
   if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
 
-  const category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
+  let category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
   const milestones = normalizeMilestones(
     input.milestones || input.events || input.offer_events || input.goals,
     env,
     provider,
   );
+  // Apply to cached rows as well as the next provider import. Deal levels
+  // are advertiser milestones, not levels in an installed game.
+  const instruction = [input.description, input.requirements, ...milestones.map(m => m.title)].join(' ');
+  if (/\b(?:qualifying deal|deal completion)\b/i.test(instruction) ||
+      (category === 'games' && /\bgift\s*card\b/i.test(title) && /\bregister\b/i.test(instruction))) {
+    category = 'signups';
+    milestones.sort((a, b) => Number(/^register\b/i.test(b.title)) - Number(/^register\b/i.test(a.title)));
+  } else if (category === 'videos' && /\bopen the app\b/i.test(instruction) && !/\bwatch\b/i.test(instruction)) {
+    category = 'app-installs';
+  } else if (category === 'signups' && /\b(?:complete|finish|answer) (?:a |the |a short )?survey\b/i.test(instruction)) {
+    category = 'surveys';
+  }
   const estimatedMinutes = statedOfferMinutes(input);
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
@@ -287,6 +355,7 @@ export function normalizeOffer(input, env = process.env) {
     payoutDiamonds,
     estimatedMinutes,
     devices: normalizeDevices(input.devices),
+    geo: input.geo === undefined || input.geo === null ? statedCountries(input) : normalizeGeo(input.geo),
     repeatable: Boolean(input.repeatable),
     clickUrl,
     kind: input.kind === 'wall' ? 'wall' : 'offer',
@@ -302,8 +371,16 @@ export function normalizeOffer(input, env = process.env) {
   if (input.payoutUsd !== undefined && input.payoutUsd !== null) normalized.payoutUsd = input.payoutUsd;
   if (input.requirements) normalized.requirements = String(input.requirements).trim();
   if (Array.isArray(input.events) && input.events.length > 0) normalized.events = input.events;
+  if (input.externalOfferId) normalized.externalOfferId = String(input.externalOfferId).trim();
+  if (input.multiStep === true) normalized.multiStep = true;
   if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
   if (input.createdAt || input.created_at) normalized.createdAt = String(input.createdAt || input.created_at);
+  const rawExpiresAt = input.expiresAt ?? input.expires_at ?? input.endsAt ?? input.ends_at
+    ?? input.metadata?.expiresAt ?? input.metadata?.expires_at;
+  if (rawExpiresAt) {
+    const parsedExpiry = Date.parse(String(rawExpiresAt));
+    if (Number.isFinite(parsedExpiry)) normalized.expiresAt = new Date(parsedExpiry).toISOString();
+  }
   if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;
   return normalized;
 }

@@ -177,8 +177,8 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
               <option value="">Choose A Game</option>
               {events.map(game=><option key={game.id} value={game.id}>{game.scheduled_date} · {game.title || game.game_type}</option>)}
             </select></label>}
-          <label className="block">Game Name<input className="w-full cmd-input" maxLength={100} value={eventData.title} onChange={e=>setEventData({...eventData,title:e.target.value})}/></label>
-          <label className="block">Game Type<input className="w-full cmd-input" list="night-formats" maxLength={40} value={eventData.game_type} onChange={e=>setEventData({...eventData,game_type:e.target.value})}/></label>
+          <label className="block">Game Name<input className="w-full cmd-input" maxLength={100} value={eventData.title} onChange={e=>setEventData(old => ({...old,title:e.target.value}))}/></label>
+          <label className="block">Game Type<input className="w-full cmd-input" list="night-formats" maxLength={40} value={eventData.game_type} onChange={e=>setEventData(old => ({...old,game_type:e.target.value}))}/></label>
           <datalist id="night-formats">{['nlhe','plo','plo5','plo6','mixed','Dealer’s Choice','HORSE','Big O','Pineapple','Crazy Pineapple','Short Deck'].map(t=><option key={t} value={t}/>)}</datalist>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
             <div>
@@ -237,11 +237,11 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
             </div>
           </div>
 
-          <label className="block">Minimum Players<input className="w-full cmd-input" type="number" min="2" max={eventData.max_players} value={eventData.min_players} onChange={e=>setEventData({...eventData,min_players:e.target.value ? Number(e.target.value):''})}/></label>
-          <label className="block"><input type="checkbox" checked={eventData.allow_guests} onChange={e=>setEventData({...eventData,allow_guests:e.target.checked})}/> Allow Guest Requests</label>
-          {eventData.allow_guests && <label className="block">Guest Limit<select className="w-full cmd-input" value={eventData.guest_limit} onChange={e=>setEventData({...eventData,guest_limit:Number(e.target.value)})}>
+          <label className="block">Minimum Players<input className="w-full cmd-input" type="number" min="2" max={eventData.max_players} value={eventData.min_players} onChange={e=>setEventData(old => ({...old,min_players:e.target.value ? Number(e.target.value):''}))}/></label>
+          <label className="block"><input type="checkbox" checked={eventData.allow_guests} onChange={e=>setEventData(old => ({...old,allow_guests:e.target.checked}))}/> Allow Guest Requests</label>
+          {eventData.allow_guests && <label className="block">Guest Limit<select className="w-full cmd-input" value={eventData.guest_limit} onChange={e=>setEventData(old => ({...old,guest_limit:Number(e.target.value)}))}>
             {Array.from({length:20},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
-          <label className="block">Food And Drinks<textarea className="w-full cmd-input" maxLength={500} value={eventData.food_drinks} onChange={e=>setEventData({...eventData,food_drinks:e.target.value})}/></label>
+          <label className="block">Food And Drinks<textarea className="w-full cmd-input" maxLength={500} value={eventData.food_drinks} onChange={e=>setEventData(old => ({...old,food_drinks:e.target.value}))}/></label>
           <div>
             <label htmlFor="schedule-home-game-notes" className="block text-sm font-medium text-white mb-2">House Rules And Notes (Visible To Members)</label>
             <textarea

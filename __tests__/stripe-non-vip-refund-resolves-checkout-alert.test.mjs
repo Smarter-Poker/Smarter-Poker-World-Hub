@@ -141,11 +141,13 @@ test('handleRefund resolves StripePaidCheckoutUnconfirmed across all non-VIP ref
   const body = STRIPE_WEBHOOK_SRC.slice(start, end);
 
   assert.match(body, /reverseVipGift\(getSupabase\(\),\s*stripe,\s*charge,\s*'charge\.refunded',\s*\{\s*eventId\s*\}\)/);
-  assert.match(body, /checkoutKeys:\s*\[`diamonds:\$\{purchase\.id\}`\]/);
-  assert.match(body, /checkoutKeys:\s*\[`vip_lifetime:\$\{lifetimePurchaseId\}`\]/);
-  assert.match(body, /`diamonds:\$\{pendingPurchase\.id\}`/);
-  assert.match(body, /`vip_lifetime:\$\{pendingLifetime\.id\}`/);
-  assert.match(body, /checkoutKeys:\s*\[`merchandise:\$\{order\.id\}`\]/);
+  // This test used to spell the keys out, and pinned `diamonds:<id>`, a key no
+  // alert is raised under. The key now has one builder; the next test uses it.
+  for (const [product, id] of [['diamonds', 'purchase.id'], ['vip_lifetime', 'lifetimePurchaseId'],
+    ['diamonds', 'pendingPurchase.id'], ['vip_lifetime', 'pendingLifetime.id'], ['merchandise', 'order.id']]) {
+    assert.ok(body.includes(`paidCheckoutAlertKey('${product}', ${id})`), `${product} ${id}`);
+  }
+  assert.doesNotMatch(body, /checkoutKeys:\s*\[\s*`/, 'no refund path spells an alert key by hand');
   const refundedMatches = body.match(/resolution:\s*'refunded'/g) || [];
   assert.ok(
     refundedMatches.length >= 5,

@@ -22,6 +22,7 @@ vm.runInNewContext(compiled, {
     require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key })
         : path.endsWith('/tonightCard.mjs') ? tonightCard
         : path.endsWith('/cardImage.mjs') ? { cardImage: src => ({ src }) }
+        : path === './HubPlaceCard' ? { HubPlaceCard: ({ place }) => React.createElement('a', { 'data-hub-place': place.id, href: place.href }, place.label) }
         : path === './HubGames' ? { HubGames: ({ strip }) => (strip ? React.createElement('section', { 'data-hub-games': strip.kind }) : null) } : nodeRequire(path),
 });
 const { RecentWorldCards } = module.exports;
@@ -81,5 +82,17 @@ test('a committed night has a reserved home rail slot without replacing the four
     assert.equal(renderer.root.findAllByType('button').length,4);
     renderer.update(slot({queue:'offered'}));
     assert.equal(renderer.root.findByType('strong').children.join(''),'Seat Offer');
+    renderer.unmount();
+});
+
+test('a pinned page sits in the row beside the card art, and Edit shows only when it can open', () => {
+    const cards=[{id:'page:x',label:'Club JAQK',href:'/hub/social-pages/x'},{id:'news',label:'News',imageUrl:'/cards/news.webp'}];
+    let opened=0;
+    const renderer=TestRenderer.create(React.createElement(RecentWorldCards,{cards,heading:'Shortcuts And Recent',onCustomize:()=>{opened++;}}));
+    assert.equal(renderer.root.findByProps({'data-hub-place':'page:x'}).props.href,'/hub/social-pages/x');
+    renderer.root.findByProps({'data-hub-customize':true}).props.onClick();
+    assert.equal(opened,1);
+    renderer.update(React.createElement(RecentWorldCards,{cards}));
+    assert.equal(renderer.root.findAllByProps({'data-hub-customize':true}).length,0);
     renderer.unmount();
 });

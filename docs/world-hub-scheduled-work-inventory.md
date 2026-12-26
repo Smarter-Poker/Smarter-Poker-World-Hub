@@ -62,11 +62,12 @@ land as steps inside `club-stats-maintenance` rather than as new routes.
 | `*/15` | `club-stats-maintenance` | Genuine | Player-to-hand index, `ca_roll_hand_stats_forward`, `ca_refresh_stat_distribution`. Skips every step while the daily maintenance break row exists or `fn_platform_frozen()` is true (2026-11-13: its 04:00 run blocked two window migrations). See the section below. |
 | `*/5` | `live-cleanup` | Genuine | `cleanup_zombie_streams`. |
 | `*/5` | `live-reminders` | Genuine | Sends reminders that have come due; `fn_cleanup_stale_scheduled_lives`. |
+| `23:11, 00:11` | `live-reminders?mode=micro-tasks` | Genuine | One evening reminder a player a day for a started, unfinished Micro Task (`src/lib/offerwall/taskReminders.mjs`). |
 | `* * * * *` | `push-dispatch` | Genuine + **Compensation** | `claim_push_outbox_batch` is an outbox drain and is genuine. `requeue_stuck_push_outbox` is compensation; measured below. |
 | `13:00` | `push-health` | Observer | Push delivery health snapshot. |
 | `Mon 10:30` | `rakeback-period-settle` | Genuine | `settle_club_rakeback`. Pays money on a weekly window. |
 | `:20 hourly` | `restriction-maintenance` | Genuine (prune) + cosmetic (expire) | `fn_ca_restriction_observation_prune` delivers a promised retention policy and is genuine. `fn_ca_restriction_expire_sweep` changes no behaviour by its own documentation: `fn_ca_player_restricted` already treats a run-out row as not binding. It buys an honest console list, not enforcement. |
-| `*/3 days 09:30` | `social-page-completion-nudge` | Genuine | Sends nudges; writes notifications. |
+| `*/3 days 17:30` | `social-page-completion-nudge` | Genuine | Sends nudges through the promotional gate; writes notifications. |
 | `7,22,37,52` | `spin-sweep` | **Compensation** + Genuine + Observer | Three separate things. See the section below. |
 | every 5 min at `:3..:58` | `table-socket-probe` | Observer | `fn_probe_table_candidate`, `fn_platform_frozen`. Asks whether a player can hold a table; writes probe results. |
 | `*/1` | `transcode-videos` | Genuine | Drains the transcode queue. |

@@ -36,6 +36,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { cityTitleToSlug } from '../src/lib/home-games/locationUtils.js';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -468,6 +469,7 @@ test('OTC TIER 8 LAW 3: buildAuthenticVenueAggregateRating fails closed for < 3 
     exports: {},
     isPublishableStreetAddress: (v) => Boolean(v),
     clampText: (t) => String(t || ''),
+    cityTitleToSlug,
     resolveVenueWikidataLinks: () => [],
     toAbsoluteUrl: (u) => (typeof u === 'string' && u.startsWith('http') ? u : null),
     buildVenueFaqJsonLd: () => null,

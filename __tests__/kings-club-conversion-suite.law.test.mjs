@@ -255,6 +255,7 @@ describe('Law 15: Meta OAuth Canary event_key Fix, Strict Dialog HTTP Check & Li
           text: async () => '<title>Log into Facebook</title>',
         };
       }
+      if (/facebook-(data-deletion|deauthorize)$/.test(url)) return new Response('{}', { status: 400 });
       if (url.endsWith('/data-deletion')) {
         return { status: 200, ok: true, headers: new Headers(), text: async () => '<h1>Data Deletion</h1>' };
       }

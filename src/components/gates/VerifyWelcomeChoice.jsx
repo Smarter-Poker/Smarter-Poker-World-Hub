@@ -1,88 +1,143 @@
-import { VipMasthead } from '../vip/VipKit';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+import { DECEMBER_SIGNUP_CHIPS, isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import styles from './VerifyWelcomeChoice.module.css';
 
 /*
- * THE PICK-ONE WELCOME STEP (Dan, 2026-12-14).
+ * THE PICK-ONE WELCOME STEP - True 1:1 Clone of the approved artwork.
  *
- *   "make sure you can skip the billing set up in the verify your phone number
- *    set up. it should be a pick one option. Sign up for vip for one dollar and
- *    get 25 chips 500 diamonds and 1 month vip, or just verify your phone only,
- *    don't sign up and just get one month vip, or skip all together."
+ * Keeps the artwork's typography, colors, 3D diamond, poker chips, gold corner
+ * brackets, glass cards, buttons, and bottom skip pill untouched, except the
+ * phone card's reward line and its note, which are live text (see below).
  *
- * Three whole-card choices on #SmarterDesign (crown at the top, one-line
- * title, chrome rims, cobalt for the paid offer, Title Case live lettering).
- * Presentation only: the page decides what each choice does, and the server
- * decides again what is paid (verify-otp pays the 500 phone Diamonds and no
- * VIP since Dan's 2026-12-17 ruling; the Stripe webhook pays the $1 signup's
- * own 500 Diamonds and 25 chips).
- *
- * `introState` is the account's monthly price answer from vipIntroPrompt.mjs:
- * 'intro' or 'verify' show the $1 offer; 'regular' (not eligible, or not
- * known yet) shows the regular price and promises no Diamonds or chips.
+ * Precision-aligned transparent interactive buttons + exact perspective-clipped
+ * GPU-accelerated shimmer (`shimmerSweep`) and ambient cyan glow (`auraPulse`)
+ * sit directly over the artwork. Dynamic destination pills override only when
+ * `destinationLabel` differs from the default "Your Club Arena Table".
  */
 
 const P = VIP_SIGNUP_PROMO;
+const DEFAULT_DEST = 'Your Club Arena Table';
 
-export function welcomeChoiceCopy(introState) {
+export function welcomeChoiceCopy(introState, decemberChips = false) {
     const dollar = introState === 'intro' || introState === 'verify';
     return {
         title: 'Pick Your Welcome',
-        lead: 'Choose One Way To Start.',
+        eyebrow: 'SMARTER.POKER',
         vip: dollar
             ? {
+                badge: 'VIP EXCLUSIVE',
                 title: VIP_SIGNUP_PROMO_COPY.offerTitle,
-                line: `1 Month Of VIP, ${P.diamonds} Diamonds And ${P.chips} Chips`,
-                note: `Card Needed. Then $20/Month, Cancel Anytime. Available Once Per Account With A Verified Phone.`,
+                line: `1 Month Of VIP, ${P.chips} Chips & ${P.diamonds} Diamonds`,
+                cta: 'CLAIM VIP OFFER',
+                note: 'Card Needed. Then $20/Mo, Cancel Anytime. Once Per Verified Phone.',
             }
             : {
+                badge: 'VIP EXCLUSIVE',
                 title: 'Join VIP',
-                line: '$20/Month, Cancel Anytime',
-                note: `The $1 First Month With ${P.diamonds} Diamonds And ${P.chips} Chips Is Available Once Per Account For First-Time VIP Card Subscribers.`,
+                line: '$20/Mo, Cancel Anytime',
+                cta: 'JOIN VIP',
+                note: 'Card Needed. Cancel Anytime. Once Per Verified Phone.',
             },
         phone: {
             title: 'Verify Phone Only',
-            line: `${P.phoneDiamonds} Free Diamonds`,
-            note: 'No Card Needed. Once Per Account. No VIP Or Chips.',
+            // What the phone pays THIS player. The art printed "10 Free Chips",
+            // which is what the INVITER earns (Club Arena, midway_referral_pay).
+            line: decemberChips ? `${DECEMBER_SIGNUP_CHIPS} Free Chips & ${P.phoneDiamonds} Diamonds` : `${P.phoneDiamonds} Free Diamonds`,
+            cta: 'VERIFY & CLAIM',
+            note: `No Card Needed. Once Per Account.${decemberChips ? ' Chips Go To KINGS CLUB Wallet.' : ''}`,
         },
         skip: {
             title: 'Skip For Now',
             line: 'No Offer Today',
-            note: 'You Can Come Back From The Hub Menu.',
+            label: 'Skip For Now \u2022 No Offer Today',
         },
     };
 }
 
-function Choice({ kind, words, onPick, disabled, primary = false }) {
-    return (
-        <button
-            type="button"
-            className={`${styles.choice} ${primary ? styles.primary : ''}`}
-            onClick={onPick}
-            disabled={disabled}
-            data-welcome-choice={kind}
-        >
-            <span className={styles.choiceTitle}>{words.title}</span>
-            <span className={styles.choiceLine}>{words.line}</span>
-            <span className={styles.choiceNote}>{words.note}</span>
-        </button>
-    );
-}
+export default function VerifyWelcomeChoice({
+    introState = 'intro',
+    onChooseVip,
+    onChoosePhone,
+    onSkip,
+    busy = false,
+    signedUpAt = null,
+    destinationLabel = null,
+}) {
+    const words = welcomeChoiceCopy(introState, isDecemberSignup(signedUpAt));
+    const waitingDest = destinationLabel || DEFAULT_DEST;
+    const hasCustomDest = Boolean(destinationLabel && destinationLabel !== DEFAULT_DEST);
 
-export default function VerifyWelcomeChoice({ introState = 'regular', onChooseVip, onChoosePhone, onSkip, busy = false }) {
-    const words = welcomeChoiceCopy(introState);
     return (
-        <main className={styles.page}>
-            <div className={styles.stack}>
-                <VipMasthead title={words.title} titleId="welcome-choice-title" />
-                <section className={styles.panel} aria-labelledby="welcome-choice-title">
-                    <p className={styles.lead}>{words.lead}</p>
-                    <div className={styles.choices}>
-                        <Choice kind="vip" words={words.vip} onPick={onChooseVip} disabled={busy} primary />
-                        <Choice kind="phone" words={words.phone} onPick={onChoosePhone} disabled={busy} />
-                        <Choice kind="skip" words={words.skip} onPick={onSkip} disabled={busy} />
+        <main className={styles.page} data-testid="pick-your-welcome-overlay">
+            <div className={styles.stage} role="region" aria-labelledby="welcome-choice-title">
+                <h1 id="welcome-choice-title" className={styles.srOnly}>
+                    {words.eyebrow} - {words.title}
+                </h1>
+
+                {/* 1. Top Status Pill - untouched 1:1 artwork by default, dynamic override when custom destination */}
+                {hasCustomDest ? (
+                    <div className={styles.statusPillOverride} role="status" aria-live="polite" data-testid="welcome-status-pill">
+                        <span className={styles.statusPrefix}>Waiting Next:</span>{' '}
+                        <span className={styles.statusDest}>{waitingDest}</span>
                     </div>
-                </section>
+                ) : (
+                    <div className={styles.srOnly} role="status" aria-live="polite" data-testid="welcome-status-pill">
+                        Waiting Next: {waitingDest}
+                    </div>
+                )}
+
+                {/* Live ambient breathing cyan backlight around the 3D diamond & VIP frame */}
+                <div className={styles.vipAura} aria-hidden="true" />
+
+                {/* 2. Card 1 - Perspective-clipped VIP Hero Card (clickable + live diagonal shimmer) */}
+                <button
+                    type="button"
+                    className={styles.vipCardZone}
+                    onClick={onChooseVip}
+                    disabled={busy}
+                    data-welcome-choice="vip"
+                    aria-label={`${words.vip.title} - ${words.vip.line} - ${words.vip.cta}`}
+                >
+                    <span className={styles.srOnly}>
+                        {words.vip.badge} {words.vip.title} {words.vip.line} {words.vip.cta} {words.vip.note}
+                    </span>
+                </button>
+
+                {/* Dedicated precision shimmer & hover rim directly over CLAIM VIP OFFER button */}
+                <div className={styles.vipCtaShimmer} aria-hidden="true" />
+
+                {/* 3. Card 2 - Perspective-clipped Verify Phone Only Card (clickable + live button shimmer) */}
+                <button
+                    type="button"
+                    className={styles.phoneCardZone}
+                    onClick={onChoosePhone}
+                    disabled={busy}
+                    data-welcome-choice="phone"
+                    aria-label={`${words.phone.title} - ${words.phone.line} - ${words.phone.cta}`}
+                >
+                    <span className={styles.srOnly}>
+                        {words.phone.title} {words.phone.line} {words.phone.cta} {words.phone.note}
+                    </span>
+                </button>
+
+                {/* The two money lines are live text, never art: what is paid changes, a picture does not. */}
+                <p className={styles.phoneLine} aria-hidden="true" data-phone-reward="">{words.phone.line}</p>
+                <p className={styles.phoneNote} aria-hidden="true">{words.phone.note}</p>
+
+                {/* Dedicated precision shimmer directly over VERIFY & CLAIM button */}
+                <div className={styles.phoneCtaShimmer} aria-hidden="true" />
+
+                {/* 4. Bottom Skip Pill - 1:1 over Skip For Now • No Offer Today */}
+                <button
+                    type="button"
+                    className={styles.skipZone}
+                    onClick={onSkip}
+                    disabled={busy}
+                    data-welcome-choice="skip"
+                    aria-label={words.skip.label}
+                >
+                    <span className={styles.srOnly}>{words.skip.label}</span>
+                </button>
             </div>
         </main>
     );

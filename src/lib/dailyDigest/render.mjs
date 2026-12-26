@@ -8,6 +8,7 @@
  */
 import { homeGamesRows } from './homeGames.mjs';
 import { hubStuckRows } from './hubStuck.mjs';
+import { searchGrowthRows } from './searchGrowth.mjs';
 
 const C = {
     page: '#05070a',
@@ -759,10 +760,8 @@ export function vipSignupsRenewalsRow(m) {
     const newCount = Number(vipNew.count) || 0;
     const newUsd = Number(vipNew.usd) || 0;
     const promoCount = Number(vipNew.promo_count) || 0;
-    const comebackCount = Number(vipNew.comeback_count) || 0;
     const promoNotes = [];
     if (promoCount > 0) promoNotes.push(`${fmtInt(promoCount)} $1 promo`);
-    if (comebackCount > 0) promoNotes.push(`${fmtInt(comebackCount)} $10 comeback`);
     const signupPart = `${plural(newCount, 'signup')} (${fmtUsd(newUsd)}${promoNotes.length ? `; ${promoNotes.join(', ')}` : ''})`;
 
     const renewalsObj = sales.vip_renewals;
@@ -1355,6 +1354,12 @@ function hubStuckCard(digest) {
     return cardOpen('Where Players Got Stuck This Week') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+function searchGrowthCard(digest) {
+    const rows = searchGrowthRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Search Growth, Last 30 Days') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function tourSourceCard(digest) {
     const rows = tourSourceRows(digest);
     if (!rows.length) return '';
@@ -1396,6 +1401,7 @@ export function buildHtml(digest, opts = {}) {
     body += tourSourceCard(digest);
     body += limiterRefusalCard(digest);
     body += hubStuckCard(digest);
+    body += searchGrowthCard(digest);
     body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
@@ -1920,6 +1926,11 @@ export function buildText(digest, opts = {}) {
     if (stuck.length) {
         lines.push('', 'WHERE PLAYERS GOT STUCK THIS WEEK');
         for (const [label, value, sub] of stuck) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const growthRows = searchGrowthRows(digest);
+    if (growthRows.length) {
+        lines.push('', 'SEARCH GROWTH, LAST 30 DAYS');
+        for (const [label, value, sub] of growthRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const roster = horseRosterRows(digest);
     if (roster.length) {

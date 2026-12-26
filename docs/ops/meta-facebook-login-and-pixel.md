@@ -42,7 +42,7 @@ Never commit values to git. Configure in Vercel Production & Preview:
 ## Daily Automated Canary (`meta-oauth-canary`)
 
 - Route: `pages/api/cron/meta-oauth-canary.js` (scheduled daily at `13:23 UTC` via `scripts/openclaw-cron-dispatcher.py`, never `vercel.json`).
-- Checks anonymous `FBAN/FBIOS` OAuth redirect (`client_id=838993589254717`, deduplicated `scope=email+public_profile`, zero `"App not active"` / `"Feature Unavailable"`), monitors `facebook-api-version` deprecation drift, checks homepage `fb:app_id` + domain verification tag + absence of retired pixel `2162276821049992`, and verifies `/data-deletion` HTTP 200. Failures write `probe_heartbeats` and fire critical alerts to `operational_alert_events`.
+- Checks anonymous `FBAN/FBIOS` OAuth redirect (`client_id=838993589254717`, deduplicated `scope=email+public_profile`, zero `"App not active"` / `"Feature Unavailable"`), monitors `facebook-api-version` deprecation drift, checks homepage `fb:app_id` + domain verification tag + absence of retired pixel `2162276821049992`, and verifies `/data-deletion` HTTP 200 and that both compliance callbacks refuse an unsigned request with 400 (a 503 means `FACEBOOK_APP_SECRET` is not set, so no request from Meta can be honoured). Failures write `probe_heartbeats` and fire critical alerts to `operational_alert_events`.
 
 ## Annual Compliance Renewal Schedule
 

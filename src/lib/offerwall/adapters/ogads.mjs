@@ -24,6 +24,7 @@ import {
 import { getProvider } from '../providers.mjs';
 import {
   clickUrlCarriesUserId,
+  statedCountries,
   statedOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
@@ -96,6 +97,7 @@ export function mapOgadsAdapterOffer(offer, { userId, apiKey, share = 1 } = {}) 
     payoutUsd,
     estimatedMinutes,
     devices: normalizeDevices(offer.device || offer.devices),
+    geo: statedCountries(offer),
     repeatable: false,
     clickUrl,
     kind: 'offer',
@@ -186,6 +188,7 @@ const ogadsAdapter = {
     const payloads = await Promise.all(
       uas.map((ua, index) => fetchOgadsPayloadForUa(ctx, ua, { allowFail: index > 0 })),
     );
+    if (payloads.some((payload) => !payload)) ctx?.onIncomplete?.('ogads_device_list_missing');
     const share = readShare(env, 'ogads');
     const byId = new Map();
     for (const payload of payloads) {
