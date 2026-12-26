@@ -1659,7 +1659,7 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
 }
 
 .root[data-marketplace-route='/hub/club-shop'] .storeIntroPanel {
-  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 16px;margin-bottom:8px;
+  flex-flow:row wrap;align-items:center;gap:4px;padding:6px 10px;margin-bottom:10px;
 }
 .storeIntroText a {display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--sd-ice);font-weight:700}
 .clubItemCard .clubPriceActions {flex-direction:column;align-items:stretch !important;gap:8px}
@@ -1674,4 +1674,20 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
 @media(min-width:780px) {
   .clubShopSurface .clubItemGrid {grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:12px !important}
   .clubItemCard .clubProductMedia {aspect-ratio:1.5}
+}
+
+.clubShopSurface [aria-label='Club Shop Views'] {margin-bottom:4px !important}
+.clubItemCard .clubProductAtlas {mix-blend-mode:screen}
+.clubItemCard .clubItemCategory {top:auto;bottom:4px;right:4px;padding:3px 6px !important}
+.clubItemCard .clubPriceActions > div:first-child {min-height:92px}
+.clubItemBody .cardEquivalent {font-size:14px}
+.root[data-marketplace-route='/hub/club-shop'] .storeIntroText {display:flex;flex-wrap:wrap;justify-content:space-evenly}
+@media(max-width:599px) {
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] {
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:8px;
+  }
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] > a {
+    grid-column:span 2;padding:4px 2px !important;font-size:14px !important;line-height:1.15;
+  }
+  .root[data-marketplace-route='/hub/club-shop'] nav[aria-label='Store Sections'] > a:nth-child(n+4) {grid-column:span 3}
 }

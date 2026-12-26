@@ -5178,73 +5178,79 @@ export default function DiamondStorePage({
                               )}
                             </section>
                           )}
-                          {/* Category Filters */}
-                          <div
-                            role="group"
-                            aria-label="Club Shop Categories"
-                            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
-                          >
-                            {['All', 'Time Banks', 'Throwables'].map((cat) => (
-                              <button
-                                type="button"
-                                key={cat}
-                                aria-pressed={clubShopCategory === cat}
-                                onClick={() => setClubShopCategory(cat)}
+                          <details className={collections.filters}>
+                            <summary>
+                              Search And Filter
+                              {clubShopCategory !== 'All' && ' · ' + clubShopCategory}
+                              {clubShopSearch.trim() && ' · Search Active'}
+                            </summary>
+                            {/* Category Filters */}
+                            <div
+                              role="group"
+                              aria-label="Club Shop Categories"
+                              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
+                            >
+                              {['All', 'Time Banks', 'Throwables'].map((cat) => (
+                                <button
+                                  type="button"
+                                  key={cat}
+                                  aria-pressed={clubShopCategory === cat}
+                                  onClick={() => setClubShopCategory(cat)}
+                                  style={{
+                                    ...(clubShopCategory === cat ? SD_ACTIVE : SD_CONTROL),
+                                    padding: '6px 14px',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {cat}
+                                </button>
+                              ))}
+                            </div>
+
+                            {/* Search + Sort */}
+                            <div
+                              className={shellStyles.controlRow}
+                              style={{ display: 'flex', gap: 10, marginBottom: 20 }}
+                            >
+                              <input
+                                data-preserve-case="true"
+                                data-user-content="true"
+                                type="text"
+                                aria-label="Search Club Shop Items"
+                                placeholder="Search Items..."
+                                value={clubShopSearch}
+                                onChange={(e) => setClubShopSearch(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
                                 style={{
-                                  ...(clubShopCategory === cat ? SD_ACTIVE : SD_CONTROL),
-                                  padding: '6px 14px',
-                                  fontSize: 12,
-                                  fontWeight: 600,
+                                  flex: 1,
+                                  padding: '10px 16px',
+                                  ...SD_CONTROL,
+                                  fontSize: 16,
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                              <select
+                                aria-label="Sort Club Shop Items"
+                                value={clubShopSortMode}
+                                onChange={(e) => setClubShopSortMode(e.target.value)}
+                                style={{
+                                  padding: '10px 14px',
+                                  ...SD_CONTROL,
+                                  fontSize: 13,
                                   cursor: 'pointer',
                                 }}
                               >
-                                {cat}
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Search + Sort */}
-                          <div
-                            className={shellStyles.controlRow}
-                            style={{ display: 'flex', gap: 10, marginBottom: 20 }}
-                          >
-                            <input
-                              data-preserve-case="true"
-                              data-user-content="true"
-                              type="text"
-                              aria-label="Search Club Shop Items"
-                              placeholder="Search Items..."
-                              value={clubShopSearch}
-                              onChange={(e) => setClubShopSearch(e.target.value)}
-                              autoComplete="off"
-                              spellCheck={false}
-                              onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
-                              style={{
-                                flex: 1,
-                                padding: '10px 16px',
-                                ...SD_CONTROL,
-                                fontSize: 16,
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                            <select
-                              aria-label="Sort Club Shop Items"
-                              value={clubShopSortMode}
-                              onChange={(e) => setClubShopSortMode(e.target.value)}
-                              style={{
-                                padding: '10px 14px',
-                                ...SD_CONTROL,
-                                fontSize: 13,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <option value="newest">Newest First</option>
-                              <option value="price-low">Price: Low To High</option>
-                              <option value="price-high">Price: High To Low</option>
-                              <option value="popular">Most Popular</option>
-                            </select>
-                          </div>
-
+                                <option value="newest">Newest First</option>
+                                <option value="price-low">Price: Low To High</option>
+                                <option value="price-high">Price: High To Low</option>
+                                <option value="popular">Most Popular</option>
+                              </select>
+                            </div>
+                          </details>
                           {/* Item Grid */}
                           {(() => {
                             let filtered = [...visibleClubShopItems];
@@ -5390,7 +5396,7 @@ export default function DiamondStorePage({
                                       >
                                         <div
                                           style={{
-                                            fontSize: 19,
+                                            fontSize: 18,
                                             fontWeight: 700,
                                             color: SD_TEXT,
                                             marginBottom: 4,
@@ -5469,17 +5475,6 @@ export default function DiamondStorePage({
                                                     ? `Need ${diamondShortfall.toLocaleString()} More Diamonds · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`
                                                     : `Diamonds Leave ${diamondPurchaseBalance.toLocaleString()} · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`}
                                             </details>
-                                            {(item.purchase_count || 0) > 0 && (
-                                              <div
-                                                style={{
-                                                  fontSize: 12,
-                                                  color: SD_SILVER,
-                                                  marginTop: 2,
-                                                }}
-                                              >
-                                                {item.purchase_count} Sold
-                                              </div>
-                                            )}
                                             {/* marketplace-items already
                                                 returns my_purchase_count and
                                                 clubCardCheckout already

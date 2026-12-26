@@ -282,3 +282,15 @@
 @media(max-width:600px) {
   .tools input { flex-basis:100%; }
 }
+
+.filters {
+  margin: 0 0 10px;
+}
+.filters summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+  color: var(--sd-ice);
+  font-weight: 700;
+  font-size: 15px;
+}
