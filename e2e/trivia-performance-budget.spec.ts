@@ -256,7 +256,7 @@ for (const [route, override] of Object.entries(registry.routes)) {
 // appears on Trivia pages. It used to land in the page and push it down (CLS
 // 0.189), and only a run that happened to fall in those minutes noticed. The
 // clock is set there on purpose: 12:45 PM in Chicago.
-for (const route of ['/hub/trivia', '/hub/trivia/daily', '/hub/trivia/gto', '/hub/trivia/quiz/icm-bubble-basics']) {
+for (const route of ['/hub/trivia', '/hub/trivia/daily', '/hub/trivia/gto', '/hub/trivia/rules', '/hub/trivia/quiz/icm-bubble-basics']) {
   test(`the event countdown never moves the page: ${route}`, async ({ browser }, testInfo) => {
     test.setTimeout(90_000);
     const context = await browser.newContext({
@@ -289,7 +289,9 @@ for (const route of ['/hub/trivia', '/hub/trivia/daily', '/hub/trivia/gto', '/hu
           wider: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
-      expect(measured.cls, `${route} moved while the countdown appeared`).toBeLessThanOrEqual(registry.defaults.cls);
+      // These pages score under 0.002 without it. One drop scored 0.094, which
+      // the page budget of 0.1 lets through; two scored 0.189.
+      expect(measured.cls, `${route} moved while the countdown appeared`).toBeLessThanOrEqual(0.02);
       expect(measured.clearOfFooter, 'the countdown covers the footer').toBeGreaterThanOrEqual(0);
       expect(measured.wider, 'the countdown makes the page scroll sideways').toBeLessThanOrEqual(0);
 
