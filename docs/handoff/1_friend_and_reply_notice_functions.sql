@@ -1,6 +1,7 @@
 -- friend_and_reply_notice_functions
 -- TIER: 2. AUTHOR: Claude. IRREVERSIBLE: no.
--- AFFECTS: three new functions. Nothing calls them until the next migration
+-- AFFECTS: fn_notify_friend_accepted (replaced; its trigger was gone, so nothing ran
+--   it) and two new functions. Nothing calls them until the next migration
 --   (saves_and_reports_rules) adds the triggers, and the app calls the decline.
 -- WHY: "Accepted your request" and "replied to your comment" were written by the
 --   browser into notifications, which only the server may insert into: 0 rows in 30
@@ -8,11 +9,19 @@
 --   browser may not write a follow for somebody else, so it never happened.
 -- SPLIT: functions ship apart from table, policy and trigger DDL, because the live
 --   table guard reads a whole message (home-game-migrations-pass-the-live-table-guard).
--- ROLLBACK: drop the three functions (after the triggers).
+-- ROLLBACK: drop the two new functions (after the triggers).
+-- @replaces-md5: public.fn_notify_friend_accepted()=b760892c1ff8b11ffee8bf54d60a03b0
 -- @live-proof: SELECT to_regprocedure('public.decline_friendship(uuid)') IS NOT NULL
 BEGIN;
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '8s';
+
+DO $pre$ BEGIN
+  IF md5(pg_get_functiondef('public.fn_notify_friend_accepted()'::regprocedure))
+     IS DISTINCT FROM 'b760892c1ff8b11ffee8bf54d60a03b0' THEN
+    RAISE EXCEPTION 'fn_notify_friend_accepted changed since this was written, re-read first';
+  END IF;
+END $pre$;
 
 -- Only the person asked may decline. The person who asked is left following them.
 CREATE FUNCTION public.decline_friendship(p_friendship_id uuid)
@@ -42,7 +51,7 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.decline_friendship(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.decline_friendship(uuid) TO authenticated;
 
-CREATE FUNCTION public.fn_notify_friend_accepted()
+CREATE OR REPLACE FUNCTION public.fn_notify_friend_accepted()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
 DECLARE v_name text;
 BEGIN
