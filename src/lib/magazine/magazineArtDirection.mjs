@@ -352,7 +352,10 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
         }
         if (!best) return null;
         used.add(best.key);
-        return { url: best.webUrl, master: best.masterUrl, role: 'photo', caption: best.headline };
+        // A photo taken from another story is credited but never captioned: its
+        // headline names that story, not this page's (page 12 of December 2026
+        // printed a PLO High Roller headline under a story on the festival's profit).
+        return { url: best.webUrl, master: best.masterUrl, role: 'photo', caption: '' };
     };
 
     // Pass 2: fill pages that still need a picture.

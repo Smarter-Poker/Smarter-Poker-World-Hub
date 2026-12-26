@@ -17,8 +17,10 @@ const handlerEnd = webhookSource.indexOf('\nasync function handleCheckoutComplet
 assert.ok(handlerStart > -1 && handlerEnd > handlerStart,
   'the Stripe webhook handler must be extractable for execution testing');
 
-const executableHandler = webhookSource
-  .slice(handlerStart, handlerEnd)
+// The dispute as Stripe holds it now: these run with the handler they serve.
+const disputeHelpers = webhookSource.slice(webhookSource.indexOf('async function currentStripeDispute('),
+  webhookSource.indexOf('\nasync function handleDispute('));
+const executableHandler = (disputeHelpers + '\n' + webhookSource.slice(handlerStart, handlerEnd))
   .replace('export default async function handler(', 'async function handler(');
 
 function makeHarness({
@@ -35,6 +37,7 @@ function makeHarness({
   recordAlert,
   refundFailure,
   charge,
+  disputeNow = null,
 }) {
   let clock = 0;
   const calls = [];
@@ -114,7 +117,10 @@ function makeHarness({
     },
     mintRelayTicket: () => 'unused',
     RELAY_PURPOSE_BILLING_EVENT: 'commander-billing-event',
+    stripeObjectId: (value) => (typeof value === 'string' ? value : value?.id ?? null),
+    isDisputeFavorableClosure,
     stripe: {
+      disputes: { retrieve: async (id) => ({ ...event.data.object, id, ...(disputeNow ? { status: disputeNow } : {}) }) },
       charges: { retrieve: async (id) => ({ ...charge, id }) },
       webhooks: {
         constructEvent() {
@@ -164,7 +170,8 @@ test('a lost completion response cannot delete a committed event receipt', async
     completionResult: new Error('response lost after commit'), eventOverride: paidEvent });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 500);
-  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_vip_123', p_error_code: 'completion:Error', p_deferred: false });
+  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_vip_123', p_error_code: 'completion:Error', p_deferred: false,
+    p_stripe_invoice_id: 'in_paid123' });
   assert.equal(h.alerts[0].payload.stage, 'completion');
 });
 
@@ -226,7 +233,9 @@ paymentTest('VIP incidents use the designated operational inbox and check its re
   const source = webhookSource.slice(webhookSource.indexOf('async function emitStripeDisputeAlert('),
     webhookSource.indexOf('async function applyDiamondRefund('));
   const dispatch = vm.runInNewContext(source + '\nhandleDispute', {
-    alertEventKey, recordOperationalAlerts, getSupabase: () => ({}), stripe: {},
+    alertEventKey, recordOperationalAlerts, getSupabase: () => ({}),
+    stripe: { disputes: { retrieve: async (id) => ({ id, charge: 'ch_vip', status: 'won', evidence_details: { due_by: 1800000000 } }) } },
+    stripeObjectId: (value) => value,
     isDisputeFavorableClosure, isVipReversalHoldOpen,
     resolveStripeDisputeAlerts: (input) => resolveStripeDisputeAlerts({ ...input, findOpen: async () => [] }),
     reverseVipGift: async () => false, correlateDiamondPurchase: async () => null,
@@ -402,7 +411,8 @@ test('a failing refund is recorded, though it is not a paid checkout and raises 
     refundFailure: Object.assign(new Error('private detail'), { code: 'PGRST301' }) });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 500);
-  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_refund_1', p_error_code: 'handler:PGRST301', p_deferred: false });
+  assert.deepEqual(h.calls.at(-1).args, { p_event_id: 'evt_refund_1', p_error_code: 'handler:PGRST301', p_deferred: false,
+    p_stripe_invoice_id: null });
 
   const deferred = makeHarness({ claimResult: acquired, eventOverride: refund,
     refundFailure: Object.assign(new Error('break'), { vipFreezeDeferred: true }) });
@@ -437,6 +447,12 @@ test('a Commander refund or dispute reaches Commander, and a store refund still 
   assert.deepEqual(d.mutations, []);
   assert.deepEqual([d.forwarded[0].reversal.dispute_id, d.forwarded[0].reversal.dispute_status], ['dp_room', 'needs_response']);
   assert.deepEqual(d.settledDisputes, [['dp_room', 'charge.dispute.created', 'club_commander']], 'a person still hears about it');
+
+  // The same event, delivered after the dispute was won: Commander hears that it closed.
+  const late = makeHarness({ claimResult: acquired, eventOverride: dispute, charge, disputeNow: 'won' });
+  await late.handler(late.req, late.res);
+  assert.deepEqual([late.forwarded[0].type, late.forwarded[0].reversal.dispute_status], ['charge.dispute.closed', 'won']);
+  assert.deepEqual(late.settledDisputes, [['dp_room', 'charge.dispute.closed', 'club_commander']]);
 
   const store = makeHarness({ claimResult: acquired, eventOverride: refund,
     charge: { ...charge, invoice: { id: 'in_vip', subscription_details: { metadata: { type: 'subscription' } } } } });

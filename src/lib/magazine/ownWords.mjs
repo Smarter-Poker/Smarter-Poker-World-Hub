@@ -213,6 +213,21 @@ export function ownWordsBodyRange(item) {
 }
 
 /**
+ * What may not print in a retelling, read as it prints (figures already set),
+ * or ''. The writer's answer and a banked retelling go through this same check,
+ * so a rule added to one reaches the other: on 2026-12-25 a story banked before
+ * figures were set in code said "eight million dollars", printed as "$8 million"
+ * it matched the outlet's own sentence, and the January issue was held (page 12). Pure.
+ */
+export function printedTextProblem(item, { headline, deck, body } = {}) {
+    const wrong = figureProblem(item, `${str(headline)}\n${str(deck)}\n${str(body)}`) || nameProblem(item, `${str(deck)}\n${str(body)}`);
+    if (wrong) return wrong;
+    const runs = wordRuns(`${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}`);
+    const copied = copiedRunFrom(runs, `${str(headline)}\n${str(deck)}\n${str(body)}`);
+    return copied ? `copies the source: "${copied}"` : '';
+}
+
+/**
  * Checks one retold story against its source. Returns { words, reason }: the
  * clean ourWords object, or null with the first reason it was refused. Pure.
  */
@@ -234,11 +249,8 @@ export function checkOurWords(item, raw) {
     if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max} (${bodySentences(range)} sentences)`);
     if (!range && bw > 480) return no(`body is ${bw} words, leave it empty`);
     if ([headline, deck, body].some(hasForbiddenMarks)) return no('a dash used as punctuation, a link or an emoji');
-    const wrong = figureProblem(item, `${headline}\n${deck}\n${body}`) || nameProblem(item, `${deck}\n${body}`);
+    const wrong = printedTextProblem(item, { headline, deck, body });
     if (wrong) return no(wrong);
-    const runs = wordRuns(`${str(item.headline)}\n${str(item.deck || item.summary)}\n${str(item.body_text)}`);
-    const copied = copiedRunFrom(runs, `${headline}\n${deck}\n${body}`);
-    if (copied) return no(`copies the source: "${copied}"`);
     return {
         words: {
             headline,
@@ -263,8 +275,8 @@ export function currentOurWords(item) {
     if (str(ow.source) !== sourceFingerprint(item)) return null;
     if (!str(ow.headline) || !str(ow.deck)) return null;
     if (ownWordsBodyRange(item) && !str(ow.body)) return null;
-    // Banked before figures and names were checked: not printed, and written again.
-    if (figureProblem(item, `${str(ow.headline)}\n${str(ow.deck)}\n${str(ow.body)}`) || nameProblem(item, `${str(ow.deck)}\n${str(ow.body)}`)) return null;
+    // Banked before a check existed: not printed, and written again.
+    if (printedTextProblem(item, ow)) return null;
     return ow;
 }
 
