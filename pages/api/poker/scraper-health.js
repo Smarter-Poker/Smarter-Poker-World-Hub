@@ -14,8 +14,11 @@
  *   - stale: data 30-60 min old
  *   - dead: data > 60 min old
  *
- * Sources: PokerAtlas catalog + the Bravo saved-data simulator. The direct
- * Bravo scraper was removed permanently (2026-05-23).
+ * Source: the PokerAtlas catalog. The direct Bravo scraper is off by owner
+ * policy (2026-08-01), and the Bravo saved-data estimator that depended on its
+ * history was switched off on 2026-12-26: see
+ * src/lib/poker-near-me/disabledScrapers.mjs. A scraper listed there is never
+ * scored here (law: a-switched-off-scraper-is-never-scored).
  */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -99,13 +102,6 @@ export default async function handler(req, res) {
     // A silent scraper and a retired scraper look identical from here; the
     // difference is visible in scraper_metrics.cycle_start. Check that.
     const sources = [{
-      key: 'bravo_simulator',
-      metricSource: 'bravo-simulator',
-      dataSource: 'bravo',
-      observationKind: 'modeled',
-      dataMode: 'estimated',
-      isCatalog: false,
-    }, {
       key: 'pokeratlas',
       metricSource: 'pokeratlas',
       dataSource: 'pokeratlas',
@@ -266,7 +262,7 @@ export default async function handler(req, res) {
         status = 'anomaly';
         issues.push(`${sourceKey}: anomaly detected structurally compromised table counts (${records} rows)`);
       } else if (status !== 'dead' && !isHealthyCheckpoint) {
-        // Completeness floor: for single-batch sources (`bravo_simulator`),
+        // Completeness floor: for single-batch sources,
         // compare `venues` against 60% of trailing `venues_with_data` median;
         // for multi-slice catalog sources (`pokeratlas`), check active catalog
         // row count across `venue_live_tables` rather than penalizing a sparse

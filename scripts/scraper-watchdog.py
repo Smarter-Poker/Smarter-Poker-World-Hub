@@ -5,7 +5,7 @@ Scraper Watchdog v2.0 — Auto-Restart Daemon Watchdog (Python)
 Replaces the bash version that macOS Sequoia blocks via provenance.
 
 Runs every 5 minutes via launchd. Checks health contracts for every active PNM
-data pipeline: the truth-gated estimator, PokerAtlas catalog daemon, daily
+data pipeline: the PokerAtlas catalog daemon, daily
 tournament daemon, continuously running series daemon, and periodic tour
 scraper. Fresh failure heartbeats are rejected just like stale heartbeats. The
 owner-disabled Bravo live scraper is deliberately outside this watchdog.
@@ -26,12 +26,10 @@ PROJECT_ROOT = Path(
     os.environ.get('SMARTER_POKER_SCRAPER_ROOT')
     or Path(__file__).resolve().parent.parent
 ).expanduser().resolve()
-ESTIMATOR_HEARTBEAT = PROJECT_ROOT / 'data' / 'bravo-logs' / 'simulator-heartbeat.json'
 PA_HEARTBEAT = PROJECT_ROOT / 'data' / 'pokeratlas-logs' / 'heartbeat.json'
 DAILY_HEARTBEAT = PROJECT_ROOT / 'data' / 'tournament-logs' / 'heartbeat.json'
 TOUR_HEARTBEAT = PROJECT_ROOT / 'data' / 'tour-logs' / 'heartbeat.json'
 
-ESTIMATOR_PLIST = 'com.smarter-poker.bravo-simulator'
 PA_PLIST = 'com.smarter-poker.pokeratlas-daemon'
 DAILY_PLIST = 'com.smarter-poker.tournament-schedule-daemon'
 SERIES_PLIST = 'com.smarter-poker.series-scraper'
@@ -45,6 +43,7 @@ PLIST_DIR = Path.home() / 'Library' / 'LaunchAgents'
 # owner-disabled until its source can be observed honestly again.
 DISALLOWED_WRITER_PLISTS = (
     'com.smarter-poker.bravo-daemon',
+    'com.smarter-poker.bravo-simulator',
     'com.smarter-poker.charity-scraper',
     'com.smarter-poker.completeness-scraper',
     'com.smarter-poker.pokeratlas-tournaments-daemon',
@@ -440,14 +439,6 @@ def main():
     healthy = True
     for plist_label in DISALLOWED_WRITER_PLISTS:
         healthy = disable_disallowed_writer(plist_label) and healthy
-
-    healthy = check_heartbeat(
-        'Historical estimator', ESTIMATOR_HEARTBEAT, ESTIMATOR_PLIST,
-        healthy_statuses={'building_model', 'running', 'idle'},
-    ) and healthy
-    healthy = check_pid_alive(
-        'Historical estimator', ESTIMATOR_HEARTBEAT, ESTIMATOR_PLIST
-    ) and healthy
 
     healthy = check_heartbeat(
         'PokerAtlas', PA_HEARTBEAT, PA_PLIST,
