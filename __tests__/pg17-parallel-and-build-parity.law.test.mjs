@@ -227,6 +227,10 @@ const EXPECTED_PG17_SUITES = [
     name: 'Promotional Message Limits PostgreSQL 17',
     commandMatch: /node scripts\/qualify-low-chips-pg17\.mjs/,
   },
+  {
+    name: 'Promotional Message Limits PostgreSQL 17',
+    commandMatch: /node scripts\/qualify-low-chips-pg17\.mjs/,
+  },
 ];
 
 test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {

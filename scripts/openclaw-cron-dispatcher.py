@@ -43,6 +43,7 @@ import ipaddress
 import urllib.parse
 import re
 import sys
+import tempfile
 import time
 import json
 import hashlib
@@ -100,7 +101,17 @@ CRON_SECRET  = _load_cron_secret()
 # the exact cross-host rotation coupling that caused the outage.
 WORKERS_CRON_SECRET = os.environ.get('WORKERS_CRON_SECRET', '')
 
-LOG_DIR      = Path(os.environ.get('SP_LOG_DIR') or (Path.home() / '.smarter-poker' / 'logs'))
+# Only the running service may write the host's real logs, PID file and alert
+# state. Importing this module (which the tests do) used to open
+# ~/.smarter-poker/logs, so every test run on the owner's Mac wrote its
+# simulated failures there and could read or replace the real alert state.
+def _default_log_dir():
+    if __name__ == '__main__':
+        return Path.home() / '.smarter-poker' / 'logs'
+    return tempfile.mkdtemp(prefix='openclaw-import-')
+
+
+LOG_DIR      = Path(os.environ.get('SP_LOG_DIR') or _default_log_dir())
 LOG_FILE     = LOG_DIR / 'openclaw-cron.log'
 REQUEST_TIMEOUT = 120  # seconds — cron jobs can be slow
 

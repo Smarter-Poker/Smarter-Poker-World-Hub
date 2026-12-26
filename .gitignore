@@ -186,7 +186,7 @@ test-results/
 zap-out/
 
 # Google/YouTube session cookie jar written by the local refresh helpers
-# (refresh-yt-cookies.py, refresh-cookies-local.sh). A live account session:
+# (refresh-yt-cookies.py). A live account session:
 # never track it (removed from the tree 2026-12-10).
 scripts/yt-transcode-worker/cookies.txt
 lint-errors.json

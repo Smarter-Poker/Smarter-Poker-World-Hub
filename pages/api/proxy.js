@@ -265,6 +265,10 @@ export default async function handler(req, res) {
           && imageTarget.hostname === 'upswingpoker.com'
           && !imageTarget.username && !imageTarget.password && !imageTarget.port
           && /^\/wp-content\/uploads\/.+\.(?:jpe?g|png|webp|avif|gif)$/i.test(imageTarget.pathname);
+      // Upswing's firewall refuses a server that says it is Chrome (403) and
+      // serves the same page to one that gives its own name (2026-12-26).
+      const upswingPage = !upswingSourceImage && imageTarget.protocol === 'https:'
+          && imageTarget.hostname === 'upswingpoker.com';
       let response;
       let lastError;
 
@@ -281,10 +285,16 @@ export default async function handler(req, res) {
                   signal: controller.signal,
                   // A publisher image is a server image request, not a
                   // navigation impersonating a Google-referred Chrome browser.
-                  // Keep every other publisher/document request unchanged.
+                  // An Upswing page asks under our own name. Keep every other
+                  // publisher's request unchanged.
                   headers: upswingSourceImage ? {
                       'User-Agent': 'SmarterPokerImageProxy/1.0',
                       'Accept': 'image/*,*/*;q=0.8',
+                      'Accept-Encoding': 'identity',
+                  } : upswingPage ? {
+                      'User-Agent': 'SmarterPokerReader/1.0 (+https://smarter.poker)',
+                      'Accept': 'text/html,*/*;q=0.8',
+                      'Accept-Language': 'en-US,en;q=0.9',
                       'Accept-Encoding': 'identity',
                   } : {
                       'User-Agent': USER_AGENTS[attempt % USER_AGENTS.length],

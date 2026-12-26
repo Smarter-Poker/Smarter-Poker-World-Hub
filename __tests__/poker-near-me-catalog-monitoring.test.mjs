@@ -415,17 +415,16 @@ test('live and monitoring APIs expose the catalog and checkpoint contracts', asy
   assert.match(api, /vd\.last_activity_updated/);
   assert.match(api, /vd\.last_catalog_updated/);
   assert.match(healthApi, /\['valid_empty', 'progress', 'maintenance'\]/);
-  assert.match(healthApi, /key: 'bravo_simulator'/);
-  assert.match(healthApi, /metricSource: 'bravo-simulator'/);
+  assert.match(healthApi, /key: 'pokeratlas'/);
   assert.match(healthApi, /\.lte\('scrape_timestamp', nowIso\)/);
   assert.match(healthApi, /\.lte\('cycle_start', nowIso\)/);
   assert.match(healthApi, /tablesRunning = isCatalogSource\s*\? null/);
   assert.match(healthApi, /authorizePokerOpsRead\(req, supabase\)/);
   assert.match(healthApi, /sanitizePublicScraperHealth\(detailedPayload\)/);
   assert.match(healthApi, /Cache-Control', 'private, no-store'/);
-  assert.match(metricsApi, /fetchSourceMetrics\('bravo-simulator'\)/);
+  assert.match(metricsApi, /fetchSourceMetrics\('pokeratlas'\)/);
   assert.match(metricsApi, /\.lte\('cycle_start', nowIso\)/);
-  assert.match(metricsApi, /bravo_simulator: buildScraperMetricBucket/);
+  assert.match(metricsApi, /pokeratlas: buildScraperMetricBucket/);
   assert.match(metricsApi, /authorizePokerOpsRead\(req, supabase\)/);
   assert.match(metricsApi, /status\(401\)\.json\(\{ error: 'Authorization required' \}\)/);
   assert.match(metricsApi, /Cache-Control', 'private, no-store'/);
@@ -433,7 +432,7 @@ test('live and monitoring APIs expose the catalog and checkpoint contracts', asy
   assert.match(dashboard, /maintenance_cycles/);
   assert.match(dashboard, /StatusBadge status=\{s\.current_effective_status \|\| s\.current_status/);
   assert.match(dashboard, /table: 'scraper_metrics'/);
-  assert.match(dashboard, /Saved-Data Model Engine/);
+  assert.match(dashboard, /Saved-Data Model Engine: Switched Off/);
   assert.match(dashboard, /getFreshAccessToken/);
   assert.match(dashboard, /Authorization: `Bearer \$\{token\}`/);
   assert.match(liveFeed, /\.filter\(v => v\.games_offered && v\.games_offered\.length > 0\)/);
@@ -446,8 +445,8 @@ test('local watchdog follows the release runtime and never restarts owner-disabl
     'utf8',
   );
   assert.match(watchdog, /SMARTER_POKER_SCRAPER_ROOT/);
-  assert.match(watchdog, /simulator-heartbeat\.json/);
-  assert.match(watchdog, /com\.smarter-poker\.bravo-simulator/);
+  assert.doesNotMatch(watchdog, /simulator-heartbeat\.json/);
+  assert.match(watchdog, /DISALLOWED_WRITER_PLISTS = \([^)]*com\.smarter-poker\.bravo-simulator/);
   assert.doesNotMatch(watchdog, /BRAVO_PLIST\s*=\s*['"]com\.smarter-poker\.bravo-daemon/);
   assert.doesNotMatch(watchdog, /bravo-logs['"]\s*\/\s*['"]heartbeat\.json/);
   assert.match(watchdog, /if job_loaded\(plist_label\):/);
