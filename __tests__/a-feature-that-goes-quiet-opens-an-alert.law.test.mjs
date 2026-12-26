@@ -30,5 +30,6 @@ test('not being able to look is its own alert, and closes nothing', async () => 
 });
 
 test('the hourly job really asks', () => {
-  assert.match(readFileSync('pages/api/cron/signup-welcome-back.js', 'utf8'), /recordFunnelHealth\(sb, await withQuietFeatures\(sb, /);
+  const cron = readFileSync('pages/api/cron/signup-welcome-back.js', 'utf8');
+  assert.match(cron, /const health = await withQuietFeatures\(sb, funnel\);\s*return recordFunnelHealth\(sb, withLowChipsHealth\(health, /);
 });
