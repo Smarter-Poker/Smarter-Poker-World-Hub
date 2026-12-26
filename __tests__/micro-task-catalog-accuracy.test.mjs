@@ -79,3 +79,15 @@ test('review covers changed terms, stale links, cached history and new offers', 
   const changed = await buildOfferFeed({...input,catalogRows:[row,{...survey,requirements:'Pay for a deal'}]});
   assert.equal(changed.offers.some(o=>o.id===survey.id),false);
 });
+
+test('the three steps retain the actual completion threshold', () => {
+  const survey = whatToDo({category:'surveys', provider:'admantum',
+    description:'Choose any survey and answer honestly! Set up a quick profile and complete 2 surveys.',
+    requirements:'Set up a quick profile and complete 2 surveys.'});
+  assert.ok(survey.includes('Complete 2 Surveys'));
+  assert.ok(survey.includes('Set Up A Quick Profile'));
+  assert.ok(survey.length <= 3);
+  assert.deepEqual(whatToDo({category:'games', provider:'admantum',
+    description:'New users only: install and complete 20 Journey levels to unlock this content.',
+    requirements:'Install & follow instructions'}), ['Install The Game', 'Complete 20 Journey Levels']);
+});
