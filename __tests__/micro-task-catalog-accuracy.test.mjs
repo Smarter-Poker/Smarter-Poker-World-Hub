@@ -45,3 +45,37 @@ test('a previous game label cannot override the corrected deal in progress', asy
   assert.equal(feed.inProgress[0].category, 'signups');
   assert.equal(feed.inProgress[0].paidMilestones, 0);
 });
+
+test('review covers changed terms, stale links, cached history and new offers', async () => {
+  const { reviewedTask } = await import('../src/lib/offerwall/reviewedTasks.mjs');
+  const { taskStanding } = await import('../src/lib/offerwall/taskStanding.mjs');
+  const { buildOfferFeed, clearOfferFeedCache } = await import('../src/lib/offerwall/feed/aggregate.mjs');
+  const survey = { id:'offerwallgg:1783', provider:'offerwallgg', offer_id:'1783',
+    status:'live', title:'Earn Haus', category:'surveys', description:'Complete a survey.',
+    requirements:'', payout_diamonds:172, milestones:null, tracking_url:'https://offerwall.gg/example/[USER_ID]' };
+  assert.ok(reviewedTask(survey));
+  for (const change of [{title:'$500 Gift Card'}, {requirements:'Buy something'}, {payout_diamonds:50},
+    {milestones:[{title:'Deal completion',payoutDiamonds:172}]}, {id:'offerwallgg:new'}, {status:'expired'}]) {
+    assert.equal(reviewedTask({...survey,...change}),false);
+  }
+  const row = {...survey,id:'offerwallgg:185385',offer_id:'185385',title:'eBay $500 Gift Card'};
+  const db = {from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row})})})})};
+  for (const review of ['start', () => true]) {
+    assert.equal(await taskStanding(db, {provider:row.provider,offerId:row.offer_id,review}), 'ended');
+  }
+  const reviewedDb = {from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:survey})})})})};
+  const query = {provider:survey.provider,offerId:survey.offer_id};
+  assert.equal(await taskStanding(reviewedDb, {...query,review:()=>false}, {env:{}}), 'ended');
+  assert.equal(await taskStanding(reviewedDb, {...query,review:()=>true}, {env:{}}), 'open');
+  const input = {userId:'11111111-1111-4111-8111-111111111111', env:{}, reviewedOnly:true,
+    req:{headers:{'x-vercel-ip-country':'US'}},catalogRows:[row,survey],
+    activityRows:[{...row,event:'start',created_at:'2026-12-24T00:00:00Z'}]};
+  clearOfferFeedCache();
+  const feed = await buildOfferFeed(input);
+  assert.equal(feed.offers.some(o=>o.id===row.id),false);
+  assert.equal(feed.inProgress[0].startUrl,undefined);
+  assert.equal(feed.inProgress[0].canClaimMissing,true);
+  assert.ok(feed.offers.some(o=>o.id===survey.id));
+  const changed = await buildOfferFeed({...input,catalogRows:[row,{...survey,requirements:'Pay for a deal'}]});
+  assert.equal(changed.offers.some(o=>o.id===survey.id),false);
+});

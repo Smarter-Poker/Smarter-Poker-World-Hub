@@ -514,8 +514,7 @@ test('feed route identity comes from the session JWT, never query.userId', async
     }), res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.userId, USER);
-    assert.equal(partnerOffers(res.body).length, 1);
-    assert.equal(partnerOffers(res.body)[0].provider, 'jwt-feed');
+    assert.deepEqual(partnerOffers(res.body), [], 'the live adapter cannot inject unreviewed tasks');
     assert.equal(res.body.dailyCap, null);
     assert.equal(res.body.unlimited, true);
     assert.equal(Array.isArray(res.body.categories), true);

@@ -478,10 +478,10 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), directStoreRes);
-    assert.equal(directStoreRes.statusCode, 200);
-    assert.equal(directStoreRes.body.mode, 'store');
+    assert.equal(directStoreRes.statusCode, 410);
+    assert.equal(directStoreRes.body.code, 'task_ended');
 
-    // Catalog-backed rotating partner tracking domain passes, while uncatalogued attacker host fails closed (403)
+    // A known but unreviewed campaign is retired. An unapproved host still fails separately (403).
     const rotatingRes = fakeRes();
     await launchRoute.default(fakeReq({
       method: 'GET',
@@ -493,8 +493,8 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), rotatingRes);
-    assert.equal(rotatingRes.statusCode, 200);
-    assert.equal(rotatingRes.body.ok, true);
+    assert.equal(rotatingRes.statusCode, 410);
+    assert.equal(rotatingRes.body.code, 'task_ended');
 
     const evilRes = fakeRes();
     await launchRoute.default(fakeReq({
