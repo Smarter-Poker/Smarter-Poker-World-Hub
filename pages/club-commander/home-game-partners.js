@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
-import SEOHead from '../../../src/components/seo/SEOHead';
-import UniversalHeader from '../../../src/components/ui/UniversalHeader';
-import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
-import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
-import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
+import SEOHead from '../../src/components/seo/SEOHead';
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import { handleCommanderLinkClick } from '../../src/lib/commander/openClubCommander';
 
-const PAGE_URL = 'https://smarter.poker/hub/home-games/partners';
+const PAGE_URL = 'https://smarter.poker/club-commander/home-game-partners';
 const PAGE_TITLE = 'Home Game Partner Badges, Embeds & League Software';
 const PAGE_DESC =
   'Free Verified Home Game HTML & Markdown Backlink Badges, Embeddable Blind Clock & Setup Widgets, And Club Commander Home Game Software Partnerships For Poker Hosts, Leagues, And Home Game Sites.';
@@ -437,7 +437,7 @@ export default function HomeGamesPartnersPage() {
         </section>
 
         <HomeGameSeoFooterKit
-          canonicalPath="/hub/home-games/partners"
+          canonicalPath="/club-commander/home-game-partners"
           title={PAGE_TITLE}
           slug="partners"
           summary="Partner Your Poker Home Game, Bar League, Or Home Game Website With Smarter.Poker. Embed Free Verified Home Game HTML/Markdown Badges And Upgrade Recurring Leagues To Club Commander Home Game Software ($49 A Month After A $1 First Month)."

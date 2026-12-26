@@ -126,7 +126,7 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/hub/home-games/in',
   '/hub/home-games/near-me',
   '/hub/home-games/host-guide',
-  '/hub/home-games/partners',
+  '/club-commander/home-game-partners',
   '/features/home-poker-games',
   '/tools/home-game-director',
   '/tools/home-game-kit',

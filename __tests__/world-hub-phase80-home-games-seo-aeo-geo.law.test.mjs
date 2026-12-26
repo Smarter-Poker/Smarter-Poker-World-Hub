@@ -17,14 +17,14 @@ test('Phase 80 Law 1: HomeGameSeoFooterKit wires AEO, CRO, UnlockGate, 14-link m
   assert.ok(src.includes('SmarterExitIntentOffer'), 'missing SmarterExitIntentOffer');
   assert.ok(src.includes('data-testid="home-games-internal-mesh"'), 'missing home-games-internal-mesh');
   assert.ok(src.includes('/club-commander/home-game-and-league-software'), 'missing Club Commander Home Games link');
-  assert.ok(src.includes('/hub/home-games/partners'), 'missing Home Games Partners link');
+  assert.ok(src.includes('/club-commander/home-game-partners'), 'missing Home Games Partners link');
   assert.ok(src.includes('$49 A Month After A $1 First Month'), 'missing accurate Club Commander Home Game pricing');
   const hrefMatches = src.match(/href:\s*'\/[^']+'/g) || [];
   assert.ok(hrefMatches.length >= 14, `expected >= 14 mesh links, got ${hrefMatches.length}`);
 });
 
-test('Phase 80 Law 2: /hub/home-games/partners serves Markdown negotiation, SoftwareApplication + FAQPage JSON-LD, and HTML/Markdown backlink badges', () => {
-  const src = read('pages/hub/home-games/partners.js');
+test('Phase 80 Law 2: /club-commander/home-game-partners serves Markdown negotiation, SoftwareApplication + FAQPage JSON-LD, and HTML/Markdown backlink badges', () => {
+  const src = read('pages/club-commander/home-game-partners.js');
   assert.ok(src.includes('text/markdown'), 'missing Markdown negotiation');
   assert.ok(src.includes("'@type': 'SoftwareApplication'"), 'missing SoftwareApplication JSON-LD');
   assert.ok(src.includes("'@type': 'FAQPage'"), 'missing FAQPage JSON-LD');
@@ -55,27 +55,27 @@ test('Phase 80 Law 3: All 6 core Home Games SEO/GEO/feature pages wire HomeGameS
 test('Phase 80 Law 4: Sitemaps, IndexNow, edge warmer, 24-URL live canary, Club Commander mesh, and llms.txt include Home Games & Partners', () => {
   const sitemap = read('src/lib/seo/sitemapBuilders.mjs');
   assert.ok(sitemap.includes("'/hub/home-games/host-guide'"), 'sitemap missing host-guide');
-  assert.ok(sitemap.includes("'/hub/home-games/partners'"), 'sitemap missing partners');
+  assert.ok(sitemap.includes("'/club-commander/home-game-partners'"), 'sitemap missing partners');
 
   const indexNow = read('scripts/seo/ping-indexnow.mjs');
-  for (const p of ['/hub/home-games', '/hub/home-games/in', '/hub/home-games/host-guide', '/hub/home-games/partners', '/club-commander/home-game-and-league-software']) {
+  for (const p of ['/hub/home-games', '/hub/home-games/in', '/hub/home-games/host-guide', '/club-commander/home-game-partners', '/club-commander/home-game-and-league-software']) {
     assert.ok(indexNow.includes(`'${p}'`), `ping-indexnow missing ${p}`);
   }
 
   const warmer = read('scripts/seo/warm-edge-cache.mjs');
-  assert.ok(warmer.includes("'/hub/home-games/partners'"), 'warmer missing partners');
+  assert.ok(warmer.includes("'/club-commander/home-game-partners'"), 'warmer missing partners');
   assert.ok(warmer.includes("'/hub/home-games/in'"), 'warmer missing in');
 
   const canary = read('scripts/seo/audit-live-schema-and-ttfb.mjs');
-  assert.ok(canary.includes("'/hub/home-games/partners'"), 'canary missing partners');
+  assert.ok(canary.includes("'/club-commander/home-game-partners'"), 'canary missing partners');
   assert.ok(canary.includes("'/hub/home-games/in'"), 'canary missing in');
   const canaryEntries = canary.match(/^\s*'\/[^']*'/gm) || [];
   assert.ok(canaryEntries.length >= 24, `expected >= 24 canary URLs, got ${canaryEntries.length}`);
 
   const commanderKit = read('src/components/commander/ClubCommanderSeoFooterKit.jsx');
-  assert.ok(commanderKit.includes("'/hub/home-games/partners'"), 'ClubCommanderSeoFooterKit missing partners link');
+  assert.ok(commanderKit.includes("'/club-commander/home-game-partners'"), 'ClubCommanderSeoFooterKit missing partners link');
 
   const llms = read('public/llms.txt');
-  assert.ok(llms.includes('https://smarter.poker/hub/home-games/partners'), 'llms.txt missing partners');
+  assert.ok(llms.includes('https://smarter.poker/club-commander/home-game-partners'), 'llms.txt missing partners');
   assert.ok(llms.includes('https://smarter.poker/hub/home-games/host-guide'), 'llms.txt missing host-guide');
 });

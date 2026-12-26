@@ -12,7 +12,7 @@ export const HOME_GAME_MESH_LINKS = [
   { href: '/hub/home-games/near-me', label: 'Home Games Near Me' },
   { href: '/hub/home-games/in', label: 'Home Games By State' },
   { href: '/hub/home-games/host-guide', label: 'Home Game Host Guide' },
-  { href: '/hub/home-games/partners', label: 'Partner Badges & Embeds' },
+  { href: '/club-commander/home-game-partners', label: 'Partner Badges & Embeds' },
   { href: '/features/home-poker-games', label: 'Home Poker Games Features' },
   { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Game Software' },
   { href: '/club-commander/demo', label: 'Club Commander Live Demo' },
@@ -36,7 +36,7 @@ export default function HomeGameSeoFooterKit({
   quickAnswerLabel = 'Quick Answer: Poker Home Games & Club Commander Software (2027)',
   links = [
     { href: '/hub/home-games/in', label: 'Browse Home Games By State' },
-    { href: '/hub/home-games/partners', label: 'Home Game Partner Badges & Embeds' },
+    { href: '/club-commander/home-game-partners', label: 'Home Game Partner Badges & Embeds' },
     { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Game Software' },
     { href: '/tools/home-game-director', label: 'Free Blind Clock & Payout Splitter' },
   ],
@@ -72,7 +72,7 @@ export default function HomeGameSeoFooterKit({
           primaryLabel="Explore Club Commander Home Games"
           primaryHref="/club-commander/home-game-and-league-software"
           secondaryLabel="Get Free Partner Badges & Embeds"
-          secondaryHref="/hub/home-games/partners"
+          secondaryHref="/club-commander/home-game-partners"
         />
       </div>
 

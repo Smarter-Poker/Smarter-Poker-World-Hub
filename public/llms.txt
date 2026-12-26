@@ -385,7 +385,7 @@ City and state directories connecting poker players with verified local home gam
 - Home games by state: https://smarter.poker/hub/home-games/in
 - Home games near me: https://smarter.poker/hub/home-games/near-me
 - Home game host guide: https://smarter.poker/hub/home-games/host-guide
-- Home game partner badges & embeds: https://smarter.poker/hub/home-games/partners (Markdown: https://smarter.poker/hub/home-games/partners?format=md)
+- Home game partner badges & embeds: https://smarter.poker/club-commander/home-game-partners (Markdown: https://smarter.poker/club-commander/home-game-partners?format=md)
 
 ### 15. Poker Arena (Club Arena)
 Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck, Pineapple), multi-table tournaments, hand histories and replays, player statistics, leaderboards, unions between clubs, a club cashier and chip ledger, agent tools and full club management. Diamond Arena is a selection inside Poker Arena with automatic membership. Funded Diamond games are not open for play yet.

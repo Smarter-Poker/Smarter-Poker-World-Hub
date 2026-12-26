@@ -39,7 +39,7 @@ export default function HomeGameHostGuide() {
         <div className="hg-guide-actions">
           <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Host A Game</Link>
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
-          <Link href="/hub/home-games/partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
+          <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>
         <HomeGameSeoFooterKit
           canonicalPath={HOST_GUIDE_PATH}
