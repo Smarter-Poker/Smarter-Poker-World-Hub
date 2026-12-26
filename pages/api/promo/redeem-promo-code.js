@@ -5,7 +5,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, PAID_PROMO_REWARD_TYPES, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, PAID_PROMO_REWARD_TYPES, phoneIsVerified, promoRewardNeedsPhone, PROMO_PHONE_REFUSAL, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -74,22 +74,10 @@ export default async function handler(req, res) {
           }
 
           // 2b. Phone verification gate for diamond promo codes
-          const needsPhone = (type, value) => ['signup_bonus', 'diamonds'].includes(type) && value >= 500;
-          const phoneRefusal = () => res.status(403).json({
-              success: false,
-              error: 'Phone verification required to redeem diamond promo codes. Please verify your phone number in Settings.',
-              requiresPhoneVerification: true,
-          });
+          const phoneRefusal = () => res.status(403).json(PROMO_PHONE_REFUSAL);
           let phoneVerified = null;
-          const readPhoneVerified = async () => {
-              const { data: userProfile } = await getSupabase()
-                  .from('profiles')
-                  .select('phone_verified')
-                  .eq('id', userId)
-                  .maybeSingle();
-              return userProfile?.phone_verified === true;
-          };
-          if (needsPhone(promo.reward_type, promo.reward_value)) {
+          const readPhoneVerified = () => phoneIsVerified(getSupabase(), userId);
+          if (promoRewardNeedsPhone(promo.reward_type, promo.reward_value)) {
               phoneVerified = await readPhoneVerified();
               if (!phoneVerified) return phoneRefusal();
           }
@@ -141,7 +129,7 @@ export default async function handler(req, res) {
               await undoRedemption('this reward type pays nothing');
               return res.status(400).json({ success: false, error: PROMO_REWARD_NOT_AVAILABLE_MESSAGE });
           }
-          if (phoneVerified !== true && needsPhone(promo.reward_type, promo.reward_value) && !(await readPhoneVerified())) {
+          if (phoneVerified !== true && promoRewardNeedsPhone(promo.reward_type, promo.reward_value) && !(await readPhoneVerified())) {
               await undoRedemption('phone verification required');
               return phoneRefusal();
           }

@@ -11,6 +11,7 @@
 | More than two promotional texts a month were possible | The chip notices counted only their own, and `news` texts were not recorded | Every text is recorded, and both senders ask one count | `one-promotional-message-a-day.law`, `low-chips-notice.test` |
 | Promo codes answered success and gave nothing | Reward types nobody pays fell through to "applied" | One list of paid types (`PAID_PROMO_REWARD_TYPES`); others are refused at sign-up, refused at redemption with the use given back, and cannot be created | `promo-code-cap-and-vip-date...test` |
 | A self-excluded player could be sent a promotion | Only the chip notices read `responsible_gaming_limits` | The gate and the broadcast read it too, and stop when it cannot be read | `every-promo-sender-passes-the-gate.law` |
+| Settings paid a code of 500 Diamonds or more without a verified phone | Only the sign-up route asked | One rule in `promoRedemption.js`, asked by both | `promo-code-cap-and-vip-date...test` |
 
 **Database work left**
 

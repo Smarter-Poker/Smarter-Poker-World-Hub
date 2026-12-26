@@ -35,7 +35,7 @@ import { readFileSync } from 'node:fs';
 import { createRouteContext, loadModule, loadSmsStack, response, fakeSupabase, strictLimiter } from './helpers/api-route-vm.mjs';
 import * as leadPhoneMatch from '../src/lib/meta/leadPhoneMatch.mjs';
 import * as promoGuessLimits from '../src/lib/promo/promoGuessLimits.mjs';
-import { PAID_PROMO_REWARD_TYPES, PROMO_REWARD_NOT_AVAILABLE_MESSAGE } from '../src/lib/promo/promoRedemption.js';
+import * as promoRules from '../src/lib/promo/promoRedemption.js';
 
 const ENV = {
     SUPABASE_SERVICE_ROLE_KEY: 'unit-test',
@@ -363,8 +363,7 @@ function promoWorld(limiter = strictLimiter(), lockout = lockoutCounter()) {
 }
 
 function promoRedemptionDouble(db, claims) {
-    return {
-        PAID_PROMO_REWARD_TYPES, PROMO_REWARD_NOT_AVAILABLE_MESSAGE,
+    return { ...promoRules,
         claimPromoCode: async (_db, code, userId) => {
             claims.push({ code, userId });
             const row = db.tables.promo_codes.find((p) => p.code === code);

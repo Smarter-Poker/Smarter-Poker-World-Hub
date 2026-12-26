@@ -10,7 +10,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, phoneIsVerified, promoRewardNeedsPhone, PROMO_PHONE_REFUSAL, PROMO_REWARD_NOT_AVAILABLE_MESSAGE, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -117,6 +117,11 @@ export default async function handler(req, res) {
           if (promo.reward_type !== 'diamonds') {
               await undoRedemption('this reward type pays nothing here');
               return res.status(400).json({ success: false, error: PROMO_REWARD_NOT_AVAILABLE_MESSAGE });
+          }
+
+          if (promoRewardNeedsPhone(promo.reward_type, promo.reward_value) && !(await phoneIsVerified(getSupabase(), user.id))) {
+              await undoRedemption('phone verification required');
+              return res.status(403).json(PROMO_PHONE_REFUSAL);
           }
 
           // BUG #264 FIX: Use atomic RPC instead of read-modify-write

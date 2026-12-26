@@ -250,6 +250,17 @@ for (const path of ROUTES) {
         }
     });
 
+    test(`restricted: ${name} pays a large code only to a verified phone, and gives the use back`, async () => {
+        // Settings had no such check, so it was the way around the one at sign-up.
+        const db = database({ promo: diamondsCode({ reward_value: 500, max_uses: 1 }), profiles: players(1, { phone_verified: false }) });
+        const redeem = await loadRoute(path, db);
+        const refused = await redeem(userId(1), 'FIVER');
+        assert.deepEqual([refused.statusCode, refused.body.requiresPhoneVerification, db.paid.length], [403, true, 0]);
+        assert.deepEqual([db.tables.promo_codes[0].times_used, db.tables.promo_code_redemptions.length], [0, 0]);
+        db.tables.profiles[0].phone_verified = true;
+        assert.equal((await redeem(userId(1), 'FIVER')).statusCode, 200);
+    });
+
     test(`restricted: ${name} counts every use of an uncapped code (no lost updates)`, async () => {
         const db = database({ promo: diamondsCode({ max_uses: null }), profiles: players(5) });
         const redeem = await loadRoute(path, db);
