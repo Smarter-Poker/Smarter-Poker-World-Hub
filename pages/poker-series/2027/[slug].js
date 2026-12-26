@@ -385,8 +385,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
         <SmarterExitIntentOffer
           context={`poker-series-2027-${schedule.slug}`}
           redirectPath={canonicalPath}
-          headline={`Before You Go: Track ${schedule.shortName} Dates & Claim 500 Diamonds`}
-          subline="Create Your Free Smarter.Poker Account To Save 2027 Series Schedules, ICM Spots, And Join KINGS CLUB."
+          subline={`Create Your Free Smarter.Poker Account To Save ${schedule.shortName} Dates, ICM Spots, And Join KINGS CLUB.`}
         />
       </main>
     </div>
