@@ -1855,8 +1855,8 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
           {showHelp && (
             <section className={styles.helpPanel} aria-label="Using Your Wallet">
               <strong>Using Your Wallet</strong>
-              <p>Buy Diamonds opens the store. To send Diamonds, choose a friend and an amount, then review the transfer before confirming.</p>
-              <p>Filter your history by date or type. Search checks loaded transactions. Select a row to see the receipt or copy it. Stats shows your lifetime activity.</p>
+              <p>Buy Diamonds Opens The Store. To Send Diamonds, Choose A Friend And An Amount, Then Review Before Confirming.</p>
+              <p>Search Checks Loaded Transactions. Filter By Date Or Type. Select A Row To View Or Copy A Receipt. Stats Shows Lifetime Activity.</p>
             </section>
           )}
           <div className={styles.membership}>
