@@ -271,8 +271,7 @@ test('marketplace account actions use restrained readable controls without chang
   assert.match(ORDERS, /View Receipt/);
   assert.match(WISHLIST, /accountControls\.actionDanger/);
   assert.match(WISHLIST, /View Live Item/);
-  assert.doesNotMatch(RECEIPT, /Back To Orders/);
-  assert.match(RECEIPT, /label: 'Orders', href: '\/hub\/diamond-store\/orders'/);
+  assert.match(RECEIPT, /Back To Orders/);
   assert.match(RECEIPT, /Retry Receipt Verification/);
   assert.match(RECEIPT, /Track Package On Carrier Site/);
 });

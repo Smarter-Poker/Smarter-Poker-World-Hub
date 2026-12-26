@@ -55,9 +55,7 @@ export async function addNewsBookmark(userId, articleId, articleData = {}) {
         user_id: userId,
         article_id: articleId,
         article_title: articleData.title || null,
-        article_url: articleData.url || null,
-        article_source: articleData.source || null,
-        thumbnail_url: articleData.thumbnail || null
+        article_source: articleData.source || null
     };
 
     try {

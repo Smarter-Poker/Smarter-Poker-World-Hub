@@ -24,10 +24,7 @@ written. It now reads all app folders against a copy of the live schema, refuses
 unknown table, and follows column lists and rows held in constants. On the code
 before this change it reports every fault in the table that names a column.
 
-**The database half, installed the same day** (20261226174122, 20261226174314,
-20261226174340): a player is told when their friend request is accepted or their
-comment answered; declining leaves the requester following you; a report can be read
-only by the player who filed it; a training leak alert is saved; a saved article keeps
-its link and picture; and game predictions read one index entry instead of 1.1 million
-rows. The friend notice had a working function all along: the trigger that ran it was
-gone, and nothing noticed, because no check looked for it.
+**Still needs a database change** (written, not installed): telling a player their
+friend request was accepted or their comment answered, the follow left behind by a
+declined request, saving a training leak alert, hiding a report from the player it is
+about, and the index that stops game predictions timing out.

@@ -5827,10 +5827,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .venue-faq__item {
           border: 3px solid transparent;
-          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
-          border-radius: var(--sd-body-radius);
-          outline: var(--sd-body-outline);
-          outline-offset: var(--sd-body-offset);
+          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
           background: #06111d padding-box;
         }
         .venue-faq__question {

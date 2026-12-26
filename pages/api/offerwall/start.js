@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   const country = String(req.headers?.['x-vercel-ip-country'] || '').trim().toUpperCase();
   const [terms, standing] = await Promise.all([
     listedTermsFor(supabase, { userId: stableId, provider: body.provider, offerId, proof: body.listingProof }),
-    taskStanding(supabase, { provider: body.provider, offerId, country, review: 'start' }),
+    taskStanding(supabase, { provider: body.provider, offerId, country }),
   ]);
   if (standing === 'ended') return res.status(410).json(TASK_ENDED);
   if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);

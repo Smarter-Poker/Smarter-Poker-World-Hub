@@ -1960,10 +1960,7 @@ export default function TriviaStudyDeck() {
                         gap: 12px;
                         padding: 14px 16px;
                         border: 3px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
                         background: var(--sd-navy, #0a1829);
                         box-shadow: inset 0 1px 0 rgb(242 247 255 / 14%);
                     }
@@ -1998,10 +1995,7 @@ export default function TriviaStudyDeck() {
                         height: 100%;
                         padding: 10px 12px;
                         border: 2px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
                         background: var(--sd-control, #0e2236);
                         color: #bdd0e2;
                         font-size: 13px;
@@ -2015,10 +2009,7 @@ export default function TriviaStudyDeck() {
                         transform: scale(0.985);
                     }
                     .study-mode-tab--active {
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
                         background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
@@ -2042,10 +2033,7 @@ export default function TriviaStudyDeck() {
                         gap: 12px;
                         padding: 12px 14px;
                         border: 3px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
                         background: var(--sd-navy, #0a1829);
                         box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
                     }
@@ -2081,10 +2069,7 @@ export default function TriviaStudyDeck() {
                         gap: 10px;
                         padding: 12px 14px;
                         border: 3px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
                         background: var(--sd-navy, #0a1829);
                     }
                     .study-drill__progress {
@@ -2105,10 +2090,7 @@ export default function TriviaStudyDeck() {
                         min-height: 44px;
                         padding: 11px 14px;
                         border: 2px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
                         background: var(--sd-control, #0e2236);
                         color: #f2f7ff;
                         font-size: 14px;
@@ -2143,10 +2125,7 @@ export default function TriviaStudyDeck() {
                         gap: 14px;
                         padding: 18px;
                         border: 3px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
                         background: var(--sd-navy, #0a1829);
                         box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
                     }
@@ -2327,19 +2306,13 @@ export default function TriviaStudyDeck() {
                         text-decoration: none;
                         cursor: pointer;
                         border: 2px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
                         background: var(--sd-control, #0e2236);
                         color: #f2f7ff;
                         touch-action: manipulation;
                     }
                     .study-btn--drill-cta {
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
                         background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
@@ -2348,10 +2321,7 @@ export default function TriviaStudyDeck() {
                         cursor: not-allowed;
                     }
                     .study-btn--flip {
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
                         background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
@@ -2368,10 +2338,7 @@ export default function TriviaStudyDeck() {
                         color: #f2f7ff;
                     }
                     .study-btn--train {
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
                         background: var(--sd-cobalt, #0c4ea9);
                         color: #f2f7ff;
                     }
@@ -2392,10 +2359,7 @@ export default function TriviaStudyDeck() {
                         min-height: 44px;
                         padding: 10px 12px;
                         border: 2px solid transparent;
-                        border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch);
-                        border-radius: var(--sd-body-radius);
-                        outline: var(--sd-body-outline);
-                        outline-offset: var(--sd-body-offset);
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
                         background: var(--sd-control, #0e2236);
                         color: #f2f7ff;
                         font-size: 13px;

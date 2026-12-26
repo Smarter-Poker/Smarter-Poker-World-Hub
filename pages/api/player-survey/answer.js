@@ -3,9 +3,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { SURVEY_ANSWER_LIMIT } from '../../../src/lib/playerSurvey/requestBudget.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
-import { SURVEY_VERSION } from '../../../src/lib/playerSurvey/constants.mjs';
-import { currentDraft, readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
-import { answerIssue, isWholeAnswer, sanitizeValue } from '../../../src/lib/playerSurvey/quality.mjs';
+import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
+import { answerIssue, sanitizeValue } from '../../../src/lib/playerSurvey/quality.mjs';
 import { QUESTION_BY_ID } from '../../../src/lib/playerSurvey/questions.mjs';
 
 function getDb() {
@@ -35,11 +34,10 @@ export default async function handler(req, res) {
   try {
     const questionId = String(req.body?.questionId || '');
     const question = QUESTION_BY_ID[questionId];
-    if (!Object.hasOwn(QUESTION_BY_ID, questionId)) return res.status(400).json({ error: 'Unknown question.' });
+    if (!question) return res.status(400).json({ error: 'Unknown question.' });
 
     const row = await readSurveyRow(db, userId);
-    if (!row || row.status !== 'in_progress' || row.rewarded_at || row.quality_passed
-        || (req.body?.attemptNumber != null && req.body.attemptNumber !== row.attempt_count)) {
+    if (!row || row.status !== 'in_progress') {
       return res.status(409).json({ error: 'No survey is in progress.' });
     }
     const { data: attempt, error } = await db
@@ -51,17 +49,7 @@ export default async function handler(req, res) {
     if (error) throw error;
     if (!attempt || attempt.completed_at) return res.status(409).json({ error: 'No survey is in progress.' });
 
-    const { order, answers } = currentDraft(attempt);
-    // Only previously saved answers and the next open question are on screen.
-    // Jumping ahead would count the entire attempt as time spent reading it.
-    if (answers[questionId] == null && order.find((id) => answers[id] == null) !== questionId) {
-      return res.status(409).json({ error: 'Survey Changed. Reload To Resume.' });
-    }
-    const input = question.optional && req.body?.value === '' ? 'prefer_not' : req.body?.value;
-    if (!order.includes(questionId) || !isWholeAnswer(question, input)) {
-      return res.status(400).json({ error: 'Please Choose A Valid Answer.', questionId });
-    }
-    const value = sanitizeValue(question, input);
+    const value = sanitizeValue(question, req.body?.value);
     const issue = answerIssue(question, value, attempt.answers || {});
     if (issue) return res.status(400).json({ error: issue, questionId });
 
@@ -69,28 +57,24 @@ export default async function handler(req, res) {
     const shownAt = attempt.shown_at && typeof attempt.shown_at === 'object' ? { ...attempt.shown_at } : {};
     const started = shownAt[questionId] ? new Date(shownAt[questionId]).getTime() : new Date(attempt.started_at).getTime();
     const elapsed = Math.max(0, now - started);
-    answers[questionId] = value;
+    const answers = { ...(attempt.answers || {}), [questionId]: value };
     const timings = { ...(attempt.timings_ms || {}), [questionId]: elapsed };
 
+    const order = Array.isArray(attempt.question_order) ? attempt.question_order : [];
     const nextId = order.find((id) => answers[id] == null);
     if (nextId && !shownAt[nextId]) shownAt[nextId] = new Date(now).toISOString();
 
-    const { data: saved, error: updateAttempt } = await db.from('player_profile_survey_attempts').update({
-      survey_version: SURVEY_VERSION,
-      question_order: order,
+    const { error: updateAttempt } = await db.from('player_profile_survey_attempts').update({
       answers,
       timings_ms: timings,
       shown_at: shownAt,
-    }).eq('id', attempt.id).eq('user_id', userId).is('completed_at', null)
-      .eq('timings_ms', JSON.stringify(attempt.timings_ms || {})).select('id');
+    }).eq('id', attempt.id);
     if (updateAttempt) throw updateAttempt;
-    if (!saved?.length) return res.status(409).json({ error: 'Survey Changed. Reload To Resume.' });
 
     const { error: updateSurvey } = await db.from('player_profile_survey').update({
-      survey_version: SURVEY_VERSION,
       answers,
       updated_at: new Date(now).toISOString(),
-    }).eq('user_id', userId).eq('status', 'in_progress').eq('attempt_count', attempt.attempt_number);
+    }).eq('user_id', userId);
     if (updateSurvey) throw updateSurvey;
 
     return res.status(200).json({

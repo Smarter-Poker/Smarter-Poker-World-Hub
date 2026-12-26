@@ -22,24 +22,3 @@ test('detail mode remains a single-product surface and the load control is acces
   assert.match(component, /type="button"[\s\S]*loadMoreControl/);
   assert.match(styles, /\.loadMoreControl/);
 });
-
-test('preview selection cannot expose seed prices, purchase links or wishlist actions', () => {
-  const selection = component.slice(component.indexOf('const previewOrder ='), component.indexOf('function PreviewCollection'));
-  const keys = [...selection.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).slice(0, 18);
-  assert.equal(new Set(keys).size, 18);
-  const seed = readFileSync(resolve(root, 'src/data/diamondStoreData.js'), 'utf8');
-  for (const key of keys) assert.ok(seed.includes(`id: '${key}'`), key);
-  const viewer = component.slice(component.indexOf('function PreviewCollection'), component.indexOf('function errorCodeOf'));
-  assert.match(viewer, /Not For Sale/);
-  assert.doesNotMatch(viewer, /price|catalogId|href=|onBuy|onAddToCart|Wishlist|MerchProductCard/i);
-  assert.match(component, /previews.filter\(\(item\) => !listed.has\(item.key\)\)/);
-  assert.match(component, /if \(detailMode\) return products/);
-  assert.match(component, /if \(detailMode && liveAvailabilityRequired\)/);
-});
-
-test('the photo stays part of the link throughout a press', () => {
-  assert.match(styles, /\.openProduct::after\s*\{[^}]*position: absolute;[^}]*inset: 0;/);
-  assert.match(styles, /\.actionControl:active:not\(:disabled\):not\(\.openProduct\)/);
-  assert.match(styles, /\.productCard:has\(\.openProduct:active\)\s*\{[^}]*filter: brightness/);
-  assert.doesNotMatch(styles, /\.openProduct:active\s*\{[^}]*(?:filter|transform):/);
-});

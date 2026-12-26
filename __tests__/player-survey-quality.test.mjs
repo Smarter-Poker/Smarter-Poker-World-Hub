@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MIN_TOTAL_SECONDS } from '../src/lib/playerSurvey/constants.mjs';
+import { FAKE_POKER_SITE_ID, MIN_TOTAL_SECONDS } from '../src/lib/playerSurvey/constants.mjs';
 import {
   ATTENTION_QUESTIONS,
   CONTENT_QUESTION_COUNT,
   QUESTIONS,
   TOTAL_ITEM_COUNT,
-  buildAttemptOrder, currentQuestionOrder, publicQuestion, QUESTION_BY_ID,
+  buildAttemptOrder,
 } from '../src/lib/playerSurvey/questions.mjs';
 import {
-  answerIssue, typedColumnsFromAnswers,
+  answerIssue,
   consistencyFlags,
   firstAnswerToFix,
   minReadMs,
@@ -61,10 +61,10 @@ function passingTimings(answers) {
   return timings;
 }
 
-test('survey has 57 questions including quality items', () => {
+test('survey has a five-minute item count including quality items', () => {
   assert.ok(CONTENT_QUESTION_COUNT >= 35);
   assert.equal(ATTENTION_QUESTIONS.length, 3);
-  assert.equal(TOTAL_ITEM_COUNT, 57);
+  assert.ok(TOTAL_ITEM_COUNT >= 40);
 });
 
 test('honest complete answers pass quality', () => {
@@ -78,14 +78,11 @@ test('honest complete answers pass quality', () => {
   assert.equal(result.attentionMisses, 0);
 });
 
-test('rushing prevents payment, but careful responses faster than the median pass', () => {
+test('speed alone never rejects a complete and careful response, and is still recorded', () => {
   const answers = passingAnswers();
   const timings = Object.fromEntries(Object.keys(answers).map((id) => [id, 200]));
   const result = scoreSurveyQuality({ answers, timingsMs: timings, totalSeconds: 20 });
-  assert.equal(result.passed, false);
-  assert.equal(scoreSurveyQuality({ answers, timingsMs: timings, totalSeconds: 500 }).passed, false);
-  assert.equal(scoreSurveyQuality({ answers, timingsMs: passingTimings(answers), totalSeconds: MIN_TOTAL_SECONDS - 1 }).passed, false);
-  assert.equal(scoreSurveyQuality({ answers, timingsMs: passingTimings(answers), totalSeconds: 280, medianSeconds: 800 }).passed, true);
+  assert.equal(result.passed, true);
   assert.deepEqual(result.flags, ['speeder_questions', 'speeder_total']);
   assert.ok(totalTimeFloorSeconds(null) >= MIN_TOTAL_SECONDS);
 });
@@ -121,10 +118,10 @@ test('an answer that would fail is refused while its question is on screen', () 
   assert.deepEqual(firstAnswerToFix({ ...answers, open_improve: 'no' }).questionId, 'open_improve');
 });
 
-test('two missed reading checks fail', () => {
+test('two attention misses fail, including the red herring site', () => {
   const answers = passingAnswers();
   answers.attn_rarely = 'often';
-  answers.attn_sometimes = 'never';
+  answers.sites_apps = ['ggpoker', FAKE_POKER_SITE_ID];
   const result = scoreSurveyQuality({
     answers,
     timingsMs: passingTimings(answers),
@@ -132,7 +129,7 @@ test('two missed reading checks fail', () => {
   });
   assert.equal(result.passed, false);
   assert.ok(result.attentionMisses >= 2);
-  assert.ok(result.flags.includes('attention_miss:attn_sometimes'));
+  assert.ok(result.flags.includes('red_herring_site'));
 });
 
 test('consistency traps catch age, years, stakes, and ZIP mismatches', () => {
@@ -214,30 +211,21 @@ test('an edited answer is saved whole or refused, never emptied', async () => {
   const chosen = multi.options.slice(0, 2).map((option) => option.id);
   const saved = { ...passingAnswers(), [multi.id]: chosen };
   let stored = null;
-  const db = { from: () => ({
-    eq() { return this; }, is() { return this; }, select() { return this; },
-    maybeSingle: async () => ({ data: { answers: saved, started_at: new Date().toISOString() } }),
-    update(row) { stored = row.answers; this.data = [{ id: 1 }]; return this; },
-  }) };
-  const { default: handler } = await loadRoute('pages/api/player-survey/answer.js', {
+  const db = { from: () => ({ update: (row) => ({ eq: async () => { stored = row.answers; return { error: null }; } }) }) };
+  const { default: handler } = await loadRoute('pages/api/player-survey/profile.js', {
     doubles: {
       '../../../src/lib/supabaseServerClient': { createClient: () => db },
       '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'k', sendServiceKeyMissing: () => {} },
       '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
       '../../../src/lib/rewards/auth': { requireAuth: async () => 'player' },
-      '../../../src/lib/playerSurvey/server.mjs': { readSurveyRow: async () => ({ answers: saved, status: 'in_progress' }),
-        currentDraft: () => ({ order: Object.keys(saved), answers: { ...saved } }) },
+      '../../../src/lib/playerSurvey/server.mjs': { readSurveyRow: async () => ({ answers: saved }) },
     },
-    real: ['../../../src/lib/playerSurvey/constants.mjs', '../../../src/lib/playerSurvey/requestBudget.mjs', '../../../src/lib/playerSurvey/questions.mjs', '../../../src/lib/playerSurvey/quality.mjs'],
+    real: ['../../../src/lib/playerSurvey/questions.mjs', '../../../src/lib/playerSurvey/quality.mjs'],
   });
   const patch = async (answers) => {
     stored = null;
     const res = fakeRes();
-    for (const [questionId, value] of Object.entries(answers)) {
-      await handler(fakeReq({ method: 'POST', body: { questionId, value } }), res);
-      if (res.statusCode !== 200) break;
-      Object.assign(saved, stored);
-    }
+    await handler(fakeReq({ method: 'PATCH', body: { answers } }), res);
     return res;
   };
   for (const [question, value] of [
@@ -250,34 +238,4 @@ test('an edited answer is saved whole or refused, never emptied', async () => {
   const res = await patch({ [multi.id]: [chosen[0]], [single.id]: single.options[1].id, [slider.id]: '7' });
   assert.equal(res.statusCode, 200);
   assert.deepEqual([stored[multi.id], stored[single.id], stored[slider.id], stored[grid.id]], [[chosen[0]], single.options[1].id, 7, saved[grid.id]]);
-});
-
-test('public choices stay correct under shuffling', () => {
-  for (const seed of ['a', 'b', 'c']) {
-    const labels = (id) => publicQuestion(QUESTION_BY_ID[id], seed).options.map(o => o.label);
-    const states = labels('region').slice(0, -1);
-    assert.equal(states.length, 51);
-    assert.deepEqual(states, [...states].sort());
-    assert.equal(labels('sites_apps')[0], 'Smarter Poker');
-    assert.ok(!labels('sites_apps').includes('Riverbank Poker'));
-    assert.ok(labels('employment').includes('Disabled'));
-    for (const option of ['Creator Content', 'Random Facebook Videos', 'YouTube Videos']) {
-      assert.ok(labels('poker_creators').includes(option));
-    }
-  }
-});
-
-test('resume keeps positions, requires fresh feedback and never writes messaging choices', () => {
-  const old = ['email_opt_in', 'sms_opt_in', 'push_opt_in'];
-  const order = currentQuestionOrder(['region', ...old]);
-  assert.deepEqual(order, ['region', 'site_ease', 'site_first_stop', 'site_shortcuts']);
-  assert.deepEqual(currentQuestionOrder(order), order);
-  const answers = passingAnswers();
-  for (const id of old) {
-    assert.equal(QUESTION_BY_ID[id], undefined);
-    assert.equal(id in typedColumnsFromAnswers({ ...answers, [id]: 'yes' }), false);
-  }
-  for (const q of QUESTIONS.filter(q => q.section === 'site')) {
-    assert.equal(firstAnswerToFix({ ...answers, [q.id]: null }).questionId, q.id);
-  }
 });

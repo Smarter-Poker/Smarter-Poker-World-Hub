@@ -45,7 +45,7 @@ test('reward detail readouts describe earnings rather than purchase settlement',
   ]);
   assert.match(detail, /diamondLabel = 'Diamond Settlement'/);
   assert.match(detail, /const copyDiamondLabel = marketplaceCopy\(diamondLabel\)/);
-  assert.match(detail, /<small><Gem size=\{16\} aria-hidden="true" \/>\{copyDiamondLabel\}<\/small>/);
+  assert.match(detail, /<small>\{copyDiamondLabel\}<\/small>/);
   assert.match(detail, /securityCopy = 'Card checkout is handled by Stripe/);
   assert.match(detail, /fetchPriority="high"/);
   assert.match(reward, /diamondLabel="Reward Value"/);

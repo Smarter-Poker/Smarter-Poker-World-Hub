@@ -11,7 +11,6 @@
 import { ensureOfferwallAdaptersLoaded, getOfferwallAdapter } from './adapters/index.mjs';
 import { clearSharedFeedCaches, offerOpenIn, PARTNER_ENDED_REASON } from './feedIntelligence.mjs';
 import { CATALOG_COUNTRY } from './engine/registry.mjs';
-import { reviewedTask } from './reviewedTasks.mjs';
 import { rawOfferId } from './listedTerms.mjs';
 
 export const ASK_MS = 1200;
@@ -46,7 +45,7 @@ async function askPartner(provider, offerId, { env, fetchImpl, now }) {
 
 async function readRow(supabase, id) {
   try {
-    const { data, error } = await supabase.from('micro_task_offers').select('id, provider, offer_id, title, category, description, requirements, payout_diamonds, milestones, tracking_url, status, hidden_reason, geo').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('micro_task_offers').select('status, hidden_reason, geo').eq('id', id).maybeSingle();
     return error ? null : data || null;
   } catch {
     return null;
@@ -68,26 +67,14 @@ async function markEnded(supabase, id) {
   }
 }
 
-export async function taskStanding(supabase, { provider: rawProvider, offerId: rawId, country = '', review = null }, {
+export async function taskStanding(supabase, { provider: rawProvider, offerId: rawId, country = '' }, {
   env = process.env, fetchImpl = fetch, now = Date.now(),
 } = {}) {
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
-  if (review && (!provider || !offerId || offerId === 'wall')) return 'ended';
-  if (review && (provider === 'smarterpoker' || provider === 'smarter')) {
-    return review === 'start' && ['player-survey', 'player_profile_survey'].includes(offerId) ? 'open' : 'ended';
-  }
   if (!provider || !offerId || offerId === 'wall' || provider === 'smarterpoker' || provider === 'smarter') return 'open';
   const id = `${provider}:${offerId}`;
-  const row = await readRow(supabase, id);
-  if (review) {
-    if (!reviewedTask(row) || row.id !== id) return 'ended';
-    if (review !== 'start') {
-      await ensureOfferwallAdaptersLoaded();
-      if (!review(row)) return 'ended';
-    }
-  }
-  const listed = await askPartner(provider, offerId, { env, fetchImpl, now });
+  const [row, listed] = await Promise.all([readRow(supabase, id), askPartner(provider, offerId, { env, fetchImpl, now })]);
   if (listed === false) {
     if (row && row.status !== 'expired') await markEnded(supabase, id);
     return 'ended';

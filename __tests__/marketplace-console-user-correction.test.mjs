@@ -150,13 +150,12 @@ test('Marketplace keeps its existing route navigation instead of standalone obje
     return source.slice(start, end + 1);
   };
   // The module's tab rule is layout only; paint comes from .sd-tabs.
-  const storeTab = cssRule(showcaseStyles, '\n.tabs .tab {');
+  const storeTab = cssRule(showcaseStyles, '\n.tab {');
   assert.doesNotMatch(storeTab, /url\(|\.png|\.webp|background|border(?:-image)?\s*:/);
   assert.doesNotMatch(showcaseStyles, /\.tab\s*\{[\s\S]*?navigation\/nav-shell\.(?:png|webp)/);
   for (const label of ['Marketplace', 'Cart', 'Orders', 'Wishlist']) {
     assert.match(commerceNav, new RegExp(`>\\s*${label}\\s*<`));
   }
-  assert.equal((commerceNav.match(/variant !== 'pageFooter' && <MarketplaceRouteIcon/g) || []).length, 4);
   assert.doesNotMatch(commerceNav, /lucide-react|<(?:Store|ShoppingCart|ReceiptText|Heart)\b/);
   assert.doesNotMatch(commerceNav, /target\s*=\s*["']_blank["']/);
   assert.match(commerceNav, /variant = 'default'/);
@@ -328,7 +327,6 @@ test('standard rewards preserve catalog taxonomy without floating icon overlays'
 
   assert.match(catalog, /icon:\s*r\.icon/);
   assert.doesNotMatch(diamondStore, /MarketplaceRewardIcon|reward\.icon/);
-  assert.equal((commerceNav.match(/variant !== 'pageFooter' && <MarketplaceRouteIcon/g) || []).length, 4);
   assert.doesNotMatch(commerceNav, /lucide-react|<Store\b|<ShoppingCart\b|<ReceiptText\b|<Heart\b/);
 
   const liveRewardCopy = [

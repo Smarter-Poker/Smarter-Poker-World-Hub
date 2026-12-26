@@ -22,7 +22,7 @@ const NOISE = [
   /\bcomplete all (?:the\s+)?(?:steps|tasks) (?:listed|below)\b\.?/gi,
   /\bearn rewards along the way\b\.?/gi,
   /\bfollow the (?:easy |simple )?instructions on the next page\b\.?/gi,
-  /\b(?:install|register|sign up)\s*(?:&|and)\s*(?:follow instructions|complete(?=\s*(?:[.!?]|$)))\b\.?/gi,
+  /\b(?:install|register|sign up)\s*(?:&|and)\s*(?:follow instructions|complete)\b\.?/gi,
   /\(?\bnew users? only\b\)?\.?/gi,
   /\b(?:us|uk|ca) users only\b\.?/gi,
   /\bone account per person\b\.?/gi,
@@ -212,13 +212,5 @@ export function whatToDo(offer = {}, { device = '', ownSurvey = false } = {}) {
   // "Redeem a reward" alone hides that an account comes first.
   if (steps.length === 1 && offer?.category === 'signups'
     && !/\b(?:register|sign up|account|enter|submit|registration|apply|application|answer|install|reward now|complete survey|details)\b/i.test(steps[0])) steps.unshift(SIGN_UP);
-  // A lead-in such as "Choose any survey and answer honestly" must not
-  // push the actual number of required surveys off the card.
-  if (steps.length > MAX_STEPS && offer.category === 'surveys') {
-    const required = steps.find(step => /\b(?:complete|finish|answer)\s+\d+\s+(?:short\s+)?surveys?\b/i.test(step));
-    if (required && !steps.slice(0, MAX_STEPS).includes(required)) {
-      return [...steps.slice(0, steps.indexOf(required)).slice(1 - MAX_STEPS), required].map(titled);
-    }
-  }
   return steps.slice(0, MAX_STEPS).map(titled);
 }

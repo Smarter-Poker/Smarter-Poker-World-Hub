@@ -856,7 +856,7 @@ export default function ReportGameModal({
             {/* ── Scoped CSS ── */}
             <style dangerouslySetInnerHTML={{ __html: `
                 .rgm-scrim { position: fixed; inset: 0; z-index: 10000; background: #000308; display: flex; align-items: center; justify-content: center; padding: 16px; padding-top: max(env(safe-area-inset-top, 0px), 16px); box-sizing: border-box; }
-                .rgm-panel { position: relative; background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box; border: 5px solid transparent; border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch); outline-offset: var(--sd-body-offset); border-radius: var(--sd-body-radius, 0); width: 100%; max-width: 500px; max-height: 92dvh; overflow: auto; outline: var(--sd-body-outline, none); box-shadow: none; animation: rgm-slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1); box-sizing: border-box; }
+                .rgm-panel { position: relative; background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) padding-box; border: 5px solid transparent; border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch; border-radius: 0; width: 100%; max-width: 500px; max-height: 92dvh; overflow: auto; outline: none; box-shadow: none; animation: rgm-slideUp 0.28s cubic-bezier(0.34,1.56,0.64,1); box-sizing: border-box; }
                 .rgm-handle { display: none; }
                 .rgm-panel input, .rgm-panel select, .rgm-panel textarea { min-height: 44px; }
                 .rgm-panel button { min-height: 44px; touch-action: manipulation; }

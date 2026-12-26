@@ -79,6 +79,12 @@
   outline-offset: 2px !important;
 }
 
+/* The store surface is a machined control panel. Keep this rule scoped to the
+   store main so the locked Universal Header remains byte-for-byte untouched. */
+.root :is(article, button, a[href], input, select, [role='dialog'], [role='tab'], [role='button']) {
+  border-radius: 0 !important;
+}
+
 /* One frame per surface: every section inside carries its own steel rim, so
    the content shell is layout only and paints no frame of its own. */
 .contentShell {
@@ -465,7 +471,7 @@
 }
 
 .merchSurface :global(article) > div:first-child {
-  min-height: 0;
+  min-height: 250px;
   border-bottom: 1px solid #445e77;
   background: transparent !important;
 }

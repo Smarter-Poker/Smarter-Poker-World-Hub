@@ -1,71 +1,61 @@
-import { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getFreshAccessToken } from '../../lib/authUtils';
-import { synthAudio } from '../../lib/SynthAudioEngine';
-import BankrollImageHeader from '../bankroll/BankrollImageHeader';
 import NextEasyTask from './NextEasyTask';
-import SurveyAnswer from './SurveyAnswer';
-import SurveyCelebration from './SurveyCelebration';
-import { SURVEY_MINUTES, SURVEY_REWARD_DIAMONDS, QUALITY_FAIL_FINAL_MESSAGE, QUALITY_FAIL_MESSAGE } from '../../lib/playerSurvey/constants.mjs';
+import { SURVEY_MINUTES } from '../../lib/playerSurvey/constants.mjs';
 import { SLOW_DOWN_PROMPT, answeredTooFast } from '../../lib/playerSurvey/readingFloor.mjs';
-import styles from './PlayerSurvey.module.css';
 
-const wrap = 'smarterdesign ' + styles.wrap;
-const panel = 'sd-panel ' + styles.panel;
-const reward = SURVEY_REWARD_DIAMONDS.toLocaleString('en-US');
-const warning = 'If You Rush Through Or Give Answers That Aren’t Genuine, You Won’t Receive The Diamond Reward.';
-const scenes = {
-  basics: ['About You', 'signup-id-badge-avatar'],
-  devices: ['Your Tech', 'phone-diamond-chip-burst'],
-  interests: ['Interests', 'glass-play-button-screen'],
-  spending: ['Spending', 'shopping-bag-diamonds-chips'],
-  poker: ['Your Game', 'card-backs-lightning-table'],
-  grids: ['Play Habits', 'rising-chip-stacks-diamond'],
-  open: ['Your Words', 'survey-opinion-chest-speech-bubbles'],
-  site: ['The Hub', 'monitor-diamond-burst-skyline'],
+const wrap = { maxWidth: 720, margin: '0 auto', padding: '16px 16px 96px', color: '#f2f7ff', overflowWrap: 'anywhere' };
+const card = {
+  border: '1px solid rgba(134, 218, 255, 0.35)',
+  background: 'rgba(8, 20, 40, 0.88)',
+  borderRadius: 8,
+  padding: 16,
+  display: 'grid',
+  gap: 12,
 };
+const btn = {
+  minHeight: 44,
+  padding: '10px 14px',
+  borderRadius: 8,
+  border: '1px solid rgba(134, 218, 255, 0.45)',
+  background: 'linear-gradient(180deg, #1981ec, #0c55c0)',
+  color: '#f4f8ff',
+  cursor: 'pointer',
+};
+const ghost = { ...btn, background: 'rgba(8, 20, 40, 0.85)' };
+const chip = {
+  minHeight: 44,
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: '1px solid rgba(134, 218, 255, 0.35)',
+  background: 'rgba(8, 20, 40, 0.72)',
+  color: '#f2f7ff',
+  cursor: 'pointer',
+  textAlign: 'left',
+};
+const chipOn = { ...chip, background: 'linear-gradient(180deg, #1981ec, #0c55c0)' };
 
-function SurveyHeader({ section }) {
-  const [title, art] = scenes[section] || ['Player Survey', 'survey-holo-clipboard-checkmarks'];
-  return (
-    <BankrollImageHeader art="player-survey" title={title} className={styles.hero}
-      parent={section ? 'Player Survey' : 'Smarter.Poker'}
-      artwork={{
-        seal: '/images/smarterdesign/headers/training-session-notes-seal.webp',
-        scene: '/images/micro-tasks/' + art + '@600.webp',
-      }}
-      helpContent={<>
-        <p>Read Each Question And Answer In Your Own Words. Drag The Sliders Or Tap An Answer. Choose Save And Continue To Save Your Progress. You Can Return To Finish Later.</p>
-        <p>{warning} A Passing Survey Earns {reward} Diamonds Once.</p>
-        <p>Your Answers Stay Linked To Your Account. They Won’t Appear On Your Public Profile Or In Settings.</p>
-      </>}
-    />
-  );
+async function tokenOrThrow() {
+  const token = await getFreshAccessToken();
+  if (!token) throw new Error('Sign in to take the survey.');
+  return token;
 }
 
 async function api(path, options = {}) {
-  const token = await getFreshAccessToken();
-  if (!token) throw new Error('Sign in to take the survey.');
+  const token = await tokenOrThrow();
   const response = await fetch(path, {
     ...options,
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
   });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload) {
-    throw Object.assign(new Error(payload?.error || 'Survey request failed.'), {
-      questionId: payload?.questionId, status: response.status,
-    });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw Object.assign(new Error(payload.error || 'Survey request failed.'), { questionId: payload.questionId });
   }
   return payload;
-}
-
-function complete(attemptNumber) {
-  return api('/api/player-survey/complete', { method: 'POST', body: JSON.stringify({ attemptNumber }) });
-}
-
-function firstOpen(session) {
-  const open = session.questions.findIndex((q) => session.answers?.[q.id] == null);
-  return open < 0 ? session.questions.length - 1 : open;
 }
 
 export default function PlayerSurveyApp() {
@@ -76,25 +66,14 @@ export default function PlayerSurveyApp() {
   const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [collecting, setCollecting] = useState(false);
   const [slowDown, setSlowDown] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const shownAt = useRef(0);
+  const shownAt = useRef({ id: '', at: 0 });
   const slowedIds = useRef(new Set());
-  const prompt = useRef(null);
-  const questions = session?.questions || [];
-  const question = questions[index];
-  const answeredCount = questions.filter((item) => session.answers?.[item.id] != null).length;
-  const answer = draft ?? session?.answers?.[question?.id] ??
-    (question?.type === 'multi' ? [] : question?.type === 'grid' ? {} : '');
 
-  function showResult(done) {
-    setResult(done);
-    setPhase(done.passed ? 'done' : 'failed');
-    setSession(null);
-    setDraft(null);
-    if (!done.passed) setError(done.message || QUALITY_FAIL_FINAL_MESSAGE);
-  }
+  const questions = session?.questions || [];
+  const question = questions[index] || null;
+  const progress = questions.length ? Math.round((index / questions.length) * 100) : 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -103,27 +82,31 @@ export default function PlayerSurveyApp() {
         const st = await api('/api/player-survey/status');
         if (cancelled) return;
         setStatus(st);
+        if (st.rewarded) {
+          setPhase('done');
+          setResult({ passed: true, paid: true, alreadyPaid: true, phoneVerified: st.phoneVerified, inviteCode: st.inviteCode });
+          return;
+        }
+        if (st.rewardPending) {
+          const collected = await api('/api/player-survey/complete', { method: 'POST', body: '{}' });
+          if (cancelled) return;
+          setResult(collected);
+          setPhase('done');
+          return;
+        }
         if (!st.canStart && st.status === 'failed') {
           setPhase('failed');
-          setError(st.retryAt ? QUALITY_FAIL_MESSAGE : QUALITY_FAIL_FINAL_MESSAGE);
+          setError(st.retryAt ? "Some answers didn't pass our quality check. You can retake it in 24 hours." : "Some answers didn't pass our quality check.");
           return;
         }
-        const existing = st.rewarded || st.rewardPending ? null : await api('/api/player-survey/session');
+        const existing = await api('/api/player-survey/session');
         if (cancelled) return;
-        if (st.rewarded || existing?.rewarded) {
-          const source = st.rewarded ? st : existing;
-          showResult({ passed: true, paid: true, alreadyPaid: true,
-            totalSeconds: source.totalSeconds, creditedDiamonds: source.creditedDiamonds });
-          return;
-        }
-        if (st.rewardPending || existing?.rewardPending || existing?.completionPending) {
-          const collected = await complete();
-          if (!cancelled) showResult(collected);
-          return;
-        }
-        if (existing?.started && existing.questions?.length) {
+        if (existing.started && existing.questions) {
           setSession(existing);
-          setIndex(firstOpen(existing));
+          const firstOpen = existing.questions.findIndex((q) => existing.answers?.[q.id] == null);
+          setIndex(firstOpen < 0 ? existing.questions.length - 1 : firstOpen);
+          setPhase('survey');
+          return;
         }
         setPhase('consent');
       } catch (err) {
@@ -134,50 +117,48 @@ export default function PlayerSurveyApp() {
       }
     }
     boot();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (phase !== 'survey' || !question) return;
-    shownAt.current = Date.now();
-    prompt.current?.focus({ preventScroll: true });
-    prompt.current?.scrollIntoView({ block: 'nearest' });
-  }, [phase, question]);
+    if (!question) return;
+    setDraft(session?.answers?.[question.id] ?? (question.type === 'multi' ? [] : question.type === 'grid' ? {} : question.type === 'slider' ? 5 : ''));
+  }, [question, session]);
 
-  function goTo(next) {
-    setDraft(null);
+  // When this question came on screen. Saving another answer does not restart it.
+  useEffect(() => {
+    if (!question || shownAt.current.id === question.id) return;
+    shownAt.current = { id: question.id, at: Date.now() };
     setSlowDown(false);
-    setError('');
-    setIndex(next);
-  }
+  }, [question]);
+
+  const answeredCount = useMemo(() => Object.keys(session?.answers || {}).length, [session]);
 
   async function startSurvey() {
-    if (busy) return;
-    if (soundEnabled) synthAudio.play('deal');
-    setBusy(true);
     setError('');
     try {
-      const started = session || await api('/api/player-survey/session', {
-        method: 'POST', body: JSON.stringify({ consent: true }),
+      const started = await api('/api/player-survey/session', {
+        method: 'POST',
+        body: JSON.stringify({ consent: true }),
       });
-      if (!started.questions?.length) throw new Error('Survey Could Not Be Started.');
       setSession(started);
-      goTo(firstOpen(started));
+      setIndex(0);
       setPhase('survey');
     } catch (err) {
       setError(err.message);
-      if (err.status === 409) setPhase('error');
-    } finally {
-      setBusy(false);
     }
   }
 
   async function saveAndNext() {
-    if (busy || !question) return;
+    if (!question) return;
     setError('');
+    // One gentle word, the same for every question, before a rushed answer is saved.
     if (answeredTooFast(question, {
-      shownAt: shownAt.current, now: Date.now(),
-      alreadyAnswered: session.answers?.[question.id] != null,
+      shownAt: shownAt.current.at,
+      now: Date.now(),
+      alreadyAnswered: session?.answers?.[question.id] != null,
       alreadyAsked: slowedIds.current.has(question.id),
     })) {
       slowedIds.current.add(question.id);
@@ -185,168 +166,207 @@ export default function PlayerSurveyApp() {
       return;
     }
     setSlowDown(false);
-    setBusy(true);
-    let finishing = false;
     try {
-      if (soundEnabled) synthAudio.play('deal');
-      const saved = await api('/api/player-survey/answer', {
+      await api('/api/player-survey/answer', {
         method: 'POST',
-        body: JSON.stringify({ attemptNumber: session.attemptNumber, questionId: question.id, value: answer }),
+        body: JSON.stringify({ questionId: question.id, value: draft }),
       });
-      if (!saved.saved) throw new Error('Answer Could Not Be Saved.');
+      const answers = { ...(session.answers || {}), [question.id]: draft };
+      setSession({ ...session, answers });
       if (index + 1 >= questions.length) {
-        finishing = true;
-        const done = await complete(session.attemptNumber);
-        showResult({ ...done, questionCount: questions.length });
-      } else {
-        setSession({ ...session, answers: { ...session.answers, [question.id]: answer } });
-        goTo(index + 1);
+        const done = await api('/api/player-survey/complete', { method: 'POST', body: '{}' });
+        setResult(done);
+        setPhase(done.passed ? 'done' : 'failed');
+        if (!done.passed) setError(done.message);
+        return;
       }
+      setIndex(index + 1);
     } catch (err) {
+      // The server names the question that still needs an answer.
       const at = questions.findIndex((item) => item.id === err.questionId);
-      if (at >= 0 && at !== index) goTo(at);
-      // A lost completion response can mean the attempt is already paid.
-      // Read its status again before offering another action.
-      if ((finishing && at < 0) || err.status === 409) setPhase('error');
+      if (at >= 0) setIndex(at);
       setError(err.message);
-    } finally {
-      setBusy(false);
     }
   }
 
   async function collectReward() {
-    if (busy) return;
-    setBusy(true);
+    if (collecting) return;
+    setCollecting(true);
     setError('');
     try {
-      if (soundEnabled) synthAudio.play('button_click');
-      showResult({ ...await complete(), questionCount: result.questionCount });
+      setResult(await api('/api/player-survey/complete', { method: 'POST', body: '{}' }));
     } catch (err) {
-      setPhase('error');
       setError(err.message);
     } finally {
-      setBusy(false);
+      setCollecting(false);
     }
   }
 
-  const sound = (
-    <button type="button" className={'sd-button ' + styles.sound} aria-label="Survey Sounds"
-      aria-pressed={soundEnabled} disabled={busy} onClick={() => {
-        setSoundEnabled(!soundEnabled);
-        if (!soundEnabled) synthAudio.play('chips');
-      }}>
-      {soundEnabled ? <Volume2 aria-hidden="true" size={18} /> : <VolumeX aria-hidden="true" size={18} />}
-      {soundEnabled ? 'Sound On' : 'Sound Off'}
-    </button>
-  );
-  const issue = error && <p role="alert" className={styles.error}>{error}</p>;
+  if (phase === 'loading') return <main style={wrap}><p>Loading Survey...</p></main>;
+  if (phase === 'error') return <main style={wrap}><p style={{ color: '#ff8a93' }}>{error}</p></main>;
 
-  if (phase === 'loading') return <main className={wrap}><p role="status">Loading Survey...</p></main>;
-  if (phase === 'error') return (
-    <main className={wrap}>
-      <section className={panel}>{issue}<button className="sd-button" type="button" onClick={() => window.location.reload()}>Check Survey Status</button></section>
-    </main>
-  );
-  if (phase === 'consent') return (
-    <main className={wrap} data-survey-screen="consent">
-      <SurveyHeader />
-      <section className={panel}>
-        <div className={styles.line}>
+  if (phase === 'consent') {
+    return (
+      <main style={wrap} data-survey-screen="consent">
+        <section style={card}>
+          <h1 style={{ margin: 0 }}>Smarter.Poker Player Survey</h1>
+          <p style={{ color: '#bdd0e2', margin: 0 }}>
+            This Survey Takes About {SURVEY_MINUTES} Minutes. We Save Your Answers To Your Profile To Personalize Offers, Suggested Micro Tasks, And Product Decisions. We Never Sell This Data.
+          </p>
+          <p style={{ color: '#bdd0e2', margin: 0 }}>
+            We Ask About Demographics, Devices, Interests, Spending Ranges, And Your Poker Play. We Do Not Ask For Social Security Numbers, Government ID, Bank Or Card Numbers, Exact Income, Health, Biometrics, Sexual Orientation, Religion, Political Party, Or Criminal History.
+          </p>
           <div>
-            <strong className={styles.reward}>{reward} Diamonds</strong>
-            <p>{session ? answeredCount + ' Answers Saved' : 'About ' + SURVEY_MINUTES + ' Minutes'}</p>
+            <strong>Before You Start</strong>
+            <ul style={{ color: '#bdd0e2', margin: '6px 0 0', paddingLeft: 20 }}>
+              <li>Read Each Question All The Way Through.</li>
+              <li>Some Questions Check That You Are Reading.</li>
+              <li>Answer Honestly. There Are No Wrong Opinions.</li>
+              <li>If The Check Fails, You Wait 24 Hours Before Your One Retake.</li>
+            </ul>
           </div>
-          {sound}
-        </div>
-        <div className={styles.notice}>
-          <strong>{warning}</strong>
-          <p>Read Each Question And Answer Honestly. Some Questions Check That You Are Reading. If You Fail, You Wait 24 Hours Before Your One Retake.</p>
-        </div>
-        <p>Tell Us About Your Background, Devices, Interests, Spending Ranges And Poker Play. We Save Your Answers Privately On Your Account To Personalize Offers, Suggest Tasks And Improve Smarter.Poker. We Never Sell This Data.</p>
-        <p>Pass The Quality Check To Earn The Reward Once. Diamonds Are Play Money With No Cash Value.</p>
-        <a className={styles.link} href="/privacy">Read The Privacy Policy</a>
-        {issue}
-        <button type="button" className="sd-button sd-primary" disabled={busy} onClick={startSurvey}>
-          {busy ? 'Starting...' : session ? 'Resume Survey' : 'Agree And Start'}
-        </button>
-      </section>
-    </main>
-  );
-  if (phase === 'failed') return (
-    <main className={wrap} data-survey-screen="failed">
-      <section className={panel}>
-        <h1>Quality Check</h1>
-        {issue}
-        <p>No Diamonds Awarded.</p>
-        {status?.retryAt && <p>Retake Opens After {new Date(status.retryAt).toLocaleString()}</p>}
-        <a className="sd-button" href="/hub">Back To The Hub</a>
-      </section>
-    </main>
-  );
+          <p style={{ color: '#bdd0e2', margin: 0 }}>
+            Completing A Quality Response Pays 1,000 Diamonds Once. Diamonds Are Play Money With No Cash Value. You Can View And Edit Your Answers Later In Settings.
+          </p>
+          <p style={{ margin: 0 }}>
+            <a href="/privacy" style={{ color: '#86daff' }}>Read The Privacy Policy</a>
+          </p>
+          {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
+          <button type="button" style={btn} onClick={startSurvey}>Agree And Start</button>
+        </section>
+      </main>
+    );
+  }
+
+  if (phase === 'failed') {
+    return (
+      <main style={wrap} data-survey-screen="failed">
+        <section style={card}>
+          <h1 style={{ margin: 0 }}>Quality Check</h1>
+          <p>{error || "Some answers didn't pass our quality check. You can retake it in 24 hours."}</p>
+          {status?.retryAt && <p style={{ color: '#bdd0e2' }}>Retake Opens After {new Date(status.retryAt).toLocaleString()}</p>}
+        </section>
+      </main>
+    );
+  }
+
   if (phase === 'done') {
     const phoneVerified = result?.phoneVerified ?? status?.phoneVerified;
     const invite = result?.inviteCode || status?.inviteCode;
     return (
-      <main className={wrap} data-survey-screen="complete">
-        {result?.paid ? (
-          <SurveyCelebration result={result} soundEnabled={soundEnabled} questionCount={result.questionCount} />
-        ) : (
-          <section className={panel}>
-            <h1>Reward Pending</h1>
-            <p>{result?.message}</p>
-            {result?.rewardPending && (
-              <button type="button" className="sd-button sd-primary" disabled={busy} onClick={collectReward}>
-                {busy ? 'Collecting...' : 'Collect 1,000 Diamonds'}
-              </button>
-            )}
-          </section>
-        )}
-        {!phoneVerified && (
-          <a href="/hub/verify-phone?choice=phone&from=player-survey" className="sd-button sd-primary">
-            Verify Your Phone Now For Another 500 Diamonds
-          </a>
-        )}
+      <main style={wrap} data-survey-screen="complete">
+        <section style={card}>
+          <h1 style={{ margin: 0 }}>Survey Complete</h1>
+          <p>{result?.alreadyPaid ? 'Your 1,000 Diamonds Are In Your Balance.' : (result?.message || 'Thank you.')}</p>
+          {result?.rewardPending && (
+            <button type="button" style={btn} disabled={collecting} onClick={collectReward}>
+              {collecting ? 'Collecting...' : 'Collect 1,000 Diamonds'}
+            </button>
+          )}
+          {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
+          {!phoneVerified && (
+            <a href="/hub/verify-phone?choice=phone&from=player-survey" style={{ ...btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+              Verify Your Phone Now For Another 500 Diamonds
+            </a>
+          )}
+        </section>
         {result?.rewardPending ? null : <NextEasyTask />}
-        <section className={panel}>
-          <h2 className="sd-section-title">Refer A Friend, Get 10 Chips</h2>
-          <p>Chips Pay After Your Friend Verifies Phone And Email And Joins The Kings Club. One Reward Per Friend. Self Referrals Do Not Pay.</p>
-          {invite && <p>Your Invite Code: {invite}</p>}
-          <a href="/hub/settings?section=privacy" className={styles.link}>Open Invite In Settings</a>
+        <section style={{ ...card, marginTop: 24 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.125rem' }}>Refer A Friend, Get 10 Chips</h2>
+            <p style={{ color: '#bdd0e2' }}>
+              Chips Pay After Your Friend Verifies Phone And Email And Joins The Kings Club. One Reward Per Friend. Self Referrals Do Not Pay.
+            </p>
+            {invite && <p>Your Invite Code: {invite}</p>}
+            <a href="/hub/settings?section=privacy" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Open Invite And Survey Answers In Settings</a>
+          </div>
         </section>
       </main>
     );
   }
 
   return (
-    <main className={wrap} data-survey-screen="question">
-      <SurveyHeader section={question.section} />
-      <section className={panel} aria-busy={busy}>
-        <div className={styles.line}>
-          <div>
-            <strong>Question {index + 1} Of {questions.length}</strong>
-            <p>{answeredCount} Saved</p>
+    <main style={wrap} data-survey-screen="question">
+      <section style={card}>
+        <div style={{ color: '#bdd0e2' }}>Question {index + 1} Of {questions.length} · Saved {answeredCount}</div>
+        <div style={{ height: 8, background: '#0b1a30', borderRadius: 8 }}>
+          <div style={{ width: `${progress}%`, height: 8, background: '#1981ec', borderRadius: 8 }} />
+        </div>
+        <h1 style={{ margin: 0, fontSize: 22 }}>{question?.prompt}</h1>
+        {question?.type === 'open' && <p style={{ color: '#bdd0e2', margin: 0 }}>Use At Least Three Words Of Your Own.</p>}
+        {question?.optional && <p style={{ color: '#bdd0e2', margin: 0 }}>Optional. You May Choose Prefer Not To Say.</p>}
+
+        {question?.type === 'single' && (question.options || []).map((option) => (
+          <button key={option.id} type="button" style={draft === option.id ? chipOn : chip} onClick={() => setDraft(option.id)}>
+            {option.label}
+          </button>
+        ))}
+
+        {question?.type === 'multi' && (question.options || []).map((option) => {
+          const selected = Array.isArray(draft) && draft.includes(option.id);
+          return (
+            <button
+              key={option.id}
+              type="button"
+              style={selected ? chipOn : chip}
+              onClick={() => {
+                const current = Array.isArray(draft) ? draft : [];
+                setDraft(selected ? current.filter((id) => id !== option.id) : [...current, option.id]);
+              }}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+
+        {question?.type === 'slider' && (
+          <label>
+            {draft}
+            <input
+              type="range"
+              min={question.min}
+              max={question.max}
+              value={Number(draft) || question.min}
+              onChange={(event) => setDraft(Number(event.target.value))}
+              style={{ width: '100%' }}
+            />
+          </label>
+        )}
+
+        {(question?.type === 'text' || question?.type === 'open') && (
+          <textarea
+            value={draft || ''}
+            maxLength={question.maxLength || 280}
+            onChange={(event) => setDraft(event.target.value)}
+            rows={question.type === 'open' ? 4 : 2}
+            style={{ width: '100%', minHeight: 44, fontSize: 16, padding: 8, borderRadius: 8 }}
+          />
+        )}
+
+        {question?.type === 'grid' && (question.rows || []).map((row) => (
+          <div key={row.id} style={{ display: 'grid', gap: 6 }}>
+            <strong>{row.label}</strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {(question.columns || []).map((col) => (
+                <button
+                  key={col.id}
+                  type="button"
+                  style={draft?.[row.id] === col.id ? chipOn : chip}
+                  onClick={() => setDraft({ ...(draft || {}), [row.id]: col.id })}
+                >
+                  {col.label}
+                </button>
+              ))}
+            </div>
           </div>
-          {sound}
-        </div>
-        <div role="progressbar" aria-label="Answers Saved" aria-valuenow={answeredCount}
-          aria-valuemin={0} aria-valuemax={questions.length} className={styles.track}>
-          <div style={{ width: (answeredCount / questions.length) * 100 + '%' }} />
-        </div>
-        <fieldset key={question.id} disabled={busy} className={styles.step} aria-labelledby="survey-prompt">
-          <h2 id="survey-prompt" ref={prompt} tabIndex={-1}>{question.prompt}</h2>
-          {question.optional && <p>You May Choose Prefer Not To Say.</p>}
-          <SurveyAnswer question={question} country={session.answers?.country} value={answer} onChange={(next) => {
-            if (soundEnabled && !['open', 'text'].includes(question.type)) synthAudio.play('button_click');
-            setDraft(next);
-            setError('');
-          }} />
-        </fieldset>
-        {slowDown && <p role="status" className={styles.notice}>{SLOW_DOWN_PROMPT}</p>}
-        {issue}
-        <div className={styles.actions}>
-          {index > 0 && <button type="button" className="sd-button" disabled={busy} onClick={() => goTo(index - 1)}>Back</button>}
-          <button type="button" className="sd-button sd-primary" disabled={busy} onClick={saveAndNext}>
-            {busy ? 'Saving...' : index + 1 >= questions.length ? 'Finish Survey' : 'Save And Continue'}
+        ))}
+
+        {slowDown && <p role="status" style={{ color: '#86daff', margin: 0 }}>{SLOW_DOWN_PROMPT}</p>}
+        {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {index > 0 && <button type="button" style={ghost} onClick={() => setIndex(index - 1)}>Back</button>}
+          <button type="button" style={btn} onClick={saveAndNext}>
+            {index + 1 >= questions.length ? 'Finish Survey' : 'Save And Continue'}
           </button>
         </div>
       </section>

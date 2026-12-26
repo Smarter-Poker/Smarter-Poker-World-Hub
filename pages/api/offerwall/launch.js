@@ -310,10 +310,7 @@ export default async function handler(req, res) {
   const [reversals, finishedElsewhere, standing] = await Promise.all([
     countConfirmedReversals(supabase, auth.userId),
     linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId }),
-    taskStanding(supabase, { provider, offerId, country, review: (row) => {
-      const expected = stampCatalogRowClickUrl(row, { userId: auth.userId, env: process.env });
-      return Boolean(expected) && expected === clickUrl;
-    } }),
+    taskStanding(supabase, { provider, offerId, country }),
   ]);
   if (reversals === null) {
     return res.status(503).json({

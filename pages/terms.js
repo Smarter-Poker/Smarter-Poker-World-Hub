@@ -239,7 +239,7 @@ export function PrivacySection() {
                 <li><strong>Account Data:</strong> Full Name, Email Address, Phone Number, City, State</li>
                 <li><strong>Profile Data:</strong> Poker Alias, Player Number, Skill Tier</li>
                 <li><strong>Usage Data:</strong> Training Progress, Quiz Scores, XP Earned</li>
-                <li><strong>Player Survey:</strong> Optional Answers You Give In The Smarter.Poker Player Survey, Including Age Range, Location, Devices, Interests, Spending Ranges, Poker Play, And Site Feedback. We Save Your Answers Privately With Your Account To Personalize Offers, Suggest Micro Tasks, And Guide Product Decisions. We Never Sell This Data. Once Submitted, Your Answers Are No Longer Visible In Your Account. This Survey Does Not Change Your Notification Preferences.</li>
+                <li><strong>Player Survey:</strong> Optional Answers You Give In The Smarter.Poker Player Survey, Including Age Range, Location, Devices, Interests, Spending Ranges, Poker Play, And Contact Preferences. These Answers Are Saved To Your Profile To Personalize Offers, Suggested Micro Tasks, And Product Decisions. We Never Sell This Data. You Can View And Edit The Answers In Settings.</li>
             </ul>
 
             <h3 style={styles.subheading}>Automatically Collected Information</h3>

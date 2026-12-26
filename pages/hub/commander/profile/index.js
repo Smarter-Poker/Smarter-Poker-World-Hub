@@ -8,7 +8,7 @@ import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
-import { User, Clock, DollarSign, MapPin, Calendar, TrendingUp, Award, Star, ChevronRight, Settings, Bell, History, Gift, Edit2, Globe } from 'lucide-react';
+import { User, Clock, DollarSign, MapPin, Calendar, TrendingUp, Award, Star, ChevronRight, Settings, Bell, History, Gift, Edit2, Globe, FileText } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
 import { getAuthUser, getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
@@ -195,6 +195,7 @@ export default function PlayerProfilePage() {
   const menuItems = [
     { href: hasClubPage ? `/hub/social-media?viewPage=${hasClubPage}` : '/hub/social-media?createPage=true', label: hasClubPage ? 'Club Page' : 'Create Club Page', icon: Globe },
     { href: '/hub/commander/history', label: 'Session History', icon: History },
+    { href: '/hub/commander/tax-center', label: 'Certified Tax & Vouchers', icon: FileText },
     { href: '/hub/commander/rewards', label: 'Rewards & Comps', icon: Gift },
     /**
      * NOTIFICATIONS OPENS A POPUP, NOT A PAGE (Dan, 2026-09-02): "IT SHOULD

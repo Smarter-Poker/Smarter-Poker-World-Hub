@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
-import MarketplaceRouteIcon from './MarketplaceRouteIcon';
 import useCartStore from '../../stores/cartStore';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import StoreImageHeader from '../diamond-store/StoreImageHeader';
@@ -70,7 +69,6 @@ export default function MarketplaceSubpageShell({
             className={`sd-button ${styles.routeLink}`}
             aria-current={active === id ? 'page' : undefined}
           >
-            <MarketplaceRouteIcon id={id} />
             <span>{label}</span>
             {id === 'cart' && itemCount > 0 && (
               <strong className={styles.routeCount} aria-label={`${itemCount} Items In Cart`}>

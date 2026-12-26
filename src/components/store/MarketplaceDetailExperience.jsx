@@ -1,6 +1,5 @@
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronRight, CreditCard, Gem, Info } from 'lucide-react';
 import Head from 'next/head';
 import Link from 'next/link';
 
@@ -200,7 +199,7 @@ export default function MarketplaceDetailExperience({
                 >
                   {marketplaceCopy(crumb.label)}
                 </Link>
-                {index < breadcrumbs.length - 1 && <ChevronRight size={15} aria-hidden="true" />}
+                {index < breadcrumbs.length - 1 && <span aria-hidden="true">/</span>}
               </span>
             ))}
           </nav>
@@ -346,23 +345,23 @@ export default function MarketplaceDetailExperience({
               <div className={styles.readoutGrid}>
                 {price != null && (
                   <div>
-                    <small><CreditCard size={16} aria-hidden="true" />{copyCardLabel}</small>
+                    <small>{copyCardLabel}</small>
                     <strong>${formatStoreUsd(price)}</strong>
                   </div>
                 )}
                 {diamondPrice != null && (
                   <div>
-                    <small><Gem size={16} aria-hidden="true" />{copyDiamondLabel}</small>
+                    <small>{copyDiamondLabel}</small>
                     <strong>{Number(diamondPrice).toLocaleString()} Diamonds</strong>
                   </div>
                 )}
                 <div>
-                  <small><Info size={16} aria-hidden="true" />{copyInventoryLabel}</small>
+                  <small>{copyInventoryLabel}</small>
                   <strong>{copyStatus}</strong>
                 </div>
               </div>
 
-              {actions && <div className={styles.actions}>{actions}</div>}
+              <div className={styles.actions}>{actions}</div>
               {copySecurity && <p className={styles.securityCopy}>{copySecurity}</p>}
             </div>
           </article>

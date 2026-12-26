@@ -220,8 +220,8 @@
 
 .categoryControl {
   min-height: 44px;
-  padding: 7px 13px;
-  font-size: 14px;
+  padding: 7px 22px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -285,8 +285,7 @@
 .mediaBay {
   position: relative;
   display: flex;
-  width: 100%;
-  aspect-ratio: 1;
+  height: 220px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -350,7 +349,7 @@
 .mediaBadgeUnavailable {
   right: auto;
   left: 10px;
-  color: var(--sd-silver);
+  color: #ff6b6b;
 }
 
 /* Sits beside the product name, not over the photograph. */
@@ -386,7 +385,7 @@
 .productTitle {
   margin: 0 0 5px;
   color: #f2f7ff;
-  font-size: 21px;
+  font-size: 17px;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -586,7 +585,7 @@
 }
 
 .purchaseReason {
-  color: var(--sd-silver);
+  color: #ff6b6b;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -669,7 +668,7 @@
 .categoryTitle {
   margin: 0 0 14px;
   color: #f2f7ff;
-  font-size: 25px;
+  font-size: 19px;
   line-height: 1.15;
 }
 
@@ -709,7 +708,7 @@
 }
 
 .operatorLink:active,
-.actionControl:active:not(:disabled):not(.openProduct),
+.actionControl:active:not(:disabled),
 .categoryControl:active,
 .wishlistControl:active:not(:disabled),
 .optionControl:active:not(:disabled),
@@ -768,265 +767,5 @@
   .optionControl,
   .quantityButton {
     scroll-behavior: auto;
-  }
-}
-
-.storefront .discoveryControls {
-  grid-template-columns: minmax(0, 1fr) minmax(130px, 26%);
-  gap: 10px;
-  padding: 10px;
-  margin-bottom: 18px;
-}
-
-.storefront .sortSelect,
-.storefront .searchControl {
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0 10px;
-}
-
-.categoryGroup {
-  padding: 2px;
-}
-
-.categoryControl {
-  flex-shrink: 0;
-}
-
-.resultCount, .viewerBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.openProduct {
-  margin-top: auto;
-}
-
-/* A filter on the pressed link becomes the containing block for ::after.
-   Keep the hit area on the article from pointer down through pointer up. */
-.productCard:has(.openProduct:active) {
-  filter: brightness(0.89);
-}
-
-.openProduct::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.wishlistControl {
-  position: relative;
-  z-index: 2;
-}
-
-.previewGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr));
-  gap: 16px;
-}
-
-.previewTile, .viewer, .faq {
-  border: 5px solid transparent;
-  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
-  background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%);
-  color: var(--sd-white-ink);
-  text-align: left;
-}
-
-.previewTile {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0 0 14px;
-  min-width: 0;
-  cursor: zoom-in;
-}
-
-.previewTile img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: contain;
-}
-
-.previewTile span, .previewTile strong {
-  padding: 0 12px;
-  overflow-wrap: anywhere;
-  font: 700 18px/1.18 var(--font-roboto-condensed), 'Roboto Condensed', sans-serif;
-}
-
-.previewTile span {
-  margin: 12px 0 5px;
-  font-size: 13px;
-  color: var(--sd-ice);
-}
-
-.previewNote, .viewer p, .faq p {
-  margin: 0 0 16px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--sd-silver);
-}
-
-.viewer {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(92vw, 510px);
-  max-height: 90dvh;
-  padding: 0 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.viewer::backdrop {
-  background: rgba(0, 5, 12, 0.88);
-}
-
-.viewerBar {
-  padding: 10px 0;
-  font-size: 14px;
-}
-
-.viewer img {
-  display: block;
-  width: 100%;
-  height: min(46dvh, 80vw, 460px);
-  object-fit: contain;
-}
-
-.viewer h4 {
-  margin: 12px 0 6px;
-  font-size: 22px;
-}
-
-.viewer strong, .faq a {
-  color: var(--sd-ice);
-}
-
-.faq {
-  padding: 18px;
-}
-
-.faq summary {
-  cursor: pointer;
-  min-height: 44px;
-  padding: 12px 0;
-  font-weight: 700;
-}
-
-.previewTile:focus-visible, .faq summary:focus-visible {
-  outline: 2px solid var(--sd-ice) !important;
-  outline-offset: 2px;
-}
-
-.storefrontDetail .mediaBay {
-  display: none;
-}
-
-.storefrontDetail .detailStatus {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  margin: 0;
-}
-
-@media (max-width: 620px) {
-  .categoryGroup {
-    gap: 4px;
-  }
-
-  .categoryGroup .categoryControl {
-    flex: 1 0 auto;
-    padding-inline: 5px;
-    font-size: 12px;
-  }
-
-  .previewGrid, .storefront:not(.storefrontDetail) .productGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .storefront:not(.storefrontDetail) .cardBody {
-    padding: 10px 7px;
-    gap: 8px;
-  }
-
-  .storefront:not(.storefrontDetail) .titleRow {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .storefront:not(.storefrontDetail) .productTitle, .previewTile strong {
-    font-size: 16px;
-  }
-
-  .openProduct, .previewTile span, .previewTile strong {
-    padding-inline: 7px;
-  }
-
-  .storefront:not(.storefrontDetail) .mediaBadge,
-  .storefront:not(.storefrontDetail) .priceNote {
-    display: none;
-  }
-
-  .productCardUnavailable .mediaBadgeUnavailable {
-    display: flex;
-    inset: auto 0 0;
-  }
-
-  .storefront .discoveryControls {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
-    padding: 5px;
-    gap: 6px;
-  }
-}
-
-@media (min-width: 960px) {
-  .storefront:not(.storefrontDetail) .productGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .productGrid .productCard {
-    flex-direction: row;
-  }
-
-  .productGrid .mediaBay {
-    width: 54%;
-    align-self: center;
-  }
-
-  .productGrid .titleRow {
-    flex-direction: column;
-  }
-
-  .storefront:not(.storefrontDetail) .productTitle {
-    min-height: 2.3em;
-  }
-
-  .productGrid .priceNote {
-    display: none;
-  }
-
-  .storefrontDetail .titleRow {
-    flex-direction: row;
-  }
-}
-
-@media (max-width: 620px) {
-  .storefront:not(.storefrontDetail) .productTitle {
-    min-height: 2.3em;
-  }
-
-  .storefront:not(.storefrontDetail) .wishlistControl {
-    width: 100%;
-  }
-
-  .storefront .openProduct {
-    font-size: 13px;
-    letter-spacing: 0;
   }
 }

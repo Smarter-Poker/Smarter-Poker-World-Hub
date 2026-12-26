@@ -7,7 +7,7 @@ import React from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { History, Clock, DollarSign, TrendingUp } from 'lucide-react';
+import { History, Clock, DollarSign, TrendingUp, FileText, ChevronRight } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
@@ -163,6 +163,27 @@ export default function PlayerHistoryPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
+          {/* Certified Win/Loss & W-2G Tax Center Link */}
+          <button
+            type="button"
+            data-testid="open-tax-center-btn"
+            onClick={() => router.push('/hub/commander/tax-center')}
+            className="w-full cmd-panel p-4 flex items-center justify-between gap-3 text-left hover:border-[#22D3EE] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-[#0A1525] border border-[#22D3EE]/40 flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-bold text-[#F2F7FF] text-sm">Certified Tax &amp; Voucher Center</p>
+                <p className="text-xs text-[#9FB3C8]">
+                  Annual Win/Loss Statements, W-2G Records, &amp; SAT-ARENA Vouchers
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[#86DAFF] shrink-0" aria-hidden="true" />
+          </button>
+
           {/* Filter */}
           <div className="flex gap-2 overflow-x-auto pb-2">
             {[

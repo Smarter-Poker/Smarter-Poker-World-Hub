@@ -32,23 +32,16 @@
   padding: 4px;
   overflow: visible;
 }
-.tabs .tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 5px;
+.tab {
+  display: grid;
   min-width: 0;
   min-height: 48px;
   place-items: center;
-  padding: 8px 4px;
+  padding: 8px 12px;
   font-size: 14px;
   letter-spacing: 0.02em;
   text-align: center;
   text-decoration: none;
-}
-.tabs .tab:not(.activeTab) svg {
-  color: #91dafc;
 }
 .activeTab {
   color: #fff;
@@ -67,9 +60,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 16px 0;
+  gap: 24px;
+  margin: 26px 0 16px;
   min-height: 88px;
   padding: 17px 22px;
   border: 5px solid transparent;
@@ -113,7 +105,6 @@
   letter-spacing: 0.1em;
 }
 .sectionMeta {
-  flex: 1 1 480px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -190,15 +181,31 @@
   background: var(--sd-card-bg);
   box-shadow: 0 8px 18px rgb(0 0 0 / 38%);
 }
-/* Micro and Small have distinct product art, separate from the masthead. */
+/* Round seal in a circular chrome ring, matching the header seal. */
 .starterArt {
+  box-sizing: border-box;
   aspect-ratio: 1;
   width: 76px;
-  background-color: transparent;
-  position: relative;
-}
-.starterArt img {
-  object-fit: contain;
+  padding: 4px;
+  border-radius: 50%;
+  background:
+    url('/images/smarterdesign/headers/store-diamonds-seal.webp') center / cover no-repeat content-box,
+    conic-gradient(
+      from 25deg,
+      #6d94b1,
+      #d8e7f3 12%,
+      #3c5369 23%,
+      #0d263b 35%,
+      #a6c8e0 50%,
+      #465d72 64%,
+      #f4f9ff 78%,
+      #234968 90%,
+      #6d94b1
+    );
+  box-shadow:
+    0 0 0 1px #09121c,
+    0 0 0 2px #92aac0,
+    0 3px 10px #01060fcc;
 }
 .starterDetails {
   display: grid;
@@ -253,7 +260,7 @@
 .packageGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: clamp(12px, 1.6vw, 20px);
+  gap: 20px;
 }
 .packageCard {
   position: relative;
@@ -286,7 +293,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: clamp(12px, 2vw, 20px);
+  padding: 20px;
 }
 .package0 {
   --package-position: 0 0;
@@ -329,7 +336,7 @@
 .packageTopline span:first-child {
   color: var(--sd-white);
   font:
-    800 16px var(--font-roboto-condensed),
+    800 14px var(--font-roboto-condensed),
     'Roboto Condensed',
     'Arial Narrow',
     Arial,
@@ -339,9 +346,9 @@
 .packageValue {
   position: relative;
   display: grid;
-  min-height: 96px;
+  min-height: 124px;
   align-content: center;
-  padding: 12px 0;
+  padding: 18px 0 14px;
   text-align: left;
 }
 .valueLabel {
@@ -570,12 +577,7 @@
     padding: 4px 0;
     overflow: visible;
   }
-  .tabs .tab:last-child {
-    grid-column: 1 / -1;
-  }
-  .tabs .tab {
-    flex-direction: row;
-    white-space: normal;
+  .tab {
     min-height: 48px;
     font-size: 13px;
   }

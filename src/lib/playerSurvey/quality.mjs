@@ -4,6 +4,7 @@
 
 import {
   ATTENTION_MISS_FAIL,
+  FAKE_POKER_SITE_ID,
   MEDIAN_FLOOR_SECONDS,
   MIN_TOTAL_SECONDS,
   QUALITY_FAIL_FINAL_MESSAGE,
@@ -54,6 +55,12 @@ export function medianFloorSeconds(observedMedianSeconds) {
 export function totalTimeFloorSeconds(observedMedianSeconds) {
   const median = medianFloorSeconds(observedMedianSeconds);
   return Math.max(MIN_TOTAL_SECONDS, Math.round(median * SPEED_MEDIAN_FRACTION));
+}
+
+function asList(value) {
+  if (Array.isArray(value)) return value.map((item) => String(item));
+  if (value == null || value === '') return [];
+  return [String(value)];
 }
 
 function realWords(text) {
@@ -196,6 +203,11 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
       flags.push(`attention_miss:${question.id}`);
     }
   }
+  const sites = asList(answers.sites_apps);
+  if (sites.includes(FAKE_POKER_SITE_ID)) {
+    attentionMisses += 1;
+    flags.push('red_herring_site');
+  }
   if (attentionMisses) score -= attentionMisses * 15;
 
   const contradictions = consistencyFlags(answers);
@@ -234,15 +246,13 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
   if (Number(totalSeconds) < floor) {
     flags.push('speeder_total');
   }
-  // A rushed attempt cannot earn the reward. A high historical median alone
-  // should not disqualify a careful player who reads faster than average.
-  const rushed = !Number.isFinite(totalSeconds) || totalSeconds < MIN_TOTAL_SECONDS
-    || flags.includes('speeder_questions');
+  // Speed is recorded for review and is never a reason on its own. It rejects
+  // only answers that also missed a reading check or contradict each other.
   const speeding = flags.includes('speeder_questions') || flags.includes('speeder_total');
 
   score = Math.max(0, Math.min(100, score));
 
-  const hardFail = rushed || missing.length > 0
+  const hardFail = missing.length > 0
     || attentionMisses >= ATTENTION_MISS_FAIL
     || contradictions.length >= 2
     || (habitStraight && interestStraight)
@@ -280,7 +290,6 @@ export function sanitizeValue(question, value) {
     return out;
   }
   if (question.type === 'slider') {
-    if (typeof value !== 'number' && typeof value !== 'string') return null;
     const n = Number(value);
     if (!Number.isFinite(n)) return null;
     return Math.max(question.min, Math.min(question.max, Math.round(n)));
@@ -328,5 +337,8 @@ export function typedColumnsFromAnswers(answers = {}) {
     bankroll_range: answers.bankroll_range || null,
     live_play_frequency: answers.live_frequency || null,
     heard_about: answers.heard_about || null,
+    email_opt_in: answers.email_opt_in === 'yes',
+    sms_opt_in: answers.sms_opt_in === 'yes',
+    push_opt_in: answers.push_opt_in === 'yes',
   };
 }

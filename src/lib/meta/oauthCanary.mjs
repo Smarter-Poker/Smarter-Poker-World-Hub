@@ -176,7 +176,7 @@ export async function runMetaOAuthCanary({
     failures.push(`data_deletion_fetch_error:${err?.name || 'Error'}`);
   }
 
-  // 4b. The callbacks Meta posts to. Until 2026-12-26 FACEBOOK_APP_SECRET was not
+  // 4b. The callbacks Meta posts to. Until 2026-12-25 FACEBOOK_APP_SECRET was not
   // set in production, so both answered 503 to everybody, while this canary read
   // the page beside them and said ok. An unsigned request must be refused as
   // unsigned (400); it reads, records and closes nothing.

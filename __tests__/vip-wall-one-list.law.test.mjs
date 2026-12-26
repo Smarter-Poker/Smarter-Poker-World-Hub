@@ -180,7 +180,7 @@ test('usage is this account and this UTC month, and a failed read is null, not z
   assert.equal(await readCoveredSpend({ from: () => table({ data: null, error: {} }) }, 'me', now), null);
 });
 
-test('the wall is never yellow, keeps to house copy, and leaves back navigation to the global header', () => {
+test('the wall is never yellow, keeps to house copy, and keeps the return link above the header', () => {
   const css = read('src/components/vip/VipWall.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /\b(?:yellow|gold|goldenrod|amber|orange|khaki)\b/i);
   const channels = [
@@ -201,9 +201,7 @@ test('the wall is never yellow, keeps to house copy, and leaves back navigation 
   }
   const store = read('pages/hub/diamond-store.js');
   const hero = store.slice(store.indexOf('<section className={vipStyles.hero}'));
-  assert.match(store, /<UniversalHeader pageDepth=\{1\}/);
-  assert.match(hero, /<VipMasthead/);
-  assert.doesNotMatch(hero, /Back To Dashboard|Back To VIP|data-header-back/);
+  assert.ok(hero.indexOf('Back To Dashboard') < hero.indexOf('<VipMasthead'));
   assert.doesNotMatch(read('src/components/vip/VipKit.jsx').match(/export function VipMasthead[\s\S]*?\n}/)[0], /Back To/);
 });
 

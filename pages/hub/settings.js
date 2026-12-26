@@ -40,6 +40,7 @@ import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
 import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
+import SurveyAnswersSettings from '../../src/components/player-survey/SurveyAnswersSettings';
 import ConnectedAccountsCard from '../../src/components/settings/ConnectedAccountsCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
@@ -1596,6 +1597,7 @@ export default function SettingsPage() {
                                         value={settings.showStats}
                                         onChange={(v) => updateSetting('showStats', v)}
                                     />
+                                    <SurveyAnswersSettings />
                                     <Toggle
                                         label="Allow Tournament Rail Updates"
                                         description="Allow Players In Your Running Tournaments To Share Anonymous Rail Updates About Your Table Stack. Your Name Is Never Shown."

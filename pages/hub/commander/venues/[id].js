@@ -13,6 +13,7 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAuthUser } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
+import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 
 function GameRow({ game, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -420,6 +421,9 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
             )}
           </div>
+
+          {/* Smart Game-Starter Player Interest Pools */}
+          <GameStarterInterestPoolsCard venueId={venue.id} venueName={venue.name} />
 
           {/* Active Poker Leagues */}
           <VenueActiveLeagues venueId={venue.id} enabled={true} />

@@ -1,8 +1,9 @@
 /**
- * Smarter.poker Player Survey catalog, version 2.
- * Honest players finish in about seven minutes. Quality items are mixed in.
+ * Smarter.poker Player Survey catalog, version 1.
+ * Honest players finish in about five minutes. Quality items are mixed in.
  */
 
+import { FAKE_POKER_SITE_ID } from './constants.mjs';
 import { wordCount } from './readingFloor.mjs';
 import { shuffleWithSeed } from './shuffle.mjs';
 
@@ -22,7 +23,7 @@ export const SECTIONS = [
   { id: 'poker', title: 'Poker Profile' },
   { id: 'grids', title: 'Play Habits' },
   { id: 'open', title: 'Your Words' },
-  { id: 'site', title: 'Your Smarter.Poker Experience' },
+  { id: 'consent', title: 'Contact Preferences' },
 ];
 
 const AGE_OPTIONS = opts([
@@ -47,10 +48,10 @@ export const QUESTIONS = [
   { id: 'birth_year', section: 'basics', type: 'single', required: true, prompt: 'Which Birth Year Range Fits You?', options: opts([['2002_2008', '2002 To 2008'], ['1992_2001', '1992 To 2001'], ['1982_1991', '1982 To 1991'], ['1972_1981', '1972 To 1981'], ['1962_1971', '1962 To 1971'], ['1961_earlier', '1961 Or Earlier']]), ordered: true },
   { id: 'gender', section: 'basics', type: 'single', required: true, prompt: 'How Do You Describe Your Gender?', options: [...opts([['woman', 'Woman'], ['man', 'Man'], ['nonbinary', 'Nonbinary'], ['self_describe', 'Prefer To Self Describe']]), PREFER] },
   { id: 'country', section: 'basics', type: 'single', required: true, prompt: 'Which Country Do You Live In?', options: opts([['US', 'United States'], ['CA', 'Canada'], ['GB', 'United Kingdom'], ['AU', 'Australia'], ['MX', 'Mexico'], ['OTHER', 'Another Country']]) },
-  { id: 'region', section: 'basics', type: 'single', required: true, prompt: 'Which State Or Province Do You Live In?', options: opts([['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District Of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'], ['OTHER', 'Outside The United States']]), ordered: true },
+  { id: 'region', section: 'basics', type: 'single', required: true, prompt: 'Which State Or Province Do You Live In?', options: opts([['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District Of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'], ['OTHER', 'Outside The United States']]) },
   { id: 'postal_code', section: 'basics', type: 'text', required: true, prompt: 'What Is Your ZIP Or Postal Code?', maxLength: 12 },
   { id: 'education', section: 'basics', type: 'single', required: true, prompt: 'What Is The Highest Level Of Education You Completed?', options: opts([['hs', 'High School'], ['some_college', 'Some College'], ['associate', 'Associate Degree'], ['bachelor', 'Bachelor Degree'], ['graduate', 'Graduate Degree'], ['other', 'Other']]), ordered: true },
-  { id: 'employment', section: 'basics', type: 'single', required: true, prompt: 'What Is Your Current Employment Status?', options: opts([['full_time', 'Full Time'], ['part_time', 'Part Time'], ['self', 'Self Employed'], ['student', 'Student'], ['retired', 'Retired'], ['disabled', 'Disabled'], ['not_working', 'Not Working Right Now']]) },
+  { id: 'employment', section: 'basics', type: 'single', required: true, prompt: 'What Is Your Current Employment Status?', options: opts([['full_time', 'Full Time'], ['part_time', 'Part Time'], ['self', 'Self Employed'], ['student', 'Student'], ['retired', 'Retired'], ['not_working', 'Not Working Right Now']]) },
   { id: 'industry', section: 'basics', type: 'single', required: true, prompt: 'Which Industry Best Matches Your Work?', options: opts([['tech', 'Technology'], ['finance', 'Finance'], ['health', 'Health Care'], ['education', 'Education'], ['trades', 'Trades Or Construction'], ['hospitality', 'Hospitality'], ['retail', 'Retail'], ['government', 'Government'], ['other', 'Other Or Not Working']]) },
   { id: 'household_income', section: 'basics', type: 'single', required: false, optional: true, prompt: 'What Is Your Household Income Range? This One Is Optional.', options: [...opts([['under_25', 'Under 25,000'], ['25_50', '25,000 To 49,999'], ['50_75', '50,000 To 74,999'], ['75_100', '75,000 To 99,999'], ['100_150', '100,000 To 149,999'], ['150_plus', '150,000 Or More']]), PREFER], ordered: true },
   { id: 'household_size', section: 'basics', type: 'single', required: true, prompt: 'How Many People Live In Your Household?', options: opts([['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5_plus', '5 Or More']]), ordered: true },
@@ -68,7 +69,7 @@ export const QUESTIONS = [
   { id: 'fantasy_sports', section: 'interests', type: 'single', required: true, prompt: 'Do You Play Fantasy Sports?', options: opts([['yes_paid', 'Yes, Paid Contests'], ['yes_free', 'Yes, Free Leagues'], ['no', 'No']]) },
   { id: 'streaming_apps', section: 'interests', type: 'multi', required: true, prompt: 'Which Streaming Services Do You Use? Select All That Apply.', options: opts([['netflix', 'Netflix'], ['youtube', 'YouTube'], ['prime', 'Prime Video'], ['hulu', 'Hulu'], ['disney', 'Disney Plus'], ['twitch', 'Twitch'], ['none', 'None Of These']]) },
   { id: 'social_apps', section: 'interests', type: 'multi', required: true, prompt: 'Which Social Apps Do You Use Most? Select All That Apply.', options: opts([['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['tiktok', 'TikTok'], ['reddit', 'Reddit'], ['discord', 'Discord'], ['none', 'None Of These']]) },
-  { id: 'poker_creators', section: 'interests', type: 'multi', required: true, prompt: 'Which Poker Content Do You Watch Or Read? Select All That Apply.', options: opts([['creators', 'Creator Content'], ['facebook_videos', 'Random Facebook Videos'], ['youtube_videos', 'YouTube Videos'], ['shorts', 'Reels And Shorts'], ['streams', 'Live Streams'], ['podcasts', 'Poker Podcasts'], ['vlogs', 'Poker Vlogs'], ['training', 'Training Channels'], ['news', 'Poker News'], ['forums', 'Forums'], ['none', 'None Right Now']]) },
+  { id: 'poker_creators', section: 'interests', type: 'multi', required: true, prompt: 'Which Poker Content Do You Watch Or Read? Select All That Apply.', options: opts([['vlogs', 'Poker Vlogs'], ['training', 'Training Channels'], ['news', 'Poker News'], ['forums', 'Forums'], ['none', 'None Right Now']]) },
 
   { id: 'entertainment_spend', section: 'spending', type: 'single', required: true, prompt: 'About How Much Do You Spend Each Month On Entertainment?', options: opts([['under_50', 'Under 50'], ['50_100', '50 To 100'], ['100_250', '100 To 250'], ['250_500', '250 To 500'], ['500_plus', '500 Or More']]), ordered: true },
   { id: 'gaming_spend', section: 'spending', type: 'single', required: true, prompt: 'About How Much Do You Spend Each Month On Gaming And Poker?', options: opts([['under_50', 'Under 50'], ['50_100', '50 To 100'], ['100_250', '100 To 250'], ['250_500', '250 To 500'], ['500_plus', '500 Or More']]), ordered: true },
@@ -82,7 +83,7 @@ export const QUESTIONS = [
   { id: 'games_played', section: 'poker', type: 'multi', required: true, prompt: 'Which Poker Games Do You Play? Select All That Apply.', options: opts([['nlh', 'No Limit Holdem'], ['plo', 'Pot Limit Omaha'], ['mtt', 'Tournaments'], ['cash', 'Cash Games'], ['sng', 'Sit And Gos'], ['mixed', 'Mixed Games']]) },
   { id: 'stakes_range', section: 'poker', type: 'single', required: true, prompt: 'Which Stakes Do You Usually Play?', options: opts([['micro', 'Micro Stakes'], ['low', 'Low Stakes'], ['mid', 'Mid Stakes'], ['high', 'High Stakes'], ['live_only', 'Live Games Only']]), ordered: true },
   { id: 'live_vs_online', section: 'poker', type: 'single', required: true, prompt: 'Do You Play More Live Or Online?', options: opts([['live', 'Mostly Live'], ['online', 'Mostly Online'], ['both', 'About Equal']]) },
-  { id: 'sites_apps', section: 'poker', type: 'multi', required: true, prompt: 'Which Poker Sites Or Apps Do You Use? Select All That Apply.', options: opts([['smarter_poker', 'Smarter Poker'], ['pokerbros', 'PokerBros'], ['clubgg', 'ClubGG'], ['ggpoker', 'GGPoker'], ['wsop', 'WSOP'], ['pokerstars', 'PokerStars'], ['acr', 'Americas Cardroom'], ['none', 'None Right Now']]), ordered: true },
+  { id: 'sites_apps', section: 'poker', type: 'multi', required: true, prompt: 'Which Poker Sites Or Apps Do You Use? Select All That Apply.', options: opts([['pokerbros', 'PokerBros'], ['clubgg', 'ClubGG'], ['ggpoker', 'GGPoker'], ['wsop', 'WSOP'], ['pokerstars', 'PokerStars'], ['acr', 'Americas Cardroom'], [FAKE_POKER_SITE_ID, 'Riverbank Poker'], ['none', 'None Right Now']]), redHerringId: FAKE_POKER_SITE_ID },
   { id: 'home_games', section: 'poker', type: 'single', required: true, prompt: 'Do You Play In Home Games?', options: opts([['weekly', 'Yes, Most Weeks'], ['monthly', 'Yes, About Monthly'], ['rarely', 'Rarely'], ['never', 'Never']]) },
   { id: 'nearest_room', section: 'poker', type: 'text', required: true, prompt: 'What Is The Nearest Casino Or Card Room To You?', maxLength: 80 },
   { id: 'live_frequency', section: 'poker', type: 'single', required: true, prompt: 'How Often Do You Play Live Poker?', options: opts([['weekly', 'Weekly'], ['monthly', 'Monthly'], ['few_year', 'A Few Times A Year'], ['rarely', 'Rarely'], ['never', 'Never']]), ordered: true },
@@ -101,26 +102,10 @@ export const QUESTIONS = [
   { id: 'open_play_more', section: 'open', type: 'open', required: true, prompt: 'What Would Make You Play On Smarter.poker More?', maxLength: 280 },
   { id: 'open_improve', section: 'open', type: 'open', required: true, prompt: 'What Should We Improve First For Players Like You?', maxLength: 280 },
 
-  { id: 'site_ease', section: 'site', type: 'slider', required: true, prompt: 'How Easy Is It To Find Your Way Around Smarter.Poker? (1 Hard, 10 Easy)', min: 1, max: 10 },
-  { id: 'site_first_stop', section: 'site', type: 'single', required: true, prompt: 'Where Do You Usually Go First On Smarter.Poker?', options: opts([
-    ['arena', 'Poker Arena'], ['training', 'Poker Training'], ['near_me', 'Poker Near Me'], ['games', 'Games And Trivia'], ['rewards', 'Earn Diamonds'], ['social', 'Social Hub'], ['exploring', 'Still Exploring'], ['other', 'Somewhere Else'],
-  ]) },
-  { id: 'site_shortcuts', section: 'site', type: 'multi', required: true, prompt: 'Which Shortcuts Would You Add To Your Hub? Select All That Apply.', options: opts([
-    ['recent', 'Recently Played'], ['friends', 'Friends Online'], ['events', 'Upcoming Tournaments'], ['lessons', 'Continue A Lesson'], ['challenges', 'Daily Challenges'], ['none', 'None Right Now'],
-  ]) },
+  { id: 'email_opt_in', section: 'consent', type: 'single', required: true, prompt: 'May We Email You About Offers And New Features?', options: opts([['yes', 'Yes'], ['no', 'No']]) },
+  { id: 'sms_opt_in', section: 'consent', type: 'single', required: true, prompt: 'May We Text You About Offers And New Features?', options: opts([['yes', 'Yes'], ['no', 'No']]) },
+  { id: 'push_opt_in', section: 'consent', type: 'single', required: true, prompt: 'May We Send Push Notices About Offers And New Features?', options: opts([['yes', 'Yes'], ['no', 'No']]) },
 ];
-
-// Keep the position of each replaced question in an unfinished attempt.
-// Contact choices are never interpreted as feedback or written back as permissions.
-const REPLACEMENTS = new Map([
-  ['email_opt_in', 'site_ease'],
-  ['sms_opt_in', 'site_first_stop'],
-  ['push_opt_in', 'site_shortcuts'],
-]);
-
-export function currentQuestionOrder(ids) {
-  return ids.map((id) => REPLACEMENTS.get(id) ?? id);
-}
 
 export const ATTENTION_QUESTIONS = [
   { id: 'attn_rarely', section: 'attention', type: 'single', required: true, attention: true, prompt: "To Show You're Reading, Select Rarely.", options: FREQ, correct: 'rarely', ordered: true },

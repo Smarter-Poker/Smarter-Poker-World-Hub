@@ -23,9 +23,9 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin-top: 10px;
+  margin-top: 18px;
   color: #bdd0e2;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 750;
 }
 
@@ -315,7 +315,7 @@
 .commandPanel h1 {
   margin: 15px 0 0;
   color: #f2f7ff;
-  font-size: clamp(30px, 4vw, 52px);
+  font-size: clamp(40px, 5vw, 70px);
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -323,8 +323,7 @@
 }
 
 .description {
-  max-width: 65ch;
-  margin: 12px 0 0;
+  margin: 19px 0 0;
   color: #bdd0e2;
   font-family: var(--font-inter), Inter, Arial, sans-serif;
   font-size: 16px;
@@ -334,8 +333,8 @@
 .readoutGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 10px;
-  margin-top: 20px;
+  gap: 16px 22px;
+  margin-top: 28px;
 }
 
 .readoutGrid div {
@@ -349,18 +348,11 @@
 }
 
 .readoutGrid small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   color: #bdd0e2;
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.06em;
-}
-
-.readoutGrid svg, .breadcrumbs svg {
-  flex: none;
-  color: #86daff;
 }
 
 .readoutGrid strong {

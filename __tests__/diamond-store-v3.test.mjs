@@ -42,7 +42,7 @@ test('keeps readable diamond offer details below art and buys through the existi
   assert.match(component, /aria-busy=\{busyPackageId === pkg\.id\}/);
 });
 
-test('uses the dedicated cinematic artwork and shared body corners', () => {
+test('uses the dedicated cinematic artwork and sharp-corner treatment', () => {
   for (const asset of ['diamond-vault-hero.png', 'diamond-packages-sheet.png']) {
     assert.equal(fs.existsSync(path.join(root, 'public/images/store-v3', asset)), true);
   }
@@ -54,11 +54,12 @@ test('uses the dedicated cinematic artwork and shared body corners', () => {
   ]) {
     assert.equal(fs.existsSync(path.join(root, 'public/images/store-v3', asset)), true);
   }
-  // CSS keeps the fallback geometry. Page-level rules must allow the compiled radius.
+  // #SMARTERDESIGN: panels and controls are square; only circular seals are
+  // round (50%).
   const radii = [...styles.matchAll(/border-radius:\s*([^;]+);/g)].map((match) => match[1].trim());
   assert.ok(radii.length > 0);
   for (const radius of radii) assert.match(radius, /^(?:0|50%)(?: !important)?$/);
-  assert.doesNotMatch(page, /border-radius:\s*0 !important/);
+  assert.match(page, /border-radius:\s*0 !important/);
 });
 
 test('keeps every redesign rule outside the locked global header', () => {

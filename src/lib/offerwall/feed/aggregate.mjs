@@ -13,7 +13,6 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
-import { reviewedTask } from '../reviewedTasks.mjs';
 import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
@@ -942,7 +941,6 @@ function resolveFeedDailyCap(env) {
  * }} input
  */
 export async function buildOfferFeed({
-  reviewedOnly = false,
   req,
   userId,
   env = process.env,
@@ -977,8 +975,7 @@ export async function buildOfferFeed({
 
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
-  const approved = reviewedOnly ? new Set(catalogRows.filter(reviewedTask).map(row => row.id)) : null;
-  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const historyStamp = `${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -1001,13 +998,6 @@ export async function buildOfferFeed({
   const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
-  // Unreviewed live offers must neither replace the reviewed terms nor
-  // receive player targeting data. The internal survey is first party.
-  if (approved) {
-    for (const adapter of enabledOfferwallAdapters(env)) {
-      if (!['smarter', 'smarterpoker'].includes(adapter.id)) skipProviders.add(adapter.id);
-    }
-  }
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
 
   const completedList = [...history.completedOfferIds];
@@ -1030,11 +1020,10 @@ export async function buildOfferFeed({
   // then deduping cross-provider titles by effective yield).
   const byExactId = new Map();
   for (const catOffer of catalogNormalized) {
-    if (!approved || approved.has(catOffer.id)) byExactId.set(catOffer.id, catOffer);
+    byExactId.set(catOffer.id, catOffer);
   }
   for (const liveOffer of loaded.offers) {
     if (!liveOffer) continue;
-    if (approved && !['smarter', 'smarterpoker'].includes(liveOffer.provider)) continue;
     const prev = byExactId.get(liveOffer.id);
     if (!prev || (liveOffer.payoutDiamonds || 0) >= (prev.payoutDiamonds || 0)) {
       byExactId.set(liveOffer.id, liveOffer);
@@ -1182,7 +1171,7 @@ export async function buildOfferFeed({
       typicalCreditMinutes,
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
-      ...(source?.clickUrl && (!approved || offerById.has(item.id)) ? { startUrl: source.clickUrl } : {}),
+      ...(source?.clickUrl ? { startUrl: source.clickUrl } : {}),
     };
   });
 

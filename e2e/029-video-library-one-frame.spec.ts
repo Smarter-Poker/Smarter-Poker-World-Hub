@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
-// #SmarterDesign (Dan, 2026-11-27): ONE thin frame per section, never a
+// #SmarterDesign (Dan, 2026-11-27): ONE thin chrome frame per section, never a
 // framed card inside a framed section. A frame is any element under <main>
-// with a painted border image or Matte Silver V2 stroke. Allowed inside a frame:
+// whose computed border-image-source is not 'none'. Allowed inside a frame:
 // controls (buttons, inputs, selects, pill buttons, owner tool link buttons)
 // and the stat readout tiles.
 // The shared SEO conversion panel is owned by another team and is skipped.
@@ -67,9 +67,7 @@ async function nestedFrames(page: Page): Promise<{ frames: number; nested: Neste
         };
         const framed = [...main.querySelectorAll('*')].filter(el => {
             const style = getComputedStyle(el);
-            const matte = style.outlineStyle === 'solid' && style.outlineWidth === '2px' &&
-                style.outlineColor === 'rgb(163, 178, 190)' && style.outlineOffset === '-2px';
-            if ((!matte && style.borderImageSource === 'none') || style.display === 'none') return false;
+            if (style.borderImageSource === 'none' || style.display === 'none') return false;
             if (el.matches(controls) || el.closest(controls)) return false;
             if (el.matches(tiles) || el.closest(tiles)) return false;
             return !isSeoPanel(el);

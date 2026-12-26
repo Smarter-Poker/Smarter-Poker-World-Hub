@@ -1333,6 +1333,9 @@
     "pages/api/player-survey/complete.js": {
       "LIMITS.write": "Sized for one signed-in player submitting the finished survey once; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller"
     },
+    "pages/api/player-survey/profile.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or editing saved survey answers in settings by hand; generic LIMITS.read 120 a minute and LIMITS.write 30 a minute; no timer, keystroke or per-item caller"
+    },
     "pages/api/player-survey/session.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player opening or starting one survey attempt; generic LIMITS.read 120 a minute and LIMITS.write 30 a minute; no timer, keystroke or per-item caller"
     },

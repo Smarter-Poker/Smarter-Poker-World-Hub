@@ -26,7 +26,7 @@
  *      each partner paid us against the Diamonds given.
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -478,10 +478,10 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), directStoreRes);
-    assert.equal(directStoreRes.statusCode, 410);
-    assert.equal(directStoreRes.body.code, 'task_ended');
+    assert.equal(directStoreRes.statusCode, 200);
+    assert.equal(directStoreRes.body.mode, 'store');
 
-    // A known but unreviewed campaign is retired. An unapproved host still fails separately (403).
+    // Catalog-backed rotating partner tracking domain passes, while uncatalogued attacker host fails closed (403)
     const rotatingRes = fakeRes();
     await launchRoute.default(fakeReq({
       method: 'GET',
@@ -493,8 +493,8 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), rotatingRes);
-    assert.equal(rotatingRes.statusCode, 410);
-    assert.equal(rotatingRes.body.code, 'task_ended');
+    assert.equal(rotatingRes.statusCode, 200);
+    assert.equal(rotatingRes.body.ok, true);
 
     const evilRes = fakeRes();
     await launchRoute.default(fakeReq({
@@ -1308,7 +1308,6 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
         '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
         '../../../src/lib/playerSurvey/server.mjs': {
           attemptGate: () => ({ ok: false, reason: 'max_attempts' }),
-          surveyReceipt: async () => ({ amount: null }),
           readSurveyRow: async () => ({ status: 'failed', attempt_count: 2, rewarded_at: null, quality_passed: false }),
         },
         '../../../src/lib/playerSurvey/referralChips.mjs': { settleSurveyReferralChips: async () => null },
@@ -1430,7 +1429,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
   assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok' }), false);
   assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok', MYLEAD_ENABLED: '1' }), true);
 
-  // 4. Security & consistency: only draft answers may be edited; launch mode=json requires session auth;
+  // 4. Security & consistency: sanitizeValue shared and applied in profile.js; launch mode=json requires session auth;
   //    micro-task-health rate limited & sized; offerwall/start returns 500 on write failure.
   assert.equal(
     sanitizeValue({ type: 'single', options: [{ id: 'a' }] }, 'invalid'),
@@ -1440,7 +1439,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
     sanitizeValue({ type: 'slider', min: 1, max: 10 }, 99),
     10,
   );
-  assert.equal(existsSync(join(ROOT, 'pages/api/player-survey/profile.js')), false);
+  assert.match(read('pages/api/player-survey/profile.js'), /sanitizeValue/);
   assert.match(read('pages/api/player-survey/answer.js'), /sanitizeValue/);
   assert.match(read('pages/api/admin/micro-task-health.js'), /applyRateLimit\(req, res, LIMITS\.read\)/);
   const sizing = JSON.parse(read('docs/rate-limits/limit-sizing.json')).sites;
@@ -1578,18 +1577,18 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
   assert.equal(isSafePublicHttpUrl('http://100.127.255.254/'), false);
   assert.equal(isSafePublicHttpUrl('https://100.128.0.1/'), true);
 
-  // Completed answers have no player-facing editor. Drafts use accessible controls.
-  assert.equal(existsSync(join(ROOT, 'src/components/player-survey/SurveyAnswersSettings.jsx')), false);
-  const draft = read('src/components/player-survey/SurveyAnswer.jsx');
-  assert.match(draft, /aria-pressed/);
-  assert.match(draft, /<select/);
-  assert.doesNotMatch(draft, /JSON\.stringify/);
-  assert.match(read('src/components/player-survey/PlayerSurveyApp.jsx'), /!response\.ok/);
+  // 5. SurveyAnswersSettings uses checkboxes for multi, selects for grid, and no JSON.stringify textarea.
+  const settingsUi = read('src/components/player-survey/SurveyAnswersSettings.jsx');
+  assert.match(settingsUi, /type="checkbox"/);
+  assert.match(settingsUi, /<select/);
+  assert.doesNotMatch(settingsUi, /JSON\.stringify\(answers\[/);
+  assert.match(settingsUi, /if \(!response\.ok\)/);
 
   // 6. All player-survey API routes set Cache-Control: private, no-store, and answer.js checks DB update error.
   for (const rel of [
     'pages/api/player-survey/answer.js',
     'pages/api/player-survey/complete.js',
+    'pages/api/player-survey/profile.js',
     'pages/api/player-survey/session.js',
     'pages/api/player-survey/status.js',
   ]) {
@@ -1685,12 +1684,50 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
     assert.equal(claimErrRes.statusCode, 500);
     assert.equal(claimErrRes.body.ok, false);
 
-    // Only a draft accepts edits, and malformed multi/grid payloads are rejected.
-    const { isWholeAnswer } = await import('../src/lib/playerSurvey/quality.mjs');
-    const { QUESTION_BY_ID } = await import('../src/lib/playerSurvey/questions.mjs');
-    assert.equal(isWholeAnswer(QUESTION_BY_ID.hobbies, '["poker"]'), false);
-    assert.equal(isWholeAnswer(QUESTION_BY_ID.habit_grid, '{"play_online":"never"}'), false);
-    assert.match(read('pages/api/player-survey/answer.js'), /isWholeAnswer\(question,/);
+    // 8. PATCH /api/player-survey/profile preserves existing multi/grid answers when string payloads are sent.
+    let savedAnswers = null;
+    const profileRoute = await loadRoute('pages/api/player-survey/profile.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            from: () => ({
+              update: (patch) => {
+                savedAnswers = patch.answers;
+                return { eq: async () => ({ error: null }) };
+              },
+            }),
+          }),
+        },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+        '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+        '../../../src/lib/playerSurvey/server.mjs': {
+          readSurveyRow: async () => ({
+            answers: {
+              hobbies: ['poker', 'sports'],
+              habit_grid: { play_online: 'often', play_live: 'rarely' },
+              age_range: '18_24',
+            },
+          }),
+        },
+      },
+      real: [
+        '../../../src/lib/playerSurvey/questions.mjs',
+        '../../../src/lib/playerSurvey/quality.mjs',
+      ],
+    });
+    const profileRes = fakeRes();
+    await profileRoute.default(fakeReq({
+      method: 'PATCH',
+      body: {
+        answers: {
+          hobbies: '["poker"]',
+          habit_grid: '{"play_online":"never"}',
+          age_range: '25_34',
+        },
+      },
+    }), profileRes);
+    assert.equal(profileRes.statusCode, 400);
+    assert.equal(savedAnswers, null);
 
     // 9. launch.js does not throw RegExp SyntaxError when provider='['.
     const launchRoute = await loadRoute('pages/api/offerwall/launch.js', {

@@ -238,7 +238,6 @@ export default async function handler(req, res) {
   const surveyCompleted = surveyIsOver(surveyRow);
 
   const feed = await buildOfferFeed({
-    reviewedOnly: true,
     req,
     userId: stableId,
     env: process.env,

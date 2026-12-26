@@ -52,45 +52,12 @@ async function settleOne(db, refereeId) {
   const ids = [referral.referrer_id, refereeId];
   const profiles = await answerOf(db
     .from('profiles')
-    .select('id, email, phone, phone_verified, email_verified, role, is_admin')
+    .select('id, email, phone, phone_verified, email_verified')
     // in-list: bounded to the referrer and the referee
     .in('id', ids.slice(0, 2)));
   const byId = Object.fromEntries((profiles || []).map((row) => [row.id, row]));
   const referrer = byId[referral.referrer_id] || {};
   const referee = byId[refereeId] || {};
-
-  // Owner rule (2026-12-26): agents, super agents, sub agents, owners, co-owners, and admins
-  // do not receive promo chips for referrals; their referrals join their downline only.
-  if (
-    referrer.is_admin === true ||
-    ['admin', 'superadmin', 'god'].includes(String(referrer.role || '').trim().toLowerCase())
-  ) {
-    return { ok: true, reason: 'players_only' };
-  }
-
-  const referrerMemberships = await answerOf(db
-    .from('club_members')
-    .select('role, status, is_active')
-    .eq('user_id', referral.referrer_id));
-  const hasNonPlayerRole = (referrerMemberships || []).some(
-    (m) =>
-      m &&
-      m.is_active !== false &&
-      ['active', 'approved'].includes(m.status || 'active') &&
-      String(m.role || 'player').trim().toLowerCase() !== 'player'
-  );
-  if (hasNonPlayerRole) {
-    return { ok: true, reason: 'players_only' };
-  }
-
-  const unionOwned = await answerOf(db
-    .from('unions')
-    .select('id')
-    .eq('owner_id', referral.referrer_id)
-    .limit(1));
-  if (Array.isArray(unionOwned) && unionOwned.length > 0) {
-    return { ok: true, reason: 'players_only' };
-  }
 
   if (referee.phone_verified !== true || referee.email_verified !== true) {
     return { ok: true, reason: 'waiting_verify' };

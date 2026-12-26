@@ -494,32 +494,3 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     color: #1054ae;
   }
 }
-
-/* Matte Silver V2. An inward stroke follows the radius without changing
-   the border box. Keep the keyboard indicator outside the control. */
-:root {
-  --sd-body-image: none;
-  --sd-body-radius: 10px;
-  --sd-body-outline: 2px solid #a3b2be;
-  --sd-body-offset: -2px;
-}
-:is(button, a, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
-  --sd-body-outline: 2px solid #86daff;
-  --sd-body-offset: 2px;
-}
-:is(header, footer, [role="banner"], [role="contentinfo"],
-    [class*="header" i], [class*="footer" i], .sd-masthead, .arena-workspace-mast,
-    .sp-training-head, .sp-hero, .bottom-nav, .trivia-play-topbar) {
-  --sd-body-image: initial;
-  --sd-body-radius: initial;
-  --sd-body-outline: initial;
-  --sd-body-offset: initial;
-}
-
-/* React style objects bypass PostCSS. Match only the same frame URLs. */
-[style*="/images/smarterdesign/chrome-"]:not(:is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-head, .sp-hero, .bottom-nav), :is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-head, .sp-hero, .bottom-nav) *) {
-  border-image: none !important;
-  border-radius: var(--sd-body-radius) !important;
-  outline: var(--sd-body-outline) !important;
-  outline-offset: var(--sd-body-offset) !important;
-}

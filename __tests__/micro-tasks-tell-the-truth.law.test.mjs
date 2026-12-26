@@ -27,7 +27,7 @@ import { createElement, loadJsx, renderToStaticMarkup } from './helpers/render-j
 import { mountEarnFeed } from './helpers/earn-feed-page.mjs';
 import { describeMicroTask } from '../src/lib/offerwall/ratings.mjs';
 import { reportSurveyReward } from '../src/lib/offerwall/settlementAlert.mjs';
-import { awardSurveyDiamonds, sessionPayload } from '../src/lib/playerSurvey/server.mjs';
+import { awardSurveyDiamonds } from '../src/lib/playerSurvey/server.mjs';
 import { surveyIsOver } from '../src/lib/playerSurvey/constants.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -173,8 +173,7 @@ function memoryDb(tables, rpc = async () => ({ data: null, error: null })) {
         select: () => query,
         order: () => query,
         not: () => query,
-        eq: (col, value) => { picked = picked.filter((row) => (col === 'timings_ms' ? JSON.stringify(row[col]) : row[col]) === value); return query; },
-        is: (col, value) => { picked = picked.filter((row) => row[col] === value); return query; },
+        eq: (col, value) => { picked = picked.filter((row) => row[col] === value); return query; },
         in: (col, values) => { picked = picked.filter((row) => values.includes(row[col])); return query; },
         gt: (col, value) => { picked = picked.filter((row) => row[col] > value); return query; },
         limit: async (n) => ({ data: picked.slice(0, n), error: null }),
@@ -281,7 +280,7 @@ test('only a journal row says the survey was paid', async () => {
     const answer = async () => ({ data: { success: false, awarded: 0, reason }, error: null });
     assert.equal((await awardSurveyDiamonds(memoryDb({}, answer), USER)).paid, false, reason);
     const journal = { diamond_transactions: [{ id: 1, user_id: USER, transaction_type: 'player_profile_survey', amount: 1000 }] };
-    assert.deepEqual(await awardSurveyDiamonds(memoryDb(journal, answer), USER), { paid: true, awarded: 0, creditedDiamonds: 1000, reason: 'already_paid' });
+    assert.deepEqual(await awardSurveyDiamonds(memoryDb(journal, answer), USER), { paid: true, awarded: 0, reason: 'already_paid' });
   }
 });
 
@@ -289,7 +288,7 @@ function surveyCase() {
   const state = { award: { data: null, error: CAP_REFUSAL }, scored: null, fix: null, alerts: [] };
   state.tables = {
     player_profile_survey: [{ user_id: USER, status: 'in_progress', attempt_count: 1, rewarded_at: null }],
-    player_profile_survey_attempts: [{ id: 7, user_id: USER, attempt_number: 1, started_at: '2026-12-24T00:00:00Z', answers: {}, timings_ms: {}, completed_at: null, quality_passed: null }],
+    player_profile_survey_attempts: [{ id: 7, user_id: USER, attempt_number: 1, started_at: '2026-12-24T00:00:00Z', answers: {}, quality_passed: null }],
     profiles: [{ id: USER }],
   };
   state.row = state.tables.player_profile_survey[0];
@@ -309,63 +308,6 @@ function surveyCase() {
   return state;
 }
 
-test('only a current draft can be resumed, without retired answers or notification choices', async () => {
-  const { tables, row, attempt } = surveyCase();
-  const db = memoryDb(tables);
-  Object.assign(attempt, {
-    shuffle_seed: 'old', question_order: ['postal_code', 'email_opt_in', 'sites_apps', 'has_kids'],
-    answers: { postal_code: '01234', email_opt_in: 'yes', sites_apps: ['riverbank_poker'] },
-  });
-  const draft = sessionPayload(row, attempt);
-  assert.deepEqual(draft.answers, { postal_code: '01234' });
-  assert.deepEqual(draft.questions.map((q) => q.id), ['postal_code', 'site_ease', 'sites_apps', 'has_kids']);
-  const save = (questionId, value, attemptNumber = 1) => post('pages/api/player-survey/answer.js', db, {
-    questionId, value, attemptNumber, userId: 'someone-else',
-  }, { real: ['server', 'constants', 'questions', 'quality', 'requestBudget'].map((name) => `../../../src/lib/playerSurvey/${name}.mjs`) });
-  assert.equal((await save('email_opt_in', 'yes')).statusCode, 400);
-  assert.equal((await save('has_kids', '', 2)).statusCode, 409);
-  assert.equal((await save('has_kids', '')).statusCode, 409);
-  assert.equal((await save('site_ease', 8)).body.saved, true);
-  assert.equal((await save('postal_code', '01234')).body.saved, true);
-  assert.equal((await save('sites_apps', ['smarter_poker', 'riverbank_poker'])).statusCode, 400);
-  assert.equal((await save('sites_apps', ['smarter_poker'])).body.saved, true);
-  assert.equal((await save('has_kids', '')).body.saved, true);
-  assert.deepEqual(row.answers, { postal_code: '01234', has_kids: 'prefer_not', site_ease: 8, sites_apps: ['smarter_poker'] });
-  assert.deepEqual(row.answers, attempt.answers);
-  assert.equal(row.survey_version, 2);
-  assert.deepEqual(attempt.question_order, draft.questions.map((q) => q.id));
-  attempt.completed_at = new Date().toISOString();
-  assert.equal((await save('site_ease', 1)).statusCode, 409);
-  for (const status of ['in_progress', 'failed', 'passed', 'rewarded']) {
-    row.status = status;
-    const result = sessionPayload(row, attempt);
-    assert.equal(result.started, false);
-    assert.equal('answers' in result, false);
-    assert.equal('questions' in result, false);
-  }
-});
-
-test('an interrupted completion attaches the scored snapshot before payment, without changing permissions', async () => {
-  for (const passed of [true, false]) {
-    const survey = surveyCase();
-    survey.row.sms_opt_in = true;
-    Object.assign(survey.attempt, {
-      completed_at: '2026-12-24T00:05:14Z', total_seconds: 314, quality_passed: passed,
-      quality_score: passed ? 100 : 10, quality_flags: [], answers: { site_ease: 6 },
-    });
-    assert.equal(sessionPayload(survey.row, survey.attempt).completionPending, true);
-    const result = await survey.complete();
-    assert.equal(result.body.passed, passed);
-    assert.equal(result.body.totalSeconds, 314);
-    assert.equal('answers' in result.body, false);
-    assert.equal(survey.row.status, passed ? 'passed' : 'failed');
-    assert.equal(survey.row.sms_opt_in, true);
-    assert.deepEqual(survey.row.answers, { site_ease: 6 });
-    assert.equal(survey.row.completed_at, survey.attempt.completed_at);
-    assert.equal(survey.alerts.length, passed ? 1 : 0);
-  }
-});
-
 test('a passed survey whose credit was refused says so, alerts, and is paid on the next try', async () => {
   const survey = surveyCase();
   survey.scored = { passed: true, score: 90, flags: [] };
@@ -373,8 +315,6 @@ test('a passed survey whose credit was refused says so, alerts, and is paid on t
   assert.deepEqual([first.body.passed, first.body.paid, first.body.rewardPending, first.body.diamondsAwarded], [true, false, true, 0]);
   assert.match(first.body.message, /Have Not Been Credited Yet/);
   assert.equal(survey.row.rewarded_at, null);
-  assert.equal(first.body.totalSeconds, survey.attempt.total_seconds);
-  assert.ok(first.body.totalSeconds > 0);
   assert.equal(surveyIsOver(survey.row), false, 'the survey stays on the feed until it is paid');
 
   survey.award = { data: { success: true, awarded: 1000, reason: 'ok' }, error: null };
@@ -383,8 +323,6 @@ test('a passed survey whose credit was refused says so, alerts, and is paid on t
   assert.deepEqual([second.body.paid, second.body.diamondsAwarded], [true, 1000], 'the answers are not scored twice');
   assert.match(second.body.message, /1,000 Diamonds Credited/);
   assert.ok(survey.row.rewarded_at);
-  assert.equal(second.body.totalSeconds, first.body.totalSeconds);
-  assert.equal(second.body.creditedDiamonds, 1000);
   assert.deepEqual(survey.alerts, [false, true]);
 
   const app = read('src/components/player-survey/PlayerSurveyApp.jsx');

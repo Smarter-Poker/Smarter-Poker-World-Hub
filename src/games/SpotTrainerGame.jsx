@@ -66,10 +66,7 @@ export default function SpotTrainerGame({ onExit }) {
                     gap: 18px;
                     padding: clamp(18px, 5vw, 34px);
                     border: 5px solid transparent;
-                    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch);
-                    border-radius: var(--sd-body-radius);
-                    outline: var(--sd-body-outline);
-                    outline-offset: var(--sd-body-offset);
+                    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
                     background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
                     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
                 }
@@ -117,10 +114,7 @@ export default function SpotTrainerGame({ onExit }) {
                     gap: 12px;
                     padding: 12px 14px;
                     border: 3px solid transparent;
-                    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
-                    border-radius: var(--sd-body-radius);
-                    outline: var(--sd-body-outline);
-                    outline-offset: var(--sd-body-offset);
+                    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
                     color: #bdd0e2;
                     background: #071422;
                     font-size: 14px;
@@ -159,20 +153,14 @@ export default function SpotTrainerGame({ onExit }) {
                     filter: brightness(0.88);
                 }
                 .spot-trainer-launcher__actions :global(.spot-trainer-launcher__primary) {
-                    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch);
-                    border-radius: var(--sd-body-radius);
-                    outline: var(--sd-body-outline);
-                    outline-offset: var(--sd-body-offset);
+                    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
                     color: #ffffff;
                     background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
                     background-clip: padding-box;
                     text-shadow: 0 1px 2px #021022;
                 }
                 .spot-trainer-launcher__secondary {
-                    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
-                    border-radius: var(--sd-body-radius);
-                    outline: var(--sd-body-outline);
-                    outline-offset: var(--sd-body-offset);
+                    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
                     color: #f2f7ff;
                     background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c);
                 }

@@ -1,6 +1,6 @@
 /** Player survey constants. Diamonds and chips are play money with no cash value. */
 
-export const SURVEY_VERSION = 2;
+export const SURVEY_VERSION = 1;
 export const SURVEY_REWARD_KEY = 'player_profile_survey';
 export const SURVEY_REWARD_DIAMONDS = 1000;
 /** The survey's length on every screen: real players took 7 minutes (median, December 2026). */
@@ -20,6 +20,7 @@ export const MAX_ATTEMPTS = 2;
 export const REFERRAL_CHIP_AMOUNT = 10;
 export const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
+export const FAKE_POKER_SITE_ID = 'riverbank_poker';
 export const QUALITY_FAIL_MESSAGE = "Some answers didn't pass our quality check. You can retake it in 24 hours.";
 export const QUALITY_FAIL_FINAL_MESSAGE = "Some answers didn't pass our quality check.";
 

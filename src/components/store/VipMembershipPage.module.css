@@ -41,6 +41,7 @@
 
 /* ── Masthead and lead ── */
 .hero { display: grid; gap: 10px; }
+.content .back { margin: 0; }
 .heroCopy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .heroText { grid-column: 1 / -1; font-size: 14px; }
 
