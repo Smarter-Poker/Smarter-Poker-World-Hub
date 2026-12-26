@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  acceptPublishedTerms, askForASeat, inClosedWindow, openLobby, readPublishedClient,
+  acceptPublishedTerms, alreadyCoveredByLaterTerms, askForASeat, inClosedWindow, openLobby, readPublishedClient,
 } from '../src/lib/playerCheck.mjs';
 import { cronFailureEvent, nextFailureEpisode, settleFailureEpisode } from '../src/lib/ops/cronFailureAlerts.mjs';
 
@@ -74,6 +74,16 @@ test('December 24: the published terms are refused, and the second run in a row 
   assert.equal(events[2].status, 'resolved');
   assert.deepEqual(events[2].payload.resolves_event_ids, [41]);
   assert.equal(cronFailureEvent('any-other-job', { since: 'x' }).severity, 'warning', 'other jobs are unchanged');
+});
+
+test('an older client put back does not read as a lockout: a player who accepted later terms is not asked', async () => {
+  const holding = (row, error = null) => ({ from: (table) => { assert.equal(table, 'profiles'); return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error }) }) }) }; } });
+  const covered = (held, error) => alreadyCoveredByLaterTerms({ player: holding(held === undefined ? null : { club_arena_tos_revision: held }, error), playerId: 'u1', revision: REVISION });
+  assert.equal(await covered('2026-12-26-c88157f0fe748ea6'), true);
+  assert.equal(await covered('2026-12-23-18f2aacce0a36ac0'), false, 'December 24: the newer, refused terms are still sent');
+  assert.equal(await covered(REVISION), false);
+  assert.equal(await covered(null), false);
+  await assert.rejects(covered(undefined), /could not be read/);
 });
 
 const player = (error, calls = []) => ({ calls, rpc: async (fn, args) => { calls.push([fn, args]); return { data: null, error: error && { message: error } }; } });

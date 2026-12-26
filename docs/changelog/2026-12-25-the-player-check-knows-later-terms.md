@@ -1,0 +1,3 @@
+# 2026-12-25: The player check knows a player can hold later terms
+
+Found while rehearsing the Club Arena client undo. After an older client is put back, its terms are older than the ones the check's account has accepted. The client asks nothing of such a player, but the check sent the older terms anyway, the database rightly refuses that, and the check would have reported a lockout that players did not have, during the recovery from a real one. It now reads its own acceptance first, as the client does. Newer terms the database refuses are still sent and still fail. Pinned in `__tests__/the-all-day-player-check.law.test.mjs`.
