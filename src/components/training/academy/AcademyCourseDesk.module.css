@@ -222,7 +222,7 @@
 }
 .chapters .goal { grid-column: 1/-1; color: var(--sd-silver); line-height: 1.35; font-size: .93rem; }
 .chapters button { align-content: start; }
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   .landing .resume { background-position: 68% center; }
   .chapters .goal { font-size: 1rem; }
 }

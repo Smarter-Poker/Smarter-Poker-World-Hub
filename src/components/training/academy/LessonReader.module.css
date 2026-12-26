@@ -359,7 +359,7 @@
 .trail button:enabled { cursor: pointer; }
 .trail button:enabled:hover { background: #183451; }
 
-@media screen and (max-width: 480px) {
+@media screen and (max-width: 600px) {
   .screen:has(.anatomy) > :is(.path, .number, h1) { order: -2; }
   .screen > .anatomy { order: -1; }
 }
