@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  acceptPublishedTerms, askForASeat, inClosedWindow, openLobby, readPublishedClient,
+  acceptPublishedTerms, alreadyCoveredByLaterTerms, askForASeat, inClosedWindow, openLobby, readPublishedClient,
 } from '../src/lib/playerCheck.mjs';
 import { cronFailureEvent, nextFailureEpisode, settleFailureEpisode } from '../src/lib/ops/cronFailureAlerts.mjs';
 
@@ -76,6 +76,16 @@ test('December 24: the published terms are refused, and the second run in a row 
   assert.equal(cronFailureEvent('any-other-job', { since: 'x' }).severity, 'warning', 'other jobs are unchanged');
 });
 
+test('an older client put back does not read as a lockout: a player who accepted later terms is not asked', async () => {
+  const holding = (row, error = null) => ({ from: (table) => { assert.equal(table, 'profiles'); return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error }) }) }) }; } });
+  const covered = (held, error) => alreadyCoveredByLaterTerms({ player: holding(held === undefined ? null : { club_arena_tos_revision: held }, error), playerId: 'u1', revision: REVISION });
+  assert.equal(await covered('2026-12-26-c88157f0fe748ea6'), true);
+  assert.equal(await covered('2026-12-23-18f2aacce0a36ac0'), false, 'December 24: the newer, refused terms are still sent');
+  assert.equal(await covered(REVISION), false);
+  assert.equal(await covered(null), false);
+  await assert.rejects(covered(undefined), /could not be read/);
+});
+
 const player = (error, calls = []) => ({ calls, rpc: async (fn, args) => { calls.push([fn, args]); return { data: null, error: error && { message: error } }; } });
 const TABLE = { id: 't1', club_id: 'c1', min_buy_in: 100 };
 
@@ -123,6 +133,14 @@ test('the route runs in order, names its failing step, and a run that measured n
   assert.equal([...CODE.matchAll(/res\.cronRunSkipped = true;\s+return res\.status\(200\)\.json\(skipped\)/g)].length, 3);
   assert.match(read('src/lib/cronHealth.js'), /res\.cronRunSkipped \? \{\} : await failureMetadata\(/);
   assert.ok(!/atomic_table_buyin|chip_balance|cashout/.test(CODE), 'the route itself holds no money call');
+});
+
+test('a slow hand is not a dead table: the wait is well over the longest seen live and inside the function limit', () => {
+  const wait = Number(/MOVE_TIMEOUT_MS = ([\d_]+)/.exec(CODE)[1].replace('_', ''));
+  const socket = Number(/SOCKET_TIMEOUT_MS = ([\d_]+)/.exec(CODE)[1].replace('_', ''));
+  assert.ok(wait >= 2 * 8_793);
+  assert.ok(wait + socket <= 45_000, 'leaves 15 s of maxDuration 60 for the doors');
+  assert.match(CODE, /maxDuration: 60/);
 });
 
 /* The socket helper, taken from the route's own text and driven by a stand-in socket. */

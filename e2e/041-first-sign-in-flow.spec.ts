@@ -72,6 +72,10 @@ async function stage(context: BrowserContext, session: Session, signedIn = true,
         document.querySelector('[data-testid=welcome-aboard-card]') && 'welcome-aboard',
         document.querySelector('[data-testid=choose-first-stop-card]') && 'first-stop',
         document.querySelector('[data-testid=pick-your-welcome-overlay]') && 'offer',
+        document.querySelector('#signup-alias') && new URLSearchParams(location.search).get('profile') === 'social' && 'step-2',
+        // The Reddit page's own cover sits over these while the opening is due.
+        location.pathname.startsWith('/start') && !document.body?.classList.contains('opening') && document.querySelector('#bonus-panel:not([hidden])') && 'reddit-bonus',
+        location.pathname.startsWith('/start') && !document.body?.classList.contains('opening') && document.querySelector('#account-panel:not([hidden])') && 'CREATE-ACCOUNT-FORM',
         /Welcome To Smarter\.Poker!/.test(document.querySelector('h1')?.textContent || '') && location.pathname.startsWith('/auth') && 'OLD-SUCCESS-CARD',
       ].filter(Boolean).join('+');
       if (names) {
@@ -137,6 +141,14 @@ test('with a referral code: the opening, then the offer, and nothing before eith
   await page.goto('/hub/verify-phone?welcome=1&next=%2Fhub%2Fclub-arena%2F');
   await expect(page.getByTestId('pick-your-welcome-overlay')).toBeVisible();
   await expect.poll(() => shownSoFar(page)).toEqual(['opening', 'offer']);
+  // The phone's reward is what THIS player is paid, in words, where the art has a space for it.
+  const reward = page.locator('[data-phone-reward]');
+  await expect(reward).toHaveText(/^(?:25 Free Chips & 500 Diamonds|500 Free Diamonds)$/);
+  expect(await reward.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height > 8)).toBe(true);
+  expect(await reward.locator('+ p').evaluate((el) => el.scrollWidth <= el.clientWidth), 'the note stays inside its card').toBe(true);
+  // The art starts below the site header: its Waiting Next pill was behind it.
+  expect(await page.evaluate(() => document.querySelector('[data-testid=pick-your-welcome-overlay]')!.getBoundingClientRect().top
+    >= (document.querySelector('[data-header-theme]')?.getBoundingClientRect().bottom ?? 0) - 1)).toBe(true);
 });
 
 test('a new player who lands on the World Hub goes to the screens for their lane', async ({ page, context }) => {
@@ -240,4 +252,64 @@ test('without its artwork the card still has readable words and working buttons'
   }
   await card(page, 'claim').click();
   await page.waitForURL(/\/hub\/verify-phone\?choice=phone/);
+});
+
+test('a sign-in sheet that plays no opening of its own: Step 2 comes after it', async ({ page, context }) => {
+  await stage(context, newSession());
+  await context.route(/\/api\/profile\/signup-details/, (route) => {
+    // A code from another link is refused; the page then asks without it.
+    if (route.request().postDataJSON().referralExpected) return route.fulfill({ status: 409, json: { error: 'Your Referral Could Not Be Confirmed.' } });
+    return route.fulfill({ json: { success: true, referral: null, next: '/hub/welcome' } });
+  });
+  await page.goto('/auth/signup?profile=social&next=%2Fhub%2Fwelcome&signup_referral=OTHERLINK');
+  await expect(page.locator('#signup-alias')).toBeVisible();
+  await expectShown(page, ['opening', 'step-2']);
+});
+
+test('back on the Reddit page from Google: the opening, then the bonus, never the signup form', async ({ page, context }) => {
+  await stage(context, newSession());
+  let asked = 0;
+  await context.route(/\/api\/reddit\/claim-welcome-bonus/, (route) => {
+    asked += 1;
+    // The first answer is lost on the way.
+    return asked === 1 ? route.abort() : route.fulfill({ json: { ok: true, bonus: { granted: true, diamonds: 500, chips: 25 } } });
+  });
+  await page.goto('/start/signup?claim=1');
+  await expect(page.locator('#bonus-panel')).toBeVisible();
+  await expect(page.getByText('Reddit Bonus Unlocked')).toBeVisible();
+  await expectShown(page, ['opening', 'reddit-bonus']);
+  expect(await page.evaluate((id) => localStorage.getItem(`sp:first-opening:v1:${id}`), PLAYER)).toBe('1');
+});
+
+test('on a phone turned sideways the card is words a player can read, and Escape closes it', async ({ page, context }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await stage(context, newSession());
+  await page.goto('/hub/welcome?step=first-stop');
+  await expect(page.locator('[data-testid=choose-first-stop-card][data-plain]')).toBeVisible();
+  await card(page, 'poker-near-me').scrollIntoViewIfNeeded();
+  await expect(card(page, 'poker-near-me')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.waitForURL(/\/hub(?:$|\?)/);
+});
+
+test('a refused code says so where the player is looking, and checks the number that was texted', async ({ page, context }) => {
+  await stage(context, newSession());
+  await context.route(/\/api\/sms\/send-otp/, (route) => route.fulfill({
+    json: route.request().method() === 'POST'
+      ? { success: true, channel: 'sms', phone: '+33612345678', messageId: null }
+      : { success: true, channels: { sms: true, call: true, whatsapp: false }, homeDialCode: '+1' },
+  }));
+  let checked = '';
+  await context.route(/\/api\/sms\/verify-otp/, (route) => {
+    checked = route.request().postDataJSON().phone;
+    return route.fulfill({ status: 400, json: { success: false, invalid: true, error: 'Invalid verification code. 4 attempts remaining.' } });
+  });
+  await page.goto('/hub/verify-phone?choice=phone');
+  await page.locator('#vp-phone').fill('+33 6 12 34 56 78');
+  await page.getByRole('button', { name: 'Send Verification Code' }).click();
+  await page.locator('#vp-code').fill('123456');
+  await page.getByRole('button', { name: 'Verify And Claim' }).click();
+  await expect(page.locator('#verification-error')).toBeInViewport();
+  expect(await page.getByRole('button', { name: 'Verify And Claim' }).locator('span').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'no letter is cut off').toBe(true);
+  expect(checked).toBe('+33612345678');
 });

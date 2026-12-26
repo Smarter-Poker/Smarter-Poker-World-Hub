@@ -157,8 +157,9 @@ export async function runStep2AbandonmentRecovery(
       if (sendRes && sendRes.ok === false) {
         // Delivery adapter returned explicit failure (never threw): roll back the
         // marker so the next hourly sweep can retry instead of burning the nudge.
-        if (sendRes.held) summary.held += 1; else summary.errors += 1;
+        if (sendRes.held) summary.held += 1; else if (sendRes.blocked) summary.skipped += 1; else summary.errors += 1;
         log(`[step2-recovery] not sent for ${user.id}: ${sendRes.error || 'unknown_error'}`);
+        if (sendRes.blocked) return; // the player said no: the marker stays, nobody asks again
         try {
           await sb.auth.admin.updateUserById(user.id, {
             user_metadata: {

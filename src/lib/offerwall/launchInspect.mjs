@@ -1,5 +1,5 @@
 /**
- * First-party Earn Diamonds launch & frameability inspector.
+ * First-party Earn Diamonds launch inspector.
  *
  * Used by:
  *   1. GET /api/offerwall/launch — walks up to 5 HTTP 301/302/303/307/308 hops
@@ -8,9 +8,9 @@
  *      and X-Frame-Options / CSP frame-ancestors blocks.
  *      A task opens in a frame only when every address on its way there is one
  *      our own frame-src lists; any other opens in its own tab (opensInTab).
- *   2. src/lib/offerwall/engine/sync.mjs — bounded parallel frameability check
- *      marking non-store web offers that explicitly block Smarter.Poker framing
- *      with hidden_reason = 'x_frame_blocked'.
+ *   2. src/lib/offerwall/engine/sync.mjs — asks again whether a task hidden for
+ *      its dead link answers. A page that refuses a frame is never hidden: it
+ *      opens in a tab.
  */
 
 import frameHosts from '../security/frameHosts.js';

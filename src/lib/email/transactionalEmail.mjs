@@ -26,6 +26,7 @@ export async function sendTransactionalEmail({
     scheduledAt = null,
     retryOn429 = false,
     from = TRANSACTIONAL_FROM,
+    headers = null,
     fetchImpl = globalThis.fetch,
     timeoutMs = 8000,
     env = process.env,
@@ -47,6 +48,7 @@ export async function sendTransactionalEmail({
             subject,
             html,
             text,
+            ...(headers ? { headers } : {}),
         };
         if (typeof scheduledAt === 'string' && scheduledAt.trim()) {
             payload.scheduled_at = scheduledAt.trim();

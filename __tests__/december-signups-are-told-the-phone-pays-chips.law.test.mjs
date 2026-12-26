@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
-import { isDecemberSignup } from '../src/lib/decemberSignupChips.mjs';
+import * as decemberChips from '../src/lib/decemberSignupChips.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../src/lib/store/vipSignupPromo.mjs';
 
 const require = createRequire(import.meta.url);
@@ -35,7 +35,7 @@ function load(path) {
             if (name.endsWith('.css')) return { __esModule: true, default: css };
             if (name.endsWith('VipKit')) return { VipMasthead: (p) => React.createElement('h1', { id: p.titleId }, p.title) };
             if (name.endsWith('vipSignupPromo.mjs')) return { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY };
-            if (name.endsWith('decemberSignupChips.mjs')) return { isDecemberSignup };
+            if (name.endsWith('decemberSignupChips.mjs')) return decemberChips;
             if (name.endsWith('phoneVerification.mjs')) return phoneVerification;
             if (name === 'next/link') return { __esModule: true, default: (p) => React.createElement('a', p) };
             return require(name);
@@ -54,8 +54,10 @@ test('the welcome pick matches the approved Dec 25 1:1 Pick Your Welcome offer c
     assert.match(now, /Your Club Arena Table/);
     assert.match(now, /1 Month Of VIP, .*25 Chips &amp; 500 Diamonds/);
     assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime\. Once Per Verified Phone\./);
-    assert.match(now, /10 Free Chips &amp; 500 Diamonds/);
-    assert.match(now, /No Card Needed\. Once Per Account\. Chips Go To Your KINGS CLUB Wallet\./);
+    // What the player is paid. 10 is the inviter's reward and was printed here until 2026-12-25.
+    assert.match(now, /data-phone-reward="">25 Free Chips &amp; 500 Diamonds</);
+    assert.doesNotMatch(now, /10 Free Chips/);
+    assert.match(now, /No Card Needed\. Once Per Account\. Chips Go To KINGS CLUB Wallet\./);
     assert.doesNotMatch(now, /No VIP Or Chips/);
 });
 
@@ -66,6 +68,9 @@ test('the welcome pick preserves all three interactive choice buttons across acc
         assert.match(rendered, /data-welcome-choice="vip"/);
         assert.match(rendered, /data-welcome-choice="phone"/);
         assert.match(rendered, /data-welcome-choice="skip"/);
+        // Nobody outside December 23 to 31 is promised chips the phone does not pay.
+        assert.match(rendered, /data-phone-reward="">500 Free Diamonds</);
+        assert.doesNotMatch(rendered, /10 Free Chips|25 Free Chips|Chips Go To KINGS CLUB/);
     }
 });
 

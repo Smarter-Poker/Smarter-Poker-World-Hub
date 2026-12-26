@@ -41,6 +41,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { prepareSignInFirstScreen } from '../src/lib/firstStops.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -54,7 +55,7 @@ const menus = read('src/config/hamburgerMenus.js');
 const appRoot = read('pages/_app.js');
 const avatarCtx = read('src/contexts/AvatarContext.jsx');
 
-test('callback phone onboarding precedes a club invite and preserves verified and Commander destinations', () => {
+test('callback phone onboarding precedes a club invite and preserves verified and Commander destinations', async () => {
   const callback = read('pages/auth/callback.js');
   const block = callback.slice(callback.indexOf('const destination = nextPath'), callback.indexOf('try {\n                    if (typeof window', callback.indexOf('const destination = nextPath')));
   assert.ok(block.includes('const dest ='), 'callback must select onboarding after its destination');
@@ -68,6 +69,7 @@ test('callback phone onboarding precedes a club invite and preserves verified an
     [true, true, null, club, '/commander/dashboard'],
   ]) {
     const result = vm.runInNewContext(`${block}\ndest`, {
+      askFirstScreen: await prepareSignInFirstScreen({ user: null }),
       nextPath: explicitNext, inviteDest: invite, newPlayerNeedsPhone: needsPhone,
       isCommanderOrigin: commander, encodeURIComponent,
       safeClubArenaPath: path => path?.startsWith('/hub/club-arena/') ? path : null,

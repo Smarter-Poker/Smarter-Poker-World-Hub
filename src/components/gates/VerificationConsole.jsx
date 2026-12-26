@@ -17,7 +17,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
     countryCode = '+1', countryCodes = COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
-    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false,
+    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false, toFirstStop = false,
     canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa, signedUpAt = null }) {
     if (checking) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
@@ -53,6 +53,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             </> : <>
                 <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
                     : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
+                    : toFirstStop ? 'Next: Choose Your First Stop'
+                    : continueLabel === 'Continue' ? 'Taking You There...'
                     : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
                 <p style={{ marginTop: 12 }}>
                     <a
@@ -66,7 +68,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                             }
                         }}
                     >
-                        {promoChips > 0 ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
+                        {promoChips > 0 && !toFirstStop ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
                     </a>
                 </p>
                 {(canInstallPwa || isIosSafari) && (
@@ -92,6 +94,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // A player who arrived on a club invite continues to that club, not the Hub.
     const doneLabel = continueLabel || 'Enter The Hub';
     const doneShort = continueLabel || 'Go To The Hub';
+    // A refusal the player cannot see reads as a dead button.
+    const showError = (node) => node?.scrollIntoView?.({ block: 'nearest' });
     const complete = alreadyVerified || stage === 'done';
     const isCode = stage === 'code' && !complete;
     const isPhoneReady = typeof phoneValid === 'boolean' ? phoneValid : digits.length === 10;
@@ -195,6 +199,11 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <Link href="/hub" className={`${styles.hitbox} ${styles.hub}`} onClick={(event) => { event.preventDefault(); if (!busy && !checking) (complete ? goHub : skip)(); }} aria-label="Hub" />
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
+        {/* Directly under the console: at the end of the page it was 400px below the button that caused it. */}
+        {error && <>
+            <p id="verification-error" role="alert" ref={showError} className={styles.error}>{error}</p>
+            <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
+        </>}
         {!complete && !checking && typeof onChangeChoice === 'function' && (
             <section className={styles.choiceBar} aria-label="Your Welcome Pick" data-welcome-pick={choice}>
                 <p className={styles.choiceBarLine}>
@@ -253,9 +262,5 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 </div>
             </section>
         )}
-        {error && <>
-            <p id="verification-error" role="alert" className={styles.error}>{error}</p>
-            <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
-        </>}
     </main>;
 }

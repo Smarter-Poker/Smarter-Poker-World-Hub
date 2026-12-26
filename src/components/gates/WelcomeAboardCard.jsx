@@ -1,7 +1,7 @@
 import { FIRST_STOPS, WELCOME_ABOARD_COPY } from '../../lib/firstStops.mjs';
 import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import PlainStopsCard from './PlainStopsCard';
-import { useCardArtMissing } from './useCardArt';
+import { useCardArtMissing, useCardDialog } from './useCardArt';
 import styles from './FirstStopCards.module.css';
 
 /*
@@ -28,6 +28,7 @@ const box = ([left, top, width, height]) => ({ left: `${left}%`, top: `${top}%`,
 export default function WelcomeAboardCard({ onClaim, onStop, onSkip, onClose, busy = false, signedUpAt = null }) {
     const words = WELCOME_ABOARD_COPY;
     const plain = useCardArtMissing(WELCOME_ABOARD_ART);
+    useCardDialog(busy ? null : onClose);
     // A December 23 to 31 signup also earns 25 chips with the same phone step.
     const claimNote = isDecemberSignup(signedUpAt) ? words.claimNoteDecember : words.claimNote;
     if (plain) {
@@ -40,7 +41,7 @@ export default function WelcomeAboardCard({ onClaim, onStop, onSkip, onClose, bu
     return (
         <main className={styles.page} data-testid="welcome-aboard-card">
             <div className={styles.backdrop} style={{ backgroundImage: `url(${WELCOME_ABOARD_ART})` }} aria-hidden="true" />
-            <div className={`${styles.stage} ${styles.stageSoft}`} role="dialog" aria-modal="true" aria-labelledby="welcome-aboard-title">
+            <div className={`${styles.stage} ${styles.stageSoft}`} role="dialog" tabIndex={-1} data-first-stop-card="" aria-modal="true" aria-labelledby="welcome-aboard-title">
                 <img className={styles.art} src={WELCOME_ABOARD_ART} alt="" draggable={false} />
                 <h1 id="welcome-aboard-title" className={styles.srOnly}>{words.title}. {words.subtitle}</h1>
                 <div className={styles.aura} style={{ left: '34%', top: '26.5%', width: '32%', height: '11%' }} aria-hidden="true" />

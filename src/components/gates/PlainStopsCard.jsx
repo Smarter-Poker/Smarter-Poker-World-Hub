@@ -5,7 +5,7 @@ import styles from './FirstStopCards.module.css';
 export default function PlainStopsCard({ testId, title, subtitle = null, claim = null, stopsTitle = null, skip, close, onStop, onSkip, onClose, busy = false }) {
     return (
         <main className={`${styles.page} ${styles.plainPage}`} data-testid={testId} data-plain="">
-            <section className={styles.plain} role="dialog" aria-modal="true" aria-labelledby="plain-card-title">
+            <section className={styles.plain} role="dialog" tabIndex={-1} data-first-stop-card="" aria-modal="true" aria-labelledby="plain-card-title">
                 <button type="button" className={styles.plainClose} onClick={onClose} disabled={busy} data-welcome="close">{close}</button>
                 <h1 id="plain-card-title">{title}</h1>
                 {subtitle && <p>{subtitle}</p>}

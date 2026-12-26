@@ -173,8 +173,8 @@ test('the opening and its cover are above the site header, and signup draws noth
     assert.match(intro, /zIndex: OPENING_Z_INDEX,/);
     const signup = read('../pages/auth/signup.js');
     assert.match(signup, /setHandingOff\(true\);\s*if \(browserFirstSignInOpeningDue/);
-    assert.match(signup, /if \(handingOff && !clubCompletion && !socialCompletion\) \{\s*return \(/);
-    assert.equal(signup.match(/setHandingOff\(false\);/g)?.length, 3, 'every failed signup brings the form back');
+    assert.match(signup, /if \(\(handingOff \|\| findingAccount\) && !clubCompletion && !socialCompletion\) \{\s*return \(/);
+    assert.equal(signup.match(/setHandingOff\(false\);/g)?.length, 4, 'every failed signup brings the form back, and Step 2 opens after the opening');
 });
 
 test('every opening that finishes stamps the document clock the gate reads', () => {

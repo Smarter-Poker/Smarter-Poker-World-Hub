@@ -29,7 +29,7 @@ import { surveyIsOver } from '../src/lib/playerSurvey/constants.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
-const { filterOffers, normalizeOfferRow, quickFilterCounts, sortOffers } = feedClient;
+const { normalizeOfferRow } = feedClient;
 
 const PROVIDER = 'truth-partner';
 const click = (id) => `https://offerwall.gg/wall/pub/click/${id}?userId=[USER_ID]`;
@@ -83,17 +83,11 @@ test('a rating is the average of real player ratings, and only those reach Top R
   const offer = feed.offers.find((row) => row.id === key);
   // Club Arena shows stars only when playerRatingsCount is above 0.
   assert.deepEqual([offer.rating, offer.ratingCount, offer.playerRatingsCount, offer.userRating], [4.5, 2, 2, 5]);
-
-  const rated = normalizeOfferRow(offer);
-  const unrated = { ...rated, id: 'x:2', rating: null, ratingCount: 0, payoutDiamonds: 99999 };
-  assert.deepEqual(sortOffers([unrated, rated], 'rating_desc').map((row) => row.id), [key, 'x:2']);
-  assert.deepEqual(filterOffers([unrated, rated], { quick: 'top_rated' }).map((row) => row.id), [key]);
-  assert.equal(quickFilterCounts([unrated, { ...unrated, rating: 5 }]).top_rated, 0);
 });
 
 test('no source turns a hash, a payment or a partner score into stars', () => {
   assert.doesNotMatch(read('src/lib/offerwall/ratings.mjs'), /seed|fnv|imul|outcome/i);
-  for (const file of ['TournamentStyleOfferCard', 'UnifiedEarnFeed']) {
+  for (const file of ['TournamentStyleOfferCard', 'TaskSheet', 'UnifiedEarnFeed']) {
     assert.doesNotMatch(read(`src/components/diamond-store/${file}.jsx`), /\|\| 4\.5|: 4\.5|Math\.max\(7/, file);
   }
 });
@@ -144,23 +138,6 @@ test('an unstated time stays unknown from the partner to the screen', async () =
 
   const stated = (await feedOf({}, { estimated_minutes: 25 })).offers.find((row) => row.id === `${PROVIDER}:1`);
   assert.equal(stated.estimatedMinutes, 25);
-});
-
-test('tasks with no known time sort last by time and match no time filter', () => {
-  const rows = [
-    { id: 'none', payoutDiamonds: 100, estimatedMinutes: null },
-    { id: 'long', payoutDiamonds: 100, estimatedMinutes: 40 },
-    { id: 'short', payoutDiamonds: 100, estimatedMinutes: 3 },
-  ];
-  const ids = (sort) => sortOffers(rows, sort).map((row) => row.id);
-  assert.deepEqual(ids('time_asc'), ['short', 'long', 'none']);
-  assert.deepEqual(ids('time_desc'), ['long', 'short', 'none']);
-  assert.deepEqual(ids('reward_desc'), ['short', 'long', 'none']);
-  assert.deepEqual(ids('rate'), ['short', 'long', 'none']);
-  assert.deepEqual(filterOffers(rows, { quick: 'quick_wins' }).map((row) => row.id), ['short']);
-  for (const duration of ['quick', 'short', 'medium', 'long']) {
-    assert.equal(filterOffers(rows, { duration }).some((row) => row.id === 'none'), false, duration);
-  }
 });
 
 test('an unknown time neither lifts nor buries an offer when Featured is picked', () => {
@@ -274,7 +251,7 @@ test('the earning claims say what the settlement does', () => {
   assert.match(feedClient.SURVEY_DISCLOSURE, /partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day/);
   assert.doesNotMatch(jsx, /Guarantee:|Protection|Unlimited Daily Earnings/);
   assert.match(jsx, /feed\.unlimited\s*\? 'No Daily Limit On Completed Tasks'/);
-  assert.match(jsx, /isSurveyOffer\(selected\) && !isFeaturedPlayerSurvey\(selected\) \? \(\s*<div className=\{styles\.guaranteeBanner\}>/);
+  assert.match(read('src/components/diamond-store/TaskSheet.jsx'), /isSurveyOffer\(offer\) && !isFeaturedPlayerSurvey\(offer\) \? \(\s*<p className=\{styles\.notice\}><strong>If You Are Screened Out:/);
 });
 
 test('a finished task that paid nothing is recorded as finished with 0 Diamonds', () => {

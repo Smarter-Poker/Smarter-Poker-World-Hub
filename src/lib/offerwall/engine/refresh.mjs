@@ -18,7 +18,6 @@ import {
   gateOffers,
   offerKey,
   offerTerms,
-  probeCatalogFrameability,
   pullPartners,
   readStoredOffers,
   recheckHiddenLinks,
@@ -83,7 +82,6 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
       });
     }
   }
-  await probeCatalogFrameability(added, { existingById: storedById, fetchImpl });
 
   if (known.length) await write(supabase.from('micro_task_offers').upsert(known, { onConflict: 'id' }));
   if (added.length) await write(supabase.from('micro_task_offers').upsert(added, { onConflict: 'id' }));

@@ -62,6 +62,19 @@ export async function readPublishedClient({ fetchImpl = fetch, base = CLIENT_BAS
   return { terms_revision: [...revisions][0], release };
 }
 
+/**
+ * The client asks nothing of a player who already accepted later terms
+ * (Club Arena legalDates.ts, coversPublishedTerms), and the database refuses to
+ * put older terms over newer ones. So after an older client is put back this
+ * account, which accepted the newer terms, is not asked either.
+ */
+export async function alreadyCoveredByLaterTerms({ player, playerId, revision }) {
+  const { data, error } = await player.from('profiles').select('club_arena_tos_revision').eq('id', playerId).maybeSingle();
+  if (error || !data) throw new Error(`the player's own terms could not be read (${error?.message || 'no profile'})`);
+  const day = (value) => /^(\d{4}-\d{2}-\d{2})-[0-9a-f]{16}$/.exec(value || '')?.[1] || '';
+  return day(data.club_arena_tos_revision) > day(revision);
+}
+
 /** What pressing Accept does, with the revision the published client sends. */
 export async function acceptPublishedTerms({ token, revision, fetchImpl = fetch, origin = new URL(CLIENT_BASE).origin }) {
   const answer = await fetchImpl(`${origin}/api/club-arena/accept-tos`, {

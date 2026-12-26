@@ -68,7 +68,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/hub-live-session.json"
 
+      # Shorter than the job: a job that hits its own limit is cancelled, and a
+      # cancelled job raises no alert.
       - name: Check the published World Hub as that player
+        timeout-minutes: 12
         run: npx playwright test --config=playwright.hub-live.config.ts
         env:
           HUB_LIVE_SESSION_FILE: ${{ runner.temp }}/hub-live-session.json
@@ -142,6 +145,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
 
       - name: Check the published new player screens
+        timeout-minutes: 12
         run: npx playwright test --config=playwright.first-sign-in-live.config.ts
 
       - name: Keep the report

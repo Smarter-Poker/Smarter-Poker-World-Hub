@@ -3141,6 +3141,12 @@
       "installedName": "micro_task_launch_failures"
     },
     {
+      "path": "supabase/migrations/20261226021940_welcome_flow_lane_from_referral.sql",
+      "sha256": "98f6dd85eb031550d6e91f8262fe3616285274788ca676e1e75afeeb05bd3ed7",
+      "installedVersion": "20261226021940",
+      "installedName": "welcome_flow_lane_from_referral"
+    },
+    {
       "path": "supabase/migrations/20261226030400_a_failed_stripe_event_keeps_its_row.sql",
       "sha256": "e961dacad39e35d1f428081e9742da8f965e9ba532176f5cb3eead5b8fe87be4",
       "installedVersion": "20261226044712",

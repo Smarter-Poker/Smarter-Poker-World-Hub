@@ -14,6 +14,14 @@ export const CLUB_ARENA_ENTRIES = [
         followUps: ['Where Is The Cashier?', 'Where Is My Wallet?']
     },
     {
+        // The rule itself is the signup page's wording, word for word (pages/auth/signup.js); a law test keeps them the same.
+        id: 'ca-promo-cashout', category: 'Club Arena',
+        keywords: ['cash out promo chips', 'cash out free chips', 'promo chips rules', 'free chips rules', 'play through', 'playthrough', 'unlock promo chips', 'unlock free chips', 'locked chips', 'qualifying fees', 'bonus chips', 'withdraw promo chips'],
+        patterns: ['can i cash out promo chips', 'how do i cash out my free chips', 'when can i cash out free chips', 'how do i unlock my promo chips', 'how do promo chips work', 'why are my chips locked', 'can i withdraw my free chips', 'how many fees do i need to pay to cash out', 'do promo chips expire'],
+        answer: '**Promo And Free Chips**\n\nAll Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.\n\nThere Is No Part Release: A Promo Unlocks All At Once. Promo Chips That Are Still Locked Expire 30 Days After You Get Them. Your Club Wallet Shows What Is Locked, The Fees Still To Pay And The Date.',
+        followUps: ['How do cashouts work?', 'Where is my club wallet?']
+    },
+    {
         id: 'ca-2', category: 'Club Arena',
         keywords: ['create club', 'start club', 'new club', 'club admin', 'my clubs', 'own a club', 'poker club owner'],
         patterns: ['how do i create a club', 'how to start my own club', 'how do i manage my club', 'can i own a poker club'],

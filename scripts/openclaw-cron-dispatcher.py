@@ -938,7 +938,8 @@ ALL_CRONS = [
     # 2026-09-08, when transient database contention timed out the 08:10 pass.
     ('/api/cron/training-cache-drift-audit',      dict(hour=8, minute=10)),
     ('/api/cron/training-cache-drift-audit',      dict(hour=8, minute=25)),
-    ('/api/cron/commander-daily-aggregate',       dict(hour=10, minute=0)),
+    # commander-daily-aggregate retired 2026-12-25: it never stored a day. Commander's
+    # /api/internal/commander-cage-reconciliation (below) stores them now.
     ('/api/cron/freeroll-qualification-sync',     dict(hour='*/6', minute=0)),
 
     # ══ WAVE 3 (2026-04-24 — highest-risk; closes Phase 2A) ══════════════════
@@ -1974,7 +1975,6 @@ WORKERS_PREFERRED = {
     '/api/cron/collusion-scan':                '/cron/collusion-scan',
     '/api/cron/chip-supply-snapshot':          '/cron/chip-supply-snapshot',
     # '/api/cron/solver-watchdog' — retired 2026-08-27, see the schedule block above.
-    '/api/cron/commander-daily-aggregate':     '/cron/commander-daily-aggregate',
     '/api/cron/daily-challenges':              '/cron/daily-challenges',
     '/api/cron/freeroll-qualification-sync':   '/cron/freeroll-qualification-sync',
     '/api/cron/hard-stop':                     '/cron/hard-stop',

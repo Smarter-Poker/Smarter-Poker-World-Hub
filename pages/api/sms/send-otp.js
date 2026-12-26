@@ -15,7 +15,6 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS, durableCallerKey } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
-    normalizePhone,
     isValidPhoneE164,
     normalizeChannel,
     describeOtpDeliveryError,
@@ -26,7 +25,7 @@ import {
     recentCodeSend,
     dialCodeForCountryName,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType } from '../../../src/lib/smsSendGuard.mjs';
+import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType, resolvePhone } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -194,7 +193,7 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Phone number is required' });
           }
 
-          const cleanPhone = normalizePhone(phone, countryCode || '+1');
+          const cleanPhone = resolvePhone(phone, countryCode || '+1');
           if (!isValidPhoneE164(cleanPhone)) {
               return res.status(400).json({
                   success: false,

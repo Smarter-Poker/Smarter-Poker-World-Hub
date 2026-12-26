@@ -45,7 +45,10 @@ export default async function handler(req, res) {
       roomIds.length ? rows(db.from('poker_venues').select('id, name, profile_photo_url, logo_url, is_active, is_suppressed, commander_enabled').in('id', roomIds.map(Number))) : [],
     ]);
     // The same rule as opening the page itself, so a pin never says a page is gone while it still opens.
-    const mayOpen = await Promise.all(pages.map(page => page.is_public !== false || maySeePrivatePage(db, session.user.id, page)));
+    // One that could not be checked is left out of the answer, and the rest still get theirs.
+    const unsure = new Set();
+    const mayOpen = await Promise.all(pages.map(page => page.is_public !== false || maySeePrivatePage(db, session.user.id, page)
+      .catch(() => { unsure.add(pagePlace(page).id); return false; })));
     const openPages = pages.filter((_page, index) => mayOpen[index]);
     const openPlayers = players.filter(player => player.username && !HIDDEN_PROFILES.has(String(player.status ?? '').trim().toLowerCase()));
     const openRooms = rooms.filter(room => room.is_active !== false && room.is_suppressed !== true);
@@ -78,7 +81,7 @@ export default async function handler(req, res) {
       const { id, name, image } = roomPlace(room);
       found[id] = { name, image, tables: tables(atRooms?.liveByVenueId.get(String(room.id))) };
     }
-    return res.status(200).json({ found, gone: ids.filter(id => !found[id]) });
+    return res.status(200).json({ found, gone: ids.filter(id => !found[id] && !unsure.has(id)) });
   } catch {
     return res.status(503).end();
   }
