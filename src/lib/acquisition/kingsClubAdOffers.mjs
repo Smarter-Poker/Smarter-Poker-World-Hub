@@ -176,6 +176,36 @@ export function extractMetaAdIdFromParams({ adId = '', utmContent = '' } = {}) {
 }
 
 /**
+ * Non-blocking auto-registration for newly observed Meta Website Conversion
+ * creatives (numeric 8-24 digit ad_id) so duplicated ads never fall behind
+ * club_invite_ad_offer_map. Uses ignoreDuplicates: true so explicit operator
+ * overrides are never overwritten.
+ */
+export async function autoRegisterObservedMetaAd(supabase, { adId = '', offerType = '', label = '' } = {}) {
+  const cleanId = extractMetaAdIdFromParams({ adId });
+  const normalizedOffer = normalizeKingsClubAdOffer(offerType);
+  if (!cleanId || !normalizedOffer || !supabase || typeof supabase.from !== 'function') {
+    return { registered: false };
+  }
+  try {
+    const table = supabase.from('club_invite_ad_offer_map');
+    if (typeof table?.upsert !== 'function') return { registered: false };
+    await table.upsert(
+      {
+        ad_or_campaign_id: cleanId,
+        offer_type: normalizedOffer,
+        label: (cleanStr(label) || cleanId).slice(0, 160),
+        source: 'auto_inferred',
+      },
+      { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true },
+    );
+    return { registered: true, adId: cleanId, offerType: normalizedOffer };
+  } catch {
+    return { registered: false };
+  }
+}
+
+/**
  * Authoritative server-side offer resolver for `/i/[code]` and `/auth/signup`.
  *
  * Strict priority order:
@@ -248,10 +278,24 @@ export async function resolveKingsClubAdOfferWithMap(
     utmContent,
   });
   if (textInferred) {
+    if (resolvedAdId) {
+      await autoRegisterObservedMetaAd(supabase, {
+        adId: resolvedAdId,
+        offerType: textInferred,
+        label: adName || formName || utmCampaign || resolvedAdId,
+      });
+    }
     return { offerType: textInferred, offerSource: 'utm_campaign', adId: resolvedAdId, label: null };
   }
 
   if (resolvedAdId || isFacebookAcquisitionSource({ utmSource, fbclid, isMetaLead })) {
+    if (resolvedAdId) {
+      await autoRegisterObservedMetaAd(supabase, {
+        adId: resolvedAdId,
+        offerType: 'chips25',
+        label: adName || formName || utmCampaign || resolvedAdId,
+      });
+    }
     return { offerType: 'chips25', offerSource: 'facebook_welcome_default', adId: resolvedAdId, label: null };
   }
 
