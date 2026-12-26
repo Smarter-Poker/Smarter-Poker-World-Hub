@@ -64,7 +64,9 @@ test('MyLead stays hidden when token is missing or MYLEAD_ENABLED is off', async
   };
   assert.equal(myleadFeedEnabled({ MYLEAD_API_TOKEN: '', MYLEAD_ENABLED: '1' }), false);
   assert.equal(myleadFeedEnabled({ ...ENV, MYLEAD_ENABLED: '0' }), false);
+  assert.equal(myleadFeedEnabled({ MYLEAD_API_TOKEN: TOKEN }), false);
   assert.equal(adapterEnabled(myleadAdapter, { ...ENV, MYLEAD_ENABLED: '0' }), false);
+  assert.equal(adapterEnabled(myleadAdapter, { MYLEAD_API_TOKEN: TOKEN, MYLEAD_POSTBACK_SECRET: SECRET }), false);
   assert.equal(adapterEnabled(myleadAdapter, ENV), true);
   assert.equal(
     visibleOfferwallProviders({ ...ENV, MYLEAD_ENABLED: '0' }).some((item) => item.id === 'mylead'),

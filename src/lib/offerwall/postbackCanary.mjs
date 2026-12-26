@@ -21,10 +21,13 @@ import {
   rapidoreachTxnHash,
   rapidoreachUid,
   rewardtymSignature,
+  toroxPostbackHash,
+  bradiumSignature,
+  perkoxPostbackSignature,
 } from './crypto.mjs';
 import { GEMIAD_POSTBACK_IP, gemiadPostbackHash } from './adapters/gemiad.mjs';
 import { offerySignature } from './adapters/offery.mjs';
-import { OGADS_POSTBACK_IPS } from './ogads.mjs';
+import { ogadsPostbackIps } from './ogads.mjs';
 import { PRIME_POSTBACK_IPS } from './providers.mjs';
 
 export const CANARY_USER = 'a0000000-0000-4000-8000-00000000ca01';
@@ -87,9 +90,8 @@ const SIGNED_CALLS = {
   }),
   ogads: (env) => ({
     query: { user_id: ogadsAffSub4(CANARY_USER, env.OGADS_API_KEY), aff_id: '50752', offer_id: 'canary', payout: '1.00', ran: TX },
-    ip: String(env.OGADS_POSTBACK_IPS || '').split(',')[0].trim() || OGADS_POSTBACK_IPS[0],
-    // OGAds signs nothing, so the forgery is the same call from a stranger.
-    tamper: {},
+    ip: ogadsPostbackIps(env)[0] || STRANGER_IP,
+    tamper: { user_id: CANARY_USER },
   }),
   mylead: (env) => ({
     query: { user_id: CANARY_USER, offer_id: 'canary', txid: TX, payout: '1.00', status: 'approved', secret: env.MYLEAD_POSTBACK_SECRET || env.MYLEAD_SECRET_KEY },
@@ -99,6 +101,38 @@ const SIGNED_CALLS = {
   cpx: (env) => ({
     query: { user_id: CANARY_USER, trans_id: TX, status: '1', amount_local: '100', amount_usd: '1.00', hash: cpxPostbackHash(TX, env.CPX_SECURE_HASH) },
     tamper: { trans_id: 'forged' },
+  }),
+  torox: (env) => ({
+    query: {
+      id: TX, oid: 'canary', amount: '100', user_id: CANARY_USER, payout: '1.00',
+      sig: toroxPostbackHash('canary', CANARY_USER, env.TOROX_APP_TOKEN),
+    },
+    ip: '44.212.211.226',
+    tamper: { oid: 'forged' },
+  }),
+  bradium: (env) => {
+    const body = {
+      event: 'reward.credited', mode: 'live', publisher_id: env.BRADIUM_PUBLISHER_ID,
+      user_id: CANARY_USER, currency_amount: 100, txn_id: TX, offer_id: 'canary', status: 'credited',
+    };
+    const rawBody = JSON.stringify(body);
+    const t = Math.floor(Date.now() / 1000);
+    return {
+      query: {},
+      body,
+      rawBody,
+      headers: { 'x-bradium-signature': `t=${t},v1=${bradiumSignature(t, rawBody, env.BRADIUM_WHSEC)}` },
+      tamper: { currency_amount: 999 },
+    };
+  },
+  perkox: (env) => ({
+    query: {
+      user_id: CANARY_USER, click_id: CANARY_USER, conversion_id: TX, payout: '1.00', status: 'approved',
+      signature: perkoxPostbackSignature({
+        clickId: CANARY_USER, conversionId: TX, payout: '1.00', status: 'approved', secret: env.PERKOX_POSTBACK_SECRET,
+      }),
+    },
+    tamper: { payout: '9.00' },
   }),
   primesurveys: (env) => {
     const query = { user: CANARY_USER, tx_id: TX, type: '7', status: 'COMPLETED', reward: '100', payout: '1.00' };
@@ -110,10 +144,10 @@ const SIGNED_CALLS = {
 
 export const CANARY_PARTNERS = Object.freeze(Object.keys(SIGNED_CALLS));
 
-function credits(provider, { query, ip, env, url }) {
+function credits(provider, { query, ip, env, url, body = null, rawBody = '', headers = {} }) {
   let event;
   try {
-    event = provider.parse({ query, body: null, rawBody: '', headers: {}, env, requestUrl: url ? url(query) : CANARY_URL, ip });
+    event = provider.parse({ query, body, rawBody, headers, env, requestUrl: url ? url(query) : CANARY_URL, ip });
   } catch {
     return false;
   }
@@ -134,8 +168,25 @@ export function evaluateProviderCanary(provider, env = {}) {
   if (!build) return { ...row, error: 'no_signing_rule' };
   const call = build(env);
   const forgedIp = Object.keys(call.tamper).length ? (call.ip || STRANGER_IP) : STRANGER_IP;
-  row.tampered = !credits(provider, { query: { ...call.query, ...call.tamper }, ip: forgedIp, env, url: call.url });
-  row.signed = credits(provider, { query: call.query, ip: call.ip || STRANGER_IP, env, url: call.url });
+  const tamperedBody = call.body ? { ...call.body, ...call.tamper } : null;
+  row.tampered = !credits(provider, {
+    query: { ...call.query, ...call.tamper },
+    ip: forgedIp,
+    env,
+    url: call.url,
+    body: tamperedBody,
+    rawBody: tamperedBody ? JSON.stringify(tamperedBody) : call.rawBody,
+    headers: call.headers,
+  });
+  row.signed = credits(provider, {
+    query: call.query,
+    ip: call.ip || STRANGER_IP,
+    env,
+    url: call.url,
+    body: call.body,
+    rawBody: call.rawBody,
+    headers: call.headers,
+  });
   row.ok = row.refusal && row.tampered && row.signed;
   return row;
 }

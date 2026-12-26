@@ -12,10 +12,10 @@ import {
   admantumHash, ayetSortedQuery, cpxPostbackHash, cpxWallHash, hmacHex, inbrainSignature, lootablyHash,
   offerwallGgSignature, ogadsAffSub4, primeUrlHash, rapidoreachOfferHash, rapidoreachTxnHash, rapidoreachUid,
   rewardtymSignature, theoremReachHash, timewallHash, toroxPostbackHash,
+  bradiumSignature, perkoxPostbackSignature,
 } from '../../src/lib/offerwall/crypto.mjs';
 import { GEMIAD_POSTBACK_IP, gemiadPostbackHash } from '../../src/lib/offerwall/adapters/gemiad.mjs';
 import { offerySignature } from '../../src/lib/offerwall/adapters/offery.mjs';
-import { OGADS_POSTBACK_IPS } from '../../src/lib/offerwall/ogads.mjs';
 import { PRIME_POSTBACK_IPS } from '../../src/lib/offerwall/providers.mjs';
 
 const HOST = 'https://smarter.poker';
@@ -205,9 +205,8 @@ export const PRACTICE = {
     env: { OGADS_API_KEY: SECRET, OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2', OGADS_POSTBACK_SECRET: undefined, OGADS_POSTBACK_IPS: undefined },
     call: ({ user, offerId, tx, usd, back }) => get('ogads', {
       user_id: ogadsAffSub4(user, SECRET), payout: minus(back, usd), offer_id: offerId, aff_id: '50752', ran: tx,
-    }, { ip: OGADS_POSTBACK_IPS[0] }),
-    // OGAds signs only who the player is. From a stranger it is held and never pays.
-    forge: (call) => ({ ...call, ip: STRANGER_IP }),
+    }),
+    forge: (call) => ({ ...call, path: call.path.replace(/user_id=[^&]*/, 'user_id=forged') }),
     bare: (call) => ({ ...call, path: call.path.replace(/user_id=([0-9a-f-]+)\.[0-9a-f]+/, 'user_id=$1') }),
   },
   offery: {
@@ -238,5 +237,38 @@ export const PRACTICE = {
     }),
     forge: (call) => ({ ...call, path: call.path.replace(/secret=.*/, 'secret=forged') }),
     bare: (call) => ({ ...call, path: call.path.replace(/&secret=.*/, '') }),
+  },
+  bradium: {
+    env: { BRADIUM_WALL_ID: 'OW-1', BRADIUM_WHSEC: SECRET, BRADIUM_PUBLISHER_ID: 'PUB-1' },
+    call: ({ user, offerId, tx, usd, back }) => {
+      const body = {
+        event: back ? 'reward.reversed' : 'reward.credited',
+        mode: 'live',
+        publisher_id: 'PUB-1',
+        user_id: user,
+        currency_amount: Number(points(usd)),
+        txn_id: tx,
+        offer_id: offerId,
+        status: back ? 'reversed' : 'credited',
+      };
+      const raw = JSON.stringify(body);
+      const t = Math.floor(Date.now() / 1000);
+      return post('bradium', body, { headers: { 'x-bradium-signature': `t=${t},v1=${bradiumSignature(t, raw, SECRET)}` } });
+    },
+    forge: (call) => ({ ...call, body: call.body.replace(/"currency_amount":[^,]*/, '"currency_amount":99') }),
+    bare: (call) => ({ ...call, headers: { 'content-type': 'application/json' } }),
+  },
+  perkox: {
+    env: { PERKOX_POSTBACK_SECRET: SECRET, PERKOX_API_TOKEN: 'token', PERKOX_APP_ID: '1' },
+    call: ({ user, offerId, tx, usd, back }) => {
+      const status = back ? 'reversed' : 'approved';
+      const payout = minus(back, usd);
+      return get('perkox', {
+        user_id: user, player_id: user, click_id: user, conversion_id: tx, payout, status, offer_id: offerId,
+        signature: perkoxPostbackSignature({ clickId: user, conversionId: tx, payout, status, secret: SECRET }),
+      });
+    },
+    forge: (call) => ({ ...call, path: call.path.replace(/payout=[^&]*/, 'payout=9.00') }),
+    bare: (call) => ({ ...call, path: call.path.replace(/&signature=.*/, '') }),
   },
 };

@@ -462,7 +462,16 @@ export function adapterEnabled(adapter, env = process.env) {
   if (!envReady(env, adapter.requiredEnv)) return false;
   const flagName = providerEnabledFlagName(adapter.id);
   const flag = env?.[flagName];
-  if (adapter.id === 'rapidoreach' || adapter.id === 'gemiad') return flagOn(flag);
+  if (
+    adapter.id === 'rapidoreach'
+    || adapter.id === 'gemiad'
+    || adapter.id === 'mylead'
+    || adapter.id === 'cpx'
+    || adapter.id === 'torox'
+    || adapter.id === 'primesurveys'
+    || adapter.id === 'bradium'
+    || adapter.id === 'perkox'
+  ) return flagOn(flag);
   if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
   return true;
 }

@@ -30,6 +30,8 @@ import {
   theoremReachHash,
   timewallHash,
   toroxPostbackHash,
+  bradiumSignatureValid,
+  perkoxPostbackSignature,
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsSenderProven, ogadsTransactionId } from './ogads.mjs';
@@ -939,6 +941,99 @@ export const OFFERWALL_PROVIDERS = [
       return parseMyleadPostback({ query, body, headers, env, ip });
     },
   },
+  {
+    id: 'bradium',
+    name: 'RevBoost / Bradium',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['BRADIUM_WALL_ID', 'BRADIUM_WHSEC', 'BRADIUM_PUBLISHER_ID'],
+    frameHosts: ['https://wall.bradium.com'],
+    successBody: '{"ok":true}',
+    failureBody: 'Invalid signature',
+    postbackUrl: 'https://smarter.poker/api/offerwall/bradium',
+    buildWallUrl({ userId, env }) {
+      return `https://wall.bradium.com/embed/${encodeURIComponent(env.BRADIUM_WALL_ID)}?user_id=${encodeURIComponent(userId)}`;
+    },
+    parse({ body, rawBody, headers, env }) {
+      const payload = body && typeof body === 'object' ? body : {};
+      const header = headers?.['x-bradium-signature'] || headers?.['X-Bradium-Signature'] || '';
+      const share = readShare(env, 'bradium');
+      const amount = num(payload.currency_amount);
+      const diamonds = diamondsFromProviderCurrency(Math.abs(amount), share);
+      const event = String(payload.event || '');
+      const mode = String(payload.mode || '');
+      const test = mode === 'test' || event === 'reward.test' || String(payload.status || '') === 'test';
+      const reversal = event === 'reward.reversed' || String(payload.status || '') === 'reversed';
+      const credit = event === 'reward.credited' || String(payload.status || '') === 'credited';
+      const publisherOk = String(payload.publisher_id || '') === String(env.BRADIUM_PUBLISHER_ID || '').trim();
+      return {
+        userId: String(payload.user_id || ''),
+        offerId: String(payload.offer_id || ''),
+        transactionId: String(payload.txn_id || ''),
+        referenceId: String(payload.txn_id || ''),
+        kind: test ? 'pending' : reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: test ? 0 : reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: Math.abs(amount) / 100,
+        test,
+        fraudFlags: [],
+        verified: publisherOk && bradiumSignatureValid({
+          header,
+          rawBody: rawBody || '',
+          secret: env.BRADIUM_WHSEC,
+        }),
+      };
+    },
+  },
+  {
+    id: 'perkox',
+    name: 'PerkOX',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['PERKOX_POSTBACK_SECRET'],
+    frameHosts: ['https://wall.perkox.com', 'https://tracking.perkox.com'],
+    successBody: 'OK',
+    failureBody: 'Invalid signature',
+    postbackUrl: 'https://smarter.poker/api/offerwall/perkox?user_id={player_id}&amount={reward_amount}&payout={payout}&click_id={click_id}&conversion_id={conversion_id}&status={status}&signature={signature}&offer_id={offer_id}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status').trim().toLowerCase();
+      const payout = q(query, 'payout');
+      const share = readShare(env, 'perkox');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: payout,
+        currency: q(query, 'amount', 'reward_amount'),
+        share,
+      });
+      const reversal = status === 'reversed' || status === 'rejected' || num(payout) < 0;
+      const screenout = !reversal && isScreenoutSignal(status);
+      const credit = !reversal && !screenout && (status === 'approved' || status === '');
+      const clickId = q(query, 'click_id');
+      const conversionId = q(query, 'conversion_id', 'transaction_id');
+      const expected = perkoxPostbackSignature({
+        clickId,
+        conversionId,
+        payout,
+        status: q(query, 'status'),
+        secret: env.PERKOX_POSTBACK_SECRET,
+      });
+      return {
+        userId: q(query, 'user_id', 'player_id'),
+        offerId: q(query, 'offer_id'),
+        transactionId: conversionId,
+        referenceId: conversionId,
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit || screenout ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(query, share),
+        payoutUsd: num(payout),
+        test: false,
+        fraudFlags: [],
+        verified: Boolean(q(query, 'signature', 'sig'))
+          && safeEqual(expected, q(query, 'signature', 'sig').toLowerCase()),
+      };
+    },
+  },
 ];
 
 function offerwallGgFields(query, body) {
@@ -1021,7 +1116,12 @@ export function visibleOfferwallProviders(env = process.env) {
   return enabledProviders(env).filter((provider) => (
     (provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED))
     && (provider.id !== 'gemiad' || flagOn(env.GEMIAD_ENABLED))
-    && (provider.id !== 'mylead' || env.MYLEAD_ENABLED === undefined || String(env.MYLEAD_ENABLED).trim() === '' || flagOn(env.MYLEAD_ENABLED))
+    && (provider.id !== 'mylead' || flagOn(env.MYLEAD_ENABLED))
+    && (provider.id !== 'cpx' || flagOn(env.CPX_ENABLED))
+    && (provider.id !== 'torox' || flagOn(env.TOROX_ENABLED))
+    && (provider.id !== 'primesurveys' || flagOn(env.PRIMESURVEYS_ENABLED))
+    && (provider.id !== 'bradium' || flagOn(env.BRADIUM_ENABLED))
+    && (provider.id !== 'perkox' || flagOn(env.PERKOX_ENABLED))
   ));
 }
 
