@@ -25,6 +25,7 @@ const bashIn = (src) => src.split('\n').flatMap((line, i) => (/^\s*#/.test(line)
 
 test('every sh hook is free of bash-only syntax', () => {
     const hooks = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => e.name);
+    assert.ok(hooks.length >= 2, `found only ${hooks.join(', ')}`);
     assert.ok(hooks.includes('pre-push') && hooks.includes('pre-commit'), hooks.join(', '));
     const bad = [];
     for (const name of hooks) {
