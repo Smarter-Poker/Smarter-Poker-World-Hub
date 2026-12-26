@@ -2636,29 +2636,8 @@ export default function DiamondStorePage({
         return false;
       }
     }
-    let purchaseRequestId = recovery.requestId;
-    if (!purchaseWasResumed) {
-      try {
-        purchaseRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      } catch (error) {
-        showStoreToast(
-          'error',
-          error?.message || 'Secure Purchase Recovery Is Unavailable. Please Try Again.'
-        );
-        return false;
-      }
-    }
-    setClubDiamondRecoveryByItem((current) => ({
-      ...current,
-      [currentItem.id]: {
-        status: 'recoverable',
-        requestId: purchaseRequestId,
-        commerceIntent,
-        message: purchaseWasResumed
-          ? 'A Previous Purchase For These Exact Terms Is Protected. Verify Purchase Reuses Its Original Request ID.'
-          : null,
-      },
-    }));
+    // Viewing or canceling a quote must never create a pending checkout.
+    const purchaseRequestId = recovery.requestId;
     setClubShopBuyTarget({
       ...currentItem,
       clubId: targetClubId,
@@ -2712,7 +2691,7 @@ export default function DiamondStorePage({
       return;
     }
     if (
-      recovery.status !== 'recoverable' ||
+      recovery.status !== (purchaseTarget.purchaseWasResumed ? 'recoverable' : 'empty') ||
       recovery.requestId !== purchaseTarget.purchaseRequestId
     ) {
       showStoreToast(
@@ -2762,18 +2741,28 @@ export default function DiamondStorePage({
         throw new Error('Your Signed-In Account Changed. Review This Purchase Again.');
       }
 
+      const latest = inspectCommerceRequestRecovery(purchaseTarget.commerceIntent);
+      if (latest.status !== recovery.status || latest.requestId !== recovery.requestId) {
+        setClubShopBuyTarget(null);
+        throw new Error('The Protected Purchase Changed. Review The Current Offer Again.');
+      }
       const idempotencyKey = getOrCreateCommerceRequestId(purchaseTarget.commerceIntent);
-      if (idempotencyKey !== purchaseTarget.purchaseRequestId) {
-        setClubShopBuyTarget((current) =>
-          current?.commerceIntent === purchaseTarget.commerceIntent
-            ? { ...current, purchaseRequestId: idempotencyKey }
-            : current
-        );
+      if (purchaseWasResumed && idempotencyKey !== purchaseTarget.purchaseRequestId) {
+        setClubShopBuyTarget(null);
         throw new Error('Secure Purchase Recovery Was Refreshed. Review And Confirm Again.');
       }
+      setClubDiamondRecoveryByItem((current) => ({
+        ...current,
+        [purchaseTarget.id]: {
+          status: 'recoverable',
+          requestId: idempotencyKey,
+          commerceIntent: purchaseTarget.commerceIntent,
+          message: 'Verify Purchase Reuses The Original Request ID.',
+        },
+      }));
       setClubShopBuyTarget((current) =>
-        current?.purchaseRequestId === idempotencyKey
-          ? { ...current, purchaseWasResumed: true }
+        current?.commerceIntent === purchaseTarget.commerceIntent
+          ? { ...current, purchaseRequestId: idempotencyKey, purchaseWasResumed: true }
           : current
       );
       captureStoreEvent('club_purchase_started', {
@@ -4970,7 +4959,7 @@ export default function DiamondStorePage({
                           </button>
                           <button
                             className={shellStyles.dialogPrimaryAction}
-                            onClick={handleClubPurchase}
+                            onClick={() => handleClubPurchase(clubShopBuyTarget)}
                             disabled={
                               clubShopProcessing ||
                               (!clubShopBuyTarget.purchaseWasResumed &&

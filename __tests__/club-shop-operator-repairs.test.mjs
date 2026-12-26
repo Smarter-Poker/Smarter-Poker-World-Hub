@@ -887,3 +887,13 @@ test('Club Shop keeps account offers separate and only accepts a matching grant'
   for (const patch of [{cost:26},{durationHours:48},{featureKey:'other'},{balance:null},{expiresAt:null}])
     assert.equal(verifiedReceipt({...receipt,...patch},offers[3]),false);
 });
+
+test('Club Pack confirmation sends the reviewed offer, while preview and cancel leave no purchase behind', () => {
+  const start = page.indexOf('const openClubPurchaseReview =');
+  const submit = page.indexOf('const handleClubPurchase = async', start);
+  const request = page.indexOf('const idempotencyKey = getOrCreateCommerceRequestId(purchaseTarget.commerceIntent)', submit);
+  assert.ok(start > 0 && submit > start && request > submit);
+  assert.doesNotMatch(page.slice(start, submit), /getOrCreateCommerceRequestId|status: 'recoverable'/);
+  assert.match(page, /onClick=\{\(\) => handleClubPurchase\(clubShopBuyTarget\)\}/);
+  assert.match(page.slice(submit, request), /latest.requestId !== recovery.requestId/);
+});
