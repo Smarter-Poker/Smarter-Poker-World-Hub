@@ -187,7 +187,8 @@ if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'work
     await expect(modal).toContainText('+1,000');
     await expect(page.locator('.approved-global-header .sp-header-icon--wallet').first()).toBeVisible();
     await expect.poll(() => modal.evaluate(el => el.getAnimations({ subtree: true })
-      .filter(a => a.effect?.getTiming().duration === 840).length)).toBe(9);
+      .filter(a => a.effect instanceof KeyframeEffect && a.effect.target instanceof Element &&
+        a.effect.target.matches('[data-survey-flight] > *') && a.effect.getTiming().duration === 1350).length)).toBe(9);
     await page.screenshot({ path: info.outputPath('survey-simulated-receipt.png') });
     await modal.getByRole('button', { name: 'Continue' }).click();
     await expect(modal).toHaveCount(0);
