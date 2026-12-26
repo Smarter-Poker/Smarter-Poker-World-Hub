@@ -112,8 +112,12 @@ export const PROBE_PROTOCOL_VERSION = 1;
 /** How long the whole socket phase may take before we call it a failure. */
 export const SOCKET_TIMEOUT_MS = 15_000;
 
-/** After the first SNAPSHOT, how long a dealing table may show nothing new. */
-export const MOVE_TIMEOUT_MS = 15_000;
+/**
+ * After the first SNAPSHOT, how long a dealing table may show nothing new. A
+ * live table took up to 8.8 s in its first ten runs (one player thinking), so 25
+ * leaves room; the other steps take about 3 s of the 60 this function has.
+ */
+export const MOVE_TIMEOUT_MS = 25_000;
 
 /**
  * Close codes this probe knows by name. Kept beside the runbook section that
