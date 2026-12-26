@@ -26,3 +26,4 @@ and what stops it coming back.
 | Ad leads were never counted | Only the "choose" screen recorded the offer | recorded on either screen |
 | The counts mixed lanes | The lane was read from a tap | migration 20261226021940 reads the account |
 | A hung live check raised no alert | A job that hits its limit is cancelled, not failed | the browser step ends first; law test |
+| The Hub's tutorial could play before the opening, about 1 visit in 40 and more on a slow connection | A second check ran while the next page loaded, read "already sent" and let the Hub carry on | the Hub sends a player once; browser cases hold the next page back and run the check in the gap |
