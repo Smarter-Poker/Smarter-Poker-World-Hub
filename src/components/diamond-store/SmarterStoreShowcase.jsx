@@ -2,14 +2,11 @@ import Image from 'next/image';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Club, Crown, Gem, Gift, Shirt } from 'lucide-react';
 
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import StoreImageHeader from './StoreImageHeader';
 import styles from './SmarterStoreShowcase.module.css';
-
-const SECTION_ICONS = { diamonds: Gem, vip: Crown, merch: Shirt, rewards: Gift, 'club-shop': Club };
 
 const TAB_LABELS = [
   ['diamonds', 'Diamonds'],
@@ -145,7 +142,6 @@ export default function SmarterStoreShowcase({
 
       <nav className={`sd-tabs ${styles.tabs}`} aria-label="Store Sections">
         {TAB_LABELS.map(([id, label]) => {
-          const Icon = SECTION_ICONS[id];
           return (
             <Link
               key={id}
@@ -155,7 +151,14 @@ export default function SmarterStoreShowcase({
               aria-label={id === activeTab ? `${label}, Current Page` : label}
               onClick={() => captureStoreEvent('section_opened', { from: activeTab, to: id })}
             >
-              <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+              <img
+                className={styles.sectionArt}
+                src={`/images/smarterdesign/store-sections/${id}.webp`}
+                width={40}
+                height={40}
+                alt=""
+                draggable={false}
+              />
               <span>{label}</span>
             </Link>
           );

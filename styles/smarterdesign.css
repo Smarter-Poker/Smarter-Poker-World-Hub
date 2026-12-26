@@ -509,7 +509,7 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
 }
 :is(header, footer, [role="banner"], [role="contentinfo"],
     [class*="header" i], [class*="footer" i], .sd-masthead, .arena-workspace-mast,
-    .sp-training-head, .sp-hero, .bottom-nav, .trivia-play-topbar) {
+    .sp-training-image-header, .sp-hero, .bottom-nav, .trivia-play-topbar) {
   --sd-body-image: initial;
   --sd-body-radius: initial;
   --sd-body-outline: initial;
@@ -517,7 +517,7 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
 }
 
 /* React style objects bypass PostCSS. Match only the same frame URLs. */
-[style*="/images/smarterdesign/chrome-"]:not(:is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-head, .sp-hero, .bottom-nav), :is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-head, .sp-hero, .bottom-nav) *) {
+[style*="/images/smarterdesign/chrome-"]:not(:is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-image-header, .sp-hero, .bottom-nav), :is(header, footer, [role="banner"], [role="contentinfo"], [class*="header" i], [class*="footer" i], .sd-masthead, .sp-training-image-header, .sp-hero, .bottom-nav) *) {
   border-image: none !important;
   border-radius: var(--sd-body-radius) !important;
   outline: var(--sd-body-outline) !important;

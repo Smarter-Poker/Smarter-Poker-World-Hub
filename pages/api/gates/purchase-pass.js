@@ -84,6 +84,8 @@ export default async function handler(req, res) {
         const { featureKey, requestId } = body;
         if (unknown.length
             || typeof featureKey !== 'string' || !FEATURE_KEY.test(featureKey)
+            // PvP uses funded matches, and never checks a day pass for admission.
+            || featureKey === 'trivia_pvp'
             || typeof requestId !== 'string' || !UUID.test(requestId)) {
             return res.status(400).json({
                 success: false,

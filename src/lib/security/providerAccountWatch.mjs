@@ -258,13 +258,16 @@ async function collectInventory(read, label, url, field, key) {
   const rows = new Map();
   const cursors = new Set();
   const request = new URL(url);
-  request.searchParams.set('limit', String(PAGE_SIZE));
+  // Vercel's token list takes `kind` and `status` only and answers 400 to a limit.
+  // A dead key's 403 hid that until the key was replaced on 2026-12-26.
+  const pageMax = field === 'tokens' ? MAX_ITEMS : PAGE_SIZE;
+  if (field !== 'tokens') request.searchParams.set('limit', String(PAGE_SIZE));
   let total;
   for (let page = 0; page < MAX_ITEMS / PAGE_SIZE; page++) {
     const body = await read(label, request.href);
     const batch = body?.[field];
     const meta = body?.pagination ?? (field === 'members' && Number.isSafeInteger(body?.totalCount) ? {} : null);
-    if (!Array.isArray(batch) || batch.length > PAGE_SIZE || !meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+    if (!Array.isArray(batch) || batch.length > pageMax || !meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
     if (meta.count !== undefined && meta.count !== batch.length) return null;
     if (field === 'members' && body.totalCount !== undefined) {
       if (!Number.isSafeInteger(body.totalCount) || body.totalCount < 0 ||

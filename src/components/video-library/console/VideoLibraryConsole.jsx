@@ -132,6 +132,7 @@ export function VideoLibraryConsole({
     title,
     titleId,
     titleAs: TitleTag = 'h2',
+    responsive = false,
     subtitle,
     pill,
     pillInk = 'blue',
@@ -143,6 +144,31 @@ export function VideoLibraryConsole({
     ...rest
 }) {
     const footKind = resolveConsoleFoot(foot, plates);
+
+    // Collection pages need flowing text and full-size actions at phone widths.
+    if (responsive) {
+        return (
+            <Tag {...rest} className={joinClasses(styles.console, styles.workspace, className)}>
+                <div className={styles.intro}>
+                    {eyebrow && <span className={styles.kicker}>{eyebrow}</span>}
+                    <TitleTag id={titleId}>{title}</TitleTag>
+                    {pill && <span className={joinClasses(styles.status, inkClass(pillInk))}>{pill}</span>}
+                    {subtitle && <p>{subtitle}</p>}
+                </div>
+                {children}
+                {footKind === 'plates' && (
+                    <div className={styles.actions}>
+                        {[plates.secondary, plates.primary].map(({ label, ink, buttonRef, ...action }, index) => (
+                            <button key={index} type="button" ref={buttonRef} {...action}
+                                className={joinClasses(inkClass(ink), index ? 'sd-button sd-primary' : 'sd-button')}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </Tag>
+        );
+    }
 
     return (
         <Tag

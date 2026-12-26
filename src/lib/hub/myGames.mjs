@@ -60,6 +60,18 @@ const cashOuts = (requests, count, { say, locale }) => ({
   // Management decides in the cashier; an agent's own queue is on the agent dashboard.
   href: requests.staff === false ? `${ARENA}/agent-dashboard?club=${encodeURIComponent(requests.clubId)}&tab=cashouts` : `${link('clubs', requests.clubId)}/cashier`, title: say('cutRequests'), detail: count ? say('gWaiting', count.toLocaleString(locale)) : say('gNoneWaiting') });
 
+/**
+ * A game a player who holds chips and has never played can sit down in now
+ * (public.hub_first_game). With 25 chips most games are out of reach, and until
+ * 2026-12-26 nothing said which are not: 42 of 171 verified players never played.
+ */
+export function firstGame(offer) {
+  if (!offer?.id || !['table', 'tournament', 'waitlist'].includes(offer.kind) || !(Number(offer.chips) > 0)) return null;
+  const href = offer.kind === 'table' ? `${link('table', offer.id)}?buyin=1`
+    : offer.kind === 'tournament' ? link('tournaments', offer.id) : offer.clubId ? link('clubs', offer.clubId) : ARENA;
+  return { ...offer, href, chips: Number(offer.chips), cost: Number(offer.cost) || 0 };
+}
+
 /** What the strip says on its own. It always says something true, so the art never moves for it. */
 function automatic(games, now, speech) {
   const { say } = speech;
@@ -73,6 +85,10 @@ function automatic(games, now, speech) {
     ? { href: link('clubs', club.id), title: club.name || say('gMyClub'), ...clubDetail(liveAt(games, club.id), speech) }
     : { href: `${ARENA}/clubs-list?join=true`, title: say('gJoin'), detail: say('gJoinHint') };
   const waiting = some(requests?.toMe) && requests.clubId ? cashOuts(requests, some(requests.toMe), speech) : null;
+  const first = firstGame(games.firstGame);
+  if (first && !entry) {
+    return { kind: 'first', main: { href: first.href, title: say('gFirst'), detail: say('gFirstHint', first.chips.toLocaleString(speech.locale), first.name || '') }, side: waiting ?? home };
+  }
   // Inside the hour the tournament leads and the club moves over for it.
   if (entry && entry.minutes <= 60) return { kind: 'tournament', main: box(entry), side: waiting ?? home };
   const when = freeBuy?.id ? startsIn(freeBuy.startsAt, now, speech) : '';

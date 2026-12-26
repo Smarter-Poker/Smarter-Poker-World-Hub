@@ -64,3 +64,11 @@ test('illustrated filters use distinct navigation artwork and preserve catalog c
   assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
   assert.ok(bytes.length > 1024 && bytes.length < 200 * 1024);
 });
+
+test('filtered previews and lower merchandise controls share the content center', () => {
+  assert.match(styles, /\.previewGrid\s*\{[^}]*flex-wrap: wrap;[^}]*justify-content: center;/);
+  assert.match(styles, /\.storefront \.faq\s*\{[^}]*text-align: center;/);
+  assert.match(styles, /\.storefront \.operatorRow\s*\{[^}]*justify-content: center;/);
+  const footer = readFileSync(resolve(root, 'src/components/store/MarketplaceCommerceNav.module.css'), 'utf8');
+  assert.match(footer, /\[data-marketplace-route='\/hub\/merch-store'\] \.rail\.pageFooter\s*\{[^}]*margin-inline: auto;/);
+});

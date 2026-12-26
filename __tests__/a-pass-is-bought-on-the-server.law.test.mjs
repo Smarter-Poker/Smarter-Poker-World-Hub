@@ -237,6 +237,7 @@ test('the route refuses before the database is asked', async () => {
         [{ user: null, body: GOOD }, 401],
         [{ body: undefined }, 400],
         [{ body: { ...GOOD, requestId: 'again' } }, 400],
+        [{ body: { ...GOOD, featureKey: 'trivia_pvp' } }, 400],
         [{ body: { ...GOOD, featureKey: "lives' or 1" } }, 400],
         [{ body: { ...GOOD, cost: 1 } }, 400],
         [{ body: { ...GOOD, userId: REQUEST } }, 400],

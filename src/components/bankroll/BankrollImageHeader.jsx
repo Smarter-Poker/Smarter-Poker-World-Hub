@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import BankrollHelp from './BankrollHelp';
+import { BANKROLL_GUIDES } from './bankrollGuides.mjs';
 import styles from './BankrollImageHeader.module.css';
 import { optimizedSrcSet } from '../../lib/images/optimizedSrcSet.mjs';
 
@@ -89,7 +90,7 @@ export default function BankrollImageHeader({
         {parent && parentBelow && <div className={styles.parent}>{parent}</div>}
         {!actionsInline && children}
       </div>
-      <BankrollHelp title={title} section={section} faqs={faqs} onTutorial={onTutorial}>
+      <BankrollHelp title={title} guide={BANKROLL_GUIDES[section]} faqs={faqs} onTutorial={onTutorial}>
         {helpContent}
       </BankrollHelp>
     </header>

@@ -33,6 +33,10 @@ export const CANARY_URLS = [
   '/club-commander/cities/las-vegas',
   '/club-commander/states/texas',
   '/club-commander/global/london',
+  '/hub/home-games/in',
+  '/hub/home-games/host-guide',
+  '/club-commander/home-game-partners',
+  '/features/home-poker-games',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',
 ];

@@ -387,6 +387,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/settings/notifications',
   '/hub/social-media/[slug]',
   '/hub/social-media/compose',
+  '/hub/take-a-seat',
   '/hub/tournaments',
   '/hub/trivia/survival',
   '/hub/verify-phone',
@@ -1243,7 +1244,7 @@ export default function App({ Component, pageProps }) {
   );
   // /hub/welcome is a new player's first screens. No header, dock, banner or
   // prompt may draw over or before them (CLAUDE.md 10.73).
-  const isFirstRunScreen = router.pathname === '/hub/welcome';
+  const isFirstRunScreen = router.pathname === '/hub/welcome' || router.pathname === '/hub/take-a-seat';
   const hideGlobalChrome = isEmbedded || isEmbedRoute || isFirstRunScreen;
   const isAcademyLessonReader =
     (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
