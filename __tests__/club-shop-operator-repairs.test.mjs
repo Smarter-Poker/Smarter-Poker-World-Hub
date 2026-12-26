@@ -911,3 +911,42 @@ test('Club Shop artwork stays within its media frame under the mobile image rese
   assert.match(collection, /\.art > img\s*\{[^}]*height: 92% !important;/);
   assert.match(collection, /img:last-child\s*\{[^}]*height: 78% !important;/);
 });
+
+test('Free note tags are never a paid shop offer or an accepted checkout key', () => {
+  const api = read('pages/api/store/diamond-shop.js');
+  assert.match(api, /row.feature !== 'tag_pack'/);
+  assert.doesNotMatch(api.slice(api.indexOf('const { feature, requestId')), /tag_pack/);
+  const rows = ['tag_pack', 'emoji_pack'].map(feature =>
+    ({feature, price:200, usage_type:'permanent', owned:false}));
+  assert.deepEqual(diamondOffers({features:rows,account:'a',balance:200,passes:[]},'a').map(o=>o.key), ['emoji_pack']);
+});
+
+import { packReview, grantMatches, betterTimeBank } from '../src/lib/store/diamondOffers.mjs';
+test('A pack is redeemed from its original inventory snapshot and verified by units', () => {
+  for (const [type,qty] of [['time_bank',3],['time_bank',5],['throwable',10]]) {
+    const row = {id:'receipt',status:'owned',grant_snapshot:{type,qty}};
+    const pack = packReview(row);
+    const granted = {type, uses:qty, seconds:qty*20};
+    assert.ok(grantMatches(pack,{success:true,granted}));
+    assert.ok(!grantMatches(pack,{success:false,granted}));
+    assert.ok(!grantMatches(pack,{success:true,granted:{...granted,uses:qty-1}}));
+    assert.ok(!grantMatches(pack,{success:true,granted:{...granted,type:'none'}}));
+    if (type==='time_bank') assert.ok(!grantMatches(pack,{success:true,granted:{...granted,seconds:qty}}));
+    for (const status of ['refunded','redeemed',null]) assert.equal(packReview({...row,status}),null);
+    for (const bad of [0,1001,1.5,null]) assert.equal(packReview({...row,grant_snapshot:{type,qty:bad}}),null);
+  }
+  const ui = read('src/components/diamond-store/ClubPackRedemption.jsx');
+  for (const key of ['user_id','club_id','purchase_id','item_id']) assert.ok(ui.includes(".eq('"+key+"'"));
+  assert.match(ui,/fn_redeem_shop_item/);
+  assert.match(ui,/grantMatches\(pack, result.data\)/);
+  assert.match(page,/<ClubPackRedemption/);
+});
+
+test('Prefer a better available club pack without displacing an uncertain single-use receipt', () => {
+  const single={key:'time_bank_seconds',price:15};
+  const pack={available:true,price:15,grant_spec:{type:'time_bank',qty:3}};
+  assert.equal(betterTimeBank([pack],single),pack);
+  for(const patch of [{price:5},{pending:'id'},{key:'throwable'},{owned:true}])
+    assert.equal(betterTimeBank([pack],{...single,...patch}),null);
+  assert.equal(betterTimeBank([{...pack,available:false}],single),null);
+});

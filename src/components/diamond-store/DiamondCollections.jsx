@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { diamondOffers, pendingPurchase, purchaseIntent, verifiedReceipt } from '../../lib/store/diamondOffers.mjs';
+import { betterTimeBank, diamondOffers, pendingPurchase, purchaseIntent, verifiedReceipt } from '../../lib/store/diamondOffers.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { boundedCommerceFetch } from '../../lib/store/boundedCommerceFetch';
 import { getAuthUser } from '../../lib/authUtils';
@@ -41,7 +41,7 @@ function Art({ offer }) {
 
 const endpoint = '/api/store/diamond-shop';
 const amount = (n) => n.toLocaleString() + (n === 1 ? ' Diamond' : ' Diamonds');
-export default function DiamondCollections({ account, section, onRefresh }) {
+export default function DiamondCollections({ account, section, onRefresh, packs = [], onViewPacks }) {
   const [catalog, setCatalog] = useState(null);
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
@@ -52,6 +52,7 @@ export default function DiamondCollections({ account, section, onRefresh }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const dialog = useRef(null);
+  const betterPack = betterTimeBank(packs, target);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -276,6 +277,12 @@ export default function DiamondCollections({ account, section, onRefresh }) {
                   ? 'Equip In Table Settings After Purchase.'
                   : 'Available In Poker Arena At Eligible Tables.'}
             </p>
+            {betterPack && (
+              <p>
+                Club Packs Offers {betterPack.grant_spec.qty} Uses For {amount(betterPack.price)}.
+                Redeem In My Purchases.
+              </p>
+            )}
             {target.owned || !target.price ? (
               <p>Already Included In Your Account</p>
             ) : (
@@ -293,7 +300,11 @@ export default function DiamondCollections({ account, section, onRefresh }) {
               <button disabled={busy} className={css.action} onClick={() => dialog.current.close()}>
                 Close
               </button>
-              {(target.pending || !target.owned) &&
+              {betterPack ? (
+                <button type="button" className={css.action} onClick={onViewPacks}>
+                  View Club Packs
+                </button>
+              ) : (target.pending || !target.owned) &&
                 target.price > 0 &&
                 (target.pending || target.price <= catalog.balance || message ? (
                   <button disabled={busy} className={css.action} onClick={confirm}>

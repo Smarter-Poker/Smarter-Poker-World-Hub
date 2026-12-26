@@ -1,5 +1,5 @@
 const table = {
-  time_bank_seconds: ['Time Bank', 'One Extra Decision', 'tool-shot-clock'],
+  time_bank_seconds: ['Time Bank', 'One 20-Second Extension', 'tool-shot-clock'],
   rabbit_hunt: ['Rabbit Hunt', 'Reveal The Remaining Board Once', 'tool-outs-calculator'],
   throwable: ['Single Throw', 'One Use Across All Throwables', 'tool-mystery-bounty-tracker'],
   all_in_squeeze: [
@@ -8,7 +8,6 @@ const table = {
     'tool-heads-up-push-fold-calculator',
   ],
   emoji_pack: ['Premium Emoji', 'Permanent Table Reactions', 'store-wishlist'],
-  tag_pack: ['Player Tags', 'Permanent Player Tag Pack', 'players'],
 };
 const passes = {
   daily_unlock_all: 'store-rewards',
@@ -160,4 +159,28 @@ export function verifiedReceipt(receipt, offer) {
     (!offer.pass ||
       (receipt.durationHours === offer.hours && Number.isFinite(Date.parse(receipt.expiresAt))))
   );
+}
+
+export function packReview(row) {
+  const { type, qty } = row?.grant_snapshot || {};
+  if (row?.status !== 'owned' || !row.id || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000)
+    return null;
+  if (type !== 'time_bank' && type !== 'throwable') return null;
+  const label = type === 'time_bank' ? qty * 20 + ' Seconds Of Table Time'
+    : qty + (qty === 1 ? ' Throw' : ' Throws');
+  return { id: row.id, type, qty, label };
+}
+
+export function grantMatches(pack, receipt) {
+  const grant = receipt?.granted;
+  return !!pack && receipt?.success === true && grant?.type === pack.type &&
+    grant.uses === pack.qty && (pack.type !== 'time_bank' || grant.seconds === pack.qty * 20);
+}
+
+export function betterTimeBank(packs, single) {
+  if (single?.key !== 'time_bank_seconds' || single.pending || single.owned || !single.price)
+    return null;
+  return packs.filter(p => p.available && p.grant_spec?.type === 'time_bank' &&
+    p.grant_spec.qty > 1 && p.price <= single.price)
+    .sort((a, b) => a.price - b.price || b.grant_spec.qty - a.grant_spec.qty)[0] || null;
 }

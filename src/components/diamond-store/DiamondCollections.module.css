@@ -292,3 +292,31 @@
   font-weight: 700;
   font-size: 15px;
 }
+
+.redemption {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+  max-width: 225px;
+  font-size: 14px;
+  color: var(--sd-ice);
+}
+@media (max-width: 660px) {
+  .history tbody, .history tr, .history td {
+    display: block;
+  }
+  .history thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .history tbody tr td {
+    padding: 6px 12px !important;
+    overflow-wrap: anywhere;
+  }
+  .history tbody tr {
+    padding: 10px 0;
+  }
+}
