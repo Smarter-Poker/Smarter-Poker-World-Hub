@@ -80,12 +80,12 @@ test('diamond rails scroll by keyboard and all VIP plans use native controls', (
   assert.match(STORE, /className=\{vipStyles\.plans\} role="region" aria-label="VIP Membership Plans"/);
 });
 
-test('VIP headings no longer skip level two and store corners stay sharp without touching the header', () => {
+test('VIP headings no longer skip level two and store corners inherit Matte Silver V2 without touching the header', () => {
   const wall = read('src/components/vip/VipWall.jsx');
   assert.match(wall, /<h2 id=\{titleId\}>/);
   assert.match(wall, /<h3>\{group\.title\}<\/h3>/);
   assert.doesNotMatch(STORE, /<h3 style=\{styles\.benefitsTitle\}>/);
-  assert.match(SHELL_CSS, /\.root :is\(article, button, a\[href\]/);
+  assert.doesNotMatch(SHELL_CSS, /\.root :is\(article, button, a\[href\]/);
   assert.match(SHELL_CSS, /border-radius:\s*0 !important/);
   assert.doesNotMatch(SHELL_CSS, /UniversalHeader|universal-header|header-left|header-right/);
 });

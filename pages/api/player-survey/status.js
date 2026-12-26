@@ -2,7 +2,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAuth } from '../../../src/lib/rewards/auth';
-import { attemptGate, readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
+import { attemptGate, readSurveyRow, surveyReceipt } from '../../../src/lib/playerSurvey/server.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 import { featuredSurveyOffer } from '../../../src/lib/playerSurvey/featured.mjs';
 import { settleSurveyReferralChips } from '../../../src/lib/playerSurvey/referralChips.mjs';
@@ -40,6 +40,19 @@ export default async function handler(req, res) {
       .eq('id', userId)
       .maybeSingle();
 
+    let totalSeconds = null;
+    let creditedDiamonds = null;
+    if (rewarded) {
+      const [attempt, receipt] = await Promise.all([
+        db.from('player_profile_survey_attempts').select('total_seconds')
+          .eq('user_id', userId).eq('attempt_number', row.attempt_count).maybeSingle(),
+        surveyReceipt(db, userId),
+      ]);
+      if (attempt.error) throw attempt.error;
+      totalSeconds = attempt.data?.total_seconds ?? null;
+      creditedDiamonds = receipt.amount;
+    }
+
     let referralChips = null;
     if (rewarded) {
       try {
@@ -57,6 +70,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       featured: featuredSurveyOffer({ userId, completed: over }),
       rewarded,
+      totalSeconds,
+      creditedDiamonds,
       over,
       rewardPending: Boolean(row?.quality_passed) && !rewarded,
       status: row?.status || 'none',

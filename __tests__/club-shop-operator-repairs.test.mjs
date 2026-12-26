@@ -897,3 +897,9 @@ test('Club Pack confirmation sends the reviewed offer, while preview and cancel 
   assert.match(page, /onClick=\{\(\) => handleClubPurchase\(clubShopBuyTarget\)\}/);
   assert.match(page.slice(submit, request), /latest.requestId !== recovery.requestId/);
 });
+
+test('Club Shop collections exclude the card-only merchandise storefront', () => {
+  const shop = page.slice(page.indexOf('aria-label="Diamond Collections"'), page.indexOf('{/* Success Flash */}', page.indexOf('aria-label="Diamond Collections"')));
+  assert.match(shop, /'Club Packs', 'Table Tools', 'Table Studio', 'Passes'/);
+  assert.doesNotMatch(shop, /MerchStore|'Merch'/);
+});

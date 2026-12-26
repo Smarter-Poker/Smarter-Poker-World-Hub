@@ -378,7 +378,7 @@ export const TAB_META = {
   merch: {
     title: 'Merch Store: Smarter.Poker',
     description:
-      'Official Smarter.Poker Apparel, Card Protectors, Playing Card Decks And Chip Sets, Shipped To You. Real Merchandise Bought With Money, Not A Game Purchase And Not A Wager.',
+      'Shop Smarter.Poker Apparel And Preview New Table Gear, Headwear And Accessories. Card Checkout For Physical Products.',
   },
   rewards: {
     title: 'Smarter Rewards: Smarter.Poker',
@@ -388,7 +388,7 @@ export const TAB_META = {
   'club-shop': {
     title: 'Club Shop: Smarter.Poker',
     description:
-      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
+      'Spend Diamonds On Time Banks, Throwables, Table Tools, Permanent Designs And Passes. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
   },
 };
 
@@ -3741,10 +3741,6 @@ export default function DiamondStorePage({
                     .store-redesign-content strong, .store-redesign-content summary {
                         text-transform: capitalize;
                     }
-                    .store-redesign-content button, .store-redesign-content a,
-                    .store-redesign-content details, .store-redesign-content section,
-                    .store-redesign-content article,
-                    .store-redesign-content [style*="border-radius"] { border-radius: 0 !important; }
                     @keyframes fadeIn {
                         from { opacity: 0; transform: translate(-50%, -6px); }
                         to { opacity: 1; transform: translate(-50%, 0); }
@@ -3803,11 +3799,6 @@ export default function DiamondStorePage({
               {activeTab === 'vip' && (
                 <>
                   <section className={vipStyles.hero} aria-labelledby="vip-page-title">
-                    <nav className={`sd-header-back ${vipStyles.back}`} aria-label="Back">
-                      <Link href={vipProduct ? '/hub/vip-membership' : '/hub'} prefetch={false} className="sd-button" data-header-back="">
-                        {vipProduct ? 'Back To VIP' : 'Back To Dashboard'}
-                      </Link>
-                    </nav>
                     <VipMasthead
                       parent="Smarter.Poker VIP"
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}
@@ -4740,17 +4731,13 @@ export default function DiamondStorePage({
                 <>
                   <div className={shellStyles.clubShopSurface}>
                     <div role="group" aria-label="Diamond Collections" className={collections.nav}>
-                      {['Club Packs','Table Tools','Table Studio','Passes','Merch'].map(name => (
+                      {['Club Packs', 'Table Tools', 'Table Studio', 'Passes'].map(name => (
                         <button type="button" key={name} aria-pressed={collection===name}
                           onClick={()=>setCollection(name)}>{name}</button>
                       ))}
                     </div>
                   </div>
-                  {collection === 'Merch' ? (
-                    <section className={shellStyles.merchSurface} aria-label="Diamond Merchandise">
-                      <MerchStore user={user} authResolved={authResolved} />
-                    </section>
-                  ) : collection !== 'Club Packs' ? (
+                  {collection !== 'Club Packs' ? (
                     <DiamondCollections key={collection + committedStoreAccountId}
                       account={committedStoreAccountId} section={collection}
                       onRefresh={()=>loadClubShop(true)} />
@@ -6462,9 +6449,11 @@ export default function DiamondStorePage({
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}
 
             {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
-            {activeTab !== 'club-shop' && <div className="page-one-gaps-wrap">
-              <PageOneGaps entry={pageOneGaps} />
-            </div>}
+            {activeTab !== 'club-shop' && (
+              <div className="page-one-gaps-wrap">
+                {activeTab !== 'merch' && <PageOneGaps entry={pageOneGaps} />}
+              </div>
+            )}
           </main>
         </div>
       </PageTransition>

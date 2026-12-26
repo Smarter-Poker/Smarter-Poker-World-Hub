@@ -121,3 +121,16 @@
     scroll-behavior: auto;
   }
 }
+
+.routeLink.routeLink svg {
+  flex: none;
+  color: #a7e2ff;
+}
+
+@media (max-width: 760px) {
+  .routeLink.routeLink {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}

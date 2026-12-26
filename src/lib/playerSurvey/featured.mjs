@@ -14,7 +14,7 @@ export function featuredSurveyOffer({ userId, completed = false } = {}) {
     id: SURVEY_FEATURED_ID,
     provider: SURVEY_PROVIDER,
     title: 'Smarter.Poker Player Survey',
-    description: `About ${SURVEY_MINUTES} Minutes. Saved To Your Profile. We Never Sell This Data.`,
+    description: `About ${SURVEY_MINUTES} Minutes. Saved Privately To Your Account. Rushed Or Careless Answers Earn No Diamonds. We Never Sell This Data.`,
     image: '',
     category: 'surveys',
     payoutDiamonds: SURVEY_REWARD_DIAMONDS,

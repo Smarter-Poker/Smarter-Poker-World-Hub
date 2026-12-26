@@ -160,6 +160,7 @@ export default async function handler(req, res) {
               ad_or_campaign_id: adId,
               offer_type: offerType,
               label: (adName || adId).slice(0, 160),
+              source: 'auto_inferred',
             },
             { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true }
           );
