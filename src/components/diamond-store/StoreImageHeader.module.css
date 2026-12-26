@@ -209,3 +209,26 @@
 @media (max-width: 600px) {
   .header[data-header-art^='store-'] .scene { object-position: 50% 50%; }
 }
+
+.header.header[data-header-art='store-merch'] {
+  --sd-body-image: none;
+  --sd-body-radius: 17px;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  --sd-body-outline: none;
+  border-width: 0;
+  box-shadow: inset 0 1px 1px #c5dfffaa, inset 0 0 0 1px #5281b4, 0 5px 14px #00122c;
+}
+.header[data-header-art='store-merch'] .scenePicture { width: 76%; }
+.header[data-header-art='store-merch'] .scene { filter: none; }
+.header[data-header-art='store-merch'] .title {
+  font-family: var(--font-inter), Arial, sans-serif !important;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  text-shadow: 0 3px 5px #000;
+}
+@media (max-width: 600px) {
+  .header[data-header-art='store-merch'] .scenePicture { width: 60%; }
+  .header[data-header-art='store-merch'] .parent { display: none; }
+  .header[data-header-art='store-merch'] h1.title { max-width: 5ch; }
+}
