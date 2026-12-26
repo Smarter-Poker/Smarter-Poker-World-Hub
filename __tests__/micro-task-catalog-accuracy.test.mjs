@@ -19,3 +19,8 @@ test('spending is disclosed without inventing a card or an install',()=>{
   assert.deepEqual(warningsOf({description:'No purchases required'}),[]);
   assert.doesNotMatch(whatToDo({category:'games',title:'Browser Game',description:'No download. Play online.'}).join(' '), /install/i);
 });
+
+test('a timed in-app purchase and a direct deposit are specific costs',()=>{
+  assert.deepEqual(warningsOf({milestones:[{title:'First time in app purchase (within 15 days)',payoutDiamonds:11}]}),['Purchase Needed']);
+  assert.deepEqual(warningsOf({milestones:[{title:'Set up a direct deposit (Min. $500.00).',payoutDiamonds:5}]}),['Deposit Needed']);
+});
