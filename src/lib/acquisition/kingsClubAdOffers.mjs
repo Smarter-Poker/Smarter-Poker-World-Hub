@@ -347,6 +347,9 @@ const AD_ID_TO_HOOK_KEY = Object.freeze({
   '120249425747690539': 'mystery_bounty',
   '120249420838400539': 'nightly_35k',
   '120249438588260539': 'nightly_35k',
+  // Cross-pollinated Deposit Players Form V4 superstars (active)
+  '120249477013670539': 'bankroll',
+  '120249477013680539': 'nightly_35k',
   // Original Lead Form New Leads campaign (active)
   '120249378908120539': 'lightning',
   '120249378908130539': 'lightning',
@@ -374,6 +377,7 @@ const AD_ID_TO_HOOK_KEY = Object.freeze({
  */
 export function resolveKingsClubAdCreativeHook({
   adId = '',
+  adName = '',
   utmContent = '',
   utmCampaign = '',
   adOffer = null,
@@ -385,11 +389,11 @@ export function resolveKingsClubAdCreativeHook({
       if (hook) return hook;
     }
   }
-  const combined = [cleanStr(utmContent), cleanStr(utmCampaign)].filter(Boolean).join(' ').toLowerCase();
+  const combined = [cleanStr(adName), cleanStr(utmContent), cleanStr(utmCampaign)].filter(Boolean).join(' ').toLowerCase();
   if (!combined) return null;
   if (/mystery|bounty/.test(combined)) return CREATIVE_HOOK_PROFILES.mystery_bounty;
   if (/lightning|hate.?waiting|fast.?fold/.test(combined)) return CREATIVE_HOOK_PROFILES.lightning;
-  if (adOffer === 'ticket35' && /35k|nightly|trailer|ticket/.test(combined)) return CREATIVE_HOOK_PROFILES.nightly_35k;
-  if (adOffer === 'chips25' && /bankroll/.test(combined)) return CREATIVE_HOOK_PROFILES.bankroll;
+  if ((adOffer === 'ticket35' || !adOffer) && /35k|nightly|trailer|ticket/.test(combined)) return CREATIVE_HOOK_PROFILES.nightly_35k;
+  if ((adOffer === 'chips25' || !adOffer) && /bankroll/.test(combined)) return CREATIVE_HOOK_PROFILES.bankroll;
   return null;
 }

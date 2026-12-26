@@ -12,6 +12,8 @@
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
+import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
+import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
 
 const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 
@@ -229,6 +231,9 @@ export default async function handler(req, res) {
     const sinceIso = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
     try {
+      const attributionSinceIso = new Date(
+        Math.min(Date.parse(sinceIso), Date.now() - 14 * 24 * 60 * 60 * 1000)
+      ).toISOString();
       const [
         { data: members, error: fhMemErr },
         { data: capiRows, error: fhCapiErr },
@@ -254,9 +259,10 @@ export default async function handler(req, res) {
           .limit(200),
         supabase
           .from('meta_lead_ads_intake')
-          .select('ad_id, ad_name, matched_user_id, created_at')
-          .gte('created_at', sinceIso)
-          .limit(500),
+          .select('ad_id, ad_name, matched_user_id, email_sha256, phone_sha256, created_at')
+          .gte('created_at', attributionSinceIso)
+          .order('created_at', { ascending: false })
+          .limit(1500),
         supabase
           .from('union_wallets')
           .select('promo_wallet')
@@ -272,17 +278,33 @@ export default async function handler(req, res) {
         return res.status(503).json({ ok: false, error: 'Failed to read funnel health data' });
       }
       const leadIntakeByUser = new Map();
+      const leadIntakeByEmailHash = new Map();
+      const leadIntakeByPhoneHash = new Map();
       const leadCountByAd = new Map();
       const leadNameByAd = new Map();
+      const sinceMs = Date.parse(sinceIso);
       if (!fhLeadErr && Array.isArray(leadIntakeRows)) {
         for (const lr of leadIntakeRows) {
           const aid = lr?.ad_id ? String(lr.ad_id) : '';
+          const createdMs = lr?.created_at ? Date.parse(lr.created_at) : NaN;
+          const inWindow = Number.isFinite(createdMs) && createdMs >= sinceMs;
           if (aid) {
-            leadCountByAd.set(aid, (leadCountByAd.get(aid) || 0) + 1);
+            if (inWindow) {
+              leadCountByAd.set(aid, (leadCountByAd.get(aid) || 0) + 1);
+            }
             if (lr?.ad_name && !leadNameByAd.has(aid)) leadNameByAd.set(aid, String(lr.ad_name));
           }
-          if (lr?.matched_user_id && aid && !leadIntakeByUser.has(lr.matched_user_id)) {
-            leadIntakeByUser.set(lr.matched_user_id, { adId: aid, adName: lr.ad_name || null });
+          if (aid) {
+            const entry = { adId: aid, adName: lr.ad_name || null };
+            if (lr?.matched_user_id && !leadIntakeByUser.has(lr.matched_user_id)) {
+              leadIntakeByUser.set(lr.matched_user_id, entry);
+            }
+            if (lr?.email_sha256 && !leadIntakeByEmailHash.has(lr.email_sha256)) {
+              leadIntakeByEmailHash.set(lr.email_sha256, entry);
+            }
+            if (lr?.phone_sha256 && !leadIntakeByPhoneHash.has(lr.phone_sha256)) {
+              leadIntakeByPhoneHash.set(lr.phone_sha256, entry);
+            }
           }
         }
       }
@@ -302,17 +324,16 @@ export default async function handler(req, res) {
         }
       }
 
-      const memberIds = Array.from(new Set([
-        ...(members || []).map((m) => m.user_id).filter(Boolean),
-        ...Array.from(leadIntakeByUser.keys()),
-      ]));
+      const memberIds = Array.from(new Set(
+        (members || []).map((m) => m.user_id).filter(Boolean)
+      ));
       let profiles = [];
       let offers = [];
       if (memberIds.length > 0) {
         const [{ data: pRows, error: fhProfErr }, { data: oRows, error: fhOffErr }] = await Promise.all([
           supabase
             .from('profiles')
-            .select('id, username, full_name, email, phone_verified, email_verified, is_horse, created_at')
+            .select('id, username, full_name, email, phone, phone_verified, email_verified, is_horse, created_at')
             .in('id', memberIds.slice(0, 200)),
           supabase
             .from('club_invite_promo_offers')
@@ -359,7 +380,12 @@ export default async function handler(req, res) {
         if (fh) firstHandCount += 1;
         if (pu) purchaseCount += 1;
         const o = offerByUser.get(p.id) || null;
-        const li = leadIntakeByUser.get(p.id) || null;
+        const emailHash = p.email ? hashEmailForCrm(p.email) : null;
+        const phoneHash = p.phone ? hashPhoneForLeadMatch(p.phone) : null;
+        const li = leadIntakeByUser.get(p.id)
+          || (emailHash ? leadIntakeByEmailHash.get(emailHash) : null)
+          || (phoneHash ? leadIntakeByPhoneHash.get(phoneHash) : null)
+          || null;
         if (o?.status === 'manual_review') manualReviewCount += 1;
         if (pv && ev && o?.status === 'pending') pendingDualVerifiedCount += 1;
         const adKey = o?.ad_id ? String(o.ad_id) : (li?.adId || 'unattributed');

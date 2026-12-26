@@ -189,6 +189,30 @@ export default async function handler(req, res) {
       }
     }
 
+    // Close fast 1-click Thank-You-button signup race: if the player already created
+    // their Smarter.Poker account before the Mac watcher synced this lead, backfill
+    // matched_user_id on meta_lead_ads_intake immediately so per-ad attribution never drops.
+    if (targetLeadRow?.leadgen_id && !targetLeadRow.matched_user_id && cleanEmail) {
+      try {
+        const { data: existingProf } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .limit(1)
+          .maybeSingle();
+        if (existingProf?.id) {
+          const { error: matchErr } = await supabase
+            .from('meta_lead_ads_intake')
+            .update({ matched_user_id: existingProf.id, matched_at: new Date().toISOString() })
+            .eq('leadgen_id', targetLeadRow.leadgen_id)
+            .is('matched_user_id', null);
+          if (!matchErr) {
+            targetLeadRow = { ...targetLeadRow, matched_user_id: existingProf.id };
+          }
+        }
+      } catch { /* non-blocking fast-signup attribution backfill */ }
+    }
+
     let followupEligible = Boolean(
       body.skipFollowups !== true
       && cleanEmail
