@@ -1511,9 +1511,11 @@ function MessengerPage() {
                 }
 
                 if (workspaceRef.current !== requestScope || activeConversationRef.current?.id !== newMsg.conversation_id) return;
-                lastRealtimeArrivalIdRef.current = newMsg.id;
-                if (!stickToBottomRef.current && newMsg.sender_id !== user.id) {
-                    setUnreadArrivalBelowId(prev => prev || newMsg.id);
+                if (typeof lastRealtimeArrivalIdRef !== 'undefined' && lastRealtimeArrivalIdRef) {
+                    lastRealtimeArrivalIdRef.current = newMsg.id;
+                }
+                if (typeof stickToBottomRef !== 'undefined' && !stickToBottomRef.current && newMsg.sender_id !== user.id) {
+                    if (typeof setUnreadArrivalBelowId === 'function') setUnreadArrivalBelowId(prev => prev || newMsg.id);
                 }
                 setMessages(prev => {
                     // Check for duplicates (defensive against null entries)
@@ -2517,58 +2519,6 @@ function MessengerPage() {
         }
     };
 
-    // A deletion is complete only after its account-owned server write is acknowledged.
-    const handleDeleteMessage = async (messageId, deleteType = 'for_me') => {
-        if (!user) return false;
-        if (activeConversation?.isJarvis) {
-            setMessages(prev => {
-                const updated = deleteType === 'all' ? [] : prev.filter(m => m.id !== messageId);
-                saveJarvisHistory(updated);
-                return updated;
-            });
-            setToast({ type: 'success', message: 'Message Deleted' });
-            return true;
-        }
-        if (!isMessageId(messageId) || !['for_me', 'for_everyone'].includes(deleteType)) return false;
-        const account = user.id;
-        const scope = workspaceRef.current;
-        const conversationId = activeConversationRef.current?.id;
-        const flight = `${account}:${messageId}`;
-        if (deletionFlightsRef.current.has(flight)) return false;
-        deletionFlightsRef.current.add(flight);
-        const hiddenIds = getHiddenMessageIds();
-        const current = () => workspaceRef.current === scope && activeConversationRef.current?.id === conversationId;
-        try {
-            const token = getAccessToken();
-            const response = await authedFetch('/api/messenger/delete-message', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                body: JSON.stringify({ messageId, deleteType }),
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok || result.success !== true) throw new Error('Deletion Unavailable');
-            hiddenIds.add(messageId);
-            // The server is authoritative; storage failure cannot undo its committed write.
-            try { localStorage.setItem(`sp-hidden-messages:${account}`, JSON.stringify([...hiddenIds])); } catch { /* in-memory tombstone remains */ }
-            if (current()) {
-                const cached = messageCacheRef.current.get(conversationId);
-                if (cached) messageCacheRef.current.set(conversationId, cached.filter(m => m.id !== messageId));
-                setMessages(prev => prev.filter(m => m.id !== messageId));
-                setToast({ type: 'success', message: deleteType === 'for_everyone' ? 'Message Deleted For Everyone' : 'Message Deleted' });
-                busEmit.dataMutated('messenger');
-                refreshUnread?.();
-                broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
-            }
-            return true;
-        } catch (error) {
-            console.warn('Delete message error:', error);
-            if (current()) setToast({ type: 'error', message: 'Could Not Delete Message. Please Try Again.' });
-            return false;
-        } finally {
-            deletionFlightsRef.current.delete(flight);
-        }
-    };
-
     const handleOfficialStatusChange = useCallback((messageId, statusState) => {
         if (!messageId || !statusState) return;
         setOfficialStatusByMessageId(prev => (prev[messageId] === statusState ? prev : { ...prev, [messageId]: statusState }));
@@ -2637,6 +2587,58 @@ function MessengerPage() {
             setToast({ type: 'error', message: 'Could Not Clear Resolved Alerts. Try Again.' });
         } finally {
             setClearingResolved(false);
+        }
+    };
+
+    // A deletion is complete only after its account-owned server write is acknowledged.
+    const handleDeleteMessage = async (messageId, deleteType = 'for_me') => {
+        if (!user) return false;
+        if (activeConversation?.isJarvis) {
+            setMessages(prev => {
+                const updated = deleteType === 'all' ? [] : prev.filter(m => m.id !== messageId);
+                saveJarvisHistory(updated);
+                return updated;
+            });
+            setToast({ type: 'success', message: 'Message Deleted' });
+            return true;
+        }
+        if (!isMessageId(messageId) || !['for_me', 'for_everyone'].includes(deleteType)) return false;
+        const account = user.id;
+        const scope = workspaceRef.current;
+        const conversationId = activeConversationRef.current?.id;
+        const flight = `${account}:${messageId}`;
+        if (deletionFlightsRef.current.has(flight)) return false;
+        deletionFlightsRef.current.add(flight);
+        const hiddenIds = getHiddenMessageIds();
+        const current = () => workspaceRef.current === scope && activeConversationRef.current?.id === conversationId;
+        try {
+            const token = getAccessToken();
+            const response = await authedFetch('/api/messenger/delete-message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ messageId, deleteType }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) throw new Error('Deletion Unavailable');
+            hiddenIds.add(messageId);
+            // The server is authoritative; storage failure cannot undo its committed write.
+            try { localStorage.setItem(`sp-hidden-messages:${account}`, JSON.stringify([...hiddenIds])); } catch { /* in-memory tombstone remains */ }
+            if (current()) {
+                const cached = messageCacheRef.current.get(conversationId);
+                if (cached) messageCacheRef.current.set(conversationId, cached.filter(m => m.id !== messageId));
+                setMessages(prev => prev.filter(m => m.id !== messageId));
+                setToast({ type: 'success', message: deleteType === 'for_everyone' ? 'Message Deleted For Everyone' : 'Message Deleted' });
+                busEmit.dataMutated('messenger');
+                refreshUnread?.();
+                broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+            }
+            return true;
+        } catch (error) {
+            console.warn('Delete message error:', error);
+            if (current()) setToast({ type: 'error', message: 'Could Not Delete Message. Please Try Again.' });
+            return false;
+        } finally {
+            deletionFlightsRef.current.delete(flight);
         }
     };
 
