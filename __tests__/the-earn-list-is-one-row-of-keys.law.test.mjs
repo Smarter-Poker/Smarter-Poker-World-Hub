@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as feedClient from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import * as art from '../src/lib/offerwall/microTaskArt.mjs';
+import { EARN_WORDS } from '../e2e/fixtures/earnDiamondsWords.mjs';
 import { NOT_HERE, NOT_OPENED, OPENS_IN_TAB, TASK_ENDED, openTask, sendTaskToPhone } from '../src/lib/offerwall/openTask.mjs';
 
 const { becausePicks, isTaskListLink, listTasks, needsPhone, nextEasyTask, payLine, readFeedPayload, shownTaskKeys } = feedClient;
@@ -204,4 +205,16 @@ test('every size on the list follows the text size of the player, and nothing is
     assert.doesNotMatch(css, /font(?:-size)?:[^;]*\b\d+px(?![^;]*rem)/, file);
     assert.doesNotMatch(css, /nowrap|ellipsis|line-clamp/, file);
   }
+});
+
+test('the live check looks for words this page still draws', () => {
+  // The redesign (#4808) took the Resume banner away and moved Start behind Save.
+  // The live check runs after a release, so it failed on production for a page
+  // that was right, and a real fault would have looked the same.
+  const spec = read('e2e/earn-diamonds-live.spec.ts');
+  for (const [name, word] of Object.entries(EARN_WORDS)) {
+    assert.ok(read(word.drawnBy).includes(word.as), `${word.drawnBy} no longer draws ${word.as}: change e2e/earn-diamonds-live.spec.ts and its words with it`);
+    assert.ok(spec.includes(`WORDS.${name}.says`), `${name} is checked by the live check`);
+  }
+  assert.doesNotMatch(spec, /getBy(?:Text|Label|Placeholder)\(|name: ['"/]/, 'every word the live check looks for is in the shared list');
 });
