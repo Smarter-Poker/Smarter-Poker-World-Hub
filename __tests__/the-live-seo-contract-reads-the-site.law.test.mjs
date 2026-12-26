@@ -188,3 +188,15 @@ test('after every Production deploy, Preflop Charts is rendered and held to its 
   assert.equal(fontViolation('Rajdhani, "Rajdhani Fallback", "Arial Narrow", sans-serif'), null);
   assert.equal(fontViolation('Inter, -apple-system, system-ui, sans-serif'), null);
 });
+
+// 2026-12-26: a video was withdrawn between reading the page and checking its
+// links, and the run called the live site broken.
+test('a link the page has dropped since it was read is not broken; anything else is', async () => {
+  const { linkIsGone } = await import('../scripts/ci/check-live-seo-contract.mjs');
+  const target = 'https://smarter.poker/hub/video-library/watch/YE6n9i0VYhg/x';
+  const page = (status, text) => async () => ({ status, text });
+  assert.equal(await linkIsGone(target, page(200, '<a href="/hub/video-library">All</a>')), true);
+  assert.equal(await linkIsGone(target, page(200, '<a href="/hub/video-library/watch/YE6n9i0VYhg/x">Gone</a>')), false);
+  assert.equal(await linkIsGone(target, page(503, '')), false, 'an unreadable page proves nothing');
+  assert.equal(await linkIsGone(target, async () => { throw new Error('reset'); }), false);
+});

@@ -233,6 +233,16 @@ export function linkVerdict({ path, status, location }) {
   return `answers HTTP ${status}`;
 }
 
+/** Has the page dropped this link since it was read? Only a readable page can say so. */
+export async function linkIsGone(target, readSource) {
+  try {
+    const page = await readSource();
+    return page.status === 200 && !internalLinks(page.text, `${BASE}/`).includes(target);
+  } catch {
+    return false;
+  }
+}
+
 async function waitForDeploy(sha) {
   for (let i = 1; i <= 18; i += 1) {
     try {
@@ -368,6 +378,7 @@ async function main() {
   let linkProblems = 0;
   let skipped = 0;
   let deliberate = 0;
+  let withdrawn = 0;
   for (const [target, from] of targets) {
     const u = new URL(target);
     if (disallowedFor(u.pathname, robots.disallow)) { skipped += 1; continue; }
@@ -375,12 +386,17 @@ async function main() {
     const verdict = linkVerdict({ path: u.pathname, status: r.status, location: r.headers.get('location') });
     if (verdict === 'ok') continue;
     if (verdict === 'deliberate') { deliberate += 1; continue; }
+    // The page was read minutes ago. A video withdrawn since then is off the
+    // page already (YE6n9i0VYhg, 2026-12-26); only a page that STILL links it
+    // is broken. An unreadable second read keeps the verdict.
+    if (await linkIsGone(target, () => get(from))) { withdrawn += 1; continue; }
     linkProblems += 1;
     fail(`internal link ${target.replace(BASE, '')} (on ${from.replace(BASE, '') || '/'}) ${verdict}`);
   }
   notes.push(
     `internal links: ${targets.size} distinct targets from ${linkSources.length} pages, ` +
-      `${skipped} robots-disallowed and skipped, ${deliberate} deliberate redirects, ${linkProblems} broken`
+      `${skipped} robots-disallowed and skipped, ${deliberate} deliberate redirects, ` +
+      `${withdrawn} withdrawn while this ran, ${linkProblems} broken`
   );
 }
 

@@ -38,7 +38,7 @@ export function MatchSubscriptions({groupId}) {
         {Object.entries(topics).filter(([id])=>settings.staff || id!=='deadline').map(([id,label])=>{
           const enabled=settings.topics.includes(id);
           return <button key={id} type="button" aria-pressed={enabled}
-            onClick={()=>{setNote('');setSettings({...settings,topics:enabled?settings.topics.filter(t=>t!==id):[...settings.topics,id]});}}>
+            onClick={()=>{setNote('');setSettings(old=>({...old,topics:enabled?old.topics.filter(t=>t!==id):[...old.topics,id]}));}}>
             {label}<span>{enabled?'On':'Off'}</span></button>;
         })}
         <small>Choose Your Preferred Number At The Table. The Waitlist Keeps Priority. Friend Alerts Require Both Players To Opt In.</small>
