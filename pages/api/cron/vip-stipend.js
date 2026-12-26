@@ -64,9 +64,11 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import Stripe from 'stripe';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { redriveOwedVipRenewalChips } from '../../../src/lib/store/vipRenewalChipRedrive.mjs';
+import { ensureStripeWebhookEvents } from '../store/webhooks/stripe-ensure';
 
 let _supabase = null;
 function getSupabase() {
@@ -162,6 +164,7 @@ async function handler(req, res) {
         lifetimeNotEligible: 0,
         lifetimeFailed: 0,
         renewalChips: null, // owed 20-chip renewal awards retried this run
+        stripeEvents: null, // does Stripe send every event the webhook handles
         expiredUsers: 0,
         expiredDiamonds: 0,
     };
@@ -522,6 +525,28 @@ async function handler(req, res) {
                 'as not_eligible - their profiles row is missing is_vip / vip_tier / vip_expires_at. ' +
                 'Fix pages/api/store/webhooks/stripe.js (follow-up F2) and backfill from vip_subscriptions.'
             );
+        }
+
+        // Stripe sends only the events it is subscribed to. Checked last, so it
+        // can never cost a member a reward; a failure fails the run, and a run
+        // that keeps failing opens one alert (withCronHealth).
+        let stripeEventsError = null;
+        try {
+            const key = process.env.STRIPE_SECRET_KEY;
+            if (!key) throw new Error('STRIPE_SECRET_KEY is not configured');
+            const checked = await ensureStripeWebhookEvents(
+                new Stripe(key, { timeout: 8000, maxNetworkRetries: 1 })
+            );
+            if (!checked.ok) throw new Error(checked.error);
+            if (checked.status !== 'enabled') throw new Error(`the webhook endpoint is ${checked.status}`);
+            stats.stripeEvents = { changed: checked.changed, added: checked.added || [] };
+        } catch (eventsError) {
+            stripeEventsError = `Stripe webhook events were not confirmed: ${eventsError?.code || eventsError?.message || 'unknown'}`;
+            stats.stripeEvents = { error: stripeEventsError };
+            console.error('[cron/vip-stipend]', stripeEventsError);
+        }
+        if (stripeEventsError) {
+            return res.status(500).json({ success: false, error: stripeEventsError, month: monthKey, stats });
         }
 
         return res.status(200).json({
