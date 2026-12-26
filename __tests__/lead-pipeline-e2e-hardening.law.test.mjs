@@ -285,6 +285,7 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
       if (s.includes('/api/auth/signup-referral')) {
         return { status: 200, ok: true, json: async () => ({ referral: { kind: 'club', clubName: 'Kings Club', inviterName: 'Dan', clubNumber: '25450', clubLogoUrl: '/hub/club-arena/images/kings-club-logo.png' } }) };
       }
+      if (/facebook-(data-deletion|deauthorize)$/.test(s)) return new Response('{}', { status: 400 });
       if (s.includes('/auth/signup')) {
         return { status: 200, ok: true, text: async () => '<html>Kings Club Dan</html>' };
       }
