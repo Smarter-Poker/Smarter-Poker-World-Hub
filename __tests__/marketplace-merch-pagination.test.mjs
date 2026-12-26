@@ -36,3 +36,10 @@ test('preview selection cannot expose seed prices, purchase links or wishlist ac
   assert.match(component, /if \(detailMode\) return products/);
   assert.match(component, /if \(detailMode && liveAvailabilityRequired\)/);
 });
+
+test('the photo stays part of the link throughout a press', () => {
+  assert.match(styles, /\.openProduct::after\s*\{[^}]*position: absolute;[^}]*inset: 0;/);
+  assert.match(styles, /\.actionControl:active:not\(:disabled\):not\(\.openProduct\)/);
+  assert.match(styles, /\.productCard:has\(\.openProduct:active\)\s*\{[^}]*filter: brightness/);
+  assert.doesNotMatch(styles, /\.openProduct:active\s*\{[^}]*(?:filter|transform):/);
+});
