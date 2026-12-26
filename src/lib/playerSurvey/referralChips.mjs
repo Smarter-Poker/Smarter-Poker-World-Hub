@@ -139,17 +139,17 @@ async function unpaidReferees(db, maxRows) {
       const referrals = await answerOf(db
         .from('referrals')
         .select('referrer_id, referee_id')
-        // in-list: at most PAGE referrers
+        // in-list: bounded by PAGE (100) referrers
         .in('referrer_id', referrers)
         .order('referee_id')
         .range(at, at + PAGE - 1));
       const referees = [...new Set((referrals || [])
         .filter((row) => row?.referee_id && row.referee_id !== row.referrer_id)
         .map((row) => row.referee_id))];
-      // in-list: at most PAGE referees
       const awards = referees.length ? await answerOf(db
         .from('player_survey_referral_chip_awards')
         .select('referee_id')
+        // in-list: bounded by PAGE (100) referees
         .in('referee_id', referees)) : [];
       const paid = new Set((awards || []).map((row) => row.referee_id));
       for (const id of referees) if (!paid.has(id) && pending.size < maxRows) pending.add(id);
