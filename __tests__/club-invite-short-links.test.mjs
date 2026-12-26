@@ -240,7 +240,7 @@ test('any explained claim refusal stops the metadata fallback', () => {
 });
 
 test('a successful verify continues to a pending invite that loaded late', () => {
-    assert.match(read('pages/hub/verify-phone.js'), /\[busy, code, digits, user\?\.id, isWelcome, nextPath, choice\]\);/);
+    assert.match(read('pages/hub/verify-phone.js'), /\[busy, code, sentPhone, normalizedPhone, user\?\.id, isWelcome, nextPath, choice\]\);/);
 });
 
 test('lookupPendingJoinPath tells "could not ask" from "nothing pending"', async () => {

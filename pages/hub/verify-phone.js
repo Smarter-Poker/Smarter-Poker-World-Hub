@@ -318,6 +318,10 @@ export default function VerifyPhonePage() {
     const [emailOfferUnlocked, setEmailOfferUnlocked] = useState(null);
     const [phone, setPhone] = useState('');
     const phoneRef = useRef('');
+    // The number the code went to, as the server spelled it. Checking a code uses
+    // this and never rebuilds it from the box: a pasted +33 number under another
+    // country's code was texted correctly and then refused with the right code.
+    const [sentPhone, setSentPhone] = useState('');
     phoneRef.current = phone;
     const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
@@ -423,6 +427,7 @@ export default function VerifyPhonePage() {
         if (!user?.id) return;
         const pending = readPendingPhoneVerification(phoneChallengeStorage(), user.id);
         if (pending) {
+            setSentPhone(pending.phone);
             if (typeof splitStoredPhone === 'function' && String(pending.phone || '').startsWith('+')) {
                 const split = splitStoredPhone(pending.phone);
                 setCountryCode(split.countryCode);
@@ -463,10 +468,11 @@ export default function VerifyPhonePage() {
                 if (cancelled || !info?.ok) return;
                 if (info.emailVerified === true) setProfileEmailVerified(true);
                 if (info.suggestedPhone) {
+                    if (phoneRef.current) return;
                     const split = splitStoredPhone(info.suggestedPhone);
                     setCountryCode(split.countryCode);
                     countryCodeRef.current = split.countryCode;
-                    setPhone((current) => current || split.localPhone);
+                    setPhone(split.localPhone);
                     setPrefilledFromLink(true);
                 }
             })
@@ -615,7 +621,10 @@ export default function VerifyPhonePage() {
         try { capture(FunnelEvents.PHONE_VERIFY_SHOWN, { welcome: isWelcome }); } catch (_e) { /* analytics is best-effort */ }
     }, [checking, alreadyVerified, isWelcome]);
     // The referral lane's place in the account's record of its first screens.
-    const offerShown = isWelcome && stage === 'choose' && !checking && !alreadyVerified;
+    // An ad lead's welcome opens on the phone form (choose is
+    // skipped for them); it is the same lane, and until 2026-12-25 it was never counted.
+    const toFirstStop = Boolean(nextPath?.startsWith(WELCOME_PAGE_PATH));
+    const offerShown = isWelcome && !toFirstStop && (stage === 'choose' || stage === 'phone') && !checking && !alreadyVerified;
     useEffect(() => {
         if (!offerShown || typeof recordWelcomeStep !== 'function') return;
         for (const step of ['opening', 'offer']) recordWelcomeStep(step, { token: getAccessToken() });
@@ -670,14 +679,13 @@ export default function VerifyPhonePage() {
             );
             return;
         }
-        if (typeof overrideChannel === 'string') setChannel(overrideChannel);
         setBusy(true);
         setError('');
         try {
             const payloadPhone =
                 countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
                     ? digits
-                    : normalizedPhone;
+                    : phone.trim();
             const res = await authedFetch('/api/sms/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -692,10 +700,10 @@ export default function VerifyPhonePage() {
                 if (data.suggestedChannel) setCooldown(0);
                 throw new Error(data.error || 'Failed To Send Code');
             }
-            const storedDest =
-                countryCode === '+1' && digits.length === 10 && !phone.trim().startsWith('+')
-                    ? digits
-                    : normalizedPhone;
+            const storedDest = data.phone || normalizedPhone;
+            setSentPhone(storedDest);
+            // "Phone Call Sent" only when one was: a repeat tap sends nothing new.
+            if (typeof overrideChannel === 'string' && !data.alreadySent) setChannel(overrideChannel);
             savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
@@ -725,17 +733,13 @@ export default function VerifyPhonePage() {
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
             // 500 phone Diamonds on the authenticated path.
-            const activeDial = countryCodeRef.current || '+1';
-            const verifyPhone =
-                activeDial === '+1' && digits.length === 10
-                    ? digits
-                    : (typeof normalizePhone === 'function' ? normalizePhone(digits, activeDial) : '+' + digits);
+            const verifyPhone = sentPhone || normalizedPhone;
             const res = await authedFetch('/api/sms/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     phone: verifyPhone,
-                    countryCode: activeDial,
+                    countryCode: countryCodeRef.current || '+1',
                     code,
                 }),
             });
@@ -812,7 +816,7 @@ export default function VerifyPhonePage() {
         } finally {
             setBusy(false);
         }
-    }, [busy, code, digits, user?.id, isWelcome, nextPath, choice]);
+    }, [busy, code, sentPhone, normalizedPhone, user?.id, isWelcome, nextPath, choice]);
 
     const skip = useCallback(() => {
         if (busy) return;
@@ -1039,6 +1043,8 @@ export default function VerifyPhonePage() {
     const isDecFreeChipsPromo = isDecemberSignup(user?.created_at);
     const doneLead = packageStatus === 'withheld_disposable'
         ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
+        : result?.packageStatus === 'already_claimed' && !adOfferResult
+            ? 'Your Phone Number Is Verified. The 500 Free Diamonds Were Already Paid For This Account Or This Phone Number.'
         : adOfferResult?.status === 'declined' && ['duplicate_device', 'duplicate_identity'].includes(String(adOfferResult?.reason || '').toLowerCase())
             ? 'Your Phone Number Is Verified. You Already Have Another Account On This Device And Are Not Eligible For Free Chips.'
             : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'ticket35'
@@ -1522,7 +1528,8 @@ export default function VerifyPhonePage() {
             ) : (
             <VerificationConsole signedUpAt={user?.created_at} checking={checking} alreadyVerified={alreadyVerified} stage={stage}
                 balance={currentRewards?.diamond_balance}
-                wheelPath={wheelPath}
+                wheelPath={toFirstStop ? null : wheelPath}
+                toFirstStop={toFirstStop}
                 returningToRewards={fromRewards && !nextPath && !promoChips}
                 busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
                 cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
@@ -1537,7 +1544,7 @@ export default function VerifyPhonePage() {
                 onChannelChange={(nextChannel) => { setChannel(nextChannel); setError(''); }}
                 whatsappEnabled={whatsappEnabled}
                 phoneValid={phoneValid}
-                normalizedPhone={normalizedPhone}
+                normalizedPhone={stage === 'code' && sentPhone ? sentPhone : normalizedPhone}
                 sendCode={() => sendCode()}
                 sendViaChannel={(altChannel) => sendCode(altChannel)}
                 verifyCode={verifyCode}
@@ -1546,6 +1553,8 @@ export default function VerifyPhonePage() {
                 continueLabel={
                     choice === 'vip'
                         ? 'Continue To VIP Checkout'
+                        : toFirstStop
+                        ? 'Choose Your First Stop'
                         : promoChips > 0
                         || safeClubArenaPath(nextPath)
                         || (typeof safePostAuthInvitePath === 'function' && Boolean(safePostAuthInvitePath(nextPath)?.startsWith('/club-invite/')))
@@ -1560,7 +1569,7 @@ export default function VerifyPhonePage() {
                 changePhone={() => { if (!busy) { deliveryWatch.current += 1; setCode(''); clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
                 choice={choice}
                 onChangeChoice={changePick}
-                checkoutHref={VIP_MONTHLY_PURCHASE_PATH}
+                checkoutHref={nextPath ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}` : VIP_MONTHLY_PURCHASE_PATH}
                 showVipUpgradeNudge={choice === 'phone' && (introState === 'intro' || introState === 'verify')}
                 canInstallPwa={!isStandalonePwa && !pwaDismissed && Boolean(deferredInstallPrompt)}
                 isIosSafari={!isStandalonePwa && !pwaDismissed && isIosSafari}

@@ -113,6 +113,14 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    and title fixes shipped). Check the clock in Central before every DDL:
    `TZ=America/Chicago date`.
 
+**RUN THE LAWS ON A MIGRATION BEFORE IT IS INSTALLED, NOT AFTER (2026-12-25).**
+   Save the file under `supabase/migrations/` first and run
+   `node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs`.
+   A `CREATE OR REPLACE FUNCTION` must compare `md5(pg_get_functiondef(...))` with
+   the body you read, or declare the function new. Installed bytes cannot be
+   corrected, and six authors in December met this law only when the push refused
+   a migration already in production.
+
 **A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
    The migration endpoint (MCP `apply_migration`) is this repository's install
    route for the objects this repository's migrations define. It is not a route
@@ -841,6 +849,20 @@ art and the buttons over it are invisible. The line under Claim is live text,
 never art: the Diamonds arrive when the phone is verified, and December 23 to 31
 signups are told about their 25 chips. The published screens are opened every
 four hours by the `first-sign-in` job of `hub-live-check.yml`.
+
+**Every door asks one rule, and one phone has one spelling (2026-12-25 audit).**
+A sign-in that finds an unverified phone asks `prepareSignInFirstScreen`; Google
+One Tap asks the server who referred the player (`signup-details`, action
+`referral`); Step 2 plays the opening when no button did; the Reddit `/start`
+page plays its own copy (`public/start/lib/opening.mjs`) and pays its bonus
+before anything else. A phone number is written only by `resolvePhone`
+(`src/lib/smsSendGuard.mjs`), and `checkSmsDestination` refuses any other
+spelling: +4407911... and +447911... were one handset and two rewards. A reward
+on a card is live text and is what THIS player is paid (the art printed the
+inviter's 10 chips). Why each broke:
+`docs/changelog/2026-12-25-new-player-path-audit.md`. Pinned by
+`__tests__/every-door-asks-one-rule.law.test.mjs`,
+`__tests__/one-phone-has-one-spelling.law.test.mjs` and the browser spec.
 
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 

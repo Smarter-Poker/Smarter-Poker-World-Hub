@@ -18,7 +18,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
-import { getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
+import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
 // stripped-down supabase.auth.signUp(). The canonical signup flow lives at
@@ -63,6 +63,8 @@ import {
 import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { prepareSignInFirstScreen } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
 import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
@@ -81,9 +83,13 @@ async function withPhoneWelcome(destination, user) {
       .select('phone_verified, is_vip, vip_tier')
       .eq('id', user.id)
       .maybeSingle();
-    return shouldOfferPhoneWelcome(profile)
-      ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(club)}`
-      : destination;
+    if (!shouldOfferPhoneWelcome(profile)) return destination;
+    const askFirstScreen = await prepareSignInFirstScreen({
+      user,
+      storage: window.localStorage,
+      readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
+    });
+    return askFirstScreen(club);
   } catch {
     return destination;
   }

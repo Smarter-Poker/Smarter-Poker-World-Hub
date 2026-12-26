@@ -31,6 +31,11 @@ export function claimDiamondsPath(next = null) {
     return `/hub/verify-phone?choice=phone&next=${encodeURIComponent(welcomePath({ step: 'first-stop', next }))}`;
 }
 
+/** The Reddit bonus is paid by the /start page itself, so nothing may stand between it and the player. */
+export function isBonusClaimPath(path) {
+    return typeof path === 'string' && /^\/start(?:[/?#]|$)/.test(path);
+}
+
 /** An address that itself carries an invitation: a club invite, a join code or a referral. */
 export function isInvitedDestination(path) {
     if (!isSafeRedirectPath(path)) return false;
@@ -60,7 +65,7 @@ export function playerHasReferral({ signals = [], metadata = null } = {}) {
  * Every door that signs a new player in asks this; none decides it alone.
  */
 export function newPlayerFirstScreen({ referral = false, destination = null, paidTraining = false } = {}) {
-    if (referral || isInvitedDestination(destination)) return null;
+    if (referral || isInvitedDestination(destination) || isBonusClaimPath(destination)) return null;
     if (typeof destination === 'string' && /^\/(?:auth|commander|hub\/verify-phone)(?:[/?#]|$)/.test(destination)) return null;
     // The Academy is only the old default landing, unless an ad promised it.
     const headed = destination === ACADEMY_SIGNUP_NEXT && !paidTraining ? null : destination;
@@ -96,6 +101,25 @@ export async function hubFirstScreen({ user, storage = null, readSteps }) {
         return null;
     }
     return WELCOME_PAGE_PATH;
+}
+
+/**
+ * Where a sign-in sends a player whose phone is not verified. The World Hub's own
+ * answer, carrying where they were headed: Google, Facebook and password sign-ins
+ * each chose for themselves until 2026-12-25, so a player who came back an hour
+ * after signing up was sent to the referral offer with no referral.
+ */
+export async function prepareSignInFirstScreen({ user, storage = null, readSteps }) {
+    // Asked once, before the destination is known; the answer below never waits.
+    const first = await hubFirstScreen({ user, storage, readSteps }).catch(() => null);
+    return (destination = '/hub') => {
+        if (isBonusClaimPath(destination)) return destination;
+        const headed = isSafeRedirectPath(destination) && destination !== '/hub' ? destination : null;
+        const offer = `/hub/verify-phone?welcome=1${headed ? `&next=${encodeURIComponent(headed)}` : ''}`;
+        if (isInvitedDestination(headed)) return offer;
+        if (!first) return destination;
+        return first === WELCOME_PAGE_PATH ? newPlayerFirstScreen({ destination }) || offer : offer;
+    };
 }
 
 export function recordWelcomeCards(userId, storage = null) {

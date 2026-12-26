@@ -966,10 +966,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Session Unavailable');
       // Server-managed enrollment may be newer than the browser's cached user metadata.
-      const started = await fetch('/api/profile/signup-details', { method: 'POST',
+      const begin = (referralExpected) => fetch('/api/profile/signup-details', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected: router.query?.signup_referral || null }),
+        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected }),
       });
+      let started = await begin(router.query?.signup_referral || null);
+      // This link's code is not the referral on the account (the first link wins).
+      // Every retry said the same, so the player could never leave this screen.
+      // The account's own referral is shown on the form, where it can be read.
+      if (started.status === 409) started = await begin(null);
       if (!current) return;
       if (started.status === 403) { window.location.replace(socialNext); return; }
       if (!started.ok) throw new Error('Signup Could Not Be Resumed');
@@ -1024,7 +1029,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           pokerAlias: (!aliasEditedRef.current && !prev.pokerAlias && suggested) ? suggested : prev.pokerAlias,
           avatarUrl: prev.avatarUrl || defaultAvatar,
         }));
+        // THE SPADE BOOM IS FIRST: a sign-in sheet or Google One Tap plays no
+        // opening of its own, so it plays here, before the first field is drawn.
+        await playFirstSignInOpening(account.id, { honorSignInFlag: true });
+        if (!current) return;
         setSocialUserId(account.id);
+        setHandingOff(false);
       }
     }).catch(() => { if (current) setSocialLookupError(true); });
     return () => { current = false; };
@@ -1476,6 +1486,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         ? referralEntry.referral
         : (referralEntry.hasInput ? await referralEntry.verify(true) : null);
       const attributionNonce = beginOAuthAttribution();
+      // The email form keeps a promo code for later; this button dropped it.
+      if (formData.promoCode && promoValid && !isRedditOfferToken(formData.promoCode)) {
+        try { localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode); } catch { /* storage refused */ }
+      }
       const callbackBase =
         typeof buildCallbackUrl === 'function'
           ? buildCallbackUrl()
@@ -2522,7 +2536,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // cover. The form and the old success card are not drawn at all, so neither
   // can show behind, between or after them. The form's values are state, so a
   // failed signup brings it back filled in.
-  if (handingOff && !clubCompletion && !socialCompletion) {
+  // Until Step 2 knows its account it draws nothing either: the opening may be due.
+  const findingAccount = socialStep && !socialUserId && !socialLookupError;
+  if ((handingOff || findingAccount) && !clubCompletion && !socialCompletion) {
     return (
       <>
         {OpeningComponent}
