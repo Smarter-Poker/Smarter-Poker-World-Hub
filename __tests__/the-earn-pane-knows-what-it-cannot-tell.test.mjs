@@ -88,7 +88,8 @@ test('Escape backs out one layer of the wallet, not all of them', async () => {
   assert.match(handler, /if \(popupData\) \{\s*setPopupData\(null\);\s*return;/);
   assert.match(handler, /if \(confirmTransfer\) \{\s*setConfirmTransfer\(null\);\s*return;/);
   assert.ok(handler.indexOf('setConfirmTransfer(null)') < handler.indexOf('onClose();'));
-  assert.match(src, /\}, \[isOpen, onClose, popupData, confirmTransfer\]\);/);
+  assert.match(handler, /if \(showHelp\) \{\s*setShowHelp\(false\);\s*return;/);
+  assert.match(src, /\}, \[isOpen, onClose, popupData, confirmTransfer, showHelp\]\);/);
 });
 
 test('the transactions API takes the headline from the whole-ledger RPC', async () => {

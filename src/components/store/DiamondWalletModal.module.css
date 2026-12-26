@@ -15,11 +15,6 @@
  * hexes cannot be themed, cannot be reviewed as a set, and cannot be shared.
  * Every colour and material the wallet paints is declared once on `.wallet`.
  *
- * The rendered wallet artwork (diamond-wallet-bg.jpg) stays: it is the
- * premium crown, diamond and VIP plate scene, and the live balance and VIP
- * readouts are measured into its bays. It now sits inside a steel rim. The old
- * circuit backdrop behind the dialog is gone; the canvas is the navy gradient.
- *
  * NO HOVER STATES ANYWHERE (Dan 2026-08-29): a press is the feedback, and focus is
  * the ice ring (outline 2px #9ee3ff, offset 2px).
  */
@@ -58,155 +53,119 @@
     var(--font-roboto-condensed), 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
 }
 
-/* ── The rendered artwork and the live figures laid into it ─────────────── */
-
-/*
- * A container, so the readouts inside are sized and placed against the
- * ARTWORK rather than the viewport. The plate bays are a fixed fraction of the
- * image, so everything in them is expressed in cqw/% and the panel scales as
- * one piece. One steel rim, square corners.
- */
 .art {
   position: relative;
+  isolation: isolate;
   container-type: inline-size;
-  box-sizing: border-box;
-  width: calc(100% - 32px);
-  max-width: 568px;
-  margin: 0 auto 14px;
-  overflow: hidden;
+  padding: clamp(16px, 3.6vw, 40px);
   border: 5px solid transparent;
   border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
-  border-radius: 0;
-  background: var(--sd-navy-bg);
-}
-
-.artImage {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/*
- * MEASURED, NOT NUDGED.
- *
- * The values below were measured off diamond-wallet-bg.jpg (796x1024) by
- * sampling luminance for the dark bay inside each lit plate frame:
- *   left plate   x 13.9%-47.1% (centre 30.5%), y 56.2%-74.4% (centre 65.3%)
- *   right plate  x 53.0%-86.4% (centre 69.7%), y 60.1%-68.8% (centre 64.5%)
- * Pure percentages, so they hold at every width.
- */
-.artReadout {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  pointer-events: none;
-}
-
-.artReadoutBalance {
-  top: 65.3%;
-  left: 30.5%;
-}
-
-.artReadoutVip {
-  top: 64.5%;
-  left: 69.7%;
-}
-
-.artFigure {
-  margin-bottom: 4px;
-  color: var(--sd-white);
-  -webkit-text-fill-color: var(--sd-white);
-  font-family: var(--wallet-font-display);
-  font-size: clamp(24px, 6cqw, 36px);
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  letter-spacing: 1px;
-  text-transform: capitalize;
-  text-shadow:
-    0 2px 0 #243951,
-    0 3px 6px #020914;
-}
-
-.artLabel {
-  color: var(--sd-white);
-  font-family: var(--wallet-font-label);
-  font-size: clamp(12px, 2.5cqw, 14px);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: capitalize;
-  text-shadow: 0 2px 4px rgb(0 0 0 / 90%);
-}
-
-.artLabelDim {
-  color: var(--sd-silver);
-}
-
-/*
- * The two painted buttons' behaviour. Invisible on purpose - the artwork draws
- * them - but a real <button>, so focus, Enter and Space all work. The focus
- * ring is the only thing it paints, and it must stay.
- */
-.artHitbox {
-  position: absolute;
-  bottom: 10%;
-  width: 40%;
-  height: 10%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  cursor: pointer;
-  z-index: 10;
-}
-
-.artHitbox:active {
-  /* No hover; the press is the feedback. */
-  background: rgb(25 129 236 / 18%);
-}
-
-/* The two painted buttons sit one each side of the plate. */
-.artHitboxBuy {
-  left: 10%;
-}
-
-.artHitboxSend {
-  right: 10%;
-}
-
-/*
- * The caption strip, covering the artwork's baked-in "For 30 Days" line.
- * Measured on the 796x1024 raster (row brightness across the plate): the Buy
- * Now / Send plate and its glow end at 90.2%, the baked line spans 92.8% to
- * 94.9%. The strip starts at 91.0%: clear of the plate (87.4% used to cut its
- * lower edge) and still above every baked letter.
- */
-.artCaption {
-  position: absolute;
-  top: 91%;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6%;
-  color: var(--sd-silver);
-  font-family: var(--wallet-font-label);
-  font-size: clamp(12px, 2.3cqw, 14px);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.03em;
-  text-align: center;
   background: var(--sd-ink);
 }
 
+.artImage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 85% center;
+}
+
+.art .help {
+  right: calc(46px + var(--sd-help-at));
+}
+
+.title {
+  margin: 0 0 0.36em;
+  font: 800 clamp(28px, 7.6cqw, 78px)/0.95 var(--font-inter, Arial), sans-serif;
+  letter-spacing: -0.045em;
+  text-shadow: 0 3px 6px var(--sd-ink);
+}
+
+.art .artLabel {
+  color: var(--sd-ice);
+  font: 700 clamp(12px, 2cqw, 18px)/1.4 var(--wallet-font-label);
+  text-transform: capitalize;
+  letter-spacing: 0.12em;
+}
+
+.artFigure {
+  width: 57%;
+  overflow-wrap: anywhere;
+  margin-bottom: 0.35em;
+  font: 800 clamp(28px, 7.4cqw, 74px)/1.1 var(--wallet-font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--sd-shadow);
+}
+
+.actions, .membership, .heading, .passportEntry, .txLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.artHitbox {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0.55em 1em;
+  color: var(--sd-white);
+  font: 700 clamp(16px, 2.5cqw, 24px)/1.15 var(--wallet-font-label);
+  border: 3px solid transparent;
+  cursor: pointer;
+  text-shadow: var(--sd-shadow);
+}
+
+.artHitbox svg { width: 1.1em; }
+.artHitbox:active, .passportEntry:active { filter: brightness(1.2); }
+
+.artHitboxSend {
+  min-width: 18%;
+  background: var(--sd-control-bg);
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+}
+
+.artHitboxBuy, .artHitboxSend[aria-expanded='true'] {
+  background: var(--sd-cobalt-bg);
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+}
+
+.membership, .helpPanel {
+  margin: 10px 0;
+  padding: 8px clamp(8px, 2vw, 24px);
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: var(--sd-control-bg);
+  font-family: var(--wallet-font-label);
+}
+
+.helpPanel { line-height: 1.5; text-transform: none; }
+.helpPanel p { margin: 6px 0; color: var(--sd-silver); }
+.membership img { object-fit: contain; }
+.vipStatus { display: flex; align-items: center; gap: 18px; }
+.vipStatus .artLabel { font-size: clamp(16px, 2.3vw, 22px); font-weight: 700; white-space: nowrap; }
+.artLabelDim, .artCaption { color: var(--sd-silver); }
+.artCaption { font-size: 15px; }
+.passportEntry {
+  min-height: 44px;
+  margin-inline-start: auto;
+  color: var(--sd-white);
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.heading { justify-content: space-between; margin: 20px 16px 12px; }
+.heading h3 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.2 var(--wallet-font-display); }
+
 /* ── Shared focus ring ──────────────────────────────────────────────────── */
 
+.passportEntry:focus-visible,
+.txRowMain:focus-visible,
 .artHitbox:focus-visible,
 .closeBtn:focus-visible,
 .searchClear:focus-visible,
@@ -229,6 +188,9 @@
 /* ── Search ─────────────────────────────────────────────────────────────── */
 
 .searchWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27%;
+  gap: 10px;
   padding: 0 16px 8px;
 }
 
@@ -358,10 +320,8 @@
  * one is cobalt and carries aria-pressed.
  */
 .filterRail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   padding: 0 16px 12px;
 }
@@ -371,8 +331,8 @@
   padding: 0 14px;
   background-image: none;
   background: var(--sd-control-bg);
-  appearance: none;
-  -webkit-appearance: none;
+  min-width: 0;
+  appearance: auto;
 }
 
 .rangeSelectActive {
@@ -387,29 +347,27 @@
 }
 
 .filterChip {
-  flex: 1 1 auto;
-  flex-shrink: 0;
-  padding: 0 12px;
-  white-space: nowrap;
+  padding: 2px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .statsToggle {
-  composes: filterChip;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
 }
 
-/* ── Chrome ─────────────────────────────────────────────────────────────── */
-
-/* The close control: a labelled 44px chrome key, top right. */
-.closeBtn {
-  --sp-btn-size: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  min-width: 88px;
+.art .closeBtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
   height: 44px;
-  padding: 0 16px;
-  font-size: 15px;
+  padding: 0;
 }
 
 /* ── Panels: Send, Stats and Gifts ──────────────────────────────────────── */
@@ -1021,10 +979,8 @@
  * cobalt.
  */
 .txRow {
-  margin: 0 16px 8px;
-  border: 3px solid transparent;
-  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-  border-radius: 0;
+  margin: 0 16px;
+  border-bottom: 1px solid var(--sd-divider);
   background: var(--sd-card-bg);
   cursor: pointer;
 }
@@ -1033,20 +989,32 @@
   filter: brightness(1.1);
 }
 
-.txRowOpen {
-  border: 3px solid transparent;
-  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
-  background: var(--sd-navy-bg);
-  box-shadow: none;
-}
+.txRowOpen { background: var(--sd-navy-bg); }
 
-.txRowMain {
-  display: flex;
+.columns, .txRowMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 25% 24%;
   align-items: center;
   gap: 12px;
-  min-height: 68px;
-  padding: 10px 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
+
+.columns {
+  margin: 0 16px;
+  min-height: 38px;
+  color: var(--sd-silver);
+  font: 700 13px/1.2 var(--wallet-font-label);
+  text-transform: capitalize;
+  letter-spacing: 0.09em;
+  background: var(--sd-control-bg);
+}
+
+.columns span:last-child { text-align: right; }
+.columns span:nth-child(2), .txWhen { text-align: center; }
+.txLabel svg { flex: none; color: var(--sd-silver); }
 
 .txBody {
   flex: 1;
@@ -1093,11 +1061,10 @@
 }
 
 .txDesc {
-  overflow: hidden;
+  padding-inline-start: 29px;
   color: var(--sd-silver);
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .txSide {
@@ -1135,7 +1102,7 @@
 
 .txWhen {
   color: var(--sd-silver);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1212,20 +1179,12 @@
   animation: walletFadeScale 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.closeBar {
-  display: flex;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 10px 16px 10px;
-}
-
 .scrollBody {
   flex: 1;
   width: 100%;
-  max-width: 600px;
+  max-width: 1080px;
+  box-sizing: border-box;
+  padding: 0 clamp(4px, 1vw, 12px);
   margin: 0 auto;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -1484,4 +1443,34 @@
   white-space: nowrap;
 }
 
-.passportEntry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 8px 14px; text-decoration: none; }
+
+@media (max-width: 760px) {
+  .vipStatus { flex-direction: column; gap: 2px; align-items: start; }
+  .filterRail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filterChip { padding: 2px; }
+  .artImage { object-fit: fill; }
+}
+
+@media (max-width: 580px) {
+  .artImage { top: 30px; height: calc(100% - 40px); }
+  .art { background-color: #010914; }
+  .actions { display: grid; grid-template-columns: 3fr 2fr; gap: 6px; }
+  .artHitbox { padding: 6px 2px; }
+  .art .artLabel { letter-spacing: 0.04em; }
+  .artFigure { font-size: clamp(23px, 8cqw, 38px); }
+  .membership { display: grid; grid-template-columns: 36px 1fr; gap: 6px; }
+  .membership img { width: 36px; }
+  .passportEntry { grid-column: 1 / -1; width: 100%; justify-content: center; border-top: 1px solid var(--sd-divider); }
+  .heading { margin: 14px 4px 8px; }
+  .searchWrap, .filterRail { padding-inline: 4px; gap: 6px; }
+  .searchWrap { grid-template-columns: minmax(0, 1fr) 33%; }
+  .rangeSelect { padding: 0 2px; }
+  .searchField { padding-inline: 4px; gap: 2px; }
+  .searchField svg, .columns { display: none; }
+  .txRow, .sendPanel, .statsPanel { margin-inline: 4px; }
+  .txRowMain { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); gap: 5px; padding: 10px 8px; }
+  .txSide { grid-column: 2; grid-row: 1 / 3; }
+  .txWhen { text-align: start; font-size: 12px; }
+  .txLabel { gap: 5px; }
+  .txDesc, .txWhen { padding-inline-start: 24px; }
+}

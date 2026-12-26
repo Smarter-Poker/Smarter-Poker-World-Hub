@@ -193,3 +193,73 @@ if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'work
     await expect(modal).toHaveCount(0);
   });
 }
+
+// Manual wallet proof uses the same isolated account and write guard as the Hub.
+if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  test('Diamond Wallet fits the screen and opens help, filters, Send and the store', async ({ page }, info) => {
+    await page.goto('/hub/vip-membership');
+    const open = page.getByRole('button', { name: 'Diamond Wallet', exact: true });
+    const wallet = page.getByRole('dialog', { name: 'Diamond Wallet', exact: true });
+    const action = (name: string) => wallet.getByRole('button', { name, exact: true });
+    const readLedger = (filter: string) => page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/store/diamond-transactions' && url.searchParams.get('filter') === filter;
+    });
+    const first = readLedger('all');
+    await open.click();
+    const response = await first;
+    expect(response.status()).toBe(200);
+    const ledger = await response.json();
+    expect(typeof ledger.balance).toBe('number');
+    const hero = wallet.getByRole('region', { name: 'Wallet Overview' });
+    await expect(hero.getByText(ledger.balance.toLocaleString('en-US'), { exact: true })).toBeVisible();
+    await expect.poll(() => hero.locator('img').evaluateAll(images =>
+      images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    const geometry = await hero.evaluate(section => {
+      const scroller = section.parentElement!;
+      return {
+        gap: section.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+        overflow: scroller.scrollWidth - scroller.clientWidth,
+        buttonsFit: Array.from(section.querySelectorAll('button')).every(button =>
+          button.offsetHeight >= 44 && button.offsetWidth >= 44 && button.offsetLeft + button.offsetWidth <= section.clientWidth),
+      };
+    });
+    expect(geometry).toEqual({ gap: 0, overflow: 0, buttonsFit: true });
+    await page.screenshot({ path: info.outputPath('diamond-wallet.png') });
+    await action('Diamond Wallet Help').click();
+    await expect(wallet.getByText('Using Your Wallet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wallet.getByText('Using Your Wallet')).toBeHidden();
+    await expect(wallet.getByRole('link', { name: 'World Hub Passport' })).toHaveAttribute('href', '/hub/daily-rewards?from=wallet');
+    await action('Send Diamonds To A Friend').click();
+    await expect(wallet.getByText('Recipient', { exact: true })).toBeVisible();
+    await action('Send Diamonds To A Friend').click();
+    await action('Stats').click();
+    await expect(wallet.getByText('Total Earned', { exact: true }).first()).toBeVisible();
+    await action('Stats').click();
+    const search = wallet.getByLabel('Search Transactions');
+    await search.fill('wallet-search-check');
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    const date = wallet.getByLabel('Filter By Date Range');
+    await date.selectOption({ index: 1 });
+    await date.selectOption({ index: 0 });
+    for (const [filter, label] of Object.entries({ purchase: 'Purchases', earned: 'Earned', spent: 'Spent', gifts: 'Gifts', refund: 'Refunds', all: 'All' })) {
+      const result = readLedger(filter);
+      const tab = wallet.getByRole('button', { name: new RegExp('^' + label + '( |$)') });
+      await tab.click();
+      expect((await result).status()).toBe(200);
+      await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    }
+    if (ledger.transactions.length) {
+      await wallet.getByRole('listitem').first().getByRole('button').first().press('Enter');
+      await expect(action('Copy Receipt')).toBeVisible();
+    }
+    await action('Close').click();
+    await expect(wallet).toBeHidden();
+    await open.click();
+    await action('Buy Diamonds').click();
+    await expect(wallet).toBeHidden();
+    await expect(page.locator('iframe[title="Diamond Store"]')).toBeVisible();
+  });
+}

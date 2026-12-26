@@ -157,8 +157,8 @@ test('Buy and Send are real buttons, reachable without a mouse', () => {
     MODAL,
     /<button\n?\s*type="button"\n?\s*className=\{`\$\{styles\.artHitbox\} \$\{styles\.artHitboxBuy\}`\}/
   );
-  assert.match(MODAL, /srOnly[^>]*>Buy Diamonds</, 'Buy needs an accessible name');
-  assert.match(MODAL, /srOnly[^>]*>Send Diamonds To A Friend</, 'Send needs an accessible name');
+  assert.match(MODAL, /<WalletMark name="buy" [^>]*\/> Buy Diamonds\s*</, 'Buy needs an accessible name');
+  assert.match(MODAL, /Send<span className=\{styles.srOnly\}> Diamonds To A Friend</, 'Send needs an accessible name');
 });
 
 test('a lifetime tier outranks any expiry date on the row', () => {
@@ -171,21 +171,18 @@ test('a lifetime tier outranks any expiry date on the row', () => {
   assert.ok(tierBranch < dateBranch, 'the lifetime branch must be tested BEFORE the expiry date');
 });
 
-test('the readouts are placed by measurement, not by pixel nudges', () => {
-  // A percentage plus a fixed pixel count aligns at exactly one width.
-  assert.doesNotMatch(MODAL, /calc\(28\.5% \+ 18px\)/);
-  assert.doesNotMatch(MODAL, /calc\(66\.6% - 15px\)/);
-  assert.doesNotMatch(MODAL, /translateX\(2px\)/);
-  // Measured from the 796x1024 artwork: the plate bay centres.
-  assert.match(CSS, /left: 30\.5%/);
-  assert.match(CSS, /left: 69\.7%/);
+test('wallet readouts reflow independently of the decorative photo', () => {
+  assert.doesNotMatch(CSS, /artReadout|left: (30\.5|69\.7)%/);
   assert.match(CSS, /container-type: inline-size/);
+  assert.match(CSS, /\.artFigure \{[^}]*overflow-wrap: anywhere/);
+  assert.match(MODAL, /styles\.artFigure[^>]*>[^<]*animatedBalance/);
+  assert.match(MODAL, /styles\.txRowMain[^>]*aria-expanded=\{isExpanded\}/);
+  assert.match(CSS, /@media \(max-width: 580px\)[\s\S]*\.txSide \{[^}]*grid-column: 2/);
 });
 
-test("the artwork's baked-in 30-day claim is covered by live text", () => {
-  assert.match(MODAL, /styles\.artCaption/, 'the caption strip must be rendered');
-  assert.match(MODAL, /vipCaption/, "and it must carry the viewer's real tier");
-  assert.match(MODAL, /Lifetime VIP\. Your Membership Never Expires\./);
+test('the live tier owns the expiry caption', () => {
+  assert.match(MODAL, /styles\.artCaption/);
+  assert.match(MODAL, /const vipCaption = useMemo[\s\S]*?vipTier === 'lifetime' \|\| vipTier === 'founder'\) \{\s*return 'Never Expires';/);
 });
 
 test('no hover, and not in JavaScript either', () => {
