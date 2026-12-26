@@ -40,6 +40,7 @@ import {
 import {
     MAGAZINE_FREE_TOOL_COUNT,
     MAGAZINE_WELCOME_OFFER,
+    welcomeOfferParagraphs,
     MAGAZINE_MASTHEAD,
     MAGAZINE_SITE_URL,
     MAGAZINE_STORAGE_BUCKET,
@@ -1564,7 +1565,7 @@ export function buildMagazineManifestFromVault({
             ctaUrl: promoSignupUrl,
             qrUrl: promoSignupUrl,
             // The offer copy lives in one place (magazineSchema.mjs), so a new offer reaches every issue.
-            paragraphs: [...MAGAZINE_WELCOME_OFFER.paragraphs],
+            paragraphs: welcomeOfferParagraphs(),
             stats: MAGAZINE_WELCOME_OFFER.stats.map((st) => ({ ...st })),
         },
         // p. 3: editor_first_hand

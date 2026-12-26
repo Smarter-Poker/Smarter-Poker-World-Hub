@@ -29,6 +29,9 @@ export const MAGAZINE_FREE_TOOL_COUNT = 52;
  * every issue, and the PDF route treats a stored copy that differs as a stale
  * PDF. Change the offer here and every issue, web and PDF, follows.
  */
+/** The most paragraph characters the house welcome page holds (its page budget in the quality gate). */
+export const MAGAZINE_WELCOME_PARA_CHARS = 400;
+
 export const MAGAZINE_WELCOME_OFFER = Object.freeze({
     headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
     subheadline: `Join Kings Club (Club Code 25450) On Club Arena & Train With ${MAGAZINE_FREE_TOOL_COUNT} Free Pro Poker Tools`,
@@ -50,6 +53,23 @@ export function isHouseWelcomePage(page) {
     return Boolean(page) && page.kind === 'house_promo_spread' && !(page.meta && typeof page.meta === 'object' && page.meta.sponsor);
 }
 
+/**
+ * The offer's paragraphs that fit the page, in order, the first always kept.
+ * On 2026-12-26 the offer grew a second paragraph (413 of 400 characters);
+ * the compile fitted it, but every stored issue reprinted it whole and the
+ * release check found page 2 running past the page. Pure.
+ */
+export function welcomeOfferParagraphs(limit = MAGAZINE_WELCOME_PARA_CHARS) {
+    const out = [];
+    let used = 0;
+    for (const p of MAGAZINE_WELCOME_OFFER.paragraphs) {
+        if (out.length && used + p.length > limit) break;
+        out.push(p);
+        used += p.length;
+    }
+    return out;
+}
+
 /** The page with today's welcome offer printed on it; any other page unchanged. Pure. */
 export function withCurrentWelcomeOffer(page) {
     if (!isHouseWelcomePage(page)) return page;
@@ -60,7 +80,7 @@ export function withCurrentWelcomeOffer(page) {
         subheadline: o.subheadline,
         byline: o.byline,
         ctaLabel: o.ctaLabel,
-        paragraphs: [...o.paragraphs],
+        paragraphs: welcomeOfferParagraphs(),
         stats: o.stats.map((st) => ({ ...st })),
     };
 }
