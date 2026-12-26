@@ -15,6 +15,42 @@ const LANES = [
   ] },
 ];
 
+const rate = (count, of) => (of > 0 ? `${Number(count).toLocaleString()} (${Math.round((count / of) * 100)}%)` : '0');
+const dayName = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+const sourceName = ({ via, code, inviter }) => (via === 'ad' ? `Ad: ${code}` : via === 'referral' ? `Referral: ${inviter ? `${inviter} (${code})` : code}` : 'No Ad Or Referral Code');
+
+function ScoreTable({ caption, first, rows }) {
+  return (
+    <div style={{ overflowX: 'auto', marginBottom: 16 }}>
+      <table style={{ width: '100%', minWidth: 520, borderCollapse: 'collapse', textAlign: 'left' }}>
+        <caption style={{ textAlign: 'left', fontWeight: 700, padding: '6px 0' }}>{caption}</caption>
+        <thead><tr>{[first, 'Signed Up', 'Verified', 'First Hand', 'Came Back'].map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row" style={{ fontWeight: 400 }}>{row.name}</th>
+              <td>{Number(row.signedUp).toLocaleString()}</td><td>{rate(row.verified, row.signedUp)}</td>
+              <td>{rate(row.played, row.signedUp)}</td><td>{row.of > 0 ? rate(row.back, row.of) : 'Too Soon'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Signed up, verified, first hand, came back: each day, and each ad or referral code. */
+export function SignupScorecard({ scorecard }) {
+  if (!scorecard) return <p role="alert">The Daily Scorecard Could Not Be Read.</p>;
+  return (
+    <>
+      <ScoreTable caption="Last 14 Days" first="Day" rows={scorecard.days.map((row) => ({ ...row, key: row.day, name: dayName(row.day), of: row.settled ? row.signedUp : 0 }))} />
+      <ScoreTable caption="Where They Came From, Last 14 Days" first="Source" rows={scorecard.sources.map((row) => ({ ...row, key: `${row.via}:${row.code}`, name: sourceName(row), of: row.couldBeBack }))} />
+      <p>Came Back Means Seen Again On A Later Day. Players Who Signed Up Today Are Not Counted In It Yet.</p>
+    </>
+  );
+}
+
 /** Where new players stop in their first screens. */
 export default function WelcomeFlowCard() {
   const [data, setData] = useState(null);
@@ -40,6 +76,7 @@ export default function WelcomeFlowCard() {
   if (!view) return <p role="status">Loading New Player Screens.</p>;
   return (
     <>
+      <SignupScorecard scorecard={data.scorecard} />
       <div style={{ display: 'flex', gap: 10, marginBottom: 12 }} role="group" aria-label="New Player Screens Window">
         {data.windows.map((row) => (
           <button key={row.days} type="button" aria-pressed={row.days === days} onClick={() => setDays(row.days)}>{row.days} Days</button>

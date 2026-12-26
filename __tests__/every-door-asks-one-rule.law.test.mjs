@@ -121,7 +121,7 @@ test('the Hub decides the move before anything of its own can start, and always 
 
 test('a live check that hangs fails, because a cancelled job raises no alert', () => {
     const jobs = read('.github/workflows/hub-live-check.yml').split(/\n  (?=[a-z-]+:\n    name:)/).slice(1);
-    assert.equal(jobs.length, 3);
+    assert.equal(jobs.length, 4);
     for (const job of jobs) {
         const limit = Number(job.match(/^ {4}timeout-minutes: (\d+)/m)[1]);
         const step = Number(job.match(/^ {8}timeout-minutes: (\d+)\n {8}run: (?:npx playwright test|node scripts\/ci\/[\w-]+\.mjs)/m)?.[1]);

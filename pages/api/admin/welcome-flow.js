@@ -1,7 +1,8 @@
 /**
  * GET /api/admin/welcome-flow
  * How many new players reached each first-sign-in screen, by lane, over 7 and
- * 30 days (public.fn_welcome_flow_summary). Counts only, never who.
+ * 30 days (public.fn_welcome_flow_summary), and two weeks of sign ups by day and
+ * by ad or referral code (public.signup_scorecard). Counts only, never who.
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -28,7 +29,9 @@ async function handler(req, res) {
   }));
   // Zeros are a claim. An unread count says so.
   if (windows.includes(null)) return res.status(503).json({ error: 'The Counts Could Not Be Read. Please Try Again.' });
-  return res.status(200).json({ windows });
+  // The scorecard is its own answer: null says it could not be read, and the screens still show.
+  const { data: scorecard, error } = await supabase.rpc('signup_scorecard', { p_days: 14 });
+  return res.status(200).json({ windows, scorecard: error || !Array.isArray(scorecard?.days) ? null : scorecard });
 }
 
 export default withAdminSecondFactor(handler);

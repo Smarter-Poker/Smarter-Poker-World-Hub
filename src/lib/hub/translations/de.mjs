@@ -249,6 +249,8 @@ gWaiting|{0} offen
 gNoneWaiting|Keine offen
 gSeat|Zurück an deinen Tisch
 gSeatHint|Dein Platz wartet
+gFirst|Nimm Platz
+gFirstHint|Du hast {0} Chips · {1}
 gMyClub|Mein Club
 gJoin|Tritt deinem ersten Club bei
 gJoinHint|Clubcode? Hier starten

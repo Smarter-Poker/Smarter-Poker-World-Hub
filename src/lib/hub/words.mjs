@@ -95,6 +95,8 @@ export const WORDS = Object.freeze({
   gNoneWaiting: 'None Waiting',
   gSeat: 'Back To Your Table',
   gSeatHint: 'Your Seat Is Waiting',
+  gFirst: 'Take A Seat',
+  gFirstHint: 'You Have {0} Chips · {1}',
   gMyClub: 'My Club',
   gJoin: 'Join Your First Club',
   gJoinHint: 'Have A Club Code? Start Here',

@@ -170,7 +170,7 @@ test('a referral code added at Step 2 of a Google or Facebook signup moves the p
 
 test('the welcome page is a full-screen takeover: no header, dock, footer, banner or prompt', () => {
     const app = read('pages/_app.js');
-    assert.match(app, /const isFirstRunScreen = router\.pathname === '\/hub\/welcome';\s*const hideGlobalChrome = isEmbedded \|\| isEmbedRoute \|\| isFirstRunScreen;/);
+    assert.match(app, /const isFirstRunScreen = router\.pathname === '\/hub\/welcome' \|\| router\.pathname === '\/hub\/take-a-seat';\s*const hideGlobalChrome = isEmbedded \|\| isEmbedRoute \|\| isFirstRunScreen;/);
     assert.match(app, /!isFirstRunScreen && bottomNavConfig/);
     assert.match(app, /\{!isFirstRunScreen && hubPageNeedsHeader && <UniversalHeader \/>\}/);
     for (const prompt of ['Notification Prompt', 'Proactive Help']) assert.match(app, new RegExp(`!isFirstRunScreen[^\\n]*\\(\\s*<HubErrorBoundary name="${prompt}"`), prompt);

@@ -69,7 +69,7 @@ export default function GlobalNotificationPrompt() {
     // and only reset verifiedPhoneOwner when the signed-in user actually changes.
     const pathname = router?.pathname || '';
     const staff = isStaffRoute(pathname);
-    const suppressed = staff || /^\/(?:auth|i|hub\/verify-phone)(?:\/|$)/.test(pathname);
+    const suppressed = staff || /^\/(?:auth|i|hub\/verify-phone|hub\/take-a-seat)(?:\/|$)/.test(pathname);
 
     useEffect(() => {
         setVerifiedPhoneOwner(null);

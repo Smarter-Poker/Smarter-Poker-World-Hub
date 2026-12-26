@@ -9,6 +9,11 @@ import { ACADEMY_SIGNUP_NEXT, signupCameFromReferral } from './signupExperience.
 
 export const WELCOME_PAGE_PATH = '/hub/welcome';
 export const HOME_PATH = '/hub';
+/** The club lobby, announcing that chips arrived; and the page that offers a game those chips can buy. */
+export const CHIPS_LOBBY_PATH = '/hub/club-arena/?welcome=chips';
+export const TAKE_A_SEAT_PATH = '/hub/take-a-seat';
+/** A player just given chips is offered a game first; any other address is left alone. */
+export const chipsLanding = (path) => (path === CHIPS_LOBBY_PATH ? TAKE_A_SEAT_PATH : path);
 
 /** Where Skip and X go: the page the player was on their way to, or the World Hub. */
 export function welcomeNextFromQuery(next) {
