@@ -155,8 +155,9 @@ async function run() {
       direct.includes(row) && row.staffName.viewerId === session.user.id)), 'Unexpected private name');
     const managesKings = dock.clubs.some(club =>
       club.id === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4' && club.canManage === true);
+    const { isOfficialMessengerAccount } = await import('../../src/components/messenger/dock/dockState.mjs');
     assert.ok(dock.conversations.every(row => {
-      if (!managesKings || !direct.includes(row) || !row.pokerAlias) return !row.kingsManager;
+      if (!managesKings || !direct.includes(row) || !row.pokerAlias || isOfficialMessengerAccount(row)) return !row.kingsManager;
       return row.kingsManager?.viewerId === session.user.id &&
         row.kingsManager.playerId === row.otherUser.id;
     }), 'Unexpected player management destination');

@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
-import { dockFailureText, dockName, dockAccount, dockAccountLabel } from './dockState.mjs';
+import { dockFailureText, dockName, dockAccount, dockAccountLabel, isOfficialMessengerAccount } from './dockState.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend, takeClearedDraftRevision,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';
@@ -473,7 +473,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         : rawChatAvatar;
     // Phone and video in every floating chat (2026-10-31). Calls run in the
     // app-wide CallProvider, so they keep working when this window closes.
-    const canCall = !!conversation.otherUser?.id && !conversation.is_group && !conversation.isRequest && !conversation.isAccounting;
+    const official = isOfficialMessengerAccount(conversation);
+    const canCall = !!conversation.otherUser?.id && !official && !conversation.is_group && !conversation.isRequest && !conversation.isAccounting;
     const call = type => void requestCall({ conversationId: id, otherUser: conversation.otherUser, callType: type, isGroup: !!conversation.is_group, isRequest: !!conversation.isRequest });
     return <div className={`dock-chat ${dragOver ? 'dock-chat-dragover' : ''}`} data-dock-conversation={id} onFocusCapture={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onDragOver={event => { if (Array.from(event.dataTransfer?.types || []).includes('Files')) { event.preventDefault(); setDragOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }} onDrop={event => { event.preventDefault(); setDragOver(false); const dropped = Array.from(event.dataTransfer?.files || []).find(f => resolveUploadMedia(f)); if (dropped) stageMedia(dropped); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onMinimize(); } }}>
         <header className="dock-chat-header" data-account={account.alias ? "true" : undefined}>
@@ -490,7 +491,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
         <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} account={account} />
-        {conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
+        {!official && conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
         {error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}

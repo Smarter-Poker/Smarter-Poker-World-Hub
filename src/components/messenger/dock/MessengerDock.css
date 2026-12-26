@@ -97,8 +97,9 @@
   background: transparent;
 }
 .messenger-dock .dock-conversation strong:has(a) {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .messenger-dock .dock-chat-person small:has(a) {
   color: #0861cd;
@@ -349,8 +350,9 @@
   grid-column: 5;
 }
 .dock-chat-header[data-account] .dock-chat-person strong {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dock-call-receipt {
   font-weight: 600;
@@ -380,7 +382,9 @@
 }
 .dock-chat-person small {
   display: block;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.3;
   color: #65676b;
   font-size: 11px;
