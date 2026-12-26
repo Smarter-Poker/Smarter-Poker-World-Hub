@@ -20,6 +20,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, SURVEY_ANSWER_LIMIT)) return;
+  res.setHeader('Cache-Control', 'private, no-store');
 
   let db;
   try {
@@ -70,10 +71,11 @@ export default async function handler(req, res) {
     }).eq('id', attempt.id);
     if (updateAttempt) throw updateAttempt;
 
-    await db.from('player_profile_survey').update({
+    const { error: updateSurvey } = await db.from('player_profile_survey').update({
       answers,
       updated_at: new Date(now).toISOString(),
     }).eq('user_id', userId);
+    if (updateSurvey) throw updateSurvey;
 
     return res.status(200).json({
       saved: true,
