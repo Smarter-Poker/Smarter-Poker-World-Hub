@@ -3193,6 +3193,12 @@
       "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
       "installedVersion": "20261226150005",
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
+    },
+    {
+      "path": "supabase/migrations/20261226161401_private_player_survey_answers.sql",
+      "sha256": "79f3a8d052fdb9ae10021f78ecd02deaa9a2b54c2b800272033926a973e5cd9e",
+      "installedVersion": "20261226161401",
+      "installedName": "private_player_survey_answers"
     }
   ]
 }

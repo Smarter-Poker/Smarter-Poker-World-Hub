@@ -1,5 +1,5 @@
 .dialog {
-  --header: var(--sp-header-height, 64px);
+  --header: var(--sp-header-height, calc(64px + env(safe-area-inset-top, 0px)));
   position: fixed;
   inset: 0;
   margin: auto;
@@ -46,8 +46,15 @@
   pointer-events: none;
 }
 
-.trail > * {
+/* Measured wallet coordinates already include the header's safe area. */
+.trail {
   position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.trail > * {
+  position: absolute;
   z-index: 12501;
   top: 0;
   left: 0;
@@ -95,7 +102,7 @@
   .dialog .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dialog .stats > div { padding: 5px; }
   .dialog .thanks { display: none; }
-  .dialog .toast { top: auto; bottom: 6px; }
+  .dialog .toast { top: auto; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (max-width: 360px) {
