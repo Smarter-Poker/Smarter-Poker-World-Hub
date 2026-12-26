@@ -305,7 +305,10 @@ async function handler(req, res) {
         let funnelReconcile = null;
         try {
             funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
-                recordHealthFn: async (health) => recordFunnelHealth(sb, await withQuietFeatures(sb, withLowChipsHealth(health, lowChips, promoLimit.summary))),
+                recordHealthFn: async (funnel) => {
+                    const health = await withQuietFeatures(sb, funnel);
+                    return recordFunnelHealth(sb, withLowChipsHealth(health, lowChips, promoLimit.summary));
+                },
             });
         } catch (e) {
             funnelReconcile = { error: String(e?.message || e) };
