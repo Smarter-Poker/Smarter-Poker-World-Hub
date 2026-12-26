@@ -1,4 +1,4 @@
--- 20261226174340_observed_games_are_found_by_source.sql
+-- 20261226164600_observed_games_are_found_by_source.sql
 -- TIER: 2. AUTHOR: Claude. IRREVERSIBLE: no. AFFECTS: index on game_live_history.
 -- WHY: /api/poker/game-predictions timed out (3 times on 2026-12-25/26). It asks
 --   for observed rows of one venue in 28 days, but the only index is by time, so

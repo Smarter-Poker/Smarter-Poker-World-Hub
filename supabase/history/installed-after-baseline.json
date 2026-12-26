@@ -3199,6 +3199,24 @@
       "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
       "installedVersion": "20261226150005",
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
+    },
+    {
+      "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
+      "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
+      "installedVersion": "20261226174122",
+      "installedName": "friend_and_reply_notice_functions"
+    },
+    {
+      "path": "supabase/migrations/20261226174314_saves_and_reports_rules.sql",
+      "sha256": "e994fe99dc7564b520030de7dcc2a1f3b017ebc723ce0a381e01f0dafeafde6b",
+      "installedVersion": "20261226174314",
+      "installedName": "saves_and_reports_rules"
+    },
+    {
+      "path": "supabase/migrations/20261226174340_observed_games_are_found_by_source.sql",
+      "sha256": "819cc51bf468959e45271cac0f1a849a5e4cd6a7739a76144a254ccdcb07fe51",
+      "installedVersion": "20261226174340",
+      "installedName": "observed_games_are_found_by_source"
     }
   ]
 }
