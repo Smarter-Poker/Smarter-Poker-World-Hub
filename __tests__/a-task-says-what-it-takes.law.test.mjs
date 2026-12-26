@@ -293,7 +293,36 @@ async function feedRoute(db, { settle = async () => ({}), release = async () => 
 test('the route settles and releases before it reads, and answers starters, goal, payouts and saves', async () => {
   const order = [];
   const db = fakeDb({
-    micro_task_offers: [row(2), row(4, { payout_diamonds: 30, title: 'Charlie' })],
+    micro_task_offers: [
+      {
+        "id": "admantum:19670839",
+        "title": "Fun Surveys",
+        "category": "surveys",
+        "description": "Choose any survey and answer honestly!\r \r Set up a quick profile and complete 2 surveys.",
+        "requirements": "Set up a quick profile and complete 2 surveys.",
+        "payout_diamonds": 17,
+        "milestones": null,
+        "provider": "admantum",
+        "offer_id": "19670839",
+        "status": "live",
+        "tracking_url": "https://example.org/admantum:19670839/[USER_ID]",
+        "estimated_minutes": 2
+      },
+      {
+        "id": "offerwallgg:1783",
+        "title": "Earn Haus",
+        "category": "surveys",
+        "description": "Complete a survey.",
+        "requirements": "",
+        "payout_diamonds": 172,
+        "milestones": null,
+        "provider": "offerwallgg",
+        "offer_id": "1783",
+        "status": "live",
+        "tracking_url": "https://example.org/offerwallgg:1783/[USER_ID]",
+        "estimated_minutes": 2
+      }
+    ],
     offerwall_ledger: () => { order.push('ledger'); return { data: [{ user_id: 'u1', diamonds: 10, created_at: hoursAgo(1), provider: P, status: 'credited', kind: 'credit', transaction_id: 't', raw_payload: {} }], error: null }; },
     profiles: [{ id: 'u1', username: 'robin9719', diamonds: 4 }],
     offerwall_saved_tasks: [{ offer_key: `${P}:2` }],
@@ -312,8 +341,8 @@ test('the route settles and releases before it reads, and answers starters, goal
   assert.equal(res.statusCode, 200);
   // The club-wide "recently paid" read may run first; the player's own read may not.
   assert.ok(order.indexOf('settle') < order.indexOf('release') && order.lastIndexOf('ledger') > order.indexOf('release'), order.join());
-  assert.deepEqual(res.body.starters, [`${P}:2`, `${P}:4`]);
-  assert.deepEqual(res.body.goal, { label: 'A Diamond Spins Entry', target: 25, have: 4, need: 21, offerIds: [`${P}:2`, `${P}:4`] });
+  assert.deepEqual(res.body.starters, ['offerwallgg:1783']);
+  assert.deepEqual(res.body.goal, { label: 'A Diamond Spins Entry', target: 25, have: 4, need: 21, offerIds: ['offerwallgg:1783'] });
   assert.deepEqual(res.body.recentPayouts, [{ name: 'ro***', diamonds: 10, at: hoursAgo(1) }]);
   assert.deepEqual([res.body.saved, res.body.savedKnown], [[`${P}:2`], true]);
   // One read a table, whatever the number of offers.

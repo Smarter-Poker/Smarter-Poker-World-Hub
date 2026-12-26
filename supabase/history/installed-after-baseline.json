@@ -3201,6 +3201,12 @@
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
     },
     {
+      "path": "supabase/migrations/20261226161401_private_player_survey_answers.sql",
+      "sha256": "79f3a8d052fdb9ae10021f78ecd02deaa9a2b54c2b800272033926a973e5cd9e",
+      "installedVersion": "20261226161401",
+      "installedName": "private_player_survey_answers"
+    },
+    {
       "path": "supabase/migrations/20261226164500_add_source_to_club_invite_ad_offer_map.sql",
       "sha256": "18ab65e4fecbca4c3a2ed86dc2acee28f8cfde2564e2f1d8aa7067ff1f6409a6",
       "installedVersion": "20261226164155",
@@ -3211,6 +3217,24 @@
       "sha256": "94346db78888c6ccbf9bde237ea25a5c0175158cbd6c534a3b55c93b5aeb0012",
       "installedVersion": "20261226172420",
       "installedName": "inline_video_library_catalog_eligibility"
+    },
+    {
+      "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
+      "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
+      "installedVersion": "20261226174122",
+      "installedName": "friend_and_reply_notice_functions"
+    },
+    {
+      "path": "supabase/migrations/20261226174314_saves_and_reports_rules.sql",
+      "sha256": "e994fe99dc7564b520030de7dcc2a1f3b017ebc723ce0a381e01f0dafeafde6b",
+      "installedVersion": "20261226174314",
+      "installedName": "saves_and_reports_rules"
+    },
+    {
+      "path": "supabase/migrations/20261226174340_observed_games_are_found_by_source.sql",
+      "sha256": "819cc51bf468959e45271cac0f1a849a5e4cd6a7739a76144a254ccdcb07fe51",
+      "installedVersion": "20261226174340",
+      "installedName": "observed_games_are_found_by_source"
     }
   ]
 }

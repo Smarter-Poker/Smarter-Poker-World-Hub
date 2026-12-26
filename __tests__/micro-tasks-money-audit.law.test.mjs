@@ -167,11 +167,15 @@ test('a survey retake that was stored but not counted is carried on with', async
       if (!taken) tables[name].push(row);
       return { select: () => ({ maybeSingle: async () => (taken ? { data: null, error: { code: '23505', message: 'duplicate key' } } : { data: row, error: null }) }) };
     },
-    update: (patch) => ({ eq: async () => {
-      if (refuseCount > 0) { refuseCount -= 1; return { error: { message: 'down' } }; }
-      Object.assign(tables[name][0], patch);
-      return { error: null };
-    } }) });
+    update: (patch) => {
+      const query = from(name);
+      return Object.assign(query, { select: async () => {
+        if (refuseCount > 0) { refuseCount -= 1; return { error: { message: 'down' } }; }
+        const { data } = await query;
+        for (const row of data) Object.assign(row, patch);
+        return { data, error: null };
+      } });
+    } });
   const route = await loadRoute('pages/api/player-survey/session.js', {
     doubles: {
       '../../../src/lib/supabaseServerClient': { createClient: () => db },
@@ -206,11 +210,59 @@ test('referral chips: every unpaid friend is reached, and an unread check pays n
   };
   let calls = 0;
   const rpc = async () => { calls += 1; return { data: { success: true }, error: null }; };
-  for (const refuse of ['club_invite_attributions', 'player_survey_referral_chip_awards', 'profiles', 'club_members']) {
+  for (const refuse of ['club_invite_attributions', 'player_survey_referral_chip_awards', 'profiles', 'club_members', 'unions']) {
     const answer = await settleSurveyReferralChips(memory(tables, { refuse: [refuse], rpc }), friends[249]);
     assert.deepEqual([answer.ok, calls], [false, 0], refuse);
   }
   const swept = await settlePendingSurveyReferrals(memory(tables, { rpc }));
   assert.deepEqual([swept.ok, swept.checked, swept.paid, calls], [true, 50, 50, 50]);
   assert.equal((await settlePendingSurveyReferrals(memory(tables, { refuse: ['referrals'], rpc }))).ok, false);
+});
+
+test('referral chips: agents, super agents, sub agents, owners, co-owners, and admins never receive referral promo chips', async () => {
+  const refereeId = '22222222-2222-4222-8222-222222222222';
+  const baseTables = () => ({
+    player_profile_survey: [{ user_id: USER, rewarded_at: '2026-12-26T16:06:27Z' }],
+    referrals: [{ referrer_id: USER, referee_id: refereeId, status: 'completed' }],
+    profiles: [
+      { id: USER, phone: '111', email: 'ref@x.test' },
+      { id: refereeId, phone: '222', email: 'friend@x.test', phone_verified: true, email_verified: true },
+    ],
+    club_members: [
+      { club_id: KINGS_CLUB_UUID, user_id: refereeId, role: 'player', status: 'active', is_active: true },
+    ],
+    unions: [],
+  });
+
+  for (const role of ['agent', 'super_agent', 'sub_agent', 'owner', 'co_owner', 'admin']) {
+    let calls = 0;
+    const rpc = async () => { calls += 1; return { data: { success: true }, error: null }; };
+    const t = baseTables();
+    t.club_members.push({ club_id: KINGS_CLUB_UUID, user_id: USER, role, status: 'active', is_active: true });
+    const res = await settleSurveyReferralChips(memory(t, { rpc }), refereeId);
+    assert.deepEqual([res.ok, res.reason, calls], [true, 'players_only', 0], role);
+  }
+
+  for (const [label, mutate] of [
+    ['platform is_admin', (t) => { t.profiles[0].is_admin = true; }],
+    ['platform role admin', (t) => { t.profiles[0].role = 'admin'; }],
+    ['union owner', (t) => { t.unions.push({ id: 'u1', owner_id: USER }); }],
+  ]) {
+    let calls = 0;
+    const rpc = async () => { calls += 1; return { data: { success: true }, error: null }; };
+    const t = baseTables();
+    mutate(t);
+    const res = await settleSurveyReferralChips(memory(t, { rpc }), refereeId);
+    assert.deepEqual([res.ok, res.reason, calls], [true, 'players_only', 0], label);
+  }
+
+  // Regular player still receives the 10 promo chips.
+  let playerCalls = 0;
+  const tPlayer = baseTables();
+  tPlayer.club_members.push({ club_id: KINGS_CLUB_UUID, user_id: USER, role: 'player', status: 'active', is_active: true });
+  const playerRes = await settleSurveyReferralChips(
+    memory(tPlayer, { rpc: async () => { playerCalls += 1; return { data: { success: true }, error: null }; } }),
+    refereeId
+  );
+  assert.deepEqual([playerRes.ok, playerRes.reason, playerCalls], [true, 'paid', 1]);
 });

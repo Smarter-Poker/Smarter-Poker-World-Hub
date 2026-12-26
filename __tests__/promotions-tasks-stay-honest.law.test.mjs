@@ -61,7 +61,13 @@ const CATALOG = [{
 
 for (const file of ['start', 'activity']) {
   test(`/api/offerwall/${file} stores the catalog amount, whatever the browser claims`, async () => {
-    const store = db({ micro_task_offers: CATALOG });
+    const approved = {
+      id: 'admantum:100129', provider: 'admantum', offer_id: '100129', status: 'live',
+      title: 'Fusion Blocks - Android - CPE - US', category: 'games',
+      description: 'Complete Level 10 to unlock this content.', requirements: 'Install & follow instructions',
+      payout_diamonds: 130, milestones: null, claimed_minutes: 9,
+    };
+    const store = db({ micro_task_offers: [...CATALOG, approved] });
     await withEnv(ENV, async () => {
       const path = `pages/api/offerwall/${file}.js`;
       const helper = file === 'start' ? 'qualityActivity.mjs' : 'activity.mjs';
@@ -79,16 +85,27 @@ for (const file of ['start', 'activity']) {
           '../../../src/lib/offerwall/taskStanding.mjs',
         ],
       });
-      for (const [offerId, provider] of [['ogads:44', 'ogads'], ['44', 'ogads'], ['999', 'ogads'], ['player-survey', 'smarterpoker']]) {
+      for (const [offerId, provider] of [[approved.id, approved.provider], [approved.offer_id, approved.provider],
+        ['ogads:44', 'ogads'], ['44', 'ogads'], ['999', 'ogads'], ['player-survey', 'smarterpoker']]) {
         const res = fakeRes();
         await route.default(fakeReq({
           method: 'POST',
           body: { provider, offerId, event: 'start', listedDiamonds: 100000, payoutDiamonds: 100000, diamonds: 100000, claimedMinutes: 1, listingProof: `100000.${'a'.repeat(32)}` },
         }), res);
-        assert.equal(res.statusCode, 200);
+        if (file === 'start' && provider === 'ogads') {
+          assert.equal(res.statusCode, 410);
+          assert.equal(res.body.code, 'task_ended');
+        } else assert.equal(res.statusCode, 200);
       }
     });
     const rows = store.inserts.map((item) => item.row);
+    assert.deepEqual(rows.slice(0, 2).map(row => [row.listed_diamonds, row.diamonds, row.offer_id, row.title, row.claimed_minutes]),
+      Array.from({ length: 2 }, () => [130, 130, '100129', approved.title, 9]));
+    rows.splice(0, 2);
+    if (file === 'start') {
+      assert.deepEqual(rows.map(row => [row.listed_diamonds, row.diamonds]), [[1000, 1000]]);
+      return;
+    }
     assert.deepEqual(rows.map((row) => row.listed_diamonds), [240, 240, null, 1000]);
     assert.deepEqual(rows.map((row) => row.diamonds), [240, 240, 0, 1000]);
     assert.deepEqual(rows.slice(0, 2).map((row) => [row.offer_id, row.title, row.claimed_minutes]), [['44', 'Real Title', 9], ['44', 'Real Title', 9]]);

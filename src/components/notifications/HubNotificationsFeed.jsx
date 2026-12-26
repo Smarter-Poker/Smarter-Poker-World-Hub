@@ -44,6 +44,7 @@
  *      observes it independently without opening another socket subscription.
  */
 
+import { declineFriendship } from '../../lib/friends/declineFriendship.mjs';
 import {
     createJoinRefresh, invalidateFeedReads, mergeFeedPage, orderFeedRows, rememberFeedChange, requestFeedPage, saveObservedReads,
 } from '../../lib/notifications/feedSync.mjs';
@@ -1374,12 +1375,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
         busyNotifIdsRef.current.add(notification.id);
         try {
-            const deleteQuery = friendshipId
-                ? supabase.from('friendships').delete().eq('id', friendshipId)
-                : supabase.from('friendships').delete().eq('user_id', requesterId).eq('friend_id', user.id).eq('status', 'pending');
-            const { error: deleteErr } = await deleteQuery;
-            if (deleteErr) {
-                console.warn('[notifications] Friend decline failed:', deleteErr.message);
+            try {
+                await declineFriendship(supabase, { friendshipId, requesterId, userId: user.id });
+            } catch (declineErr) {
+                console.warn('[notifications] Friend decline failed:', declineErr?.message || declineErr);
                 if (mounted.current) toast.error('Failed to decline request. Try again.');
                 fetchNotifications();
                 return;

@@ -39,12 +39,13 @@ export default async function handler(req, res) {
     let row = await readSurveyRow(db, userId);
     if (req.method === 'GET') {
       if (!row) return res.status(200).json({ started: false, rewarded: false, status: 'none' });
-      const { data: attempt } = await db
+      const { data: attempt, error } = await db
         .from('player_profile_survey_attempts')
         .select('*')
         .eq('user_id', userId)
         .eq('attempt_number', row.attempt_count)
         .maybeSingle();
+      if (error) throw error;
       if (!attempt) return res.status(200).json({ started: false, rewarded: Boolean(row.rewarded_at), status: row.status });
       return res.status(200).json({ started: true, ...sessionPayload(row, attempt), phoneVerified: null });
     }
@@ -87,18 +88,23 @@ export default async function handler(req, res) {
     }
 
     if (row.status === 'in_progress' && row.attempt_count > 0) {
-      const { data: attempt } = await db
+      const { data: attempt, error } = await db
         .from('player_profile_survey_attempts')
         .select('*')
         .eq('user_id', userId)
         .eq('attempt_number', row.attempt_count)
         .maybeSingle();
-      if (attempt && !attempt.completed_at) {
+      if (error) throw error;
+      if (attempt?.completed_at) {
+        return res.status(409).json({ error: 'This Attempt Is Finished. Reload To See Your Result.' });
+      }
+      if (attempt) {
         return res.status(200).json({ started: true, ...sessionPayload(row, attempt) });
       }
     }
 
-    const nextAttempt = Number(row.attempt_count || 0) + 1;
+    // An interrupted first insert must not consume the player's retake.
+    const nextAttempt = row.status === 'in_progress' ? Math.max(1, row.attempt_count) : Number(row.attempt_count || 0) + 1;
     const seed = newSeed();
     const order = buildAttemptOrder(seed).map((q) => q.id);
     let { data: attempt, error: attemptErr } = await db.from('player_profile_survey_attempts').insert({
@@ -121,15 +127,19 @@ export default async function handler(req, res) {
       if (!attemptErr && !attempt) throw new Error('stored attempt not found');
     }
     if (attemptErr) throw attemptErr;
-    const { error: updateErr } = await db.from('player_profile_survey').update({
+    if (attempt.completed_at) return res.status(409).json({ error: 'This Attempt Is Finished.' });
+    const { data: updated, error: updateErr } = await db.from('player_profile_survey').update({
       status: 'in_progress',
       attempt_count: nextAttempt,
-      started_at: now,
+      survey_version: SURVEY_VERSION,
+      started_at: attempt.started_at,
+      completed_at: null,
       consent_at: row.consent_at || now,
       answers: {},
       updated_at: now,
-    }).eq('user_id', userId);
+    }).eq('user_id', userId).eq('status', row.status).eq('attempt_count', row.attempt_count).select('user_id');
     if (updateErr) throw updateErr;
+    if (!updated?.length) return res.status(409).json({ error: 'Survey Changed. Reload To Resume.' });
     row = await readSurveyRow(db, userId);
     return res.status(200).json({ started: true, ...sessionPayload(row, attempt) });
   } catch (error) {

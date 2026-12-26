@@ -318,18 +318,79 @@ function rowsFromCatalogBody(body) {
 }
 
 const CATEGORY_LABELS = {
-  apparel: 'Shirts And Hoodies',
+  apparel: 'Apparel',
   headwear: 'Hats And Headwear',
   eyewear: 'Sunglasses',
   tabletop: 'Poker Table Gear',
   accessories: 'Accessories',
-  lifestyle: 'Lifestyle Gear',
+  lifestyle: 'Drinkware',
   merch: 'More Gear',
 };
 const categoryLabel = (key) => CATEGORY_LABELS[key] || marketplaceCopy(key);
 const STATIC_PRODUCTS = MERCHANDISE.map((row, index) =>
   normalizeProduct(row, index, 'static')
 ).filter(Boolean);
+
+// An editorial selection, independent of inventory. Never pass a preview to
+// commerce or use a seed price. A live listing always replaces its mockup.
+const previewOrder = [
+  'ice-orbit-snapback', 'circuit-breaker-playing-cards', 'tournament-wire-tumbler',
+  'range-grid-desk-mat', 'stack-pressure-zip-hoodie', 'final-table-mirror-sunglasses',
+  'midnight-circuit-beanie', 'all-in-after-dark-tee', 'neural-steel-card-protector',
+  'cold-four-bet-hoodie', 'hat-diamond', 'vault-cut-poker-towel',
+  'range-architect-tee', 'river-signal-trucker-hat', 'no-free-cards-tee',
+  'river-read-polarized-sunglasses', 'final-table-voltage-hoodie', 'dead-money-detector-tee',
+];
+
+const previews = previewOrder
+  .map((key) => STATIC_PRODUCTS.find((item) => item.key === key))
+  .filter((item) => item?.image)
+  .map(({ key, name, description, image, category }) => {
+    return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
+  });
+
+function PreviewCollection({ items }) {
+  const dialog = useRef(null);
+  const [index, setIndex] = useState(0);
+  const current = items[index] || items[0];
+  const heading = useId();
+  return (
+    <>
+      <div className={merchStyles.previewGrid}>
+        {items.map((item, position) => (
+          <button key={item.key} type="button" className={merchStyles.previewTile}
+            aria-haspopup="dialog" aria-label={`Preview ${item.name}`}
+            onClick={() => { setIndex(position); dialog.current.showModal(); }}>
+            <img alt="" src={item.image} loading="lazy" decoding="async" />
+            <span>{categoryLabel(item.category)} / Preview</span>
+            <strong>{item.name}</strong>
+          </button>
+        ))}
+      </div>
+      <dialog ref={dialog} className={merchStyles.viewer} aria-labelledby={heading}>
+        <div className={merchStyles.viewerBar}>
+          <span>Preview Only · {items.indexOf(current) + 1} Of {items.length}</span>
+          <button type="button" className={merchStyles.categoryControl}
+            onClick={() => dialog.current.close()}>Close</button>
+        </div>
+        <div aria-live="polite">
+          <img src={current.image} loading="lazy" alt={current.name} />
+          <h4 id={heading}>{current.name}</h4>
+          <p>{current.description}</p>
+          <strong>Concept Only · Not For Sale</strong>
+        </div>
+        {items.length > 1 && <div className={merchStyles.viewerBar}>
+          {['Previous', 'Next'].map((label, direction) => (
+            <button key={label} type="button" className={merchStyles.categoryControl}
+              onClick={() => setIndex((items.indexOf(current) + (direction ? 1 : -1) + items.length) % items.length)}>
+              {label}
+            </button>
+          ))}
+        </div>}
+      </dialog>
+    </>
+  );
+}
 
 // ── Error extraction ──────────────────────────────────────────────────────
 // create-checkout-session answers with { error: { code, message } };
@@ -374,6 +435,7 @@ function MerchProductCard({
   onBuyCard,
   mediaPriority = false,
   headingLevel = 4,
+  detailMode = false,
 }) {
   // A product detail page drops the category heading, so the card title has to
   // step up a level or the outline skips from the console's h2 straight to h4.
@@ -442,6 +504,10 @@ function MerchProductCard({
           ? 'Fulfillment Setup Required'
           : 'Sold Out';
 
+  if (detailMode && liveAvailabilityRequired) {
+    return <p className={merchStyles.emptyState}>Preview Only · Live Availability Required</p>;
+  }
+
   return (
     <article
       id={cardDomId}
@@ -483,7 +549,7 @@ function MerchProductCard({
             {availabilityReason}
           </div>
         )}
-        {product.madeToOrder && <div className={merchStyles.mediaBadge}>Made To Order</div>}
+        {!soldOut && product.madeToOrder && <div className={merchStyles.mediaBadge}>Made To Order</div>}
       </div>
 
       <div className={merchStyles.cardBody}>
@@ -509,7 +575,7 @@ function MerchProductCard({
               {isWishlisted ? 'Saved' : 'Save'}
             </button>
           </div>
-          {product.description && (
+          {detailMode && product.description && (
             <div className={merchStyles.productDescription}>{product.description}</div>
           )}
         </div>
@@ -522,114 +588,125 @@ function MerchProductCard({
           )}
         </div>
 
-        {/* Variant picker */}
-        {needsVariant && (
-          <div>
-            <div className={merchStyles.controlLabel}>Size / Option</div>
-            <div
-              role="group"
-              aria-label={`Choose ${product.name} Size Or Option`}
-              className={merchStyles.optionGroup}
-            >
-              {product.variants.map((v) => {
-                const active = v.key === variant?.key;
-                return (
-                  <button
-                    key={v.key}
-                    type="button"
-                    onClick={() => {
-                      setVariantKey(v.key);
-                      setQty(1);
-                    }}
-                    disabled={!v.inStock || !v.fulfillmentReady}
-                    title={
-                      !v.inStock
-                        ? `${v.label}: Sold Out`
-                        : !v.fulfillmentReady
-                          ? `${v.label}: Fulfillment Setup Required`
-                          : v.label
-                    }
-                    aria-pressed={active}
-                    className={`${merchStyles.optionControl} ${active ? merchStyles.optionControlSelected : ''}`}
-                  >
-                    {v.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Quantity */}
-        <div className={merchStyles.quantityRow}>
-          <span className={merchStyles.controlLabel}>Quantity</span>
-          <div className={merchStyles.quantityControl}>
-            <button
-              type="button"
-              aria-label={`Decrease Quantity Of ${product.name}`}
-              onClick={() => setQty((q) => Math.max(1, Math.min(q, maxQty) - 1))}
-              disabled={soldOut || clampedQty <= 1}
-              className={merchStyles.quantityButton}
-            >
-              Less
-            </button>
-            <output aria-live="polite" className={merchStyles.quantityValue}>
-              {clampedQty}
-            </output>
-            <button
-              type="button"
-              aria-label={`Increase Quantity Of ${product.name}`}
-              onClick={() => setQty((q) => Math.min(maxQty, Math.min(q, maxQty) + 1))}
-              disabled={soldOut || clampedQty >= maxQty}
-              className={merchStyles.quantityButton}
-            >
-              More
-            </button>
-          </div>
-          {clampedQty > 1 && (
-            <span className={merchStyles.quantityTotal}>
-              {usd(usdCost)}
-            </span>
-          )}
-        </div>
-
-        {/* Purchase buttons */}
-        <div className={merchStyles.purchaseControls}>
-          <div className={merchStyles.purchasePair}>
-            <Link
-              href={`/hub/merch-store/${encodeURIComponent(product.catalogId || product.key)}`}
-              aria-label={`View ${product.name} Details`}
-              className={`${merchStyles.actionControl} ${merchStyles.actionSecondary}`}
-            >
-              View Details
-            </Link>
-            <button
-              type="button"
-              onClick={() => onAddToCart(product, variant, clampedQty)}
-              disabled={!cartReady || soldOut || busy}
-              aria-label={`Add ${product.name} To Cart`}
-              className={`${merchStyles.actionControl} ${merchStyles.actionGold}`}
-            >
-              Add To Cart
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onBuyCard(product, variant, clampedQty)}
-            disabled={soldOut || busy}
-            title={soldOut ? availabilityReason : 'Pay By Card Through Stripe Checkout'}
-            aria-label={`Buy ${product.name} With Card For ${usd(usdCost)}`}
-            className={`${merchStyles.actionControl} ${merchStyles.actionPrimary}`}
+        {!detailMode ? (
+          <Link
+            href={`/hub/merch-store/${encodeURIComponent(product.catalogId || product.key)}`}
+            aria-label={`View ${product.name} Details`}
+            className={`${merchStyles.actionControl} ${merchStyles.actionPrimary} ${merchStyles.openProduct}`}
           >
-            {thisBusy ? 'Opening Checkout...' : soldOut ? availabilityReason : 'Buy With Card'}
-          </button>
+            {soldOut ? 'View Details' : needsVariant ? 'Choose Options' : 'Shop Item'}
+          </Link>
+        ) : (
+          <>
+            {/* Variant picker */}
+            {needsVariant && (
+              <div>
+                <div className={merchStyles.controlLabel}>Size / Option</div>
+                <div
+                  role="group"
+                  aria-label={`Choose ${product.name} Size Or Option`}
+                  className={merchStyles.optionGroup}
+                >
+                  {product.variants.map((v) => {
+                    const active = v.key === variant?.key;
+                    return (
+                      <button
+                        key={v.key}
+                        type="button"
+                        onClick={() => {
+                          setVariantKey(v.key);
+                          setQty(1);
+                        }}
+                        disabled={!v.inStock || !v.fulfillmentReady}
+                        title={
+                          !v.inStock
+                            ? `${v.label}: Sold Out`
+                            : !v.fulfillmentReady
+                              ? `${v.label}: Fulfillment Setup Required`
+                              : v.label
+                        }
+                        aria-pressed={active}
+                        className={`${merchStyles.optionControl} ${active ? merchStyles.optionControlSelected : ''}`}
+                      >
+                        {v.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-          <p className={merchStyles.purchaseReason}>
-            Diamonds Cannot Buy Merchandise. Pay With Card.
-          </p>
-          {/* Diamond merchandise purchases are closed. Card checkout remains. */}
-        </div>
+            {/* Quantity */}
+            <div className={merchStyles.quantityRow}>
+              <span className={merchStyles.controlLabel}>Quantity</span>
+              <div className={merchStyles.quantityControl}>
+                <button
+                  type="button"
+                  aria-label={`Decrease Quantity Of ${product.name}`}
+                  onClick={() => setQty((q) => Math.max(1, Math.min(q, maxQty) - 1))}
+                  disabled={soldOut || clampedQty <= 1}
+                  className={merchStyles.quantityButton}
+                >
+                  Less
+                </button>
+                <output aria-live="polite" className={merchStyles.quantityValue}>
+                  {clampedQty}
+                </output>
+                <button
+                  type="button"
+                  aria-label={`Increase Quantity Of ${product.name}`}
+                  onClick={() => setQty((q) => Math.min(maxQty, Math.min(q, maxQty) + 1))}
+                  disabled={soldOut || clampedQty >= maxQty}
+                  className={merchStyles.quantityButton}
+                >
+                  More
+                </button>
+              </div>
+              {clampedQty > 1 && (
+                <span className={merchStyles.quantityTotal}>
+                  {usd(usdCost)}
+                </span>
+              )}
+            </div>
+
+            {/* Purchase buttons */}
+            <div className={merchStyles.purchaseControls}>
+              <div className={merchStyles.purchasePair}>
+                <Link
+                  href="/hub/merch-store"
+                  className={`${merchStyles.actionControl} ${merchStyles.actionSecondary}`}
+                >
+                  Back To Merch
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => onAddToCart(product, variant, clampedQty)}
+                  disabled={!cartReady || soldOut || busy}
+                  aria-label={`Add ${product.name} To Cart`}
+                  className={`${merchStyles.actionControl} ${merchStyles.actionGold}`}
+                >
+                  Add To Cart
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onBuyCard(product, variant, clampedQty)}
+                disabled={soldOut || busy}
+                title={soldOut ? availabilityReason : 'Pay By Card Through Stripe Checkout'}
+                aria-label={`Buy ${product.name} With Card For ${usd(usdCost)}`}
+                className={`${merchStyles.actionControl} ${merchStyles.actionPrimary}`}
+              >
+                {thisBusy ? 'Opening Checkout...' : soldOut ? availabilityReason : 'Buy With Card'}
+              </button>
+
+              <p className={merchStyles.purchaseReason}>
+                Diamonds Cannot Buy Merchandise. Pay With Card.
+              </p>
+              {/* Diamond merchandise purchases are closed. Card checkout remains. */}
+            </div>
+          </>
+        )}
       </div>
     </article>
   );
@@ -846,8 +923,8 @@ export default function MerchStore({
         // Detail pages arrive with their ISR product (including variants), so
         // an unavailable refresh must not replace the selected product with a
         // generic static catalog that may not contain it.
-        setProducts(initialProducts);
-        setUsingFallback(!initialProduct || initialProduct.catalogVerified !== true);
+        setProducts(initialProducts.map((item) => ({ ...item, source: 'static' })));
+        setUsingFallback(true);
         setLoadError(failure);
         captureStoreEvent('catalog_fallback', { reason: failure || 'empty' });
       }
@@ -866,15 +943,22 @@ export default function MerchStore({
     captureStoreEvent('catalog_viewed', { route: 'merch', source, items: products.length });
   }, [products.length, usingFallback]);
 
+  const lineup = useMemo(() => {
+    if (detailMode) return products;
+    const live = products.filter((item) => item.source === 'catalog');
+    const listed = new Set(live.map((item) => item.key));
+    return [...live, ...previews.filter((item) => !listed.has(item.key))];
+  }, [detailMode, products]);
+
   const categories = useMemo(
-    () => Array.from(new Set(products.map((product) => product.category))).sort(),
-    [products]
+    () => Array.from(new Set(lineup.map((product) => product.category))).sort(),
+    [lineup]
   );
 
   const visibleProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const focusedId = String(focusProductId || '').trim();
-    const filtered = products.filter((product) => {
+    const filtered = lineup.filter((product) => {
       if (
         focusedId &&
         ![product.catalogId, product.key].some((value) => String(value || '') === focusedId)
@@ -883,15 +967,15 @@ export default function MerchStore({
       }
       if (categoryFilter !== 'all' && product.category !== categoryFilter) return false;
       if (!query) return true;
-      return [product.name, product.description, product.category]
+      return [product.name, product.description, product.category, categoryLabel(product.category)]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
-    if (sortMode === 'price-low') filtered.sort((a, b) => a.priceUsd - b.priceUsd);
-    if (sortMode === 'price-high') filtered.sort((a, b) => b.priceUsd - a.priceUsd);
+    if (sortMode === 'price-low') filtered.sort((a, b) => (a.priceUsd ?? 0) - (b.priceUsd ?? 0));
+    if (sortMode === 'price-high') filtered.sort((a, b) => (b.priceUsd ?? 0) - (a.priceUsd ?? 0));
     if (sortMode === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
-    return filtered;
-  }, [categoryFilter, focusProductId, products, searchQuery, sortMode]);
+    return filtered.sort((a, b) => Number(!!a.preview) - Number(!!b.preview));
+  }, [categoryFilter, focusProductId, lineup, searchQuery, sortMode]);
 
   useEffect(() => {
     setVisibleLimit(MERCH_PAGE_SIZE);
@@ -902,33 +986,10 @@ export default function MerchStore({
     [detailMode, visibleLimit, visibleProducts]
   );
 
-  // ── Group into the page's existing category sections ──────────────────
-  const sections = useMemo(() => {
-    const order = [];
-    const map = new Map();
-    for (const p of pagedProducts) {
-      if (!map.has(p.category)) {
-        map.set(p.category, []);
-        order.push(p.category);
-      }
-      map.get(p.category).push(p);
-    }
-    // Keep the wearable collection first, then dedicated poker and
-    // lifestyle categories. Unknown future categories follow safely.
-    order.sort((a, b) => {
-      const ranks = {
-        apparel: 0,
-        headwear: 1,
-        eyewear: 2,
-        tabletop: 3,
-        accessories: 4,
-        lifestyle: 5,
-      };
-      const rank = (k) => ranks[k] ?? 99;
-      return rank(a) - rank(b);
-    });
-    return order.map((key) => ({ key, label: categoryLabel(key), items: map.get(key) }));
-  }, [pagedProducts]);
+  const sections = [
+    { key: 'catalog', label: 'Neural Steel Collection', items: pagedProducts.filter((p) => !p.preview) },
+    { key: 'previews', label: 'Design Previews', items: pagedProducts.filter((p) => p.preview) },
+  ].filter((section) => section.items.length);
 
   // ── Line-item builder shared by both checkout paths ───────────────────
   // `includePrice` exists only for the card endpoint's current validator,
@@ -1556,17 +1617,6 @@ export default function MerchStore({
             scroll-behavior: auto;
           }
         }
-        .merch-discovery-controls {
-          grid-template-columns: minmax(220px, 1fr) minmax(170px, 0.45fr);
-        }
-        @media (max-width: 620px) {
-          .merch-discovery-controls {
-            grid-template-columns: minmax(0, 1fr);
-          }
-          .merch-discovery-controls > * {
-            grid-column: 1 !important;
-          }
-        }
       `}</style>
       {/* A div with no role is generic, and assistive technology drops a name
           on it. In detail mode this console is a named area the page links to,
@@ -1578,28 +1628,9 @@ export default function MerchStore({
         className={`${merchStyles.storefront} ${detailMode ? merchStyles.storefrontDetail : ''}`}
         style={detailMode ? { scrollMarginTop: 96 } : undefined}
       >
-        {!detailMode && (
-          <div className={merchStyles.intro}>
-            <p className={merchStyles.storeIntro}>
-              Neural Steel Apparel, Headwear, Table Gear, And Lifestyle Products Are Created After
-              Purchase, Then Packed And Shipped Directly By A Fulfillment Partner. We Never Hold Or
-              Ship Inventory.
-            </p>
-            {isOperator && (
-              <div className={merchStyles.operatorRow}>
-                <Link href="/hub/merch-store/fulfillment" className={merchStyles.operatorLink}>
-                  Open Protected Fulfillment Queue
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-
         {detailMode && (
           <div role="status" aria-live="polite" className={merchStyles.detailStatus}>
-            <span>
-              Choose An Available Option And Quantity. Merchandise Is Paid By Card.
-            </span>
+            <h2 className={merchStyles.productTitle}>Choose Your Options</h2>
           </div>
         )}
 
@@ -1619,13 +1650,13 @@ export default function MerchStore({
                 autoComplete="off"
                 spellCheck={false}
                 onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
-                placeholder="Search Marketplace Gear"
+                placeholder="Search Gear"
                 aria-label="Search Marketplace Gear"
                 className={merchStyles.searchInput}
               />
             </label>
             <label className={merchStyles.sortControl}>
-              Sort Products
+              <span className="sr-only">Sort Products</span>
               <select
                 value={sortMode}
                 onChange={(event) => setSortMode(event.target.value)}
@@ -1651,12 +1682,16 @@ export default function MerchStore({
                   aria-pressed={categoryFilter === category}
                   className={`${merchStyles.categoryControl} ${categoryFilter === category ? merchStyles.categoryControlSelected : ''}`}
                 >
-                  {category === 'all' ? 'All Categories' : categoryLabel(category)}
+                  {category === 'all' ? 'All' : category === 'headwear' ? 'Hats' : category === 'tabletop' ? 'Table Gear' : categoryLabel(category)}
                 </button>
               ))}
             </div>
             <div aria-live="polite" className={merchStyles.resultCount}>
-              Showing {pagedProducts.length} Of {visibleProducts.length} Matching Products
+              {visibleProducts.filter((p) => !p.preview).length} Products · {visibleProducts.filter((p) => p.preview).length} Previews
+              {(categoryFilter !== 'all' || searchQuery) && (
+                <button type="button" className={merchStyles.categoryControl}
+                  onClick={() => { setSearchQuery(''); setCategoryFilter('all'); }}>Clear Filters</button>
+              )}
             </div>
           </section>
         )}
@@ -1664,8 +1699,7 @@ export default function MerchStore({
         {usingFallback && loadError && (
           <div role="alert" className={merchStyles.catalogAlert}>
             <span className={merchStyles.catalogAlertCopy}>
-              {marketplaceCopy(loadError)}: Showing The Standard Lineup. Live Fulfillment Options
-              Are Required Before Checkout.
+              {marketplaceCopy(loadError)}: Live Availability Is Required Before Checkout.
             </span>
             <button
               type="button"
@@ -1693,35 +1727,43 @@ export default function MerchStore({
           </div>
         )}
 
-        {!loading && products.length > 0 && visibleProducts.length === 0 && (
+        {!loading && visibleProducts.length === 0 && (
           <div role="status" className={merchStyles.emptyState}>
-            No Products Match Those Filters. Clear The Search Or Choose All Categories.
+            {detailMode ? 'This Item Is Not Currently Listed.' : 'No Matches. Try A Different Search Or Clear Filters.'}
           </div>
         )}
 
         {sections.map((section) => (
           <section key={section.key} className={merchStyles.categorySection}>
             {!detailMode && <h3 className={merchStyles.categoryTitle}>{section.label}</h3>}
-            <div className={merchStyles.productGrid}>
-              {section.items.map((product, productIndex) => (
-                <MerchProductCard
-                  key={product.key}
-                  product={product}
-                  balance={balance}
-                  hasUser={!!user?.id}
-                  cartReady={authResolved}
-                  busyKey={busyKey}
-                  wishlistBusyKey={wishlistBusyKey}
-                  isWishlisted={wishlistIds.has(product.catalogId || product.key)}
-                  onToggleWishlist={toggleWishlist}
-                  onAddToCart={handleAddToCart}
-                  onBuyCard={handleBuyCard}
-                  onBuyDiamonds={handleBuyDiamonds}
-                  mediaPriority={section.key === sections[0]?.key && productIndex < 2}
-                  headingLevel={detailMode ? 3 : 4}
-                />
-              ))}
-            </div>
+            {section.key === 'previews' ? (
+              <>
+                <p className={merchStyles.previewNote}>Explore The Concepts. These Items Are Not For Sale.</p>
+                <PreviewCollection items={section.items} />
+              </>
+            ) : (
+              <div className={merchStyles.productGrid}>
+                {section.items.map((product, productIndex) => (
+                  <MerchProductCard
+                    key={product.key}
+                    product={product}
+                    balance={balance}
+                    hasUser={!!user?.id}
+                    cartReady={authResolved}
+                    busyKey={busyKey}
+                    wishlistBusyKey={wishlistBusyKey}
+                    isWishlisted={wishlistIds.has(product.catalogId || product.key)}
+                    onToggleWishlist={toggleWishlist}
+                    onAddToCart={handleAddToCart}
+                    onBuyCard={handleBuyCard}
+                    onBuyDiamonds={handleBuyDiamonds}
+                    mediaPriority={section.key === sections[0]?.key && productIndex < 2}
+                    detailMode={detailMode}
+                    headingLevel={detailMode ? 3 : 4}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         ))}
 
@@ -1745,11 +1787,26 @@ export default function MerchStore({
           </div>
         )}
 
-        {!detailMode && products.length > 0 && (
-          <p className={merchStyles.legalCopy}>
-            Merchandise Orders Ship To The United States And Canada. A Shipping Address Is
-            Collected Securely Before A Physical Order Is Placed.
-          </p>
+        {!detailMode && (
+          <section className={merchStyles.faq}>
+            <h3 className={merchStyles.categoryTitle}>Orders And Shipping</h3>
+            <details><summary>How Do I Order?</summary>
+              <p>Open A Product To Choose Its Size And Quantity. Add It To Your Cart Or Pay By Card. Diamonds Cannot Buy Merchandise.</p>
+            </details>
+            <details><summary>Where Can I Ship My Order?</summary>
+              <p>Merchandise Orders Ship To The United States And Canada. Enter Your Shipping Address At Checkout.</p>
+            </details>
+            <details><summary>Where Is My Order?</summary>
+              <p>Check <Link href="/hub/diamond-store/orders">Orders</Link> For Your Receipt And Current Status. Contact <Link href="/hub/help">Support</Link> With Your Order Number If You Need Help.</p>
+            </details>
+            {isOperator && (
+              <div className={merchStyles.operatorRow}>
+                <Link href="/hub/merch-store/fulfillment" className={merchStyles.operatorLink}>
+                  Open Protected Fulfillment Queue
+                </Link>
+              </div>
+            )}
+          </section>
         )}
       </div>
 
