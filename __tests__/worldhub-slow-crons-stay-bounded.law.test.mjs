@@ -19,6 +19,7 @@
 //        exclusion across 200+ VIP datasets. There is no `$10` first month
 //        (Dan, 2026-12-25): a returning monthly member is an ordinary monthly
 //        member, and the stipend reads no ledger for one.
+import { REQUIRED_EVENTS, WEBHOOK_URL, ensureStripeWebhookEvents } from '../pages/api/store/webhooks/stripe-ensure.js';
 import test from 'node:test';
 import { paidCharge, paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
@@ -277,6 +278,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     lifetimeGrantRpcs: 0,
     expiryRpcs: 0,
     stripeRetrieves: 0,
+    webhookLists: 0,
   };
 
   function resetCounters() {
@@ -285,6 +287,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     counts.lifetimeGrantRpcs = 0;
     counts.expiryRpcs = 0;
     counts.stripeRetrieves = 0;
+    counts.webhookLists = 0;
     stripePeakConcurrency = 0;
   }
 
@@ -298,6 +301,12 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
           await sleep(15);
           stripeInFlight -= 1;
           return stripeSubsById.get(subId) || null;
+        },
+      },
+      webhookEndpoints: {
+        async list() {
+          counts.webhookLists += 1;
+          return { data: [{ id: 'we_1', url: WEBHOOK_URL, status: 'enabled', enabled_events: REQUIRED_EVENTS }] };
         },
       },
     };
@@ -403,6 +412,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     validateCronAuth: () => true,
     withCronHealth: (name, fn) => { wrappedName = name; return fn; },
     Stripe: fakeStripe,
+    ensureStripeWebhookEvents,
     isVipIntroSubscription, hasCapturedVipPayment, fullVipPrice,
   });
 
@@ -423,6 +433,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
   // included, so this job asks Stripe nothing and pays no monthly member.
   assert.equal(res1.body.stats.monthlyPaidByInvoice, 45);
   assert.equal(counts.stripeRetrieves, 0);
+  assert.equal(counts.webhookLists, 1, 'one Stripe read a run confirms every event is sent');
   assert.equal(Object.hasOwn(res1.body.stats, 'comebackPeriodSkipped'), false, 'no $10 month exists to skip');
   assert.equal(res1.body.stats.eligible, 160, 'the 160 yearly members');
   assert.equal(res1.body.stats.awarded, 160);
