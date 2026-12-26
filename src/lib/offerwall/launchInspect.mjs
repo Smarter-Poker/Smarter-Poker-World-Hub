@@ -71,6 +71,14 @@ export const ALLOWED_PARTNER_CLICK_HOSTS = Object.freeze([
   'tapresearch.com',
   'www.tapresearch.com',
   'theoremreach.com',
+  'api.wall.torox.io',
+  'prmin.net',
+  'wall.bradium.com',
+  'bradium.com',
+  'perkox.com',
+  'wall.perkox.com',
+  'tracking.perkox.com',
+  'api.perkox.com',
 ]);
 
 export function allowedStoreUrl(raw) {

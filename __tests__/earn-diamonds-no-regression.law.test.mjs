@@ -54,6 +54,9 @@ import ogadsAdapter, {
 } from '../src/lib/offerwall/adapters/ogads.mjs';
 import { OFFER_LIMIT as GEMIAD_LIMIT } from '../src/lib/offerwall/adapters/gemiad.mjs';
 import { OFFER_LIMIT as MYLEAD_LIMIT } from '../src/lib/offerwall/adapters/mylead.mjs';
+import { OFFER_LIMIT as TOROX_LIMIT } from '../src/lib/offerwall/adapters/torox.mjs';
+import { OFFER_LIMIT as PERKOX_LIMIT } from '../src/lib/offerwall/adapters/perkox.mjs';
+import { OFFER_LIMIT as PRIME_LIMIT } from '../src/lib/offerwall/adapters/primesurveys.mjs';
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import {
   detectPartnerAnomalies,
@@ -113,6 +116,9 @@ test('LAW 1: every partner adapter and catalog fetcher has OFFER_LIMIT >= 1000',
   assert.ok(OGADS_LIMIT >= 1000, `ogads OFFER_LIMIT=${OGADS_LIMIT}`);
   assert.ok(GEMIAD_LIMIT >= 1000, `gemiad OFFER_LIMIT=${GEMIAD_LIMIT}`);
   assert.ok(MYLEAD_LIMIT >= 1000, `mylead OFFER_LIMIT=${MYLEAD_LIMIT}`);
+  assert.ok(TOROX_LIMIT >= 1000, `torox OFFER_LIMIT=${TOROX_LIMIT}`);
+  assert.ok(PERKOX_LIMIT >= 1000, `perkox OFFER_LIMIT=${PERKOX_LIMIT}`);
+  assert.ok(PRIME_LIMIT >= 1000, `primesurveys OFFER_LIMIT=${PRIME_LIMIT}`);
 });
 
 test('LAW 2: AdMantum and Offery omit single-device choke by default and honor strictDevice', () => {

@@ -31,9 +31,13 @@ const ENV = {
   RAPIDOREACH_APP_ID: 'ra', RAPIDOREACH_APP_KEY: 'rk', RAPIDOREACH_SECRET: 'rs',
   OGADS_API_KEY: 'og', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
   MYLEAD_POSTBACK_SECRET: 'ml',
-  CPX_APP_ID: '7', CPX_SECURE_HASH: 'cx',
+  CPX_APP_ID: '7', CPX_SECURE_HASH: 'cx', CPX_ENABLED: '1',
   BITLABS_API_TOKEN: 'bt', BITLABS_APP_SECRET: 'bs',
   PRIME_SURVEYS_APP_KEY: 'pk', PRIME_SURVEYS_POSTBACK_SECRET: 'ps',
+  PRIME_SURVEYS_API_TOKEN: 'pt',
+  TOROX_PLACEMENT_ID: '1', TOROX_APP_TOKEN: 'tx',
+  BRADIUM_WALL_ID: 'OW-1', BRADIUM_WHSEC: 'bw', BRADIUM_PUBLISHER_ID: 'PUB-1',
+  PERKOX_POSTBACK_SECRET: 'px',
 };
 
 test('every adapter file is bundled, and nothing looks a module up on disk', () => {
@@ -295,6 +299,7 @@ test('CPX surveys are asked for one player and never enter the shared catalog', 
     ] }) };
   };
   const offers = await cpxAdapter.fetchOffers({ env: ENV, userId: USER, ip: '24.1.1.1', userAgent: 'x', fetchImpl });
+  assert.deepEqual(await cpxAdapter.fetchOffers({ env: { ...ENV, CPX_ENABLED: '0' }, userId: USER, ip: '24.1.1.1', fetchImpl: () => { throw new Error('asked while off'); } }), []);
   assert.deepEqual(offers.map((offer) => [offer.id, offer.payoutDiamonds, offer.rating]), [['1', 81, 4.4]]);
   assert.equal(asked.searchParams.get('ext_user_id'), USER);
   assert.equal(asked.searchParams.get('subid_1'), USER);
