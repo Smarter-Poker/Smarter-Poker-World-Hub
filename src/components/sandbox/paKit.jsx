@@ -145,8 +145,10 @@ export function PAStyles() {
             }
             .pa-disclosure {
                 border: 3px solid transparent;
-                border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-                border-radius: ${R.md}px;
+                border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+                outline: var(--sd-body-outline);
+                outline-offset: var(--sd-body-offset);
+                border-radius: var(--sd-body-radius, ${R.md}px);
                 background: linear-gradient(155deg, #162b40 0%, #0b1c2c 46%, #050e18 90%);
                 overflow: clip;
             }
@@ -242,8 +244,10 @@ export function PAStyles() {
             .pa-chart-panel {
                 position: relative; overflow: hidden;
                 border: 5px solid transparent !important;
-                border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;
-                border-radius: ${R.md}px !important;
+                border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch) !important;
+                outline: var(--sd-body-outline) !important;
+                outline-offset: var(--sd-body-offset) !important;
+                border-radius: var(--sd-body-radius, ${R.md}px) !important;
                 background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) !important;
                 box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
             }
