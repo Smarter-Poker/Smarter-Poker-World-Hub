@@ -11,6 +11,7 @@ const LANES = [
   ] },
   { id: 'referral', title: 'With A Referral Code', steps: [
     ['opening', 'Saw The Opening'], ['offer', 'Saw The Offer'], ['phone_verified', 'Verified Their Phone'],
+    ['tutorial', 'Started The Tutorial'],
   ] },
 ];
 

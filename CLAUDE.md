@@ -567,6 +567,10 @@ two actions and is enforced on the server by `refuseWithoutLivesAccess`
 `/api/live/start-stream` and `/api/live/comment`. No viewer route, the Lives
 page, the stream list or the player may ask the gate. Liking and sharing are
 free. Pinned by `__tests__/watching-lives-is-free.law.test.mjs`.
+A Lives read never joins `profiles`: a signed-out visitor may not read it, so the
+page said "No Lives Yet" over 11 recordings and joining said "Stream not found".
+Names come from `/api/live/broadcasters` through `attachBroadcasters`. Pinned by
+`__tests__/lives-show-broadcasters-to-every-visitor.law.test.mjs`.
 
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
@@ -1135,6 +1139,9 @@ GitHub's environment to execute:
   screens (CLAUDE.md 10.73) with every account, API and tracker request answered
   or refused in the browser, so it signs nobody up and writes nothing, and opens
   or closes one `first-sign-in-live` GitHub issue.
+  A third job since 2026-12-26, `live-schema`, reads production's tables and columns
+  and fails when the app asks for one that is not there (issue label `live-schema`).
+  Read only. Pinned by `__tests__/the-app-is-compared-with-the-live-schema.law.test.mjs`.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the

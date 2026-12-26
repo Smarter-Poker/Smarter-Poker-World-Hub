@@ -50,6 +50,7 @@ export default function GlobalNotificationPrompt() {
     const router = useRouter();
     const [userId, setUserId] = useState(null);
     const [verifiedPhoneOwner, setVerifiedPhoneOwner] = useState(null);
+    const [accountCreatedAt, setAccountCreatedAt] = useState(null);
 
     useEffect(() => {
         // Read from the auth cache first to avoid the Supabase locks AbortError.
@@ -86,7 +87,7 @@ export default function GlobalNotificationPrompt() {
                 let skipped = false;
                 try { skipped = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
                 const settled = !error && data && pushAskMaySettle(data, { skipped });
-                if (active && request === version) setVerifiedPhoneOwner(settled ? userId : null);
+                if (active && request === version) { setAccountCreatedAt(data?.created_at || null); setVerifiedPhoneOwner(settled ? userId : null); }
             } catch { if (active && request === version) setVerifiedPhoneOwner(null); }
         };
         void readPhone();
@@ -99,7 +100,7 @@ export default function GlobalNotificationPrompt() {
     return (
         <>
             <PushSubscriptionSync />
-            {!suppressed && verifiedPhoneOwner === userId && <FirstRunNotificationPrompt userId={userId} />}
+            {!suppressed && verifiedPhoneOwner === userId && <FirstRunNotificationPrompt userId={userId} accountCreatedAt={accountCreatedAt} />}
         </>
     );
 }
