@@ -67,7 +67,7 @@ land as steps inside `club-stats-maintenance` rather than as new routes.
 | `13:00` | `push-health` | Observer | Push delivery health snapshot. |
 | `Mon 10:30` | `rakeback-period-settle` | Genuine | `settle_club_rakeback`. Pays money on a weekly window. |
 | `:20 hourly` | `restriction-maintenance` | Genuine (prune) + cosmetic (expire) | `fn_ca_restriction_observation_prune` delivers a promised retention policy and is genuine. `fn_ca_restriction_expire_sweep` changes no behaviour by its own documentation: `fn_ca_player_restricted` already treats a run-out row as not binding. It buys an honest console list, not enforcement. |
-| `*/3 days 09:30` | `social-page-completion-nudge` | Genuine | Sends nudges; writes notifications. |
+| `*/3 days 17:30` | `social-page-completion-nudge` | Genuine | Sends nudges through the promotional gate; writes notifications. |
 | `7,22,37,52` | `spin-sweep` | **Compensation** + Genuine + Observer | Three separate things. See the section below. |
 | every 5 min at `:3..:58` | `table-socket-probe` | Observer | `fn_probe_table_candidate`, `fn_platform_frozen`. Asks whether a player can hold a table; writes probe results. |
 | `*/1` | `transcode-videos` | Genuine | Drains the transcode queue. |

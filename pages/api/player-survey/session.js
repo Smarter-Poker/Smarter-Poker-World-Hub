@@ -101,7 +101,7 @@ export default async function handler(req, res) {
     const nextAttempt = Number(row.attempt_count || 0) + 1;
     const seed = newSeed();
     const order = buildAttemptOrder(seed).map((q) => q.id);
-    const { data: attempt, error: attemptErr } = await db.from('player_profile_survey_attempts').insert({
+    let { data: attempt, error: attemptErr } = await db.from('player_profile_survey_attempts').insert({
       user_id: userId,
       attempt_number: nextAttempt,
       survey_version: SURVEY_VERSION,
@@ -110,6 +110,16 @@ export default async function handler(req, res) {
       started_at: now,
       shown_at: { [order[0]]: now },
     }).select('*').maybeSingle();
+    if (attemptErr?.code === '23505') {
+      // An earlier try stored this attempt and then failed to count it. It is the same attempt.
+      ({ data: attempt, error: attemptErr } = await db
+        .from('player_profile_survey_attempts')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('attempt_number', nextAttempt)
+        .maybeSingle());
+      if (!attemptErr && !attempt) throw new Error('stored attempt not found');
+    }
     if (attemptErr) throw attemptErr;
     const { error: updateErr } = await db.from('player_profile_survey').update({
       status: 'in_progress',

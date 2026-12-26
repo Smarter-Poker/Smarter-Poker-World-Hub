@@ -887,6 +887,8 @@
     "training-specialty-pages-phase-7.test.mjs": "run by npm script prebuild",
     "training-spot-study-authority.test.mjs": "run by npm script test:training:phase6-authority",
     "training-spot-trainer-launcher-authority.test.mjs": "run by npm script test:training:phase6-authority",
+    "training-standalone-concept-delivery-part-2.test.mjs": "run by npm script test:training:phase6-authority",
+    "training-standalone-concept-delivery-part-3.test.mjs": "run by npm script test:training:phase6-authority",
     "training-standalone-concept-delivery.test.mjs": "run by npm script test:training:phase6-authority",
     "training-streak-authority-read.test.mjs": "run by npm script test:training:phase6-authority",
     "training-streak-entitlement-contract.test.mjs": "run by npm script test:training:phase6-authority",

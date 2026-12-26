@@ -47,7 +47,38 @@ test('open pages, players and rooms answer; private, banned, closed and missing 
   assert.ok(!JSON.stringify(body).includes('Secret'));
   const asMember = await ask(['page:' + PRIVATE], { db: database([], { club_members: [{ club_id: 'c' }] }) });
   assert.equal(asMember.body.found['page:' + PRIVATE].name, 'Secret', 'a member of the linked club can open it, so it is not gone');
-  assert.equal((await ask(['page:' + PRIVATE], { db: database(['club_members']) })).statusCode, 503, 'membership that could not be read is not a no');
+});
+
+test('one page that could not be checked is neither found nor gone, and the rest still answer', async () => {
+  const { statusCode, body } = await ask(['page:' + PRIVATE, 'page:' + OPEN, 'page:' + LOST], { db: database(['club_members']) });
+  assert.equal(statusCode, 200);
+  assert.deepEqual([Object.keys(body.found), plain(body.gone)], [['page:' + OPEN, 'page:' + MINE], ['page:' + LOST]]);
+});
+
+test('a private page asks for this viewer, a current member, and this venue by its number', async () => {
+  const { maySeePrivatePage } = privatePageViewer;
+  const seen = [];
+  const db = (rows, broken = []) => ({ from: table => {
+    const tests = [];
+    const query = { select: () => query, eq: (column, value) => { seen.push([table, column, value]); tests.push(row => row[column] === value); return query; },
+      in: (column, values) => { tests.push(row => values.includes(row[column])); return query; },
+      or: text => { const ids = text.split(',').map(part => part.split('.eq.')); tests.push(row => ids.some(([column, value]) => row[column] === value)); return query; },
+      limit: async () => (broken.includes(table) ? { data: null, error: new Error('offline') } : { data: (rows[table] ?? []).filter(row => tests.every(ok => ok(row))), error: null }) };
+    return query;
+  } });
+  const page = { owner_id: 'x', linked_entity_type: 'club', linked_entity_id: 'c', linked_venue_id: '7' };
+  const member = (status, user_id = ME) => ({ club_members: [{ club_id: 'c', user_id, status }] });
+  const staff = { commander_staff: [{ venue_id: 7, is_active: true, linked_user_id: ME }] };
+  for (const [status, allowed] of [['active', true], ['approved', true], ['pending', false], ['banned', false]]) {
+    assert.equal(await maySeePrivatePage(db(member(status)), ME, page), allowed, status);
+  }
+  assert.equal(await maySeePrivatePage(db(member('active', 'someone')), ME, page), false);
+  assert.equal(await maySeePrivatePage(db(staff), ME, page), true);
+  assert.equal(await maySeePrivatePage(db(staff, ['club_members', 'venue_managers']), ME, page), true, 'one yes is enough');
+  await assert.rejects(maySeePrivatePage(db({}, ['club_members']), ME, page), 'not knowing is not a no');
+  seen.length = 0;
+  assert.equal(await maySeePrivatePage(db(staff), ME, { ...page, linked_venue_id: ME }), false);
+  assert.ok(!seen.some(([, column]) => column === 'venue_id'), 'both staff tables hold a number, and asking with a uuid is an error');
 });
 
 test('a failed read never calls a pin gone, and a failed live count never hides one', async () => {

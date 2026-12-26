@@ -47,6 +47,8 @@ const MUTED = 'muted by the player in notification settings';
 export const DUPLICATE_PHONE = 'duplicate_phone';
 const FINAL_SMS = new Set([UNDIALABLE, SMS_TIMED_OUT, MUTED, DUPLICATE_PHONE]);
 const FINAL_EMAIL = new Set([MUTED]);
+/** The gate's word for the player's own choice (promoLimit.mjs): never asked again. */
+const refusedByPlayer = (err) => String(err || '').startsWith('not sent: ');
 const isTimeout = (err) => /timeout|timed out|aborted|AbortError/i.test(String(err || ''));
 /** Where every welcome-back email's unsubscribe link and List-Unsubscribe header point. */
 export const UNSUBSCRIBE_URL = 'https://smarter.poker/hub/settings/notifications';
@@ -59,13 +61,14 @@ export const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT }) {
     const name = username || 'there';
     const where = club ? `your ${club} wallet` : 'your club wallet';
-    const subject = `${fmtChips(amount)} free chips are waiting for you, ${name}`;
+    // Sent after the chips land, sometimes the next morning: it never says they have not played.
+    const subject = `${fmtChips(amount)} Free Chips Were Added To Your ${club ? `${club} ` : 'Club '}Wallet, ${name}`;
     const text = [
         `Hi ${name},`,
         '',
-        `You signed up for Smarter.Poker but have not played a hand yet, so the Midway Union just added ${fmtChips(amount)} free chips to ${where}.`,
+        `The Midway Union added ${fmtChips(amount)} free chips to ${where}.`,
         '',
-        `Sit down and play your first hand: ${WELCOME_URL}`,
+        `Pick a game and sit down: ${WELCOME_URL}`,
         '',
         'See you at the tables,',
         'Smarter.Poker',
@@ -78,10 +81,10 @@ export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT 
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070a;"><tr><td align="center" style="padding:28px 12px;">`
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b0f14;border-radius:12px;"><tr><td style="padding:30px 26px;">`
         + `<div style="color:#4fc1b3;font-size:18px;font-weight:800;letter-spacing:3px;">SMARTER.POKER</div>`
-        + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(fmtChips(amount))} Free Chips Are Waiting For You</div>`
-        + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, you signed up for Smarter.Poker but have not played a hand yet, so the Midway Union just added <b>${esc(fmtChips(amount))} free chips</b> to ${esc(where)}.</div>`
-        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Your First Hand</a>`
-        + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Chips are already in your wallet. Open Club Arena, pick a game and sit down.</div>`
+        + `<div style="padding:18px 0 6px 0;color:#ffffff;font-size:22px;font-weight:800;">${esc(fmtChips(amount))} Free Chips Added To Your Wallet</div>`
+        + `<div style="padding:0 0 16px 0;font-size:15px;line-height:1.55;">Hi ${esc(name)}, the Midway Union added <b>${esc(fmtChips(amount))} free chips</b> to ${esc(where)}.</div>`
+        + `<a href="${WELCOME_URL}" style="display:inline-block;background:#4fc1b3;color:#05221f;text-decoration:none;font-weight:700;font-size:15px;padding:14px 24px;border-radius:8px;">Play Now</a>`
+        + `<div style="padding:22px 0 0 0;color:#8a97a8;font-size:12px;line-height:1.6;">Open Club Arena, pick a game and sit down.</div>`
         + unsubscribeFootHtml()
         + `</td></tr></table></td></tr></table></body></html>`;
     return { subject, text, html };
@@ -89,7 +92,7 @@ export function welcomeBackEmail({ username, club, amount = WELCOME_BACK_AMOUNT 
 
 export function welcomeBackSms({ username, club, amount = WELCOME_BACK_AMOUNT }) {
     const where = club ? `your ${club} wallet` : 'your club wallet';
-    return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union just landed in ${where}. Play your first hand: ${WELCOME_URL} Reply STOP to opt out.`;
+    return `Smarter.Poker: ${username ? `${username}, ` : ''}${fmtChips(amount)} free chips from the Midway Union were added to ${where}. Pick a game and sit down: ${WELCOME_URL} Reply STOP to opt out.`;
 }
 
 export function shell({ subject, heading, lead, cta, ctaUrl, foot }) {
@@ -212,7 +215,7 @@ export const SEND_BUDGET_MS = 240000;
 export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log = () => {}, deadline = Date.now() + SEND_BUDGET_MS } = {}) {
     const textedPhones = new Set();
     const summary = { awarded: 0, no_club: 0, failed: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, texts_skipped_no_phone: 0, retried: 0,
-        club_nudges: 0, play_nudges: 0, nudge_emails_sent: 0, nudge_emails_failed: 0, nudge_texts_sent: 0, nudge_texts_failed: 0, nudges_held: 0, deferred: 0, muted: 0, nudges: [], players: [], errors: [] };
+        club_nudges: 0, play_nudges: 0, nudge_emails_sent: 0, nudge_emails_failed: 0, nudge_texts_sent: 0, nudge_texts_failed: 0, nudges_held: 0, held: 0, blocked: 0, deferred: 0, muted: 0, nudges: [], players: [], errors: [] };
     const outOfTime = () => Date.now() >= deadline;
 
     const { data: run, error } = await sb.rpc('fn_sp_signup_welcome_back_run', { p_limit: limit });
@@ -262,8 +265,8 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
         const fresh = new Date(p.awarded_at).getTime() > dayAgo;
         const quietForADay = !p.updated_at || new Date(p.updated_at).getTime() < dueAgain;
         const retryable = (err) => !err || fresh || quietForADay;
-        const needEmail = !!p.email && !p.email_sent_at && !FINAL_EMAIL.has(p.email_error) && retryable(p.email_error);
-        const needSms = !!p.phone && !p.sms_sent_at && !FINAL_SMS.has(p.sms_error) && retryable(p.sms_error);
+        const needEmail = !!p.email && !p.email_sent_at && !FINAL_EMAIL.has(p.email_error) && !refusedByPlayer(p.email_error) && retryable(p.email_error);
+        const needSms = !!p.phone && !p.sms_sent_at && !FINAL_SMS.has(p.sms_error) && !refusedByPlayer(p.sms_error) && retryable(p.sms_error);
         if (!needEmail && !needSms) continue;
         todo.set(p.user_id, { ...p, needEmail, needSms, source: 'retry' });
         summary.retried++;
@@ -321,9 +324,13 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             else {
                 const msg = welcomeBackEmail({ username: t.username, club: t.club, amount });
                 const r = await sendEmail({ to: [t.email], subject: msg.subject, html: msg.html, text: msg.text, idempotencyKey: `welcome-back-${t.user_id}`, from: WELCOME_BACK_FROM, headers: unsubscribeHeaders() });
-                entry.email = r.ok ? 'sent' : `failed: ${r.error}`;
-                if (r.ok) summary.emails_sent++; else summary.emails_failed++;
-                await mark(t.user_id, 'email', !!r.ok, r.ok ? null : r.error);
+                // Held for the morning: no receipt, so the next hourly run asks again.
+                if (r.held) { entry.email = 'held'; summary.held++; }
+                else {
+                    entry.email = r.ok ? 'sent' : r.blocked ? r.error : `failed: ${r.error}`;
+                    if (r.ok) summary.emails_sent++; else if (r.blocked) summary.blocked++; else summary.emails_failed++;
+                    await mark(t.user_id, 'email', !!r.ok, r.ok ? null : r.error);
+                }
             }
         }
 
@@ -339,9 +346,12 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             } else {
                 textedPhones.add(`welcome:${to}`);
                 const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to, sb, messageKey: `welcome-back-${t.user_id}` });
-                entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
-                if (r.ok) summary.texts_sent++; else summary.texts_failed++;
-                await mark(t.user_id, 'sms', !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));
+                if (r.held) { entry.text = 'held'; summary.held++; }
+                else {
+                    entry.text = r.ok ? 'sent' : r.blocked ? r.error : `failed: ${r.error}`;
+                    if (r.ok) summary.texts_sent++; else if (r.blocked) summary.blocked++; else summary.texts_failed++;
+                    await mark(t.user_id, 'sms', !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));
+                }
             }
         }
         summary.players.push(entry);
@@ -373,8 +383,8 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             const fresh = new Date(at).getTime() > dayAgo;
             if (new Date(at).getTime() < Date.now() - 7 * 86400000) continue;
             const retryable = (err) => !err || fresh || quietForADay;
-            const needEmail = !!p.email && !p[`${kind}_nudge_email_at`] && !FINAL_EMAIL.has(p[`${kind}_nudge_email_error`]) && retryable(p[`${kind}_nudge_email_error`]);
-            const needSms = !!p.phone && !p[`${kind}_nudge_sms_at`] && !FINAL_SMS.has(p[`${kind}_nudge_sms_error`]) && retryable(p[`${kind}_nudge_sms_error`]);
+            const needEmail = !!p.email && !p[`${kind}_nudge_email_at`] && !FINAL_EMAIL.has(p[`${kind}_nudge_email_error`]) && !refusedByPlayer(p[`${kind}_nudge_email_error`]) && retryable(p[`${kind}_nudge_email_error`]);
+            const needSms = !!p.phone && !p[`${kind}_nudge_sms_at`] && !FINAL_SMS.has(p[`${kind}_nudge_sms_error`]) && !refusedByPlayer(p[`${kind}_nudge_sms_error`]) && retryable(p[`${kind}_nudge_sms_error`]);
             if (!needEmail && !needSms) continue;
             nudgeTodo.push({ kind, user_id: p.user_id, email: p.email, phone: p.phone, club_id: p.club_id, amount: p.amount, needEmail, needSms, source: 'retry' });
             seen.add(`${kind}:${p.user_id}`);
@@ -449,8 +459,8 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 // Held for the one-a-day limit: no receipt, so the next hour asks again.
                 if (r.held) { entry.email = 'held'; summary.nudges_held++; }
                 else {
-                    entry.email = r.ok ? 'sent' : `failed: ${r.error}`;
-                    if (r.ok) summary.nudge_emails_sent++; else summary.nudge_emails_failed++;
+                    entry.email = r.ok ? 'sent' : r.blocked ? r.error : `failed: ${r.error}`;
+                    if (r.ok) summary.nudge_emails_sent++; else if (r.blocked) summary.blocked++; else summary.nudge_emails_failed++;
                     await mark(t.user_id, `${t.kind}_nudge_email`, !!r.ok, r.ok ? null : r.error);
                 }
             }
@@ -468,8 +478,8 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
                 const r = await sendSms(smsBody, { to, sb, messageKey: `welcome-back-${t.kind}-nudge-${t.user_id}` });
                 if (r.held) { entry.text = 'held'; summary.nudges_held++; }
                 else {
-                    entry.text = r.ok ? 'sent' : `failed: ${r.error}`;
-                    if (r.ok) summary.nudge_texts_sent++; else summary.nudge_texts_failed++;
+                    entry.text = r.ok ? 'sent' : r.blocked ? r.error : `failed: ${r.error}`;
+                    if (r.ok) summary.nudge_texts_sent++; else if (r.blocked) summary.blocked++; else summary.nudge_texts_failed++;
                     await mark(t.user_id, `${t.kind}_nudge_sms`, !!r.ok, r.ok ? null : (isTimeout(r.error) ? SMS_TIMED_OUT : r.error));
                 }
             }

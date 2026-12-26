@@ -631,7 +631,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Do I Keep My 500 Bonus Diamonds?',
-    a: 'Yes. The 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay In Your Account. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
+    a: 'Yes. You Get 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal. The Diamonds Stay In Your Account. The 20 Promo Chips Can Be Played Right Away And Expire After 30 Days. Pay Four Times Them In Qualifying Fees Before Then And They Are Yours To Cash Out, From 14 Days After Signup. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
   },
   {
     q: 'Does A New Term Stack With The One I Have?',

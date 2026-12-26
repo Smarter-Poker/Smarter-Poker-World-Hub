@@ -225,3 +225,39 @@ test('Phase 24: source wiring for KINGS CLUB 25-chip migration, join-club, cron,
   const gameEntry = read('src/components/training/TrainingGameEntry.jsx');
   assert.match(gameEntry, /seoMetaDescription/);
 });
+
+test('fifty finished invites never keep a new player out, and a text that timed out is not sent again', async () => {
+  const now = Date.parse('2026-12-26T18:00:00Z');
+  const ago = (days) => new Date(now - days * 86400000).toISOString();
+  const offer = (id, over = {}) => ({ id, user_id: `u-${id}`, club_id: 'c', invite_code: 'ZG9YGMZ', amount: 25, note: '', email_sent_at: null, email_error: null, sms_sent_at: null, sms_error: null, created_at: ago(20), ...over });
+  const offers = [
+    ...Array.from({ length: 30 }, (_, i) => offer(`done-${i}`, { email_sent_at: ago(19), sms_error: 'no_phone', note: 'x [reminder_72h_sent]' })),
+    ...Array.from({ length: 30 }, (_, i) => offer(`refused-${i}`, { email_sent_at: ago(19), sms_error: 'not sent: no permission for promotional texts', note: 'x [reminder_72h_failed]' })),
+    offer('timed-out', { email_sent_at: ago(1), sms_error: 'twilio threw: The operation was aborted due to timeout', created_at: ago(2) }),
+    offer('outage', { email_sent_at: ago(1), sms_error: 'twilio 503: down', created_at: ago(2) }),
+    offer('new', { created_at: ago(1) }),
+  ];
+  const asked = [];
+  const from = (table) => {
+    let ids = null;
+    let ascending = true;
+    const q = {};
+    for (const m of ['select', 'eq', 'or']) q[m] = () => q;
+    q.update = () => ({ eq: async () => ({ error: null }) });
+    q.order = (_c, o) => { ascending = o.ascending; return q; };
+    q.in = (_c, v) => { ids = v; asked.push(v.length); return q; };
+    q.limit = async (n) => ({ data: [...offers].sort((a, b) => (ascending ? 1 : -1) * (Date.parse(a.created_at) - Date.parse(b.created_at))).slice(0, n), error: null });
+    q.then = (done) => done({ data: table === 'profiles' ? ids.map((id) => ({ id, username: id, email: `${id}@gmail.com`, phone: /new|out/.test(id) ? '3122340100' : null })) : [], error: null });
+    return q;
+  };
+  const emails = [];
+  const texts = [];
+  await runKingsClubInviteOffers({ from, rpc: async () => ({ data: { claimed_count: 0 }, error: null }) }, {
+    autoSeedIndependent: false, now,
+    sendEmail: async (m) => { emails.push(m.idempotencyKey); return { ok: true }; },
+    sendSms: async (_b, o) => { texts.push(o.messageKey); return { ok: true }; },
+  });
+  assert.deepEqual(emails, ['kings-club-invite-25:u-new']);
+  assert.deepEqual(texts, ['kings-club-invite-25:u-outage', 'kings-club-invite-25:u-new']);
+  assert.ok(asked.every((n) => n <= 100));
+});

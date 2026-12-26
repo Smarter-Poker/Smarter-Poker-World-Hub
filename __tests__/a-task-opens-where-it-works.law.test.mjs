@@ -15,7 +15,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { fakeReq, fakeRes, loadRoute, withEnv } from './helpers/admin-second-factor-harness.mjs';
-import { clearOfferFeedCache, readOfferFeedCache, writeOfferFeedCache, OFFER_FEED_CACHE_MS } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { clearOfferFeedCache, stampCatalogRowClickUrl, readOfferFeedCache, writeOfferFeedCache, OFFER_FEED_CACHE_MS } from '../src/lib/offerwall/feed/aggregate.mjs';
 import { inspectOfferLaunch, isSurveyLink, launchVerdict, opensInTab } from '../src/lib/offerwall/launchInspect.mjs';
 import { addFailure, MIN_SPAN_MS } from '../src/lib/offerwall/launchFailures.mjs';
 import { clearPlayerSurveys, GRACE_MS, playerSurveys } from '../src/lib/offerwall/playerSurveys.mjs';
@@ -99,13 +99,15 @@ function offersDb(row) {
   } };
 }
 
+const OFFERY_ROW = { id: 'offery:1', provider: 'offery', offer_id: '1', status: 'live', hidden_reason: null, tracking_url: 'https://offery.io/click/k/1/{USER_ID}' };
+
 async function launch(db, { provider = 'offery', offerId = '1', url = `https://offery.io/click/k/1/${USER}`, routes = {}, seen = [] } = {}) {
   const route = await loadRoute('pages/api/offerwall/launch.js', {
     doubles: {
       '../../../src/lib/supabaseServerClient': { createClient: () => db },
       '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
-      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: { ok: false, code: 'task_ended' }, CLOSED_HERE: {} },
     },
     real: ['activity', 'feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'launchInspect', 'launchFailures', 'samePerson', 'listedTerms']
@@ -143,7 +145,7 @@ test('a survey always opens in a tab, and our server never visits it first', asy
 
 test('one failing answer hides nothing; three players an hour apart do; a page that is gone does at once', async () => {
   const url = `https://offery.io/click/k/1/${USER}`;
-  const row = { id: 'offery:1', status: 'live', hidden_reason: null };
+  const row = { ...OFFERY_ROW };
   const failing = () => launch(offersDb(row), { routes: { [url]: 503 } });
   const first = await failing();
   assert.deepEqual([first.statusCode, first.body.code, row.status], [503, 'partner_not_answering', 'live']);
@@ -162,14 +164,25 @@ test('one failing answer hides nothing; three players an hour apart do; a page t
   assert.equal(addFailure({ a: minutes(9), b: minutes(5) }, { userId: 'c', now }).hide, false, 'one short outage');
   assert.equal(addFailure({ a: minutes(26 * 60), b: minutes(70) }, { userId: 'c', now }).hide, false, 'yesterday is forgotten');
 
-  const gone = { id: 'offery:1', status: 'live', hidden_reason: null };
+  const gone = { ...OFFERY_ROW };
   assert.equal((await launch(offersDb(gone), { routes: { [url]: 404 } })).statusCode, 410);
   assert.equal(gone.status, 'hidden');
 
   // An advertiser that turns our server away with a 5xx may open for the player.
-  const shy = { id: 'offery:1', status: 'live', hidden_reason: null };
+  const shy = { ...OFFERY_ROW };
   const opened = await launch(offersDb(shy), { routes: { [url]: 'https://shop.example/', 'https://shop.example/': 503 } });
   assert.deepEqual([opened.statusCode, opened.body.openIn, shy.status], [200, 'tab', 'live']);
+});
+
+test('only our own link for a task is evidence against it', async () => {
+  // Any address on a partner's host that names the player was enough: one 404 hid any task from everybody.
+  const row = { ...OFFERY_ROW };
+  for (const status of [404, 503]) {
+    const url = `https://offery.io/no-such-page/${USER}`;
+    const res = await launch(offersDb(row), { url, routes: { [url]: status } });
+    assert.equal(res.statusCode, status === 404 ? 410 : 503);
+    assert.deepEqual([row.status, row.launch_failures], ['live', undefined], String(status));
+  }
 });
 
 test('a task hidden for its link comes back when the link answers, and not before', async () => {

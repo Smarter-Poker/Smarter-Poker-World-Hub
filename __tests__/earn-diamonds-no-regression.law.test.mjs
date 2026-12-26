@@ -75,6 +75,7 @@ import {
   buildSurveyTargetingParams,
   buildUserOfferHistory,
   clearOfferFeedCache,
+  stampCatalogRowClickUrl,
   computeCreditLatencyStats,
   dedupeOffersByEffectiveYield,
   extractPaidMilestonesByOffer,
@@ -434,7 +435,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
           reportLedgerUnreadable: async () => {},
         },
-        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1465,7 +1466,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         },
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
-        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1581,7 +1582,7 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
   assert.match(settingsUi, /type="checkbox"/);
   assert.match(settingsUi, /<select/);
   assert.doesNotMatch(settingsUi, /JSON\.stringify\(answers\[/);
-  assert.match(settingsUi, /if \(!response\.ok\) return;/);
+  assert.match(settingsUi, /if \(!response\.ok\)/);
 
   // 6. All player-survey API routes set Cache-Control: private, no-store, and answer.js checks DB update error.
   for (const rel of [
@@ -1725,10 +1726,8 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
         },
       },
     }), profileRes);
-    assert.equal(profileRes.statusCode, 200);
-    assert.deepEqual(savedAnswers.hobbies, ['poker', 'sports']);
-    assert.deepEqual(savedAnswers.habit_grid, { play_online: 'often', play_live: 'rarely' });
-    assert.equal(savedAnswers.age_range, '25_34');
+    assert.equal(profileRes.statusCode, 400);
+    assert.equal(savedAnswers, null);
 
     // 9. launch.js does not throw RegExp SyntaxError when provider='['.
     const launchRoute = await loadRoute('pages/api/offerwall/launch.js', {
@@ -1742,7 +1741,10 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
         },
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
-        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': {
+          clearOfferFeedCache: () => {},
+          stampCatalogRowClickUrl: () => '',
+        },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',

@@ -170,8 +170,8 @@ test('ownerNewUserAlert escapes user-controlled HTML fields in alert emails', as
   assert.ok(capturedHtml.includes('&quot;onclick=x'));
 });
 
-test('kingsClubInviteOffers filters SQL for remaining outbound work and orders deterministically', async () => {
-  let sawOrFilter = false;
+// Which offers have work left is decided by inviteOfferWork (the phase 24 law): the old SQL filter kept finished ones.
+test('kingsClubInviteOffers reads the pending offers newest first, so a new player is always among them', async () => {
   let sawOrder = false;
   const mockSb = {
     rpc: async () => ({ data: { claimed_count: 0, failed_count: 0, claimed: [] }, error: null }),
@@ -180,8 +180,7 @@ test('kingsClubInviteOffers filters SQL for remaining outbound work and orders d
         const chain = {
           select: () => chain,
           eq: () => chain,
-          or: (expr) => { sawOrFilter = expr.includes('email_sent_at.is.null') && expr.includes('sms_sent_at.is.null'); return chain; },
-          order: (col, opts) => { sawOrder = col === 'created_at' && opts?.ascending === true; return chain; },
+          order: (col, opts) => { sawOrder = col === 'created_at' && opts?.ascending === false; return chain; },
           limit: async () => ({ data: [], error: null }),
         };
         return chain;
@@ -190,8 +189,7 @@ test('kingsClubInviteOffers filters SQL for remaining outbound work and orders d
     },
   };
   await runKingsClubInviteOffers(mockSb, { sendEmail: async () => ({ ok: true }), sendSms: async () => ({ ok: true }) });
-  assert.equal(sawOrFilter, true, 'must filter pending offers to rows with remaining outbound work');
-  assert.equal(sawOrder, true, 'must order offers deterministically by created_at ASC');
+  assert.equal(sawOrder, true, 'created_at, newest first');
 });
 
 test('admin APIs, ensure-profile, login loop guard, and signup-health UI retain all hardening contracts', () => {

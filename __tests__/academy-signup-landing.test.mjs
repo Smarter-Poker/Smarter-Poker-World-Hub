@@ -97,9 +97,9 @@ test('the callback sends only a brand-new, unreferred account to the welcome pag
   const old = { created_at: new Date(now - 90 * 86_400_000).toISOString(), user_metadata: {}, app_metadata: {} };
   const referred = { ...fresh, user_metadata: { referral_player_number: '1001' } };
   const club = '/hub/club-arena/invite/shark-club?ref=1&i=ZG9YGMZ';
-  const run = ({ user, nextPath = null, inviteDest = null, needsPhone = false, paid = false, query = {} }) => vm.runInNewContext(`${block}\ndest`, {
+  const run = ({ user, nextPath = null, inviteDest = null, needsPhone = false, paid = false, query = {}, ask = null, carried = null }) => vm.runInNewContext(`${block}\ndest`, {
     user, nextPath, inviteDest, newPlayerNeedsPhone: needsPhone, isCommanderOrigin: false, encodeURIComponent,
-    router: { query },
+    router: { query }, askFirstScreen: ask, carriedOffer: carried,
     ACADEMY_SIGNUP_NEXT, newPlayerFirstScreen, isInvitedDestination, playerHasReferral, isBrandNewAccount, signupCameFromReferral, defaultSignupNext,
     firstTouchMetadata: () => (paid ? { utm_medium: 'paid' } : null),
     isSafeRelativePath: (p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//'),
@@ -110,6 +110,7 @@ test('the callback sends only a brand-new, unreferred account to the welcome pag
   assert.equal(run({ user: old }), '/hub', 'a returning player keeps the World Hub');
   assert.equal(run({ user: referred }), '/hub', 'a referral signup keeps its old destination');
   assert.equal(run({ user: fresh, query: { signup_referral: 'ABC' } }), '/hub');
+  assert.equal(run({ user: fresh, carried: 'SUMMER' }), '/hub', 'a promo code carried through Google is an offer');
   assert.equal(run({ user: fresh, nextPath: '/hub/series/1' }), '/hub/welcome?next=%2Fhub%2Fseries%2F1', 'the welcome comes first and remembers where they were headed');
   assert.equal(run({ user: { ...fresh, user_metadata: { club_join_path: '/hub/club-arena/' } }, nextPath: '/hub/club-arena/' }), '/hub/welcome?next=%2Fhub%2Fclub-arena%2F', 'a plain Club Arena address is not a referral');
   assert.equal(run({ user: old, nextPath: '/hub/series/1' }), '/hub/series/1');

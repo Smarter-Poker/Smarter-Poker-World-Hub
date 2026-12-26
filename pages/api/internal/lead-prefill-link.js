@@ -10,6 +10,7 @@
  * `smarter_private.lead_capture_keys` via `service_role`-only RPC
  * `public.fn_service_lead_key_ok`. Fails closed (401) on missing/invalid key.
  */
+import { latestSendTime } from '../../../src/lib/promoCampaigns/sendRules.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
@@ -189,6 +190,30 @@ export default async function handler(req, res) {
       }
     }
 
+    // Close fast 1-click Thank-You-button signup race: if the player already created
+    // their Smarter.Poker account before the Mac watcher synced this lead, backfill
+    // matched_user_id on meta_lead_ads_intake immediately so per-ad attribution never drops.
+    if (targetLeadRow?.leadgen_id && !targetLeadRow.matched_user_id && cleanEmail) {
+      try {
+        const { data: existingProf } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .limit(1)
+          .maybeSingle();
+        if (existingProf?.id) {
+          const { error: matchErr } = await supabase
+            .from('meta_lead_ads_intake')
+            .update({ matched_user_id: existingProf.id, matched_at: new Date().toISOString() })
+            .eq('leadgen_id', targetLeadRow.leadgen_id)
+            .is('matched_user_id', null);
+          if (!matchErr) {
+            targetLeadRow = { ...targetLeadRow, matched_user_id: existingProf.id };
+          }
+        }
+      } catch { /* non-blocking fast-signup attribution backfill */ }
+    }
+
     let followupEligible = Boolean(
       body.skipFollowups !== true
       && cleanEmail
@@ -229,7 +254,7 @@ export default async function handler(req, res) {
           html: d1.html,
           text: d1.text,
           idempotencyKey: d1.idempotencyKey,
-          scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: latestSendTime(nowMs + 24 * 60 * 60 * 1000).toISOString(),
           retryOn429: true,
         });
         if (d1Res.ok && d1Res.id) {
@@ -258,7 +283,7 @@ export default async function handler(req, res) {
           html: d3.html,
           text: d3.text,
           idempotencyKey: d3.idempotencyKey,
-          scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: latestSendTime(nowMs + 71 * 60 * 60 * 1000).toISOString(),
           retryOn429: true,
         });
         if (d3Res.ok && d3Res.id) {

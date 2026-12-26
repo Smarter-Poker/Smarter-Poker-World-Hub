@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { claimChips, claimDestinations, returnLabels, chipAmount, labels, sourceLabels, loadCashier, sendChips } from './messengerChipTransfer.mjs';
+import { isOfficialMessengerAccount } from './dockState.mjs';
 
 const blue = { minHeight: 44, padding: '0 16px', border: '1px solid #83beff', borderRadius: 10,
     cursor: 'pointer', font: '600 14px system-ui', background: 'linear-gradient(#155dbd, #103d86)', color: 'white' };
@@ -12,7 +13,7 @@ const format = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 export default function MessengerChips({ db, viewer, conversation, account }) {
     const recipient = conversation?.otherUser?.id;
-    if (!account?.adminPath || !recipient || !conversation.pokerAlias || conversation.is_group || conversation.isAccounting || conversation.otherUser.is_club_identity || !viewer || viewer === recipient || conversation.isJarvis ||
+    if (!account?.adminPath || !recipient || !conversation.pokerAlias || conversation.is_group || conversation.isAccounting || conversation.otherUser.is_club_identity || isOfficialMessengerAccount(conversation) || !viewer || viewer === recipient || conversation.isJarvis ||
         conversation.kingsManager?.viewerId !== viewer || conversation.kingsManager.playerId !== recipient) return null;
     return <ChipAction key={[viewer, conversation.id, recipient, conversation.pokerAlias].join(':')}
         db={db} viewer={viewer} recipient={recipient} alias={conversation.pokerAlias} />;

@@ -9,7 +9,7 @@ import {
 import { navigationReport } from '../src/lib/admin/hubNavigation.mjs';
 import { validCount } from '../src/lib/hub/navigationCounts.mjs';
 import { gamesStrip, leftClub } from '../src/lib/hub/myGames.mjs';
-import { RECENT_WORLD_CARD_IDS, normalizeRecentWorldVisits, resolveRecentWorldCardId, selectRecentWorldCards } from '../src/state/recentWorldVisits.mjs';
+import { RECENT_WORLD_CARD_IDS, normalizeRecentWorldVisits, recentWorldHeading, resolveRecentWorldCardId, selectRecentWorldCards } from '../src/state/recentWorldVisits.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const JAQK = 'ec9aa5ee-d23f-4397-8c4c-36bc156cda7d';
@@ -182,8 +182,9 @@ test('pins are counted by kind, and only from places and spots on the list', () 
 
 test('saving goes through the shared preference writer and refreshes the live games', () => {
   const hook = read('src/hooks/useHubShortcuts.js');
-  assert.match(hook, /saveHubPreferences\(supabase, userId, current => \{/, 'built on what the account holds at that moment');
-  assert.equal(hook.match(/saveHubPreferences\(/g).length, 1, 'one way to save');
+  // What saving does is run for real in hub-shortcuts-account.test.mjs.
+  assert.match(hook, /await changeShortcuts\(supabase, userId, edit\)/);
+  assert.doesNotMatch(hook, /saveHubPreferences|update_hub_preferences/, 'one way to save');
   assert.match(hook, /dispatchEvent\(new Event\(GAMES_STALE\)\)/);
   assert.match(read('src/hooks/useHubGames.js'), /addEventListener\(GAMES_STALE, again\)/);
   assert.match(read('src/world/WorldHub.tsx'), /dynamic\(\(\) => import\('\.\/HubShortcutsPanel'\)/);
@@ -208,8 +209,6 @@ test('a choice survives a save that failed, and full storage never brings back a
   assert.deepEqual(readShortcuts('u', full).pins, ['news', 'trivia']);
   writeShortcuts('u', { ...EMPTY_SHORTCUTS, pins: ['trivia'] }, box);
   assert.deepEqual(readShortcuts('u', box).pins, ['trivia']);
-  const hook = read('src/hooks/useHubShortcuts.js');
-  assert.match(hook, /if \(!sameChoices\(merged, account\)\) await saveToAccount\(userId\)/, 'what never reached the account is sent on the next visit');
 });
 
 test('a club the player left is marked, and an unread answer never says so', () => {
@@ -245,6 +244,36 @@ test('the strip speaks the chosen language, with that language\'s clock and numb
     for (const text of [main.detail, main.brief, side.title]) assert.doesNotMatch(text, /Tables|Seat|Open|Next|undefined|\{\d\}/, language + ': ' + text);
     assert.notEqual(JSON.stringify({ main, side }), english);
   }
+});
+
+test('a count of one is said as one, in every language', async () => {
+  const { loadTranslation } = await import('../src/lib/hub/display.mjs');
+  const one = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { tables: 1, seats: 1, unionTables: 1 } } };
+  const said = { es: ['1 libre', '1 nueva'], pt: ['1 livre', '1 novo'], fr: ['1 libre', '1 nouveau'], de: ['1 frei', '1 neu'] };
+  for (const [language, [open, fresh]] of Object.entries(said)) {
+    const words = await loadTranslation(language);
+    assert.ok(gamesStrip(one, new Date(), { words, language }).main.brief.endsWith(open), language);
+    assert.equal(placeActivity({ posts: ['2026-12-25T10:00:00Z'] }, '2026-12-24T00:00:00Z', words).short, fresh, language);
+  }
+});
+
+test('the row heading and its button are phrases, never English left in the code', async () => {
+  const { WORDS } = await import('../src/lib/hub/words.mjs');
+  const headings = [[['news'], []], [['news'], ['news']], [['news', 'trivia'], ['news']]].map(([cards, recent]) => recentWorldHeading(cards, recent));
+  assert.deepEqual(headings.map(name => WORDS[name]), ['Start Here', 'Recently Visited', 'Recent And Suggested']);
+  assert.match(read('src/world/WorldHub.tsx'), /phrase\(words, rowHeading\(shortcuts\.pins\) \?\? suggestedHeading\)/);
+  assert.match(read('src/world/WorldHub.tsx'), /editLabel=\{phrase\(words, 'cutTitle'\)\}/);
+  assert.match(read('src/world/RecentWorldCards.jsx'), /aria-label=\{editLabel\}/);
+  // The buttons around the cards: no label or button text is written in one language.
+  for (const file of ['src/world/HubTools.jsx', 'src/world/HubCardGrid.jsx', 'src/world/HubShortcutsPanel.jsx']) {
+    assert.doesNotMatch(read(file), /(?:aria-label|title|placeholder)="|>\s*[A-Z][a-z]+ [A-Z][A-Za-z ]+\s*</, file);
+  }
+});
+
+test('reading the same pins again never moves the reader', () => {
+  const panel = read('src/world/HubShortcutsPanel.jsx');
+  assert.match(panel, /if \(shown\.current === order\) return;/);
+  assert.doesNotMatch(panel, /\.focus\(\)/, 'focus never scrolls the page');
 });
 
 test('a long name in the second box can never take more than half of the strip', () => {

@@ -389,6 +389,7 @@ test('settlePendingSurveyReferrals settles eligible 10-Chip survey referrals ide
 
   function createQuery(table) {
     const filters = [];
+    let window = null;
     const builder = {
       select() { return builder; },
       not(col, op, val) {
@@ -406,6 +407,7 @@ test('settlePendingSurveyReferrals settles eligible 10-Chip survey referrals ide
       },
       order() { return builder; },
       limit() { return builder; },
+      range(from, to) { window = [from, to + 1]; return builder; },
       async insert(payload) {
         if (table === 'player_survey_referral_chip_awards') {
           if (awards.some((a) => a.referee_id === payload.referee_id)) {
@@ -431,7 +433,8 @@ test('settlePendingSurveyReferrals settles eligible 10-Chip survey referrals ide
       else if (table === 'club_members') source = members;
       else if (table === 'club_invite_attributions') source = [];
       else if (table === 'player_survey_referral_chip_awards') source = awards;
-      return source.filter((row) => filters.every((fn) => fn(row)));
+      const found = source.filter((row) => filters.every((fn) => fn(row)));
+      return window ? found.slice(...window) : found;
     }
     return builder;
   }

@@ -46,6 +46,7 @@ export const REQUIRED_EVENTS = [
     'charge.dispute.created',
     'charge.dispute.funds_withdrawn',
     'charge.dispute.closed',
+    'charge.dispute.funds_reinstated',
 ];
 
 // [2026-12-10] Constant-time compares (authorizedAlert); an unset secret
@@ -66,6 +67,38 @@ export function missingEvents(enabled) {
     return REQUIRED_EVENTS.filter((e) => !have.has(e));
 }
 
+/**
+ * Make the endpoint send every event the handler knows, and say what changed.
+ * The daily VIP job calls this too (2026-12-25): an event added to
+ * REQUIRED_EVENTS used to reach us only if somebody remembered to POST here.
+ */
+export async function ensureStripeWebhookEvents(stripe, { livemode = null } = {}) {
+    const list = await stripe.webhookEndpoints.list({ limit: 100 });
+    const endpoint = list.data.find((w) => w.url === WEBHOOK_URL);
+    if (!endpoint) {
+        return {
+            ok: false,
+            livemode,
+            error: 'endpoint_missing',
+            note: `No webhook endpoint for ${WEBHOOK_URL} in this Stripe mode. Create it with scripts/setup-stripe-webhook.js and set STRIPE_WEBHOOK_SECRET.`,
+        };
+    }
+    const missing = missingEvents(endpoint.enabled_events);
+    if (missing.length === 0) {
+        return {
+            ok: true, livemode, endpoint: endpoint.id, status: endpoint.status,
+            changed: false, enabled_events: endpoint.enabled_events,
+        };
+    }
+    const updated = await stripe.webhookEndpoints.update(endpoint.id, {
+        enabled_events: Array.from(new Set([...(endpoint.enabled_events || []), ...missing])),
+    });
+    return {
+        ok: true, livemode, endpoint: updated.id, status: updated.status,
+        changed: true, added: missing, enabled_events: updated.enabled_events,
+    };
+}
+
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST');
@@ -75,32 +108,6 @@ export default async function handler(req, res) {
 
     const key = process.env.STRIPE_SECRET_KEY;
     if (!key) return res.status(503).json({ error: 'stripe_key_missing' });
-    const stripe = new Stripe(key);
-    const livemode = key.startsWith('sk_live_');
-
-    const list = await stripe.webhookEndpoints.list({ limit: 50 });
-    const endpoint = list.data.find((w) => w.url === WEBHOOK_URL);
-    if (!endpoint) {
-        return res.status(404).json({
-            ok: false,
-            livemode,
-            error: 'endpoint_missing',
-            note: `No webhook endpoint for ${WEBHOOK_URL} in this Stripe mode. Create it with scripts/setup-stripe-webhook.js and set STRIPE_WEBHOOK_SECRET.`,
-        });
-    }
-
-    const missing = missingEvents(endpoint.enabled_events);
-    if (missing.length === 0) {
-        return res.status(200).json({
-            ok: true, livemode, endpoint: endpoint.id, status: endpoint.status,
-            changed: false, enabled_events: endpoint.enabled_events,
-        });
-    }
-    const updated = await stripe.webhookEndpoints.update(endpoint.id, {
-        enabled_events: Array.from(new Set([...(endpoint.enabled_events || []), ...missing])),
-    });
-    return res.status(200).json({
-        ok: true, livemode, endpoint: updated.id, status: updated.status,
-        changed: true, added: missing, enabled_events: updated.enabled_events,
-    });
+    const result = await ensureStripeWebhookEvents(new Stripe(key), { livemode: key.startsWith('sk_live_') });
+    return res.status(result.ok ? 200 : 404).json(result);
 }

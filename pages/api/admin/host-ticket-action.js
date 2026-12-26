@@ -32,6 +32,7 @@ import {
     hashEmailVerifyCode,
 } from '../../../src/lib/email/emailVerifyCode.mjs';
 import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { normalizeKingsClubAdOffer } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
@@ -111,6 +112,11 @@ async function deliverTicketReminder(adm, row, nowIso) {
     const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
     let emailSent = false;
     let smsSent = false;
+    let held = false;
+    let refused = '';
+    // A reminder from a host is a promotion: the same hours and the same choices.
+    const gate = createPromoLimit(adm, { sendEmail: sendTransactionalEmail, sendSms });
+    const messageKey = `kings-ticket-ready:${row.id}`;
 
     if (playerEmail) {
         const subject = 'Your Kings Club Tournament Ticket Is Ready On Smarter.Poker';
@@ -130,22 +136,28 @@ async function deliverTicketReminder(adm, row, nowIso) {
           <p style="margin:0 0 18px;"><a href="${escapeHtml(lobbyUrl)}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
           <p style="margin:0;font-size:12px;color:#94a3b8;">Smarter.Poker is a free-to-play social poker platform. No real-money gambling.</p>
         </div>`;
-        const eRes = await sendTransactionalEmail({
+        const eRes = await gate.sendEmail({
+            messageKey,
+            userId: row.user_id,
             to: playerEmail,
             subject,
             html,
             text,
-            idempotencyKey: `kings-ticket-ready:${row.id}`,
+            idempotencyKey: messageKey,
         });
         emailSent = Boolean(eRes && eRes.ok === true);
+        held ||= eRes?.held === true;
+        if (eRes?.blocked) refused = eRes.error;
     }
 
     if (verifiedPhone) {
-        const smsRes = await sendSms(
+        const smsRes = await gate.sendSms(
             `Smarter.Poker Kings Club: ${playerName}, your host Dan has your tournament ticket ready! Open Kings Club: ${lobbyUrl}`,
-            { to: verifiedPhone, sb: adm }
+            { to: verifiedPhone, sb: adm, messageKey, userId: row.user_id }
         );
         smsSent = Boolean(smsRes?.ok);
+        held ||= smsRes?.held === true;
+        if (smsRes?.blocked) refused ||= smsRes.error;
     }
 
     if (!emailSent && !smsSent) {
@@ -156,6 +168,8 @@ async function deliverTicketReminder(adm, row, nowIso) {
             .eq('id', row.id)
             .eq('reminder_sent_at', nowIso);
         if (updErr) console.warn('[host-ticket-action] reminder claim rollback failed:', updErr.message);
+        if (held) return { status: 409, ok: false, error: 'Reminders Go Out From 9 AM To 8 PM Central. Try Again Then.', emailSent, smsSent };
+        if (refused) return { status: 409, ok: false, error: `This Player Can Not Be Sent A Reminder (${refused.replace('not sent: ', '')}).`, emailSent, smsSent };
         return {
             status: 502,
             ok: false,

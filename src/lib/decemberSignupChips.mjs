@@ -7,6 +7,7 @@
  * database reads the same two instants (Club Arena,
  * smarter_private.december_signup_chips_unclaimed). Safe in the browser.
  */
+export const DECEMBER_SIGNUP_CHIPS = 25;
 export const DECEMBER_SIGNUP_FROM = Date.parse('2026-12-23T06:00:00Z');
 export const DECEMBER_SIGNUP_TO = Date.parse('2027-01-01T06:00:00Z');
 

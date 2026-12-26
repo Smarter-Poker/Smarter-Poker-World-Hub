@@ -198,9 +198,12 @@ test('signup starts the provider from the opening gesture and preserves callback
   const opening = new Promise(resolve => { finishOpening = resolve; });
   const nonce = 'abcdef0123456789abcdef0123456789';
   const next = '/hub/club-arena/invite/club?ref=1';
+  const kept = {};
   const handler = loginHandler('handleOAuthSignIn', {
     beginOpening: () => { calls.push('opening'); return opening; },
     cancelOpening: () => calls.push('canceled'),
+    formData: { promoCode: 'SUMMER' }, promoValid: true, isRedditOfferToken: () => false, PENDING_PROMO_KEY: 'promo',
+    localStorage: { setItem: (key, value) => { kept[key] = value; } },
     beginOAuthAttribution: () => nonce,
     withAttributionNonce,
     buildCallbackUrl: () => `https://example.invalid/auth/callback?next=${encodeURIComponent(next)}&unlock=solver`,
@@ -213,6 +216,7 @@ test('signup starts the provider from the opening gesture and preserves callback
 
   const result = handler('facebook');
   assert.equal(calls[0], 'opening');
+  assert.equal(kept.promo, 'SUMMER', 'a promo code survives the trip to Google or Facebook');
   const { provider, options } = calls[1];
   assert.equal(provider, 'facebook');
   assert.equal(options.skipBrowserRedirect, true);

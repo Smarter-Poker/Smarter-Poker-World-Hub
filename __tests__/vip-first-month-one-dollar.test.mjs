@@ -156,15 +156,11 @@ test('Checkout decides the offer on the server and charges it with a one-time co
   assert.match(route, /offer\.totalCents === offer\.introCents/);
 });
 
-test('the one dollar month does not earn the monthly Diamond stipend', async () => {
+test('no monthly subscription earns the calendar stipend, so the one dollar month cannot', async () => {
+  // Executed over 205 subscriptions in worldhub-slow-crons-stay-bounded.law.test.mjs.
   const cron = await read('pages/api/cron/vip-stipend.js');
-  assert.match(cron, /const INTRO_PERIOD_DAYS\s+= 31;/);
-  assert.match(cron, /if \(row\.tier === 'monthly'\) \{\s*introCandidateUserIds\.add/);
-  assert.doesNotMatch(cron, /row\.created_at > introPeriodFloorISO/);
-  assert.match(cron, /invoice\?\.billing_reason === 'subscription_create'/);
-  assert.match(cron, /hasCapturedVipPayment\(subscription, invoice\)/);
-  assert.match(cron, /chicagoMonthKey\(new Date\(paidAt \* 1000\)\) === monthKey/);
-  assert.match(cron, /eligibleUserIds\.delete\(userId\);\s*if \(soldOnIntro === true\) stats\.introPeriodSkipped \+= 1;/);
+  assert.match(cron, /if \(row\.tier === 'monthly'\) \{\s*stats\.monthlyPaidByInvoice \+= 1;\s*continue;/);
+  assert.match(cron, /if \(row\.tier === 'yearly'\) eligibleUserIds\.add\(row\.user_id\);/);
 });
 
 test('every surface that sells monthly VIP states the first month price', async () => {

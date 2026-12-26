@@ -34,7 +34,7 @@ const clubDetail = ({ tables, seats, unionTables }, { say, many, locale }) => {
   const shown = many(count, union ? 'gUnion' : 'gTables');
   return {
     detail: `${shown} · ${open ? many(open, 'gSeats') : say('gWait')}`,
-    brief: `${union ? say('gUnionShort', count.toLocaleString(locale)) : shown} · ${open ? say('gOpen', open.toLocaleString(locale)) : say('gWaitShort')}`,
+    brief: `${union ? say('gUnionShort', count.toLocaleString(locale)) : shown} · ${open ? many(open, 'gOpen') : say('gWaitShort')}`,
   };
 };
 const liveAt = (games, id) => games?.live?.[id] ?? (games?.club?.id === id ? games : {});

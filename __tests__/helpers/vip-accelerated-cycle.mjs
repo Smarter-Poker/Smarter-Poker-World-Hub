@@ -3,7 +3,7 @@
 // unrelated wallet rails use stand-ins. Claims, projection and settlement are SQL.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { compileFunction } from 'node:vm';
@@ -43,7 +43,11 @@ export function transport(admin, worker) {
       return {
         select() { return this; },
         abortSignal() { return this; },
-        eq(k, v) { filters.push(identifier(k) + '=' + bind(v)); return this; },
+        eq(k, v) {
+          const path = /^([a-z_]+)->>([a-z_]+)$/.exec(k);
+          filters.push((path ? identifier(path[1]) + "->>'" + path[2] + "'" : identifier(k)) + '=' + bind(v));
+          return this;
+        },
         like(k, v) { filters.push(identifier(k) + ' LIKE ' + bind(v)); return this; },
         is(k, v) { assert.equal(v, null); filters.push(identifier(k) + ' IS NULL'); return this; },
         in(k, values) {
@@ -95,6 +99,10 @@ async function install(admin, read, club) {
     return file.slice(start).match(/^[\s\S]*?AS (\$[a-z_]*\$)[\s\S]*?\1;/i)[0];
   };
   await admin.query(events.slice(events.indexOf('CREATE TABLE'), events.indexOf('CREATE UNIQUE INDEX')));
+  const kept = read(readdirSync(new URL('../../supabase/migrations/', import.meta.url))
+    .find((name) => /^\d{14}_a_failed_stripe_event_keeps_its_row\.sql$/.test(name)));
+  await admin.query(kept.slice(kept.indexOf('ALTER TABLE public.stripe_webhook_events'),
+    kept.indexOf('DO $post$')));
   await admin.query(`
     ALTER TABLE profiles ADD COLUMN email text DEFAULT 'member@example.invalid',
       ADD COLUMN vip_lifetime_card_purchase_id uuid, ADD COLUMN lifetime_vip_since timestamptz;
@@ -150,7 +158,8 @@ export function loadWebhook(db, stripe, emails, alerts) {
       ...require(specifier), recordOperationalAlerts: async entries => { alerts.push(entries); return []; },
     };
     if (specifier.endsWith('/capiServer.mjs')) return { claimMetaConversionReceipt: async () => ({ duplicate: true }) };
-    if (specifier.endsWith('/vipGiftStripe')) return { settleVipGift: async () => false };
+    if (specifier.endsWith('/vipGiftStripe')) return {
+      settleVipGift: async () => false, reverseVipGift: async () => false, expireVipGift: async () => false };
     if (/\/(relayTicket.js|conversionsApi.mjs|printfulFulfillment)$/.test(specifier)) return {};
     return require(specifier);
   };

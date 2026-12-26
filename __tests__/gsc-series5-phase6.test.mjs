@@ -46,6 +46,6 @@ test('pages/hub/venues/[id].js renders crawlable state and city hub links in Dee
   );
   assert.match(
     src,
-    /href:\s*`\/hub\/poker-near-me\/in\/\$\{encodeURIComponent\(String\(venue\.state\)\.trim\(\)\.toLowerCase\(\)\)\}\/\$\{encodeURIComponent\(String\(venue\.city\)\.trim\(\)\.toLowerCase\(\)\.replace\(\/\\s\+\/g,\s*'-'\)\)\}`/
+    /href:\s*`\/hub\/poker-near-me\/in\/\$\{encodeURIComponent\(String\(venue\.state\)\.trim\(\)\.toLowerCase\(\)\)\}\/\$\{encodeURIComponent\(cityTitleToSlug\(venue\.city\)\)\}`/
   );
 });

@@ -41,6 +41,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { prepareSignInFirstScreen } from '../src/lib/firstStops.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -54,7 +55,7 @@ const menus = read('src/config/hamburgerMenus.js');
 const appRoot = read('pages/_app.js');
 const avatarCtx = read('src/contexts/AvatarContext.jsx');
 
-test('callback phone onboarding precedes a club invite and preserves verified and Commander destinations', () => {
+test('callback phone onboarding precedes a club invite and preserves verified and Commander destinations', async () => {
   const callback = read('pages/auth/callback.js');
   const block = callback.slice(callback.indexOf('const destination = nextPath'), callback.indexOf('try {\n                    if (typeof window', callback.indexOf('const destination = nextPath')));
   assert.ok(block.includes('const dest ='), 'callback must select onboarding after its destination');
@@ -68,6 +69,7 @@ test('callback phone onboarding precedes a club invite and preserves verified an
     [true, true, null, club, '/commander/dashboard'],
   ]) {
     const result = vm.runInNewContext(`${block}\ndest`, {
+      askFirstScreen: await prepareSignInFirstScreen({ user: null }),
       nextPath: explicitNext, inviteDest: invite, newPlayerNeedsPhone: needsPhone,
       isCommanderOrigin: commander, encodeURIComponent,
       safeClubArenaPath: path => path?.startsWith('/hub/club-arena/') ? path : null,
@@ -139,7 +141,7 @@ test('the welcome screen exists, is a hub page with the global header, and is re
   assert.doesNotMatch(verifyPage, /select\('[^']*\bphone\b[^_']/, 'the page must not select profiles.phone');
   assert.match(appRoot, /'\/hub\/verify-phone',/, '/hub/verify-phone inherits the approved global header');
   assert.match(menus, /createMenuItem\.navigation\(\s*\n\s*'Verify Phone Number',\s*\n\s*'\/hub\/verify-phone\?choice=phone'/, 'unverified players get the menu item, on the phone-only path');
-  assert.match(hubIndex, /const firstScreen = await hubFirstScreen\(\{[\s\S]{0,1100}if \(firstScreen\) router\.replace\(firstScreen\);/, 'the hub sends a young unverified player to the welcome for their lane');
+  assert.match(hubIndex, /const firstScreen = await hubFirstScreen\(\{[\s\S]{0,1100}if \(firstScreen\) \{\s*sentToFirstScreen\.current = true;\s*Promise\.resolve\(router\.replace\(firstScreen\)\)/, 'the hub sends a young unverified player to the welcome for their lane');
   assert.match(hubIndex, /phone_prompt_dismissed_at/, 'the hub honours a dismissed prompt');
   // Superseded 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): the popup's art announces a free
   // 30-Day VIP Card, so it never opens at all (__tests__/vip-is-only-ever-bought.law.test.mjs).
