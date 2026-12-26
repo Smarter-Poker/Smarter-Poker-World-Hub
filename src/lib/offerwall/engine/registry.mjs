@@ -133,7 +133,7 @@ export const MICRO_TASK_PROVIDERS = [
     id: 'primesurveys',
     name: 'Prime Surveys',
     adapter: 'primesurveys.mjs',
-    credentialEnv: Object.freeze(['PRIME_SURVEYS_APP_KEY', 'PRIME_SURVEYS_API_TOKEN', 'PRIME_SURVEYS_POSTBACK_SECRET']),
+    credentialEnv: Object.freeze(['PRIME_SURVEYS_APP_KEY']),
     postbackSecretEnv: 'PRIME_SURVEYS_POSTBACK_SECRET',
     currencyRate: DIAMONDS_PER_USD,
     perPlayer: true,

@@ -28,7 +28,7 @@ import {
 import { GEMIAD_POSTBACK_IP, gemiadPostbackHash } from './adapters/gemiad.mjs';
 import { offerySignature } from './adapters/offery.mjs';
 import { ogadsPostbackIps } from './ogads.mjs';
-import { PRIME_POSTBACK_IPS } from './providers.mjs';
+import { CPX_POSTBACK_IPS, PRIME_POSTBACK_IPS, REVBOOST_POSTBACK_IPS } from './providers.mjs';
 
 export const CANARY_USER = 'a0000000-0000-4000-8000-00000000ca01';
 const COMPACT_USER = CANARY_USER.replace(/-/g, '');
@@ -100,6 +100,7 @@ const SIGNED_CALLS = {
   }),
   cpx: (env) => ({
     query: { user_id: CANARY_USER, trans_id: TX, status: '1', amount_local: '100', amount_usd: '1.00', hash: cpxPostbackHash(TX, env.CPX_SECURE_HASH) },
+    ip: CPX_POSTBACK_IPS[0],
     tamper: { trans_id: 'forged' },
   }),
   torox: (env) => ({
@@ -135,11 +136,22 @@ const SIGNED_CALLS = {
     tamper: { payout: '9.00' },
   }),
   primesurveys: (env) => {
-    const query = { user: CANARY_USER, tx_id: TX, type: '7', status: 'COMPLETED', reward: '100', payout: '1.00' };
+    const query = { user: CANARY_USER, tx_id: TX, type: '1', reward: '100', payout: '1.00', task_id: '9' };
     const url = (fields) => `${CANARY_URL}?${new URLSearchParams(fields)}`;
-    query.hash = primeUrlHash(url(query), env.PRIME_SURVEYS_POSTBACK_SECRET);
-    return { query, url, ip: PRIME_POSTBACK_IPS[0], tamper: { reward: '99999' } };
+    const secret = String(env.PRIME_SURVEYS_POSTBACK_SECRET || '').trim();
+    if (secret) query.hash = primeUrlHash(url(query), secret);
+    return {
+      query,
+      url,
+      ip: PRIME_POSTBACK_IPS[0],
+      tamper: secret ? { reward: '99999' } : {},
+    };
   },
+  revboost: () => ({
+    query: { uid: CANARY_USER, campaign: 'canary', order: TX, event: '1', payout: '1.00', s1: CANARY_USER },
+    ip: REVBOOST_POSTBACK_IPS[0],
+    tamper: {},
+  }),
 };
 
 export const CANARY_PARTNERS = Object.freeze(Object.keys(SIGNED_CALLS));
