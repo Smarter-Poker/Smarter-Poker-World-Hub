@@ -119,6 +119,16 @@ export default function HubPage() {
                 if (error) throw error;
                 if (cancelled || request !== generation || !profile) return;
                 const eligible = shouldOfferPhoneWelcome(profile);
+                const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
+                let skippedThisSession = false;
+                try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
+                let shownThisSession = false;
+                try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
+                const willAsk = eligible && !dismissed && !skippedThisSession && !shownThisSession;
+                // Together: published apart, the Hub's own tutorial could start (and be
+                // spent) before the player was sent to the welcome screens. A newer
+                // check also takes the flag down when it has nobody to send.
+                setRedirectingToWelcome(willAsk);
                 setPhonePromptEligible(eligible);
                 setPendingVipChipsNudge(profile.phone_verified === false && profile.is_vip === true);
                 setPlaceholderAliasNudge(
@@ -139,13 +149,7 @@ export default function HubPage() {
                     // Fail open: never block the hub on club membership lookup
                 }
                 if (!eligible) return;
-                const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
-                let skippedThisSession = false;
-                try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
-                let shownThisSession = false;
-                try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
-                if (!dismissed && !skippedThisSession && !shownThisSession) {
-                    setRedirectingToWelcome(true);
+                if (willAsk) {
                     // A new player with no referral gets the tutorial and the
                     // welcome cards, once per account, never the referral offer card.
                     const firstScreen = await hubFirstScreen({
@@ -164,7 +168,10 @@ export default function HubPage() {
                     if (firstScreen) router.replace(firstScreen);
                     else setRedirectingToWelcome(false);
                 }
-            } catch (_e) { /* never block the hub on this */ }
+            } catch (_e) {
+                /* never block the hub on this */
+                if (!cancelled && request === generation) setRedirectingToWelcome(false);
+            }
         };
         void checkPhoneWelcome();
         window.addEventListener('profile-updated', checkPhoneWelcome);

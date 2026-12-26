@@ -842,6 +842,20 @@ never art: the Diamonds arrive when the phone is verified, and December 23 to 31
 signups are told about their 25 chips. The published screens are opened every
 four hours by the `first-sign-in` job of `hub-live-check.yml`.
 
+**Every door asks one rule, and one phone has one spelling (2026-12-25 audit).**
+A sign-in that finds an unverified phone asks `prepareSignInFirstScreen`; Google
+One Tap asks the server who referred the player (`signup-details`, action
+`referral`); Step 2 plays the opening when no button did; the Reddit `/start`
+page plays its own copy (`public/start/lib/opening.mjs`) and pays its bonus
+before anything else. A phone number is written only by `resolvePhone`
+(`src/lib/smsSendGuard.mjs`), and `checkSmsDestination` refuses any other
+spelling: +4407911... and +447911... were one handset and two rewards. A reward
+on a card is live text and is what THIS player is paid (the art printed the
+inviter's 10 chips). Why each broke:
+`docs/changelog/2026-12-25-new-player-path-audit.md`. Pinned by
+`__tests__/every-door-asks-one-rule.law.test.mjs`,
+`__tests__/one-phone-has-one-spelling.law.test.mjs` and the browser spec.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.

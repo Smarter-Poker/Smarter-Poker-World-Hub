@@ -110,6 +110,8 @@ export default async function handler(req, res) {
         const previouslyBound = membership.signup_referral || null;
         const cookie = readSignupReferralBinding(req);
         const referral = previouslyBound || cookie;
+        // Read only: who referred this account, without starting Step 2 for one nobody referred.
+        if (req.body.action === 'referral') return res.status(200).json({ success: true, referral: referral ? { code: referral.code, kind: referral.kind } : null });
         if (req.body.referralExpected && String(req.body.referralExpected).toUpperCase() !== String(referral?.code || '').toUpperCase()) {
             return res.status(409).json({ error: 'Your Referral Could Not Be Confirmed. Please Check Your Original Signup Link.' });
         }

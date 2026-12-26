@@ -45,7 +45,7 @@ import {
     isUserCancelledOAuth,
     reportAuthError,
 } from '../../src/lib/authErrors';
-import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { PENDING_PROMO_KEY, PENDING_REFERRAL_KEY, redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
 import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
@@ -55,7 +55,8 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
-import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral, prepareSignInFirstScreen } from '../../src/lib/firstStops.mjs';
 import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
@@ -475,6 +476,9 @@ export default function AuthCallback() {
                         // A subsequent app load will retry ensure-profile.
                         const body = await resp.text().catch(() => '');
                         console.warn('[auth-callback] ensure-profile non-200:', resp.status, body);
+                        // The profile could not be read, so ask: a new player whose
+                        // profile was slow lost the opening and the offer altogether.
+                        newPlayerNeedsPhone = isBrandNewAccount(user) && !user.user_metadata?.phone_prompt_dismissed_at;
                         reportAuthError('profile_provision', {
                             message: `ensure-profile ${resp.status}: ${String(body).slice(0, 300)}`,
                             status: resp.status,
@@ -500,6 +504,7 @@ export default function AuthCallback() {
                 } catch (epErr) {
                     // Non-blocking
                     console.warn('[auth-callback] ensure-profile error (non-blocking):', epErr);
+                    newPlayerNeedsPhone = isBrandNewAccount(user) && !user.user_metadata?.phone_prompt_dismissed_at;
                     reportAuthError('profile_provision', epErr);
                 }
 
@@ -618,6 +623,11 @@ export default function AuthCallback() {
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
                 const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
+                // Read before it is redeemed, which removes it: a promo code is an offer.
+                let carriedCode = false;
+                try {
+                    carriedCode = Boolean(window.localStorage.getItem(PENDING_PROMO_KEY) || window.localStorage.getItem(PENDING_REFERRAL_KEY));
+                } catch (_e) { /* storage refused */ }
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
@@ -774,6 +784,15 @@ export default function AuthCallback() {
                     nextPath = user.user_metadata.club_join_path;
                 }
 
+                // The World Hub's own answer for an unverified player, on every door.
+                const askFirstScreen = newPlayerNeedsPhone
+                    ? await prepareSignInFirstScreen({
+                        user,
+                        storage: window.localStorage,
+                        readSteps: () => readWelcomeSteps({ token: session?.access_token }),
+                    })
+                    : null;
+                const carriedOffer = carriedCode || readPendingPromoSignupToken();
                 const inviteDest = inviteJoinPath;
 
 
@@ -789,7 +808,7 @@ export default function AuthCallback() {
                     && typeof signupCameFromReferral === 'function'
                     && isBrandNewAccount(user)
                     && !signupCameFromReferral({
-                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code, carriedOffer],
                         metadata: user.user_metadata,
                     });
                 const destination = nextPath
@@ -829,7 +848,7 @@ export default function AuthCallback() {
                     && !(typeof commanderInviteDest !== 'undefined' && commanderInviteDest)
                     ? newPlayerFirstScreen({
                         referral: isInvitedDestination(inviteDest) || playerHasReferral({
-                            signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                            signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code, carriedOffer],
                             metadata: user.user_metadata,
                         }),
                         destination,
@@ -839,7 +858,7 @@ export default function AuthCallback() {
                 const dest = welcomeFirst
                     ? welcomeFirst
                     : newPlayerNeedsPhone && !isCommanderOrigin
-                        ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
+                        ? askFirstScreen(canForwardNext ? destination : '/hub')
                         : destination;
 
 
