@@ -47,6 +47,7 @@ async function mount(t, mockFetch, auth = {token:'fixture'}, visits = []) {
     if (name.endsWith('/attribution')) return { captureInboundPnmReferral: () => false };
     if (name.endsWith('/SEOHead')) return () => null;
     if (name.endsWith('/CommanderPageShell')) return ({children}) => children;
+    if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
     return require(name);
   };
   vm.runInNewContext(outputText, { require: load, module, exports: module.exports, fetch: mockFetch, localStorage: { getItem: () => null },
