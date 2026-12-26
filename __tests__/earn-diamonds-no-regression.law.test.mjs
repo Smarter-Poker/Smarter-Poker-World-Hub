@@ -24,8 +24,8 @@
  *   8. `/api/offerwall/launch` store handoff, header frame-block detection,
  *      SSRF guard, and `>= 3` chargeback abuser shield work end-to-end;
  *      `/api/offerwall/missing-claim` enforces 24h wait and deduplication.
- *   9. `/admin/micro-task-health` unwraps `adminFetch` safely and aggregates
- *      Partner Revenue & Consolation P&L + Survey & 10-Chip Referral totals.
+ *   9. `/admin/micro-task-health` unwraps `adminFetch` safely and shows what
+ *      each partner paid us against the Diamonds given.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -101,7 +101,6 @@ import {
   visibleOffers,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
-import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
 import {
   buildPlayerRatings,
   cleanMicroTaskTitle,
@@ -632,7 +631,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
   assert.equal(dup.body.duplicate, true);
 });
 
-test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&L scorecard aggregates USD, consolation, reversals & survey referrals', async () => {
+test('LAW 9: catalog fallback serves <50ms when live partner fails, and the admin page shows partner profit', async () => {
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
   clearOfferFeedCache();
@@ -720,34 +719,12 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
     clearOfferFeedCache();
   }
 
-  const pnl = buildMicroTaskPnlScorecard({
-    ledgerRows: [
-      { provider: 'offerwallgg', status: 'credited', payout_usd: 12.5, diamonds: 1250, unrecovered_diamonds: 0 },
-      { provider: 'offerwallgg', status: 'screened_out', payout_usd: 0, diamonds: 90, unrecovered_diamonds: 0 },
-      { provider: 'admantum', status: 'reversed', payout_usd: -2.0, diamonds: -200, unrecovered_diamonds: 50 },
-    ],
-    surveyRows: [
-      { status: 'rewarded', completed_at: '2026-12-23T01:00:00Z', rewarded_at: '2026-12-23T01:00:00Z' },
-      { status: 'rewarded', completed_at: '2026-12-23T02:00:00Z', rewarded_at: '2026-12-23T02:00:00Z' },
-    ],
-    referralChipRows: [{ chips: 10 }, { chips: 10 }, { chips: 10 }],
-  });
-  assert.equal(pnl.totals.grossPartnerUsd, 12.5);
-  assert.equal(pnl.totals.netPartnerUsd, 10.5);
-  assert.equal(pnl.totals.completionDiamondsPaid, 1250);
-  assert.equal(pnl.totals.consolationDiamondsPaid, 90);
-  assert.equal(pnl.totals.reversedDiamonds, 200);
-  assert.equal(pnl.totals.unrecoveredDiamonds, 50);
-  assert.equal(pnl.survey.rewardedCount, 2);
-  assert.equal(pnl.survey.diamondsPaid, 2000);
-  assert.equal(pnl.survey.referralAwardsCount, 3);
-  assert.equal(pnl.survey.referralChipsPaid, 30);
-
+  // The arithmetic is run in partner-profit-counts-each-payment-once.law.test.mjs.
   const adminPage = readFileSync(join(ROOT, 'pages/admin/micro-task-health.js'), 'utf8');
   assert.match(adminPage, /result\?\.redirected/);
   assert.match(adminPage, /result\?\.tokenMissing/);
   assert.match(adminPage, /result\?\.response/);
-  assert.match(adminPage, /Partner Revenue And Consolation P&amp;L Scorecard/);
+  assert.match(adminPage, /<MicroTaskPartnerProfit pnl=\{pnl\} \/>/);
 
   const syncSource = readFileSync(join(ROOT, 'src/lib/offerwall/engine/sync.mjs'), 'utf8');
   assert.match(syncSource, /settlePendingSurveyReferrals/);

@@ -3109,6 +3109,12 @@
       "installedVersion": "20261225222642",
       "path": "supabase/migrations/20261225222642_welcome_flow_steps_service_role_boundary.sql",
       "sha256": "5f34a62a8789f7ea043a89421e577ce7f040d62550554000262967221f8cc01e"
+    },
+    {
+      "path": "supabase/migrations/20261226001837_micro_task_page_comparison.sql",
+      "sha256": "a32d5dba2e46989565dcf9cbb2befbee0dbb0bcc462cc144fb01fadb07298b19",
+      "installedVersion": "20261226002032",
+      "installedName": "micro_task_page_comparison"
     }
   ]
 }
