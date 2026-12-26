@@ -88,6 +88,7 @@ import { isDedicatedProbeAccount } from '../../../src/lib/probeIdentity';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
 import {
   acceptPublishedTerms,
+  alreadyCoveredByLaterTerms,
   askForASeat,
   inClosedWindow,
   openLobby,
@@ -527,9 +528,13 @@ async function handler(req, res) {
     };
     if (doors) {
       const client = await door('published_client', () => readPublishedClient());
-      await door('accept_terms', () =>
-        acceptPublishedTerms({ token: ld.session.access_token, revision: client.terms_revision })
-      );
+      await door('accept_terms', async () => {
+        const revision = client.terms_revision;
+        const player = getPlayer(ld.session.access_token);
+        if (await alreadyCoveredByLaterTerms({ player, playerId: ld.user.id, revision }))
+          return { skipped: 'this player already accepted later terms, so the client does not ask' };
+        return acceptPublishedTerms({ token: ld.session.access_token, revision });
+      });
     }
 
     // ── Step 2: find a table that is dealing ───────────────────────────────
