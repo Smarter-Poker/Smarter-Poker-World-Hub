@@ -172,3 +172,19 @@ test('LAW: Facebook Lead Form bridge guides prefilled leads directly to account 
   // Meta IAB visitors see the Route B phone autofill bridge immediately above Or Use Email
   assert.match(signupSrc, /clubReferral && !prefillApplied && iabInfo\?\.isMetaIAB/);
 });
+
+test('LAW: cross-pollinated Deposit Players ad IDs + adName fallback hooks + fast-signup attribution backfill are permanently wired', () => {
+  assert.equal(resolveKingsClubAdCreativeHook({ adId: '120249477013670539' })?.key, 'bankroll');
+  assert.equal(resolveKingsClubAdCreativeHook({ adId: '120249477013680539' })?.key, 'nightly_35k');
+  assert.equal(resolveKingsClubAdCreativeHook({ adName: 'Future Mystery Bounty Copy V9' })?.key, 'mystery_bounty');
+  assert.equal(resolveKingsClubAdCreativeHook({ adName: 'Future Bankroll Builder V12' })?.key, 'bankroll');
+  assert.equal(resolveKingsClubAdCreativeHook({ adName: 'Future Nightly 35K Free Ticket V9' })?.key, 'nightly_35k');
+
+  const feedSrc = readRepo('pages/api/internal/kings-club-lead-feed.js');
+  assert.match(feedSrc, /leadIntakeByEmailHash/);
+  assert.match(feedSrc, /leadIntakeByPhoneHash/);
+  assert.match(feedSrc, /attributionSinceIso/);
+
+  const prefillSrc = readRepo('pages/api/internal/lead-prefill-link.js');
+  assert.match(prefillSrc, /matched_user_id:\s*existingProf\.id/);
+});

@@ -53,8 +53,8 @@ function ListingEditor({ groupId }) {
   const field = 'min-h-11 flex items-center gap-3';
   const action = 'sd-button sd-primary disabled:opacity-60';
   function toggle(key, enabled) {
-    setForm({ ...form, accepting: ['invite', 'invite_only'].includes(key) && enabled ? false : form.accepting,
-      amenities: enabled ? [...form.amenities.filter(k => !['invite', 'invite_only'].includes(key) || !['invite', 'invite_only'].includes(k)), key] : form.amenities.filter(a => a !== key) });
+    setForm(old => ({ ...old, accepting: ['invite', 'invite_only'].includes(key) && enabled ? false : old.accepting,
+      amenities: enabled ? [...old.amenities.filter(k => !['invite', 'invite_only'].includes(key) || !['invite', 'invite_only'].includes(k)), key] : old.amenities.filter(a => a !== key) }));
   }
   return <section className="smarterdesign sd-panel my-4 space-y-2">
     <h3 className="font-bold">Poker Near Me Listing</h3>
@@ -64,11 +64,11 @@ function ListingEditor({ groupId }) {
     {saved && !saved.fresh && <p>Post A Group Update To Restore Recent Activity.</p>}
     {form && <fieldset disabled={busy}>
       <label className={field}><input type="checkbox" checked={form.listed} disabled={form.private}
-        onChange={e => setForm({ ...form, listed: e.target.checked })} /> List Publicly In Poker Near Me</label>
+        onChange={e => setForm(old => ({ ...old, listed: e.target.checked }))} /> List Publicly In Poker Near Me</label>
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
       <label className={field}><input type="checkbox" checked={form.accepting}
-        onChange={e => setForm({ ...form, accepting: e.target.checked,
-          amenities: form.amenities.filter(k => !['invite', 'invite_only'].includes(k)) })} /> Advertise That New Players Are Welcome</label>
+        onChange={e => setForm(old => ({ ...old, accepting: e.target.checked,
+          amenities: old.amenities.filter(k => !['invite', 'invite_only'].includes(k)) }))} /> Advertise That New Players Are Welcome</label>
       <label className={field}><input type="checkbox" checked={form.amenities.includes('invite')}
         onChange={e => toggle('invite', e.target.checked)} /> Ask Players To Wait For An Invitation</label>
       <label className={field}><input type="checkbox" checked={form.amenities.includes('invite_only')}

@@ -182,6 +182,23 @@ export function NightBadges({ game, onCamera, compact = false }) {
   );
 }
 
+// TOLD ONCE, WHOEVER ASKED (2026-12-26). The load that moves a device's searches
+// can be replaced before it reports: the page signs in again, or the panel is
+// rebuilt. The next load found nothing left to move, so the player was never
+// told. Loads for one account share one move, and the notice waits here until a
+// panel shows it.
+const moving = new Map();
+const movedFor = new Set();
+function moveDeviceSearches(supabase, userId) {
+  if (!moving.has(userId)) {
+    moving.set(userId, importDeviceSearches(supabase, localStorage, userId).then((moved) => {
+      if (moved?.imported > 0) movedFor.add(userId);
+      return moved;
+    }).finally(() => moving.delete(userId)));
+  }
+  return moving.get(userId);
+}
+
 // Searches are saved to the signed-in player's account, so they follow the
 // player to every device and the server can alert on them. A search stores
 // filter choices and public event fingerprints only, never friend identities.
@@ -218,13 +235,11 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
         let result = await listSavedSearches(supabase);
         let message = '';
         try {
-          const moved = await importDeviceSearches(supabase, localStorage, userId);
-          if (moved) {
-            result = moved;
-            if (moved.imported > 0) message = 'Searches From This Device Were Moved To Your Account.';
-          }
+          const moved = await moveDeviceSearches(supabase, userId);
+          if (moved) result = moved;
         } catch { message = 'Searches On This Device Could Not Be Moved Yet. They Will Be Tried Again.'; }
         if (stale || getAuthUserId() !== userId) return;
+        if (movedFor.delete(userId)) message = 'Searches From This Device Were Moved To Your Account.';
         show(result, message);
         setReady(true);
       } catch (error) {

@@ -10,9 +10,7 @@
  *   - Any detected issues
  *
  * Thresholds (must match the code below and scraper-watchdog):
- *   - healthy: data < 30 min old
- *   - stale: data 30-60 min old
- *   - dead: data > 60 min old
+ *   - healthy, stale and dead limits: src/lib/poker-near-me/scraperCadence.mjs
  *
  * Source: the PokerAtlas catalog. The direct Bravo scraper is off by owner
  * policy (2026-08-01), and the Bravo saved-data estimator that depended on its
@@ -24,6 +22,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { POKERATLAS_HEALTH } from '../../../src/lib/poker-near-me/scraperCadence.mjs';
 import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import {
   classifyScraperHealth,
@@ -177,8 +176,8 @@ export default async function handler(req, res) {
           heartbeat: latestMetric,
           heartbeatStaleMinutes: metricMinutesAgo,
           dataStaleMinutes: null,
-          healthyMinutes: 30,
-          deadMinutes: 60,
+          healthyMinutes: POKERATLAS_HEALTH.healthyMinutes,
+          deadMinutes: POKERATLAS_HEALTH.deadMinutes,
         });
         // A fresh durable progress/maintenance checkpoint is meaningful even
         // before a catalog row exists. Every other no-data state stays dead.
@@ -236,8 +235,8 @@ export default async function handler(req, res) {
         heartbeat: latestMetric,
         heartbeatStaleMinutes: metricMinutesAgo,
         dataStaleMinutes: minutesAgo,
-        healthyMinutes: 30,
-        deadMinutes: 60,
+        healthyMinutes: POKERATLAS_HEALTH.healthyMinutes,
+        deadMinutes: POKERATLAS_HEALTH.deadMinutes,
       });
       let status = classification.status;
       if (classification.reason && status !== 'healthy') {
@@ -472,9 +471,9 @@ export default async function handler(req, res) {
       issues,
       alert_history: alertHistory,
       thresholds: {
-        healthy: '< 30 minutes',
-        stale: '30-60 minutes',
-        dead: '> 60 minutes',
+        healthy: `< ${POKERATLAS_HEALTH.healthyMinutes} minutes`,
+        stale: `${POKERATLAS_HEALTH.healthyMinutes}-${POKERATLAS_HEALTH.deadMinutes} minutes`,
+        dead: `> ${POKERATLAS_HEALTH.deadMinutes} minutes`,
       },
     };
     res.setHeader('Vary', 'Authorization, x-cron-secret, x-admin-secret');
