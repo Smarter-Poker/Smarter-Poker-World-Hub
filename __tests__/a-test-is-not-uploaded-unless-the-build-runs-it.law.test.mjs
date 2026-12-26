@@ -6,10 +6,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createVercelIgnoreMatcher } from '../scripts/ci/check-vercelignore-parity.mjs';
 
 test('a test nobody added to build:vercel stays out of the upload', () => {
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const { isIgnored } = createVercelIgnoreMatcher(readFileSync(new URL('../.vercelignore', import.meta.url), 'utf8'), { repoRoot: root });
   for (const name of ['a-new-rule.law', 'the-next-thing', 'signup-something-new', 'admin-new-page', 'world-anything']) {
     assert.equal(isIgnored(`__tests__/${name}.test.mjs`), true, `${name} would be uploaded; never restore a blanket !/__tests__/*.test.mjs`);
