@@ -3169,6 +3169,18 @@
       "sha256": "5b0d4313deaca42d5fe2553fa19ece020247dd0df199b3cb671868b64998ece8",
       "installedVersion": "20261226103525",
       "installedName": "a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou"
+    },
+    {
+      "path": "supabase/migrations/20261226081000_a_failed_stripe_event_names_its_invoice.sql",
+      "sha256": "1b37e8e2e875d3d43b35b4d20cc02dd30bb1caa97ba04d47743a8695ccba4c8b",
+      "installedVersion": "20261226143056",
+      "installedName": "a_failed_stripe_event_names_its_invoice"
+    },
+    {
+      "path": "supabase/migrations/20261226081100_a_paid_vip_month_is_settled_from_its_own_receipt.sql",
+      "sha256": "c88e21ba94fd58fbf3631dc4e4267bea343f661ec6e73d0c2aca08989aa59056",
+      "installedVersion": "20261226143216",
+      "installedName": "a_paid_vip_month_is_settled_from_its_own_receipt"
     }
   ]
 }
