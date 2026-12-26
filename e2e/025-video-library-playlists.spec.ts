@@ -65,7 +65,7 @@ test.describe('Phase 6 Playlist Browsing', () => {
     rejectWrite = false;
     await page.getByRole('button', { name: 'Reload Playlist' }).click();
     await expect(page.getByRole('button', { name: 'Play All', exact: true })).toBeEnabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     for (const button of await page.locator('.vl-playlist-reorder button, .vl-playlist-play-actions button').all()) {
       const bounds = await button.boundingBox(); expect(bounds?.height || 0).toBeGreaterThanOrEqual(44);
     }
