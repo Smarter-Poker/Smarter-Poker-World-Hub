@@ -1,0 +1,3 @@
+# 2026-12-25: World Hub goes back only to a release the database can answer
+
+Vercel can serve an earlier World Hub deployment again at once, but the database does not go back with it. `scripts/release/check-world-hub-undo.mjs <sha>` reads that release from git and asks the live database whether any function or table it calls was taken away since, and whether its terms route accepts the terms the published Club Arena client sends. Any release from before `b4fd1b170` keeps its own list of terms and would lock new players out again, as on December 24. The steps, who-and-why record and the way forward again are in `docs/runbooks/10-undo-world-hub.md`. Pinned by `__tests__/world-hub-goes-back-only-to-a-release-the-database-answers.law.test.mjs`.
