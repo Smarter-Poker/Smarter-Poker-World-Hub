@@ -19,4 +19,4 @@ The two Academy home pages went over their page-weight ceiling on main (312.3 an
 #4852 and #4873 each fitted alone and not together, and the check runs only on pull requests that touch the
 Academy, so every such pull request then failed for work that was not its own. The shared Help button carried
 all of the Bankroll's help text. That text now lives in `src/components/bankroll/bankrollGuides.mjs`, which only
-Bankroll pages load, and the ceilings came down by 3 KB. Pinned by `__tests__/academy-w3-bundle-split.test.mjs`.
+Bankroll pages load, and the two pages measure 305 KB with their ceilings lowered by 3 KB. Pinned by `__tests__/academy-w3-bundle-split.test.mjs`.

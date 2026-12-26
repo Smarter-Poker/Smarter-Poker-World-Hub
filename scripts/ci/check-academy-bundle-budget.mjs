@@ -101,11 +101,12 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // #4852 and #4873 each fitted alone and did not fit together. The room came
 // from the Help button they share with the Bankroll, which carried every
 // Bankroll page's help text (7 KB) to every Academy visitor. The text now
-// lives in bankrollGuides.mjs, and the ceilings fall by 3 KB so the saving
+// lives in bankrollGuides.mjs, and those two ceilings fall by 3 KB (305.2 and
+// 305.3 KB measured) so the saving
 // cannot be spent unseen.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 309 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 311 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 314 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 155 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 86 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 215 },

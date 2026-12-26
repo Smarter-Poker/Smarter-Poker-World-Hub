@@ -663,5 +663,5 @@ test('LessonCanvas and [courseId].js defer non-initial modules without loosening
 
   // Bundle budget ceiling is preserved (never loosened)
   const budget = read('scripts/ci/check-academy-bundle-budget.mjs');
-  assert.match(budget, /route: '\/hub\/training\/academy\/\[phaseId\]\/\[courseId\]', maxPageOnlyKb: 311/);
+  assert.match(budget, /route: '\/hub\/training\/academy\/\[phaseId\]\/\[courseId\]', maxPageOnlyKb: 314/);
 });

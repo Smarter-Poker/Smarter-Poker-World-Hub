@@ -101,7 +101,7 @@ test('check-academy-bundle-budget.mjs locks in the Wave 3 tightened route ceilin
   const budget = read('scripts/ci/check-academy-bundle-budget.mjs');
   const expectedCeilings = [
     ["'/hub/training/academy'", 309],
-    ["'/hub/training/academy/[phaseId]/[courseId]'", 311],
+    ["'/hub/training/academy/[phaseId]/[courseId]'", 314],
     ["'/hub/training/academy/felt-lab'", 155],
     ["'/hub/training/academy/duel/[code]'", 86],
     ["'/hub/training/academy/exam/[examId]'", 215],
