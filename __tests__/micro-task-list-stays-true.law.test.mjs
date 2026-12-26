@@ -168,6 +168,19 @@ test('the daily sync brings an expired task back, and keeps the goals it has whe
   assert.deepEqual([row.hidden_reason, row.milestones], [null, goals]);
 });
 
+test('a page that refuses a frame is listed, because it opens in a tab, and one hidden for it comes back', async () => {
+  // Until 2026-12-26 the sync hid such a page for good. Every task opened in a frame then.
+  const db = memoryDb({ micro_task_offers: [ggRow(1, { status: 'hidden', hidden_reason: 'x_frame_blocked' })] });
+  const list = partner([ggOffer(1), ggOffer(2)]);
+  const refusesFrames = async (url, init) => (/\/click\//.test(String(url)) ? new Response('', { status: 200, headers: { 'x-frame-options': 'DENY' } }) : list(url, init));
+  await runMicroTaskSync({ supabase: db, env: GG, now: NOW, fetchImpl: refusesFrames });
+  for (const id of ['offerwallgg:1', 'offerwallgg:2']) {
+    const row = db.tables.micro_task_offers.find((item) => item.id === id);
+    assert.deepEqual([row.status !== 'hidden', row.hidden_reason], [true, null], id);
+  }
+  for (const file of ['engine/sync', 'engine/refresh', 'feed/aggregate']) assert.doesNotMatch(read(`src/lib/offerwall/${file}.mjs`), /x_frame_blocked|probeCatalogFrameability/, file);
+});
+
 test('the light refresh never takes a daily turn of the steps', async () => {
   const steps = [{ title: 'Reach Level 5', payoutDiamonds: 40 }];
   const offers = () => [1, 2].map((id) => ({ id: String(id), provider: 'offerwallgg', multiStep: true, payoutDiamonds: 100 }));

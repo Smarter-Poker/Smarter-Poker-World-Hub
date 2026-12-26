@@ -15,10 +15,8 @@
  *      reversal auto-hide remain strictly enforced.
  *   5. `statedOfferMinutes(offer)` is the partner's own number or null. No time
  *      is guessed from the category.
- *   6. All 8 bidirectional sort modes (`reward_desc`, `reward_asc`, `time_asc`,
- *      `time_desc`, `rate`, `success`, `recommended`, `newest`, plus aliases
- *      `reward` and `fastest`) are present and deterministic, with no
- *      fragmented `Quick Tasks` UI split and `PAGE_SIZE = 48`.
+ *   6. One row of keys is the whole filter bar (owner, 2026-12-25), the feed's
+ *      own easy-first order is kept, and `PAGE_SIZE = 48`.
  *   7. Responsive `@600.webp 600w` `srcSet` + `sizes="(max-width: 640px) 100vw, 380px"`
  *      is wired on `TournamentStyleOfferCard.jsx`.
  *   8. `/api/offerwall/launch` store handoff, header frame-block detection,
@@ -59,7 +57,6 @@ import { OFFER_LIMIT as MYLEAD_LIMIT } from '../src/lib/offerwall/adapters/mylea
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import {
   detectPartnerAnomalies,
-  probeCatalogFrameability,
   shouldAutoHidePoorPlayerRating,
 } from '../src/lib/offerwall/engine/sync.mjs';
 import {
@@ -87,17 +84,12 @@ import {
 } from '../src/lib/offerwall/adapters/index.mjs';
 import { dedupeAdjacentOfferArt, microTaskArtSrc, microTaskArtSrcSet } from '../src/lib/offerwall/microTaskArt.mjs';
 import {
-  DEFAULT_SORT_ID,
-  EARN_MENU_CATEGORIES,
   PAGE_SIZE,
-  QUICK_FILTER_PRESETS,
-  SORT_OPTIONS,
-  buildEarnDiamondsDeepLink,
+  TASK_KEYS,
   formatRemainingClaimCountdown,
-  minutesOf,
+  listTasks,
   readFeedPayload,
-  sortOffers,
-  visibleOffers,
+  taskKeyFromLink,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
 import {
@@ -327,19 +319,9 @@ test('LAW 5: cold-click cvr < 80% and surveys from screenout-protected partners 
   }, { activity: { started: 1, credited: 1, reversals: 1 } }).ok, false);
 });
 
-test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on reward sorts, PAGE_SIZE is 48, and Quick Tasks split is gone', () => {
+test('LAW 6: one row of keys, the survey leads the easy tasks, and PAGE_SIZE is 48', () => {
   assert.equal(PAGE_SIZE, 48);
-  // December 25, 2026: easiest first replaced highest reward first, which opened
-  // the list on 130,000 Diamond games nobody finished. High To Low stays a choice.
-  assert.equal(DEFAULT_SORT_ID, 'easy');
-  assert.deepEqual(
-    SORT_OPTIONS.map((o) => o.id),
-    ['easy', 'reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
-  );
-  assert.deepEqual(
-    EARN_MENU_CATEGORIES.map((c) => c.label),
-    ['Surveys', 'Games', 'App Installs', 'Videos', 'Sign-Ups', 'Quizzes', 'Other'],
-  );
+  assert.deepEqual(TASK_KEYS.map((key) => key.label), ['Easy', 'Highest Pay', 'Games', 'Surveys', 'Saved']);
 
   const payload = readFeedPayload({
     offers: [
@@ -352,42 +334,8 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
   assert.equal(payload.dailyCap, null);
   assert.equal(payload.unlimited, true);
 
-  const highToLow = visibleOffers(payload, { sort: 'reward_desc' });
-  assert.deepEqual(highToLow.map((o) => o.id), [
-    'smarterpoker:player-survey',
-    'ow:whale',
-    'ow:mid',
-    'ow:fast',
-  ]);
-
-  const lowToHigh = visibleOffers(payload, { sort: 'reward_asc' });
-  assert.deepEqual(lowToHigh.map((o) => o.id), [
-    'smarterpoker:player-survey',
-    'ow:fast',
-    'ow:mid',
-    'ow:whale',
-  ]);
-
-  const timeLowToHigh = visibleOffers(payload, { sort: 'time_asc' });
-  assert.deepEqual(timeLowToHigh.map((o) => o.id), [
-    'ow:fast',
-    'smarterpoker:player-survey',
-    'ow:mid',
-    'ow:whale',
-  ]);
-
-  const timeHighToLow = visibleOffers(payload, { sort: 'time_desc' });
-  assert.deepEqual(timeHighToLow.map((o) => o.id), [
-    'ow:whale',
-    'ow:mid',
-    'smarterpoker:player-survey',
-    'ow:fast',
-  ]);
-
-  // Backward-compatible aliases
-  assert.deepEqual(sortOffers(payload.offers, 'reward').map((o) => o.id), sortOffers(payload.offers, 'reward_desc').map((o) => o.id));
-  assert.deepEqual(sortOffers(payload.offers, 'fastest').map((o) => o.id), sortOffers(payload.offers, 'time_asc').map((o) => o.id));
-  assert.ok(payload.offers.every((o) => minutesOf(o) > 0));
+  assert.deepEqual(listTasks(payload, { key: 'top' }).tasks.map((o) => o.id), ['ow:whale', 'smarterpoker:player-survey', 'ow:mid', 'ow:fast']);
+  assert.deepEqual(listTasks(payload, { key: 'easy' }).tasks.map((o) => o.id), ['smarterpoker:player-survey']);
 
   const uiSource = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
   assert.doesNotMatch(uiSource, /aria-label="Quick Tasks"/);
@@ -436,18 +384,6 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
   });
   assert.equal(storeHop.mode, 'store');
   assert.equal(storeHop.storeUrl, 'https://apps.apple.com/us/app/test-game/id123456789');
-
-  // Sync catalog frameability probe marks X-Frame-Options: DENY as x_frame_blocked
-  const syncRows = [
-    { id: 'offery:web1', provider: 'offery', category: 'signups', status: 'probation', tracking_url: 'https://offery.io/click/k/1/u' },
-    { id: 'offery:app1', provider: 'offery', category: 'app-installs', status: 'probation', tracking_url: 'https://apps.apple.com/us/app/x/id1' },
-  ];
-  await probeCatalogFrameability(syncRows, {
-    fetchImpl: async () => ({ status: 200, headers: { 'x-frame-options': 'DENY' } }),
-  });
-  assert.equal(syncRows[0].hidden_reason, 'x_frame_blocked');
-  assert.equal(syncRows[0].status, 'hidden');
-  assert.equal(syncRows[1].status, 'probation');
 
   // Chargeback shield on /api/offerwall/launch (>= 3 reversed rows -> 403)
   let simulatedReversals = 3;
@@ -706,7 +642,7 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and the admi
           payout_diamonds: 300,
           tracking_url: 'https://offerwall.gg/wall/pub/click/blocked-1?userId=[USER_ID]',
           status: 'hidden',
-          hidden_reason: 'x_frame_blocked',
+          hidden_reason: 'low_player_rating',
         },
       ],
     });
@@ -737,19 +673,18 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and the admi
   assert.match(gateWorkflow, /__tests__\/earn-diamonds-no-regression\.law\.test\.mjs/);
 });
 
-test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title over image, descriptions, and stars from real player ratings only', () => {
-  // 1. Wrapping filter pills in UnifiedEarnFeed.module.css (no horizontal scroll)
+test('LAW 10: wrapping keys (zero horizontal scroll), the full title under the image, descriptions, and stars from real player ratings only', () => {
+  // 1. Wrapping keys in UnifiedEarnFeed.module.css (no horizontal scroll)
   const feedCss = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
-  assert.match(feedCss, /\.chips\s*\{[^}]*flex-wrap:\s*wrap/s);
-  assert.doesNotMatch(feedCss, /\.chips\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(feedCss, /\.keys\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.doesNotMatch(feedCss, /overflow-x:\s*auto/s);
 
-  // 2. Single-line title over image + description below image in TournamentStyleOfferCard
+  // 2. The full title, never cut, with the steps or the description under it
   const cardCss = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
-  assert.match(cardCss, /\.heroTitle\s*\{[^}]*white-space:\s*nowrap/s);
-  assert.match(cardCss, /\.heroTitle\s*\{[^}]*text-overflow:\s*ellipsis/s);
+  assert.doesNotMatch(cardCss, /white-space:\s*nowrap|ellipsis|line-clamp/);
   const cardJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
   assert.match(cardJsx, /styles\.ratingBadge/);
-  assert.match(cardJsx, /styles\.description/);
+  assert.match(cardJsx, /offer\.details \|\| offer\.description/);
 
   // 3. Clean title strips affiliate suffixes and Video Poker does not misclassify as Videos
   assert.equal(cleanMicroTaskTitle('VIDEO POKER MASTER - ANDROID - CPI - US'), 'VIDEO POKER MASTER');
@@ -981,7 +916,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
   assert.equal(anomalies.some((a) => a.provider === 'offerwallgg' && a.code === 'reversal_spike'), true);
 });
 
-test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs, modal parity, and admin sync + missing claims queue', () => {
+test('LAW 12: v4 adjacent hero art dedupe, old filter links, modal parity, and admin sync + missing claims queue', () => {
   // 1. Adjacent hero art deduplication prevents two consecutive cards sharing the exact same image.
   const sameImageOffers = [
     { id: 'offerwallgg:a1', provider: 'offerwallgg', title: 'Game One', category: 'games', image: '/images/micro-tasks/game-controller-phone-chip-burst.webp' },
@@ -992,39 +927,27 @@ test('LAW 12: v4 adjacent hero art dedupe, quick-filter presets, deep-link URLs,
   assert.notEqual(microTaskArtSrc(dedupedArt[0]), microTaskArtSrc(dedupedArt[1]));
   assert.notEqual(microTaskArtSrc(dedupedArt[1]), microTaskArtSrc(dedupedArt[2]));
 
-  // 2. Quick-filter presets, deep-link builder, and countdown formatter.
-  assert.equal(QUICK_FILTER_PRESETS.length, 4);
-  assert.equal(
-    buildEarnDiamondsDeepLink({ category: 'games', sort: 'rating_desc', quick: 'high_reward' }),
-    '/hub/smarter-rewards?category=games&sort=rating_desc&quick=high_reward',
-  );
+  // 2. Links saved with the filters of before December 25, 2026, and the countdown.
+  for (const [link, key] of [
+    ['?category=games&sort=rating_desc&quick=high_reward', 'games'], ['?category=surveys', 'surveys'], ['?quick=saved', 'saved'],
+    ['?quick=high_reward', 'top'], ['?sort=reward_desc', 'top'], ['?sort=reward', 'top'],
+    ['?sort=reward_asc', ''], ['?category=videos', ''], ['?quick=quick_wins', ''], ['?offer=x:1', ''], ['', ''],
+  ]) assert.equal(taskKeyFromLink(link), key, link);
   assert.equal(formatRemainingClaimCountdown(14.5), '14h 30m');
-
-  const sampleFeed = readFeedPayload({
-    offers: [
-      { id: 'offerwallgg:q1', provider: 'offerwallgg', title: 'Quick Win', category: 'videos', payoutDiamonds: 150, estimatedMinutes: 2, rating: 4.8, ratingCount: 12, clickUrl: 'https://offerwall.gg/c/1' },
-      { id: 'offerwallgg:h1', provider: 'offerwallgg', title: 'High Reward', category: 'games', payoutDiamonds: 1500, estimatedMinutes: 25, rating: 4.2, ratingCount: 10, clickUrl: 'https://offerwall.gg/c/2' },
-    ],
-  });
-  assert.equal(visibleOffers(sampleFeed, { quick: 'quick_wins' }).length, 1);
-  assert.equal(visibleOffers(sampleFeed, { quick: 'high_reward' }).length, 1);
-  assert.equal(visibleOffers(sampleFeed, { quick: 'top_rated' }).length, 1);
-  assert.equal(visibleOffers(sampleFeed, { quick: 'saved', favoriteIds: ['offerwallgg:h1'] }).length, 1);
 
   // 3. UI & Modal parity checks + zero pictographic/emoji glyphs + zero em/en dashes.
   const feedJsx = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
   const cardJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
+  const sheetJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TaskSheet.jsx'), 'utf8');
+  const progressJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TaskProgress.jsx'), 'utf8');
   const cardCss = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
-  assert.match(feedJsx, /QUICK_FILTER_PRESETS/);
-  assert.match(feedJsx, /history\.replaceState/);
-  assert.match(feedJsx, /Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion/);
-  assert.match(feedJsx, /If You Are Screened Out/);
+  assert.match(sheetJsx, /Turn Off Any VPN Or Ad-Blocker First/);
+  assert.match(sheetJsx, /If You Are Screened Out/);
   assert.doesNotMatch(feedJsx, /Guarantee:|Unlimited Daily Earnings|Protection/);
-  assert.match(feedJsx, /Rate &amp; Next Best Task/);
-  assert.match(feedJsx, /Survey Referral Progress/);
+  assert.match(feedJsx, /Rate Your Finished Task/);
+  assert.match(progressJsx, /Survey Referral Progress/);
   assert.match(feedJsx, /Day Streak/);
-  assert.match(feedJsx, /milestonePaidBadge/);
-  assert.match(cardJsx, /Fast Credit/);
+  assert.match(sheetJsx, /milestonePaidBadge/);
   assert.match(cardCss, /object-position:\s*left center;/);
   assert.doesNotMatch(feedJsx, /\p{Extended_Pictographic}/u);
   assert.doesNotMatch(cardJsx, /\p{Extended_Pictographic}/u);
@@ -1065,7 +988,6 @@ import {
 import { computeStreak } from '../src/lib/offerwall/streakBonus.mjs';
 import { runPostbackCanary } from '../src/lib/offerwall/postbackCanary.mjs';
 import { diagnoseRewardtymEmpty, parseRewardtymOfferRows } from '../src/lib/offerwall/adapters/rewardtym.mjs';
-import { quickFilterCounts } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 
 const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -1138,12 +1060,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.deepEqual(await cache.get(loader), [2]);
   cache.clear();
   assert.equal(cache.peek(), null);
-  // Pill counts
-  const counts = quickFilterCounts(
-    [{ id: 'x', estimatedMinutes: 2, payoutDiamonds: 1500, rating: 4.8, ratingCount: 2 }, { id: 'y', estimatedMinutes: 20, payoutDiamonds: 10, rating: 3, ratingCount: 1 }],
-    { favoriteIds: ['y'] },
-  );
-  assert.deepEqual(counts, { quick_wins: 1, high_reward: 1, top_rated: 1, saved: 1 });
   // Admin guardrail and leaderboard
   assert.equal(consolationMarginFlag({ consolationDiamonds: 30, creditedDiamonds: 70 }).flagged, true);
   assert.equal(consolationMarginFlag({ consolationDiamonds: 10, creditedDiamonds: 90 }).flagged, false);
@@ -1197,17 +1113,13 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   assert.doesNotMatch(smoke, /method:\s*['"](POST|PUT|PATCH|DELETE)/);
   // UI wiring
   const feedUi = read('src/components/diamond-store/UnifiedEarnFeed.jsx');
-  assert.match(feedUi, /quickFilterCounts/);
-  assert.match(feedUi, /Show All Devices/);
-  assert.match(feedUi, /Resume Your Best In-Progress Task/);
-  assert.match(feedUi, /Eligibility Checklist/);
-  assert.match(feedUi, /New Users Only/);
-  assert.match(feedUi, /First-Time Install/);
-  assert.match(feedUi, /Device Match/);
-  assert.match(feedUi, /event\.key === 'Escape'/);
+  // The old controls stay deleted: one row of keys is the whole filter bar.
+  assert.doesNotMatch(feedUi, /<select|Sort By|All Devices|All Partners|Any Time|Compact|usePersistedState\([^)]*prefs/i);
+  const sheet = read('src/components/diamond-store/TaskSheet.jsx');
+  assert.match(sheet, /event\.key === 'Escape'/);
   assert.match(feedUi, /readNewCredits\(supabase/);
   const card = read('src/components/diamond-store/TournamentStyleOfferCard.jsx');
-  for (const label of ['Payout Boosted', 'Ending Soon', 'Previously Installed', 'Milestones Paid']) {
+  for (const label of ['Payout Boosted', 'Ending Soon', 'Previously Installed']) {
     assert.ok(card.includes(label), label);
   }
   const cardCss = read('src/components/diamond-store/TournamentStyleOfferCard.module.css');
@@ -1217,8 +1129,11 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   const files = [
     'src/components/diamond-store/UnifiedEarnFeed.jsx',
     'src/components/diamond-store/UnifiedEarnFeed.module.css',
+    'src/components/diamond-store/TaskSheet.jsx',
+    'src/components/diamond-store/TaskProgress.jsx',
     'src/components/diamond-store/TournamentStyleOfferCard.jsx',
     'src/components/diamond-store/TournamentStyleOfferCard.module.css',
+    'src/lib/offerwall/openTask.mjs',
     'src/lib/offerwall/feedIntelligence.mjs',
     'src/lib/offerwall/unifiedEarnFeed.mjs',
   ];
@@ -1229,7 +1144,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
     assert.doesNotMatch(src, /\p{Extended_Pictographic}/u, `${file} has a pictographic glyph`);
   }
   // Every aria-label sits on an element that has a role in the card and the sheet
-  for (const src of [card]) {
+  for (const src of [card, sheet]) {
     for (const match of src.matchAll(/<(\w+)([^>]*?)aria-label=/gs)) {
       const attrs = `${match[2]}`;
       const tag = match[1];
@@ -1263,12 +1178,12 @@ import { sanitizeValue } from '../src/lib/playerSurvey/quality.mjs';
 import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../src/lib/playerSurvey/constants.mjs';
 
 test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync preservation, launch non-2xx, failed survey status, canonical survey ID)', async () => {
-  // 1. UnifiedEarnFeed handles 401 / SESSION_REVOKED cleanly with /auth/login and handles all !response.ok in startOffer.
+  // 1. UnifiedEarnFeed handles 401 / SESSION_REVOKED cleanly with /auth/login.
   const feedUi = read('src/components/diamond-store/UnifiedEarnFeed.jsx');
   assert.match(feedUi, /response\.status === 401 \|\| payload\?\.error === 'SESSION_REVOKED'/);
   assert.match(feedUi, /href="\/auth\/login"/);
   assert.match(feedUi, /Sign In To Earn Diamonds/);
-  assert.match(feedUi, /if \(!response\.ok\) \{\s*setLaunchNotice\(data\?\.error \|\| 'This Offer Is No Longer Available\. Try Another Task\.'\);\s*if \(data\?\.code === 'launch_failed'\) \{\s*setReloadKey\(/);
+  // Every refusal of a launch is run in the-earn-list-is-one-row-of-keys.law.test.mjs.
 
   // 2. normalizeOffer and normalizeCatalogOfferRows preserve geo and expiresAt so geo-filtering and endingSoon work.
   const now = Date.parse('2026-12-25T12:00:00Z');
