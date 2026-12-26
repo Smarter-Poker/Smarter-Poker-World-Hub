@@ -35,9 +35,9 @@ function SurveyHeader({ section }) {
         scene: '/images/micro-tasks/' + art + '@600.webp',
       }}
       helpContent={<>
-        <p>Read each question and answer in your own words. Drag the sliders or tap an answer. Choose Save And Continue to save your progress. You can return to finish later.</p>
-        <p>{warning} A passing survey earns {reward} Diamonds once.</p>
-        <p>Your answers stay linked to your account. They won’t appear on your public profile or in Settings.</p>
+        <p>Read Each Question And Answer In Your Own Words. Drag The Sliders Or Tap An Answer. Choose Save And Continue To Save Your Progress. You Can Return To Finish Later.</p>
+        <p>{warning} A Passing Survey Earns {reward} Diamonds Once.</p>
+        <p>Your Answers Stay Linked To Your Account. They Won’t Appear On Your Public Profile Or In Settings.</p>
       </>}
     />
   );
@@ -262,8 +262,8 @@ export default function PlayerSurveyApp() {
           <strong>{warning}</strong>
           <p>Read Each Question And Answer Honestly. Some Questions Check That You Are Reading. If You Fail, You Wait 24 Hours Before Your One Retake.</p>
         </div>
-        <p>Tell us about your background, devices, interests, spending ranges and poker play. We save your answers privately on your account to personalize offers, suggest tasks and improve Smarter.Poker. We never sell this data.</p>
-        <p>Pass the quality check to earn the reward once. Diamonds are play money with no cash value.</p>
+        <p>Tell Us About Your Background, Devices, Interests, Spending Ranges And Poker Play. We Save Your Answers Privately On Your Account To Personalize Offers, Suggest Tasks And Improve Smarter.Poker. We Never Sell This Data.</p>
+        <p>Pass The Quality Check To Earn The Reward Once. Diamonds Are Play Money With No Cash Value.</p>
         <a className={styles.link} href="/privacy">Read The Privacy Policy</a>
         {issue}
         <button type="button" className="sd-button sd-primary" disabled={busy} onClick={startSurvey}>
