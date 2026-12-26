@@ -141,7 +141,7 @@ test('the welcome screen exists, is a hub page with the global header, and is re
   assert.doesNotMatch(verifyPage, /select\('[^']*\bphone\b[^_']/, 'the page must not select profiles.phone');
   assert.match(appRoot, /'\/hub\/verify-phone',/, '/hub/verify-phone inherits the approved global header');
   assert.match(menus, /createMenuItem\.navigation\(\s*\n\s*'Verify Phone Number',\s*\n\s*'\/hub\/verify-phone\?choice=phone'/, 'unverified players get the menu item, on the phone-only path');
-  assert.match(hubIndex, /const firstScreen = await hubFirstScreen\(\{[\s\S]{0,1100}if \(firstScreen\) router\.replace\(firstScreen\);/, 'the hub sends a young unverified player to the welcome for their lane');
+  assert.match(hubIndex, /const firstScreen = await hubFirstScreen\(\{[\s\S]{0,1100}if \(firstScreen\) \{\s*sentToFirstScreen\.current = true;\s*Promise\.resolve\(router\.replace\(firstScreen\)\)/, 'the hub sends a young unverified player to the welcome for their lane');
   assert.match(hubIndex, /phone_prompt_dismissed_at/, 'the hub honours a dismissed prompt');
   // Superseded 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): the popup's art announces a free
   // 30-Day VIP Card, so it never opens at all (__tests__/vip-is-only-ever-bought.law.test.mjs).
