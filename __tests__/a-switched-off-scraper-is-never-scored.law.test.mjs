@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DISABLED_SCRAPERS } from '../src/lib/poker-near-me/disabledScrapers.mjs';
+import { POKERATLAS_HEALTH } from '../src/lib/poker-near-me/scraperCadence.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -41,6 +42,21 @@ test('the watchdog refuses to run a switched-off scraper instead of restarting i
     assert.ok(refused.includes(`'${label}'`), `${label} must be refused`);
     assert.equal(source.split(label).length - 1, 1, `${label} may appear only in the refused list`);
   }
+});
+
+test('a PokerAtlas scraper that is on time is never reported as late', () => {
+  const daemon = read('scripts/pokeratlas-live-daemon.py');
+  const intervalMinutes = Number(/^SCRAPE_INTERVAL = (\d+)/m.exec(daemon)[1]) / 60;
+  const sliceMinutes = Number(/^SWEEP_SLICE_BUDGET_MINUTES = (\d+)/m.exec(daemon)[1]);
+  // One run, the wait, and the next run; three minutes cover jitter and the save.
+  const oldestOnTime = sliceMinutes + intervalMinutes + sliceMinutes + 3;
+  assert.ok(POKERATLAS_HEALTH.healthyMinutes > oldestOnTime,
+    `${POKERATLAS_HEALTH.healthyMinutes} must exceed ${oldestOnTime}`);
+  assert.ok(POKERATLAS_HEALTH.deadMinutes >= 2 * POKERATLAS_HEALTH.healthyMinutes);
+  for (const route of ['pages/api/poker/scraper-health.js', 'pages/api/admin/scraper-health.js']) {
+    assert.match(read(route), /POKERATLAS_HEALTH/, `${route} must use the shared limits`);
+  }
+  assert.doesNotMatch(read('pages/api/poker/scraper-health.js'), /(?:healthy|dead)Minutes: \d/);
 });
 
 test('importing a host job never touches the real ~/.smarter-poker', () => {
