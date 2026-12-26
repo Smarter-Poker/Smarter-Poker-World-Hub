@@ -102,7 +102,7 @@ jobs:
     name: Required browser gates
     # always(): without it a failed part would SKIP this job, and GitHub counts
     # a skipped required check as passed.
-    needs: [browser-contracts, browser-build, browser-home, browser-footer, browser-footer-routes, browser-headers, browser-charts, browser-security, browser-performance, browser-assistant, browser-library, browser-menus, browser-menus-mobile]
+    needs: [browser-contracts, browser-build, browser-home, browser-first-sign-in, browser-footer, browser-footer-routes, browser-headers, browser-charts, browser-security, browser-performance, browser-assistant, browser-library, browser-menus, browser-menus-mobile]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -114,7 +114,7 @@ jobs:
         run: |
           echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
           echo "$PARTS" | jq -e '
-            length == 13
+            length == 14
             and .["browser-contracts"].result == "success"
             and .["browser-build"].result == "success"
             and (.["browser-build"].outputs.app as $app
@@ -247,7 +247,7 @@ jobs:
           if-no-files-found: error
 
   browser-home:
-    name: "Browser: World Hub order, one-frame rule and canaries"
+    name: "Browser: World Hub order and one-frame rule"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -351,6 +351,47 @@ jobs:
           CI: true
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-one-frame
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-home-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # 2026-12-26: these ran behind World Hub order, which alone takes 170 to 230
+  # seconds, so that job was the slowest a pull request waited for (390 seconds,
+  # the next about 300). Same commands, their own machine.
+  browser-first-sign-in:
+    name: "Browser: first sign-in order, canaries and Meta sign-in"
+    needs: browser-build
+    if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+
+    steps:
+      - *checkout
+
+      - *setup-node
+
+      - *restore-node-modules
+
+      - *install-node-modules
+
+      - *restore-playwright
+
+      - *restore-browser-packages
+
+      - *install-browsers
+
+      - *save-browser-packages
+
+      - *download-build
+
+      - *restore-build
 
       # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
       # World Hub got six runners per box: two pull requests reaching this step
@@ -462,7 +503,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-home-results
+          name: browser-first-sign-in-results
           path: |
             playwright-report/
             test-results/

@@ -163,7 +163,7 @@ test('Law E: signup wires social proof chips, trust strip, geo Step 2 prefill, s
   assert.match(signup, /data-testid="signup-iab-copy-link-btn"/);
   assert.match(signup, /openPrefillToken\(rawP\)/);
   assert.doesNotMatch(signup, /^import .*signupPrefillToken/m, 'signupPrefillToken is server-only and must never be statically imported');
-  assert.match(signup, /const suggested = suggestSignupAlias\(seedName\)/);
+  assert.match(signup, /const suggested = chosen\?\.username \|\| suggestSignupAlias\(seedName\)/);
 
   const binding = read('src/lib/signupReferralBinding.js');
   assert.match(binding, /inviteFigureLines/);

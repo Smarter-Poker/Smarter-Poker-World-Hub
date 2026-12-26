@@ -319,6 +319,29 @@ test('a player who left Step 2 and opens the World Hub goes back to it, not to t
   await expectShown(page, ['opening', 'step-2']);
 });
 
+test('a verified player who still owes Step 2 is asked once, under the name and portrait they play with', async ({ page, context }) => {
+  const session = newSession({ club_invite_code: 'ABC1234', phone_prompt_dismissed_at: '2026-12-25T00:00:00Z' });
+  Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+  await stage(context, session);
+  await context.route(/\/rest\/v1\/profiles/, (route) => {
+    if (/username=/.test(route.request().url())) return route.fallback();
+    const profile = { id: PLAYER, username: 'froggyxx420', phone_verified: true, is_vip: false, vip_tier: null };
+    const one = (route.request().headers().accept || '').includes('pgrst.object');
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: one ? profile : [profile] });
+  });
+  await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/verify-phone?welcome=1', chosen: { username: 'froggyxx420', keepsAvatar: true } } }));
+  await page.goto('/hub');
+  await page.waitForURL(/\/auth\/signup\?profile=social/);
+  await expect(page.locator('#signup-alias')).toHaveValue('froggyxx420');
+  await expect(page.getByText('Keep Your Poker Avatar, Or Pick A New One')).toBeVisible();
+  await expect(page.getByTestId('signup-avatar-picker').locator('[aria-checked=true]')).toHaveCount(0);
+  await expectShown(page, ['opening', 'step-2']);
+  // Leaving it does not bounce them back in the same visit.
+  await page.goto('/hub');
+  await page.waitForTimeout(3000);
+  expect(new URL(page.url()).pathname).toBe('/hub');
+});
+
 for (const lane of ['the welcome', 'Step 2'] as const) {
   test(`a World Hub check that runs while the player is leaving for ${lane} starts nothing`, async ({ page, context }) => {
     const session = newSession();
