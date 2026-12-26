@@ -186,7 +186,7 @@ export default function SmarterStoreShowcase({
               rail is one labelled set of packs, so it is grouped as one. */}
           <div className={styles.starterRail} role="group" aria-label="Starter Diamond Packs">
             <span className={styles.starterLabel}>Starter Access</span>
-            {starterPackages.map((pkg, index) => (
+            {starterPackages.map((pkg) => (
               <article
                 key={pkg.id}
                 className={styles.starterPack}
@@ -200,7 +200,7 @@ export default function SmarterStoreShowcase({
                   data-package-media
                 >
                   <Image
-                    src={index === 0 ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp'}
+                    src={pkg.id === 'micro' ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp'}
                     alt=""
                     fill
                     sizes="76px"
