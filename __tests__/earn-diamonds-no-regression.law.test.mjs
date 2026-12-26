@@ -74,6 +74,7 @@ import {
   buildSurveyTargetingParams,
   buildUserOfferHistory,
   clearOfferFeedCache,
+  stampCatalogRowClickUrl,
   computeCreditLatencyStats,
   dedupeOffersByEffectiveYield,
   extractPaidMilestonesByOffer,
@@ -433,7 +434,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
           reportLedgerUnreadable: async () => {},
         },
-        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1463,7 +1464,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         },
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
-        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
