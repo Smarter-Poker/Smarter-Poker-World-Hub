@@ -259,3 +259,12 @@ test('bound ticket35 ad offers are protected from legacy 25-chip club_invite_chi
   assert.match(cronOffers, /sb\.from\('club_invite_promo_offers'\)\.select\('user_id'\)\.eq\('offer_type', 'ticket35'\)/);
   assert.match(cronOffers, /hasTicket35Set\.has\(c\.id\)/);
 });
+
+test('duplicated Meta ad creative 120249477013670539 is seeded and meta-leads auto-registers new creatives without clobbering overrides', () => {
+  const mig = read('supabase/migrations/20261226144500_map_bankroll_ad_3_v10_copy_offer.sql');
+  assert.match(mig, /'120249477013670539',\s*'chips25',\s*'New Leads Ad - Bankroll Ad 3 v10 - Copy'/);
+
+  const webhook = read('pages/api/webhooks/meta-leads.js');
+  assert.match(webhook, /\.from\('club_invite_ad_offer_map'\)\s*\.upsert\(/);
+  assert.match(webhook, /onConflict:\s*'ad_or_campaign_id',\s*ignoreDuplicates:\s*true/);
+});
