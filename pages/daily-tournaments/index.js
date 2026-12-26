@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterMobileStickyCta from '../../src/components/seo/SmarterMobileStickyCta';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
@@ -401,6 +402,12 @@ export default function UsDailyTournamentsDirectory({
         />
 
         <SmarterAccountUnlockGate variant="video-drill" context="daily-tournaments-index" redirectPath="/daily-tournaments" />
+        <SmarterMobileStickyCta
+          context="mobile-sticky-daily-tournaments"
+          redirectPath="/daily-tournaments"
+          label="Get Tonight's Tournament Alerts & 500 Diamonds"
+          ctaText="Join Free"
+        />
       </main>
     </div>
   );

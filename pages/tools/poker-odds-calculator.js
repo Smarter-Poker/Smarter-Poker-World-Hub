@@ -12,6 +12,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterMobileStickyCta from '../../src/components/seo/SmarterMobileStickyCta';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import ProductVideo from '../../src/components/seo/ProductVideo';
 import { useRouter } from 'next/router';
@@ -94,6 +95,12 @@ export default function PokerOddsCalculatorLander() {
                         variant="calculator-pro"
                         context="tools-poker-odds-calculator"
                         redirectPath="/tools/poker-odds-calculator"
+                    />
+                    <SmarterMobileStickyCta
+                        context="mobile-sticky-odds-calculator"
+                        redirectPath="/tools/poker-odds-calculator"
+                        label="Save Your Poker Odds & Claim 500 Diamonds"
+                        ctaText="Save Free"
                     />
                     <CitationBacklinkBox
                         title="Poker Odds Calculator"

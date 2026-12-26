@@ -9,6 +9,8 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -361,6 +363,16 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           linkText={`${schedule.shortName} Schedule | Smarter.Poker`}
         />
 
+        <AiQuickAnswerBox
+          label={`Quick Answer: ${schedule.shortName} 2027 Schedule`}
+          summary={`${schedule.name} Runs Across ${schedule.dates} At ${schedule.venue}. Browse Verified Event Dates, Buy-Ins, Guarantees, And Travel Links On Smarter.Poker.`}
+          links={[
+            { href: '/poker-series/2027', label: 'All 2027 Poker Series' },
+            { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+          ]}
+        />
+
         <SmarterAccountUnlockGate
           variant="live-venue-intel"
           context={`poker-series-2027-${schedule.slug}`}
@@ -368,6 +380,13 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           subtitle="Unlock Free Bankroll Tracking, Live Series Alerts, And All 20 Zero-To-Hero Poker Academy Courses."
           ctaLabel={`Track ${schedule.shortName} Dates Free`}
           redirectPath={canonicalPath}
+        />
+
+        <SmarterExitIntentOffer
+          context={`poker-series-2027-${schedule.slug}`}
+          redirectPath={canonicalPath}
+          headline={`Before You Go: Track ${schedule.shortName} Dates & Claim 500 Diamonds`}
+          subline="Create Your Free Smarter.Poker Account To Save 2027 Series Schedules, ICM Spots, And Join KINGS CLUB."
         />
       </main>
     </div>

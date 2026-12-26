@@ -9,6 +9,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import SmarterMobileStickyCta from '../../src/components/seo/SmarterMobileStickyCta';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
@@ -679,6 +680,12 @@ export default function ClubCommanderSeoHubPage() {
           redirectPath="/hub/poker-near-me/claim-venue"
           headline="Before You Go: Claim Your Poker Room On Club Commander"
           subline="Create Your Free Smarter.Poker Account To Launch Live Waitlists, Smart TV Tournament Clocks, And Room Embeds."
+        />
+        <SmarterMobileStickyCta
+          context="mobile-sticky-club-commander"
+          redirectPath="/hub/poker-near-me/claim-venue"
+          label="Claim Your Poker Room On Club Commander"
+          ctaText="Claim Room"
         />
       </main>
     </div>
