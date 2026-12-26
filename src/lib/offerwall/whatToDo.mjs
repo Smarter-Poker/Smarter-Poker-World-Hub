@@ -111,6 +111,7 @@ function openingStep(offer, device, text) {
   const where = deviceOf(offer, device);
   const on = where ? ` On Your ${where}` : '';
   if (/\b(?:browser )?extension\b/i.test(text)) return `Install The Browser Extension${on}`;
+  if (/\b(?:no download|browser game|no install(?:ation)?|play online)\b/i.test([offer.title, text].join(' '))) return '';
   if (category === 'games') return `Install The Game${on}`;
   if (category === 'app-installs' || INSTALLS.test(text)) return `Install The App${on}`;
   return '';

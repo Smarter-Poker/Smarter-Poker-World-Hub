@@ -78,7 +78,10 @@ export function warningsOf(offer) {
   const warnings = [];
   if (NEW_USERS_RE.test(words)) warnings.push(WARNING_NEW_USERS);
   if (DEPOSIT_RE.test(asked)) warnings.push(WARNING_DEPOSIT);
-  if (CARD_RE.test(asked)) warnings.push(WARNING_CARD);
+  if (/\b(?:qualifying deal|deal completion|complete (?:a |one |any )?deal)\b/i.test(asked)) warnings.push('Deals May Require A Purchase');
+  if (/\b(?:make|complete|place) (?:a |an |your |any )?(?:first |qualifying )?(?:purchase|order)\b|\bpurchase required\b|\b(?:spend|pay) \$|\b(?:buy now|order now)\b/i.test(asked)) warnings.push('Purchase Needed');
+  else if (/\d+%\s*off\b/i.test(asked)) warnings.push('Purchase May Be Required');
+  else if (CARD_RE.test(asked)) warnings.push(WARNING_CARD);
   if (SUBSCRIPTION_RE.test(asked)) warnings.push(WARNING_SUBSCRIPTION);
   if (TRADING_RE.test(asked)) warnings.push(WARNING_TRADING);
   return warnings;
