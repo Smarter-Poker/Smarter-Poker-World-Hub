@@ -94,7 +94,6 @@ import {
 import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
 import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
 import desk from '../../../../src/components/training/academy/AcademyCourseDesk.module.css';
-import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademyDiamondRewardsCard from '../../../../src/components/training/academy/AcademyDiamondRewardsCard';
@@ -102,6 +101,11 @@ import AcademySeoGeoAeoSection from '../../../../src/components/training/academy
 import { cardAccessibleName } from '../../../../src/components/training/academy/cardAccessibleName.mjs';
 import { academyScrollBehavior } from '../../../../src/components/training/academy/reducedMotion.mjs';
 
+// Only the Practice tab deals the introductory hand.
+const AcademyFirstHand = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyFirstHand'),
+  { loading: () => <p role="status">Loading Your First Hand</p> }
+);
 const AcademyHeroInstantHook = dynamic(
   () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
   { ssr: false }

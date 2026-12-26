@@ -265,7 +265,7 @@ function ResearchReportDetailPage({ report }) {
           {report.category} • Published {report.publishedDate} • Updated {report.modifiedDate}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', overflowWrap: 'anywhere', gap: 10, marginBottom: 14 }}>
           <a
             href={report.doiUrl || report.collectionDoiUrl || 'https://doi.org/10.5281/zenodo.24115647'}
             target="_blank"
@@ -276,8 +276,9 @@ function ResearchReportDetailPage({ report }) {
               color: '#10b981',
               background: 'rgba(16, 185, 129, 0.12)',
               border: '1px solid #10b981',
-              padding: '4px 10px',
-              borderRadius: 0,
+              padding: '8px 10px',
+              minWidth: 0,
+              borderRadius: 'var(--sd-body-radius, 10px)',
               textDecoration: 'none',
             }}
           >
@@ -293,8 +294,9 @@ function ResearchReportDetailPage({ report }) {
               color: '#38bdf8',
               background: 'rgba(56, 189, 248, 0.12)',
               border: '1px solid #38bdf8',
-              padding: '4px 10px',
-              borderRadius: 0,
+              padding: '8px 10px',
+              minWidth: 0,
+              borderRadius: 'var(--sd-body-radius, 10px)',
               textDecoration: 'none',
               fontFamily: 'monospace',
             }}
@@ -311,8 +313,9 @@ function ResearchReportDetailPage({ report }) {
               color: '#38bdf8',
               background: 'rgba(56, 189, 248, 0.14)',
               border: '1px solid rgba(148, 184, 224, 0.35)',
-              padding: '4px 10px',
-              borderRadius: 0,
+              padding: '8px 10px',
+              minWidth: 0,
+              borderRadius: 'var(--sd-body-radius, 10px)',
               textDecoration: 'none',
             }}
           >
