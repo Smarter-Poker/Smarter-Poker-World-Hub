@@ -56,7 +56,6 @@ import ogadsAdapter, {
 } from '../src/lib/offerwall/adapters/ogads.mjs';
 import { OFFER_LIMIT as GEMIAD_LIMIT } from '../src/lib/offerwall/adapters/gemiad.mjs';
 import { OFFER_LIMIT as MYLEAD_LIMIT } from '../src/lib/offerwall/adapters/mylead.mjs';
-import { OFFER_LIMIT as CATALOG_FETCH_LIMIT } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import {
   detectPartnerAnomalies,
@@ -120,7 +119,6 @@ test('LAW 1: every partner adapter and catalog fetcher has OFFER_LIMIT >= 1000',
   assert.ok(OGADS_LIMIT >= 1000, `ogads OFFER_LIMIT=${OGADS_LIMIT}`);
   assert.ok(GEMIAD_LIMIT >= 1000, `gemiad OFFER_LIMIT=${GEMIAD_LIMIT}`);
   assert.ok(MYLEAD_LIMIT >= 1000, `mylead OFFER_LIMIT=${MYLEAD_LIMIT}`);
-  assert.ok(CATALOG_FETCH_LIMIT >= 1000, `fetchCatalog OFFER_LIMIT=${CATALOG_FETCH_LIMIT}`);
 });
 
 test('LAW 2: AdMantum and Offery omit single-device choke by default and honor strictDevice', () => {
@@ -478,11 +476,13 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
                     error: null,
                   }),
                   eq: () => ({
-                    limit: async () => ({
-                      data: table === 'offerwall_ledger'
-                        ? Array.from({ length: simulatedReversals }, (_, i) => ({ id: `rev-${i}` }))
-                        : [],
-                      error: null,
+                    eq: () => ({
+                      limit: async () => ({
+                        data: table === 'offerwall_ledger'
+                          ? Array.from({ length: simulatedReversals }, (_, i) => ({ id: `rev-${i}` }))
+                          : [],
+                        error: null,
+                      }),
                     }),
                   }),
                 }),
@@ -508,6 +508,8 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
+        '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
 
@@ -1054,7 +1056,6 @@ import {
   consolationMarginFlag,
   createBaseCatalogCache,
   geoBucketOf,
-  isDeadLaunchStatus,
   markPreviouslyInstalled,
   offerMatchesGeoBucket,
   parseClickReceipt,
@@ -1105,11 +1106,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.equal(marked[0].previouslyInstalled, true);
   assert.equal(marked[1].previouslyInstalled, undefined);
   // Dead link quarantine
-  assert.equal(isDeadLaunchStatus(404), true);
-  assert.equal(isDeadLaunchStatus(410), true);
-  assert.equal(isDeadLaunchStatus(503), true);
-  assert.equal(isDeadLaunchStatus(200), false);
-  assert.equal(isDeadLaunchStatus(403), false);
   const updates = [];
   const fake = {
     from: () => ({
@@ -1169,7 +1165,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   assert.match(feedRoute, /applyUserOverlay/);
   assert.match(feedRoute, /baseCatalogCache/);
   const launch = read('pages/api/offerwall/launch.js');
-  assert.match(launch, /isDeadLaunchStatus/);
+  assert.match(launch, /launchVerdict\(inspected\)/);
   assert.match(launch, /LAUNCH_FAILED_REASON/);
   assert.match(launch, /buildClickReceipt/);
   assert.match(read('src/lib/offerwall/missingClaim.mjs'), /parseClickReceipt/);
@@ -1350,7 +1346,8 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
     supabase: fakeSyncDb,
     env: { OGADS_API_KEY: 'k', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://ogads.example/offers' },
     now: fixedNow,
-    fetchImpl: async () => ({
+    // The partner still lists it, and its link is still gone.
+    fetchImpl: async (url) => (String(url).includes('aff_c') ? { ok: false, status: 404, headers: {} } : {
       ok: true,
       status: 200,
       json: async () => ({
@@ -1543,7 +1540,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({ data: { id: USER }, error: null }),
-                  eq: () => ({ limit: async () => ({ data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], error: null }) }),
+                  eq: () => ({ eq: () => ({ limit: async () => ({ data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], error: null }) }) }),
                 }),
               }),
             }),
@@ -1562,6 +1559,8 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
+        '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
     const unauthJsonRes = fakeRes();
@@ -1605,6 +1604,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/listedTerms.mjs': {
           listedTermsFor: async (_sb, { provider, offerId }) => ({ provider, offerId, listedDiamonds: 100 }),
         },
+        '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
       },
     });
     const startFailRes = fakeRes();

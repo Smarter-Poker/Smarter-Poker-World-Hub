@@ -9,6 +9,8 @@
  *
  * If the inbox cannot be written the message is still settled.
  */
+import { getMicroTaskProvider } from './engine/registry.mjs';
+import { surveyStartFor } from './surveyMatch.mjs';
 import { activityDiamonds, activityEventFromSettle, offerIdFromPostback, recordOfferwallActivity } from './activity.mjs';
 import { catalogOfferIdFor } from './listedTerms.mjs';
 import { notifyTaskPaid } from './paidNotice.mjs';
@@ -105,6 +107,12 @@ export async function settlePartnerMessage(supabase, message, env = process.env,
   // here uses the id the catalog and the player's start use.
   if (event.provider === 'offerwallgg' && event.offerId) {
     event = { ...event, offerId: await catalogOfferIdFor(supabase, { provider: event.provider, offerId: event.offerId }) };
+  }
+  // RapidoReach and CPX do not say which survey they are paying for.
+  if (getMicroTaskProvider(event.provider)?.perPlayer && !event.offerId && offerIdFromPostback(event.provider, query, body) === 'wall'
+    && (event.kind === 'credit' || event.kind === 'screenout')) {
+    const offerId = await surveyStartFor(supabase, { ...event, userId: stableOfferwallUserId(event.userId) });
+    if (offerId) event = { ...event, offerId };
   }
 
   let result;

@@ -11,6 +11,7 @@
  */
 import {
   admantumHash,
+  hmacHex,
   cpxPostbackHash,
   ipAllowed,
   offerwallGgSignature,
@@ -35,6 +36,12 @@ const CANARY_URL = 'https://smarter.poker/api/offerwall/canary';
 
 /** Each rule returns a signed call and the field a forger would change. */
 const SIGNED_CALLS = {
+  bitlabs: (env) => {
+    const query = { uid: CANARY_USER, tx: TX, val: '100', raw: '1.00', type: 'COMPLETE' };
+    const signed = `${CANARY_URL}?${new URLSearchParams(query)}`;
+    query.hash = hmacHex('sha1', env.BITLABS_APP_SECRET, signed);
+    return { query, url: (fields) => `${CANARY_URL}?${new URLSearchParams(fields)}`, tamper: { raw: '999' } };
+  },
   offerwallgg: (env) => ({
     query: {
       user: CANARY_USER, tx: TX, amount: '100', status: 'credited',

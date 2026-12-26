@@ -1,7 +1,7 @@
 /** The parts of the feed that need this player's balance, saves or the club's payouts. */
 
 import { createBaseCatalogCache } from '../feedIntelligence.mjs';
-import { goalFor, pickStarters } from '../guidance.mjs';
+import { becauseOf, buysFor, goalFor, pickStarters } from '../guidance.mjs';
 import { readVipEntitlement } from '../../gates/serverFeatureGate.js';
 
 const recentPayoutsCache = createBaseCatalogCache();
@@ -90,10 +90,12 @@ export function readRecentPayouts(supabase) {
 }
 
 /** `offers` are the ones this player is shown, after country and install checks. */
-export function feedGuidance({ offers = [], inProgress = [], balance = null, prices = [] } = {}) {
+export function feedGuidance({ offers = [], inProgress = [], completed = [], balance = null, prices = [] } = {}) {
   const startedIds = inProgress.map((item) => item.id);
   return {
+    offers: offers.map((offer) => ({ ...offer, buys: buysFor(offer, prices) })),
     starters: pickStarters(offers, { startedIds }),
     goal: goalFor({ balance, offers, prices, startedIds }),
+    because: becauseOf({ completed, offers, startedIds }),
   };
 }

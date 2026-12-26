@@ -7,12 +7,12 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
+import { getProvider } from '../src/lib/offerwall/providers.mjs';
 import { BUNDLED_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import adapter, {
   RAPIDOREACH_SURVEYS_URL,
   rapidoreachCountryLanguageCode,
   rapidoreachInternalUserId,
-  rapidoreachWallUrl,
 } from '../src/lib/offerwall/adapters/rapidoreach.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -78,12 +78,13 @@ test('RapidoReach stays off unless RAPIDOREACH_ENABLED is on', async () => {
 });
 
 test('wall and survey click URLs carry the hyphen-free user subid', async () => {
-  const wall = rapidoreachWallUrl({ userId: USER, env: ENABLED });
+  const wall = getProvider('rapidoreach').buildWallUrl({ userId: USER, env: ENABLED });
   assert.match(wall, /^https:\/\/www\.rapidoreach\.com\/ofw\/\?userId=/);
   assert.equal(wall.includes(APP_KEY), false);
   assert.equal(decodeURIComponent(new URL(wall).searchParams.get('userId')), rapidoreachUid(COMPACT, APP_ID, APP_KEY));
   assert.equal(clickUrlCarriesUserId(wall, USER), true);
-  assert.equal(adapter.buildClickUrl(ctx()), wall);
+  assert.equal(adapter.buildClickUrl(ctx()), '', 'a survey never opens as the hosted wall');
+  assert.equal(adapter.buildClickUrl(ctx({ offer: { clickUrl: surveyUrl('0'.repeat(32)) } })), '', 'nor with another player\'s link');
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -143,25 +144,13 @@ test('wall and survey click URLs carry the hyphen-free user subid', async () => 
   }
 });
 
-test('missing city or IP skips the survey API so the wall tile can stand in', async () => {
+test('without a city or an address nothing is asked, and no invented tile stands in', async () => {
   let called = 0;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => {
-    called += 1;
-    return { ok: true, status: 200, json: async () => ({ ErrorCode: 'SUCCESS', Data: [] }) };
-  };
-  try {
-    assert.deepEqual(await adapter.fetchOffers(ctx({ city: '' })), []);
-    assert.deepEqual(await adapter.fetchOffers(ctx({ ip: '' })), []);
-    assert.equal(called, 0);
-    const tile = await adapter.getFallbackTile(ctx({ city: '', ip: '' }));
-    assert.equal(tile.kind, 'wall');
-    assert.equal(tile.repeatable, true);
-    assert.equal(tile.payoutDiamonds > 0, true);
-    assert.equal(clickUrlCarriesUserId(tile.clickUrl, USER), true);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const fetchImpl = async () => { called += 1; throw new Error('must not be asked'); };
+  assert.deepEqual(await adapter.fetchOffers(ctx({ city: '', fetchImpl })), []);
+  assert.deepEqual(await adapter.fetchOffers(ctx({ ip: '', fetchImpl })), []);
+  assert.equal(called, 0);
+  assert.equal(await adapter.getFallbackTile(ctx()), null);
 });
 
 test('NOT_FOUND inventory is empty and a bad survey host is dropped', async () => {
@@ -214,4 +203,6 @@ test('locale and internal user id follow the RapidoReach docs', () => {
   assert.equal(rapidoreachCountryLanguageCode('en-US'), 'ENG-US');
   assert.equal(rapidoreachCountryLanguageCode('ENG-IN'), 'ENG-IN');
   assert.equal(rapidoreachCountryLanguageCode(''), 'ENG-US');
+  assert.equal(rapidoreachCountryLanguageCode('en-US', 'DE'), 'ENG-DE', 'where the player is, not how the browser is set');
+  assert.equal(rapidoreachCountryLanguageCode('de', 'DE'), 'GER-DE');
 });

@@ -34,6 +34,7 @@ import {
   mapOfferCategory,
   normalizeDevices,
   normalizeMilestones,
+  statedCountries,
 } from './contract.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -242,6 +243,7 @@ export function mapGemiadAdapterOffer(row, { env, userId, share = 1, sub1, sub2 
     payoutUsd,
     estimatedMinutes,
     devices: normalizeDevices(row?.devices || body.devices || body.os || body.platform),
+    geo: statedCountries(body),
     repeatable: Boolean(body.repeatable || body.multipleConversions || /^(ptc|shortlink)$/i.test(offerType)),
     clickUrl,
     kind: 'offer',
@@ -525,6 +527,7 @@ const gemiadAdapter = {
       payoutDiamonds: offer.payoutDiamonds,
       estimatedMinutes: offer.estimatedMinutes,
       devices: offer.devices,
+      geo: offer.geo,
       repeatable: offer.repeatable,
       clickUrl: offer.clickUrl,
       kind: 'offer',

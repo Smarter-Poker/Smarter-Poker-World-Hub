@@ -44,17 +44,28 @@ export function readScreenoutConsolationCap(env = {}) {
   return Math.floor(cap);
 }
 
+/**
+ * Whole Diamonds in an amount, rounded down. 0.29 * 100 is 28.999999999999996 in
+ * floating point, so a plain floor paid $0.29 as 28 and $1.15 as 114. Only the
+ * error the multiplication itself can make is given back (a few parts in 10^16):
+ * a real 28.9999 stays 28, and nothing is ever rounded up.
+ */
+export function wholeDiamonds(amount) {
+  const exact = Math.abs(Number(amount));
+  return Number.isFinite(exact) ? Math.floor(exact * (1 + 4 * Number.EPSILON)) : 0;
+}
+
 export function diamondsFromUsd(usd, share) {
   const amount = Number(usd);
   if (!Number.isFinite(amount) || amount === 0) return 0;
-  const diamonds = Math.floor(Math.abs(amount) * DIAMONDS_PER_USD * share);
+  const diamonds = wholeDiamonds(amount * DIAMONDS_PER_USD * share);
   return amount < 0 ? -diamonds : diamonds;
 }
 
 export function diamondsFromProviderCurrency(currencyAmount, share = DEFAULT_USER_SHARE) {
   const amount = Number(currencyAmount);
   if (!Number.isFinite(amount) || amount === 0) return 0;
-  const diamonds = Math.floor(Math.abs(amount) * share);
+  const diamonds = wholeDiamonds(amount * share);
   return amount < 0 ? -diamonds : diamonds;
 }
 
