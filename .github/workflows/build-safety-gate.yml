@@ -1928,6 +1928,7 @@ jobs:
             __tests__/partner-profit-counts-each-payment-once.law.test.mjs \
             __tests__/old-page-against-new-page.law.test.mjs \
             __tests__/the-earn-list-is-one-row-of-keys.law.test.mjs \
+            __tests__/micro-tasks-money-audit.law.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
@@ -2067,7 +2068,7 @@ jobs:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
             run: |
               node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
-              node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs
+              node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
 
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:

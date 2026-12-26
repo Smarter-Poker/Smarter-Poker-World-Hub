@@ -273,16 +273,21 @@ const STORED_COLUMNS = 'id,provider,offer_id,status,hidden_reason,first_seen_at,
 const STORED_PAGE = 1000;
 
 /** Every stored row. A catalog that cannot be read is an error, never an empty catalog. */
-export async function readStoredOffers(supabase) {
+/** Every row, in one order. An unread table stops the refresh: nothing learned looked like nothing wrong. */
+async function readAll(supabase, table, columns) {
   const rows = [];
   for (let from = 0; ; from += STORED_PAGE) {
-    const query = supabase.from('micro_task_offers').select(STORED_COLUMNS);
+    const query = supabase.from(table).select(columns);
     const paged = typeof query.range === 'function';
     const { data, error } = await (paged ? query.order('id').range(from, from + STORED_PAGE - 1) : query);
-    if (error) throw new Error(`catalog_unread: ${error.message}`);
+    if (error) throw new Error(`${table} unread: ${error.message}`);
     rows.push(...(data || []));
     if (!paged || (data || []).length < STORED_PAGE) return rows;
   }
+}
+
+export async function readStoredOffers(supabase) {
+  return readAll(supabase, 'micro_task_offers', STORED_COLUMNS);
 }
 
 /** What a partner says about an offer now. Our own findings (status, rating, times) are not in it. */
@@ -394,25 +399,11 @@ export async function runMicroTaskSync({
   const beforeGate = pulled.length;
   const { offers: deduped, dropped: gateDropped } = gateOffers(pulled);
 
-  const { data: activityRows } = await supabase
-    .from('offerwall_user_activity')
-    .select('user_id,provider,offer_id,event,diamonds,duration_seconds,claimed_minutes,created_at')
-    .limit(5000);
-  const summaries = summarizeOfferActivity(activityRows || []);
+  const activityRows = await readAll(supabase, 'offerwall_user_activity', 'id,user_id,provider,offer_id,event,diamonds,duration_seconds,claimed_minutes,created_at');
+  const summaries = summarizeOfferActivity(activityRows);
   const summariesByKey = new Map(summaries.map((item) => [item.key, item]));
 
-  let playerRatingRows = [];
-  try {
-    const ratingRes = await supabase
-      .from('micro_task_player_ratings')
-      .select('offer_key,user_id,rating,source')
-      .limit(5000);
-    if (!ratingRes?.error && Array.isArray(ratingRes?.data)) {
-      playerRatingRows = ratingRes.data;
-    }
-  } catch {
-    playerRatingRows = [];
-  }
+  const playerRatingRows = await readAll(supabase, 'micro_task_player_ratings', 'id,offer_key,user_id,rating,source');
   const playerRatings = buildPlayerRatings(playerRatingRows);
 
   const { data: surveyRows } = await supabase

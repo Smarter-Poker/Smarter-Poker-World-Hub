@@ -4,6 +4,7 @@
 // 20261222180335 had already taken that right away from the server, and each
 // route read the refusal as "no rows": the chargeback check counted 0 for
 // everyone, and the partner P&L showed zeros. No alert existed for it.
+import { stampCatalogRowClickUrl } from '../src/lib/offerwall/feed/aggregate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -54,7 +55,7 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
         reportLedgerUnreadable: async (error, reader) => { alerts.push({ code: error?.code, reader }); },
       },
-      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
     },
     real: [
       '../../../src/lib/offerwall/activity.mjs',

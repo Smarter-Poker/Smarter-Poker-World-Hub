@@ -33,7 +33,7 @@ import {
   newClickId,
   quarantineOffer,
 } from '../../../src/lib/offerwall/feedIntelligence.mjs';
-import { clearOfferFeedCache } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { clearOfferFeedCache, stampCatalogRowClickUrl } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import { clientIp } from '../../../src/lib/offerwall/crypto.mjs';
 import { clickUrlCarriesUserId } from '../../../src/lib/offerwall/adapters/contract.mjs';
 import { offeryRestoreUserId } from '../../../src/lib/offerwall/adapters/offery.mjs';
@@ -203,6 +203,24 @@ async function authenticateLaunchCaller(req, supabase, clickUrl, extraHosts = []
   return { userId: '', source: 'none' };
 }
 
+/**
+ * May this launch say something about the task for everybody? Only a signed-in
+ * player opening the very link we built for that task: any other address on a
+ * partner's host could answer 404, and hid the task from every player.
+ */
+async function isOurLink(supabase, { auth, provider, offerId, clickUrl }) {
+  if (!['bearer', 'cookie'].includes(auth.source) || !provider || !offerId) return false;
+  const id = `${provider}:${offerId.replace(new RegExp(`^${provider}:`, 'i'), '')}`;
+  const { data, error } = await supabase
+    .from('micro_task_offers')
+    .select('id, provider, offer_id, tracking_url')
+    .eq('id', id)
+    .maybeSingle();
+  if (error || !data) return false;
+  const ours = stampCatalogRowClickUrl(data, { userId: auth.userId, env: process.env });
+  return Boolean(ours) && new URL(ours).href === new URL(clickUrl).href;
+}
+
 // null means the ledger could not be read, which is not the same as zero.
 async function countConfirmedReversals(supabase, userId) {
   const { data, error } = await supabase
@@ -333,15 +351,19 @@ export default async function handler(req, res) {
   }
 
   const verdict = launchVerdict(inspected);
+  const evidence = ['dead', 'failing'].includes(verdict)
+    && await isOurLink(supabase, { auth, provider, offerId, clickUrl }).catch(() => false);
   if (verdict === 'dead' && provider && offerId) {
     // The page is gone: hidden from everybody until the link answers again.
-    await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
-    clearSharedFeedCaches();
-    clearOfferFeedCache();
+    if (evidence) {
+      await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
+      clearSharedFeedCaches();
+      clearOfferFeedCache();
+    }
     return res.status(410).json(TASK_ENDED);
   }
   if (verdict === 'failing') {
-    if (provider && offerId) await noteLaunchFailed(supabase, { provider, offerId, userId: auth.userId });
+    if (evidence) await noteLaunchFailed(supabase, { provider, offerId, userId: auth.userId });
     return res.status(503).json({
       ok: false,
       code: 'partner_not_answering',
