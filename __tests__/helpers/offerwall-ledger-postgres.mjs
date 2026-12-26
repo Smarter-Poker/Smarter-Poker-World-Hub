@@ -14,6 +14,7 @@ const MIGRATIONS = join(ROOT, 'supabase', 'migrations');
 export const readMigration = (name) => readFileSync(join(MIGRATIONS, name), 'utf8');
 export const HOLD_SCHEMA_MIGRATION = '20261225183830_offerwall_postback_inbox_and_held_large_rewards.sql';
 export const HOLD_MIGRATION = '20261225183831_offerwall_settle_holds_large_rewards.sql';
+export const ONCE_MIGRATION = '20261226101800_offerwall_pays_a_transaction_once_and_its_ledger_is_server_only.sql';
 /** md5 of pg_get_functiondef(fn_offerwall_settle) in production, read 2026-12-25. */
 export const LIVE_SETTLE_MD5 = 'e8e018d4a396e23addeeb7f427490446';
 

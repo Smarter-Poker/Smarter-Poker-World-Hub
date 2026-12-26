@@ -18,7 +18,7 @@ const row = (over = {}) => ({
     sms_consent: true, marketing_off: false, host_kind: 'agent', reload_pushed: false, timezone: null, bonus_percent: null, bonus_max: null, blocked: null, ...over,
 });
 
-function world({ rows = [row()], firstPlay = [], subscribers = [], textsSent = 0, fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
+function world({ rows = [row()], firstPlay = [], subscribers = [], textsSent = 0, textOk = true, fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
     const claimed = new Set();
     const w = { emails: [], texts: [], pushes: [], finished: [], claims: 0 };
     w.sb = {
@@ -31,7 +31,7 @@ function world({ rows = [row()], firstPlay = [], subscribers = [], textsSent = 0
                 const key = `${args.p_user}:${args.p_stage}:${args.p_bust_key}`;
                 if (claimed.has(key)) return { data: { ok: false, reason: 'capped' }, error: null };
                 claimed.add(key);
-                return { data: { ok: true, id: `notice-${claimed.size}`, code: 'abcdef012345' }, error: null };
+                return { data: { ok: true, id: `notice-${claimed.size}`, code: 'abcdef012345', text_ok: textOk }, error: null };
             }
             if (name === 'fn_low_chips_finish') { w.finished.push(args); return { data: null, error: null }; }
             throw new Error(`unexpected rpc ${name}`);
@@ -358,4 +358,11 @@ test('a send that reaches nobody opens one critical alert, and the next good run
     assert.deepEqual(funnelHealthEvents(withLowChipsHealth(healthy, good), open, at).map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [7]]]);
     assert.equal(withLowChipsHealth(healthy, null), healthy);
     assert.match(readFileSync(new URL('../pages/api/cron/signup-welcome-back.js', import.meta.url), 'utf8'), /recordFunnelHealth\(sb, withLowChipsHealth\(health, lowChips, promoLimit\.summary\)\)/);
+});
+
+test('another job took the last text after the count: the notice goes out without one', async () => {
+    const w = world({ textOk: false });
+    const out = await w.run();
+    assert.deepEqual([out.emailed, out.texted, out.pushed, out.skipped.text_cap], [1, 0, 1, 1]);
+    assert.equal(w.texts.length, 0);
 });

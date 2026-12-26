@@ -100,7 +100,7 @@ async function pageNudge(at, tables = {}) {
             if (table === 'notifications') return { insert: async (r) => { written.push(r); return { error: null }; } };
             if (table !== 'social_pages') return choices.from(table);
             const q = { update: () => ({ eq: async (_c, id) => { stamped.push(id); return { error: null }; } }) };
-            for (const f of ['select', 'not', 'or', 'limit']) q[f] = () => q;
+            for (const f of ['select', 'not', 'or', 'order', 'limit']) q[f] = () => q;
             q.then = (done) => done({ data: [page], error: null });
             return q;
         },
@@ -122,6 +122,7 @@ test('the finish your page nudge keeps the hours and the player\'s choices, and 
     const off = await pageNudge(NOON, { notification_preferences: [{ marketing_enabled: false }] });
     assert.deepEqual([off.written, off.stamped, off.body.blocked], [0, 0, 1]);
     const [, hour, minute] = /'\/api\/cron\/social-page-completion-nudge',\s*dict\(day='\*\/3', hour=(\d+), minute=(\d+)\)/.exec(read('scripts/openclaw-cron-dispatcher.py'));
+    assert.match(read('pages/api/cron/social-page-completion-nudge.js'), /\.order\('metadata->>nudge_sent_at', \{ ascending: true, nullsFirst: true \}\)/, 'the longest waiting page first');
     for (const month of ['01', '07']) assert.equal(inSendHours(null, new Date(`2027-${month}-10T${hour.padStart(2, '0')}:${minute.padStart(2, '0')}:00Z`)), true, `month ${month}`);
 });
 
