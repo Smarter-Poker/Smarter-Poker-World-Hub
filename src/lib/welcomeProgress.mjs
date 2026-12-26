@@ -14,14 +14,22 @@ export const WELCOME_READ_LIMIT_MS = 2500;
 
 const headers = (token) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
 
-/** Fire and forget; `keepalive` lets it finish while the page is leaving. */
-export function recordWelcomeStep(step, { token, fetchImpl = globalThis.fetch } = {}) {
+/**
+ * Fire and forget; `keepalive` lets it finish while the page is leaving. One more
+ * try when the network or the server failed; the first time reached is what is kept.
+ */
+export function recordWelcomeStep(step, { token, fetchImpl = globalThis.fetch, retryMs = 2000 } = {}) {
     if (!WELCOME_STEPS.includes(step) || !token || typeof fetchImpl !== 'function') return;
-    try {
-        Promise.resolve(fetchImpl(WELCOME_PROGRESS_PATH, {
+    const send = async () => {
+        const response = await fetchImpl(WELCOME_PROGRESS_PATH, {
             method: 'POST', keepalive: true, headers: headers(token), body: JSON.stringify({ step }),
-        })).catch(() => {});
-    } catch { /* a count is never worth a broken screen */ }
+        });
+        return !(response?.status >= 500);
+    };
+    // A count is never worth a broken screen.
+    send().catch(() => false).then((sent) => {
+        if (!sent) setTimeout(() => { send().catch(() => {}); }, retryMs);
+    });
 }
 
 /** The steps this account has reached, or null when that could not be read in time. */

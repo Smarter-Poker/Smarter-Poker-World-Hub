@@ -1,6 +1,6 @@
 import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN } from './signupAlias.mjs';
 import { NON_US_COUNTRIES, US_COUNTRY } from './countries.js';
-import { sanitizeSignupAvatarUrl } from './signupAvatars.mjs';
+import { isPlaceholderPlayerUsername, sanitizeSignupAvatarUrl } from './signupAvatars.mjs';
 
 // US States for dropdown
 export const US_STATES = [
@@ -99,6 +99,18 @@ export async function renewFinishedSignup(auth, limitMs = 4000) {
     const late = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
     await Promise.race([Promise.resolve().then(() => auth.refreshSession()).catch(() => null), late]);
     clearTimeout(timer);
+}
+
+/**
+ * What a player chose before Step 2 was finished, for the form to start from.
+ * A player sent back to Step 2 was offered a random name and the first portrait,
+ * and one tap replaced the ones they already play under (2026-12-26).
+ * `keepsAvatar`: they hold a portrait, so the form preselects none over it.
+ */
+export function chosenIdentity(profile) {
+    const username = typeof profile?.username === 'string' ? profile.username.trim() : '';
+    if (!username || isPlaceholderPlayerUsername(username)) return null;
+    return { username, keepsAvatar: typeof profile.arena_avatar_url === 'string' && profile.arena_avatar_url.trim() !== '' };
 }
 
 /** Whitelist the Social Signup values before either persistent write. */
