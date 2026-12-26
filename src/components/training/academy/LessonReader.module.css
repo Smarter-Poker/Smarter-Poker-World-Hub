@@ -337,7 +337,7 @@
   .path span { transition: background-color .2s; }
 }
 @keyframes dealCard {
-  from { opacity: 0; transform: perspective(400px) translateY(-14px) rotateX(36deg) rotateZ(-6deg); }
+  from { opacity: 0; transform: translate3d(-8px, -14px, 0); }
   to { opacity: 1; transform: none; }
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(6px); } }
