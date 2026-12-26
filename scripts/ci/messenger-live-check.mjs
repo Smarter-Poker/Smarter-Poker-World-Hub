@@ -253,7 +253,7 @@ async function run() {
       assert.equal(refreshed.conversation?.unreadCount, 0, 'Persisted conversation unread count did not clear');
       const target = refreshed.conversation;
       if (managesKings && target?.pokerAlias && target.otherUser?.id && !target.is_group &&
-          !target.isAccounting && !target.otherUser.is_club_identity) {
+          !target.isAccounting && !target.otherUser.is_club_identity && !isOfficialMessengerAccount(target)) {
         const path = '/hub/club-arena/clubs/kings-club/members/' + target.otherUser.id;
         const linked = await page.locator('.messenger-page main a[title="Manage Player In A New Tab"]')
           .evaluateAll((links, expected) => links.some(link => link.getAttribute('href') === expected), path);

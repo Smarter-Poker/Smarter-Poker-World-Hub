@@ -1241,7 +1241,7 @@ function MessengerPage() {
                     stickToBottomRef.current = !nodeTall && !historyWindowRef.current.hasNewer && container.scrollHeight - container.scrollTop - container.clientHeight < 32;
                 } else if (target.bottom) {
                     const lastRow = rows.at(-1);
-                    if (lastRow && lastRow.getBoundingClientRect().height > container.clientHeight * 0.85) {
+                    if (lastRow && lastRow.getBoundingClientRect().height > container.clientHeight * 0.75) {
                         container.scrollTop += lastRow.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
                         stickToBottomRef.current = false;
                     } else {
@@ -3238,8 +3238,8 @@ function MessengerPage() {
                         overflow: hidden;
                         overscroll-behavior: contain;
                         /* Keep the full-screen composer above the app-shell footer. */
-                        height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 56px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
-                        height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                        height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                        height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                         padding-bottom: ${router.query.bottomPad ? `${parseInt(router.query.bottomPad, 10)}px` : '0px'};
                         box-sizing: border-box;
                     }
@@ -3251,8 +3251,8 @@ function MessengerPage() {
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
                         .messenger-page {
-                            height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 56px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
-                            height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                            height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                            height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                         }
                         
                         /* Conversation list - tighter padding */
@@ -3260,19 +3260,25 @@ function MessengerPage() {
                             padding: 0;
                         }
                         
-                        /* Message bubbles - wider on mobile. The old selector
-                           matched paddingLeft: 60px, but React writes
-                           padding-left: 60px, so it never applied and bubbles
-                           used barely half a phone screen. */
+                        /* Message bubbles - wider on mobile without horizontal overflow.
+                           Wrapping the timestamp onto its own full-width row beneath the
+                           bubble gives 375px phone bubbles calc(100% - 36px) = 323px
+                           instead of fighting a 55px side-by-side timestamp. */
                         .messenger-page .sp-message-row {
                             padding-left: 8px !important;
                             padding-right: 8px !important;
+                            flex-wrap: wrap;
+                            row-gap: 2px;
                         }
                         .messenger-page .sp-message-row > div[style*="max-width"] {
-                            max-width: 82% !important;
+                            max-width: calc(100% - 36px) !important;
                         }
                         .messenger-page .sp-message-row > span {
                             flex-shrink: 0;
+                            width: 100%;
+                            padding-left: 36px;
+                            padding-right: 4px;
+                            box-sizing: border-box;
                         }
                     }
                     
@@ -3361,7 +3367,7 @@ function MessengerPage() {
 
             <div className="messenger-page" style={{
                 display: 'flex',
-                height: router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))',
+                height: router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))',
                 background: C.bg,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
             }}>
@@ -4077,6 +4083,11 @@ function MessengerPage() {
                                     ref={messagesContainerRef}
                                     data-messenger-message-scroll
                                     data-conversation-id={activeConversation.id}
+                                    onWheel={() => {
+                                        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+                                        userTouchScrollingRef.current = true;
+                                        touchScrollReleaseTimerRef.current = setTimeout(() => { userTouchScrollingRef.current = false; }, 400);
+                                    }}
                                     onTouchStart={() => {
                                         if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
                                         userTouchScrollingRef.current = true;
@@ -4123,7 +4134,7 @@ function MessengerPage() {
                                     {/* Accounting conversations describe documents, not a synthetic user. */}
                                     {activeConversation.isAccounting ? (
                                         <AccountingConversationIntroduction key="intro-accounting" title={activeTitle} theme={C} />
-                                    ) : <div key="intro-member" style={{ textAlign: 'center', marginBottom: isMobile ? 12 : 24, padding: '0 20px' }}>
+                                    ) : <div key="intro-member" style={{ display: isMobile && isOfficialAccount ? 'none' : undefined, textAlign: 'center', marginBottom: isMobile ? 12 : 24, padding: '0 20px' }}>
                                         <Avatar src={otherUser?.avatar_url} name={activeTitle} size={isMobile ? 48 : 80} showOnline={false} />
                                         <div style={{ marginTop: isMobile ? 6 : 12, fontWeight: 600, fontSize: isMobile ? 15 : 17 }}><span>{activeTitle}</span></div>
                                         <div style={{ color: C.textSec, fontSize: 13 }}><span>{isOfficialAccount ? 'Smarter.Poker Official' : 'Smarter.Poker Member'}</span></div>

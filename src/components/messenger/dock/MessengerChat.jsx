@@ -201,7 +201,16 @@ export default function MessengerChat({ actorId, identity, conversation, service
                         if (row) scroll.current.scrollTop += row.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - offset;
                     }
                     else if (before) scroll.current.scrollTop += scroll.current.scrollHeight - previousHeight;
-                    else if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+                    else if (nearBottom.current) {
+                        const rows = [...scroll.current.querySelectorAll('[data-message-id]')];
+                        const lastRow = rows.at(-1);
+                        if (lastRow && lastRow.getBoundingClientRect().height > scroll.current.clientHeight * 0.75) {
+                            scroll.current.scrollTop += lastRow.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - 8;
+                            nearBottom.current = false;
+                        } else {
+                            scroll.current.scrollTop = scroll.current.scrollHeight;
+                        }
+                    }
                 });
             } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
             finally {
