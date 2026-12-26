@@ -324,12 +324,24 @@ export function normalizeOffer(input, env = process.env) {
   const payoutDiamonds = readPayoutDiamonds(input, env);
   if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
 
-  const category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
+  let category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
   const milestones = normalizeMilestones(
     input.milestones || input.events || input.offer_events || input.goals,
     env,
     provider,
   );
+  // Apply to cached rows as well as the next provider import. Deal levels
+  // are advertiser milestones, not levels in an installed game.
+  const instruction = [input.description, input.requirements, ...milestones.map(m => m.title)].join(' ');
+  if (/\b(?:qualifying deal|deal completion)\b/i.test(instruction) ||
+      (category === 'games' && /\bgift\s*card\b/i.test(title) && /\bregister\b/i.test(instruction))) {
+    category = 'signups';
+    milestones.sort((a, b) => Number(/^register\b/i.test(b.title)) - Number(/^register\b/i.test(a.title)));
+  } else if (category === 'videos' && /\bopen the app\b/i.test(instruction) && !/\bwatch\b/i.test(instruction)) {
+    category = 'app-installs';
+  } else if (category === 'signups' && /\b(?:complete|finish|answer) (?:a |the |a short )?survey\b/i.test(instruction)) {
+    category = 'surveys';
+  }
   const estimatedMinutes = statedOfferMinutes(input);
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
