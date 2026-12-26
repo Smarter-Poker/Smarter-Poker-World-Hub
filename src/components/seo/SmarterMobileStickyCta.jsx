@@ -1,157 +1,173 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { getAuthUser } from '../../lib/authUtils';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/router';
+import { acceptGuestOffer } from './GuestConversionBar';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import {
+  dismissGuestOffers,
+  getActiveGuestOffer,
+  getGuestOfferSpot,
+  getGuestOfferSpotlight,
+  guestOfferForPath,
+  isGuestOfferCheckoutRoute,
+  setGuestOfferReady,
+  subscribeGuestOffers,
+} from '../../lib/seo/guestOffers.mjs';
+import styles from './SmarterMobileStickyCta.module.css';
 
-const QUICK_SIGNUP_STATE_EVENT = 'sp:quick-signup-state';
-const DISMISS_UNTIL_KEY = 'sp_mobile_sticky_dismissed_until_v1';
-const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
-const SCROLL_THRESHOLD_PX = 260;
+const serverNull = () => null;
+const ELIGIBLE_PREFIXES = [
+  '/tools',
+  '/learn',
+  '/daily-tournaments',
+  '/poker-series',
+  '/poker-rooms',
+  '/compare',
+  '/features',
+  '/daily-spot',
+  '/rules',
+  '/glossary',
+  '/games',
+  '/research',
+  '/freerolls',
+  '/guides',
+  '/club-commander',
+  '/hub/venues',
+  '/hub/series',
+];
 
-/**
- * Mobile-First Dismissible Bottom Sticky CTA for logged-out organic visitors.
- * - Renders only on mobile viewports (< 768px) after scrolling >= 260px.
- * - Respects signed-in state, 7-day dismiss cooldown, and active QuickSignupSheet.
- * - Zero em-dashes, sharp 0px #SMARTERDESIGN geometry, >= 44px tap targets.
- */
-export default function SmarterMobileStickyCta({
-  context = 'mobile-sticky',
-  redirectPath = '/hub',
-  label = 'Unlock Free Poker Tools & 500 Diamonds',
-  ctaText = 'Start Free',
-}) {
+function hasLocalSession() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('smarter-poker-auth');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.access_token || parsed?.user) return true;
+    }
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && /^sb-.*-auth-token$/.test(k)) {
+        const val = window.localStorage.getItem(k);
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed?.access_token || parsed?.user) return true;
+        }
+      }
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+export default function SmarterMobileStickyCta() {
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const quickSignupOpenRef = useRef(false);
+  const active = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, serverNull);
+  const spotlight = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpotlight, serverNull);
+  const spot = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpot, serverNull);
+
+  const pathname = router?.pathname || '';
+  const currentPath = String(router?.asPath || pathname || '/hub').split(/[?#]/, 1)[0];
+  const isEligible = !isGuestOfferCheckoutRoute(currentPath) &&  ELIGIBLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    try {
-      const authUser = getAuthUser();
-      if (authUser?.id) return undefined;
-      const until = Number(window.localStorage.getItem(DISMISS_UNTIL_KEY) || 0);
-      if (until > Date.now()) {
-        setDismissed(true);
-        return undefined;
-      }
-    } catch (_e) {
-      return undefined;
-    }
+    if (typeof window === 'undefined' || !isEligible) return;
+    if (hasLocalSession()) return;
 
-    const evaluate = () => {
-      if (quickSignupOpenRef.current) {
+    const onScroll = () => {
+      const isMobile = window.innerWidth <= 768;
+      // Below 480px of scroll the top bar is still in view and is the offer.
+      if (isMobile && window.scrollY >= 480) {
+        setVisible(true);
+      } else {
         setVisible(false);
-        return;
       }
-      const isMobile = window.innerWidth < 768;
-      const scrolled = window.scrollY >= SCROLL_THRESHOLD_PX;
-      setVisible(isMobile && scrolled);
     };
 
-    const onQuickSignupState = (event) => {
-      quickSignupOpenRef.current = Boolean(event?.detail?.open);
-      evaluate();
+    const syncAuth = () => {
+      if (hasLocalSession()) {
+        setVisible(false);
+      }
     };
 
-    evaluate();
-    window.addEventListener('scroll', evaluate, { passive: true });
-    window.addEventListener('resize', evaluate, { passive: true });
-    window.addEventListener(QUICK_SIGNUP_STATE_EVENT, onQuickSignupState);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('storage', syncAuth);
+    window.addEventListener('smarter-auth-changed', syncAuth);
     return () => {
-      window.removeEventListener('scroll', evaluate);
-      window.removeEventListener('resize', evaluate);
-      window.removeEventListener(QUICK_SIGNUP_STATE_EVENT, onQuickSignupState);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('storage', syncAuth);
+      window.removeEventListener('smarter-auth-changed', syncAuth);
     };
-  }, []);
+  }, [isEligible]);
 
-  if (dismissed || !visible) return null;
+  const wanted = isEligible && visible;
+  useEffect(() => {
+    setGuestOfferReady('mobile-sticky', wanted);
+    return () => setGuestOfferReady('mobile-sticky', false);
+  }, [wanted]);
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    setVisible(false);
-    trackSeoFunnelEvent('seo_mobile_sticky_dismissed', { context });
-    try {
-      window.localStorage.setItem(DISMISS_UNTIL_KEY, String(Date.now() + DISMISS_COOLDOWN_MS));
-    } catch (_e) {
-      // Ignore storage error
-    }
+  const showing = wanted && active === 'mobile-sticky';
+  // Room at the end of the page, so the last line is never under the bar.
+  useEffect(() => {
+    if (!showing || typeof document === 'undefined') return undefined;
+    const { body } = document;
+    const before = body.style.paddingBottom;
+    body.style.paddingBottom = '72px';
+    return () => {
+      body.style.paddingBottom = before;
+    };
+  }, [showing]);
+
+  if (!showing) return null;
+
+  const offer = guestOfferForPath(currentPath, spot);
+
+  const handleOpen = () => {
+    trackSeoFunnelEvent('mobile_sticky_cta_click', { path: pathname });
+    acceptGuestOffer({
+      offer,
+      spot,
+      currentPath,
+      unlockKey: spotlight ? offer.unlockKey : 'mobile-sticky-vip',
+      source: spotlight ? `engaged-prompt-${spotlight}` : 'mobile-sticky-cta',
+    });
   };
 
-  const handleCta = () => {
-    trackSeoFunnelEvent('seo_mobile_sticky_cta_clicked', { context, redirect_path: redirectPath });
-    if (typeof window === 'undefined') return;
-    window.dispatchEvent(
-      new CustomEvent('sp:open-quick-signup', {
-        detail: {
-          source: 'mobile-sticky-cta',
-          unlockKey: context,
-          context,
-          redirectPath,
-          title: label,
-        },
-      })
-    );
-  };
+  const handleDismiss = () => dismissGuestOffers();
 
+  // Presentation: ./SmarterMobileStickyCta.module.css. A fixed
+  // steel bar whose bottom edge sits on top of the fixed footer's dock height
+  // (never over the footer, never moving it: CLAUDE.md rule 15), with the
+  // cobalt primary action and a labelled 44px dismiss.
   return (
-    <aside
-      aria-label={label}
-      data-testid="mobile-sticky-cta"
-      style={{
-        position: 'fixed',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 9920,
-        background: 'rgba(6, 16, 31, 0.96)',
-        borderTop: '1px solid rgba(56, 189, 248, 0.5)',
-        padding: '10px 12px',
-        paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-        boxShadow: '0 -8px 28px rgba(0, 0, 0, 0.55)',
-      }}
+    <div
+      role="region"
+      aria-label="Free Account Signup Bar"
+      data-testid="smarter-mobile-sticky-cta"
+      className={'smarterdesign sd-panel ' + styles.bar}
     >
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#f8fafc', lineHeight: 1.3, flex: 1 }}>
-        {label}
-      </div>
       <button
         type="button"
-        onClick={handleCta}
-        data-testid="mobile-sticky-cta-btn"
-        style={{
-          minHeight: 44,
-          padding: '0 14px',
-          background: '#00d4ff',
-          color: '#04101d',
-          border: 'none',
-          fontWeight: 800,
-          fontSize: 13,
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
+        onClick={handleOpen}
+        className={'sd-button sd-primary ' + styles.action}
       >
-        {ctaText}
+        {offer.cta}
       </button>
       <button
         type="button"
         onClick={handleDismiss}
-        aria-label="Dismiss Bottom Bar"
-        data-testid="mobile-sticky-dismiss-btn"
+        aria-label="Dismiss Mobile Signup Bar"
+        className={'sd-button ' + styles.dismiss}
         style={{
-          minWidth: 36,
+          minWidth: 44,
           minHeight: 44,
-          background: 'transparent',
-          border: '1px solid rgba(148, 163, 184, 0.35)',
-          color: '#94a3b8',
-          fontWeight: 700,
-          fontSize: 14,
-          cursor: 'pointer',
         }}
       >
         X
       </button>
-    </aside>
+    </div>
   );
 }

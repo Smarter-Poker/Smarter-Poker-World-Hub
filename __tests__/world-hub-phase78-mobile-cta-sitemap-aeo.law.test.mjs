@@ -13,30 +13,24 @@ function readRepoFile(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-test('Phase 78 Law 1: SmarterMobileStickyCta enforces mobile-only viewport, scroll gate, 7-day dismiss cooldown, quick-signup suppression, and telemetry', () => {
+test('Phase 78 Law 1: Global SmarterMobileStickyCta covers all core organic & Club Commander prefixes through unified guestOffers coordinator', () => {
   const src = readRepoFile('src/components/seo/SmarterMobileStickyCta.jsx');
-  assert.ok(src.includes('window.innerWidth < 768'));
-  assert.ok(src.includes('SCROLL_THRESHOLD_PX'));
-  assert.ok(src.includes('7 * 24 * 60 * 60 * 1000'));
-  assert.ok(src.includes('sp:quick-signup-state'));
-  assert.ok(src.includes('sp:open-quick-signup'));
-  assert.ok(src.includes('trackSeoFunnelEvent'));
-  assert.ok(!src.includes('\u2014') && !src.includes('\u2013'));
-});
-
-test('Phase 78 Law 2: Top 4 mobile organic landers mount SmarterMobileStickyCta', () => {
-  for (const rel of [
-    'pages/daily-tournaments/index.js',
-    'pages/poker-rooms/index.js',
-    'pages/tools/poker-odds-calculator.js',
-    'pages/club-commander/index.js',
+  for (const token of [
+    '/daily-tournaments',
+    '/poker-rooms',
+    '/tools',
+    '/club-commander',
+    '/compare',
+    '/freerolls',
+    '/daily-spot',
+    'dismissGuestOffers',
+    'role="region"',
   ]) {
-    const src = readRepoFile(rel);
-    assert.ok(src.includes('SmarterMobileStickyCta'), `${rel} must mount SmarterMobileStickyCta`);
+    assert.ok(src.includes(token), `SmarterMobileStickyCta.jsx missing "${token}"`);
   }
 });
 
-test('Phase 78 Law 3: Remaining tournament filter hubs, series detail, calculators, hand rankings & preflop ranges carry full AEO + CRO coverage', () => {
+test('Phase 78 Law 2: Remaining tournament filter hubs, series detail, calculators, hand rankings & preflop ranges carry full AEO + CRO coverage', () => {
   for (const [rel, tokens] of [
     ['src/components/seo/DailyTournamentFilterHubPage.jsx', ['AiQuickAnswerBox', 'SmarterExitIntentOffer', 'redirectPath={`/daily-tournaments/${cfg.slug}`}']],
     ['pages/poker-series/2027/[slug].js', ['AiQuickAnswerBox', 'SmarterExitIntentOffer']],
@@ -52,7 +46,7 @@ test('Phase 78 Law 3: Remaining tournament filter hubs, series detail, calculato
   }
 });
 
-test('Phase 78 Law 4: audit-sitemap-freshness.mjs --dry-run passes and weekly-seo-health-digest.mjs runs 7/7 checks', () => {
+test('Phase 78 Law 3: audit-sitemap-freshness.mjs --dry-run passes and weekly-seo-health-digest.mjs runs 7/7 checks', () => {
   const freshOut = execFileSync(
     process.execPath,
     [path.join(ROOT, 'scripts/seo/audit-sitemap-freshness.mjs'), '--dry-run'],

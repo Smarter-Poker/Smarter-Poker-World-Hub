@@ -26,7 +26,6 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
-import SmarterMobileStickyCta from '../../src/components/seo/SmarterMobileStickyCta';
 import SmarterPwaInstallPrompt from '../../src/components/seo/SmarterPwaInstallPrompt';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
@@ -561,12 +560,6 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
           canonicalUrl={canonicalUrl}
           canonicalPath={canonicalPath}
           markdownUrl={`${canonicalUrl}.md`}
-        />
-        <SmarterMobileStickyCta
-          context="mobile-sticky-poker-rooms"
-          redirectPath="/poker-rooms"
-          label="Save Favorite Poker Rooms & Claim 500 Diamonds"
-          ctaText="Join Free"
         />
       </main>
     </div>
