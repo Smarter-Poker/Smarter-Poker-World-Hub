@@ -28,6 +28,11 @@ export const CANARY_URLS = [
   '/club-commander',
   '/club-commander/demo',
   '/club-commander/compare',
+  '/club-commander/2027-cardroom-benchmark',
+  '/club-commander/startup-cost-calculator',
+  '/club-commander/cities/las-vegas',
+  '/club-commander/states/texas',
+  '/club-commander/global/london',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',
 ];
