@@ -264,7 +264,7 @@ test('due rewards are released for one player on their feed load, and for everyo
   assert.deepEqual(reports.at(-1), [LINKED, 'db_error'], 'a release that failed is an alert');
 
   const sync = read('src/lib/offerwall/engine/sync.mjs');
-  assert.ok(sync.indexOf('await releaseDueHolds(supabase)') < sync.indexOf('await loadRegisteredAdapters()'));
+  assert.ok(sync.indexOf('await releaseDueHolds(supabase)') < sync.indexOf('await pullPartners({ env, fetchImpl })'));
 });
 
 test('a one-time task pays one person once, and our own failure never stops a player', async () => {
@@ -287,7 +287,7 @@ test('a one-time task pays one person once, and our own failure never stops a pl
   assert.equal(await ask([finished()], { linked: { data: null, error: { message: 'down' } } }), false);
 
   // The check is on opening a task only. What the partner sent is always settled.
-  assert.match(read('pages/api/offerwall/launch.js'), /await linkedAccountFinished\(supabase,/);
+  assert.match(read('pages/api/offerwall/launch.js'), /\blinkedAccountFinished\(supabase,[\s\S]*if \(finishedElsewhere\) \{\s*return res\.status\(403\)/);
   for (const file of ['pages/api/offerwall/[provider].js', 'src/lib/offerwall/postbackInbox.mjs', 'src/lib/offerwall/settle.mjs']) {
     assert.doesNotMatch(read(file), /linkedAccountFinished|fn_ca_promo_linked_accounts/);
   }

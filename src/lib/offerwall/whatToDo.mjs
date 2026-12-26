@@ -128,7 +128,11 @@ function lastResort(offer) {
     case 'games': return [goals || 'Play And Reach The Goals Shown In The Task'];
     case 'app-installs': return [goals || 'Open It And Finish The Goals Shown In The Task'];
     case 'signups': return [SIGN_UP, goals || 'Finish The Goals Shown In The Task'];
-    case 'surveys': return ['Answer Every Question Honestly'];
+    case 'surveys': {
+      const minutes = Math.round(Number(offer.estimatedMinutes) || 0);
+      const reward = Number(offer.payoutDiamonds) >= 1 ? ` To Get ${diamondWords(offer.payoutDiamonds)}` : '';
+      return [minutes > 0 ? `Answer A ${minutes}-Minute Survey Honestly` : 'Answer Every Question Honestly', `Finish It In One Sitting${reward}`];
+    }
     case 'videos': return ['Watch The Video To The End'];
     case 'quizzes': return ['Answer Every Question To The End'];
     default: return ['Finish The Goals Shown In The Task'];

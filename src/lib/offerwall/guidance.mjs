@@ -9,7 +9,7 @@
 import { plainPartnerText } from './ratings.mjs';
 
 export const EFFORTS = Object.freeze(['easy', 'medium', 'long']);
-export const EFFORT_LABELS = Object.freeze({ easy: 'Easy', medium: 'Medium', long: 'Long' });
+export const EFFORT_LABELS = Object.freeze({ easy: 'Easy', medium: 'Medium', long: 'Long Haul' });
 
 /**
  * Thresholds, set on the live catalog of December 25, 2026 (438 offers).
@@ -265,6 +265,37 @@ export function goalFor({ balance, offers = [], prices = [], startedIds = [] } =
   if (!next) return null;
   const need = next.diamonds - have;
   return { label: next.label, target: next.diamonds, have, need, offerIds: offersCovering(offers, need, { startedIds }) };
+}
+
+/** What a task's reward buys, by the same prices as the goal. Null when it buys nothing yet. */
+export function buysFor(offer, prices = []) {
+  const reward = diamondsOf(offer);
+  const best = (Array.isArray(prices) ? prices : [])
+    .filter((price) => price?.label && Number.isSafeInteger(price.diamonds) && price.diamonds > 0 && price.diamonds <= reward)
+    .sort((a, b) => b.diamonds - a.diamonds)[0];
+  if (best) return `Enough For ${best.label}`;
+  const spins = Math.floor(reward / DIAMOND_SPINS_ENTRY.diamonds);
+  return spins > 0 ? `Enough For ${spins.toLocaleString('en-US')} Diamond Spin${spins === 1 ? '' : 's'}` : null;
+}
+
+export const MAX_SIMILAR = 3;
+
+/**
+ * Tasks like the one that paid this player last. `completed` is the player's own
+ * history, newest first. Null until a partner task has paid, or when nothing
+ * like it is open.
+ */
+export function becauseOf({ completed = [], offers = [], startedIds = [] } = {}) {
+  const paid = completed.find((item) => item?.stage === 'paid' && !isOwnSurvey(item));
+  if (!paid?.title || !paid.category || paid.category === 'other') return null;
+  const started = new Set(startedIds);
+  const offerIds = offers
+    .filter((offer) => isOpenToPlayer(offer) && offer.category === paid.category && offer.id !== paid.id
+      && (offer.effort === 'easy' || offer.effort === 'medium') && !started.has(offer.id) && !asksForPersonalFinance(offer))
+    .sort(compareByEffort)
+    .slice(0, MAX_SIMILAR)
+    .map((offer) => offer.id);
+  return offerIds.length ? { title: `Because You Finished ${paid.title}`, offerIds } : null;
 }
 
 // ---------------------------------------------------------------------------

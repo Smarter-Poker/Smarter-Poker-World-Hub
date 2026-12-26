@@ -2,6 +2,7 @@
  * Partner Revenue & Consolation P&L Scorecard aggregator for
  * `/api/admin/micro-task-health` and `/admin/micro-task-health`.
  */
+import { diamondsFromUsd } from '../money.mjs';
 import { MICRO_TASK_PROVIDERS } from './registry.mjs';
 
 export function buildMicroTaskPnlScorecard({
@@ -50,11 +51,14 @@ export function buildMicroTaskPnlScorecard({
       bucket.screenoutCount += 1;
       const partnerUsd = Math.max(0, usd);
       bucket.grossPartnerUsd += partnerUsd;
-      const partnerPaidDiamonds = Math.floor(partnerUsd * 100);
+      const partnerPaidDiamonds = diamondsFromUsd(partnerUsd, 1);
       const totalAwarded = Math.max(0, Math.floor(diamonds));
       const outOfPocket = Math.max(0, totalAwarded - partnerPaidDiamonds);
       bucket.consolationDiamondsPaid += outOfPocket;
       bucket.completionDiamondsPaid += Math.min(totalAwarded, partnerPaidDiamonds);
+    } else if (status === 'reversed' && row.kind === 'credit') {
+      // The payment that was taken back. Its reversal is a row of its own, below.
+      bucket.grossPartnerUsd += Math.max(0, usd);
     } else if (status === 'reversed') {
       bucket.reversalCount += 1;
       bucket.reversedPartnerUsd += Math.abs(usd);
