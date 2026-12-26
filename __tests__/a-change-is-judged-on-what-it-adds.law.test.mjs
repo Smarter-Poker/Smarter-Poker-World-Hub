@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LIVE_CHECKS, decide, verdict } from '../scripts/ci/live-drift.mjs';
+import { isSecondTryOf } from './checkout-twice.mjs';
 
 const { load } = createRequire(import.meta.url)('js-yaml');
 const WRAPPER = resolve('scripts/ci/only-new-problems.mjs');
@@ -97,9 +98,12 @@ test('no required check may ignore its own failure', () => {
             seen.add(job.name);
             for (const part of [job, ...[job.needs ?? []].flat().map((key) => jobs[key])]) {
                 assert.ok(!part['continue-on-error'], `${job.name} cannot fail`);
-                for (const step of part.steps) {
+                for (const [index, step] of part.steps.entries()) {
                     // A cache that cannot be read only costs time.
                     if (step.uses?.startsWith('actions/cache')) continue;
+                    // A download that did not finish is asked for again by the very next
+                    // step, and that one may not ignore anything.
+                    if (isSecondTryOf(step, part.steps[index + 1])) continue;
                     assert.ok(!step['continue-on-error'] || /advisory|warning/i.test(step.name ?? ''), `${job.name}: "${step.name}" ignores its failure`);
                 }
             }

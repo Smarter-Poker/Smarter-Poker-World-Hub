@@ -31,6 +31,12 @@ concurrency:
   group: hub-live-check
   cancel-in-progress: false
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   live:
     name: Open The Hub As A Signed-In Player
