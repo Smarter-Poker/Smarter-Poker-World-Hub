@@ -375,7 +375,7 @@ export const TAB_META = {
   merch: {
     title: 'Merch Store: Smarter.Poker',
     description:
-      'Official Smarter.Poker Apparel, Card Protectors, Playing Card Decks And Chip Sets, Shipped To You. Real Merchandise Bought With Money, Not A Game Purchase And Not A Wager.',
+      'Shop Smarter.Poker Apparel And Preview New Table Gear, Headwear And Accessories. Card Checkout For Physical Products.',
   },
   rewards: {
     title: 'Smarter Rewards: Smarter.Poker',
@@ -6453,7 +6453,7 @@ export default function DiamondStorePage({
 
             {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
             <div className="page-one-gaps-wrap">
-              <PageOneGaps entry={pageOneGaps} />
+              {activeTab !== 'merch' && <PageOneGaps entry={pageOneGaps} />}
             </div>
           </main>
         </div>
