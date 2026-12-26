@@ -34,9 +34,12 @@ import { VIP_RENEWAL_COLLECTION_HOLD_SECONDS } from '../../src/lib/store/vipRene
 // the new body and move the pin with it: the proof is only worth what it ran.
 export const PRODUCTION_BODIES_20261222 = Object.freeze({
   fn_sp_settle_vip_paid_invoice: '65c53ce4caee860122383fc06f570c57',
-  // 2026-12-26: the owed-chips alert names what is owed and ends. The proof was
-  // re-run against this body, with the chip dumping part added below.
-  fn_sp_vip_renewal_promo_award: '69c092d8d2ba52d5818448cbb97fe971',
+  // 2026-12-26: a recorded paid month is judged by its own receipt, and paying it
+  // ends what its failure opened. The proof was re-run against this body, with a
+  // cancelled member who is still owed added below.
+  fn_sp_vip_renewal_promo_award: 'eacd8fd6f8eb559924a3d86f19de0bb6',
+  // 2026-12-26: a refund ends the owed-chips alert.
+  fn_sp_vip_promo_payment_reversed: '9a9ca85639f1f7b024ff283f1fb90873',
   expire_lapsed_vip: '44cc8a65ffcd8f331d91ba8e2861d4ce',
   apply_vip_subscription_projection: '780a0e9070a4afdd98a273a7798d783c',
 });
@@ -122,6 +125,7 @@ async function installProductionBodies(admin, read) {
     ${newestDefinition(read, 'smarter_private', 'vip_resolve_paid_invoice_alert')}
     ${newestDefinition(read, 'public', 'fn_sp_settle_vip_paid_invoice')}
     ${newestDefinition(read, 'public', 'fn_sp_vip_renewal_promo_award')}
+    ${newestDefinition(read, 'public', 'fn_sp_vip_promo_payment_reversed')}
     ${newestDefinition(read, 'public', 'expire_lapsed_vip')}
     GRANT EXECUTE ON FUNCTION public.expire_lapsed_vip() TO service_role;
   `);
@@ -345,9 +349,9 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     assert.equal(await fund(), 980);
     assert.equal(await openAlerts('in_Ruling2'), 0, 'and the alert closes itself');
     assert.equal((await award('in_Ruling2')).status, 'awarded');
-    // Stripe's own retry then finds it settled.
-    await deliver('invoice.payment_succeeded', eventInvoice(paid2), 200, short.eventId);
+    // Stripe may have stopped sending the event by then: the payment ends its page.
     assert.equal((await receipt(short.eventId)).state, 'done', 'which ends the page');
+    assert.equal((await deliver('invoice.payment_succeeded', eventInvoice(paid2), 200, short.eventId)).duplicate, true);
     const undone = await worker.query("SELECT fail_stripe_webhook_event($1,'late') AS result", [short.eventId]);
     assert.equal(undone.rows[0].result.recorded, false, 'a completed receipt is never made a failure again');
     assert.deepEqual(await redriveOwedVipRenewalChips(db), { owed: 0, paid: 0, stillOwed: 0, failed: 0, truncated: false, reasons: {} });
@@ -384,11 +388,32 @@ export async function verifyVipRenewalRulings({ admin, worker, read, club }) {
     assert.equal((await award('in_Ruling3')).status, 'no_union_club');
     assert.equal(await openAlerts('in_Ruling3'), 1);
     assert.equal((await redriveOwedVipRenewalChips(db)).stillOwed, 1);
+    // The member cancels while the chips are owed. The month was paid for, so
+    // its own receipt decides; a month nobody recorded still needs the subscription.
+    await admin.query("UPDATE vip_subscriptions SET status='canceled' WHERE user_id=$1", [user]);
+    assert.deepEqual((await redriveOwedVipRenewalChips(db)).reasons, { no_union_club: 1 });
+    const unrecorded = await worker.query('SELECT fn_sp_vip_renewal_promo_award($1,$2,$3,2000,$4) AS result',
+      [user, sub, 'in_RulingNever', iso(starts[3] + 4200)]);
+    assert.equal(unrecorded.rows[0].result.status, 'subscription_mismatch');
+    const elsewhere = await worker.query('SELECT fn_sp_vip_renewal_promo_award($1,$2,$3,1999,$4) AS result',
+      [user, sub, 'in_Ruling3', iso(starts[3] + 4200)]);
+    assert.equal(elsewhere.rows[0].result.status, 'subscription_mismatch', 'the receipt has to match to the cent');
+    // A refund instead would end the owed-chips alert; a dispute can be won.
+    for (const [event, left] of [['charge.dispute.created', 1], ['charge.refunded', 0]]) {
+      await admin.query('BEGIN');
+      await admin.query("SET LOCAL ROLE service_role");
+      await admin.query('SELECT fn_sp_vip_promo_payment_reversed($1,$2,$3,$4)', ['in_Ruling3', sub, event, 'ch_Ruling3']);
+      await admin.query('RESET ROLE');
+      const open = await openAlerts('in_Ruling3');
+      await admin.query('ROLLBACK');
+      assert.equal(open, left, event);
+    }
     await admin.query('INSERT INTO club_members(user_id,club_id) VALUES ($1,$2)', [user, club]);
     assert.equal((await redriveOwedVipRenewalChips(db)).paid, 1, 'the chips follow once the member has a club');
     assert.deepEqual(await wallet(), { chips: 85, diamonds: 2000 });
     assert.equal(await openAlerts('in_Ruling3'), 0);
     assert.equal(await fund(), 960);
+    await admin.query("UPDATE vip_subscriptions SET status='active' WHERE user_id=$1", [user]);
     assert.deepEqual(await access(), { live: true, tier: 'monthly', until: iso(starts[4]) });
 
     // ── A hold that is never followed by a charge runs out by itself. ────
