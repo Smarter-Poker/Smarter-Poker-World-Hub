@@ -408,7 +408,7 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
           <Users className="w-9 h-9 text-[#5A7590] mx-auto mb-2" aria-hidden="true" />
           <p className="text-sm font-semibold text-[#BDD0E2]">No Active Game-Starter Pools Yet</p>
           <p className="text-xs text-[#9FB3C8] mt-1">
-            Tap Propose New Game To Rally Players For PLO, Mixed, Or High-Stakes Hold&apos;em.
+            Tap Propose New Game To Rally Players For PLO, Mixed, Or High-Stakes Hold&apos;Em.
           </p>
         </div>
       ) : (

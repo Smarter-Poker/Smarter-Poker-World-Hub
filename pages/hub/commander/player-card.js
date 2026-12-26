@@ -472,7 +472,7 @@ export default function PlayerCard() {
                 ) : (
                   <Smartphone size={18} className="shrink-0" aria-hidden="true" />
                 )}
-                <span>Add To Apple Wallet (.pkpass)</span>
+                <span>Add To Apple Wallet (.Pkpass)</span>
               </button>
               <button
                 type="button"
