@@ -19,6 +19,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+  res.setHeader('Cache-Control', 'private, no-store');
 
   let db;
   try {
@@ -43,8 +44,11 @@ export default async function handler(req, res) {
     const incoming = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
     const next = { ...(row.answers || {}) };
     for (const [id, value] of Object.entries(incoming)) {
-      if (!QUESTION_BY_ID[id] || QUESTION_BY_ID[id].attention) continue;
-      const sanitized = sanitizeValue(QUESTION_BY_ID[id], value);
+      const q = QUESTION_BY_ID[id];
+      if (!q || q.attention) continue;
+      if (q.type === 'multi' && !Array.isArray(value)) continue;
+      if (q.type === 'grid' && (!value || typeof value !== 'object' || Array.isArray(value))) continue;
+      const sanitized = sanitizeValue(q, value);
       if (sanitized !== null) next[id] = sanitized;
     }
     const typed = typedColumnsFromAnswers(next);

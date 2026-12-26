@@ -108,7 +108,7 @@ async function launch(db, { provider = 'offery', offerId = '1', url = `https://o
       '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
       '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: { ok: false, code: 'task_ended' }, CLOSED_HERE: {} },
     },
-    real: ['activity', 'feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'launchInspect', 'launchFailures', 'samePerson']
+    real: ['activity', 'feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'launchInspect', 'launchFailures', 'samePerson', 'listedTerms']
       .map((name) => `../../../src/lib/offerwall/${name}.mjs`),
   });
   const saved = globalThis.fetch;

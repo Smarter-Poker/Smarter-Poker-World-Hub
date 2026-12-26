@@ -51,6 +51,7 @@ import {
 import { noteLaunchFailed, noteLaunchWorked } from '../../../src/lib/offerwall/launchFailures.mjs';
 import { linkedAccountFinished } from '../../../src/lib/offerwall/samePerson.mjs';
 import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
+import { rawOfferId } from '../../../src/lib/offerwall/listedTerms.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
@@ -146,7 +147,7 @@ export function extractAttributedUserUuidFromPartnerUrl(rawUrl, extraHosts = [])
 
 async function resolveExtraCatalogClickHosts(supabase, provider, offerId) {
   if (!supabase || typeof supabase.from !== 'function' || !provider || !offerId) return [];
-  const cleanOfferId = offerId.replace(new RegExp(`^${provider}:`, 'i'), '');
+  const cleanOfferId = rawOfferId(provider, offerId);
   const catalogId = `${provider}:${cleanOfferId}`;
   try {
     const { data, error } = await supabase
@@ -356,7 +357,7 @@ export default async function handler(req, res) {
       recordOfferwallActivity(supabase, {
         userId: auth.userId,
         provider,
-        offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
+        offerId: rawOfferId(provider, offerId),
         event: 'click',
         transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
       }),
@@ -392,7 +393,7 @@ export default async function handler(req, res) {
   }
 
   const offerRef = provider && offerId
-    ? `${provider}:${offerId.replace(new RegExp(`^${provider}:`), '')}`
+    ? `${provider}:${rawOfferId(provider, offerId)}`
     : offerId;
   const fallbackLocation = offerRef
     ? `/hub/smarter-rewards?offer=${encodeURIComponent(offerRef)}`

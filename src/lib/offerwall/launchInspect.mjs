@@ -108,6 +108,7 @@ export function isPrivateOrInternalHost(hostname) {
     || host.endsWith('.internal')
     || host === '0.0.0.0'
     || host === '::1'
+    || host === '::'
   ) {
     return true;
   }
@@ -117,7 +118,12 @@ export function isPrivateOrInternalHost(hostname) {
     const second = Number(m172[1]);
     if (second >= 16 && second <= 31) return true;
   }
-  if (/^(fc|fd|fe80):/i.test(host)) return true;
+  const m100 = host.match(/^100\.(\d+)\./);
+  if (m100) {
+    const second = Number(m100[1]);
+    if (second >= 64 && second <= 127) return true;
+  }
+  if (/^(fc|fd|fe80):|^::ffff:/i.test(host)) return true;
   return false;
 }
 
