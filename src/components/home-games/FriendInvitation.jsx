@@ -8,13 +8,16 @@ export default function FriendInvitation({invite}){
   const [notice,tell]=useState('');
   const [busy,wait]=useState(false);
   const [used,finish]=useState(false);
+  const [confirmTarget,setConfirmTarget]=useState(null);
   const locked=useRef(false);
   const pending=useRef(null);
-  async function run(id){
+  async function run(id,confirmed=false){
     if(locked.current||used||document.hidden||!navigator.onLine)return;
     const person=id&&list?.find(f=>f.id===id);
     if(id&&pending.current&&pending.current.friend!==id){tell('An Invitation To '+pending.current.name+' Is Unconfirmed. Send It Again To The Same Friend First.');return;}
-    if(id&&(!person||!window.confirm('Send This Single-Use Invitation To '+(person.display_name||person.username)+' In Messenger?')))return;
+    if(id&&!person)return;
+    if(id&&!confirmed){setConfirmTarget({id,name:person.display_name||person.username||'This Friend'});return;}
+    setConfirmTarget(null);
     locked.current=true;wait(true);tell('');
     try{
       const token=getAccessToken();
@@ -51,11 +54,18 @@ export default function FriendInvitation({invite}){
     <button type="button" onClick={()=>run()}>Invite A Smarter.Poker Friend</button>
     {list?.length===0&&<p>No Friends Found</p>}
     {!!list?.length&&<form onSubmit={e=>{e.preventDefault();run(e.currentTarget.elements.friend.value);}}>
-      <label>Friend<select name="friend" required defaultValue=""><option value="" disabled>Choose A Friend</option>
+      <label>Friend<select name="friend" required defaultValue="" onChange={()=>setConfirmTarget(null)}><option value="" disabled>Choose A Friend</option>
         {list.map(f=><option key={f.id} value={f.id}>{f.display_name||f.username} {f.username&&'@'+f.username}</option>)}
       </select></label>
       <button>Review Invitation</button>
     </form>}
+    {confirmTarget&&<div role="dialog" aria-modal="true" aria-label="Confirm Friend Invitation" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',marginTop:8}}>
+      <p>{'Send This Single-Use Invitation To '+confirmTarget.name+' In Messenger?'}</p>
+      <div style={{display:'flex',gap:8,marginTop:8}}>
+        <button type="button" onClick={()=>setConfirmTarget(null)}>Cancel</button>
+        <button type="button" onClick={()=>run(confirmTarget.id,true)}>Send Invitation</button>
+      </div>
+    </div>}
     {notice&&<p role="status">{notice}</p>}
   </fieldset>;
 }

@@ -144,7 +144,7 @@ export default function CreateSquadPage() {
         busEmit.dataMutated('squads');
         // 2026-07-25 audit fix: handle both {squad:{id}} and {squad_id} shapes.
         const squadId = data.data?.squad?.id || data.data?.squad_id || '';
-        router.push(`/hub/commander/squads/${squadId}`);
+        router.push(squadId ? `/hub/commander/squads/${squadId}` : '/hub/commander/squads');
       } else {
         setErrorMessage(data.error?.message || 'Failed To Create Squad');
         setTimeout(() => setErrorMessage(null), 4000);
@@ -236,7 +236,7 @@ export default function CreateSquadPage() {
                         <p className="font-medium text-white">{venue.name}</p>
                         <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
                           <MapPin className="w-4 h-4" />
-                          {venue.city}
+                          {[venue.city, venue.state].filter(Boolean).join(', ') || 'Live Poker Venue'}
                         </p>
                       </div>
                       {formData.venue_id === venue.id && (

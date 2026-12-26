@@ -111,6 +111,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   const [draft, setDraft] = useState('');
   const [clock, setClock] = useState({ duration: 1200, left: 1200, end: 0 });
   const [now, setNow] = useState(0);
+  const [confirmStop, setConfirmStop] = useState(false);
   const connection = useRef(null);
   const latest = useRef(null);
   const screen = useRef(null);
@@ -246,8 +247,12 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       if (connection.current === attempt) unlink('Pairing Failed. Check Your Host Account And Scan A New Code.');
     }
   }
-  async function send(action, value) {
-    if (action === 'Stop' && !window.confirm('Stop The Paired Camera Or Viewer Now?')) return;
+  async function send(action, value, confirmed = false) {
+    if (action === 'Stop' && !confirmed) {
+      setConfirmStop(true);
+      return;
+    }
+    setConfirmStop(false);
     if (!remote) return receive({ action, value });
     try {
       if (!linked || !connection.current?.room) return;
@@ -281,7 +286,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
         {['Previous', 'Rotate', 'Next'].map(a => <button key={a} className={button} aria-pressed={a === 'Rotate' ? rotate : undefined} onClick={() => send(a)}>{rotate && a === 'Rotate' ? 'Stop Rotation' : a}</button>)}
         {typeof document !== 'undefined' && document.fullscreenEnabled && <button className={button} onClick={async () => {
           try { if (document.fullscreenElement) await document.exitFullscreen(); else await screen.current.requestFullscreen(); }
-          catch { window.alert('Full Screen Unavailable'); }
+          catch { setStatus('Full Screen Unavailable'); }
         }}>{expanded ? 'Collapse TV' : 'Expand TV'}</button>}
       </div>
     </div>}
@@ -297,6 +302,13 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       {device === 'Can Watch' && tvRemote && <button className={button} onClick={() => send('Watch')}>Watch</button>}
       <button className={button + ' !bg-red-900'} disabled={['Ready', 'Can Watch'].includes(device)} onClick={() => send('Stop')}>Stop Paired Device</button>
       {tvRemote && ['Previous', 'Rotate', 'Next'].map(a => <button key={a} className={button} onClick={() => send(a)}>{a}</button>)}
+    </div>}
+    {confirmStop && <div role="dialog" aria-modal="true" aria-label="Confirm Stop Paired Device" className="rounded-xl border border-[#EF4444] bg-[#0A1829] p-4 space-y-3">
+      <p className="text-sky-100">Stop The Paired Camera Or Viewer Now?</p>
+      <div className={row}>
+        <button type="button" className={button} onClick={() => setConfirmStop(false)}>Cancel</button>
+        <button type="button" className={button + ' !bg-red-900'} onClick={() => send('Stop', undefined, true)}>Stop Now</button>
+      </div>
     </div>}
     {(tv || remote && tvRemote && linked) && <details>
       <summary className="cursor-pointer py-3 text-sky-100">TV Controls</summary>

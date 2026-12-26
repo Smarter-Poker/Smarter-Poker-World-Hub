@@ -26,7 +26,7 @@ function SessionCard({ session }) {
       <div className="flex items-start justify-between mb-3">
         <div>
           <p className="font-semibold text-white">
-            {session.venue_name || 'Poker Room'}
+            {session.venue_name || session.poker_venues?.name || 'Poker Room'}
           </p>
           <p className="text-sm text-[#9FB3C8]">
             {checkIn.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
@@ -85,21 +85,19 @@ function SessionCard({ session }) {
 export default function PlayerHistoryPage() {
   const router = useRouter();
 
-  const [filter, setFilter] = usePersistedState('sp-filters-commander-history', 'all'); // 'all', 'week', 'month', 'year'
+  const [selectedPeriod, setSelectedPeriod] = usePersistedState('sp-filters-commander-history', 'all'); // 'all', 'week', 'month', 'year'
 
   // Auth guard - resilient session check
   const { checking: authChecking } = useRequireAuth('/hub/commander/history');
   useTrainingBus('history');
 
-  // SWR-backed session history - re-fetches when filter changes
+  // SWR-backed session history - requests status=all & period=${selectedPeriod} with Bearer auth
   const { data: swrData, isLoading: loading } = useSWR(
-    authChecking ? null : `/api/commander/sessions?period=${filter}`,
+    authChecking ? null : `/api/commander/sessions?status=all&period=${encodeURIComponent(selectedPeriod)}`,
     async (url) => {
-      // 2026-07-25 audit fix: the Bearer header was already present here (the
-      // API now uses it to scope results to the caller); this fix stops sending
-      // "Bearer null" when logged out and reads the sessions list defensively.
       const token = getAccessToken();
-      return fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      if (!token) return null;
+      return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
         .then(r => r.json())
         .then(data => {
           const rawList = data?.data?.sessions ?? data?.sessions ?? [];
@@ -175,8 +173,9 @@ export default function PlayerHistoryPage() {
             ].map(({ value, label }) => (
               <button
                 key={value}
-                onClick={() => setFilter(value)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${filter === value
+                type="button"
+                onClick={() => setSelectedPeriod(value)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${selectedPeriod === value
                   ? 'cmd-tab cmd-tab--active'
                   : 'cmd-tab'
                   }`}

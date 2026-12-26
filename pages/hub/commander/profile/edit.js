@@ -8,7 +8,7 @@ import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
-import { ArrowLeft, Save, User, Camera } from 'lucide-react';
+import { ArrowLeft, Save, User } from 'lucide-react';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
@@ -99,17 +99,12 @@ export default function ProfileEditPage() {
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
           {/* Avatar */}
           <div className="flex justify-center">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-[#132240] border-2 border-[#445E77] flex items-center justify-center overflow-hidden">
-                {formData.avatar_url ? (
-                  <img src={formData.avatar_url} alt="" className="w-24 h-24 rounded-full object-cover"  loading="lazy" />
-                ) : (
-                  <User size={40} className="text-[#9FB3C8]" />
-                )}
-              </div>
-              <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#22D3EE] flex items-center justify-center">
-                <Camera size={16} className="text-white" />
-              </div>
+            <div className="w-24 h-24 rounded-full bg-[#132240] border-2 border-[#445E77] flex items-center justify-center overflow-hidden">
+              {formData.avatar_url ? (
+                <img src={formData.avatar_url} alt="Profile Avatar" className="w-24 h-24 rounded-full object-cover" loading="lazy" />
+              ) : (
+                <User size={40} className="text-[#9FB3C8]" />
+              )}
             </div>
           </div>
 

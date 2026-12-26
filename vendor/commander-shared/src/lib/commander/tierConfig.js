@@ -6,17 +6,17 @@
  */
 
 // ─────────────────────────────────────────────────────────────────────
-// TEMPORARY PROMOTIONAL FLAG
-// All Commander tiers (Home Game, Charity, Club) are FREE while this
-// flag is true. Users still must go through the Commander sign-up /
-// activation flow to access Commander features - only billing is
-// waived. Flip this to `false` when pricing goes live; all pricing UI
-// and the server-side create-subscription endpoint will switch back to
-// the tier prices defined in TIERS below.
+// PRICING (owner decision, 2026-12-07)
+// Home Game $49/month, Charity $199/month, Club $299/month, and the first
+// month of any plan is $1. Payment is taken by Stripe Checkout (the World
+// Hub's Stripe account) after sign-up; nothing here takes a card.
+// COMMANDER_FREE_MODE was the free beta switch. It is off: prices show.
 // ─────────────────────────────────────────────────────────────────────
-export const COMMANDER_FREE_MODE = true;
+export const COMMANDER_FREE_MODE = false;
 export const COMMANDER_FREE_TAGLINE = 'Free While In Beta';
-export const COMMANDER_FREE_SUBTEXT = 'No credit card required';
+export const COMMANDER_FREE_SUBTEXT = 'No Credit Card Required';
+export const COMMANDER_FIRST_MONTH_PRICE = 1;
+export const COMMANDER_FIRST_MONTH_TAGLINE = 'First Month $1';
 
 /**
  * UI helper - returns the string to display for a tier's price.
@@ -39,11 +39,10 @@ export function displayTierPeriod(tier) {
 }
 
 /**
- * UI helper - returns the trial-style tagline for a tier.
- * Replaces '14-Day Free Trial' messaging while in free mode.
+ * UI helper - the offer line shown under a price ('First Month $1').
  */
 export function displayTierTrialTagline() {
-    return COMMANDER_FREE_MODE ? COMMANDER_FREE_TAGLINE : '14-Day Free Trial';
+    return COMMANDER_FREE_MODE ? COMMANDER_FREE_TAGLINE : COMMANDER_FIRST_MONTH_TAGLINE;
 }
 
 export const TIER_NAMES = {
@@ -59,9 +58,10 @@ export const TIER_NAMES = {
  */
 export function normalizeTier(tier) {
     if (!tier) return TIER_NAMES.HOME_GAME;
-    if (TIERS[tier]) return tier;
+    const lower = tier.toLowerCase();
+    if (TIERS[lower]) return lower;
     // Enterprise, pro, premium, etc. → treat as club (highest tier)
-    if (tier === 'enterprise' || tier === 'pro' || tier === 'premium') return TIER_NAMES.CLUB;
+    if (lower === 'enterprise' || lower === 'pro' || lower === 'premium') return TIER_NAMES.CLUB;
     return TIER_NAMES.HOME_GAME; // unknown defaults to lowest
 }
 
@@ -71,8 +71,8 @@ export function normalizeTier(tier) {
 export const TIERS = {
     [TIER_NAMES.HOME_GAME]: {
         name: 'Home Game',
-        price: 99,
-        description: 'Perfect for Home Games and Small Private Events',
+        price: 49,
+        description: 'Perfect For Home Games And Small Private Events',
         maxTables: 5,
         maxStaff: 3,
         maxSmsPerMonth: 100,
@@ -87,6 +87,7 @@ export const TIERS = {
             tables: true,
             qr_code: true,
             settings: true,
+            staff_management: true,
             // Operations - charity + club only
             floor_map: false,
             floor_calls: false,
@@ -101,6 +102,7 @@ export const TIERS = {
             reports: false,
             incidents: false,
             close_day: false,
+            hard_stop: false,         // Charity accounts only
             member_import: false,
             advanced_analytics: false,
             // Texas Revenue - club only
@@ -114,7 +116,7 @@ export const TIERS = {
     [TIER_NAMES.CHARITY]: {
         name: 'Charity',
         price: 199,
-        description: 'Full Operations Suite for Charity Poker Rooms',
+        description: 'Full Operations Suite For Charity Poker Rooms',
         maxTables: 15,
         maxStaff: 10,
         maxSmsPerMonth: 500,
@@ -129,6 +131,7 @@ export const TIERS = {
             tables: true,
             qr_code: true,
             settings: true,
+            staff_management: true,
             // Operations - charity + club
             floor_map: true,
             floor_calls: true,
@@ -143,6 +146,7 @@ export const TIERS = {
             reports: true,
             incidents: true,
             close_day: true,
+            hard_stop: true,          // Charity accounts only
             member_import: true,
             advanced_analytics: true,
             // Texas Revenue - club only
@@ -155,8 +159,8 @@ export const TIERS = {
 
     [TIER_NAMES.CLUB]: {
         name: 'Club',
-        price: 399,
-        description: 'Full Texas-style Card Room with Paid Memberships & Seat Billing',
+        price: 299,
+        description: 'Full Texas-Style Card Room With Paid Memberships & Seat Billing',
         maxTables: 999,
         maxStaff: 999,
         maxSmsPerMonth: 99999,
@@ -171,6 +175,7 @@ export const TIERS = {
             tables: true,
             qr_code: true,
             settings: true,
+            staff_management: true,
             // Operations - charity + club
             floor_map: true,
             floor_calls: true,
@@ -185,6 +190,7 @@ export const TIERS = {
             reports: true,
             incidents: true,
             close_day: true,
+            hard_stop: false,         // Charity accounts only - clubs and casinos do not have hard stops
             member_import: true,
             advanced_analytics: true,
             // Texas Revenue - club only
@@ -205,28 +211,37 @@ export const NAV_ROUTE_FEATURES = {
     '/commander/dashboard': null,
     '/commander/settings': null,
     '/commander/qr-code': null,
+    '/commander/docs': null,
+    '/commander/install': null,
 
     // ── WAITLIST CARD ── (home_game core)
+    '/commander/waitlist': 'waitlist',
     '/commander/waitlist/desk': 'waitlist',
+    '/commander/desk-display': 'waitlist',
     '/commander/members': 'members_free',
     '/commander/kiosk': 'kiosk',                      // charity+
+    '/commander/print-station': 'kiosk',              // charity+
     '/commander/member-import': 'member_import',       // charity+
     '/commander/membership-plans': 'membership_plans', // club only
     '/commander/displays/waitlist': 'tv_displays',     // charity+
 
     // ── TOURNAMENTS CARD ── (home_game core)
     '/commander/tournaments': 'tournaments',
+    '/commander/td': 'tournaments',
     '/commander/reports/tournament-results': 'reports', // charity+
     '/commander/leagues': 'tournaments',
     '/commander/tournament-controls': 'tournaments',
     '/commander/tournament-settings': 'tournaments',
     '/commander/tournament-clocks': 'tournaments',
+    '/commander/tournament-leaderboards': 'tournaments',
     '/commander/clock-setup': 'tournaments',
     '/commander/tournament-maintenance': 'tournaments',
 
     // ── TABLES & FLOOR CARD ──
     '/commander/tables': 'tables',
+    '/commander/table': 'tables',
     '/commander/table-assignments': 'floor_map',       // charity+
+    '/commander/table-tablets': 'floor_map',           // charity+
     '/commander/floor': 'floor_map',                   // charity+
     '/commander/open-game': 'open_cash_game',
     '/commander/must-move': 'floor_map',               // charity+
@@ -236,9 +251,10 @@ export const NAV_ROUTE_FEATURES = {
     '/commander/table-vibes': 'tables',
 
     // ── STAFF & OPERATIONS CARD ──
-    '/commander/staff': 'staff_schedule',               // charity+
+    '/commander/staff': 'staff_management',             // all plans
     '/commander/poker-room': 'staff_schedule',          // charity+
     '/commander/schedule': 'staff_schedule',             // charity+
+    '/commander/time-clock': 'staff_schedule',           // charity+
     '/commander/shift-handoff': 'staff_schedule',        // charity+
     '/commander/cashier': 'reports',                     // charity+
     '/commander/time-billing': 'time_billing',           // club only
@@ -248,6 +264,7 @@ export const NAV_ROUTE_FEATURES = {
 
     // ── DISPLAYS & PROMOTIONS CARD ──
     '/commander/displays': 'tv_displays',               // charity+
+    '/commander/lobby': 'tv_displays',                  // charity+
     '/commander/displays/tables': 'tv_displays',
     '/commander/displays/dealers': 'tv_displays',
     '/commander/displays/announcements': 'tv_displays',
@@ -256,12 +273,16 @@ export const NAV_ROUTE_FEATURES = {
     '/commander/displays/combined': 'tv_displays',
     '/commander/streaming': 'tv_displays',              // charity+
     '/commander/notifications': 'promotions',            // charity+
+    '/commander/announcements': 'promotions',            // charity+
     '/commander/promotions': 'promotions',               // charity+
+    '/commander/freerolls': 'promotions',                // charity+
+    '/commander/leaderboard-builder': 'promotions',      // charity+
     '/commander/comps': 'comps',                         // charity+
     '/commander/high-hands': 'promotions',               // charity+
 
     // ── REPORTS & SYSTEM CARD ──
     '/commander/reports': 'reports',                     // charity+
+    '/commander/arena-ledger': 'reports',                // charity+
     '/commander/reports/daily-summary': 'reports',
     '/commander/reports/revenue': 'reports',
     '/commander/reports/staff-activity': 'reports',
@@ -283,6 +304,23 @@ export const NAV_ROUTE_FEATURES = {
 };
 
 /**
+ * Resolve the feature key governing a route (exact match or longest parent prefix).
+ */
+export function resolveRouteFeatureKey(route) {
+    const clean = String(route || '').split('?')[0].split('#')[0];
+    if (Object.prototype.hasOwnProperty.call(NAV_ROUTE_FEATURES, clean)) {
+        return NAV_ROUTE_FEATURES[clean];
+    }
+    let bestPrefix = null;
+    for (const prefix of Object.keys(NAV_ROUTE_FEATURES)) {
+        if (clean.startsWith(prefix + '/') && (!bestPrefix || prefix.length > bestPrefix.length)) {
+            bestPrefix = prefix;
+        }
+    }
+    return bestPrefix ? NAV_ROUTE_FEATURES[bestPrefix] : undefined;
+}
+
+/**
  * Check if a feature is available for a given tier
  * @param {string} tier - 'home_game', 'charity', or 'club'
  * @param {string} featureKey - feature key from the features object
@@ -292,7 +330,7 @@ export function hasFeature(tier, featureKey) {
     const normalized = normalizeTier(tier);
     const tierConfig = TIERS[normalized];
     if (!tierConfig) return false;
-    if (!featureKey) return true; // null featureKey = allowed for all
+    if (!featureKey) return true; // null/undefined featureKey = allowed for all
     return !!tierConfig.features[featureKey];
 }
 
@@ -303,8 +341,69 @@ export function hasFeature(tier, featureKey) {
  * @returns {boolean}
  */
 export function canAccessRoute(tier, route) {
-    const featureKey = NAV_ROUTE_FEATURES[route];
+    const featureKey = resolveRouteFeatureKey(route);
     return hasFeature(tier, featureKey);
+}
+
+/**
+ * 72-Hour Live-Shift Billing Grace Mode.
+ * Never freezes an open cashier drawer, player cash-out, running tournament
+ * clock/payout, Close-Day Z-Report, Responsible Gaming, or tax/audit export
+ * mid-shift when a club's Stripe card declines.
+ */
+export const LIVE_SHIFT_GRACE_MS = 72 * 60 * 60 * 1000;
+
+export const LIVE_SHIFT_NEVER_LOCK_PREFIXES = [
+    '/commander/cashier',
+    '/commander/close-day',
+    '/commander/shift-handoff',
+    '/commander/td',
+    '/commander/tournaments',
+    '/commander/responsible-gaming',
+    '/commander/reports/tax-compliance',
+    '/commander/exports',
+    '/commander/settings',
+    '/commander/dashboard',
+];
+
+export function evaluateSubscriptionLiveShiftAccess({
+    subscriptionStatus = 'active',
+    pastDueSince = null,
+    route = '',
+    nowMs = Date.now(),
+} = {}) {
+    const status = String(subscriptionStatus || 'active').toLowerCase();
+    const clean = String(route || '').split('?')[0].split('#')[0];
+    const isProtectedShiftSurface = LIVE_SHIFT_NEVER_LOCK_PREFIXES.some(
+        (prefix) => clean === prefix || clean.startsWith(prefix + '/')
+    );
+
+    if (status === 'active' || status === 'trialing' || COMMANDER_FREE_MODE) {
+        return { allowed: true, inGrace: false, graceRemainingMs: 0, showBillingBanner: false };
+    }
+
+    const sinceMs = pastDueSince ? Date.parse(pastDueSince) : NaN;
+    const elapsedMs = Number.isFinite(sinceMs) ? Math.max(0, nowMs - sinceMs) : 0;
+    const inGraceWindow = (status === 'past_due' || status === 'unpaid') && elapsedMs < LIVE_SHIFT_GRACE_MS;
+    const graceRemainingMs = inGraceWindow ? Math.max(0, LIVE_SHIFT_GRACE_MS - elapsedMs) : 0;
+
+    if (inGraceWindow || isProtectedShiftSurface) {
+        return {
+            allowed: true,
+            inGrace: inGraceWindow,
+            protectedShiftContinuity: !inGraceWindow && isProtectedShiftSurface,
+            graceRemainingMs,
+            showBillingBanner: true,
+        };
+    }
+
+    return {
+        allowed: false,
+        inGrace: false,
+        protectedShiftContinuity: false,
+        graceRemainingMs: 0,
+        showBillingBanner: true,
+    };
 }
 
 /**
@@ -333,8 +432,20 @@ export function getMinimumTier(featureKey) {
  * Get the upgrade target for a given tier
  */
 export function getUpgradeTier(currentTier) {
-    const normalized = normalizeTier(currentTier);
-    if (normalized === TIER_NAMES.HOME_GAME) return TIER_NAMES.CHARITY;
-    if (normalized === TIER_NAMES.CHARITY) return TIER_NAMES.CLUB;
-    return null; // Already on highest tier (club/enterprise)
+    // User requested that the upgrade prompt strictly suggests the plan matching their venue type
+    return normalizeTier(currentTier);
+}
+
+// PIN-only devices serve floor staff. Only personal Home Game sessions get
+// the compact host navigation. Permissions still apply to every route.
+export function isPersonalHomeHost(staff, known, tier) {
+    return Boolean(known && tier === 'home_game' && staff?.user_id && staff.auth_type !== 'pin' && !staff.pin_verified);
+}
+
+const HOME_HOST_MENU = new Set([
+    '/commander/dashboard', '/commander/tournaments', '/commander/tournament-controls',
+    '/commander/tables', '/commander/waitlist/desk', '/commander/settings',
+]);
+export function homeHostMenuItem(href) {
+    return HOME_HOST_MENU.has(href) && canAccessRoute('home_game', href);
 }

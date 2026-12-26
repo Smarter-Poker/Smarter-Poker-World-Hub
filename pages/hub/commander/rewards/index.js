@@ -62,20 +62,31 @@ function Rewards({ playerId }) {
   const { data: swrData, error, isLoading: loading, mutate: refreshRewards } = useSWR(playerId ? ['/api/commander/comps/balances', playerId] : null, async () => {
     const token = getAccessToken();
     if (!token) throw new Error('Sign In Required');
+    const authHeaders = { Authorization: `Bearer ${token}` };
     async function read(url) {
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(url, { headers: authHeaders });
       if (!response.ok) throw new Error('Rewards Unavailable');
       const body = await response.json();
       if (body?.success !== true || body.error || !body.data) throw new Error('Invalid Rewards');
       return body.data;
     }
-    const [bal, tx, rates] = await Promise.all([
+    const [bal, tx] = await Promise.all([
       read('/api/commander/comps/balances'),
       read('/api/commander/comps/transactions?limit=20').catch(() => null),
-      read('/api/commander/comps/rates').catch(() => null),
     ]);
     if (!Array.isArray(bal.balances) || bal.balance == null || !Number.isFinite(Number(bal.balance))) throw new Error('Invalid Balance');
-    return { ...bal, transactions: Array.isArray(tx?.transactions) ? tx.transactions : null, earnRate: rates?.rate_per_hour };
+    const primaryVenueId = bal.balances.find((row) => row?.venue_id)?.venue_id || null;
+    let rates = null;
+    if (primaryVenueId) {
+      const rateRes = await fetch(`/api/commander/comps/rates?venue_id=${encodeURIComponent(primaryVenueId)}`, {
+        headers: authHeaders,
+      }).catch(() => null);
+      if (rateRes?.ok) {
+        const rateBody = await rateRes.json().catch(() => null);
+        rates = rateBody?.success ? rateBody.data : null;
+      }
+    }
+    return { ...bal, transactions: Array.isArray(tx?.transactions) ? tx.transactions : null, earnRate: rates?.rate_per_hour ?? null };
   }, { shouldRetryOnError: false });
   const { balance, balances = [], lifetime_earned: lifetimeEarned = 0, total_hours: hoursPlayed = 0, transactions, earnRate } = swrData || {};
   const options = balances.filter(row => row?.venue_id && Number(row.current_balance) > 0);
