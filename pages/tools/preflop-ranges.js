@@ -5,7 +5,9 @@
  */
 
 import PreflopRangeMatrixHub from '../../src/components/seo/PreflopRangeMatrixHub';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
@@ -116,10 +118,25 @@ export default function PreflopRangesEntry({ isEmbed = false }) {
             label="Embed GTO Preflop Range Charts Free On Your Site"
             iframeTitle="Smarter.Poker GTO Preflop Ranges"
           />
+          <AiQuickAnswerBox
+            label="Quick Answer: 13x13 GTO Preflop Range Charts (2027)"
+            summary="Explore Free 100BB 6-Max And 9-Max Opening Preflop Range Matrices Across Every Seat Position (UTG, HJ, CO, BTN, SB, BB) On Smarter.Poker, Plus Interactive Drills."
+            links={[
+              { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+              { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+              { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+            ]}
+          />
           <SmarterAccountUnlockGate
             variant="solver-matrix"
             context="tools-preflop-ranges"
             redirectPath="/tools/preflop-ranges"
+          />
+          <SmarterExitIntentOffer
+            context="tools-preflop-ranges"
+            redirectPath="/tools/preflop-ranges"
+            headline="Before You Go: Save Mobile Preflop Charts & Claim 500 Diamonds"
+            subline="Create Your Free Smarter.Poker Account To Save Opening Charts, Drill GTO Spots, And Join KINGS CLUB."
           />
           <CitationBacklinkBox
             title="13x13 GTO Preflop Range Matrix"
