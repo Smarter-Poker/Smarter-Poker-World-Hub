@@ -20,7 +20,7 @@
  *   const profile = await queryProfiles(userId);
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { resolveAnonKey, anonKeyWarning, SUPABASE_URL_FALLBACK } from './supabaseKeys';
 import {
@@ -233,6 +233,10 @@ export function useRequireAuth(redirectPath) {
     const [user, setUser] = useState(null);
     const [checking, setChecking] = useState(true);
     const router = useRouter();
+    // The latest path, not the first render's: a static page does not know its own
+    // query until router.isReady, so ?step= and ?next= were lost at the sign-in page.
+    const returnTo = useRef(null);
+    returnTo.current = redirectPath || router.asPath;
 
     useEffect(() => {
         let cancelled = false;
@@ -274,8 +278,7 @@ export function useRequireAuth(redirectPath) {
                 } catch (_) { /* fall through to redirect */ }
             }
             if (!u) {
-                const target = redirectPath || router.asPath;
-                router.push('/auth/login?redirect=' + encodeURIComponent(target));
+                router.push('/auth/login?redirect=' + encodeURIComponent(returnTo.current));
             } else {
                 setUser(u);
                 // Set fast-path flag for subsequent page loads in this session

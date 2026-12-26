@@ -1,6 +1,6 @@
 import { FIRST_STOPS, FIRST_STOP_COPY } from '../../lib/firstStops.mjs';
 import PlainStopsCard from './PlainStopsCard';
-import { useCardArtMissing } from './useCardArt';
+import { useCardArtMissing, useCardDialog } from './useCardArt';
 import styles from './FirstStopCards.module.css';
 
 /*
@@ -22,6 +22,7 @@ const box = ([left, top, width, height]) => ({ left: `${left}%`, top: `${top}%`,
 export default function ChooseFirstStopCard({ onStop, onSkip, onClose, busy = false, backdropArt = null }) {
     const words = FIRST_STOP_COPY;
     const plain = useCardArtMissing(FIRST_STOP_ART);
+    useCardDialog(busy ? null : onClose);
     if (plain) {
         return <PlainStopsCard testId="choose-first-stop-card" title={words.title} skip={words.skip} close={words.close} onStop={onStop} onSkip={onSkip} onClose={onClose} busy={busy} />;
     }
@@ -29,7 +30,7 @@ export default function ChooseFirstStopCard({ onStop, onSkip, onClose, busy = fa
         <main className={styles.page} data-testid="choose-first-stop-card">
             {backdropArt ? <div className={styles.backdrop} style={{ backgroundImage: `url(${backdropArt})` }} aria-hidden="true" /> : null}
             <div className={styles.dim} aria-hidden="true" />
-            <div className={styles.stage} role="dialog" aria-modal="true" aria-labelledby="first-stop-title">
+            <div className={styles.stage} role="dialog" tabIndex={-1} data-first-stop-card="" aria-modal="true" aria-labelledby="first-stop-title">
                 <div className={styles.rim} style={{ left: '9.5%', top: '19.5%', width: '81%', height: '60.5%', borderRadius: '6% / 4%' }} aria-hidden="true" />
                 <img className={styles.art} src={FIRST_STOP_ART} alt="" draggable={false} />
                 <h1 id="first-stop-title" className={styles.srOnly}>{words.title}</h1>
