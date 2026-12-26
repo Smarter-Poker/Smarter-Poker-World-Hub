@@ -341,8 +341,17 @@ test('the route hands out the exact words with the version it accepts, from the 
 
 test('signup states the 4x and 2x rule in the words Club Arena uses', () => {
     const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
-    assert.ok(signup.includes('All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));
+    assert.ok(signup.includes('All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup.'));
     assert.doesNotMatch(signup, /Four Equal Parts|A Quarter Of The Promo/);
+    // Dan, 2026-12-26: the rules stay on after a deposit and the limit is 100 times. This page still
+    // said 10x and that 25 deposited ended them, a day after Club Arena's Terms had changed.
+    const help = readFileSync(new URL('../src/lib/geevesKB/clubsAndFinancials.js', import.meta.url), 'utf8');
+    for (const [name, text] of [['signup', signup], ['help', help]]) {
+        assert.ok(text.includes('A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them.'), name);
+        assert.ok(text.includes('Total Cashouts Are Limited To 100 Times The Promo Chips Received Plus Net Deposits Until Net Deposits Reach 100 Chips'), name);
+        assert.ok(text.includes('Return To Their Fund If The Player Plays No Hand Or Event Within 7 Days.'), name);
+        assert.doesNotMatch(text, /\d+x The Promo|Promo Chips Are Locked|A Promo Unlocks/, name);
+    }
     assert.doesNotMatch(signup, /Qualifying Fees Equal To Four Times All Promo Chips Received/);
 });
 
