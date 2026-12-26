@@ -903,3 +903,11 @@ test('Club Shop collections exclude the card-only merchandise storefront', () =>
   assert.match(shop, /'Club Packs', 'Table Tools', 'Table Studio', 'Passes'/);
   assert.doesNotMatch(shop, /MerchStore|'Merch'/);
 });
+
+test('Club Shop artwork stays within its media frame under the mobile image reset', () => {
+  const shell = read('src/components/diamond-store/DiamondStoreShell.module.css');
+  const collection = read('src/components/diamond-store/DiamondCollections.module.css');
+  assert.match(shell, /\.clubProductCutout\s*\{[^}]*height: 100% !important;[^}]*object-fit: contain;/);
+  assert.match(collection, /\.art > img\s*\{[^}]*height: 92% !important;/);
+  assert.match(collection, /img:last-child\s*\{[^}]*height: 78% !important;/);
+});

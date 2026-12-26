@@ -92,20 +92,21 @@
   background: radial-gradient(ellipse at 50% 60%, #174570, #061321 75%);
   border-bottom: 1px solid #355574;
 }
+/* The mobile foundation sets height:auto on images. Keep art inside its frame. */
 .art > img {
   position: absolute;
-  height: 92%;
+  height: 92% !important;
   width: 94%;
   object-fit: contain;
 }
 .art[data-group='Rooms'] > img,
 .art[data-group='Themes'] > img:first-child {
   width: 100%;
-  height: 100%;
+  height: 100% !important;
   object-fit: cover;
 }
 .art[data-group='Themes'] > img:last-child {
-  height: 78%;
+  height: 78% !important;
 }
 .art[data-group='Card Backs'] > img {
   width: auto;
