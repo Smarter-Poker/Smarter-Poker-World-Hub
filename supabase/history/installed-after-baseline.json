@@ -3169,6 +3169,12 @@
       "sha256": "5b0d4313deaca42d5fe2553fa19ece020247dd0df199b3cb671868b64998ece8",
       "installedVersion": "20261226103525",
       "installedName": "a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou"
+    },
+    {
+      "path": "supabase/migrations/20261226144500_map_bankroll_ad_3_v10_copy_offer.sql",
+      "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
+      "installedVersion": "20261226150005",
+      "installedName": "map_bankroll_ad_3_v10_copy_offer"
     }
   ]
 }
