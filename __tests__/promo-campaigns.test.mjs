@@ -63,6 +63,10 @@ function createMockDb(initial = {}) {
         commander_leads: [...(initial.commander_leads || [])],
         commander_home_members: [...(initial.commander_home_members || [])],
         newsletter_campaigns: [...(initial.newsletter_campaigns || [])],
+        email_preferences: [...(initial.email_preferences || [])],
+        player_text_choices: [...(initial.player_text_choices || [])],
+        player_profile_survey: [...(initial.player_profile_survey || [])],
+        low_chip_notices: [...(initial.low_chip_notices || [])],
     };
 
     const makeQuery = (tableName) => {
@@ -80,6 +84,7 @@ function createMockDb(initial = {}) {
             select() {
                 return builder;
             },
+            gte() { return builder; },
             eq(col, val) {
                 filters.push((r) => r?.[col] === val);
                 return builder;
@@ -249,7 +254,8 @@ test('resolvePromoAudience non_accounts scope excludes anyone with an existing a
 
     const audience = await resolvePromoAudience(db);
     assert.deepEqual(audience.emails.sort(), ['brandnew1@gmail.com', 'venuenew@icloud.com'].sort());
-    assert.deepEqual(audience.phones.sort(), ['+16308881212', '+17083334444'].sort());
+    assert.deepEqual(audience.phones, ['+17083334444'], 'a venue member never asked us for promotional texts');
+    assert.equal(audience.breakdown.phonesWithoutPermission, 2);
     assert.equal(audience.breakdown.excludedExistingAccounts >= 4, true);
 });
 
@@ -330,6 +336,8 @@ test('resolvePromoAudience merges database + imported contacts, deduplicates, an
         authUsers: [
             { id: 'u-auth-only', email: 'authonly@icloud.com', phone: '+16304447777', is_anonymous: false },
         ],
+        player_text_choices: [{ user_id: 'u-dup', opted_in: true }],
+        rpc: async (name, a) => ({ data: name === 'fn_player_text_choice' ? { opted_in: a.p_user === 'u-dup', chosen_at: '2026-12-24T18:00:00Z', phone_verified: true } : [], error: null }),
         commander_members: [
             { id: 'cm1', email: 'clubmember@outlook.com', phone: '630-444-7777' },
             { id: 'cm2', email: 'clubmember2@outlook.com', phone: '630-888-1212' },
@@ -343,7 +351,8 @@ test('resolvePromoAudience merges database + imported contacts, deduplicates, an
     );
     assert.deepEqual(
         audience.phones.sort(),
-        ['+16304447777', '+16308881212', '+17083334444', '+17087776666'].sort()
+        ['+17083334444', '+17087776666'].sort(),
+        'the subscriber, and the one account that said yes in settings'
     );
 });
 
@@ -386,8 +395,11 @@ test('dispatchPromoCampaign uses Pro Resend sender, enforces smarter.poker URLs,
         let capturedKey = '';
         const sentBatches = [];
         const sentTexts = [];
+        await assert.rejects(() => dispatchPromoCampaign(db, { dryRun: false, now: new Date('2026-12-25T04:00:00Z') }), /9 AM to 8 PM Central/);
+        assert.equal((db.tables.newsletter_campaigns || []).length, 0, 'nothing is recorded or sent at night');
         const live = await dispatchPromoCampaign(db, {
             dryRun: false,
+            now: new Date('2026-12-24T18:00:00Z'),
             resendFactory: (key) => {
                 capturedKey = key;
                 return {
@@ -418,6 +430,43 @@ test('dispatchPromoCampaign uses Pro Resend sender, enforces smarter.poker URLs,
         assert.equal(db.tables.newsletter_campaigns.length, 1);
         assert.equal(db.tables.newsletter_campaigns[0].status, 'sent');
         assert.equal(db.tables.newsletter_campaigns[0].sent_count, 2);
+    } finally {
+        process.env = savedEnv;
+    }
+});
+
+test('a broadcast takes the day of every account it reaches, a taken day does not hold it, and nobody else is claimed', async () => {
+    const savedEnv = { ...process.env };
+    process.env.RESEND_BULK_API_KEY = 'pro-bulk-key';
+    const claims = [];
+    const finished = [];
+    const mails = [];
+    try {
+        const db = createMockDb({
+            newsletter_subscribers: [
+                { id: '1', email: 'stranger@gmail.com', is_active: true },
+                { id: '2', email: 'known@gmail.com', is_active: true, user_id: 'u-known' },
+                { id: '3', email: 'other.address@gmail.com', is_active: true, user_id: 'u-known' },
+                { id: '4', email: 'left@gmail.com', is_active: true, user_id: 'u-left' },
+            ],
+            email_preferences: [{ user_id: 'u-left', unsubscribed_at: '2026-12-01T00:00:00Z' }],
+            rpc: async (name, a) => {
+                if (name === 'fn_promo_message_claim') {
+                    claims.push(a);
+                    return { data: claims.length === 1 ? { ok: true, id: 'c1' } : { ok: false, reason: 'in_progress' }, error: null };
+                }
+                if (name === 'fn_promo_message_finish') finished.push(a);
+                return { data: [], error: null };
+            },
+        });
+        const out = await dispatchPromoCampaign(db, {
+            dryRun: false, channels: 'email', scope: 'subscribers_only', now: new Date('2026-12-24T18:00:00Z'),
+            resendFactory: () => ({ batch: { send: async (m) => { mails.push(...m.map((x) => x.to[0])); return {}; } } }),
+        });
+        assert.deepEqual(mails, ['stranger@gmail.com', 'known@gmail.com'], 'one account, one message; unsubscribed by the footer link, none');
+        assert.equal(out.emailSent, 2);
+        assert.deepEqual([...new Set(claims.map((c) => `${c.p_user}:${c.p_stage}:${c.p_limited}`))], ['u-known:announcement:false']);
+        assert.deepEqual(finished, [{ p_id: 'c1', p_channel: 'email', p_result: 'sent' }]);
     } finally {
         process.env = savedEnv;
     }
@@ -699,7 +748,7 @@ test('3-week inactive Welcome-Back preset orders 25 Free Chips then 500 Diamonds
 
     const audience = await resolvePromoAudience(db, { scope: 'inactive_21d', nowMs });
     assert.deepEqual(audience.emails, ['dormant@gmail.com']);
-    assert.deepEqual(audience.phones, ['+17083334444']);
+    assert.deepEqual(audience.phones, [], 'no recorded yes, no text');
     assert.equal(audience.emailToUserId.get('dormant@gmail.com'), uInactive);
     assert.equal(audience.breakdown.inactiveEligibleAccounts, 1);
     assert.equal(audience.breakdown.excludedRecentActiveUsers, 2);

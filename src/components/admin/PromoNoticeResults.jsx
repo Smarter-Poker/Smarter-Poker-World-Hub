@@ -4,7 +4,9 @@ const NAMES = {
     welcome_back: 'Welcome Back Reminder', announcement: 'Announcement', club_invite: 'KINGS CLUB Invite', finish_signup: 'Finish Signup',
     join_club: 'Join A Club', ad_offer_first_hand: 'Ad Offer, First Hand', ad_offer_waiting: 'Ad Offer, Chips Waiting', ad_offer_reload: 'Ad Offer, Reload',
 };
-const CHANNELS = { any: 'All Channels', email: 'Email', sms: 'Text', push: 'Push' };
+const CHANNELS = { any: 'All Channels', email: 'Email', sms: 'Text', bell: 'Bell', push: 'Phone Alert' };
+// The other senders record only the bell row they write, under the name push.
+export const channelName = (r) => (r.channel === 'push' && !r.opens_tracked ? CHANNELS.bell : CHANNELS[r.channel] || r.channel);
 const titled = (stage) => NAMES[stage] || stage.replace(/_/g, ' ').replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase());
 
 export default function PromoNoticeResults({ results, tableClass = '' }) {
@@ -21,9 +23,9 @@ export default function PromoNoticeResults({ results, tableClass = '' }) {
                             {results.rows.map((r) => (
                                 <tr key={`${r.stage}:${r.channel}`}>
                                     <td>{titled(r.stage)}</td>
-                                    <td>{CHANNELS[r.channel] || r.channel}</td>
+                                    <td>{channelName(r)}</td>
                                     <td>{r.players}</td>
-                                    <td>{r.opens_tracked ? r.opened : 'Not Tracked'}</td>
+                                    <td>{!r.opens_tracked ? 'Not Tracked' : r.channel === 'bell' ? 'Counted With Phone Alert' : r.opened}</td>
                                     <td>{r.played}</td>
                                     <td>{r.deposited}</td>
                                     <td>{r.still_counting}</td>
@@ -33,7 +35,7 @@ export default function PromoNoticeResults({ results, tableClass = '' }) {
                     </table>
                 </div>
             )}
-            <p>Each Figure Counts Different Players Within 7 Days Of Being Told. It Shows What Followed, Not What The Notice Caused: Nobody Was Left Out To Compare With. A Player Told On Two Channels Is In Both Rows.</p>
+            <p>Each Figure Counts Different Players Within 7 Days Of Being Told. It Shows What Followed, Not What The Notice Caused: Nobody Was Left Out To Compare With. A Player Told On Two Channels Is In Both Rows. Chip Notices Sent Before December 26, 2026 Counted The Bell As A Phone Alert.</p>
         </section>
     );
 }

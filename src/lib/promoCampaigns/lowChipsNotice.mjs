@@ -36,21 +36,11 @@ import { LOW_CHIPS_REPLY_TO, buildLowChipsCopy } from './lowChipsEmail.mjs';
 import {
     SYNTHETIC_USERNAME_RE,
     defaultSendLifecycleEmail,
-    isSourceSuppressedForLifecycle,
     renderLifecycleEmail,
 } from './lifecycleEngine.mjs';
+import { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours, isSourceSuppressedForLifecycle } from './sendRules.mjs';
 
-export const SEND_FROM_HOUR = 9;
-export const SEND_UNTIL_HOUR = 20;
-const DEFAULT_TZ = 'America/Chicago';
-
-/** 9 AM to 8 PM on the player's own clock, Chicago when we do not know it. */
-export function inSendHours(timezone, now = new Date()) {
-    const hourIn = (timeZone) => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(now));
-    let hour;
-    try { hour = hourIn(timezone || DEFAULT_TZ); } catch { hour = hourIn(DEFAULT_TZ); }
-    return hour >= SEND_FROM_HOUR && hour < SEND_UNTIL_HOUR;
-}
+export { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours };
 
 const LISTS = [
     ['low chips', (sb) => sb.rpc('fn_low_chips_candidates')],
@@ -118,7 +108,7 @@ export async function runLowChipsNotices(sb, {
 } = {}) {
     const { rows, unreadable } = await loadCandidates(sb);
     const suppressed = rows.length ? await loadSuppressions(sb, now.getTime()) : null;
-    const out = { dryRun, due: { out: 0, low: 0, promo: 0, first_play: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, pushed: 0, failed: 0, failedStages: [] };
+    const out = { dryRun, due: { out: 0, low: 0, promo: 0, first_play: 0 }, withEmail: 0, withText: 0, withBonus: 0, withHost: 0, skipped: {}, emailed: 0, texted: 0, belled: 0, pushed: 0, failed: 0, failedStages: [] };
     if (unreadable.length) out.error = unreadable.join('; ');
 
     const due = [];
@@ -176,22 +166,41 @@ export async function runLowChipsNotices(sb, {
             if (channels.sms === 'sent') out.texted += 1;
         }
         if (notifyFn && plan.push) {
-            channels.push = await attempt(() => notifyFn(sb, {
-                userId: row.user_id, type: 'bonus', title: copy.headline, body: copy.body,
-                url: copy.path, tag: `low-chips:${claim.id}`, data: { source: 'low_chips', stage: row.stage, club_id: row.club_id },
-            }));
-            if (channels.push === 'sent') out.pushed += 1;
+            // The bell row and the phone alert are two results: a player with no phone alerts on has only the bell.
+            let alert = null;
+            channels.bell = await attempt(async () => {
+                const res = await notifyFn(sb, {
+                    userId: row.user_id, type: 'bonus', title: copy.headline, body: copy.body,
+                    url: copy.path, tag: `low-chips:${claim.id}`, data: { source: 'low_chips', stage: row.stage, club_id: row.club_id },
+                });
+                alert = res?.push || null;
+                return res;
+            });
+            if (channels.bell === 'sent') {
+                out.belled += 1;
+                channels.push = phoneAlertResult(alert);
+                if (channels.push === 'sent') out.pushed += 1;
+            }
         }
-        const lost = Object.values(channels).filter((c) => c !== 'sent').length;
+        const tried = Object.values(channels).filter((c) => !c.startsWith(NOT_SENT));
+        const lost = tried.filter((c) => c !== 'sent').length;
         out.failed += lost;
         const tally = byStage[row.stage] ||= { sent: 0, failed: 0 };
-        tally.sent += Object.keys(channels).length - lost;
+        tally.sent += tried.length - lost;
         tally.failed += lost;
         const { error: finishError } = await sb.rpc('fn_low_chips_finish', { p_id: claim.id, p_channels: channels });
         if (finishError) bump(out.skipped, 'receipt_not_saved');
     }
     out.failedStages = Object.keys(byStage).filter((stage) => byStage[stage].failed > 0 && byStage[stage].sent === 0);
     return out;
+}
+
+const NOT_SENT = 'not sent';
+
+/** What became of the phone alert. No device, or alerts off, is not a failure. */
+export function phoneAlertResult(push) {
+    if (push?.sent || (push?.outboxId && !push.skipped)) return 'sent';
+    return `${NOT_SENT}: ${String(push?.reason || 'no phone alert').slice(0, 120)}`;
 }
 
 async function attempt(send) {

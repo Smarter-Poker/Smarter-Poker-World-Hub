@@ -21,7 +21,10 @@ function database({ down = false } = {}) {
     const calls = [];
     return {
         day, calls,
+        // The player's own choices: nothing turned off (every-promo-sender-passes-the-gate.law.test.mjs has the rest).
+        from: () => { const q = {}; for (const f of ['select', 'eq', 'in', 'gte', 'limit']) q[f] = () => q; q.then = (done) => done({ data: [], error: null }); return q; },
         rpc: async (name, a) => {
+            if (name === 'fn_player_text_choice') return { data: { opted_in: true, chosen_at: '2026-12-24T18:00:00Z', phone_verified: true }, error: null };
             calls.push([name, a]);
             if (down) return { data: null, error: { message: 'permission denied' } };
             if (name === 'fn_promo_message_finish') { day.get(a.p_id).channels[a.p_channel] = a.p_result; return { data: null, error: null }; }
@@ -36,9 +39,11 @@ function database({ down = false } = {}) {
         },
     };
 }
+const NOON = new Date('2026-12-26T18:00:00Z');
 function limited(sb) {
     const out = { mail: [], text: [], bell: [] };
     out.limit = createPromoLimit(sb, {
+        now: () => NOON,
         sendEmail: async (m) => { out.mail.push(m); return { ok: true, id: 'm' }; },
         sendSms: async (body, o) => { out.text.push({ body, ...o }); return { ok: true, id: 't' }; },
         notify: async (_sb, n) => { out.bell.push(n); return { ok: true }; },
@@ -61,17 +66,21 @@ test('the second promotional sender is held, the same message on another channel
     assert.equal(w.mail.length, 2);
 });
 
-test('what the player asked for, was paid, or is about to lose is never held and never counted', async () => {
+test('what the player asked for or is a receipt is never held; chips arriving and a deadline are never counted', async () => {
     const sb = database();
     const w = limited(sb);
     await w.limit.sendEmail({ to: ['a'], idempotencyKey: `step2-recovery:${A}` });
     const asked = sb.calls.length;
-    for (const key of [`welcome-back-${A}`, `kc-ad-offer-paid:${A}:chips25`, `kc-offer-verify-nudge:${A}`, `kc-ticket-expiry-warn:${B}:2d`, `series-event-reminder-${A}-spot`, `referral-verification:${B}`]) {
+    for (const key of [`kc-ad-offer-paid:${A}:chips25`, `series-event-reminder-${A}-spot`, `referral-verification:${B}`]) {
         assert.equal(classifyMessage(key).kind, 'free', key);
         assert.equal((await w.limit.sendEmail({ to: ['a'], idempotencyKey: key })).ok, true, key);
     }
     for (const type of ['academy_reminder', 'tournament_starting']) assert.equal((await w.limit.notify(sb, { userId: A, type, title: 't' })).ok, true, type);
-    assert.equal(sb.calls.length, asked, 'the database is not even asked');
+    for (const key of [`welcome-back-${A}`, `kc-offer-verify-nudge:${A}`, `kc-ticket-expiry-warn:${B}:2d`]) {
+        assert.equal(classifyMessage(key).kind, 'news', key);
+        assert.equal((await w.limit.sendEmail({ to: ['a'], userId: A, idempotencyKey: key })).ok, true, key);
+    }
+    assert.equal(sb.calls.length, asked, 'no claim is made for any of them');
 });
 
 test('an owner announcement goes out even when the day is taken or the limit cannot be read', async () => {
@@ -100,7 +109,7 @@ test('a promotion the limit cannot check, and a message nobody classified, are n
 
 test('a send that throws is recorded as failed, so another message may still go that day', async () => {
     const sb = database();
-    const limit = createPromoLimit(sb, { sendEmail: async () => { throw new Error('mail down'); }, sendSms: null, notify: null });
+    const limit = createPromoLimit(sb, { now: () => NOON, sendEmail: async () => { throw new Error('mail down'); }, sendSms: null, notify: null });
     assert.deepEqual(await limit.sendEmail({ to: ['a'], idempotencyKey: `step2-recovery:${A}` }), { ok: false, error: 'mail down' });
     assert.equal(sb.day.get(A).channels.email, 'failed: mail down');
 });
@@ -115,7 +124,9 @@ test('every key a sender in the hourly job writes is classified', () => {
         const source = read(file);
         const own = [...source.matchAll(/(?:messageKey|idempotencyKey): `([^`]+)`/g), ...source.matchAll(/(?<!errors\.)\bpush\(`([^`]+)`/g)].map((m) => m[1])
             // The lifecycle email names its message separately; this one is for the mail provider.
-            .filter((key) => !key.startsWith('lifecycle-'));
+            .filter((key) => !key.startsWith('lifecycle-') && !key.startsWith('${step.message}'));
+        // The new player emails keep one key a step in a table.
+        own.push(...[...source.matchAll(/\bmessage: '(organic-[^']+)'/g)].map((m) => `${m[1]}${A}`));
         assert.ok(own.length > 0, file);
         for (const key of own) assert.ok(classifyMessage(fill(key)), `${file}: ${key}`);
         // A text has no key of its own, so each one must name its message.

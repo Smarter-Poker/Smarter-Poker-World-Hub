@@ -21,6 +21,30 @@ export function marketingFooter(userId, env = process.env) {
     };
 }
 
+/**
+ * The same email with whatever it is missing: the mailing address and this
+ * player's own unsubscribe link in both bodies, and the one-click header mail
+ * apps read. The gate (promoLimit.mjs) passes every promotional email through
+ * here, so a sender that forgets cannot send without them.
+ */
+export function completeMarketingEmail(mail, userId, env = process.env) {
+    const html = String(mail.html || '');
+    const text = String(mail.text || '');
+    const href = unsubscribeUrl(userId, env);
+    const signed = (body) => /unsubscribe\?t=|[?&]unsubscribe=/.test(body);
+    const foot = marketingFooter(userId, env);
+    const out = { ...mail };
+    if (!html.includes(MAILING_ADDRESS) || !signed(html)) {
+        const end = html.lastIndexOf('</body>');
+        out.html = end === -1 ? html + foot.html : html.slice(0, end) + foot.html + html.slice(end);
+    }
+    if (!text.includes(MAILING_ADDRESS) || !signed(text)) out.text = text + foot.text;
+    if (href && !mail.headers?.['List-Unsubscribe-Post']) {
+        out.headers = { ...mail.headers, 'List-Unsubscribe': `<${href}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+    }
+    return out;
+}
+
 /** Which of these players have unsubscribed. */
 export async function optedOutOfEmail(supabase, userIds) {
     const ids = [...new Set((userIds || []).filter(Boolean))];
