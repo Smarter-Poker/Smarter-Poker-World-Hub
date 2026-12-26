@@ -97,8 +97,9 @@ test('the daily VIP job makes Stripe send every handled event, and nobody has to
 });
 
 // One dispute through the webhook, against an inbox that remembers.
-function disputeDesk({ holdOpen = false, correlated = false } = {}) {
+function disputeDesk({ holdOpen = false, correlated = false, diamond = null, lifetime = null, gift = false } = {}) {
   const inbox = [];
+  const effects = [];
   const state = { holdOpen };
   const record = async (rows) => {
     for (const row of rows) {
@@ -110,15 +111,20 @@ function disputeDesk({ holdOpen = false, correlated = false } = {}) {
   };
   const dispatch = vm.runInNewContext(webhook.slice(webhook.indexOf('async function emitStripeDisputeAlert('),
     webhook.indexOf('async function applyDiamondRefund(')) + '\nhandleDispute', {
-    console: { error() {}, warn() {}, info() {} }, alertEventKey, recordOperationalAlerts: record, stripe: {},
-    getSupabase: () => ({ from: () => ({ select() { return this; }, eq() { return this; },
+    console: { error() {}, warn() {}, info() {} }, alertEventKey, recordOperationalAlerts: record,
+    stripe: { disputes: { retrieve: async (id) => ({ id, charge: 'ch_1', amount: 2500, status: state.status }) } },
+    stripeObjectId: (value) => (typeof value === 'string' ? value : value?.id ?? null),
+    lifetimePurchaseChargeAmount: async () => 50000,
+    applyLifetimeReversal: async (_id, change) => { effects.push(change.event); },
+    getSupabase: () => ({ rpc: async (_name, args) => { effects.push(args.p_event); return { data: { success: true }, error: null }; }, from: () => ({ select() { return this; }, eq() { return this; },
       async limit() { return { data: state.holdOpen ? [{ id: 1 }] : [], error: null }; } }) }),
     isDisputeFavorableClosure, isVipReversalHoldOpen,
     resolveStripeDisputeAlerts: (input) => resolveStripeDisputeAlerts({ ...input, record,
       findOpen: async ({ alertname, field, value }) => inbox.flatMap((row, index) => (
         row.open && field === 'dispute_id' && row.name === alertname && row.dispute === value ? [index + 1] : [])) }),
-    reverseVipGift: async () => false, correlateDiamondPurchase: async () => null,
-    correlateLifetimePurchase: async () => null, reconcileWonVipPromoDispute: async () => true,
+    reverseVipGift: async (_db, _stripe, _dispute, event) => gift && (effects.push(event), true),
+    correlateDiamondPurchase: async () => diamond,
+    correlateLifetimePurchase: async () => lifetime, reconcileWonVipPromoDispute: async () => true,
     recordVipPromoReversal: async (_db, _stripe, _charge, _event, id) => (!correlated ? false
       : state.status === 'won' ? { reviewStatus: 'won', invoiceId: 'in_1' } : { invoiceId: 'in_1', id }),
   });
@@ -128,6 +134,12 @@ function disputeDesk({ holdOpen = false, correlated = false } = {}) {
       state.status = status;
       return dispatch({ id, charge: 'ch_1', status }, `charge.dispute.${type}`);
     },
+    // Stripe delivers an event written before the dispute reached `now`.
+    late: (type, now, id = 'dp_1') => {
+      state.status = now;
+      return dispatch({ id, charge: 'ch_1', status: 'needs_response' }, `charge.dispute.${type}`);
+    },
+    effects,
     open: (id = 'dp_1') => inbox.filter((row) => row.open && row.dispute === id).map((row) => row.name),
   };
 }
@@ -153,6 +165,48 @@ test('a won VIP chargeback stays a review until its money is back, then closes',
   desk.state.holdOpen = false;
   await desk.send('funds_reinstated', 'won');
   assert.deepEqual(desk.open(), []);
+});
+
+test('a dispute event that arrives after the win takes nothing back and opens no alert', async () => {
+  const won = { diamond: 'charge.dispute.closed:won', lifetime: 'dispute_closed_won', gift: 'charge.dispute.closed' };
+  for (const [product, effect] of Object.entries(won)) {
+    for (const end of ['won', 'warning_closed', 'prevented']) {
+      for (const type of ['created', 'funds_withdrawn']) {
+        const desk = disputeDesk({ [product]: 'purchase-1' });
+        await desk.late(type, end);
+        assert.deepEqual([desk.effects, desk.open()], [[effect], []], `${product} ${type} after ${end}`);
+      }
+    }
+    // Still open, or lost: the event does what it always did.
+    const desk = disputeDesk({ [product]: 'purchase-1' });
+    await desk.late('funds_withdrawn', 'under_review');
+    await desk.late('funds_withdrawn', 'lost');
+    assert.ok(desk.effects.length === 2 && desk.effects.every((e) => /funds_withdrawn$/.test(e)), product);
+  }
+  const relay = webhook.slice(webhook.indexOf('const commanderEvent ='), webhook.indexOf('} else switch (event.type)'));
+  assert.match(relay, /commanderReversalEvent\(stripe, await disputeEventNow\(event\)\)/);
+  assert.match(relay, /settleStripeDisputeAlerts\(commanderEvent\.data\.object, commanderEvent\.type/);
+});
+
+test('an unreadable or different dispute changes nothing and is sent again', async () => {
+  const run = (retrieve) => vm.runInNewContext(fn('currentStripeDispute', '\n// Any event of a dispute that has ended')
+    + '\ncurrentStripeDispute', { stripe: { disputes: { retrieve } }, stripeObjectId: (value) => value ?? null });
+  await assert.rejects(run(async () => { throw new Error('offline'); })({ id: 'dp_1', charge: 'ch_1' }), /offline/);
+  for (const answer of [{ id: 'dp_2', charge: 'ch_1', status: 'won' }, { id: 'dp_1', charge: 'ch_9', status: 'won' }, { id: 'dp_1', charge: 'ch_1' }]) {
+    await assert.rejects(run(async () => answer)({ id: 'dp_1', charge: 'ch_1' }), /different dispute/);
+  }
+});
+
+test('a failed payment event names its invoice, and an event about anything else names none', () => {
+  const name = vm.runInNewContext(webhook.slice(webhook.indexOf('function failedVipInvoiceId('), webhook.indexOf('\nasync function alertPaidVipFailure('))
+    + '\nfailedVipInvoiceId', { stripeObjectId: (value) => (typeof value === 'string' ? value : value?.id ?? null) });
+  assert.equal(name({ type: 'invoice.payment_succeeded', data: { object: { id: 'in_1' } } }), 'in_1');
+  assert.equal(name({ type: 'checkout.session.completed', data: { object: { id: 'cs_1', invoice: 'in_2' } } }), 'in_2');
+  assert.equal(name({ type: 'customer.subscription.updated', data: { object: {} } }, { invoice: { id: 'in_3' } }), 'in_3');
+  // A cancellation that failed must be sent again, however settled its last invoice is.
+  for (const type of ['customer.subscription.updated', 'customer.subscription.deleted', 'charge.refunded']) {
+    assert.equal(name({ type, data: { object: { id: 'x', object: 'subscription', latest_invoice: 'in_4', invoice: 'in_4' } } }), null, type);
+  }
 });
 
 test('a stored failure is a short code and never a message', () => {
