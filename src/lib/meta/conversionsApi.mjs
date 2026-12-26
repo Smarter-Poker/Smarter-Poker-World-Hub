@@ -75,6 +75,18 @@ export function metaCapiToken() {
   return String(process.env.META_CAPI_TOKEN || '').trim();
 }
 
+/**
+ * Optional app secret matching the Meta App that owns `META_CAPI_TOKEN`.
+ * NEVER read `FACEBOOK_APP_SECRET` here: `FACEBOOK_APP_SECRET` belongs to the
+ * Website Facebook Login App (`838993589254717`), whereas `META_CAPI_TOKEN` is
+ * minted for Dataset `1146750628163022` under a separate Meta App/System User.
+ * Signing `META_CAPI_TOKEN` with `FACEBOOK_APP_SECRET` causes Meta Graph API to
+ * reject 100% of CAPI events with HTTP 400 (`Invalid appsecret_proof`).
+ */
+export function metaCapiAppSecret() {
+  return String(process.env.META_CAPI_APP_SECRET || '').trim();
+}
+
 export function metaCapiTestEventCode() {
   return String(process.env.META_CAPI_TEST_EVENT_CODE || '').trim();
 }
@@ -254,6 +266,13 @@ export async function parseMetaGraphError(response) {
     if (Number.isFinite(Number(err.code))) out.errorCode = Number(err.code);
     if (Number.isFinite(Number(err.error_subcode))) out.errorSubcode = Number(err.error_subcode);
     if (typeof err.type === 'string' && err.type.trim()) out.errorType = err.type.trim().slice(0, 64);
+    if (typeof err.message === 'string' && err.message.trim()) {
+      out.errorMessage = err.message
+        .replace(/EAA[A-Za-z0-9]{20,}/g, '[REDACTED_TOKEN]')
+        .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[REDACTED_EMAIL]')
+        .trim()
+        .slice(0, 140);
+    }
     return out;
   } catch {
     return {};
@@ -279,7 +298,7 @@ async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
   if (testCode) payload.test_event_code = testCode;
 
   const token = metaCapiToken();
-  const appSecret = String(process.env.FACEBOOK_APP_SECRET || '').trim();
+  const appSecret = metaCapiAppSecret();
   const proofParam = appSecret
     ? `&appsecret_proof=${encodeURIComponent(createHmac('sha256', appSecret).update(token).digest('hex'))}`
     : '';
@@ -294,6 +313,15 @@ async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
       return { sent: true, status: response.status };
     }
     const metaErr = await parseMetaGraphError(response);
+    console.warn('[meta-capi] Graph API rejected event', {
+      eventName: eventObj?.event_name || 'unknown',
+      status: response?.status ?? null,
+      errorCode: metaErr.errorCode ?? null,
+      errorSubcode: metaErr.errorSubcode ?? null,
+      errorType: metaErr.errorType || null,
+      errorMessage: metaErr.errorMessage || null,
+      hasProof: Boolean(proofParam),
+    });
     return {
       sent: false,
       status: response?.status,
@@ -301,7 +329,11 @@ async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
       ...(metaErr.errorSubcode !== undefined ? { errorSubcode: metaErr.errorSubcode } : {}),
       ...(metaErr.errorType ? { errorType: metaErr.errorType } : {}),
     };
-  } catch {
+  } catch (err) {
+    console.warn('[meta-capi] Network error sending event', {
+      eventName: eventObj?.event_name || 'unknown',
+      error: err?.name || 'Error',
+    });
     return { sent: false, reason: 'network' };
   }
 }

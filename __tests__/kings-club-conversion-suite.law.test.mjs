@@ -62,14 +62,36 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     assert.equal(synthesizeFbc('bad<script>'), '');
   });
 
-  test('sendCompleteRegistration hashes phone, city, state, country and NFKD names with zero raw PII and attaches appsecret_proof', async () => {
+  test('sendCompleteRegistration hashes phone, city, state, country and NFKD names with zero raw PII, ignores FACEBOOK_APP_SECRET, and attaches appsecret_proof only for META_CAPI_APP_SECRET', async () => {
     const prevToken = process.env.META_CAPI_TOKEN;
-    const prevSecret = process.env.FACEBOOK_APP_SECRET;
+    const prevLoginSecret = process.env.FACEBOOK_APP_SECRET;
+    const prevCapiSecret = process.env.META_CAPI_APP_SECRET;
     process.env.META_CAPI_TOKEN = 'test_capi_tok_xyz';
-    process.env.FACEBOOK_APP_SECRET = 'test_fb_app_secret_123';
+    // Regression proof (2026-12-26 outage): Website Login App FACEBOOK_APP_SECRET
+    // must NEVER be used to sign META_CAPI_TOKEN requests.
+    process.env.FACEBOOK_APP_SECRET = 'wrong_login_app_secret_838993589254717';
+    delete process.env.META_CAPI_APP_SECRET;
     let calledUrl = '';
     let payload = null;
     try {
+      const resNoCapiSecret = await sendCompleteRegistration(
+        {
+          eventId: 'evt_emq_test_0',
+          userId: 'user-uuid-123',
+          email: 'José.Test@Example.COM',
+        },
+        async (url) => {
+          calledUrl = url;
+          return { ok: true, status: 200 };
+        }
+      );
+      assert.equal(resNoCapiSecret.sent, true);
+      assert.ok(
+        !calledUrl.includes('appsecret_proof='),
+        'FACEBOOK_APP_SECRET (Login App) must NEVER attach appsecret_proof to META_CAPI_TOKEN'
+      );
+
+      process.env.META_CAPI_APP_SECRET = 'test_capi_app_secret_123';
       const res = await sendCompleteRegistration(
         {
           eventId: 'evt_emq_test_1',
@@ -91,10 +113,10 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
         }
       );
       assert.equal(res.sent, true);
-      const expectedProof = createHmac('sha256', 'test_fb_app_secret_123')
+      const expectedProof = createHmac('sha256', 'test_capi_app_secret_123')
         .update('test_capi_tok_xyz')
         .digest('hex');
-      assert.ok(calledUrl.includes(`appsecret_proof=${expectedProof}`), 'Graph API URL must include exact appsecret_proof');
+      assert.ok(calledUrl.includes(`appsecret_proof=${expectedProof}`), 'Graph API URL must include exact META_CAPI_APP_SECRET proof');
 
       const serialized = JSON.stringify(payload);
       assert.ok(!serialized.includes('José'), 'raw firstName must never appear in CAPI payload');
@@ -113,8 +135,10 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     } finally {
       if (prevToken === undefined) delete process.env.META_CAPI_TOKEN;
       else process.env.META_CAPI_TOKEN = prevToken;
-      if (prevSecret === undefined) delete process.env.FACEBOOK_APP_SECRET;
-      else process.env.FACEBOOK_APP_SECRET = prevSecret;
+      if (prevLoginSecret === undefined) delete process.env.FACEBOOK_APP_SECRET;
+      else process.env.FACEBOOK_APP_SECRET = prevLoginSecret;
+      if (prevCapiSecret === undefined) delete process.env.META_CAPI_APP_SECRET;
+      else process.env.META_CAPI_APP_SECRET = prevCapiSecret;
     }
   });
 

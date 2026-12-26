@@ -188,3 +188,33 @@ test('LAW: cross-pollinated Deposit Players ad IDs + adName fallback hooks + fas
   const prefillSrc = readRepo('pages/api/internal/lead-prefill-link.js');
   assert.match(prefillSrc, /matched_user_id:\s*existingProf\.id/);
 });
+
+test('LAW: Meta App secrets are strictly isolated per Meta App (FACEBOOK_APP_SECRET never poisons CAPI or Lead Ads webhook; join-club CAPI is receipt-tracked)', () => {
+  const capiSrc = readRepo('src/lib/meta/conversionsApi.mjs');
+  assert.doesNotMatch(
+    capiSrc,
+    /process\.env\.FACEBOOK_APP_SECRET/,
+    'conversionsApi.mjs must NEVER read FACEBOOK_APP_SECRET (Website Login App 838993589254717) to sign META_CAPI_TOKEN',
+  );
+  assert.match(capiSrc, /process\.env\.META_CAPI_APP_SECRET/, 'conversionsApi.mjs must only read dedicated META_CAPI_APP_SECRET');
+  assert.match(capiSrc, /console\.warn\('\[meta-capi\] Graph API rejected event'/, 'conversionsApi.mjs must log sanitized Graph API rejection details');
+
+  const leadsSrc = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.doesNotMatch(
+    leadsSrc,
+    /process\.env\.FACEBOOK_APP_SECRET/,
+    'meta-leads webhook (App 3097921623904863) must NEVER fall back to FACEBOOK_APP_SECRET (Login App 838993589254717)',
+  );
+  assert.match(leadsSrc, /process\.env\.META_LEADS_APP_SECRET/);
+
+  // Login App callbacks must still keep FACEBOOK_APP_SECRET intact
+  assert.match(readRepo('pages/api/auth/facebook-data-deletion.js'), /process\.env\.FACEBOOK_APP_SECRET/);
+  assert.match(readRepo('pages/api/auth/facebook-deauthorize.js'), /process\.env\.FACEBOOK_APP_SECRET/);
+
+  // Direct join-club KingsClubJoined must claim/mark receipts + enrich EMQ + match leadId
+  const joinClubSrc = readRepo('pages/api/club-arena/join-club.js');
+  assert.match(joinClubSrc, /claimMetaConversionReceipt/);
+  assert.match(joinClubSrc, /markMetaConversionReceiptSent/);
+  assert.match(joinClubSrc, /enrichCapiUserData/);
+  assert.match(joinClubSrc, /lookupAndMatchLeadId/);
+});
