@@ -99,6 +99,7 @@ import {
 import { reconcilePurchasedCart } from '../../src/lib/store/checkoutReconciliation';
 import useCartStore from '../../src/stores/cartStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
+import ClubPackRedemption from '../../src/components/diamond-store/ClubPackRedemption';
 import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
@@ -2858,7 +2859,7 @@ export default function DiamondStorePage({
         currency: verifiedPurchase.currency,
       });
       setClubShopSuccess(
-        `Purchased ${marketplaceCopy(purchaseTarget.name)} For ${pricePaid.toLocaleString()} Diamonds!`
+        `Purchased ${marketplaceCopy(purchaseTarget.name)} For ${pricePaid.toLocaleString()} Diamonds. Redeem In My Purchases.`
       );
       if (clubShopSuccessTimerRef.current) clearTimeout(clubShopSuccessTimerRef.current);
       clubShopSuccessTimerRef.current = setTimeout(() => setClubShopSuccess(null), 2500);
@@ -4740,6 +4741,12 @@ export default function DiamondStorePage({
                   {collection !== 'Club Packs' ? (
                     <DiamondCollections key={collection + committedStoreAccountId}
                       account={committedStoreAccountId} section={collection}
+                      packs={visibleClubShopItems}
+                      onViewPacks={() => {
+                        setClubShopCategory('Time Banks');
+                        setClubShopSearch('');
+                        selectClubShopSubTab('store');
+                      }}
                       onRefresh={()=>loadClubShop(true)} />
                   ) : <>
                   {/* Success Flash */}
@@ -5572,7 +5579,7 @@ export default function DiamondStorePage({
                               tabIndex={0}
                               style={styles.clubLedgerViewport}
                             >
-                              <table style={styles.clubLedgerTable}>
+                              <table className={collections.history} style={styles.clubLedgerTable}>
                                 <thead>
                                   <tr style={{ borderBottom: '1px solid #445e77' }}>
                                     <th
@@ -5650,6 +5657,14 @@ export default function DiamondStorePage({
                                           }}
                                         >
                                           {marketplaceCopy(name)}
+                                          {!p.refunded_at && ['Time Banks', 'Throwables'].includes(cat) && (
+                                            <ClubPackRedemption
+                                              key={[committedStoreAccountId, clubShopClubId, p.id].join(':')}
+                                              account={committedStoreAccountId}
+                                              club={clubShopClubId}
+                                              purchase={p}
+                                            />
+                                          )}
                                         </td>
                                         <td style={{ padding: '12px 16px' }}>
                                           <span style={styles.clubCategoryPlate}>
