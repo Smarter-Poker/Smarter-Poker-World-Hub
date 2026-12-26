@@ -833,7 +833,9 @@ Proof: `e2e/041-first-sign-in-flow.spec.ts` (a frame log, browser gate),
 (`src/lib/welcomeProgress.mjs`, `/api/hub/welcome-progress`; counts at
 `/admin/signup-health`, New Player Screens). `hubFirstScreen` decides what the
 World Hub opens: a new player with no referral gets the cards once or stays on
-the Hub, never the referral offer. A card whose art fails or takes 3 seconds is
+the Hub, never the referral offer. The Hub marks the welcome as shown only on the
+line that sends the player there: marked earlier, a restarted check read "already
+shown" and nobody was sent (live, 2026-12-25; only the live check saw it). A card whose art fails or takes 3 seconds is
 drawn in plain text (`PlainStopsCard`), because its words are painted into the
 art and the buttons over it are invisible. The line under Claim is live text,
 never art: the Diamonds arrive when the phone is verified, and December 23 to 31
