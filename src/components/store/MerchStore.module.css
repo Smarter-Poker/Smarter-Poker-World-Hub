@@ -824,9 +824,30 @@
 }
 
 .previewGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr));
-  gap: 16px;
+  /* Equal card widths, including a centered partial row after filtering. */
+  --columns: 2;
+  --gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.previewGrid .previewTile {
+  flex: 0 0 calc((100% + var(--gap)) / var(--columns) - var(--gap));
+  text-align: center;
+}
+
+@media (min-width: 721px) {
+  .previewGrid { --columns: 3; --gap: 16px; }
+}
+
+@media (min-width: 960px) {
+  .previewGrid { --columns: 4; }
+}
+
+@media (min-width: 1180px) {
+  .previewGrid { --columns: 5; }
 }
 
 .previewTile, .viewer, .faq {
@@ -945,7 +966,7 @@
     font-size: 12px;
   }
 
-  .previewGrid, .storefront:not(.storefrontDetail) .productGrid {
+  .storefront:not(.storefrontDetail) .productGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
@@ -1129,7 +1150,7 @@
 .categoryArt[data-art='headwear'] { background-position: 100% 0; }
 .categoryArt[data-art='tabletop'] { background-position: 0 50%; }
 .categoryArt[data-art='lifestyle'] { background-position: 50% 50%; }
-.categoryArt[data-art='eyewear'] { background-position: 100% 50%; }
+.categoryArt[data-art='eyewear'] { background-position: 100% 50%; background-size: 306% 306%; }
 .categoryArt[data-art='accessories'] { background-position: 0 100%; }
 .searchArt { width: 26px; background-position: 50% 100%; margin-right: 8px; }
 .bookmarkArt { width: 35px; background-position: 100% 100%; }
@@ -1202,7 +1223,52 @@
 .storefront .price { font-size: clamp(25px,3vw,35px); color: white; }
 .storefront .openProduct { min-height: 46px; font-size: 15px; }
 .storefront .productTitle { font-size: clamp(19px,2.2vw,28px); }
-.storefront .faq summary { font-size: 17px; }
+.storefront .faq {
+  text-align: center;
+}
+
+.storefront .faq summary {
+  font-size: 17px;
+  text-align: center;
+}
+
+.storefront .faq p {
+  max-width: 60ch;
+  margin-inline: auto;
+}
+
+.storefront .operatorRow {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .titleRow,
+.storefront:not(.storefrontDetail) .priceRow {
+  justify-content: center;
+  text-align: center;
+  align-items: center;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .wishlistControl {
+  margin: 0;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .productTitle {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .openProduct {
+  width: 100%;
+  text-align: center;
+}
+
+.storefront .previewNote,
+.storefront:not(.storefrontDetail) .categoryTitle {
+  text-align: center;
+  text-wrap: balance;
+}
 .storefront .previewTile:active { filter: brightness(0.86); }
 
 @media (min-width: 960px), (max-width: 700px) {
@@ -1237,7 +1303,7 @@
   .categoryArt { width: min(73%, 88px); }
   .storefront .categoryGroup .categoryControl { font-size: clamp(12px,3.55vw,17px); }
   .storefront:not(.storefrontDetail) .productGrid { grid-template-columns: 1fr; gap: 14px; }
-  .storefront:not(.storefrontDetail) .productGrid .cardBody { gap: 7px; padding-right: 4px; }
+  .storefront:not(.storefrontDetail) .productGrid .cardBody { gap: 7px; padding-inline: clamp(8px, 3vw, 18px); }
   .storefront .productGrid .productTitle { font-size: clamp(16px,4.65vw,22px); }
   .storefront .productGrid .wishlistControl { margin-right: 0; }
   .storefront .openProduct { font-size: 13px; padding: 4px; }

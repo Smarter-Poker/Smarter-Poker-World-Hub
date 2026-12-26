@@ -294,3 +294,18 @@ test('the cap-hit popup paints above the Diamond Wallet that opens it', () => {
   assert.ok(Number.isFinite(popup) && Number.isFinite(wallet), 'both z-indexes must be readable');
   assert.ok(popup > wallet, `CapHitPopup z-index ${popup} must exceed the wallet's ${wallet}`);
 });
+
+test('each store section uses distinct local artwork beside its live accessible label', () => {
+  const tabs = showcaseSource.slice(showcaseSource.indexOf('<nav'), showcaseSource.indexOf('</nav>'));
+  assert.match(tabs, /src=\{`\/images\/smarterdesign\/store-sections\/\$\{id\}\.webp`\}/);
+  assert.match(tabs, /alt=""[\s\S]*<span>\{label\}<\/span>/);
+  assert.doesNotMatch(tabs, /<Icon|<svg/);
+  const assets = new Set();
+  for (const id of ['diamonds', 'vip', 'merch', 'rewards', 'club-shop']) {
+    const art = readFileSync(join(ROOT, 'public/images/smarterdesign/store-sections', id + '.webp'));
+    assert.equal(art.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(art.length > 1024 && art.length < 24000);
+    assets.add(art.toString('base64'));
+  }
+  assert.equal(assets.size, 5);
+});
