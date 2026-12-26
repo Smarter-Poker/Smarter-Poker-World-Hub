@@ -1,12 +1,13 @@
 // AN EMAIL IS MATCHED EXACTLY (CLAUDE.md 10.86). `_`, `%` and `*` are legal in an
 // address and mean "anything" to a database search for one.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { exactEmailPattern } from '../src/lib/security/exactEmailPattern.mjs';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 
 // What the database does with the pattern: PostgREST reads `*` as `%`, then ILIKE.
 function finds(pattern, stored) {
