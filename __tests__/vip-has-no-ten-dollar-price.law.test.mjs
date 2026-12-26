@@ -300,9 +300,9 @@ test('checkout creates and applies exactly one discounted first-month coupon, th
   );
   assert.match(checkout, /hasIntro \? \[\.\.\.subscriptionOfferKeys, 'introCents'\] : subscriptionOfferKeys/);
 
-  // The webhook admits on one discounted month, and the stipend reads one.
+  // The webhook admits on one discounted month. The stipend reads none: every
+  // monthly charge, first or later, is paid through its own invoice.
   const { VIP_DISCOUNTED_ADMISSION_DENIALS } = await load('src/lib/store/vipDiscountedAdmission.mjs');
   assert.deepEqual(Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS), ['vip_intro_card_reused']);
-  const stats = read('pages/api/cron/vip-stipend.js').match(/\b(\w+)PeriodSkipped: 0/g);
-  assert.deepEqual(stats, ['introPeriodSkipped: 0']);
+  assert.equal(read('pages/api/cron/vip-stipend.js').match(/\b(\w+)PeriodSkipped: 0/g), null);
 });

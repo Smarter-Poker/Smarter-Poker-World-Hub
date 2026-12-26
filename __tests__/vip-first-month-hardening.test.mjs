@@ -333,10 +333,3 @@ test('checkout counts a new one dollar session before it takes the claim', async
   assert.match(checkout, /if \(allowance === 'unavailable'\) \{\s*return res\.status\(503\)/);
   assert.match(checkout, /if \(allowance !== 'allowed'\) \{[\s\S]{0,140}return res\.status\(429\)/);
 });
-
-test('the stipend asks Stripe whether a first-period subscription was sold on the offer', async () => {
-  const cron = await read('pages/api/cron/vip-stipend.js');
-  assert.match(cron, /soldOnIntro = isVipIntroSubscription\(subscription\);/);
-  assert.match(cron, /if \(soldOnIntro === false\) continue;/);
-  assert.match(cron, /else stats\.introUnknownSkipped \+= 1;/);
-});

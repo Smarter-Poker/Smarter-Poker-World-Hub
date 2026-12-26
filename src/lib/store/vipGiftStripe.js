@@ -1,5 +1,5 @@
 /** Verified Stripe webhook objects only. All writes stay in service-only RPCs. */
-import { resolvePaidStripeCheckoutAlerts } from './vipPromoAwards.mjs';
+import { paidCheckoutAlertKey, resolvePaidStripeCheckoutAlerts } from './vipPromoAwards.mjs';
 
 const VIP_GIFT_SETTLE_SELECT = 'id, amount, sender_id, recipient_id, plan';
 
@@ -49,7 +49,7 @@ export async function reverseVipGift(db, stripe, object, eventType, { eventId = 
   if (result.error || !result.data?.success) throw result.error || new Error('VIP gift reversal refused');
   if (refund && object.amount_refunded >= gift.amount && typeof resolvePaidStripeCheckoutAlerts === 'function') {
     await resolvePaidStripeCheckoutAlerts({
-      checkoutKeys: [`vip_gift:${gift.id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
+      checkoutKeys: [paidCheckoutAlertKey('vip_gift', gift.id), ...(sessionId ? [`session:${sessionId}`] : [])],
       eventId,
       resolution: 'refunded',
     });

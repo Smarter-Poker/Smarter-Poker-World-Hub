@@ -970,7 +970,13 @@ ALL_CRONS = [
     # again 2026-06-14 -> 2026-07-18, so the 00:05 instant was missed outright
     # in both July and September. Daily also means someone who subscribes on
     # the 2nd is paid on the 2nd rather than waiting thirty days.
-    ('/api/cron/vip-stipend',                     dict(hour=9, minute=0)),   # daily 09:00 UTC - idempotent per user per month  # ONLY scheduler since 2026-09-03: the vercel.json copy ('0 9 1 * *') was removed - same path, same instant on the 1st, two callers.
+    #
+    # CHICAGO TIME, OUTSIDE EVERY BREAK (2026-12-25). It ran at 09:00 UTC, which
+    # is 3 AM in Chicago in winter and 4 AM in summer. The platform is in its
+    # maintenance break at 1, 4, 7 and 10 o'clock Chicago time, and a break
+    # refuses the owed renewal chips this job retries. From March to November
+    # that retry would have been refused every day.
+    ('/api/cron/vip-stipend',                     dict(hour=5, minute=20, timezone='America/Chicago')),   # daily 5:20 AM Chicago - idempotent per user per month  # ONLY scheduler since 2026-09-03: the vercel.json copy ('0 9 1 * *') was removed - same path, same instant on the 1st, two callers.
     ('/api/cron/collusion-scan',                  dict(minute='*/30')),       # every 30 min — 4-pattern detector incl. TIMING_CORRELATION (x67c)
     ('/api/cron/chip-supply-snapshot',            dict(minute=0)),           # hourly — M4 chip-conservation series. fn_snapshot_chip_supply existed but was never scheduled: ONE row (2026-08-08), so deltas stayed NULL and nothing ever reconciled.
     # ('/api/cron/solver-watchdog', dict(minute=20)) — RETIRED 2026-08-27.

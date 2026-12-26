@@ -46,6 +46,7 @@ export const REQUIRED_EVENTS = [
     'charge.dispute.created',
     'charge.dispute.funds_withdrawn',
     'charge.dispute.closed',
+    'charge.dispute.funds_reinstated',
 ];
 
 // [2026-12-10] Constant-time compares (authorizedAlert); an unset secret

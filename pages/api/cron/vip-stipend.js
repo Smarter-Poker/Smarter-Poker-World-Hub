@@ -4,7 +4,8 @@
  *  Schedule: daily  (e.g. "15 9 * * *")  — see "WHY DAILY" below.
  *
  *  Pays both monthly VIP Diamond benefits:
- *    • 500 Diamonds for verified Monthly and Yearly Card subscriptions.
+ *    • 500 Diamonds for a verified Yearly Card subscription, in each month
+ *      between its payments. A monthly member is paid by their invoice.
  *    • 2,000 promotional Diamonds for Lifetime VIP members who held Lifetime
  *      before the current Chicago month began. Each Lifetime lot expires 90
  *      days after issue and is retired through The Mint when unused.
@@ -29,9 +30,11 @@
  *      windows are still running for some accounts,
  *    • before the v2 migration, users could self-set is_vip / vip_tier
  *      directly through PostgREST.
- *  Renewals settle through the signed invoice. This route pays the
- *  first full-price month and the intervening months of a yearly plan.
- *  Never infer a paid monthly renewal from a row age or a grace period.
+ *  Every monthly charge settles through its signed invoice, the first full-price
+ *  month of a returning member included (2026-12-25). This route used to pay
+ *  that first month by calendar month, so a member who paid after the last run
+ *  of a month was never paid at all. It pays only the months of a yearly plan.
+ *  Never infer a paid monthly charge from a row age or a grace period.
  *
  *  ─── IDEMPOTENCY ─────────────────────────────────────────────────────────
  *  Two independent locks, both required:
@@ -63,23 +66,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import Stripe from 'stripe';
-import { hasCapturedVipPayment, fullVipPrice } from '../../../src/lib/store/vipPromoAwards.mjs';
-import { isVipIntroSubscription } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { redriveOwedVipRenewalChips } from '../../../src/lib/store/vipRenewalChipRedrive.mjs';
-
-let _stripe = null;
-function getStripe() {
-    if (!_stripe && process.env.STRIPE_SECRET_KEY) {
-        _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-            apiVersion: '2023-10-16',
-            timeout: 15000,
-            maxNetworkRetries: 2,
-            telemetry: false,
-        });
-    }
-    return _stripe;
-}
 
 let _supabase = null;
 function getSupabase() {
@@ -97,10 +84,7 @@ function getSupabase() {
 export const config = { maxDuration: 120 };
 
 /* ── Tunables ─────────────────────────────────────────────────────────────── */
-const INTRO_PERIOD_DAYS   = 31;    // one monthly period: the $1 first month earns no stipend
 const CHUNK_SIZE          = 200;   // user/reference ids per batched PostgREST .in(...) query
-const INTRO_LOOKUP_CHUNK  = CHUNK_SIZE; // subscription ids per renewal lookup
-const STRIPE_CONCURRENCY  = 10;    // concurrent Stripe subscription reads for first-period subs
 const PAGE_SIZE           = 500;   // rows pulled from vip_subscriptions per query
 const AWARD_CHUNK         = 25;    // concurrent award_diamonds_v2 / lifetime grant RPCs
 const MAX_AWARDS_PER_RUN  = 5000;  // hard ceiling per benefit class
@@ -167,8 +151,7 @@ async function handler(req, res) {
         notEligible:    0,   // rejected by award_diamonds_v2's own VIP check
         capped:         0,   // budget_exhausted / monthly_cap
         failed:         0,   // RPC errors
-        introPeriodSkipped: 0, // first-ever monthly subscribers inside the $1 period
-        introUnknownSkipped: 0, // first-period subscribers Stripe could not classify this run
+        monthlyPaidByInvoice: 0, // monthly subscribers: each charge pays through its own invoice
         truncated:      false,
         budgetExhausted: false,
         lifetimeScanned: 0,
@@ -192,14 +175,6 @@ async function handler(req, res) {
         // This is the eligibility gate. profiles is never consulted here.
         // ═══════════════════════════════════════════════════════════════════
         const eligibleUserIds = new Set();
-        // A recycled ledger row can predate this subscription. Check the
-        // actual invoice for every monthly candidate, including returning players.
-        const introPeriodFloorISO = new Date(
-            Date.now() - INTRO_PERIOD_DAYS * 24 * 60 * 60 * 1000
-        ).toISOString();
-        const introCandidateUserIds = new Set();
-        const introCandidateSubscriptionIds = new Map();
-
         for (let page = 0; page < MAX_PAGES; page++) {
             if (isPastDeadline()) {
                 stats.truncated = true;
@@ -237,88 +212,17 @@ async function handler(req, res) {
             for (const row of rows) {
                 if (!row.user_id) continue;
 
-                if (row.status !== 'active' || !['yearly', 'monthly'].includes(row.tier)
-                    || !row.current_period_end || row.current_period_end <= periodFloorISO) continue;
-
-                eligibleUserIds.add(row.user_id);
+                if (row.status !== 'active' || !row.current_period_end
+                    || row.current_period_end <= periodFloorISO) continue;
                 if (row.tier === 'monthly') {
-                    introCandidateUserIds.add(row.user_id);
-                    introCandidateSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
+                    stats.monthlyPaidByInvoice += 1;
+                    continue;
                 }
+                if (row.tier === 'yearly') eligibleUserIds.add(row.user_id);
             }
 
             if (rows.length < PAGE_SIZE) break;
             if (page === MAX_PAGES - 1) stats.truncated = true;
-        }
-
-        const introCandidates = Array.from(introCandidateUserIds);
-        for (let i = 0; i < introCandidates.length; i += INTRO_LOOKUP_CHUNK) {
-            const chunk = introCandidates.slice(i, i + INTRO_LOOKUP_CHUNK);
-            // An established monthly subscription never needs another
-            // Stripe read here. Keep it out even when this month's invoice
-            // crosses the month boundary or the renewal is still retrying.
-            const { data: renewals, error: renewalError } = await supabase
-                .from('vip_renewal_promo_awards')
-                .select('user_id, stripe_subscription_id')
-                .in('stripe_subscription_id', chunk.map((uid) => introCandidateSubscriptionIds.get(uid)));
-            if (renewalError) {
-                return res.status(500).json({ success: false, error: renewalError.message, stats });
-            }
-            for (const claim of renewals || []) {
-                if (claim.stripe_subscription_id === introCandidateSubscriptionIds.get(claim.user_id)) {
-                    eligibleUserIds.delete(claim.user_id);
-                }
-            }
-            const firstTimeCandidates = chunk.filter((uid) => eligibleUserIds.has(uid));
-
-            // Bounded concurrent Stripe reads (STRIPE_CONCURRENCY = 10) instead of
-            // sequential per-user HTTPS calls inside the loop.
-            for (let s = 0; s < firstTimeCandidates.length; s += STRIPE_CONCURRENCY) {
-                const stripeBatch = firstTimeCandidates.slice(s, s + STRIPE_CONCURRENCY);
-                const stripeClient = getStripe();
-                const decisions = await Promise.all(stripeBatch.map(async (userId) => {
-                    let soldOnIntro = null;
-                    if (!isPastDeadline()) {
-                        try {
-                            if (stripeClient) {
-                                const subId = introCandidateSubscriptionIds.get(userId);
-                                const subscription = await stripeClient.subscriptions.retrieve(subId, {
-                                    expand: ['latest_invoice.charge'],
-                                });
-                                if (subscription?.id === subId) {
-                                    const invoice = subscription.latest_invoice;
-                                    const paidAt = invoice?.status_transitions?.paid_at;
-                                    soldOnIntro = isVipIntroSubscription(subscription);
-                                    // A renewal, including one crossing a Chicago
-                                    // month boundary, is exclusively the RPC's.
-                                    if (!soldOnIntro && !(subscription.status === 'active'
-                                        && invoice?.billing_reason === 'subscription_create'
-                                        && invoice.status === 'paid' && invoice.paid === true
-                                        && Number.isSafeInteger(paidAt) && paidAt > 0
-                                        && chicagoMonthKey(new Date(paidAt * 1000)) === monthKey
-                                        && fullVipPrice('monthly', subscription, invoice.amount_paid)
-                                        && hasCapturedVipPayment(subscription, invoice))) {
-                                        soldOnIntro = null;
-                                    }
-                                }
-                            }
-                        } catch (stripeError) {
-                            console.warn('[cron/vip-stipend] intro subscription read failed:', stripeError?.message || stripeError);
-                            soldOnIntro = null;
-                        }
-                    } else {
-                        stats.budgetExhausted = true;
-                    }
-                    return { userId, soldOnIntro };
-                }));
-
-                for (const { userId, soldOnIntro } of decisions) {
-                    if (soldOnIntro === false) continue;
-                    eligibleUserIds.delete(userId);
-                    if (soldOnIntro === true) stats.introPeriodSkipped += 1;
-                    else stats.introUnknownSkipped += 1;
-                }
-            }
         }
 
         const userIds = Array.from(eligibleUserIds).slice(0, maxAwards);

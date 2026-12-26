@@ -133,7 +133,7 @@ test('the billing route refuses anything unsigned or signed for another purpose'
 
 test('the store webhook hands Commander events over before any store handler', () => {
     const src = fs.readFileSync(new URL('../pages/api/store/webhooks/stripe.js', import.meta.url), 'utf8');
-    const hand = src.indexOf('if (commanderEventMetadata(event)) {');
+    const hand = src.indexOf('if (commanderEvent) {');
     const sw = src.indexOf('} else switch (event.type) {');
     assert.ok(hand > 0 && sw > hand);
     assert.ok(src.indexOf('eventClaimAcquired = claim?.claimed === true;') < hand, 'claimed before hand-over');
