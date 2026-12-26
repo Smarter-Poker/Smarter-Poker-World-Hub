@@ -3213,6 +3213,12 @@
       "installedName": "add_source_to_club_invite_ad_offer_map"
     },
     {
+      "path": "supabase/migrations/20261226172420_inline_video_library_catalog_eligibility.sql",
+      "sha256": "94346db78888c6ccbf9bde237ea25a5c0175158cbd6c534a3b55c93b5aeb0012",
+      "installedVersion": "20261226172420",
+      "installedName": "inline_video_library_catalog_eligibility"
+    },
+    {
       "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
       "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
       "installedVersion": "20261226174122",

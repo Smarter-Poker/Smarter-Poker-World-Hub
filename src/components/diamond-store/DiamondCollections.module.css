@@ -1,0 +1,294 @@
+.nav,
+.tools,
+.buttons,
+.info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.nav button,
+.tools input,
+.tools select,
+.action {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+.nav button {
+  flex: 1 1 110px;
+}
+.tools input {
+  flex: 3 1 200px;
+  font-size: 16px;
+}
+.info {
+  justify-content: space-between;
+  color: var(--sd-ice);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 14px;
+}
+.tile,
+.review {
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--sd-white-ink);
+  border: 6px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(145deg, #122b45, #061322 74%);
+  overflow-wrap: anywhere;
+}
+.tile {
+  padding: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  max-width: 440px;
+}
+.tile strong,
+.tile span,
+.tile b {
+  padding: 0 9px;
+}
+.tile strong {
+  font-size: 19px;
+  margin-top: 8px;
+}
+.tile span {
+  color: var(--sd-silver);
+  font-weight: 500;
+}
+.tile b {
+  margin-top: auto;
+  padding-top: 9px;
+  font-size: 17px;
+  color: var(--sd-ice-strong);
+}
+.tile:hover,
+.action:hover {
+  filter: brightness(1.16);
+}
+.tile:active,
+.action:active {
+  filter: brightness(0.9);
+}
+.art {
+  width: 100%;
+  height: 155px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, #174570, #061321 75%);
+  border-bottom: 1px solid #355574;
+}
+/* The mobile foundation sets height:auto on images. Keep art inside its frame. */
+.art > img {
+  position: absolute;
+  height: 92% !important;
+  width: 94%;
+  object-fit: contain;
+}
+.art[data-group='Rooms'] > img,
+.art[data-group='Themes'] > img:first-child {
+  width: 100%;
+  height: 100% !important;
+  object-fit: cover;
+}
+.art[data-group='Themes'] > img:last-child {
+  height: 78% !important;
+}
+.art[data-group='Card Backs'] > img {
+  width: auto;
+  aspect-ratio: 5/7;
+  transform: rotate(-7deg);
+}
+.review {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(410px, 93vw);
+  max-height: 88dvh;
+  overflow: auto;
+  text-align: center;
+  padding: 18px;
+  z-index: 10;
+}
+.review::backdrop {
+  background: #010814d9;
+}
+.review strong {
+  font-size: 22px;
+  color: var(--sd-ice);
+}
+.review p {
+  font-size: 15px;
+  color: var(--sd-silver);
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.review h2 {
+  margin: 12px 0;
+  color: white;
+  font-size: 23px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  cursor: pointer;
+  text-decoration: none;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+  background: linear-gradient(
+    var(--sd-cobalt-1),
+    var(--sd-cobalt-2),
+    var(--sd-cobalt-3),
+    var(--sd-cobalt-4)
+  );
+}
+.buttons {
+  margin: 18px 0 0;
+}
+.buttons button:first-child {
+  background: linear-gradient(#284764, #071420);
+  border-image-source: url('/images/smarterdesign/chrome-row.webp');
+}
+.action:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.cards {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.cards img {
+  width: 65px;
+  object-fit: contain;
+  aspect-ratio: 5/7;
+  margin: 0 -10px;
+  box-shadow: 0 0 14px var(--accent, #69bfff);
+}
+.cards img:first-child {
+  transform: rotate(-14deg);
+}
+.cards img:last-child {
+  transform: rotate(14deg);
+}
+.art .chip {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 96px;
+  height: 96px;
+  background: radial-gradient(circle at 30% 20%, #f7fbff, var(--accent, #65bcff) 50%, #082644 72%);
+  border: 7px double #deeefb;
+  box-shadow: 0 12px 20px #000b;
+  font: 900 48px Arial;
+  color: #06162a;
+}
+.art[data-asset^='carbon'] {
+  --accent: #627285;
+}
+.art[data-asset^='gold'] {
+  --accent: #dfa93b;
+}
+.art[data-asset^='amethyst'],
+.art[data-asset^='royal'] {
+  --accent: #8f6ce8;
+}
+.art[data-asset^='crimson'],
+.art[data-asset^='sports'] {
+  --accent: #ec5348;
+}
+.art[data-asset^='jade'],
+.art[data-asset^='emerald'] {
+  --accent: #13b88b;
+}
+.art[data-asset^='ocean'],
+.art[data-asset^='platinum'] {
+  --accent: #deebfa;
+}
+.art[data-asset^='neon'] {
+  --accent: #00f9ff;
+}
+@media (max-width: 600px) {
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .nav button {
+    padding: 6px 2px;
+    font-size: 14px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .art {
+    height: 116px;
+  }
+  .cards img {
+    width: 49px;
+  }
+  .tile strong,
+  .tile b {
+    font-size: 16px;
+  }
+  .tile span {
+    font-size: 13px;
+  }
+  .review .art {
+    height: 140px;
+  }
+}
+
+.details::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.details:focus-visible::after {
+  outline: 3px solid var(--sd-ice) !important;
+  outline-offset: -6px !important;
+}
+
+.art[data-group='Passes'] > img,
+.art[data-group='Table Tools'] > img {
+  mix-blend-mode: screen;
+}
+.art[data-asset='midnight-foil'] { --accent: #dfb454; }
+.cards img {
+  border: 2px solid var(--accent);
+  outline: 2px solid #111f3f;
+  background: white;
+}
+@media(max-width:600px) {
+  .tools input { flex-basis:100%; }
+}
+
+.filters {
+  margin: 0 0 10px;
+}
+.filters summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+  color: var(--sd-ice);
+  font-weight: 700;
+  font-size: 15px;
+}

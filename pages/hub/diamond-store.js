@@ -99,6 +99,7 @@ import {
 import { reconcilePurchasedCart } from '../../src/lib/store/checkoutReconciliation';
 import useCartStore from '../../src/stores/cartStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
+import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
 import { vipSignInHref } from '../../src/lib/store/vipNavigation.mjs';
@@ -150,6 +151,8 @@ const ClubShopPurchaseLedger = dynamic(
 const ClubShopSalesAnalytics = dynamic(
   () => import('../../src/components/store/ClubShopSalesAnalytics')
 );
+
+const DiamondCollections = dynamic(() => import('../../src/components/diamond-store/DiamondCollections'));
 
 const MerchStore = dynamic(() => import('../../src/components/store/MerchStore'), {
   loading: () => (
@@ -385,7 +388,7 @@ export const TAB_META = {
   'club-shop': {
     title: 'Club Shop: Smarter.Poker',
     description:
-      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
+      'Spend Diamonds On Time Banks, Throwables, Table Tools, Permanent Designs And Passes. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
   },
 };
 
@@ -1038,6 +1041,7 @@ export default function DiamondStorePage({
   );
 
   // ═══ Club Shop State ═══
+  const [collection, setCollection] = useState('Club Packs');
   const [clubShopItems, setClubShopItems] = useState([]);
   const [clubShopPurchases, setClubShopPurchases] = useState([]);
   const [clubDiamondBalance, setClubDiamondBalance] = useState(null);
@@ -1150,6 +1154,7 @@ export default function DiamondStorePage({
   const selectClubShopSubTab = useCallback(
     (nextSubTab) => {
       setClubShopSubTab(nextSubTab);
+      setCollection('Club Packs');
       if (activeTab !== 'club-shop') return;
       const nextAddress = clubShopAddress(routeClubId, nextSubTab);
       router.replace(nextAddress, undefined, { shallow: true });
@@ -2631,29 +2636,8 @@ export default function DiamondStorePage({
         return false;
       }
     }
-    let purchaseRequestId = recovery.requestId;
-    if (!purchaseWasResumed) {
-      try {
-        purchaseRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      } catch (error) {
-        showStoreToast(
-          'error',
-          error?.message || 'Secure Purchase Recovery Is Unavailable. Please Try Again.'
-        );
-        return false;
-      }
-    }
-    setClubDiamondRecoveryByItem((current) => ({
-      ...current,
-      [currentItem.id]: {
-        status: 'recoverable',
-        requestId: purchaseRequestId,
-        commerceIntent,
-        message: purchaseWasResumed
-          ? 'A Previous Purchase For These Exact Terms Is Protected. Verify Purchase Reuses Its Original Request ID.'
-          : null,
-      },
-    }));
+    // Viewing or canceling a quote must never create a pending checkout.
+    const purchaseRequestId = recovery.requestId;
     setClubShopBuyTarget({
       ...currentItem,
       clubId: targetClubId,
@@ -2707,7 +2691,7 @@ export default function DiamondStorePage({
       return;
     }
     if (
-      recovery.status !== 'recoverable' ||
+      recovery.status !== (purchaseTarget.purchaseWasResumed ? 'recoverable' : 'empty') ||
       recovery.requestId !== purchaseTarget.purchaseRequestId
     ) {
       showStoreToast(
@@ -2757,18 +2741,28 @@ export default function DiamondStorePage({
         throw new Error('Your Signed-In Account Changed. Review This Purchase Again.');
       }
 
+      const latest = inspectCommerceRequestRecovery(purchaseTarget.commerceIntent);
+      if (latest.status !== recovery.status || latest.requestId !== recovery.requestId) {
+        setClubShopBuyTarget(null);
+        throw new Error('The Protected Purchase Changed. Review The Current Offer Again.');
+      }
       const idempotencyKey = getOrCreateCommerceRequestId(purchaseTarget.commerceIntent);
-      if (idempotencyKey !== purchaseTarget.purchaseRequestId) {
-        setClubShopBuyTarget((current) =>
-          current?.commerceIntent === purchaseTarget.commerceIntent
-            ? { ...current, purchaseRequestId: idempotencyKey }
-            : current
-        );
+      if (purchaseWasResumed && idempotencyKey !== purchaseTarget.purchaseRequestId) {
+        setClubShopBuyTarget(null);
         throw new Error('Secure Purchase Recovery Was Refreshed. Review And Confirm Again.');
       }
+      setClubDiamondRecoveryByItem((current) => ({
+        ...current,
+        [purchaseTarget.id]: {
+          status: 'recoverable',
+          requestId: idempotencyKey,
+          commerceIntent: purchaseTarget.commerceIntent,
+          message: 'Verify Purchase Reuses The Original Request ID.',
+        },
+      }));
       setClubShopBuyTarget((current) =>
-        current?.purchaseRequestId === idempotencyKey
-          ? { ...current, purchaseWasResumed: true }
+        current?.commerceIntent === purchaseTarget.commerceIntent
+          ? { ...current, purchaseRequestId: idempotencyKey, purchaseWasResumed: true }
           : current
       );
       captureStoreEvent('club_purchase_started', {
@@ -4735,6 +4729,19 @@ export default function DiamondStorePage({
               {/* ═══════════════════════════════════════════════════════════════════ */}
               {activeTab === 'club-shop' && (
                 <>
+                  <div className={shellStyles.clubShopSurface}>
+                    <div role="group" aria-label="Diamond Collections" className={collections.nav}>
+                      {['Club Packs', 'Table Tools', 'Table Studio', 'Passes'].map(name => (
+                        <button type="button" key={name} aria-pressed={collection===name}
+                          onClick={()=>setCollection(name)}>{name}</button>
+                      ))}
+                    </div>
+                  </div>
+                  {collection !== 'Club Packs' ? (
+                    <DiamondCollections key={collection + committedStoreAccountId}
+                      account={committedStoreAccountId} section={collection}
+                      onRefresh={()=>loadClubShop(true)} />
+                  ) : <>
                   {/* Success Flash */}
                   {clubShopSuccess && (
                     <div role="status" aria-live="polite" style={styles.clubSuccessStatus}>
@@ -4815,7 +4822,7 @@ export default function DiamondStorePage({
                               id="club-shop-dialog-description"
                               style={{ fontSize: 13, color: SD_SILVER }}
                             >
-                              {marketplaceCopy(clubShopBuyTarget.description || '')}
+                              {marketplaceCopy(clubShopBuyTarget.description?.replace(/\s*\[starter\]$/i, '') || '')}
                             </div>
                           </div>
                         </div>
@@ -4939,7 +4946,7 @@ export default function DiamondStorePage({
                           </button>
                           <button
                             className={shellStyles.dialogPrimaryAction}
-                            onClick={handleClubPurchase}
+                            onClick={() => handleClubPurchase(clubShopBuyTarget)}
                             disabled={
                               clubShopProcessing ||
                               (!clubShopBuyTarget.purchaseWasResumed &&
@@ -4984,8 +4991,9 @@ export default function DiamondStorePage({
                       </span>
                     </p>
                     <p className={shellStyles.storeIntroText}>
-                      Purchase Verified In-Game Access For Your Club With Diamonds: Time Banks And
-                      The Platform All Throwables Pack.
+                      <Link href={TAB_ROUTES.diamonds}>Get Diamonds</Link>
+                      {['owner','co_owner','admin'].includes(visibleClubShopRole) && clubShopClubId &&
+                        <a href={'/hub/club-arena/clubs/'+encodeURIComponent(clubShopClubId)+'/promo-vault'}>Club Promo Vault</a>}
                     </p>
                   </div>
 
@@ -5146,73 +5154,79 @@ export default function DiamondStorePage({
                               )}
                             </section>
                           )}
-                          {/* Category Filters */}
-                          <div
-                            role="group"
-                            aria-label="Club Shop Categories"
-                            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
-                          >
-                            {['All', 'Time Banks', 'Throwables'].map((cat) => (
-                              <button
-                                type="button"
-                                key={cat}
-                                aria-pressed={clubShopCategory === cat}
-                                onClick={() => setClubShopCategory(cat)}
+                          <details className={collections.filters}>
+                            <summary>
+                              Search And Filter
+                              {clubShopCategory !== 'All' && ' · ' + clubShopCategory}
+                              {clubShopSearch.trim() && ' · Search Active'}
+                            </summary>
+                            {/* Category Filters */}
+                            <div
+                              role="group"
+                              aria-label="Club Shop Categories"
+                              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
+                            >
+                              {['All', 'Time Banks', 'Throwables'].map((cat) => (
+                                <button
+                                  type="button"
+                                  key={cat}
+                                  aria-pressed={clubShopCategory === cat}
+                                  onClick={() => setClubShopCategory(cat)}
+                                  style={{
+                                    ...(clubShopCategory === cat ? SD_ACTIVE : SD_CONTROL),
+                                    padding: '6px 14px',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {cat}
+                                </button>
+                              ))}
+                            </div>
+
+                            {/* Search + Sort */}
+                            <div
+                              className={shellStyles.controlRow}
+                              style={{ display: 'flex', gap: 10, marginBottom: 20 }}
+                            >
+                              <input
+                                data-preserve-case="true"
+                                data-user-content="true"
+                                type="text"
+                                aria-label="Search Club Shop Items"
+                                placeholder="Search Items..."
+                                value={clubShopSearch}
+                                onChange={(e) => setClubShopSearch(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
                                 style={{
-                                  ...(clubShopCategory === cat ? SD_ACTIVE : SD_CONTROL),
-                                  padding: '6px 14px',
-                                  fontSize: 12,
-                                  fontWeight: 600,
+                                  flex: 1,
+                                  padding: '10px 16px',
+                                  ...SD_CONTROL,
+                                  fontSize: 16,
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                              <select
+                                aria-label="Sort Club Shop Items"
+                                value={clubShopSortMode}
+                                onChange={(e) => setClubShopSortMode(e.target.value)}
+                                style={{
+                                  padding: '10px 14px',
+                                  ...SD_CONTROL,
+                                  fontSize: 13,
                                   cursor: 'pointer',
                                 }}
                               >
-                                {cat}
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Search + Sort */}
-                          <div
-                            className={shellStyles.controlRow}
-                            style={{ display: 'flex', gap: 10, marginBottom: 20 }}
-                          >
-                            <input
-                              data-preserve-case="true"
-                              data-user-content="true"
-                              type="text"
-                              aria-label="Search Club Shop Items"
-                              placeholder="Search Items..."
-                              value={clubShopSearch}
-                              onChange={(e) => setClubShopSearch(e.target.value)}
-                              autoComplete="off"
-                              spellCheck={false}
-                              onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
-                              style={{
-                                flex: 1,
-                                padding: '10px 16px',
-                                ...SD_CONTROL,
-                                fontSize: 16,
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                            <select
-                              aria-label="Sort Club Shop Items"
-                              value={clubShopSortMode}
-                              onChange={(e) => setClubShopSortMode(e.target.value)}
-                              style={{
-                                padding: '10px 14px',
-                                ...SD_CONTROL,
-                                fontSize: 13,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <option value="newest">Newest First</option>
-                              <option value="price-low">Price: Low To High</option>
-                              <option value="price-high">Price: High To Low</option>
-                              <option value="popular">Most Popular</option>
-                            </select>
-                          </div>
-
+                                <option value="newest">Newest First</option>
+                                <option value="price-low">Price: Low To High</option>
+                                <option value="price-high">Price: High To Low</option>
+                                <option value="popular">Most Popular</option>
+                              </select>
+                            </div>
+                          </details>
                           {/* Item Grid */}
                           {(() => {
                             let filtered = [...visibleClubShopItems];
@@ -5358,7 +5372,7 @@ export default function DiamondStorePage({
                                       >
                                         <div
                                           style={{
-                                            fontSize: 15,
+                                            fontSize: 18,
                                             fontWeight: 700,
                                             color: SD_TEXT,
                                             marginBottom: 4,
@@ -5374,9 +5388,10 @@ export default function DiamondStorePage({
                                             lineHeight: 1.45,
                                           }}
                                         >
-                                          {marketplaceCopy(item.description || 'No Description.')}
+                                          {marketplaceCopy(item.description?.replace(/\s*\[starter\]$/i, '') || item.category)}
                                         </div>
                                         <Link
+                                          className={collections.details}
                                           href={`/hub/club-shop/${encodeURIComponent(item.id)}?clubId=${encodeURIComponent(clubShopClubId)}`}
                                           style={{
                                             display: 'inline-flex',
@@ -5426,7 +5441,8 @@ export default function DiamondStorePage({
                                                 Diamonds
                                               </span>
                                             )}
-                                            <div className={shellStyles.cardEquivalent}>
+                                            <details className={shellStyles.cardEquivalent}>
+                                              <summary>Compare Payment Methods</summary>
                                               {hasDiamondDebt
                                                 ? 'Resolve Diamond Balance Before Card Checkout'
                                                 : cardCharge == null
@@ -5434,18 +5450,7 @@ export default function DiamondStorePage({
                                                   : diamondShortfall > 0
                                                     ? `Need ${diamondShortfall.toLocaleString()} More Diamonds · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`
                                                     : `Diamonds Leave ${diamondPurchaseBalance.toLocaleString()} · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`}
-                                            </div>
-                                            {(item.purchase_count || 0) > 0 && (
-                                              <div
-                                                style={{
-                                                  fontSize: 12,
-                                                  color: SD_SILVER,
-                                                  marginTop: 2,
-                                                }}
-                                              >
-                                                {item.purchase_count} Sold
-                                              </div>
-                                            )}
+                                            </details>
                                             {/* marketplace-items already
                                                 returns my_purchase_count and
                                                 clubCardCheckout already
@@ -5462,7 +5467,7 @@ export default function DiamondStorePage({
                                                   marginTop: 2,
                                                 }}
                                               >
-                                                You Own {item.my_purchase_count}
+                                                Purchased {item.my_purchase_count}
                                               </div>
                                             )}
                                           </div>
@@ -5485,7 +5490,7 @@ export default function DiamondStorePage({
                                                       ? 'Buy With Diamonds'
                                                       : 'More Diamonds Needed'}
                                             </button>
-                                            {!blocked && (
+                                            {!blocked && !isFreeItem && cardQuote && (
                                               <button
                                                 type="button"
                                                 onClick={() => handleClubCardCheckout(item)}
@@ -6422,6 +6427,7 @@ export default function DiamondStorePage({
                       )}
                     </div>
                   )}
+                  </>}
                 </>
               )}
 
@@ -6443,9 +6449,11 @@ export default function DiamondStorePage({
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}
 
             {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
-            <div className="page-one-gaps-wrap">
-              {activeTab !== 'merch' && <PageOneGaps entry={pageOneGaps} />}
-            </div>
+            {activeTab !== 'club-shop' && (
+              <div className="page-one-gaps-wrap">
+                {activeTab !== 'merch' && <PageOneGaps entry={pageOneGaps} />}
+              </div>
+            )}
           </main>
         </div>
       </PageTransition>

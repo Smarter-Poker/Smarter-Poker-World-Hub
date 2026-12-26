@@ -1529,6 +1529,9 @@
     "pages/api/store/create-checkout-session.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/store/diamond-shop.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one signed-in buyer opening a collection or refreshing a quote after purchase (120 reads per minute) and confirming or verifying purchases by hand (30 writes per minute). Search and sorting are local."
+    },
     "pages/api/store/diamond-transactions.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most (worst 20 a minute)"
     },
