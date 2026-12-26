@@ -4,6 +4,7 @@
  * Features SmarterPoker-style follow system with auto-follow on declined requests
  */
 
+import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
@@ -825,8 +826,8 @@ function FriendsPage() {
         actionInProgress.current = false;
     };
 
-    // Decline. The page never says the requester follows you: a browser may not
-    // write a follow for somebody else, so that follow was never saved.
+    // Decline. The person who asked is left following you, so they show there
+    // once the database says so.
     const handleDeclineRequest = (request) => {
         if (!user || actionInProgress.current) return;
         actionInProgress.current = true;
@@ -842,15 +843,14 @@ function FriendsPage() {
             toast.error('Could Not Decline Friend Request. Please Try Again.');
         };
 
-        // Delete friendship first; roll back UI if the authoritative write fails
-        supabase.from('friendships').delete().eq('id', request.id)
-            .then(({ error: delErr }) => {
-                if (delErr) {
-                    console.warn('[friends] Decline: friendship delete failed:', delErr.message);
-                    rollbackDecline();
-                }
+        declineFriendship(supabase, { friendshipId: request.id, requesterId: request.user_id, userId: user.id })
+            .then(({ followed }) => {
+                const person = request.requester;
+                if (!followed || !person) return;
+                setFollowers(prev => (prev.some(f => f.id === person.id) ? prev : [...prev, person]));
+                setFollowerIds(prev => new Set([...prev, person.id]));
             }).catch(e => {
-                console.warn('[friends] Handled exception:', e);
+                console.warn('[friends] Decline was refused:', e?.message || e);
                 rollbackDecline();
             });
 
