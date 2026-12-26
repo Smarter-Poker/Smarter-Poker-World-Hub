@@ -218,6 +218,12 @@ onHub|Sur mon Hub
 pinned|Épinglé sur votre World Hub
 unpinned|Retiré de votre World Hub
 hubFull|Votre rangée du Hub est pleine. Touchez Modifier sur le World Hub pour en retirer un.
+toolSearch|Rechercher
+toolView|Affichage du Hub
+toolCarousel|Vue carrousel
+toolGrid|Vue grille
+toolCards|Toutes les cartes du Hub
+toolExplore|Voir toutes les fonctions
 gTables1|{0} table
 gTables|{0} tables
 gUnion1|{0} table de l’union

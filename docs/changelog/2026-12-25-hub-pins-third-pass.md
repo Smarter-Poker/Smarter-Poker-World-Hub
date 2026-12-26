@@ -9,6 +9,6 @@ December 25 2026. What was wrong, why, and what stops it coming back.
 5. **The editor moved the reader without a change.** It compared lists by identity, and every read makes a new list. It compares what is in them, and focus never scrolls.
 6. **A pin refused because another device filled the row said nothing.** Both places that pin now say the row is full.
 7. **"1 Open" read as "1 libres".** The short forms had no singular. They do in all five languages.
-8. **The row heading and its Edit button stayed English.** They were written in the code. They are phrases now.
+8. **The row heading, its Edit button, Search, the view buttons and Explore All Features stayed English.** They were written in the code. They are phrases now.
 
 The saving rules moved out of the React hook into `src/lib/hub/shortcutsAccount.mjs`, so `__tests__/hub-shortcuts-account.test.mjs` runs them for real: two devices, a failed read, a choice made during a save, full storage and a reload, a full row, two tabs.

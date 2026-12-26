@@ -218,6 +218,12 @@ onHub|In meinem Hub
 pinned|An deinen World Hub angeheftet
 unpinned|Von deinem World Hub entfernt
 hubFull|Deine Hub-Reihe ist voll. Tippe im World Hub auf Ändern, um etwas zu entfernen.
+toolSearch|Suchen
+toolView|Hub-Ansicht
+toolCarousel|Karussellansicht
+toolGrid|Rasteransicht
+toolCards|Alle Hub-Karten
+toolExplore|Alle Funktionen ansehen
 gTables1|{0} Tisch
 gTables|{0} Tische
 gUnion1|{0} Union-Tisch

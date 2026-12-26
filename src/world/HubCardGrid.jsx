@@ -22,7 +22,7 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
         if (scroller.current) scroller.current.scrollTop = readGridScroll(section);
     }, [section]);
     return (
-        <nav ref={scroller} className={styles.grid} aria-label="All Hub Cards" data-hub-grid={simple ? 'simple' : 'cards'}
+        <nav ref={scroller} className={styles.grid} aria-label={phrase(words, 'toolCards')} data-hub-grid={simple ? 'simple' : 'cards'}
             lang={display?.language} {...(display ? displayAttributes(display) : {})}
             onScroll={event => saveGridScroll(section, event.currentTarget.scrollTop)}>
             <HubGames strip={games} inGrid label={phrase(words, 'gGames')} />
@@ -41,7 +41,7 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
                     </button>
                 ))}
             </div>
-            {onExplore && <ExploreButton inGrid onClick={onExplore} />}
+            {onExplore && <ExploreButton inGrid words={words} onClick={onExplore} />}
         </nav>
     );
 }

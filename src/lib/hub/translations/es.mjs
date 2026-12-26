@@ -218,6 +218,12 @@ onHub|En mi Hub
 pinned|Fijado en tu World Hub
 unpinned|Quitado de tu World Hub
 hubFull|Tu fila del Hub está llena. Toca Editar en el World Hub para quitar uno.
+toolSearch|Buscar
+toolView|Vista del Hub
+toolCarousel|Vista de carrusel
+toolGrid|Vista de cuadrícula
+toolCards|Todas las tarjetas del Hub
+toolExplore|Ver todas las funciones
 gTables1|{0} mesa
 gTables|{0} mesas
 gUnion1|{0} mesa de la unión

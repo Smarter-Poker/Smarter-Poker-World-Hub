@@ -264,6 +264,10 @@ test('the row heading and its button are phrases, never English left in the code
   assert.match(read('src/world/WorldHub.tsx'), /phrase\(words, rowHeading\(shortcuts\.pins\) \?\? suggestedHeading\)/);
   assert.match(read('src/world/WorldHub.tsx'), /editLabel=\{phrase\(words, 'cutTitle'\)\}/);
   assert.match(read('src/world/RecentWorldCards.jsx'), /aria-label=\{editLabel\}/);
+  // The buttons around the cards: no label or button text is written in one language.
+  for (const file of ['src/world/HubTools.jsx', 'src/world/HubCardGrid.jsx', 'src/world/HubShortcutsPanel.jsx']) {
+    assert.doesNotMatch(read(file), /(?:aria-label|title|placeholder)="|>\s*[A-Z][a-z]+ [A-Z][A-Za-z ]+\s*</, file);
+  }
 });
 
 test('reading the same pins again never moves the reader', () => {

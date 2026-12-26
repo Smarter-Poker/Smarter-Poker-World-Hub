@@ -990,7 +990,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </div>
 
                 <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} onCustomize={customize} editText={phrase(words, 'cutEdit')} editLabel={phrase(words, 'cutTitle')} goneText={phrase(words, 'cutGone')} openText={phrase(words, 'openIt')} gamesLabel={phrase(words, 'gGames')} />
-                {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} />}
+                {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} words={words} />}
                 </>}
 
 
