@@ -7,6 +7,7 @@
  *
  * Auth: Twilio X-Twilio-Signature (HMAC-SHA1 with TWILIO_AUTH_TOKEN). Fails closed.
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
             const { data: existingRows } = await sb
                 .from('newsletter_subscribers')
                 .select('id')
-                .ilike('email', smsKey)
+                .ilike('email', exactEmailPattern(smsKey))
                 .limit(20);
 
             const rows = Array.isArray(existingRows) ? existingRows : [];

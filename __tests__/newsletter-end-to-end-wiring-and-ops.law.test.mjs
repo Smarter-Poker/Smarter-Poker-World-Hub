@@ -409,7 +409,7 @@ test('LAW P2-4: marketing_enabled=false mutes promos/lifecycle while honoring ex
 
     const resendSrc = readRepoFile('pages/api/webhooks/resend.js');
     assert.doesNotMatch(resendSrc, /\.from\('profiles'\)[\s\S]{0,120}maybeSingle\(\)/, 'resend.js must not use maybeSingle() on profiles email lookup');
-    assert.match(resendSrc, /\.ilike\('email',\s*email\)/, 'resend.js must match emails case-insensitively');
+    assert.match(resendSrc, /\.ilike\('email',\s*exactEmailPattern\(email\)\)/, 'resend.js must match emails case-insensitively');
 
     const subscribeSrc = readRepoFile('pages/api/news/subscribe.js');
     assert.match(subscribeSrc, /wasSnoozed/, 'POST /api/news/subscribe must clear active snooze:* when user re-subscribes');
