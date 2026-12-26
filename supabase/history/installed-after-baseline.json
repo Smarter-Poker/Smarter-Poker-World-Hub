@@ -3109,6 +3109,36 @@
       "installedVersion": "20261225222642",
       "path": "supabase/migrations/20261225222642_welcome_flow_steps_service_role_boundary.sql",
       "sha256": "5f34a62a8789f7ea043a89421e577ce7f040d62550554000262967221f8cc01e"
+    },
+    {
+      "path": "supabase/migrations/20261226001416_micro_task_reminders.sql",
+      "sha256": "77b43038d9183a5cd41f22ed3469b29dd564af60fc03e588a5f2bb089a33da40",
+      "installedVersion": "20261226003201",
+      "installedName": "micro_task_reminders"
+    },
+    {
+      "path": "supabase/migrations/20261226001516_offerwall_help_ticket_proof_bucket.sql",
+      "sha256": "e177d2e5b68f468b72901bd2d32e28f4ccb9ba5801b777663e175fa64e4a1d59",
+      "installedVersion": "20261226003202",
+      "installedName": "offerwall_help_ticket_proof_bucket"
+    },
+    {
+      "path": "supabase/migrations/20261226001708_micro_task_offers_app_image.sql",
+      "sha256": "3f10624d8e8eaea62338879982da5455779bd9c7ca8ae43a2dd9541801430dda",
+      "installedVersion": "20261226003200",
+      "installedName": "micro_task_offers_app_image"
+    },
+    {
+      "path": "supabase/migrations/20261226001837_micro_task_page_comparison.sql",
+      "sha256": "a32d5dba2e46989565dcf9cbb2befbee0dbb0bcc462cc144fb01fadb07298b19",
+      "installedVersion": "20261226002032",
+      "installedName": "micro_task_page_comparison"
+    },
+    {
+      "path": "supabase/migrations/20261226003457_micro_task_launch_failures.sql",
+      "sha256": "e5a01e1b012b580dcae67c0bf2b37e15941e7c9bd3cfc9a6fe79f018acf6df98",
+      "installedVersion": "20261226004038",
+      "installedName": "micro_task_launch_failures"
     }
   ]
 }

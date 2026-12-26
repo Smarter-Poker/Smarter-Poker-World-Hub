@@ -204,6 +204,7 @@ export default function PokerSeries2027IndexPage() {
 
         <SmarterAccountUnlockGate
           context="poker-series-2027-index"
+          redirectPath="/poker-series/2027"
           headline="Track Every 2027 Poker Stop & Train Tournament ICM Free"
           subhead="Save 2027 Series Alerts, Log Bankroll Sessions, And Complete All 20 Free Poker Academy Courses."
         />

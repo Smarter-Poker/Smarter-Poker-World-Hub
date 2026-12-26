@@ -32,6 +32,7 @@ const ENV = {
   OGADS_API_KEY: 'og', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
   MYLEAD_POSTBACK_SECRET: 'ml',
   CPX_APP_ID: '7', CPX_SECURE_HASH: 'cx',
+  BITLABS_API_TOKEN: 'bt', BITLABS_APP_SECRET: 'bs',
   PRIME_SURVEYS_APP_KEY: 'pk', PRIME_SURVEYS_POSTBACK_SECRET: 'ps',
 };
 
@@ -248,7 +249,7 @@ test('a multi-step offer stays open until its last paying milestone is paid', ()
 });
 
 test('milestones survive the sync and the catalog', () => {
-  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /milestones: Array\.isArray\(offer\.milestones\)/);
+  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /milestones: steps\.length \? steps : null/);
   assert.match(read('pages/api/offerwall/feed.js'), /requirements, milestones, tracking_url/);
   const [offer] = normalizeCatalogOfferRows([{
     provider: 'offery', offer_id: '77', title: 'Castle Game', category: 'games', payout_diamonds: 500, payout_usd: 5, status: 'live',

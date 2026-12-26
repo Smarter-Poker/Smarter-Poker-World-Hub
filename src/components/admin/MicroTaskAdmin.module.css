@@ -1,0 +1,174 @@
+/* The scoreboard and partner profit parts of /admin/micro-task-health. */
+.section {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 28px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.section h2,
+.section h3,
+.section p,
+.section ul,
+.section dl,
+.section dd {
+  margin: 0;
+}
+
+.section h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.section h3 {
+  font-size: 1.125rem;
+}
+
+.note,
+.notes {
+  color: #aabcc4;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.notes {
+  padding-left: 1.25rem;
+}
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.section th,
+.section td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(138, 161, 172, 0.36);
+  text-align: right;
+  vertical-align: top;
+}
+
+.section th:first-child,
+.section td:first-child {
+  text-align: left;
+}
+
+.section td,
+.count {
+  color: #eaf4f7;
+}
+
+.count {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.notTracked {
+  color: #aabcc4;
+  font-size: 0.9375rem;
+}
+
+.group th {
+  padding-top: 18px;
+  color: #86daff;
+}
+
+.step {
+  display: block;
+  font-weight: 700;
+}
+
+.small {
+  display: block;
+  margin-top: 2px;
+  color: #aabcc4;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.keys button,
+.button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid rgba(138, 161, 172, 0.6);
+  border-radius: 3px;
+  background: #0f212b;
+  color: #eaf4f7;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keys button[aria-pressed='true'] {
+  border-color: #86daff;
+  background: #0c55c0;
+  color: #fff;
+}
+
+.keys button:focus-visible,
+.button:focus-visible {
+  outline: 3px solid #86daff;
+  outline-offset: 2px;
+}
+
+.partners {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 12px;
+}
+
+.partner {
+  padding: 14px;
+  border: 1px solid rgba(138, 161, 172, 0.48);
+  border-radius: 3px;
+  background: #0a171f;
+}
+
+.partner dl {
+  margin-top: 8px;
+}
+
+.partner dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(138, 161, 172, 0.24);
+}
+
+.partner dt {
+  color: #aabcc4;
+}
+
+.partner dd {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.left dt,
+.left dd {
+  color: #eaf4f7;
+  font-size: 1.125rem;
+}
+
+.partner .loss dd {
+  color: #ff9aa5;
+}
+
+.partner .gain dd {
+  color: #7ce7a5;
+}

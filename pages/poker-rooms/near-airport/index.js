@@ -143,7 +143,7 @@ export default function AirportPokerIndexPage({ carried = null }) {
         </div>
         <div style={{ marginTop: 28 }}>
           <CarriedComparison comparison={carried} />
-          <SmarterAccountUnlockGate surface="poker-rooms-near-airport" />
+          <SmarterAccountUnlockGate surface="poker-rooms-near-airport" context="poker-rooms-near-airport" redirectPath="/poker-rooms/near-airport" />
         </div>
       </main>
     </div>

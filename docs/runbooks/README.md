@@ -19,6 +19,7 @@ a new runbook after the incident is resolved.
 | 05 | [Ledger Drift](./05-ledger-drift.md) | Nightly reconciliation variance > threshold, wallet/chip_pool trigger fires |
 | 07 | [Auth Outage](./07-auth-outage.md) | Login failure rate > 5%, MFA 5xx, Supabase auth degraded |
 | 08 | [Cost Anomaly](./08-cost-anomaly.md) | Vercel bandwidth alert, Supabase egress spike, PostHog quota |
+| 10 | [Undo World Hub](./10-undo-world-hub.md) | A World Hub release locks players out; the safe way back to an earlier deployment |
 
 ## One-Off Security Steps
 

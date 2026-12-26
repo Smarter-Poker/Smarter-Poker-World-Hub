@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getFreshAccessToken } from '../../lib/authUtils';
+import NextEasyTask from './NextEasyTask';
 import { SURVEY_MINUTES } from '../../lib/playerSurvey/constants.mjs';
 import { SLOW_DOWN_PROMPT, answeredTooFast } from '../../lib/playerSurvey/readingFloor.mjs';
 
-const wrap = { maxWidth: 720, margin: '0 auto', padding: '16px 16px 96px', color: '#f2f7ff' };
+const wrap = { maxWidth: 720, margin: '0 auto', padding: '16px 16px 96px', color: '#f2f7ff', overflowWrap: 'anywhere' };
 const card = {
   border: '1px solid rgba(134, 218, 255, 0.35)',
   background: 'rgba(8, 20, 40, 0.88)',
@@ -256,7 +257,7 @@ export default function PlayerSurveyApp() {
       <main style={wrap} data-survey-screen="complete">
         <section style={card}>
           <h1 style={{ margin: 0 }}>Survey Complete</h1>
-          <p>{result?.alreadyPaid ? 'Your 1,000 Diamonds were already credited.' : (result?.message || 'Thank you.')}</p>
+          <p>{result?.alreadyPaid ? 'Your 1,000 Diamonds Are In Your Balance.' : (result?.message || 'Thank you.')}</p>
           {result?.rewardPending && (
             <button type="button" style={btn} disabled={collecting} onClick={collectReward}>
               {collecting ? 'Collecting...' : 'Collect 1,000 Diamonds'}
@@ -264,17 +265,20 @@ export default function PlayerSurveyApp() {
           )}
           {error && <p style={{ color: '#ff8a93', margin: 0 }}>{error}</p>}
           {!phoneVerified && (
-            <a href="/hub/verify-phone?choice=phone&from=player-survey" style={{ ...btn, textDecoration: 'none', display: 'inline-block' }}>
+            <a href="/hub/verify-phone?choice=phone&from=player-survey" style={{ ...btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
               Verify Your Phone Now For Another 500 Diamonds
             </a>
           )}
+        </section>
+        {result?.rewardPending ? null : <NextEasyTask />}
+        <section style={{ ...card, marginTop: 24 }}>
           <div>
-            <strong>Refer A Friend, Get 10 Chips</strong>
+            <h2 style={{ margin: 0, fontSize: '1.125rem' }}>Refer A Friend, Get 10 Chips</h2>
             <p style={{ color: '#bdd0e2' }}>
               Chips Pay After Your Friend Verifies Phone And Email And Joins The Kings Club. One Reward Per Friend. Self Referrals Do Not Pay.
             </p>
             {invite && <p>Your Invite Code: {invite}</p>}
-            <a href="/hub/settings?section=privacy" style={{ color: '#86daff' }}>Open Invite And Survey Answers In Settings</a>
+            <a href="/hub/settings?section=privacy" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Open Invite And Survey Answers In Settings</a>
           </div>
         </section>
       </main>

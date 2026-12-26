@@ -10,7 +10,6 @@ export const SHORTCUTS_CHANGED = 'sp:hub-shortcuts-changed';
 export const GAMES_STALE = 'sp:hub-games-stale';
 
 const PREFIX = 'sp:hub-shortcuts:v1:user:';
-const BASE_PREFIX = 'sp:hub-shortcuts-account:v1:user:';
 const KEPT_PLACES = 16;
 const PLACE = /^(?:(page|club|player):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|(room):([1-9]\d{0,9}))$/;
 const USERNAME = /^[^\s/?#\u0000-\u001f\u007f]{1,64}$/;
@@ -97,14 +96,17 @@ export function readShortcuts(userId, storage = store()) {
 
 const inUse = ({ left, right, pins }) => new Set([left, right, ...pins]);
 
-/** Keep every chosen place, and the newest names of the rest. */
-export function writeShortcuts(userId, next, storage = store()) {
+/** Keep every chosen place, and the newest names of the rest. `account` is what the
+ *  account held when this device last heard from it. Both go in one record: kept
+ *  apart, full storage could take the small one and refuse the other, and pins
+ *  this device never stored would then read as pins the player removed. */
+export function writeShortcuts(userId, next, storage = store(), account = readAccountChoices(userId, storage)) {
   if (!userId) return EMPTY_SHORTCUTS;
   const clean = cleanShortcuts(next);
   const used = inUse(clean);
   const spare = Object.keys(clean.places).filter(id => !used.has(id)).slice(-KEPT_PLACES);
   const kept = { ...clean, places: Object.fromEntries(Object.entries(clean.places).filter(([id]) => used.has(id) || spare.includes(id))) };
-  keep(PREFIX + userId, kept, storage);
+  keep(PREFIX + userId, account ? { ...kept, account: choicesOf(account) } : kept, storage);
   globalThis.window?.dispatchEvent?.(new CustomEvent(SHORTCUTS_CHANGED, { detail: { userId, shortcuts: kept } }));
   return kept;
 }
@@ -114,11 +116,8 @@ export const sameChoices = (a, b) => JSON.stringify(choicesOf(a)) === JSON.strin
 
 /** The choices the account held when this device last heard from it, or null if it never has. */
 export function readAccountChoices(userId, storage = store()) {
-  const saved = load(BASE_PREFIX + userId, storage);
+  const saved = userId ? load(PREFIX + userId, storage)?.account : null;
   return Array.isArray(saved?.pins) ? choicesOf(saved) : null;
-}
-export function writeAccountChoices(userId, shortcuts, storage = store()) {
-  keep(BASE_PREFIX + userId, choicesOf(shortcuts), storage);
 }
 
 /** What this device changed since `base`, applied to what the account holds now.
@@ -194,7 +193,7 @@ export function placeActivity(now, seen, words = null) {
   const since = Date.parse(seen);
   const posts = Number.isFinite(since) ? (now?.posts ?? []).filter(at => Date.parse(at) > since).length : 0;
   const shown = posts > 9 ? '9+' : posts;
-  return posts ? { short: say('gNewShort', shown), long: say(posts === 1 ? 'gPost1' : 'gPosts', shown) } : null;
+  return posts ? { short: say(posts === 1 ? 'gNewShort1' : 'gNewShort', shown), long: say(posts === 1 ? 'gPost1' : 'gPosts', shown) } : null;
 }
 
 /** Pins first and in the player's order, then what the row would show anyway. */

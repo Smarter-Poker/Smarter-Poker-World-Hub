@@ -351,23 +351,8 @@ test('fetchProviderCatalog omits synthetic 8.8.8.8 IP and bot UA for Offerwall.G
       assert.equal(new URL(url).searchParams.has('userAgent'), false, url);
     }
 
-    const fallbackUrls = [];
-    await fetchProviderCatalog({
-      provider,
-      adapter: null,
-      env,
-      fetchImpl: async (url) => {
-        fallbackUrls.push(String(url));
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ data: { offers: [] } }),
-        };
-      },
-    });
-    assert.equal(fallbackUrls.length, 1);
-    assert.equal(fallbackUrls[0].includes('8.8.8.8'), false);
-    assert.equal(new URL(fallbackUrls[0]).searchParams.has('ip'), false);
+    // There is one reader for each partner. Without it the last good list is kept, never an empty one.
+    await assert.rejects(fetchProviderCatalog({ provider, adapter: null, env }), /adapter_missing/);
   } finally {
     OFFERWALL_ADAPTERS.length = 0;
     OFFERWALL_ADAPTERS.push(...saved);

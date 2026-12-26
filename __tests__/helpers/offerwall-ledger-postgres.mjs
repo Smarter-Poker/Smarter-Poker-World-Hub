@@ -202,5 +202,5 @@ export async function startOfferwallPostgres(t) {
     LIVE_SETTLE_MD5,
     'the rebuilt history is the function production runs',
   );
-  return { sql, session };
+  return { sql, session, port };
 }

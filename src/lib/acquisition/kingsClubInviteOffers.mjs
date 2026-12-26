@@ -198,6 +198,7 @@ export async function runKingsClubInviteOffers(
     sms_sent: 0,
     sms_failed: 0,
     held: 0,
+    blocked: 0,
     errors: [],
   };
 
@@ -401,7 +402,7 @@ export async function runKingsClubInviteOffers(
             if (updErr) summary.errors.push(`email_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] emailed ${email}`);
           } else {
-            summary.emails_failed += 1;
+            if (res?.blocked) summary.blocked += 1; else summary.emails_failed += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
@@ -509,7 +510,7 @@ export async function runKingsClubInviteOffers(
             if (updErr) summary.errors.push(`sms_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] texted ${phone}`);
           } else {
-            summary.sms_failed += 1;
+            if (res?.blocked) summary.blocked += 1; else summary.sms_failed += 1;
             const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({

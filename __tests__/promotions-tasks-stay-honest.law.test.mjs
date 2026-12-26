@@ -76,6 +76,7 @@ for (const file of ['start', 'activity']) {
           `../../../src/lib/offerwall/${helper}`,
           '../../../src/lib/offerwall/providers.mjs',
           '../../../src/lib/offerwall/listedTerms.mjs',
+          '../../../src/lib/offerwall/taskStanding.mjs',
         ],
       });
       for (const [offerId, provider] of [['ogads:44', 'ogads'], ['44', 'ogads'], ['999', 'ogads'], ['player-survey', 'smarterpoker']]) {

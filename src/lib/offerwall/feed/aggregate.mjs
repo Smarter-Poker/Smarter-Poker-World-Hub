@@ -5,7 +5,7 @@
  * - Unions live adapter offers with `micro_task_offers` catalog rows (stamping
  *   the signed-in player's attributed `clickUrl` via `adapter.buildClickUrl`),
  *   so rate-limited or degraded live partners seamlessly serve from catalog in <50ms.
- * - Excludes `hidden_reason = 'x_frame_blocked'` and server-side non-repeatable
+ * - Excludes hidden catalog rows and server-side non-repeatable
  *   `completedOfferIds`.
  * - Computes `completed`, `inProgress` (`canClaimMissing: ageHours >= 24`,
  *   `claimSubmitted`), and personalized `recommended` (`matchReason`).
@@ -13,6 +13,7 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
+import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
@@ -41,9 +42,9 @@ import {
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 import { listingProof } from '../listedTerms.mjs';
-import { CATALOG_SYNC_USER_ID } from '../engine/registry.mjs';
+import { CATALOG_COUNTRY, CATALOG_SYNC_USER_ID, getMicroTaskProvider } from '../engine/registry.mjs';
 import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engine/sync.mjs';
-import { registerSharedFeedCacheClearer } from '../feedIntelligence.mjs';
+import { offerOpenIn, registerSharedFeedCacheClearer } from '../feedIntelligence.mjs';
 import {
   WAITING_AFTER_HOURS,
   compareByEffort,
@@ -54,6 +55,7 @@ import {
   stageOf,
   warningsOf,
 } from '../guidance.mjs';
+import { clearPlayerSurveys } from '../playerSurveys.mjs';
 import { holdDaysFor } from '../holdPolicy.mjs';
 import { whatToDo } from '../whatToDo.mjs';
 
@@ -308,6 +310,16 @@ function countryOf(req) {
   return /^[A-Z]{2}$/.test(country) ? country : '';
 }
 
+/** Vercel sends the city percent-encoded. */
+function cityOf(req) {
+  const city = headerText(req?.headers?.['x-vercel-ip-city']);
+  try {
+    return decodeURIComponent(city);
+  } catch {
+    return city;
+  }
+}
+
 function detectClientDevice(userAgent, surveyRow) {
   const ua = String(userAgent || '').toLowerCase();
   if (/iphone|ipad|ipod/.test(ua)) return 'ios';
@@ -348,12 +360,14 @@ export function readOfferFeedCache(key, now = Date.now()) {
   return hit.value;
 }
 
-export function writeOfferFeedCache(key, value, now = Date.now()) {
-  cache.set(key, { expires: now + OFFER_FEED_CACHE_MS, value });
+/** `madeAt`: when the oldest part of it was made, so nothing is kept longer than allowed. */
+export function writeOfferFeedCache(key, value, now = Date.now(), madeAt = now) {
+  cache.set(key, { expires: Math.min(now, madeAt) + OFFER_FEED_CACHE_MS, value });
 }
 
 export function clearOfferFeedCache() {
   cache.clear();
+  clearPlayerSurveys();
 }
 
 registerSharedFeedCacheClearer(clearOfferFeedCache);
@@ -826,6 +840,8 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
     if (!row || typeof row !== 'object') continue;
     const provider = String(row.provider || '').trim().toLowerCase();
     if (!provider || provider === 'smarter' || provider === 'smarterpoker') continue;
+    // These links belong to one player each, so a stored one is somebody else's.
+    if (getMicroTaskProvider(provider)?.perPlayer) continue;
     const status = String(row.status || '').trim().toLowerCase();
     if (status && status !== 'live' && status !== 'featured' && status !== 'probation') continue;
     const hiddenReason = String(row.hidden_reason || '').trim();
@@ -970,7 +986,7 @@ export async function buildOfferFeed({
   // The catalog is synced from a United States address, so it holds offers that
   // track for United States players. Everyone else gets offers the partners
   // return for their own address and country.
-  const catalogServesPlayer = !country || country === 'US';
+  const catalogServesPlayer = !country || country === CATALOG_COUNTRY;
   const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
   const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
@@ -986,6 +1002,7 @@ export async function buildOfferFeed({
     lang,
     req,
     country,
+    city: cityOf(req),
     surveyCompleted: completedFlag,
     completedOfferIds: completedList,
     skipProviders,
@@ -1008,7 +1025,9 @@ export async function buildOfferFeed({
 
   const unioned = [...byExactId.values()].filter((offer) => {
     if (!offer) return false;
-    if (offer.hidden_reason === 'x_frame_blocked' || offer.hidden_reason === 'low_player_rating') return false;
+    if (offer.hidden_reason === 'low_player_rating') return false;
+    // Before the duplicates are settled, so a copy closed here never replaces an open one.
+    if (!offerOpenIn(offer, country || CATALOG_COUNTRY)) return false;
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {
       return false;
     }
@@ -1037,6 +1056,7 @@ export async function buildOfferFeed({
       .map((row) => `${row.provider}:${cleanRawOfferId(row.provider, row.offer_id)}`.toLowerCase()),
   );
 
+  const withPicture = new Set((Array.isArray(catalogRows) ? catalogRows : []).filter((row) => row?.app_image).map((row) => row.id));
   const clientDevice = detectClientDevice(userAgent, surveyRow);
   const userRatingsByKey = new Map();
   for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
@@ -1075,8 +1095,11 @@ export async function buildOfferFeed({
         const firstPayout = firstPayoutOf({ milestones });
         // A hold is decided on each payment, so the largest step is what counts.
         const largestPayment = Math.max(0, ...payingMilestones(milestones).map((m) => m.payoutDiamonds)) || withArt.payoutDiamonds;
+        // The partner's own address for the picture stays on the server.
+        const { partnerImage: _partnerImage, ...shown } = withArt;
         return {
-          ...withArt,
+          ...shown,
+          appImage: withPicture.has(withArt.id) ? appImagePath(withArt.id) : null,
           effort: effortOf(withArt, warnings),
           firstPayout,
           toDo: whatToDo({ ...withArt, milestones }, { device: clientDevice, ownSurvey: isFeaturedPlayerSurvey(withArt) }),
@@ -1196,6 +1219,7 @@ export async function buildOfferFeed({
     })),
     dailyCap,
     unlimited: dailyCap === null,
+    surveysPending: loaded.pending,
     cached: false,
     generatedAt: new Date(now).toISOString(),
   };
@@ -1211,8 +1235,9 @@ export async function buildOfferFeed({
     failures: effectiveFailures.map((item) => item.provider),
   });
 
-  if (OFFERWALL_ADAPTERS.length > 0) {
-    writeOfferFeedCache(key, value, now);
+  // A list that still waits for surveys is not kept, or the next read would miss them.
+  if (OFFERWALL_ADAPTERS.length > 0 && !loaded.pending) {
+    writeOfferFeedCache(key, value, now, loaded.madeAt ?? now);
   }
   return value;
 }

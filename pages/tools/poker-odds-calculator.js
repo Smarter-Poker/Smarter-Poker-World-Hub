@@ -7,6 +7,7 @@
  */
 
 import PokerToolsPage from '../hub/poker-tools';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
@@ -56,6 +57,15 @@ export default function PokerOddsCalculatorLander() {
                 style={{ background: '#070b14', padding: '8px 20px 48px' }}
             >
                 <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+                    <AiQuickAnswerBox
+                        label="Quick Answer: Free Multiway Poker Odds Calculator (2027)"
+                        summary="Smarter.Poker's Browser Equity Engine Calculates Exact Hold'Em, PLO4, PLO5, PLO6, Stud, And Razz Matchup Probabilities With Dead Cards, Multiway Pots, And Instant Board Runouts."
+                        links={[
+                            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+                            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+                            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+                        ]}
+                    />
                     <ProductVideo slug="plo5-plo6-odds-calculator" />
                     <SmarterCalculatorSaveBar
                         toolSlug="poker-odds-calculator"

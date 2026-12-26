@@ -18,7 +18,7 @@ const row = (over = {}) => ({
     sms_consent: true, marketing_off: false, host_kind: 'agent', reload_pushed: false, timezone: null, bonus_percent: null, bonus_max: null, blocked: null, ...over,
 });
 
-function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {} } = {}) {
+function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
     const claimed = new Set();
     const w = { emails: [], texts: [], pushes: [], finished: [], claims: 0 };
     w.sb = {
@@ -46,7 +46,7 @@ function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {} } =
         dryRun: false, now: NOON,
         sendEmailFn: async (m) => { w.emails.push(m); return { ok: true, id: 'e' }; },
         sendSmsFn: async (body, o) => { w.texts.push({ body, ...o }); return { ok: true, id: 's' }; },
-        notifyFn: async (_sb, n) => { w.pushes.push(n); return { ok: true }; },
+        notifyFn: async (_sb, n) => { w.pushes.push(n); return { ok: true, push: phone }; },
         ...over,
     });
     return w;
@@ -64,11 +64,24 @@ test('a player who is out gets one email, one text and one push, and a retry sen
     assert.equal(w.pushes[0].url, '/go/c/abcdef012345?via=push');
     assert.equal(w.emails[0].replyTo, 'Support@Smarter.Poker');
     assert.match(w.emails[0].html, /href="https:\/\/smarter\.poker\/go\/c\/abcdef012345[?"]/);
-    assert.deepEqual(w.finished[0].p_channels, { email: 'sent', sms: 'sent', push: 'sent' });
+    assert.deepEqual(w.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'sent', push: 'sent' });
 
     const second = await w.run();
     assert.deepEqual([w.emails.length, w.texts.length, w.pushes.length], [1, 1, 1]);
     assert.deepEqual(second.skipped, { capped: 1 });
+});
+
+test('the bell and the phone alert are two results, and a player with no alerts on is not a failure', async () => {
+    const quiet = world({ phone: { sent: false, skipped: true, outboxId: null, reason: 'no_subscription' } });
+    const out = await quiet.run();
+    assert.deepEqual([out.belled, out.pushed, out.failed], [1, 0, 0]);
+    assert.deepEqual(quiet.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'sent', push: 'not sent: no_subscription' });
+    const lost = world();
+    await lost.run({ notifyFn: async () => ({ ok: false, refused: 'insert failed' }) });
+    assert.deepEqual(lost.finished[0].p_channels, { email: 'sent', sms: 'sent', bell: 'failed: insert failed' }, 'no bell, so no claim about a phone alert');
+    const table = readFileSync(new URL('../src/components/admin/PromoNoticeResults.jsx', import.meta.url), 'utf8');
+    assert.match(table, /bell: 'Bell', push: 'Phone Alert'/);
+    assert.match(table, /r\.channel === 'push' && !r\.opens_tracked \? CHANNELS\.bell/, 'the other senders only write the bell row');
 });
 
 test('the low stage says how many chips are left', async () => {
@@ -167,8 +180,8 @@ test('a player the Kings Club reload push just reached is not rung a second time
     assert.deepEqual([out.emailed, out.texted, out.pushed], [1, 1, 0]);
 });
 
-const PROMO = { locked: 25, next_fees: 25, next_chips: 6.25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2027-01-04T03:00:00Z' };
-const CASES = [{ stage: 'first_play', chips: 25, promo: PROMO }, { stage: 'first_play', chips: 1234.56, promo: null }, { stage: 'promo', promo: PROMO }, { stage: 'promo', promo: { ...PROMO, locked: 1234.56, next_fees: 1204.44, next_chips: 301.11, open_grants: 3 } }, { stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
+const PROMO = { locked: 25, fee_target: 100, fee_progress: 0, open_grants: 1, expires_at: '2027-01-04T03:00:00Z' };
+const CASES = [{ stage: 'first_play', chips: 25, promo: PROMO }, { stage: 'first_play', chips: 1234.56, promo: null }, { stage: 'promo', promo: PROMO }, { stage: 'promo', promo: { ...PROMO, locked: 1234.56, fee_target: 4938.24, fee_progress: 1204.44, open_grants: 3 } }, { stage: 'out' }, { stage: 'low', chips: 1 }, { stage: 'low', chips: 3.4 }, { stage: 'out', bonusPercent: 25, bonusMax: 250 }]
     .flatMap((c) => [null, 'agent', 'club'].map((hostKind) => ({ clubId: CLUB, clubName: 'KINGS CLUB', code: 'abcdef012345', hostKind, ...c })));
 
 test('the main button texts the agent or owner who published a number; otherwise it opens the bonus or the wallet', () => {
@@ -192,19 +205,15 @@ test('the promo reminder uses the wallet figures and the real date, and opens th
     assert.deepEqual([out.due.promo, out.emailed, out.texted, out.pushed], [1, 1, 1, 1]);
     const { html, subject } = w.emails[0];
     assert.equal(subject, 'You Have 25 Free Chips Waiting In KINGS CLUB');
-    assert.match(html, /Every 25 You Pay In Fees Unlocks 6\.25\./);
+    assert.match(html, /Play With All Of Them Now\. Pay 100 In Fees To Unlock All 25\./);
     assert.match(html, /They Expire January 3, 2027\./, 'the player calendar, not UTC');
     assert.match(html, /<a href="https:\/\/smarter\.poker\/go\/c\/abcdef012345\?via=email[^>]*><img [^>]*alt="Play Now"/);
     assert.equal(w.pushes[0].title, 'You Have 25 Free Chips Waiting');
 
-    const started = buildLowChipsCopy({ stage: 'promo', clubId: CLUB, clubName: 'KINGS CLUB', promo: { ...PROMO, locked: 18.75, next_fees: 10.5, fee_progress: 39.5, expires_at: null } });
-    assert.equal(started.offer, 'Pay 10.50 More In Fees To Unlock 6.25.', '"Every" would be false once a step is started');
-    // The wallet says how big a step is: 20 of them for a promo of 5 or more (Club Arena 20261225164854), 4 below.
-    const every = (promo) => buildLowChipsCopy({ stage: 'promo', clubId: CLUB, promo: { ...PROMO, ...promo } }).offer;
-    assert.equal(every({ next_fees: 5, next_chips: 1.25 }), 'Every 5 You Pay In Fees Unlocks 1.25.');
-    assert.equal(every({ locked: 10.62, fee_target: 42.48, next_fees: 2.124, next_chips: 0.53 }), 'Every 2.12 You Pay In Fees Unlocks 0.53.');
-    assert.equal(every({ next_fees: 5, next_chips: 6.25 }), 'Pay 5 More In Fees To Unlock 6.25.', 'steps that do not add up are not called even');
-    assert.doesNotMatch(readFileSync(new URL('../src/lib/promoCampaigns/lowChipsEmail.mjs', import.meta.url), 'utf8'), /quarter/i);
+    const started = buildLowChipsCopy({ stage: 'promo', clubId: CLUB, clubName: 'KINGS CLUB', promo: { ...PROMO, fee_progress: 39.5, expires_at: null } });
+    assert.equal(started.offer, 'Play With All Of Them Now. Pay 60.50 More In Fees To Unlock All 25.', 'the whole 4x, less what is paid');
+    // Dan, 2026-12-25: strictly the 4x and the 2x, never a part of a promo.
+    assert.doesNotMatch(started.offer + started.sms, /Every|Unlocks|Quarter/);
     assert.doesNotMatch(started.how, /Expire/, 'no date is made up');
     assert.equal(buildLowChipsCopy({ stage: 'promo', clubId: CLUB, promo: { ...PROMO, open_grants: 2 } }).how, 'The First Of Them Expire January 3, 2027.');
 });
@@ -301,9 +310,10 @@ test('the route hands out the exact words with the version it accepts, from the 
     assert.match(route, /if \(on && wordingVersion !== LOW_CHIP_TEXTS_VERSION\) return res\.status\(409\)/);
 });
 
-test('signup states the quarter unlock rule in the words Club Arena uses', () => {
+test('signup states the 4x and 2x rule in the words Club Arena uses', () => {
     const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
-    assert.ok(signup.includes('Promo Chips Unlock In Four Equal Parts As Qualifying Fees Are Paid. The Total Is Four Times The Promo Chips Received, And Each Quarter Of That Total Paid Unlocks A Quarter Of The Promo, Oldest Promo First. Winnings From Promo Chips Unlock Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Unlock. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));
+    assert.ok(signup.includes('All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. With Less Than 25 Chips Deposited: Stakes Up To 0.25/0.50 While Promo Chips Are Locked, Cashouts Up To 10x The Promo Chips Granted, Club Owner Approval, And Collection On The 15th Of Every Month.'));
+    assert.doesNotMatch(signup, /Four Equal Parts|A Quarter Of The Promo/);
     assert.doesNotMatch(signup, /Qualifying Fees Equal To Four Times All Promo Chips Received/);
 });
 

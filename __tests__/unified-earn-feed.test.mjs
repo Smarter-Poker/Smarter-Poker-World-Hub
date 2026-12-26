@@ -6,15 +6,11 @@ import {
   FEED_PATH,
   SURVEY_DISCLOSURE,
   readFeedPayload,
-  sortOffers,
-  visibleOffers,
-  quickWinOffers,
+  listTasks,
   pinFeaturedSurvey,
   keepFeedOffer,
   isOfferwallGgHostedWallUrl,
   hideCompletedOffers,
-  filterOffers,
-  successRateOf,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import {
   FEATURED_SURVEY_SLUG,
@@ -31,6 +27,7 @@ import {
 
 const ROOT = process.cwd();
 const COMPONENT = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
+const SHEET = readFileSync(join(ROOT, 'src/components/diamond-store/TaskSheet.jsx'), 'utf8');
 const STYLES = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
 const CARD = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
 const CARD_STYLES = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
@@ -93,30 +90,6 @@ test('the feed client reads only /api/offerwall/feed', () => {
   assert.doesNotMatch(COMPONENT, /\/api\/offerwalls\/feed/);
   assert.doesNotMatch(COMPONENT, /\/api\/offerwall\/walls/);
   assert.match(COMPONENT, /feed\.failures/);
-  assert.match(COMPONENT, /payoutDiamonds/);
-});
-
-test('best Diamonds per minute ranks the fastest paying offer first', () => {
-  const ranked = sortOffers(SAMPLE, 'rate');
-  assert.equal(ranked[0].id, 'survey-1');
-});
-
-test('highest reward, fastest, and newest sorts ignore the default category lift', () => {
-  assert.equal(sortOffers(SAMPLE, 'reward')[0].id, 'survey-1');
-  assert.equal(sortOffers(SAMPLE, 'fastest')[0].id, 'video-1');
-  const newest = sortOffers([
-    { ...SAMPLE[0], createdAt: '2026-12-01T00:00:00Z' },
-    { ...SAMPLE[1], createdAt: '2026-12-22T00:00:00Z' },
-  ], 'newest');
-  assert.equal(newest[0].id, 'video-1');
-});
-
-test('quick wins keep only offers under 5 minutes', () => {
-  const feed = readFeedPayload({ offers: SAMPLE, dailyCap: 5000, earnedToday: 120 });
-  const wins = quickWinOffers(feed, { sort: 'rate' });
-  assert.deepEqual(wins.map((offer) => offer.id).sort(), ['install-1', 'signup-1', 'video-1']);
-  assert.equal(feed.earnedToday, 120);
-  assert.equal(feed.dailyCap, 5000);
 });
 
 test('the aggregator payload shape is enough to render the feed', () => {
@@ -169,15 +142,13 @@ test('the aggregator payload shape is enough to render the feed', () => {
   assert.equal(feed.offers[0].clickUrl, 'https://example.test/click');
   assert.equal(feed.offers[0].providerName, 'OGAds');
   assert.equal(feed.offers[1].kind, 'wall');
-  assert.equal(feed.categories.find((item) => item.id === 'games').count, 1);
   assert.equal(feed.failures[0].provider, 'admantum');
   assert.equal(feed.cached, false);
-  assert.equal(visibleOffers(feed, { category: 'games' }).length, 1);
-  assert.equal(quickWinOffers(feed).length, 0);
+  assert.equal(listTasks(feed, { key: 'games' }).tasks.length, 1);
 });
 
 test('survey cards disclose the 50 percent screen-out credit', () => {
-  assert.match(COMPONENT, /SURVEY_DISCLOSURE/);
+  assert.match(SHEET, /SURVEY_DISCLOSURE/);
   assert.equal(
     SURVEY_DISCLOSURE,
     'You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.',
@@ -185,11 +156,11 @@ test('survey cards disclose the 50 percent screen-out credit', () => {
 });
 
 test('the in-app navigation guard stays on the unified feed', () => {
-  assert.match(COMPONENT, /sandbox="allow-scripts allow-forms allow-same-origin"/);
-  assert.doesNotMatch(COMPONENT, /sandbox="[^"]*allow-top-navigation/);
-  assert.doesNotMatch(COMPONENT, /sandbox="[^"]*allow-popups/);
-  assert.match(COMPONENT, /offerwallOutboundPath/);
-  assert.match(COMPONENT, /\/api\/offerwall\/out\?u=/);
+  const frame = readFileSync(join(ROOT, 'src/components/diamond-store/TaskFrame.jsx'), 'utf8');
+  assert.match(COMPONENT, /<TaskFrame/);
+  assert.match(frame, /sandbox="allow-scripts allow-forms allow-same-origin"/);
+  assert.doesNotMatch(frame, /sandbox="[^"]*allow-(?:top-navigation|popups)/);
+  assert.match(readFileSync(join(ROOT, 'src/components/diamond-store/useTaskLaunch.js'), 'utf8'), /outboundPath: offerwallOutboundPath/);
 });
 
 test('the Earn Diamonds tab mounts UnifiedEarnFeed without rewriting the old panel', () => {
@@ -210,14 +181,14 @@ test('the featured Smarter.poker Player Survey stays at the top of the feed', ()
     clickUrl: 'https://smarter.poker/hub/player-survey',
     kind: 'offer',
   };
-  const ranked = visibleOffers(readFeedPayload({
+  const ranked = readFeedPayload({
     offers: [...SAMPLE, featured],
     featured,
     dailyCap: 5000,
-  }), { sort: 'rate' });
+  }).offers;
   assert.equal(ranked[0].id, 'smarter:player-survey');
   assert.equal(readFeedPayload({ offers: SAMPLE, featured, dailyCap: 5000 }).featured.id, 'smarter:player-survey');
-  assert.equal(pinFeaturedSurvey(sortOffers(SAMPLE, 'reward'))[0].id, 'survey-1');
+  assert.equal(pinFeaturedSurvey(SAMPLE)[0].id, 'survey-1');
 });
 
 test('AdMantum hosted walls and payment offers stay out of the feed', () => {
@@ -297,7 +268,6 @@ test('Offerwall.GG renders as native feed offers and never as the hosted wall', 
     clickUrl: 'https://offerwall.gg/wall/public-key/click/77?userId=abc',
     kind: 'offer',
   }), false);
-  assert.match(COMPONENT, /isOfferwallGgHostedWallUrl/);
   assert.doesNotMatch(COMPONENT, /Offer Wall/);
   assert.doesNotMatch(STORE, /OfferwallEarnPanel/);
 });
@@ -314,17 +284,13 @@ test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () =>
   }
 });
 
-test('tournament-style cards use hero art, Diamonds, and persisted discovery controls', () => {
-  assert.match(COMPONENT, /TournamentStyleOfferCard/);
-  assert.match(COMPONENT, /FEED_PREFS_KEY/);
+test('the cards use hero art and Diamonds, and the search box behaves', () => {
+  assert.match(COMPONENT, /<TournamentStyleOfferCard/);
   assert.match(COMPONENT, /autoComplete="off"/);
   assert.match(COMPONENT, /spellCheck=\{false\}/);
   assert.match(COMPONENT, /handleSearchInputEscape/);
-  assert.match(COMPONENT, /Compact/);
-  assert.match(COMPONENT, /SORT_OPTIONS/);
   assert.match(CARD, /microTaskArtSrc/);
   assert.match(CARD, /Diamonds/);
-  assert.match(CARD_STYLES, /font-style:\s*italic|italic 900/);
   assert.match(CARD_STYLES, /object-position:\s*left/);
 });
 
@@ -470,17 +436,10 @@ test('batch 4 survey art spreads across the larger hash pool', () => {
   assert.equal(neighborRepeats <= 4, true);
 });
 
-test('completed one-time offers stay hidden and discovery filters apply', () => {
+test('completed one-time offers stay hidden and a search reads every task', () => {
   const kept = hideCompletedOffers(SAMPLE, [{ id: 'video-1' }]);
   assert.deepEqual(kept.map((offer) => offer.id), ['survey-1', 'game-1', 'install-1', 'signup-1']);
-  const filtered = filterOffers(SAMPLE, { category: 'games', query: 'level' });
-  assert.deepEqual(filtered.map((offer) => offer.id), ['game-1']);
-  assert.equal(successRateOf({ successRate: 0.42 }), 42);
-  const ranked = sortOffers([
-    { ...SAMPLE[0], successRate: 10 },
-    { ...SAMPLE[1], successRate: 90 },
-  ], 'success');
-  assert.equal(ranked[0].id, 'video-1');
+  assert.deepEqual(listTasks({ offers: SAMPLE }, { key: 'surveys', query: 'level' }).tasks.map((offer) => offer.id), ['game-1']);
 });
 
 test('keepFeedOffer drops ROE-8 auto quote, refi, cash advance, bank link, and $1 paid trial offers', () => {

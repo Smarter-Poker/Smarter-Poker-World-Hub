@@ -14,6 +14,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
 import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
+import { isTaskListLink } from '../../src/lib/offerwall/unifiedEarnFeed.mjs';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -630,7 +631,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Do I Keep My 500 Bonus Diamonds?',
-    a: 'Yes. The 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay In Your Account. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
+    a: 'Yes. You Get 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal. The Diamonds Stay In Your Account. The 20 Promo Chips Can Be Played Right Away And Expire After 30 Days. Pay Four Times Them In Qualifying Fees Before Then And They Are Yours To Cash Out, From 14 Days After Signup. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
   },
   {
     q: 'Does A New Term Stack With The One I Have?',
@@ -825,6 +826,10 @@ export default function DiamondStorePage({
   const activeTab = initialTab || 'diamonds';
   const rewardsSubTab = filters.rewardsSubTab;
   const setRewardsSubTab = (val) => setFilter('rewardsSubTab', val);
+  // A link to a task opens the list the task is in, not the Overview.
+  useEffect(() => {
+    if (router.isReady && activeTab === 'rewards' && isTaskListLink(router.query)) setFilter('rewardsSubTab', 'earn');
+  }, [router.isReady, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const handleRewardsTabKeyDown = (event, currentTab) => {
     const currentIndex = REWARD_TABS.indexOf(currentTab);
     let nextIndex = null;

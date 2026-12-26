@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 import useCashoutTerminalScope from './useCashoutTerminalScope';
 import { retainCashoutTerminalIntent } from '../../lib/club-arena/cashoutTerminalIntent.mjs';
+import { CURRENT_MEMBER } from '../../lib/clubMembership.mjs';
 import { thresholdDecision, isPendingApproval } from './approvalModel';
 import { hasPermission } from '../../lib/horses/permissions';
 import { CA_SECTIONS, DEFAULT_CA_SECTION } from './tabRegistry';
@@ -1060,7 +1061,7 @@ export default function ClubArenaPanel({
                                     <td><span className={styles.voiceTag}>{m.role || 'member'}</span></td>
                                     <td style={{ fontWeight: 600, color: T.accent }}>{num(m.chip_balance, '0')}</td>
                                     <td>{num(m.hands_played, '0')}</td>
-                                    <td style={{ color: m.status === 'active' ? T.accent : T.dim }}>{m.status || '-'}</td>
+                                    <td style={{ color: CURRENT_MEMBER.includes(m.status) ? T.accent : T.dim }}>{m.status || '-'}</td>
                                     <td style={{ fontSize: 12, color: T.dim }}>{when(m.joined_at || m.created_at)}</td>
                                   </tr>
                                 ))}
