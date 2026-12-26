@@ -61,10 +61,12 @@ export function broadcasterSnapshot(row) {
 /** The requested ids that broadcast something a visitor can already see. */
 async function publicBroadcasterIds(db, ids) {
   const [live, recorded, scheduled] = await Promise.all([
+    // in-list: bounded by MAX_BROADCASTER_IDS (60)
     db.from('live_streams').select('broadcaster_id').in('broadcaster_id', ids).eq('status', 'live'),
     db
       .from('live_streams')
       .select('broadcaster_id')
+      // in-list: bounded by MAX_BROADCASTER_IDS (60)
       .in('broadcaster_id', ids)
       .eq('status', 'ended')
       .eq('is_posted', true)
@@ -72,6 +74,7 @@ async function publicBroadcasterIds(db, ids) {
     db
       .from('scheduled_lives')
       .select('broadcaster_id')
+      // in-list: bounded by MAX_BROADCASTER_IDS (60)
       .in('broadcaster_id', ids)
       .gte('scheduled_at', new Date(Date.now() - 24 * 3600000).toISOString()),
   ]);
@@ -112,6 +115,7 @@ export default async function handler(req, res) {
       const { data, error } = await db
         .from('profiles')
         .select([...BROADCASTER_FIELDS, 'status'].join(', '))
+        // in-list: bounded by MAX_BROADCASTER_IDS (60)
         .in('id', visibleIds);
       if (error) throw error;
       for (const row of data || []) {
