@@ -541,3 +541,10 @@ test('Academy only offers reviewed games across course, graduation and progress 
   assert.match(readRel(academy + 'PostGraduationRoadmapCard.jsx'), /reviewedGameId\(w\.gameId\) && <Link/);
   assert.match(readRel(academy + 'AcademyCourseDeskExtras.jsx'), /reviewedGameId\(bridge\.gameId\)/);
 });
+
+test('the introductory hand loads with Practice instead of the Academy landing page', () => {
+  const source = readRel('pages/hub/training/academy/index.js');
+  assert.match(source, /const AcademyFirstHand = dynamic\(\s*\(\) => import\([^)]*AcademyFirstHand/);
+  const practice = source.slice(source.indexOf("activeTab === 'practice'"), source.lastIndexOf("activeTab === 'study'"));
+  assert.match(practice, /<AcademyFirstHand /);
+});
