@@ -99,4 +99,11 @@ node "$ROOT/scripts/ci/check-ui-text.mjs" || FAIL=1
 # developer to learn about one of them a minute later than the other.
 node "$ROOT/scripts/ci/check-title-case.mjs" || FAIL=1
 
+# Remind early when a branch touches sensitive CODEOWNERS paths so the PR is
+# opened with "## Security review:" on the first push instead of failing CI.
+SENSITIVE_PATHS=$(git diff --name-only origin/main...HEAD -- pages/api/webhooks supabase/migrations 2>/dev/null | head -n 5 | tr '\n' ' ')
+if [ -n "${SENSITIVE_PATHS// /}" ]; then
+  echo "[pre-push advisory] Sensitive CODEOWNERS paths changed (${SENSITIVE_PATHS% }). Include a \"## Security review:\" section in the PR body."
+fi
+
 exit $FAIL

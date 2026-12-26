@@ -50,7 +50,8 @@ test('an end within 14 days is said while there is time', async () => {
 });
 
 test('one credential is one alert, the same one every day, and it closes itself', () => {
-  const at = (verdict, open = new Set(), extra = {}) => credentialAlerts([{ name: 'PRINTFUL_API_TOKEN', provider: 'printful', verdict, status: 401, ...extra }], open);
+  const livePrintfulEnv = { PRINTFUL_AUTO_CONFIRM: 'true' };
+  const at = (verdict, open = new Set(), extra = {}, env = livePrintfulEnv) => credentialAlerts([{ name: 'PRINTFUL_API_TOKEN', provider: 'printful', verdict, status: 401, ...extra }], open, env);
   const [first] = at('rejected');
   assert.deepEqual([first.status, first.payload.problem_key, first.payload.state], ['firing', 'credential:world-hub:PRINTFUL_API_TOKEN', 'rejected']);
   assert.deepEqual(at('rejected'), [first], 'nothing in it changes from day to day');
@@ -58,7 +59,9 @@ test('one credential is one alert, the same one every day, and it closes itself'
   assert.deepEqual([ending.event_key, ending.payload.problem_key], [first.event_key, first.payload.problem_key]);
   assert.match(ending.payload.summary, /expires on 2026-12-28/);
   assert.deepEqual([first.severity, ending.severity], ['critical', 'warning']);
-  const dead = (name) => credentialAlerts([{ name, provider: CREDENTIALS[name].provider, verdict: 'rejected', status: 401 }], new Set())[0].severity;
+  const [parkedPrintful] = at('rejected', new Set(), {}, { PRINTFUL_AUTO_CONFIRM: 'false' });
+  assert.equal(parkedPrintful.severity, 'warning', 'parked Printful fulfillment must not page as critical');
+  const dead = (name) => credentialAlerts([{ name, provider: CREDENTIALS[name].provider, verdict: 'rejected', status: 401 }], new Set(), livePrintfulEnv)[0].severity;
   for (const name of ['STRIPE_SECRET_KEY', 'PRINTFUL_API_TOKEN', 'RESEND_API_KEY', 'TWILIO_AUTH_TOKEN', 'GH_PAT']) assert.equal(dead(name), 'critical', name);
   for (const name of ['VERCEL_TOKEN', 'ANTHROPIC_API_KEY', 'XAI_API_KEY']) assert.equal(dead(name), 'warning', name);
   const [closed] = at('accepted', new Set([first.payload.problem_key]));

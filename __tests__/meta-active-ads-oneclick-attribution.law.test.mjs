@@ -267,4 +267,38 @@ test('duplicated Meta ad creative 120249477013670539 is seeded and meta-leads au
   const webhook = read('pages/api/webhooks/meta-leads.js');
   assert.match(webhook, /\.from\('club_invite_ad_offer_map'\)\s*\.upsert\(/);
   assert.match(webhook, /onConflict:\s*'ad_or_campaign_id',\s*ignoreDuplicates:\s*true/);
+  assert.match(webhook, /source:\s*'auto_inferred'/);
+});
+
+test('resolveKingsClubAdOfferWithMap auto-registers unmapped Website Conversion Meta ads with source=auto_inferred without clobbering operator rows', async () => {
+  const upserts = [];
+  const db = {
+    from(table) {
+      assert.equal(table, 'club_invite_ad_offer_map');
+      return {
+        select() {
+          return {
+            in() {
+              return { limit: () => Promise.resolve({ data: [] }) };
+            },
+          };
+        },
+        upsert(row, opts) {
+          upserts.push({ row, opts });
+          return Promise.resolve({ error: null });
+        },
+      };
+    },
+  };
+  const res = await resolveKingsClubAdOfferWithMap(db, {
+    utmSource: 'fb',
+    utmContent: '120249999999999999',
+    utmCampaign: 'New Leads Ad - Nightly 35K Trailer v7',
+  });
+  assert.equal(res.offerType, 'ticket35');
+  assert.equal(upserts.length, 1);
+  assert.equal(upserts[0].row.ad_or_campaign_id, '120249999999999999');
+  assert.equal(upserts[0].row.offer_type, 'ticket35');
+  assert.equal(upserts[0].row.source, 'auto_inferred');
+  assert.deepEqual(upserts[0].opts, { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true });
 });
