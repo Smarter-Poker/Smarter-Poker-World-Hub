@@ -2067,7 +2067,7 @@ jobs:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
             run: |
               node --test __tests__/offerwall-payout-safety-postgres.test.mjs __tests__/micro-task-reminders-postgres.test.mjs
-              node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs
+              node --experimental-vm-modules --test __tests__/every-partner-practice-run.law.test.mjs __tests__/micro-tasks-money-audit.law.test.mjs
 
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:
