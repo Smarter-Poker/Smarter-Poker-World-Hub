@@ -105,7 +105,7 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
     if (!item && !catalogRow) {
       return { statusCode: 404, body: { ok: false, ticket: null, error: 'Open This Task First, Then Ask For Help With It.' } };
     }
-    const firstStart = activityRows
+    const firstStart = (activityRows || [])
       .filter((row) => (row.event === 'start' || row.event === 'click')
         && String(row.provider).toLowerCase() === provider && rawOfferId(provider, row.offer_id) === offerId)
       .map((row) => row.created_at)

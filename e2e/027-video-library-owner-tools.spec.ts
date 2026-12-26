@@ -30,7 +30,7 @@ async function nativeClick(locator: Locator) {
 }
 async function geometry(page: Page) {
     await page.evaluate(() => window.scrollTo(0, 0));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const footer = page.getByRole('navigation', { name: /Video Library Footer/i });
     await expect.poll(() => footer.evaluate(element => Math.abs(element.getBoundingClientRect().bottom - innerHeight))).toBeLessThanOrEqual(1);
     expect(await footer.evaluate(element => getComputedStyle(element).position)).toBe('fixed');

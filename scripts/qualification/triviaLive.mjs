@@ -366,7 +366,9 @@ async function verifyPriorLeave() {
     assert(item.settlementReference && Number.isFinite(settled), `leave-early-defect: match ${prior.matchId} has no settlement reference`);
     assert.notEqual(item.outcome, 'win', `leave-early-defect: the player who left match ${prior.matchId} was paid a ${item.forfeit ? 'forfeit ' : ''}win`);
     assert.equal(item.myAnswerCount, prior.answered, `leave-early-defect: match ${prior.matchId} settled on ${item.myAnswerCount} answers, the leaver committed ${prior.answered}`);
-    assert(item.myCorrect !== null && item.myCorrect <= prior.answered, `leave-early-defect: match ${prior.matchId} scored ${item.myCorrect} for ${prior.answered} answers`);
+    // A player who never finished forfeits, and a forfeit records no score (side_state keeps the count).
+    if (item.forfeit) assert.equal(item.myCorrect, null, `leave-early-defect: match ${prior.matchId} is a forfeit scored ${item.myCorrect}`);
+    else assert(item.myCorrect !== null && item.myCorrect <= prior.answered, `leave-early-defect: match ${prior.matchId} scored ${item.myCorrect} for ${prior.answered} answers`);
     assert(Number.isFinite(deadline) && settled >= deadline - 1000, `leave-early-defect: match ${prior.matchId} settled before its deadline`);
     assert(settled - deadline <= LEAVE_EARLY_SETTLE_WITHIN_MINUTES * 60_000,
         `leave-early-unsettled: match ${prior.matchId} settled ${Math.round((settled - deadline) / 60_000)} minutes after its deadline; the hourly sweep should take at most ${LEAVE_EARLY_SETTLE_WITHIN_MINUTES}`);
@@ -568,6 +570,7 @@ async function playPvp(page, crashes) {
     }
 }
 
+let priorFailure = null;
 try {
     const health = await (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(20_000) })).json();
     report.health = { commitSha: health.commitSha, deploymentId: health.deploymentId };
@@ -581,7 +584,10 @@ try {
     report.fixtureUserId = assertTriviaPvpQaUser(who.data.user);
     session = signedIn.data.session;
     pass('Isolated Trivia PvP fixture signed in without a password', { userId: report.fixtureUserId });
-    if (leaveEarly) await verifyPriorLeave();
+    // A settled match that looks wrong is reported at the end, after tonight's games. Stopping here
+    // left no new match behind, so six nights (Dec 20 to 25) read the same one and played nothing.
+    // One still unsettled stops now: opening the PvP page would settle it.
+    if (leaveEarly) await verifyPriorLeave().catch((error) => { if (!report.priorLeave) throw error; priorFailure = error; });
 
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
@@ -598,10 +604,11 @@ try {
     if (mode === 'nightly') await playNightly(page, crashes);
     else await playPvp(page, crashes);
     if (leaveEarly) await playLeaveEarly(context, crashes);
+    if (priorFailure) throw priorFailure;
     report.status = 'passed';
 } catch (error) {
     report.status = 'failed';
-    report.error = error.message;
+    report.error = priorFailure && error !== priorFailure ? `${priorFailure.message}; then ${error.message}` : error.message;
     process.exitCode = 1;
 } finally {
     if (browser) await browser.close();

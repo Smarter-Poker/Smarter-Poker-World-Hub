@@ -864,6 +864,15 @@ inviter's 10 chips). Why each broke:
 `__tests__/every-door-asks-one-rule.law.test.mjs`,
 `__tests__/one-phone-has-one-spelling.law.test.mjs` and the browser spec.
 
+**A signup is held on the ACCOUNT before a door waits on anything (2026-12-25).**
+Facebook may share no email. `/auth/callback` then calls `holdSocialSignup`
+(`src/lib/auth/noEmailSignup.mjs`) before it asks for one, and the emailed link
+returns to `/auth/callback`. It used to save nothing and return to the front
+page, losing the invite and Step 2 (the age check). Storage, cookies and the
+address do not reach the browser a link opens in. Why it broke:
+`docs/changelog/2026-12-25-a-signup-with-no-email-keeps-its-invite.md`. Pinned by
+`__tests__/a-signup-with-no-email-keeps-its-invite.law.test.mjs`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.

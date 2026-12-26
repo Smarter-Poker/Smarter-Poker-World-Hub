@@ -272,6 +272,8 @@ export default async function handler(req, res) {
     offers: guidance.offers,
     completed: feed.completed,
     inProgress: feed.inProgress,
+    // A history that could not be read is not an empty one: a page keeps what it holds.
+    historyKnown: ledgerRows !== null && activityRows !== null,
     starters: guidance.starters,
     goal: guidance.goal,
     because: guidance.because,

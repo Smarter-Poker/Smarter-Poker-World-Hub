@@ -644,7 +644,7 @@ export function buildUserOfferHistory({
   for (let i = 0; i < keyed.length; i += 1) {
     const { row, prov, oid, status } = keyed[i];
     if (!prov || !SETTLED_STATUSES.has(status)) continue;
-    const key = keyed[i].key || `${prov}:ledger-${i}`;
+    const key = keyed[i].key || (row?.transaction_id ? `${prov}:tx-${row.transaction_id}` : `${prov}:ledger-${i}`);
     const catRow = oid ? catalogByKey.get(key) : null;
     const startedRow = oid ? startedMap.get(key) : null;
     if (oid && !reversedSet.has(key) && !startedRow?.repeatable) {
@@ -794,7 +794,7 @@ export function buildUserOfferHistory({
   };
 }
 
-function stampCatalogRowClickUrl(row, { userId, env }) {
+export function stampCatalogRowClickUrl(row, { userId, env }) {
   const provider = String(row?.provider || '').trim().toLowerCase();
   const offerId = cleanRawOfferId(provider, row?.offer_id || row?.id);
   const rawTracking = String(row?.tracking_url || row?.clickUrl || '').trim();
@@ -1113,7 +1113,7 @@ export async function buildOfferFeed({
           details: isFeaturedPlayerSurvey(withArt) ? '' : taskDetails(withArt),
           ...(catalogIds.has(withArt.id) || isFeaturedPlayerSurvey(withArt)
             ? {}
-            : { listingProof: listingProof({ userId, provider: withArt.provider, offerId: withArt.id, diamonds: withArt.payoutDiamonds }, env) }),
+            : { listingProof: listingProof({ userId, provider: withArt.provider, offerId: withArt.id, diamonds: withArt.payoutDiamonds, repeatable: withArt.repeatable === true }, env) }),
           // Replaces the partner's own score, which is not a player rating.
           rating: ratingInfo.rating,
           ratingCount: ratingInfo.ratingCount,

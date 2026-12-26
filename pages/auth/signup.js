@@ -95,7 +95,7 @@ import {
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
-import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
+import { signupBirthMonthError, socialProfileValues, US_STATES, renewFinishedSignup } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
@@ -984,6 +984,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         referralEntry.showAccountReferral(enrollment.referral);
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
+      if (enrollment.completed && typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+      if (!current) return;
       if (enrollment.completed) {
         // A Google or Facebook button plays the opening as its sign-in
         // gesture; it plays here only when that one did not.
@@ -1103,6 +1105,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
       await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
       if (clubReferral) {
         setClubCompletion({

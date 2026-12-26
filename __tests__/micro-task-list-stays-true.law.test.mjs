@@ -15,7 +15,7 @@ import offerwallgg from '../src/lib/offerwall/adapters/offerwallgg.mjs';
 import { mapOgadsAdapterOffer } from '../src/lib/offerwall/adapters/ogads.mjs';
 import { normalizeAdmantumOffer } from '../src/lib/offerwall/adapters/admantum.mjs';
 import { appImagePath, fetchAppImage, MAX_ART_BYTES, storableAppImage } from '../src/lib/offerwall/appArt.mjs';
-import { buildOfferFeed, clearOfferFeedCache, normalizeCatalogOfferRows } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { buildOfferFeed, clearOfferFeedCache, normalizeCatalogOfferRows, stampCatalogRowClickUrl } from '../src/lib/offerwall/feed/aggregate.mjs';
 import { feedGuidance } from '../src/lib/offerwall/feed/playerGuidance.mjs';
 import { filterOffersByGeo, markPreviouslyInstalled, offerOpenIn } from '../src/lib/offerwall/feedIntelligence.mjs';
 import { becauseOf, buysFor } from '../src/lib/offerwall/guidance.mjs';
@@ -142,7 +142,23 @@ test('a partner that answers nothing, part of it, or far too little keeps its la
   assert.equal(alive(old), 0, 'a list the partner really emptied does not stay for ever');
   const down = memoryDb();
   down.from = () => ({ select: async () => ({ data: null, error: { message: 'down' } }) });
-  await assert.rejects(refresh(down, answers.empty), /catalog_unread/, 'an unread catalog is not an empty one');
+  await assert.rejects(refresh(down, answers.empty), /micro_task_offers unread/, 'an unread catalog is not an empty one');
+});
+
+test('a refresh that cannot read what players did stops, and changes no task', async () => {
+  // An unread history read as "nobody was ever unpaid", and brought hidden tasks back as Featured.
+  for (const table of ['offerwall_user_activity', 'micro_task_player_ratings']) {
+    const db = memoryDb({ micro_task_offers: [ggRow(1, { status: 'hidden', hidden_reason: 'no_payout' })] });
+    const from = db.from;
+    db.from = (name) => {
+      if (name !== table) return from(name);
+      const q = { select: () => q, order: () => q, limit: () => q, range: () => q, then: (ok) => Promise.resolve({ data: null, error: { message: 'down' } }).then(ok) };
+      return q;
+    };
+    db.rpc = async () => ({ data: null, error: null });
+    await assert.rejects(runMicroTaskSync({ supabase: db, env: GG, fetchImpl: partner([ggOffer(1)]), now: NOW }), new RegExp(`${table} unread`));
+    assert.equal(db.tables.micro_task_offers[0].status, 'hidden');
+  }
 });
 
 test('Offery, AdMantum and OGAds say when their answer is not whole', async () => {
@@ -291,7 +307,7 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
       }) },
       '../../../src/lib/offerwall/activity.mjs': record,
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
-      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {} },
+      '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       '../../../src/lib/offerwall/taskStanding.mjs': standing,
       '../../../src/lib/offerwall/launchInspect.mjs': {
         allowedStoreUrl: () => null, isAllowedPartnerClickHost: () => true, isSafePublicHttpUrl: () => true,

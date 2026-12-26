@@ -583,7 +583,7 @@ test.describe('21. Video Library — YouTube layout, poker first', () => {
       await rail.getByRole('button', { name: /^Watch Later, 0 Videos$/i }).click();
       await expect(page.getByRole('button', { name: 'Sign In To Sync' }).first()).toBeVisible();
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
 });

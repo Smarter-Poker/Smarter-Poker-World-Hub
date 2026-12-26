@@ -276,9 +276,42 @@ export async function lookupListedDiamondsFallback(supabase, { userId, provider,
   return 0;
 }
 
+// MyLead can approve a conversion after it rejected it.
+const APPROVES_AFTER_REJECTING = new Set(['mylead']);
+
+/**
+ * Why a message may not pay, or ''. The ledger keeps one row per transaction AND
+ * kind, and partners do not sign the kind, so a paid task sent again as a
+ * screen-out was a second payment. A reversal can also arrive before its credit.
+ */
+async function alreadyDecided(supabase, event) {
+  if (event.test || !['credit', 'screenout'].includes(event.kind)) return '';
+  const { data, error } = await supabase
+    .from('offerwall_ledger')
+    .select('kind, status')
+    .eq('provider', event.provider)
+    .eq('transaction_id', String(event.transactionId))
+    .limit(10);
+  if (error) throw new Error(`earlier rows unread: ${error.message}`);
+  const rows = data || [];
+  if (rows.some((row) => row.kind === (event.kind === 'credit' ? 'screenout' : 'credit'))) return 'duplicate';
+  if (event.kind === 'credit' && !APPROVES_AFTER_REJECTING.has(event.provider)
+    && rows.some((row) => row.status === 'reversal_without_credit')) return 'already_reversed';
+  return '';
+}
+
 export async function settleWithDatabase(supabase, event, env = process.env) {
   const userId = stableOfferwallUserId(event.userId);
   if (!userId) return { ok: false, status: 'unknown_user', diamonds: 0 };
+
+  let decided;
+  try {
+    decided = await alreadyDecided(supabase, event);
+  } catch (error) {
+    // The partner is asked to send it again, and the stored message waits.
+    return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };
+  }
+  if (decided) return { ok: true, status: decided, diamonds: 0, duplicate: true };
 
   const share = readShare(env, event.provider || '');
   const offerId = event.offerId
