@@ -304,6 +304,18 @@ const SURFACES = [
             return rateLimit(caller.request, caller.limit).ok;
         },
     },
+    {
+        // Unshadowed production home-game join relay outside vercel.json's /api/commander/:path* rewrite.
+        id: 'home games unshadowed join relay', module: 'home-games/joinCodeRelayBudget.mjs',
+        route: 'pages/api/commander-home-join/[code].js', url: '/api/commander-home-join/ABC123',
+        cap: joinRelay.JOIN_RELAY_CAPS.limit, streams: [upTo(joinRelay.JOIN_REQUESTS_PER_PERSON)],
+        ...room(joinRelay.JOIN_RELAY_CAPS, 'JOIN_RELAY_CAPS.room'),
+        uses: 'joinRelayCaller(req, verifiedAccountId(req))',
+        check: (req) => {
+            const caller = joinRelay.joinRelayCaller(req, verifiedAccountId(req));
+            return rateLimit(caller.request, caller.limit).ok;
+        },
+    },
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
     pacedRow(paced.USERNAME_CHECK, 'pages/api/profile/check-username.js', '/api/profile/check-username'),

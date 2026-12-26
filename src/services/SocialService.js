@@ -673,25 +673,6 @@ export class SocialService {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 👤 PROFILE OPERATIONS
-    // ─────────────────────────────────────────────────────────────────────────
-
-    async getProfile(userId) {
-        try {
-            const { data, error } = await this.supabase
-                .from('user_dna_profiles')
-                .select('*')
-                .eq('user_id', userId)
-                .maybeSingle();
-            if (error) throw error;
-            return data || null;
-        } catch (error) {
-            console.warn('Profile fetch error', error);
-            throw error;
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
     // 💬 MESSAGING OPERATIONS (Mock for now)
     // ─────────────────────────────────────────────────────────────────────────
 

@@ -13,6 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
+  APP_SCAN_DIRS,
   DEFAULT_MANIFEST_PATH,
   DEFAULT_REPO_ROOT,
   checkWorldHubSchemaContract,
@@ -52,7 +53,7 @@ test('world-hub-schema-manifest.json covers all 103 live-verified tables and rec
   const retiredRe = new RegExp(`(^|[^a-z])${['sen', 'try'].join('')}`, 'i');
   for (const [tbl, entry] of Object.entries(raw.tables)) {
     assert.ok(
-      entry.source === 'live-supabase-gen-types' || entry.source === 'supabase/migrations',
+      entry.source === 'live-supabase-gen-types',
       `table ${tbl} must record a valid source, got ${entry.source}`
     );
     assert.ok(Array.isArray(entry.columns) && entry.columns.length > 0, `table ${tbl} must list columns`);
@@ -63,14 +64,14 @@ test('world-hub-schema-manifest.json covers all 103 live-verified tables and rec
   }
 });
 
-test('real World Hub pages/api passes the strict schema contract with zero phantom columns', () => {
+test('every app folder passes the strict schema contract with zero phantom columns or tables', () => {
   const result = checkWorldHubSchemaContract({
     repoRoot: DEFAULT_REPO_ROOT,
     manifestPath: DEFAULT_MANIFEST_PATH,
-    scanDirs: ['pages/api'],
+    scanDirs: [...APP_SCAN_DIRS],
     strictManifest: true,
   });
-  assert.ok(result.scannedFiles > 100, `expected >100 scanned API files, got ${result.scannedFiles}`);
+  assert.ok(result.scannedFiles > 4000, `expected >4000 scanned files, got ${result.scannedFiles}`);
   assert.deepEqual(result.violations, []);
   assert.equal(result.ok, true);
 });
@@ -146,6 +147,17 @@ test('negative cases: phantom columns in select, eq, order, or, and update/inser
     assert.equal(v.file, 'pages/api/test-bad.js');
     assert.ok(v.line > 0);
   }
+});
+
+test('a column list or row held in a constant, a cast, and an unknown table are all read (2026-12-26)', () => {
+  const tables = new Map([['tilt_journal', new Set(['id', 'user_id', 'intensity'])]]);
+  const bad = (src, opts) => scanSourceForViolations(src, 'src/x.tsx', tables, new Set(), opts).map((v) => v.key);
+  assert.deepEqual(bad(`const COLS = 'id, board'; db.from('tilt_journal').select(COLS)`), ['tilt_journal.board']);
+  assert.deepEqual(bad(`const row = { user_id: u, article_url: x };\ndb.from('tilt_journal').upsert(row, { onConflict: 'id' })`), ['tilt_journal.article_url']);
+  assert.deepEqual(bad(`(db.from('tilt_journal') as any).insert({ outcome: 1 })`), ['tilt_journal.outcome']);
+  assert.deepEqual(bad(`db.from('no_such_table').select('id')`, { reportUnknownTables: true }), ['no_such_table.*']);
+  // The nearest constant of that name is the one the call uses.
+  assert.deepEqual(bad(`function a(){ const c = 'id, gone'; }\nfunction b(){ const c = 'id'; db.from('tilt_journal').select(c); }`), []);
 });
 
 test('CLI exits 0 on valid directory and exits 1 on phantom column fixture', () => {

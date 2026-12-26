@@ -51,15 +51,13 @@ export async function addToReadLater(userId, articleId, articleData = {}) {
         user_id: userId,
         article_id: articleId,
         article_title: articleData.title || null,
-        article_url: articleData.url || null,
-        source: articleData.source || null,
-        thumbnail_url: articleData.thumbnail || null
+        article_source: articleData.source || null
     };
 
     try {
         let { data, error } = await supabase
             .from('news_read_later')
-            .upsert(row, { onConflict: 'user_id,article_id' })
+            .upsert(row, { onConflict: 'user_id,article_id', ignoreDuplicates: true })
             .select()
             .maybeSingle();
 

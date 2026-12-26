@@ -2295,8 +2295,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         position: 'sticky',
                         top: 0,
                         zIndex: 40,
-                        background: 'rgba(11, 21, 32, 0.96)',
-                        borderBottom: '1px solid #1b2c3d',
+                        background: 'linear-gradient(180deg, rgba(18, 34, 52, 0.97) 0%, rgba(8, 16, 26, 0.97) 100%)',
+                        borderBottom: '1px solid rgba(134, 218, 255, 0.38)',
+                        boxShadow: '0 1px 0 rgba(116, 223, 255, 0.16), 0 10px 22px rgba(0, 0, 0, 0.45)',
                         padding: '12px 18px',
                         paddingTop: 'calc(12px + env(safe-area-inset-top, 0px))',
                         boxSizing: 'border-box',
@@ -2310,12 +2311,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                         <Link
                             href="/hub/magazine"
-                            style={{
-                                color: '#4fc1b3',
-                                fontSize: '13px',
-                                fontWeight: 800,
-                                textDecoration: 'none',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '13px', fontWeight: 800 }}
                         >
                             &larr; All Issues
                         </Link>
@@ -2336,32 +2333,16 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         <button
                             type="button"
                             onClick={() => setViewMode('flipbook')}
-                            style={{
-                                background: viewMode === 'flipbook' ? '#4fc1b3' : '#102131',
-                                color: viewMode === 'flipbook' ? '#05070a' : '#ffffff',
-                                border: '1px solid #1b2c3d',
-                                borderRadius: 0,
-                                padding: '7px 12px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
+                            className={`sd-button${viewMode === 'flipbook' ? ' sd-primary' : ''}`}
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             {singlePageViewport ? 'Magazine Page View' : 'Two-Page Flipbook'}
                         </button>
                         <button
                             type="button"
                             onClick={openReaderAtCurrentPage}
-                            style={{
-                                background: viewMode === 'reader' ? '#4fc1b3' : '#102131',
-                                color: viewMode === 'reader' ? '#05070a' : '#ffffff',
-                                border: '1px solid #1b2c3d',
-                                borderRadius: 0,
-                                padding: '7px 12px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
+                            className={`sd-button${viewMode === 'reader' ? ' sd-primary' : ''}`}
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             Article Reader View
                         </button>
@@ -2370,16 +2351,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         <button
                             type="button"
                             onClick={() => setTocOpen((o) => !o)}
-                            style={{
-                                background: '#05070a',
-                                color: '#60a5fa',
-                                border: '1px solid #60a5fa',
-                                borderRadius: 0,
-                                padding: '7px 12px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             Table Of Contents
                         </button>
@@ -2388,16 +2361,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             <button
                                 type="button"
                                 onClick={() => setZoomed((z) => !z)}
-                                style={{
-                                    background: zoomed ? '#60a5fa' : '#05070a',
-                                    color: zoomed ? '#05070a' : '#9fb3c8',
-                                    border: '1px solid #1b2c3d',
-                                    borderRadius: 0,
-                                    padding: '7px 11px',
-                                    fontSize: '12.5px',
-                                    fontWeight: 800,
-                                    cursor: 'pointer',
-                                }}
+                                className={`sd-button${zoomed ? ' sd-primary' : ''}`}
+                                style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                             >
                                 {zoomed ? 'Reset Zoom 100%' : 'Zoom In 135%'}
                             </button>
@@ -2407,16 +2372,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             type="button"
                             onClick={toggleBookmarkCurrentPage}
                             aria-pressed={isCurrentPageBookmarked}
-                            style={{
-                                background: isCurrentPageBookmarked ? '#102131' : '#05070a',
-                                color: isCurrentPageBookmarked ? '#4fc1b3' : '#ffffff',
-                                border: `1px solid ${isCurrentPageBookmarked ? '#4fc1b3' : '#1b2c3d'}`,
-                                borderRadius: 0,
-                                padding: '7px 11px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             {isCurrentPageBookmarked ? '\u2605 Bookmarked' : '\u2606 Bookmark Page'}
                         </button>
@@ -2431,16 +2388,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         setAudioBarOpen((open) => !open);
                                     }
                                 }}
-                                style={{
-                                    background: audioStatus === 'playing' ? '#4fc1b3' : '#05070a',
-                                    color: audioStatus === 'playing' ? '#05070a' : '#60a5fa',
-                                    border: '1px solid #60a5fa',
-                                    borderRadius: 0,
-                                    padding: '7px 11px',
-                                    fontSize: '12.5px',
-                                    fontWeight: 800,
-                                    cursor: 'pointer',
-                                }}
+                                className={`sd-button${audioStatus === 'playing' ? ' sd-primary' : ''}`}
+                                style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                             >
                                 {audioStatus === 'playing' ? 'Listening...' : 'Listen To Issue'}
                             </button>
@@ -2449,16 +2398,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         <button
                             type="button"
                             onClick={handleShareCurrentPage}
-                            style={{
-                                background: '#05070a',
-                                color: shareCopied ? '#4fc1b3' : '#ffffff',
-                                border: `1px solid ${shareCopied ? '#4fc1b3' : '#1b2c3d'}`,
-                                borderRadius: 0,
-                                padding: '7px 11px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             {shareCopied ? `Copied Page ${activePageNumber}` : `Share Page ${activePageNumber}`}
                         </button>
@@ -2467,16 +2408,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         <a
                             href={pdfDownloadHref}
                             onClick={handlePdfDownloadClick}
-                            style={{
-                                background: '#05070a',
-                                color: '#4fc1b3',
-                                border: '1px solid #4fc1b3',
-                                borderRadius: 0,
-                                padding: '7px 11px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                textDecoration: 'none',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             Download PDF
                         </a>
@@ -2494,16 +2427,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
 
                         <Link
                             href={printHref}
-                            style={{
-                                background: '#102131',
-                                color: '#4fc1b3',
-                                border: '1px solid #4fc1b3',
-                                borderRadius: 0,
-                                padding: '7px 12px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                textDecoration: 'none',
-                            }}
+                            className="sd-button"
+                            style={{ padding: '6px 12px', fontSize: '12.5px', fontWeight: 800 }}
                         >
                             Print / Save PDF
                         </Link>
@@ -2514,8 +2439,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     role="region"
                     aria-label="Magazine Search, Reading Progress And Bookmarks Toolbar"
                     style={{
-                        background: '#081018',
-                        borderBottom: '1px solid #1b2c3d',
+                        background: 'linear-gradient(180deg, #0a1522 0%, #060d16 100%)',
+                        borderBottom: '1px solid rgba(134, 218, 255, 0.22)',
                         padding: '10px 18px',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2545,8 +2470,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 style={{
                                     flex: 1,
                                     minWidth: 0,
-                                    background: '#05070a',
-                                    border: '1px solid #1b2c3d',
+                                    background: 'linear-gradient(180deg, #03070c 0%, #0a1420 100%)',
+                                    border: '1px solid rgba(134, 218, 255, 0.35)',
+                                    boxShadow: 'inset 0 2px 6px rgba(0, 0, 0, 0.6)',
                                     borderRadius: 0,
                                     padding: '7px 12px',
                                     color: '#ffffff',
@@ -2558,16 +2484,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery('')}
-                                    style={{
-                                        background: '#102131',
-                                        border: '1px solid #1b2c3d',
-                                        color: '#4fc1b3',
-                                        borderRadius: 0,
-                                        padding: '7px 11px',
-                                        fontSize: '12px',
-                                        fontWeight: 800,
-                                        cursor: 'pointer',
-                                    }}
+                                    className="sd-button"
+                                    style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}
                                 >
                                     Clear
                                 </button>
@@ -2582,16 +2500,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         setResumedFromPage(null);
                                         handleTocItemSelect(1);
                                     }}
-                                    style={{
-                                        background: '#4fc1b3',
-                                        color: '#05070a',
-                                        border: 'none',
-                                        borderRadius: 0,
-                                        padding: '6px 14px',
-                                        fontSize: '12px',
-                                        fontWeight: 900,
-                                        cursor: 'pointer',
-                                    }}
+                                    className="sd-button sd-primary"
+                                    style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}
                                 >
                                     {`Reopened At Page ${resumedFromPage}. Start At The Cover`} &rarr;
                                 </button>
@@ -2607,16 +2517,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                             key={bPage}
                                             type="button"
                                             onClick={() => handleTocItemSelect(bPage)}
-                                            style={{
-                                                background: bPage === activePageNumber ? '#4fc1b3' : '#102131',
-                                                color: bPage === activePageNumber ? '#05070a' : '#4fc1b3',
-                                                border: '1px solid #4fc1b3',
-                                                borderRadius: 0,
-                                                padding: '4px 10px',
-                                                fontSize: '11.5px',
-                                                fontWeight: 800,
-                                                cursor: 'pointer',
-                                            }}
+                                            className={`sd-button${bPage === activePageNumber ? ' sd-primary' : ''}`}
+                                            style={{ padding: '6px 12px', fontSize: '11.5px', fontWeight: 800 }}
                                         >
                                             {`\u2605 P.${bPage}`}
                                         </button>
@@ -2640,16 +2542,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         onClick={() => {
                                             handleTocItemSelect(m.pageNumber);
                                         }}
-                                        style={{
-                                            background: '#0b1520',
-                                            border: '1px solid #60a5fa',
-                                            color: '#ffffff',
-                                            borderRadius: 0,
-                                            padding: '5px 11px',
-                                            fontSize: '12px',
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                        }}
+                                        className="sd-button"
+                                        style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}
                                     >
                                         {`P.${m.pageNumber}: ${m.label}`}
                                     </button>
@@ -2881,8 +2775,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 maxWidth: '760px',
                                 margin: '0 auto 12px auto',
                                 padding: '8px 12px',
-                                background: '#0b1520',
-                                border: '1px solid #1b2c3d',
+                                background: 'linear-gradient(180deg, #0e1c2c 0%, #08111c 100%)',
+                                border: '1px solid rgba(134, 218, 255, 0.28)',
                                 borderRadius: 0,
                                 fontSize: '12.5px',
                                 fontWeight: 700,
@@ -2893,17 +2787,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             <button
                                 type="button"
                                 onClick={openReaderAtCurrentPage}
-                                style={{
-                                    flexShrink: 0,
-                                    background: '#4fc1b3',
-                                    color: '#05070a',
-                                    border: 'none',
-                                    borderRadius: 0,
-                                    padding: '6px 12px',
-                                    fontSize: '12px',
-                                    fontWeight: 900,
-                                    cursor: 'pointer',
-                                }}
+                                className="sd-button sd-primary"
+                                style={{ flexShrink: 0, padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}
                             >
                                 Open Reader View
                             </button>

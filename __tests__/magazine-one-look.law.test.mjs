@@ -63,3 +63,19 @@ test('ONE LOOK 4: magazine headers open with the wordmark, and phones dim the ar
     assert.match(phone, /\.wordmarkTitle \.scene \{[^}]*opacity: 0\.3\d/, 'the art is dimmed on phones');
     assert.match(phone, /\.wordmarkTitle \.copy \{[^}]*text-shadow/, 'the copy carries a dark halo on phones');
 });
+
+// Dan, 2026-12-24 ("FIX AND FINISH EVERYTHING THAT IS STILL NEEDED WITH THE
+// MAGAZINE"): the issue page's own toolbar still had flat, hand-painted teal
+// buttons. Every control in the sticky reader header and the search row uses
+// the shared chrome .sd-button, with .sd-primary for the active choice.
+test('ONE LOOK 5: the issue toolbar uses the shared chrome controls, not flat painted buttons', () => {
+    const src = read('pages/hub/magazine/[issue].js');
+    const start = src.indexOf("position: 'sticky'");
+    const end = src.indexOf('{speechSupported && audioBarOpen && activeAudioChapter && (');
+    assert.ok(start > 0 && end > start, 'the reader header and search row are found');
+    const toolbar = src.slice(start, end);
+    assert.doesNotMatch(toolbar, /cursor: 'pointer'/, 'no hand-styled button is left in the toolbar');
+    assert.doesNotMatch(toolbar, /#4fc1b3/i, 'the older flat teal is gone from the toolbar');
+    assert.match(toolbar, /className=\{`sd-button\$\{viewMode === 'flipbook' \? ' sd-primary' : ''\}`\}/, 'the active view lights up');
+    assert.ok((toolbar.match(/sd-button/g) || []).length >= 12, 'every toolbar control is a chrome button');
+});

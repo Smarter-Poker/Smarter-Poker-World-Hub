@@ -912,6 +912,20 @@ escape is written by hand. The same fault was fixed in one route on 2026-08-04 a
 copied into eight more, because the fix was a line and not a rule. Pinned by
 `__tests__/an-email-is-matched-exactly.law.test.mjs`.
 
+## 10.87 A SAVE THE PLAYER IS TOLD ABOUT WAS SAVED (2026-12-26)
+
+Supabase answers a refused write with `{ error }`; it does not throw. Never log that
+error and then show success: `if (error) throw error`, then the message. An UPDATE no
+row rule allows is worse: it changes 0 rows and returns no error. A browser never
+inserts into `notifications`; the database or a server route writes the notice.
+Column and table names in `pages`, `src` and `lib` are checked against
+`scripts/ci/world-hub-schema-manifest.json`, a copy of the LIVE schema, never built
+from migration files. Refresh it as the header of
+`scripts/ci/check-world-hub-schema-contract.mjs` says. Why each broke:
+`docs/changelog/2026-12-26-a-save-the-player-is-told-about-was-saved.md`. Pinned by
+`__tests__/a-save-the-player-is-told-about-was-saved.law.test.mjs` and
+`scripts/ci/test-world-hub-schema-contract.mjs`.
+
 ## 10.9 NEVER SCHEDULE ANYTHING ON THE CLAUDE SCHEDULER (Dan, 2026-09-04, BINDING)
 
 **Dan, verbatim: "IF YOU ARE SCHEDULING ANYTHING TO 'RUN ON CLAUDE SCHEDULER'

@@ -45,9 +45,10 @@ const GAME_LABELS = {
 
 export default function PlayerWaitlistPage() {
   const router = useRouter();
-  const { venueId } = router.query;
+  const { venueId, game: requestedGameParam } = router.query;
 
   const [venue, setVenue] = useState(null);
+  const [liveGamesList, setLiveGamesList] = useState([]);
   const [waitlistColumns, setWaitlistColumns] = useState([]);
   const [myEntries, setMyEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -95,6 +96,7 @@ export default function PlayerWaitlistPage() {
         ![401, 403, 404].includes(waitlistRes?.status) && (feed?.venue_id == null || String(feed.venue_id) === String(venueId));
       setMissing([403, 404].includes(publicRes?.status) || [403, 404].includes(waitlistRes?.status) || (room && !accessible));
       setVenue(accessible ? room.venue : null);
+      setLiveGamesList(accessible && Array.isArray(room?.live_games) ? room.live_games : []);
       setReason(board.reason);
       setWaitlistColumns(board.columns.map(col => ({ ...col, label: `${GAME_LABELS[col.gameType] || col.gameType.toUpperCase()} ${col.stakes}` })));
       if (!accessible) { setMyEntries([]); setResults([]); return; }
@@ -215,6 +217,30 @@ export default function PlayerWaitlistPage() {
   const knownJoined = col => results.some(r => queueKey(r.gameType, r.stakes) === queueKey(col.gameType, col.stakes) && r.status !== 'failed');
   const available = waitlistColumns.filter(col => col.canJoin && !isMyEntry(col.gameType, col.stakes) && !knownJoined(col));
   const retryGames = available.filter(col => results.some(r => r.status === 'failed' && queueKey(r.gameType, r.stakes) === queueKey(col.gameType, col.stakes)));
+
+  // Honor ?game= query preselection when matching an active live game or waitlist column (L-12)
+  const preselectedColumn = (() => {
+    const rawParam = Array.isArray(requestedGameParam) ? requestedGameParam[0] : requestedGameParam;
+    const token = typeof rawParam === 'string' ? rawParam.trim() : '';
+    if (!token || waitlistColumns.length === 0) return null;
+    const lower = token.toLowerCase();
+    const matchedLiveGame = liveGamesList.find((g) => String(g?.id || '').toLowerCase() === lower);
+    const targetKey = matchedLiveGame ? queueKey(matchedLiveGame.game_type, matchedLiveGame.stakes) : null;
+    return waitlistColumns.find((col) => {
+      const colKey = queueKey(col.gameType, col.stakes);
+      if (targetKey && colKey === targetKey) return true;
+      if (String(col.gameId || col.id || '').toLowerCase() === lower) return true;
+      if (colKey.toLowerCase() === lower) return true;
+      if (String(col.label || '').toLowerCase() === lower) return true;
+      if (`${col.gameType}-${col.stakes}`.toLowerCase() === lower) return true;
+      if (String(col.gameType || '').toLowerCase() === lower) return true;
+      return false;
+    }) || null;
+  })();
+
+  const orderedColumns = preselectedColumn
+    ? [preselectedColumn, ...waitlistColumns.filter((c) => c !== preselectedColumn)]
+    : waitlistColumns;
 
   async function joinGames(selection) {
     const games = selection.filter(col => available.includes(col));
@@ -437,6 +463,28 @@ export default function PlayerWaitlistPage() {
           );
         })()}
 
+        {/* ═══ PRESELECTED GAME CALLOUT (?game=) ═══ */}
+        {preselectedColumn && (
+          <div style={{ padding: '8px 16px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 8, border: '1px solid #86DAFF', background: 'rgba(12, 85, 192, 0.2)' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#86DAFF', letterSpacing: '0.8px' }}>Selected Game</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#F2F7FF' }}>{preselectedColumn.label}</div>
+              </div>
+              {preselectedColumn.canJoin && !isMyEntry(preselectedColumn.gameType, preselectedColumn.stakes) && !knownJoined(preselectedColumn) && (
+                <button
+                  type="button"
+                  onClick={() => joinGames([preselectedColumn])}
+                  disabled={joiningAll}
+                  style={{ ...S.joinBtn, width: 'auto', padding: '8px 16px', ...(joiningAll ? S.joinBtnDisabled : {}) }}
+                >
+                  Join Selected Game
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ═══ JOIN ALL BUTTON ═══ */}
         {available.length > 1 && !retryGames.length && (
           <div style={S.joinAllArea}>
@@ -466,12 +514,13 @@ export default function PlayerWaitlistPage() {
         ) : (
           <div style={S.columnsArea}>
             <div style={S.columnsGrid}>
-              {waitlistColumns.map((col) => {
+              {orderedColumns.map((col) => {
                 const myEntry = isMyEntry(col.gameType, col.stakes);
                 const isJoining = joiningAll;
+                const isPreselected = preselectedColumn === col;
 
                 return (
-                  <div key={col.label} style={S.column}>
+                  <div key={col.label} style={{ ...S.column, ...(isPreselected ? { borderColor: '#86DAFF', boxShadow: '0 0 18px rgba(134, 218, 255, 0.25)' } : {}) }}>
                     {/* Gold gradient header */}
                     <div style={S.columnHeader}>{col.label}{col.kind === 'interest' && <span style={{ display: 'block', fontSize: 13 }}>Interest List</span>}</div>
 

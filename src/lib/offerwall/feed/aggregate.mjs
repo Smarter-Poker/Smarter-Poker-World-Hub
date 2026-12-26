@@ -1146,6 +1146,12 @@ export async function buildOfferFeed({
     catalogNormalized.map((offer) => [offer.id, withFirstPartyHeroImage(offer)]),
   );
 
+  // A click records the category at launch. Use current guidance when available
+  // without changing the original activity, payout or credit status.
+  const historyCategory = (item) => {
+    const current = offerById.get(item.id) || catalogOfferById.get(item.id);
+    return current?.category && current.category !== 'other' ? current.category : item.category;
+  };
   const inProgress = history.inProgress.map((item) => {
     const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
     const source = offerById.get(item.id) || catalogOfferById.get(item.id) || null;
@@ -1161,6 +1167,7 @@ export async function buildOfferFeed({
     }
     return {
       ...item,
+      category: historyCategory(item),
       typicalCreditMinutes,
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
@@ -1211,7 +1218,7 @@ export async function buildOfferFeed({
   const value = {
     featured: pinned.featured,
     offers,
-    completed: history.completed,
+    completed: history.completed.map((item) => ({ ...item, category: historyCategory(item) })),
     inProgress,
     failures: effectiveFailures,
     providers,

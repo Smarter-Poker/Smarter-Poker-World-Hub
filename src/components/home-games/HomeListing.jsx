@@ -16,6 +16,7 @@ function ListingEditor({ groupId }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [confirmPrompt, setConfirmPrompt] = useState('');
   const operation = useRef(null);
   async function run(changes) {
     if (operation.current) return;
@@ -83,11 +84,24 @@ function ListingEditor({ groupId }) {
         </label>)}
       </div>)}
       <button type="button" className={action} onClick={() => {
-        if (saved.listed !== form.listed && !window.confirm(form.listed
-          ? 'Publish Your Social Page And Show This Group In Poker Near Me?'
-          : 'Pause Public Discovery And Unlist The Social Page?')) return;
+        if (saved.listed !== form.listed) {
+          setConfirmPrompt(form.listed
+            ? 'Publish Your Social Page And Show This Group In Poker Near Me?'
+            : 'Pause Public Discovery And Unlist The Social Page?');
+          return;
+        }
         void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
       }}>Save And Confirm Listing</button>
+      {confirmPrompt && <div role="dialog" aria-modal="true" aria-label="Confirm Listing Change" className="rounded-xl border border-[#445E77] bg-[#0A1829] p-4 mt-3 space-y-3">
+        <p className="text-sky-100">{confirmPrompt}</p>
+        <div className="flex gap-2">
+          <button type="button" className="sd-button" onClick={() => setConfirmPrompt('')}>Cancel</button>
+          <button type="button" className={action} onClick={() => {
+            setConfirmPrompt('');
+            void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
+          }}>Confirm Listing Change</button>
+        </div>
+      </div>}
     </fieldset>}
     {!busy && !form && <button type="button" className={action} onClick={() => run(null)}>Reload Listing</button>}
     <p role="status">{busy ? 'Checking Listing' : status}</p>

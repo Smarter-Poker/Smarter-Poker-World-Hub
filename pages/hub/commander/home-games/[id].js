@@ -425,13 +425,17 @@ export default function HomeGameDetailPage() {
 
     async function loadReviews() {
       setReviewsLoading(true);
+      const token = (await getFreshAccessToken()) || getAccessToken();
+      const reviewHeaders = token ? { Authorization: `Bearer ${token}` } : {};
       // PERF 2026-08-24: these requests are independent of one another
       // and were awaited one at a time, so the reviews block cost the SUM of
       // five round-trips. In parallel it costs the slowest one. allSettled so
       // a single failing event no longer discards the other four's reviews.
       const settled = await Promise.allSettled(
         reviewKey.split(',').map(gameId =>
-          fetch(`/api/commander/home-games/events/${gameId}/reviews`)
+          fetch(`/api/commander/home-games/events/${encodeURIComponent(gameId)}/reviews`, {
+            headers: reviewHeaders,
+          })
             .then(res => {
               if (!res.ok) throw new Error(`Request Failed (${res.status})`);
               return res.json();
@@ -1199,14 +1203,14 @@ export default function HomeGameDetailPage() {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-full bg-[#22D3EE]/10 flex items-center justify-center">
-                          {review.profiles?.avatar_url ? (
+                          {!review.is_anonymous && review.profiles?.avatar_url ? (
                             <img src={review.profiles.avatar_url} alt="" width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover" />
                           ) : (
                             <Users className="w-4 h-4 text-[#22D3EE]" />
                           )}
                         </div>
                         <span className="font-medium text-white text-sm">
-                          {review.is_anonymous ? 'Anonymous' : (review.profiles?.display_name || 'Player')}
+                          {review.is_anonymous ? 'Anonymous' : (review.reviewer_name || review.profiles?.display_name || 'Player')}
                         </span>
                       </div>
                       <div className="flex items-center gap-1">
