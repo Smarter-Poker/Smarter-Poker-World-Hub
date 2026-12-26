@@ -1,0 +1,35 @@
+name: Frozen Build Gives Way
+
+# Once per merge, never on a timer: a production build ahead of this merge that has been
+# stuck at Vercel's own download for five minutes is cancelled, so this merge can build.
+# It starts, repeats and approves no build. Why and limits: scripts/ci/frozen-build-gives-way.mjs
+# Law: __tests__/a-frozen-build-ends.law.test.mjs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
+jobs:
+  give-way:
+    name: A frozen build gives way to this merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node scripts/ci/frozen-build-gives-way.mjs
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
