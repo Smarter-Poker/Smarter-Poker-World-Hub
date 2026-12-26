@@ -89,6 +89,18 @@ export function mayBeginSocialSignup(user, now = Date.now()) {
         || (['google', 'facebook'].includes(user?.app_metadata?.provider) && !user.email);
 }
 
+/**
+ * Step 2 is finished on the server, but this browser's session still says it is
+ * owed until its token renews, up to an hour later. Renew it now, so nothing here
+ * asks the player for it again. Never rejects, and never holds a player for long.
+ */
+export async function renewFinishedSignup(auth, limitMs = 4000) {
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+    await Promise.race([Promise.resolve().then(() => auth.refreshSession()).catch(() => null), late]);
+    clearTimeout(timer);
+}
+
 /** Whitelist the Social Signup values before either persistent write. */
 export function socialProfileValues(data, today = new Date()) {
     const ageError = signupBirthMonthError(data?.birthMonth, data?.birthYear, data?.ageConfirmed === true, today);

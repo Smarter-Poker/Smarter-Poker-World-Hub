@@ -308,6 +308,17 @@ test('a Facebook account with no email: the invite is held first, and the link c
   await expectShown(page, ['opening', 'step-2']);
 });
 
+test('a player who left Step 2 and opens the World Hub goes back to it, not to the offer', async ({ page, context }) => {
+  const session = newSession({ club_invite_code: 'ABC1234' });
+  Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+  await stage(context, session);
+  await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/verify-phone?welcome=1' } }));
+  await page.goto('/hub');
+  await page.waitForURL(/\/auth\/signup\?profile=social/);
+  await expect(page.locator('#signup-alias')).toBeVisible();
+  await expectShown(page, ['opening', 'step-2']);
+});
+
 test('back on the Reddit page from Google: the opening, then the bonus, never the signup form', async ({ page, context }) => {
   await stage(context, newSession());
   let asked = 0;

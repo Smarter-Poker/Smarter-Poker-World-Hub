@@ -21,6 +21,8 @@ invite on record or finished Step 2.
 | The callback returned to ask for the email before Step 2 was begun, and `begin` is what puts the referral, the destination and the owed step on the account | `holdSocialSignup` runs first; no link is sent until it is saved | law test, browser case |
 | `updateUser({ email })` named no return address, so the link used the site root | `emailRedirectTo` is `/auth/callback?signup_profile=1` | law test, browser case |
 | The server lets Step 2 begin only in an account's first ten minutes | An account with no email has never finished signing up, so it may always begin | law test |
+| The World Hub sent a player who had left Step 2 to the phone offer: 4 of 18 verified a phone with no age on record | `hubFirstScreen` answers Step 2 first | law test, browser case |
+| The browser kept saying Step 2 was owed for up to an hour after it was finished, so the Hub went on asking for an alias | `renewFinishedSignup` when it ends | law test |
 | The provider's error text was shown as it came | `attachEmailError`, and a 60 second wait shown on the button | law test, browser case |
 
 A test did cover this door. It read the source for `updateUser({ email })` and so

@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { attachEmailError, attachEmailReturnUrl, heldSignupNext, holdSocialSignup } from '../src/lib/auth/noEmailSignup.mjs';
-import { mayBeginSocialSignup, isNewSocialSignup } from '../src/lib/signupProfileDetails.mjs';
+import { mayBeginSocialSignup, isNewSocialSignup, renewFinishedSignup } from '../src/lib/signupProfileDetails.mjs';
+import { STEP_2_PATH, hubFirstScreen, owesSignupDetails, prepareSignInFirstScreen } from '../src/lib/firstStops.mjs';
 import { referralDestination } from '../src/lib/signupReferralAccount.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -79,4 +80,30 @@ test('a player never reads the provider\'s own error text', () => {
     assert.match(attachEmailError({ code: 'email_address_invalid' }), /Valid Email Address/);
     assert.match(attachEmailError(new Error('Failed to fetch')), /Could Not Send The Link/);
     assert.match(attachEmailError(undefined), /Could Not Send The Link/);
+});
+
+test('a player who left Step 2 is sent back to it, never past it to an offer', async () => {
+    const user = (app) => ({ id: 'p1', created_at: '2026-12-25T18:00:00Z', app_metadata: { provider: 'facebook', ...app }, user_metadata: { club_invite_code: 'ABC1234' } });
+    const readSteps = async () => assert.fail('the account is not asked what it has seen');
+    const owed = user({ signup_profile_details_pending: true });
+    assert.equal(owesSignupDetails(owed), true);
+    assert.equal(await hubFirstScreen({ user: owed, readSteps }), STEP_2_PATH);
+    assert.equal((await prepareSignInFirstScreen({ user: owed, readSteps }))(INVITE), STEP_2_PATH);
+    // Finished, or never owed: the lanes are what they were.
+    for (const app of [{ signup_profile_details_pending: true, signup_profile_details_completed: true }, {}]) {
+        assert.equal(await hubFirstScreen({ user: user(app), readSteps: async () => [] }), '/hub/verify-phone?welcome=1');
+    }
+    assert.match(read('src/components/hub/WelcomePackageNudge.jsx'), /router\.push\('\/auth\/signup\?profile=social'\)/);
+});
+
+test('finishing Step 2 renews the session, so the finished step is not asked for again', async () => {
+    let renewed = 0;
+    await renewFinishedSignup({ refreshSession: async () => { renewed += 1; } });
+    assert.equal(renewed, 1);
+    await renewFinishedSignup({ refreshSession: async () => { throw new Error('offline'); } });
+    await renewFinishedSignup(undefined);
+    const start = Date.now();
+    await renewFinishedSignup({ refreshSession: () => new Promise(() => {}) }, 30);
+    assert.ok(Date.now() - start < 1000, 'a silent server never holds the player');
+    assert.equal(read('pages/auth/signup.js').match(/renewFinishedSignup\(supabase\.auth\)/g)?.length, 2, 'both ways Step 2 ends');
 });

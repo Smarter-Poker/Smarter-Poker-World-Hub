@@ -95,7 +95,7 @@ import {
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
-import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
+import { signupBirthMonthError, socialProfileValues, US_STATES, renewFinishedSignup } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
@@ -985,6 +985,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
       if (enrollment.completed) {
+        if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+        if (!current) return;
         // A Google or Facebook button plays the opening as its sign-in
         // gesture; it plays here only when that one did not.
         await playFirstSignInOpening(account.id, { honorSignInFlag: true });
@@ -1103,7 +1105,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      // Behind the opening, so the player never waits on it.
+      const renewed = typeof renewFinishedSignup === 'function' ? renewFinishedSignup(supabase.auth) : null;
       await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
+      await renewed;
       if (clubReferral) {
         setClubCompletion({
           alias: pokerAlias,
