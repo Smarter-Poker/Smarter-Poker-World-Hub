@@ -62,11 +62,37 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     assert.equal(synthesizeFbc('bad<script>'), '');
   });
 
+  test('the Facebook Login app secret never signs an event, because Meta refuses a proof from another app (2026-12-26)', async () => {
+    const names = ['META_CAPI_TOKEN', 'FACEBOOK_APP_SECRET', 'META_CAPI_APP_SECRET'];
+    const before = names.map((name) => process.env[name]);
+    process.env.META_CAPI_TOKEN = 'events_manager_token';
+    process.env.FACEBOOK_APP_SECRET = 'login_app_secret';
+    delete process.env.META_CAPI_APP_SECRET;
+    try {
+      let calledUrl = '';
+      const res = await sendCompleteRegistration(
+        { eventId: 'evt_unsigned_1', userId: 'user-uuid-1', email: 'a@example.com' },
+        async (url) => {
+          calledUrl = url;
+          return { ok: true, status: 200 };
+        }
+      );
+      assert.equal(res.sent, true);
+      assert.ok(calledUrl.includes('access_token=events_manager_token'));
+      assert.ok(!calledUrl.includes('appsecret_proof'));
+    } finally {
+      names.forEach((name, i) => {
+        if (before[i] === undefined) delete process.env[name];
+        else process.env[name] = before[i];
+      });
+    }
+  });
+
   test('sendCompleteRegistration hashes phone, city, state, country and NFKD names with zero raw PII and attaches appsecret_proof', async () => {
     const prevToken = process.env.META_CAPI_TOKEN;
-    const prevSecret = process.env.FACEBOOK_APP_SECRET;
+    const prevSecret = process.env.META_CAPI_APP_SECRET;
     process.env.META_CAPI_TOKEN = 'test_capi_tok_xyz';
-    process.env.FACEBOOK_APP_SECRET = 'test_fb_app_secret_123';
+    process.env.META_CAPI_APP_SECRET = 'test_fb_app_secret_123';
     let calledUrl = '';
     let payload = null;
     try {
@@ -113,8 +139,8 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     } finally {
       if (prevToken === undefined) delete process.env.META_CAPI_TOKEN;
       else process.env.META_CAPI_TOKEN = prevToken;
-      if (prevSecret === undefined) delete process.env.FACEBOOK_APP_SECRET;
-      else process.env.FACEBOOK_APP_SECRET = prevSecret;
+      if (prevSecret === undefined) delete process.env.META_CAPI_APP_SECRET;
+      else process.env.META_CAPI_APP_SECRET = prevSecret;
     }
   });
 
