@@ -829,3 +829,83 @@ body.world-poker-near-me .pnm-sd-status .pnm-local-summary {
   border:1px solid #4278a6;box-shadow:inset 0 1px 0 #bbebff4d,0 4px 10px #0005;
 }
 body.world-poker-near-me .pnm-local-summary span {color:#adedff}
+
+/* A venue can open inside the Saved sheet. Size cash rows by the space
+   inside each day, and keep availability notes clear of the playing hours. */
+body.world-poker-near-me .game-schedule-entry .game-schedule-entry-main {
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+body.world-poker-near-me .game-schedule-entry :is(.game-schedule-game-name, .game-schedule-time, .game-schedule-notes) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
+  color: #c0d6ea;
+}
+
+/* Reflow the same schedule rows on phones. Keep the native headers for
+   screen readers and the original table layout for print and wide screens. */
+@media screen and (max-width: 640px) {
+  body.world-poker-near-me .game-schedule-day-header { flex-wrap: wrap; }
+  body.world-poker-near-me .daily-tournaments-matrix-table,
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: linear-gradient(155deg, #163451, #081629 75%) !important;
+    box-shadow: inset 0 1px 0 #87bff04d, 0 3px 8px #0005;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody :is(th, td) {
+    display: block;
+    padding: 0 !important;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table tbody :is(th, td:nth-child(4), td:last-child) {
+    grid-column: 1 / -1;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table th[scope="row"] {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table td::before {
+    display: block;
+    color: #acd9ff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  body.world-poker-near-me .daily-tournaments-matrix-table td:nth-child(2)::before { content: "Start Time"; }
+  body.world-poker-near-me .daily-tournaments-matrix-table td:nth-child(3)::before { content: "Buy-In"; }
+  body.world-poker-near-me .daily-tournaments-matrix-table td:nth-child(4)::before { content: "Game Type"; }
+  body.world-poker-near-me .daily-tournaments-matrix-table td:last-child::before { content: "Format & Guarantee"; }
+  body.world-poker-near-me .daily-tournaments-matrix-table td:last-child :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+  }
+}

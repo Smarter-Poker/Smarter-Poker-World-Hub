@@ -22,7 +22,7 @@
 // It also pins this week's specific fixes, and a floor of measured elements
 // per page so a page that renders nothing cannot pass by reading nothing.
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURE_SERIES_ID, FIXTURE_TOUR_CODE, FIXTURE_VENUE_ID, installPnmOffline } from './fixtures/pnmSmarterDesignFixtures';
+import { FIXTURE_SERIES_ID, FIXTURE_TOUR_CODE, FIXTURE_VENUE_ID, TOURNAMENTS, VENUES, installPnmOffline } from './fixtures/pnmSmarterDesignFixtures';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.describe.configure({ mode: 'parallel' });
@@ -400,3 +400,39 @@ for (const route of ROUTES) {
     }
   }
 }
+
+test('saved venue schedules keep hours, notes and tournament actions inside phone rows', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await installPnmOffline(context, page, new URL(baseURL!).origin, true);
+  await page.route('**/api/poker/venue-schedules?*', route => route.fulfill({ json: {
+    success: true, total_entries: 1,
+    schedule: { friday: [{ id: 1, game_name: '1/2 PLO', start_time: '6:00 PM', end_time: '6:00 AM', notes: 'Runs If 6+ Interested' }] },
+  } }));
+  await page.route('**/api/poker/venues?id=' + FIXTURE_VENUE_ID, route => route.fulfill({ json: {
+    success: true,
+    data: { ...VENUES[0], daily_tournaments: [{ schedules: [{ ...TOURNAMENTS[0], structure_sheet_url: 'https://example.test/structure.pdf' }] }] },
+  } }));
+  await page.goto('/hub/venues/' + FIXTURE_VENUE_ID + '?tab=tournaments', { waitUntil: 'domcontentloaded' });
+  const cash = page.locator('.game-schedule-entry').filter({ hasText: 'Runs If 6+ Interested' }).first();
+  const matrix = page.locator('.schedule-table-matrix-wrap').first();
+  await expect(cash).toBeVisible({ timeout: 30_000 });
+  await expect(matrix.getByText('Structure PDF')).toBeVisible();
+  await expect(matrix.getByRole('button', { name: 'Report', exact: true })).toBeVisible();
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => cash.evaluate(entry => {
+      const main = entry.querySelector('.game-schedule-entry-main')!;
+      const time = entry.querySelector('.game-schedule-time')!.getBoundingClientRect();
+      const note = entry.querySelector('.game-schedule-notes')!.getBoundingClientRect();
+      return main.scrollWidth <= main.clientWidth + 1 && (time.bottom <= note.top || time.right <= note.left);
+    }), { message: 'Cash hours and conditions fit at ' + width }).toBe(true);
+    await expect.poll(() => matrix.evaluate(wrapper => {
+      const box = wrapper.getBoundingClientRect();
+      return wrapper.scrollWidth <= wrapper.clientWidth + 1 &&
+        Array.from(wrapper.querySelectorAll('button, a')).every(action => {
+          const rect = action.getBoundingClientRect();
+          return rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.height >= 44;
+        });
+    }), { message: 'All tournament actions fit without sideways scrolling at ' + width }).toBe(true);
+  }
+});
