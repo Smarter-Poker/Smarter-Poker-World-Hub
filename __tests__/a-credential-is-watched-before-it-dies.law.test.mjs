@@ -58,6 +58,9 @@ test('one credential is one alert, the same one every day, and it closes itself'
   assert.deepEqual([ending.event_key, ending.payload.problem_key], [first.event_key, first.payload.problem_key]);
   assert.match(ending.payload.summary, /expires on 2026-12-28/);
   assert.deepEqual([first.severity, ending.severity], ['critical', 'warning']);
+  const dead = (name) => credentialAlerts([{ name, provider: CREDENTIALS[name].provider, verdict: 'rejected', status: 401 }], new Set())[0].severity;
+  for (const name of ['STRIPE_SECRET_KEY', 'PRINTFUL_API_TOKEN', 'RESEND_API_KEY', 'TWILIO_AUTH_TOKEN', 'GH_PAT']) assert.equal(dead(name), 'critical', name);
+  for (const name of ['VERCEL_TOKEN', 'ANTHROPIC_API_KEY', 'XAI_API_KEY']) assert.equal(dead(name), 'warning', name);
   const [closed] = at('accepted', new Set([first.payload.problem_key]));
   assert.deepEqual([closed.status, closed.event_key], ['resolved', first.event_key]);
   assert.deepEqual(at('accepted'), [], 'a healthy credential writes nothing');

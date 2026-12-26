@@ -16,3 +16,5 @@ Each key goes only to the provider that issued it, in a header. No value is stor
 **Not asked:** LiveKit, OneSignal, PostHog, npm, Reddit, Manus and ScraperAPI. The two Supabase keys and the credentials only the Mac holds are asked by Club Arena `operations/ops-mac/credential_watch.py`.
 
 **First live run, December 25, 12:33 PM Chicago.** It opened four alerts: the Vercel and Printful tokens that were already known to be dead, and `OPENAI_API_KEY` and `AUTOFIX_GITHUB_TOKEN`, which were not. No code in the World Hub reads the last two, so the watch no longer asks about them, and a test keeps it to credentials something uses.
+
+**Severity.** A dead credential is critical when money, orders or messages to players stop without it, or when the watch over the platform's GitHub accounts goes blind. The Vercel token (used for one billing figure in the daily digest) and the AI keys are a warning.

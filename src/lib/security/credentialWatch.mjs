@@ -46,10 +46,15 @@ const resend = {
  * that proves it. Only ones the application uses: on the first live run two dead
  * keys that no code reads (OPENAI_API_KEY, AUTOFIX_GITHUB_TOKEN) opened alerts
  * nobody could act on.
+ *
+ * A dead credential is critical when money, orders or messages to players stop
+ * without it, or the watch over the platform's accounts goes blind (GitHub, as
+ * its 401 coverage gap already was). `severity: 'warning'` marks the ones that
+ * stop only a report or an extra.
  */
 export const CREDENTIALS = {
   VERCEL_TOKEN: {
-    provider: 'vercel', url: 'https://api.vercel.com/v5/user/tokens/current', headers: bearer,
+    provider: 'vercel', url: 'https://api.vercel.com/v5/user/tokens/current', headers: bearer, severity: 'warning',
     // Vercel answers 403 for a dead token and for a missing permission; the body tells them apart.
     rejected: (status, body) => status === 401 || (status === 403 && (body?.error?.invalidToken === true || body?.error?.missingToken === true)),
     expiry: (_res, body) => Number(body?.token?.expiresAt),
@@ -67,10 +72,10 @@ export const CREDENTIALS = {
     headers: (key, env) => ({ Authorization: `Basic ${btoa(`${env.TWILIO_ACCOUNT_SID.trim()}:${key}`)}` }),
   },
   ANTHROPIC_API_KEY: {
-    provider: 'anthropic', url: 'https://api.anthropic.com/v1/models?limit=1',
+    provider: 'anthropic', severity: 'warning', url: 'https://api.anthropic.com/v1/models?limit=1',
     headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
   },
-  XAI_API_KEY: { provider: 'xai', url: 'https://api.x.ai/v1/models', headers: bearer },
+  XAI_API_KEY: { provider: 'xai', severity: 'warning', url: 'https://api.x.ai/v1/models', headers: bearer },
 };
 
 const value = (env, name) => String(env?.[name] || '').trim();
@@ -121,8 +126,7 @@ export function credentialAlerts(answers, open) {
     const event = { source: CREDENTIAL_ALERT_SOURCE, event_key: `${problem_key}:open`, alertname: CREDENTIAL_ALERT_NAME };
     const until = expiresAt ? new Date(expiresAt).toISOString() : null;
     if (verdict === 'rejected' || verdict === 'expiring') {
-      // A dead one was already critical as a 401 coverage gap; it stays critical here.
-      events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? 'critical' : 'warning', payload: withDestination({
+      events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? CREDENTIALS[name].severity ?? 'critical' : 'warning', payload: withDestination({
         problem_key, variable: name, provider, state: verdict, http_status: status,
         ...(until ? { expires_at: until } : {}),
         summary: verdict === 'rejected'
