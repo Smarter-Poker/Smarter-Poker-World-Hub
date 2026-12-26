@@ -16,7 +16,8 @@ test('a match still in play is due an hour after its deadline, a finished one wh
 });
 
 test('no later migration measures the limit from the start of a match again', () => {
-    const later = readdirSync(DIR).filter((f) => f > '20261226150500' && f.endsWith('.sql'));
+    const later = readdirSync(DIR).filter((f) => f >= '20261226150500' && f.endsWith('.sql'));
+    assert.ok(later.length >= 1, 'the migrations were read (this one is always among them)');
     for (const file of later) {
         const sql = read(file);
         if (!/FUNCTION public\.trivia_ledger_health_v1/.test(sql)) continue;
