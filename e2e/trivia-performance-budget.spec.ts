@@ -252,6 +252,55 @@ for (const [route, override] of Object.entries(registry.routes)) {
   });
 }
 
+// 2026-12-26: for 20 minutes before the 1 PM and 8 PM events a countdown
+// appears on Trivia pages. It used to land in the page and push it down (CLS
+// 0.189), and only a run that happened to fall in those minutes noticed. The
+// clock is set there on purpose: 12:45 PM in Chicago.
+for (const route of ['/hub/trivia', '/hub/trivia/daily', '/hub/trivia/gto', '/hub/trivia/quiz/icm-bubble-basics']) {
+  test(`the event countdown never moves the page: ${route}`, async ({ browser }, testInfo) => {
+    test.setTimeout(90_000);
+    const context = await browser.newContext({
+      ...pixel5Context,
+      serviceWorkers: 'block',
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      const page = await context.newPage();
+      await page.clock.install({ time: new Date('2026-12-26T18:45:00Z') });
+      // The published schedule corrects the clock to the server's time.
+      await page.route('**/api/trivia/nightly/schedule**', (request) => request.abort());
+      await installVitalObservers(page);
+      await page.goto(new URL(route, baseUrl).toString(), { waitUntil: 'load' });
+
+      const countdown = page.locator('[data-trivia-upcoming-countdown-banner="true"]');
+      await expect(countdown).toHaveCount(1);
+      await expect(countdown).toBeVisible();
+      await expect(countdown.getByRole('timer')).toHaveText(/^1[45]:\d\d$/);
+      await page.waitForTimeout(900);
+      await testInfo.attach('countdown', { body: await page.screenshot({ scale: 'css' }), contentType: 'image/png' });
+
+      const measured = await page.evaluate(() => {
+        const box = document.querySelector('[data-trivia-upcoming-countdown-banner="true"]')!.getBoundingClientRect();
+        const footer = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp-footer-height')) || 0;
+        const state = (window as typeof window & { __triviaPhase11Vitals?: { cls: number } }).__triviaPhase11Vitals;
+        return {
+          cls: state?.cls ?? null,
+          clearOfFooter: window.innerHeight - footer - box.bottom,
+          wider: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(measured.cls, `${route} moved while the countdown appeared`).toBeLessThanOrEqual(registry.defaults.cls);
+      expect(measured.clearOfFooter, 'the countdown covers the footer').toBeGreaterThanOrEqual(0);
+      expect(measured.wider, 'the countdown makes the page scroll sideways').toBeLessThanOrEqual(0);
+
+      await countdown.getByRole('button', { name: 'Dismiss Trivia Matinee Countdown' }).click();
+      await expect(countdown).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test('Approved Trivia gallery keeps two mobile columns and accessible search and Help', async ({ browser }, testInfo) => {
   test.setTimeout(90_000);
   const expectedModes = [
