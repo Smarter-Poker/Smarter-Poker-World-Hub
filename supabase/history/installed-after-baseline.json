@@ -3201,6 +3201,12 @@
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
     },
     {
+      "path": "supabase/migrations/20261226161401_private_player_survey_answers.sql",
+      "sha256": "79f3a8d052fdb9ae10021f78ecd02deaa9a2b54c2b800272033926a973e5cd9e",
+      "installedVersion": "20261226161401",
+      "installedName": "private_player_survey_answers"
+    },
+    {
       "path": "supabase/migrations/20261226164500_add_source_to_club_invite_ad_offer_map.sql",
       "sha256": "18ab65e4fecbca4c3a2ed86dc2acee28f8cfde2564e2f1d8aa7067ff1f6409a6",
       "installedVersion": "20261226164155",

@@ -34,3 +34,14 @@ test('every survey route writes with the service role', () => {
     assert.match(readFileSync(`pages/api/player-survey/${name}`, 'utf8'), /requireServiceRoleKey\(/, name);
   }
 });
+
+test('both the account and attempt history restrict reads to the API and admin review', () => {
+  const privacy = readdirSync(DIR).find((name) => name.endsWith('_private_player_survey_answers.sql'));
+  assert.ok(privacy);
+  for (const table of ['player_profile_survey', 'player_profile_survey_attempts']) {
+    assert.ok(sql(privacy).includes(`DROP POLICY IF EXISTS ${table}_owner_read ON public.${table};`));
+    for (const file of readdirSync(DIR).filter((name) => name >= privacy && name.endsWith('.sql'))) {
+      assert.doesNotMatch(sql(file), new RegExp(`CREATE POLICY[^;]*ON public[.]${table}\\b[^;]*auth[.]uid\\s*\\(`, 'i'), file);
+    }
+  }
+});
