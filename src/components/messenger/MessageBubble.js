@@ -7,7 +7,7 @@ import AccountingInvoiceCard from './AccountingInvoiceCard';
 import AgentStatementCard from './AgentStatementCard';
 import InvoicePaymentStatus from './InvoicePaymentStatus';
 import CashoutRequestActions, { formatChips } from './CashoutRequestActions';
-import ReliabilityIncidentControls, { ReliabilityMessageHeader, ReliabilityMessageDelete } from './ReliabilityIncidentControls';
+import ReliabilityIncidentControls, { OfficialBugReportControls, ReliabilityMessageHeader, ReliabilityMessageDelete } from './ReliabilityIncidentControls';
 import { isUnverifiedCorrectionPlaceholder } from '../../lib/accountingMessage.mjs';
 import { invoiceReminderMessageMeta } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReminderCard from './InvoiceReminderCard';
@@ -17,7 +17,7 @@ import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmen
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl, shortLinkLabel } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
-import { RELIABILITY_PLATFORM_SENDER_ID, reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
+import { RELIABILITY_PLATFORM_SENDER_ID, officialBugReportControls, reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
 import { REACTION_EMOJIS, groupMessageReactions, hasUserReacted, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
@@ -1385,13 +1385,33 @@ export function MessageBubble({
                                 </div>}
                             </div>;
                         }
+                        const bugControls = officialBugReportControls(message);
+                        if (bugControls) {
+                            const parts = reliabilityMessageParts(content);
+                            return <div key="official-bug-report-message" data-testid="official-bug-report-message">
+                                <ReliabilityMessageHeader label={parts.label} sentAt={message.created_at || message.timestamp}
+                                    theme={C} />
+                                <OfficialBugReportControls queueHref={bugControls.queueHref}
+                                    content={message.content || message.text || ''} theme={C} />
+                                {parts.body && <div data-testid="official-bug-report-text" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                    <MessageContent content={parts.body} isOwn={isOwn} theme={C} />
+                                </div>}
+                                <ReliabilityMessageDelete
+                                    key="official-bug-report-delete"
+                                    onDelete={typeof onDelete === 'function' && !String(message.id).startsWith('temp-')
+                                        ? () => onDelete(message.id, 'for_me') : null}
+                                    theme={C} />
+                            </div>;
+                        }
                         if (!isOwn && rewardCard) return rewardCard;
                         return <MessageContent key="message-content" content={content} isOwn={isOwn} theme={C} />;
                     })()}
                     {(() => {
                         let content = message.content || message.text || '';
                         content = content.replace(/^\[REPLY:[^\]]+\]\s*/, '');
-                        if (rewardCard || message.is_deleted || isMediaMessage(content) || isCallReceipt(content) || isLiveInvite(content)) {
+                        const isOfficialPlatformMessage = typeof message.sender_id === 'string' &&
+                            message.sender_id.toLowerCase() === RELIABILITY_PLATFORM_SENDER_ID;
+                        if (isOfficialPlatformMessage || rewardCard || message.is_deleted || isMediaMessage(content) || isCallReceipt(content) || isLiveInvite(content)) {
                             return null;
                         }
                         const urls = content.match(URL_REGEX);

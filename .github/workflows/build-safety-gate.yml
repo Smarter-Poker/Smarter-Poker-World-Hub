@@ -456,6 +456,7 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/messenger-dock.test.mjs
+          __tests__/messenger-mobile-official-readability.law.test.mjs
           __tests__/join-notice-push-actions.test.mjs
           __tests__/join-notice-view.test.mjs
           __tests__/messenger-club-welcome.test.mjs

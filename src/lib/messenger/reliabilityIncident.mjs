@@ -16,6 +16,8 @@ export const RELIABILITY_PLATFORM_SENDER_ID = '2d1cd6c3-5700-4af9-a271-d4863fdab
 export const RELIABILITY_INCIDENT_KIND = 'reliability_incident';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROUTED_BUG_RECORD_LINE = /\nRecord:\s+(?:live_help_tickets|user_feedback)\s+[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+const ROUTED_BUG_QUEUE_LINE = /\nOpen Ticket Queue:\s+https:\/\/smarter\.poker(\/admin[^\s<]*)/;
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 
 export function isReliabilityIncidentId(value) {
@@ -38,6 +40,24 @@ export function reliabilityIncidentControls(message) {
         message.sender_id.toLowerCase() !== RELIABILITY_PLATFORM_SENDER_ID) return null;
     const incidentId = isReliabilityIncidentId(meta.incident_id) ? meta.incident_id.toLowerCase() : null;
     return { incidentId, href: reliabilityIncidentHref(incidentId) };
+}
+
+/**
+ * Controls for a routed owner bug report delivered by fn_route_bug_report_to_owner
+ * from the verified platform sender identity. Requires both the server-enforced
+ * sender_id and the database-routed Record footer line so ordinary messages or
+ * other senders can never trigger it.
+ */
+export function officialBugReportControls(message) {
+    if (!isObject(message) || message.is_deleted) return null;
+    if (typeof message.sender_id !== 'string' ||
+        message.sender_id.toLowerCase() !== RELIABILITY_PLATFORM_SENDER_ID) return null;
+    if (reliabilityIncidentControls(message)) return null;
+    const content = typeof message.content === 'string' ? message.content
+        : (typeof message.text === 'string' ? message.text : '');
+    if (!ROUTED_BUG_RECORD_LINE.test(content)) return null;
+    const queueMatch = content.match(ROUTED_BUG_QUEUE_LINE);
+    return { queueHref: queueMatch ? queueMatch[1] : null };
 }
 
 const text = (value) => (typeof value === 'string' && value.trim() ? value : null);
