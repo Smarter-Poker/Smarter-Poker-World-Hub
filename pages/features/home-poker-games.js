@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/home-poker-games.mjs';
 import facts from '../../src/content/product/facts/home-poker-games.mjs';
@@ -45,23 +46,35 @@ function HomePokerGamesPage() {
   ];
 
   return (
-    <FeatureLanderLayout
-      title="Home Poker Game Directory & Host Tools"
-      metaTitle="Home Poker Game Directory & Host Tools | Smarter.Poker"
-      description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game Free With A Waitlist And Clock."
-      canonical="/features/home-poker-games"
-      gaps={gaps}
-      badgeText="Free For Hosts And Players"
-      primaryCtaText="Explore Home Poker Games"
-      primaryCtaHref="/hub/home-games"
-      secondaryCtaText="View Plain-Text Spec"
-      secondaryCtaHref="/features/home-poker-games.md"
-      markdownUrl="https://smarter.poker/features/home-poker-games.md"
-      video={<ProductVideo slug="home-poker-games" />}
-      features={features}
-      howItWorks={howItWorks}
-      faqs={faqs}
-    />
+    <>
+      <FeatureLanderLayout
+        title="Home Poker Game Directory & Host Tools"
+        metaTitle="Home Poker Game Directory & Host Tools | Smarter.Poker"
+        description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game Free With A Waitlist And Clock."
+        canonical="/features/home-poker-games"
+        gaps={gaps}
+        badgeText="Free For Hosts And Players"
+        primaryCtaText="Explore Home Poker Games"
+        primaryCtaHref="/hub/home-games"
+        secondaryCtaText="View Plain-Text Spec"
+        secondaryCtaHref="/features/home-poker-games.md"
+        markdownUrl="https://smarter.poker/features/home-poker-games.md"
+        video={<ProductVideo slug="home-poker-games" />}
+        features={features}
+        howItWorks={howItWorks}
+        faqs={faqs}
+      />
+      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 20px 64px' }}>
+        <HomeGameSeoFooterKit
+          canonicalPath="/features/home-poker-games"
+          title="Home Poker Game Directory & Host Tools"
+          slug="features-home-poker-games"
+          includeUnlockGate={false}
+          includeAiPrompt={false}
+          includeCitation={false}
+        />
+      </div>
+    </>
   );
 }
 

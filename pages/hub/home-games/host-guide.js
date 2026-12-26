@@ -4,6 +4,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import { HOST_GUIDE_DESCRIPTION, HOST_GUIDE_FAQ, HOST_GUIDE_PATH, HOST_GUIDE_SECTIONS, HOST_GUIDE_TITLE } from '../../../src/lib/home-games/hostGuide.mjs';
 
 // The public host guide. Static content, no data reads, safe to cache.
@@ -38,7 +39,14 @@ export default function HomeGameHostGuide() {
         <div className="hg-guide-actions">
           <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Host A Game</Link>
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
+          <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>
+        <HomeGameSeoFooterKit
+          canonicalPath={HOST_GUIDE_PATH}
+          title={HOST_GUIDE_TITLE}
+          slug="host-guide"
+          summary="Complete Guide To Hosting A Poker Home Game On Smarter.Poker Free For Hosts And Players. Upgrade Recurring Home Games And Leagues To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Mobile Waitlists, And Season Standings."
+        />
       </main>
     </div>
     <style jsx>{`

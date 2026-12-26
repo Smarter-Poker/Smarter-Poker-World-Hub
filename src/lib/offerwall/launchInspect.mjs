@@ -68,6 +68,7 @@ export const ALLOWED_PARTNER_CLICK_HOSTS = Object.freeze([
   'www.timewall.io',
   'primeearn.com',
   'partners.primeearn.com',
+  'monetize.primeearn.com',
   'tapresearch.com',
   'www.tapresearch.com',
   'theoremreach.com',

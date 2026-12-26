@@ -26,6 +26,7 @@ import {
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import FaqSection from '../../../../../src/components/seo/FaqSection';
+import HomeGameSeoFooterKit from '../../../../../src/components/home-games/HomeGameSeoFooterKit';
 import { isHomeGameStatePageIndexable } from '../../../../../src/lib/seo/homeGameIndexing.mjs';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
@@ -762,6 +763,13 @@ export default function HomeGamesByState({
               id="home-games-state-faq"
             />
           </div>
+
+          <HomeGameSeoFooterKit
+            canonicalPath={`/hub/home-games/in/${stateSlug}`}
+            title={`Poker Home Games In ${stateName}`}
+            slug={`state-${stateSlug}`}
+            summary={`Find Local Poker Home Games In ${stateName} On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring ${stateName} Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+          />
         </div>
       </main>
     </>
