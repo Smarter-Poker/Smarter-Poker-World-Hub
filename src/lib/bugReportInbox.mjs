@@ -108,7 +108,7 @@ async function readRouting(db, userId) {
 async function readDeliveries(db, userId) {
     const { data, error } = await db
         .from('bug_report_deliveries')
-        .select('id, source_table, reference, conversation_id, message_id, delivered_at')
+        .select('id, source_table, source_id, reference, conversation_id, message_id, delivered_at')
         .eq('status', 'delivered')
         .eq('recipient_user_id', userId)
         .order('delivered_at', { ascending: false })
@@ -142,7 +142,7 @@ export async function getBugReportInbox(db, userId) {
     const messageIds = rows.map(row => row.message_id);
     const [messagesResult, readIds] = await Promise.all([
         selectInBatches(messageIds, batch => db.from('social_messages')
-            .select('id, conversation_id, content, created_at, is_deleted')
+            .select('id, conversation_id, content, created_at, is_deleted, media_metadata')
             .in('id', batch)),
         readMessageIdsRead(db, userId, messageIds),
     ]);
@@ -170,6 +170,7 @@ export async function getBugReportInbox(db, userId) {
             profileUrl: parsed.profileUrl,
             reportedAt: message.created_at,
             unread: !readIds.has(message.id),
+            resolved: message.media_metadata?.resolved === true,
         });
     }
     reports.sort((a, b) => String(b.reportedAt).localeCompare(String(a.reportedAt)));
@@ -205,6 +206,74 @@ export async function markBugReportsRead(db, userId, reportId = null) {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_BUG_SOURCES = new Set(['live_help_tickets', 'user_feedback']);
+
+/**
+ * Marks a delivered bug report resolved in its authoritative source table
+ * (live_help_tickets or user_feedback), stamps resolved state on its routed
+ * Messenger message metadata, and marks the message read for the owner.
+ */
+export async function resolveBugReport(db, userId, { reportId = null, sourceTable = null, sourceId = null } = {}) {
+    const routing = await readRouting(db, userId);
+    if (!routing) return { owner: false };
+    const rows = await readDeliveries(db, userId);
+    const target = rows.find((row) => {
+        if (reportId && row.id === reportId) return true;
+        if (sourceTable && sourceId && row.source_table === sourceTable && String(row.source_id || '').toLowerCase() === sourceId.toLowerCase()) {
+            return true;
+        }
+        return false;
+    });
+    if (!target) throw new BugReportInboxError('report-not-found', null, 404);
+    const resolvedTable = target.source_table;
+    const resolvedSourceId = target.source_id || sourceId;
+    if (!ALLOWED_BUG_SOURCES.has(resolvedTable) || !resolvedSourceId || !UUID.test(String(resolvedSourceId))) {
+        throw new BugReportInboxError('invalid-source', null, 400);
+    }
+    const now = new Date().toISOString();
+    const patch = resolvedTable === 'live_help_tickets'
+        ? { status: 'resolved', updated_at: now, resolved_at: now }
+        : { status: 'resolved' };
+    const { error: sourceErr } = await db
+        .from(resolvedTable)
+        .update(patch)
+        .eq('id', resolvedSourceId);
+    if (sourceErr) throw new BugReportInboxError('resolve-source', sourceErr);
+
+    const { data: msgRow, error: msgReadErr } = await db
+        .from('social_messages')
+        .select('id, media_metadata')
+        .eq('id', target.message_id)
+        .maybeSingle();
+    if (msgReadErr) throw new BugReportInboxError('resolve-message-read', msgReadErr);
+    const nextMeta = {
+        ...(msgRow?.media_metadata && typeof msgRow.media_metadata === 'object' ? msgRow.media_metadata : {}),
+        resolved: true,
+        resolved_at: now,
+    };
+    const { error: msgUpdateErr } = await db
+        .from('social_messages')
+        .update({ media_metadata: nextMeta })
+        .eq('id', target.message_id);
+    if (msgUpdateErr) throw new BugReportInboxError('resolve-message-write', msgUpdateErr);
+
+    const { error: readErr } = await db.from('social_message_reads').upsert(
+        [{ message_id: target.message_id, user_id: userId, read_at: now }],
+        { onConflict: 'message_id,user_id', ignoreDuplicates: true },
+    );
+    if (readErr) throw new BugReportInboxError('mark-read', readErr);
+
+    return {
+        owner: true,
+        resolved: {
+            id: target.id,
+            sourceTable: resolvedTable,
+            sourceId: resolvedSourceId,
+            messageId: target.message_id,
+            status: 'resolved',
+        },
+    };
+}
 
 // The route, with its collaborators injected so the focused test drives the
 // real handler: identity comes only from the verified token, never from the
@@ -221,6 +290,7 @@ export function createBugReportInboxHandler({ getDb, getUser, rateLimit, report 
             if (!user?.id) return res.status(401).json({ success: false, error: 'Auth Required' });
             res.setHeader?.('Cache-Control', 'private, no-store');
             const action = req.body?.action || 'list';
+            let resolvedReceipt = null;
             if (action === 'read' || action === 'read_all') {
                 const reportId = action === 'read' ? req.body?.reportId : null;
                 if (action === 'read' && (typeof reportId !== 'string' || !UUID.test(reportId))) {
@@ -228,12 +298,26 @@ export function createBugReportInboxHandler({ getDb, getUser, rateLimit, report 
                 }
                 const marked = await markBugReportsRead(db, user.id, reportId);
                 if (!marked.owner) return res.status(403).json({ success: false, error: 'Not Available' });
+            } else if (action === 'resolve') {
+                const reportId = typeof req.body?.reportId === 'string' && UUID.test(req.body.reportId) ? req.body.reportId : null;
+                const sourceTable = typeof req.body?.sourceTable === 'string' && ALLOWED_BUG_SOURCES.has(req.body.sourceTable) ? req.body.sourceTable : null;
+                const sourceId = typeof req.body?.sourceId === 'string' && UUID.test(req.body.sourceId) ? req.body.sourceId : null;
+                if (!reportId && !(sourceTable && sourceId)) {
+                    return res.status(400).json({ success: false, error: 'A Valid Report Target Is Required' });
+                }
+                const outcome = await resolveBugReport(db, user.id, { reportId, sourceTable, sourceId });
+                if (!outcome.owner) return res.status(403).json({ success: false, error: 'Not Available' });
+                resolvedReceipt = outcome.resolved;
             } else if (action !== 'list') {
                 return res.status(400).json({ success: false, error: 'Unknown Action' });
             }
             const inbox = await getBugReportInbox(db, user.id);
             if (!inbox.owner) return res.status(200).json({ success: true, owner: false });
-            return res.status(200).json({ success: true, ...inbox });
+            return res.status(200).json({
+                success: true,
+                ...(resolvedReceipt ? { resolved: resolvedReceipt } : {}),
+                ...inbox,
+            });
         } catch (error) {
             if (error?.status === 404) {
                 return res.status(404).json({ success: false, error: 'Report Not Found' });

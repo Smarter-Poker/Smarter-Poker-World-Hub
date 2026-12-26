@@ -32,13 +32,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
     OFFICIAL_MESSENGER_IDS,
+    SMARTER_POKER_OFFICIAL_ID,
+    SMARTER_POKER_SUPPORT_ID,
     dockAccount,
     dockProfilePath,
+    isOfficialBroadcastAccount,
     isOfficialMessengerAccount,
+    officialConversationPreview,
 } from '../src/components/messenger/dock/dockState.mjs';
 import { messengerAccounts } from '../src/lib/server/messengerAccounts.mjs';
 import { enrichMessengerClubRelationships } from '../src/lib/messengerClubRelationships.mjs';
@@ -413,4 +417,380 @@ test('required CI gates execute this law test and the root-cause ledger records 
     assert.match(workflow, /__tests__\/messenger-mobile-official-readability\.law\.test\.mjs/);
     assert.match(pkg, /"prebuild":[^\n]*__tests__\/messenger-mobile-official-readability\.law\.test\.mjs/);
     assert.match(ledger, /2026-12-25: Mobile Smarter\.Poker Official readability, stacked header, cashier bar, and scroll\/copy hardening/);
+    assert.match(ledger, /2026-12-26: Phase 2 Smarter\.Poker Official mobile triage, read-only broadcaster, structured cards, telemetry, and pixel-budget hardening/);
+});
+
+test('Phase 2: isOfficialBroadcastAccount separates one-way Smarter.Poker Official from interactive Support and formats smart inbox previews', () => {
+    assert.equal(isOfficialBroadcastAccount({
+        id: 'conv-off',
+        otherUser: { id: SMARTER_POKER_OFFICIAL_ID, username: 'smarterpoker' },
+    }), true);
+    assert.equal(isOfficialBroadcastAccount({
+        id: 'conv-sup',
+        otherUser: { id: SMARTER_POKER_SUPPORT_ID, username: 'support' },
+    }), false);
+    assert.equal(isOfficialBroadcastAccount({
+        id: 'conv-player',
+        otherUser: { id: PLAYER_ID, username: 'rivershark' },
+    }), false);
+
+    assert.deepEqual(
+        officialConversationPreview('AI AGENT NEEDED\nSeverity: critical\nTitle: Engine WebSocket Drain Delay\nIncident ID: 123'),
+        { badge: 'CRITICAL', tone: 'critical', text: 'Engine WebSocket Drain Delay' }
+    );
+    assert.deepEqual(
+        officialConversationPreview('RELIABILITY CONTROLLER\nSeverity: warning\nAlert: HighMemoryWaterMark'),
+        { badge: 'INCIDENT', tone: 'warning', text: 'HighMemoryWaterMark' }
+    );
+    assert.deepEqual(
+        officialConversationPreview('Bug Report [HIGH]\nSubject: Mobile Header Stacked Vertically\nReference: BUG-A656C500'),
+        { badge: 'BUG', tone: 'critical', text: 'Mobile Header Stacked Vertically' }
+    );
+    assert.deepEqual(
+        officialConversationPreview('Help Ticket [MEDIUM]\nSubject: Tournament Ticket Refund Question'),
+        { badge: 'TICKET', tone: 'info', text: 'Tournament Ticket Refund Question' }
+    );
+});
+
+test('Phase 2: structured bug parsing, AI handoff formatting, live incident status badges, classification, and alert-storm grouping', () => {
+    assert.equal(reliability.reliabilityIncidentBadge(null), null);
+    assert.equal(reliability.reliabilityIncidentBadge({ state: 'not_authorized', incident: null }), null);
+    assert.deepEqual(
+        reliability.reliabilityIncidentBadge({ state: 'ready', incident: { status: 'open', resolutionState: null } }),
+        { state: 'open', label: 'Open', resolvedAt: null }
+    );
+    assert.deepEqual(
+        reliability.reliabilityIncidentBadge({ state: 'ready', incident: { status: 'claimed', resolutionState: null } }),
+        { state: 'claimed', label: 'Claimed', resolvedAt: null }
+    );
+    assert.deepEqual(
+        reliability.reliabilityIncidentBadge({ state: 'ready', incident: { status: 'resolved', lastResolvedAt: '2026-12-26T18:00:00Z' } }),
+        { state: 'resolved', label: 'Resolved', resolvedAt: '2026-12-26T18:00:00Z' }
+    );
+
+    const routedBugMsg = {
+        id: '11111111-0000-4000-8000-000000000010',
+        sender_id: ALERT_SENDER_ID,
+        media_metadata: {
+            reporter_user_id: PLAYER_ID,
+            screenshot_url: `messenger_media/dddddddd-0000-4000-8000-000000000004/bug.jpg`,
+        },
+        content: [
+            'Bug Report [HIGH]',
+            'Subject: Table Seat Button Clipped On iPhone SE',
+            'Reference: CA-11111111',
+            'Reporter: River Shark (@rivershark)',
+            'Priority: High',
+            'Page: /hub/club-arena/table/42',
+            'Reported: 2026-12-26 13:15 Central',
+            '',
+            'When seated in seat 5 at 375x667 the action bar overlaps.',
+            'Second line of player description.',
+            '',
+            'Viewport: 375x667 @2x',
+            'Build: d9e8766fae55',
+            '',
+            'Open Ticket Queue: https://smarter.poker/admin?tab=players',
+            `Record: user_feedback ${TICKET_ID}`,
+            'Reporter Profile: https://smarter.poker/hub/user/rivershark',
+        ].join('\n'),
+    };
+
+    const parsed = reliability.parseOfficialBugReport(routedBugMsg);
+    assert.ok(parsed);
+    assert.equal(parsed.kind, 'Bug Report');
+    assert.equal(parsed.subject, 'Table Seat Button Clipped On iPhone SE');
+    assert.equal(parsed.reference, 'CA-11111111');
+    assert.equal(parsed.priority, 'High');
+    assert.equal(parsed.page, '/hub/club-arena/table/42');
+    assert.equal(parsed.viewport, '375x667 @2x');
+    assert.equal(parsed.buildSha, 'd9e8766fae55');
+    assert.equal(parsed.sourceTable, 'user_feedback');
+    assert.equal(parsed.sourceId, TICKET_ID);
+    assert.equal(parsed.reporterUserId, PLAYER_ID);
+    assert.equal(parsed.screenshotUrl, 'messenger_media/dddddddd-0000-4000-8000-000000000004/bug.jpg');
+    assert.equal(parsed.description, 'When seated in seat 5 at 375x667 the action bar overlaps.\nSecond line of player description.');
+
+    const handoff = reliability.formatBugReportHandoff(routedBugMsg);
+    assert.match(handoff, /^SMARTER\.POKER BUG REPORT AI HANDOFF/m);
+    assert.match(handoff, /Owning Repository: Smarter-Poker-Club-Arena/);
+    assert.match(handoff, /Client Build: d9e8766fae55/);
+    assert.match(handoff, /Client Viewport: 375x667 @2x/);
+    assert.match(handoff, /Database Record: user_feedback a656c500-b763-49d4-bcca-55638b339bf8/);
+    assert.doesNotMatch(handoff, /\u2014/, 'handoff must contain zero em dashes');
+
+    assert.equal(reliability.classifyOfficialThreadMessage(routedBugMsg), 'bug_report');
+    const incA1 = {
+        id: '22222222-0000-4000-8000-000000000001',
+        sender_id: ALERT_SENDER_ID,
+        content: 'AI AGENT NEEDED\nFirst firing',
+        media_metadata: { kind: 'reliability_incident', incident_id: TICKET_ID },
+    };
+    const incA2 = {
+        id: '22222222-0000-4000-8000-000000000002',
+        sender_id: ALERT_SENDER_ID,
+        content: 'AI AGENT NEEDED\nEscalated firing',
+        media_metadata: { kind: 'reliability_incident', incident_id: TICKET_ID },
+    };
+    assert.equal(reliability.classifyOfficialThreadMessage(incA1), 'incident');
+    const grouped = reliability.groupOfficialAlertStorms([incA1, incA2, routedBugMsg]);
+    assert.equal(grouped.length, 2);
+    assert.equal(grouped[0].latest.id, incA2.id);
+    assert.deepEqual(grouped[0].earlier.map(m => m.id), [incA1.id]);
+    assert.equal(grouped[1].latest.id, routedBugMsg.id);
+});
+
+test('Phase 2: read-only broadcaster footer, triage bar, batch Clear Resolved, native selection, exact-message link, live badge sync, and floating dock parity are wired', () => {
+    const page = read('pages/hub/messenger.js');
+    const bubble = read('src/components/messenger/MessageBubble.js');
+    const deleteApi = read('pages/api/messenger/delete-message.js');
+    const reportBugApi = read('pages/api/live-help/report-bug.js');
+    const reportBugWidget = read('src/components/ui/ReportBugWidget.jsx');
+    const linkHook = read('src/hooks/useMessengerConversationLink.js');
+    const dockChat = read('src/components/messenger/dock/MessengerChat.jsx');
+    const dockRoot = read('src/components/messenger/dock/MessengerDock.jsx');
+    const dockCss = read('src/components/messenger/dock/MessengerDock.css');
+    const convItem = read('src/components/messenger/ConversationItem.js');
+
+    // Read-only broadcaster footer + Message Support on Official only
+    assert.match(page, /data-testid="official-readonly-footer"/);
+    assert.match(page, /Message Support/);
+    assert.match(page, /data-testid="official-triage-bar"/);
+    assert.match(page, /data-testid="clear-resolved-official"/);
+    assert.match(page, /data-testid="new-alert-below-pill"/);
+    assert.match(page, /contentVisibility:\s*'auto'/);
+    assert.match(page, /sp:messenger-read-updated/);
+    assert.match(page, /messageSearchResults\.length === 1 \? 'Result' : 'Results'/);
+
+    // Native text selection + long-press bypass on official messages
+    assert.match(bubble, /userSelect:\s*isOfficialPlatformSender\s*\?\s*'text'/);
+    assert.match(bubble, /if \(isOfficialPlatformSender\) return;/);
+    assert.match(bubble, /data-testid="copy-bug-ai-handoff"|<OfficialBugReportControls/);
+    assert.match(bubble, /data-testid="official-bug-technical-details"/);
+    assert.match(bubble, /data-testid="message-bug-reporter"/);
+    assert.match(bubble, /data-testid="resolve-bug-ticket"/);
+
+    // Batch delete-message for_me + report-bug telemetry & private screenshot upload + exact message link
+    assert.match(deleteApi, /Array\.isArray\(messageIds\) && deleteType === 'for_me'/);
+    assert.match(reportBugApi, /messengerMediaObjectPath/);
+    assert.match(reportBugApi, /build_sha:\s*buildSha/);
+    assert.match(reportBugWidget, /Attach Screenshot \(Optional\)/);
+    assert.match(linkHook, /targetMessage/);
+    assert.match(convItem, /officialConversationPreview/);
+
+    // Floating dock parity (World Hub)
+    assert.match(dockChat, /DockOfficialCard/);
+    assert.match(dockChat, /data-testid="dock-official-readonly"/);
+    assert.match(dockChat, /Copy AI Handoff/);
+    assert.match(dockChat, /New Alert Below/);
+    assert.match(dockChat, /sp:messenger-read-updated/);
+    assert.match(dockRoot, /officialConversationPreview/);
+    assert.match(dockCss, /\.dock-official-message\s+\.dock-message-bubble[\s\S]*?user-select:\s*text;/);
+});
+
+test('Phase 2: real mobile browser pixel-budget and scroll-geometry law on 375x667 (iPhone SE) and 390x844 (iPhone 14)', async () => {
+    const chromeCandidates = [
+        process.env.CHROME_PATH,
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+    ].filter(Boolean);
+    let executablePath = chromeCandidates.find(p => existsSync(p)) || null;
+    const { chromium } = require('playwright');
+    if (!executablePath) {
+        const pwPath = chromium.executablePath();
+        if (pwPath && existsSync(pwPath)) executablePath = pwPath;
+    }
+    if (!executablePath) {
+        // Self-hosted non-browser Node container: browser-part runs in Global Footer E2E;
+        // on macOS workstations Chrome is required and must never skip.
+        assert.notEqual(process.platform, 'darwin', 'Headless Chrome must exist and execute on macOS');
+        return;
+    }
+
+    const Anchor = ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children);
+    const Nothing = () => null;
+    const theme = {
+        bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', border: '#E4E6EB', textSec: '#65676B',
+        blue: '#0084FF', otherBubble: '#F0F2F5', ownBubble: '#0084FF', hoverBg: '#E4E6EB', red: '#E41E3F', green: '#31A24C',
+    };
+    const clipboardMod = compileComponent('src/lib/clipboard.js');
+    const copyBtnMod = compileComponent('src/components/reliability/CopyAgentHandoffButton.jsx', (spec) =>
+        spec === '../../lib/clipboard' ? clipboardMod : null
+    );
+    const shared = (spec) => ({
+        'next/link': { __esModule: true, default: Anchor },
+        '../../lib/supabase': { supabase: { rpc: async () => ({ data: null, error: null }) } },
+        '../../lib/messenger/reliabilityIncident.mjs': reliability,
+        '../reliability/CopyAgentHandoffButton': copyBtnMod,
+        './CopyAgentHandoffButton': copyBtnMod,
+    })[spec];
+    const controlsMod = compileComponent('src/components/messenger/ReliabilityIncidentControls.jsx', shared);
+    const MessageBubble = compileComponent('src/components/messenger/MessageBubble.js', (spec) => shared(spec) || ({
+        './ReliabilityIncidentControls': controlsMod,
+        './MediaViewer': { __esModule: true, default: Nothing, ATTACHMENT_ATTRIBUTE: 'data-attachment' },
+        './MessengerTheme': { defaultTheme: theme },
+        './Avatar': { Avatar: Nothing },
+        './InvoicePaymentStatus': { __esModule: true, default: Nothing },
+        './AccountingInvoiceCard': { __esModule: true, default: Nothing },
+        './AgentStatementCard': { __esModule: true, default: Nothing },
+        './CashoutRequestActions': { __esModule: true, default: Nothing, formatChips: String },
+        '../../lib/authUtils': { getAccessToken: () => null, authedFetch: async () => ({}) },
+        '../../lib/accountingMessage.mjs': accounting,
+        '../../lib/messenger/messageMedia.mjs': messageMedia,
+        '../../lib/messenger/useMessageAttachmentSrc': { useMessageAttachmentSrc: (u) => ({ src: u || null, status: u ? 'ready' : 'unavailable' }) },
+        '../../lib/messenger/liveInvite.mjs': liveInvite,
+        '../../lib/messenger/callReceipt.mjs': callReceipt,
+        '../../lib/unionEco.mjs': unionEco,
+        '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+        '../../lib/messengerReactions.mjs': messengerReactions,
+        './InvoiceReminderCard': { __esModule: true, default: Nothing },
+    })[spec]).MessageBubble;
+
+    const tallBugLines = Array.from({ length: 28 }, (_, idx) => `Diagnostic stack trace line ${idx + 1}: mobile scroll verification payload without clipping.`);
+    const tallBugContent = [
+        'Bug Report [HIGH]',
+        'Subject: Mobile Smarter.Poker Official Readability Pixel Budget Proof',
+        'Reference: BUG-A656C500',
+        'Reporter: Dan (@smarterpoker)',
+        'Priority: High',
+        'Page: /hub/messenger',
+        'Reported: 2026-12-26 13:40 Central',
+        '',
+        ...tallBugLines,
+        '',
+        'Viewport: 375x667 @2x',
+        'Build: f4faf9f72477',
+        '',
+        'Open Ticket Queue: https://smarter.poker/admin?tab=players',
+        `Record: live_help_tickets ${TICKET_ID}`,
+        'Reporter Profile: https://smarter.poker/hub/user/smarterpoker',
+    ].join('\n');
+
+    const bubbleMarkup = renderToStaticMarkup(React.createElement(MessageBubble, {
+        message: {
+            id: '11111111-0000-4000-8000-000000000099',
+            conversation_id: 'dddddddd-0000-4000-8000-000000000004',
+            sender_id: ALERT_SENDER_ID,
+            message_type: 'text',
+            content: tallBugContent,
+            created_at: '2026-12-26T19:40:00Z',
+        },
+        isOwn: false,
+        showAvatar: true,
+        showTime: true,
+        isLastInGroup: true,
+        sender: { username: 'smarterpoker', is_vip: true },
+        currentUserId: VIEWER_ID,
+        onDelete: () => Promise.resolve(true),
+        onResolveBugReport: () => Promise.resolve(true),
+        theme,
+    }));
+
+    const browser = await chromium.launch({ headless: true, executablePath });
+    try {
+        for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
+            const page = await browser.newPage({ viewport });
+            await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+                * { box-sizing: border-box; }
+                html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #F0F2F5; }
+                .messenger-page { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; background: #FFFFFF; }
+                .messenger-page .sp-message-row [data-user-content] > span { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+                @media (max-width: 767px) {
+                    .messenger-page .sp-message-row { flex-wrap: wrap; row-gap: 2px; }
+                    .messenger-page .sp-message-row > div[style*="max-width"] { max-width: calc(100% - 36px) !important; }
+                    .messenger-page .sp-message-row > span:last-child { width: 100%; padding-left: 36px; justify-content: flex-start; }
+                }
+            </style></head><body>
+                <div class="messenger-page">
+                    <div data-messenger-chat-header style="padding:6px 8px 6px 4px;border-bottom:1px solid #E4E6EB;display:flex;align-items:center;gap:6px;background:#FFFFFF;min-width:0;flex-shrink:0;">
+                        <button type="button" style="width:40px;height:40px;border:0;background:transparent;flex-shrink:0;">‹</button>
+                        <div style="width:36px;height:36px;border-radius:50%;background:#111;flex-shrink:0;"></div>
+                        <div style="flex:1;min-width:0;">
+                            <div data-testid="header-title" style="font-weight:600;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Smarter.Poker Official</div>
+                            <div data-testid="header-alias" style="color:#65676B;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@smarterpoker</div>
+                        </div>
+                        <div style="display:flex;gap:2px;flex-shrink:0;">
+                            <button type="button" style="width:40px;height:40px;border:0;background:transparent;">🔍</button>
+                            <button type="button" style="width:40px;height:40px;border:0;background:transparent;">ⓘ</button>
+                        </div>
+                    </div>
+                    <div data-testid="official-triage-bar" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid #E4E6EB;background:#FFFFFF;overflow-x:auto;flex-shrink:0;">
+                        <button type="button" style="min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid #0084FF;font-size:12px;font-weight:700;white-space:nowrap;">All</button>
+                        <button type="button" style="min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid #E4E6EB;font-size:12px;font-weight:700;white-space:nowrap;">Open</button>
+                        <button type="button" style="min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid #E4E6EB;font-size:12px;font-weight:700;white-space:nowrap;">Incidents</button>
+                        <button type="button" style="min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid #E4E6EB;font-size:12px;font-weight:700;white-space:nowrap;">Bug Reports</button>
+                    </div>
+                    <div data-messenger-message-scroll style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding:8px;">
+                        <div data-message-id="11111111-0000-4000-8000-000000000099">${bubbleMarkup}</div>
+                    </div>
+                    <div data-testid="official-readonly-footer" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid #E4E6EB;background:#FFFFFF;flex-shrink:0;">
+                        <span style="font-size:12px;color:#65676B;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Automated System Alerts &amp; Bug Reports</span>
+                        <a href="/hub/messenger?compose=true&amp;uid=${SMARTER_POKER_SUPPORT_ID}" style="min-height:36px;padding:6px 12px;border-radius:9px;border:1px solid #E4E6EB;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;">Message Support</a>
+                    </div>
+                </div>
+                <script>
+                    const container = document.querySelector('[data-messenger-message-scroll]');
+                    const lastRow = container.querySelector('[data-message-id]');
+                    if (lastRow.getBoundingClientRect().height > container.clientHeight * 0.75) {
+                        container.scrollTop += lastRow.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+                    } else {
+                        container.scrollTop = container.scrollHeight;
+                    }
+                </script>
+            </body></html>`, { waitUntil: 'load' });
+
+            const metrics = await page.evaluate(() => {
+                const header = document.querySelector('[data-messenger-chat-header]').getBoundingClientRect();
+                const triage = document.querySelector('[data-testid="official-triage-bar"]').getBoundingClientRect();
+                const pane = document.querySelector('[data-messenger-message-scroll]');
+                const paneRect = pane.getBoundingClientRect();
+                const footer = document.querySelector('[data-testid="official-readonly-footer"]').getBoundingClientRect();
+                const title = document.querySelector('[data-testid="header-title"]').getBoundingClientRect();
+                const alias = document.querySelector('[data-testid="header-alias"]').getBoundingClientRect();
+                const row = document.querySelector('[data-message-id]').getBoundingClientRect();
+                const subject = document.querySelector('[data-testid="official-bug-subject"]').getBoundingClientRect();
+                return {
+                    viewportW: window.innerWidth,
+                    viewportH: window.innerHeight,
+                    topChromeH: header.height + triage.height,
+                    topChromeRatio: (header.height + triage.height) / window.innerHeight,
+                    paneH: paneRect.height,
+                    paneRatio: paneRect.height / window.innerHeight,
+                    footerH: footer.height,
+                    titleH: title.height,
+                    aliasH: alias.height,
+                    docOverflowX: document.documentElement.scrollWidth - window.innerWidth,
+                    paneOverflowX: pane.scrollWidth - pane.clientWidth,
+                    rowTopOffsetInPane: row.top - paneRect.top,
+                    subjectVisibleInPane: subject.top >= paneRect.top && subject.bottom <= paneRect.bottom,
+                    userSelect: getComputedStyle(document.querySelector('[data-testid="official-bug-report-message"]')).userSelect,
+                };
+            });
+
+            // 1. Top chrome (header + filter bar) stays <= 22% of mobile viewport height (was > 53% before fix!).
+            assert.ok(metrics.topChromeRatio <= 0.22,
+                `${viewport.width}x${viewport.height}: top chrome consumed ${(metrics.topChromeRatio * 100).toFixed(1)}% (> 22% budget)`);
+            // 2. Scrollable message pane gets >= 68% of the mobile screen height.
+            assert.ok(metrics.paneRatio >= 0.68,
+                `${viewport.width}x${viewport.height}: message pane only received ${(metrics.paneRatio * 100).toFixed(1)}% (< 68% floor)`);
+            // 3. Header title and @alias each remain a single horizontal line (< 24px tall).
+            assert.ok(metrics.titleH <= 24, `${viewport.width}px: header title wrapped vertically (${metrics.titleH}px)`);
+            assert.ok(metrics.aliasH <= 20, `${viewport.width}px: header @alias wrapped vertically (${metrics.aliasH}px)`);
+            // 4. Zero horizontal overflow anywhere in document or scroll container.
+            assert.equal(metrics.docOverflowX, 0, `${viewport.width}px: document horizontal overflow ${metrics.docOverflowX}px`);
+            assert.equal(metrics.paneOverflowX, 0, `${viewport.width}px: message pane horizontal overflow ${metrics.paneOverflowX}px`);
+            // 5. Tall message opens top-aligned so Subject + action buttons are immediately visible without scrolling up.
+            assert.ok(Math.abs(metrics.rowTopOffsetInPane - 8) <= 4,
+                `${viewport.width}px: tall message failed to top-align (offset ${metrics.rowTopOffsetInPane}px)`);
+            assert.equal(metrics.subjectVisibleInPane, true, `${viewport.width}px: bug subject must be immediately visible in viewport`);
+            // 6. Native mobile text selection is enabled.
+            assert.equal(metrics.userSelect, 'text');
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
 });

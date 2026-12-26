@@ -1,7 +1,24 @@
 import { AccountLabel } from './PokerAlias';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { MessageCircle, X, ExternalLink, Settings, Check } from './DockIcons';
-import { DOCK_STORAGE_PREFIX, dockId, dockName, dockAccount, dockAccountLabel, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
+import {
+    DOCK_STORAGE_PREFIX,
+    dockId,
+    dockName,
+    dockAccount,
+    dockAccountLabel,
+    dockLayout,
+    dockNotificationLayout,
+    dockHasSurface,
+    dockFailureText,
+    dockPreviewLayout,
+    isDockResolutionCurrent,
+    isOfficialBroadcastAccount,
+    officialConversationPreview,
+    restoreDock,
+    updateDock,
+    updateDockPreviews,
+} from './dockState.mjs';
 import MessengerChat from './MessengerChat';
 import { createDockContinuityOwner } from './dockContinuityOwner.mjs';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
@@ -424,7 +441,12 @@ export default function MessengerDock({ services }) {
                     {loading && !conversations.length && <p key="dock-inbox-loading" role="status"><span>Loading Messages...</span></p>}
                     {(error || inboxError) && <div key="dock-inbox-error" role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
                     {!loading && !error && !inboxError && !conversations.length && <p key="dock-inbox-empty"><span>No Conversations Yet</span></p>}
-                    {conversations.map(conversation => (
+                    {conversations.map(conversation => {
+                        const defaultDockPreview = messengerPreviewText(conversation.last_message_preview, 60);
+                        const officialDockPreview = isOfficialBroadcastAccount(conversation)
+                            ? officialConversationPreview(conversation.last_message_preview || '', defaultDockPreview)
+                            : null;
+                        return (
                         <div className="dock-conversation" key={conversation.id}>
                             <button type="button" className="dock-open-chat" aria-label={`Open Conversation With ${dockAccountLabel(conversation, actorId)}`} onClick={() => resolve(conversation.id)} />
                             <Portrait conversation={conversation} />
@@ -432,11 +454,19 @@ export default function MessengerDock({ services }) {
                                 <strong data-user-content title={dockAccountLabel(conversation, actorId)}>
                                     <AccountLabel conversation={conversation} account={dockAccount(conversation, actorId)} />
                                 </strong>
-                                <small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small>
+                                <small>
+                                    {officialDockPreview?.badge && (
+                                        <em className={`dock-preview-pill dock-preview-pill-${officialDockPreview.tone || 'info'}`}>
+                                            {officialDockPreview.badge}
+                                        </em>
+                                    )}
+                                    {(officialDockPreview ? messengerPreviewText(officialDockPreview.text, 60) : defaultDockPreview) || 'Open Conversation'}
+                                </small>
                             </span>
                             {conversation.unreadCount > 0 && <b className="dock-count">{conversation.unreadCount}</b>}
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
                 <button type="button" className="dock-open-full" onClick={() => openMessenger()}><span>Open Messenger</span>{' '}<ExternalLink size={16} /></button>
             </section> : layout.expanded.map(chat => <section className="dock-window" key={chat.id} aria-label={`Chat With ${dockName(chat.conversation)}`}>

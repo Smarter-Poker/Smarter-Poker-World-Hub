@@ -55,6 +55,12 @@ export default async function handler(req, res) {
         const priority = ['low', 'medium', 'high'].includes(body.priority) ? body.priority : 'medium';
         const currentPage = text(body.currentPage, 300);
         const userAgent = text(body.userAgent, 300);
+        const viewport = text(body.viewport, 64).replace(/[\r\n]+/g, ' ');
+        const buildSha = text(body.buildSha, 40).replace(/[^a-fA-F0-9._-]/g, '');
+        const rawScreenshot = typeof body.screenshotDataUrl === 'string' && body.screenshotDataUrl.length <= 350000
+            ? body.screenshotDataUrl.trim()
+            : '';
+        const screenshotMatch = rawScreenshot.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
 
         if (!subject || !description) {
             return res.status(400).json({ error: 'Subject and description are required' });
@@ -99,11 +105,18 @@ export default async function handler(req, res) {
 
         // ── Store in database (atomic RPC + real-time DM injection) ──
         let ticketId = null;
+        const telemetryTrailer = [
+            viewport ? `Viewport: ${viewport}` : '',
+            buildSha ? `Build: ${buildSha}` : '',
+        ].filter(Boolean).join('\n');
+        const rpcDescription = telemetryTrailer
+            ? `${description.trim()}\n\n${telemetryTrailer}`
+            : description.trim();
         try {
             const { data: result, error: rpcError } = await getSupabase().rpc('fn_submit_bug_report_to_admin', {
                 p_sender_id: userId,
                 p_subject: subject.trim(),
-                p_description: description.trim(),
+                p_description: rpcDescription,
                 p_priority: priority,
                 p_current_page: currentPage || 'unknown',
                 p_user_agent: userAgent || 'unknown'
@@ -113,6 +126,52 @@ export default async function handler(req, res) {
             if (result?.success) {
                 ticketId = result.ticket_id;
                 console.debug(`[ReportBug] Atomic bug report successful: Ticket ${ticketId}, MSG: ${result.message_id}`);
+                if (ticketId && (screenshotMatch || viewport || buildSha)) {
+                    try {
+                        const db = getSupabase();
+                        const { data: deliveryRow } = await db
+                            .from('bug_report_deliveries')
+                            .select('conversation_id, message_id')
+                            .eq('source_table', 'live_help_tickets')
+                            .eq('source_id', ticketId)
+                            .maybeSingle();
+                        if (deliveryRow?.conversation_id && deliveryRow?.message_id) {
+                            let storedScreenshotPath = '';
+                            if (screenshotMatch) {
+                                const { MESSENGER_MEDIA_BUCKET, messengerMediaObjectPath } = await import('../../../src/lib/messenger/privateMessengerMedia.mjs');
+                                const mime = screenshotMatch[1];
+                                const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+                                const objectPath = messengerMediaObjectPath(deliveryRow.conversation_id, `bug.${ext}`);
+                                const bytes = Buffer.from(screenshotMatch[2], 'base64');
+                                if (objectPath && bytes.length > 0 && bytes.length <= 280000 && db.storage) {
+                                    const { error: uploadErr } = await db.storage
+                                        .from(MESSENGER_MEDIA_BUCKET)
+                                        .upload(objectPath, bytes, { contentType: mime, upsert: false });
+                                    if (!uploadErr) storedScreenshotPath = `${MESSENGER_MEDIA_BUCKET}/${objectPath}`;
+                                }
+                            }
+                            if (storedScreenshotPath || viewport || buildSha) {
+                                const { data: msgRow } = await db
+                                    .from('social_messages')
+                                    .select('media_metadata')
+                                    .eq('id', deliveryRow.message_id)
+                                    .maybeSingle();
+                                const nextMeta = {
+                                    ...(msgRow?.media_metadata && typeof msgRow.media_metadata === 'object' ? msgRow.media_metadata : {}),
+                                    ...(viewport ? { viewport } : {}),
+                                    ...(buildSha ? { build_sha: buildSha } : {}),
+                                    ...(storedScreenshotPath ? { screenshot_url: storedScreenshotPath } : {}),
+                                };
+                                await db
+                                    .from('social_messages')
+                                    .update({ media_metadata: nextMeta })
+                                    .eq('id', deliveryRow.message_id);
+                            }
+                        }
+                    } catch (enrichErr) {
+                        console.warn('[ReportBug] Optional screenshot/telemetry enrichment skipped:', enrichErr?.message || enrichErr);
+                    }
+                }
             } else {
                 console.warn('[ReportBug] Atomic bug report failed internally:', result?.error);
             }

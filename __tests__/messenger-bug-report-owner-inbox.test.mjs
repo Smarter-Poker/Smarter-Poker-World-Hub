@@ -36,9 +36,15 @@ function fixtureTables({ read = [] } = {}) {
     return {
         bug_report_routing: [{ id: true, recipient_user_id: OWNER, sender_user_id: SENDER, conversation_id: CONVERSATION }],
         bug_report_deliveries: [
-            { id: REPORT_A, source_table: 'live_help_tickets', reference: 'BUG-11111111', status: 'delivered', recipient_user_id: OWNER, conversation_id: CONVERSATION, message_id: MESSAGE_A, delivered_at: '2026-11-09T10:00:00Z' },
-            { id: REPORT_B, source_table: 'user_feedback', reference: 'CA-22222222', status: 'delivered', recipient_user_id: OWNER, conversation_id: CONVERSATION, message_id: MESSAGE_B, delivered_at: '2026-11-09T11:00:00Z' },
-            { id: 'f0000000-0000-4000-8000-00000000000f', source_table: 'live_help_tickets', reference: null, status: 'failed', recipient_user_id: null, conversation_id: null, message_id: null, delivered_at: null },
+            { id: REPORT_A, source_table: 'live_help_tickets', source_id: MESSAGE_A, reference: 'BUG-11111111', status: 'delivered', recipient_user_id: OWNER, conversation_id: CONVERSATION, message_id: MESSAGE_A, delivered_at: '2026-11-09T10:00:00Z' },
+            { id: REPORT_B, source_table: 'user_feedback', source_id: MESSAGE_B, reference: 'CA-22222222', status: 'delivered', recipient_user_id: OWNER, conversation_id: CONVERSATION, message_id: MESSAGE_B, delivered_at: '2026-11-09T11:00:00Z' },
+            { id: 'f0000000-0000-4000-8000-00000000000f', source_table: 'live_help_tickets', source_id: null, reference: null, status: 'failed', recipient_user_id: null, conversation_id: null, message_id: null, delivered_at: null },
+        ],
+        live_help_tickets: [
+            { id: MESSAGE_A, status: 'open', updated_at: null, resolved_at: null },
+        ],
+        user_feedback: [
+            { id: MESSAGE_B, status: 'new' },
         ],
         social_messages: [
             message(MESSAGE_A, '2026-11-09T10:00:00Z', 'Older Report'),
@@ -52,17 +58,35 @@ function fixtureTables({ read = [] } = {}) {
 function fakeDb(tables, { errors = {} } = {}) {
     const touched = [];
     const writes = [];
+    const updates = [];
     return {
-        touched, writes,
+        touched, writes, updates,
         from(table) {
             touched.push(table);
             let rows = [...(tables[table] || [])];
+            let pendingPatch = null;
             const builder = {
                 select() { return builder; },
-                eq(column, value) { rows = rows.filter(row => row[column] === value); return builder; },
+                eq(column, value) {
+                    rows = rows.filter(row => row[column] === value);
+                    if (pendingPatch) {
+                        if (errors[table]) return Promise.resolve({ error: errors[table] });
+                        for (const row of rows) {
+                            Object.assign(row, pendingPatch);
+                            updates.push({ table, id: row.id, patch: pendingPatch });
+                        }
+                        return Promise.resolve({ data: rows, error: null });
+                    }
+                    return builder;
+                },
                 in(column, values) { rows = rows.filter(row => values.includes(row[column])); return builder; },
                 order() { return builder; },
                 limit() { return builder; },
+                update(patch) {
+                    assert.ok(['live_help_tickets', 'user_feedback', 'social_messages'].includes(table), `unexpected update on ${table}`);
+                    pendingPatch = patch;
+                    return builder;
+                },
                 upsert(values, options) {
                     assert.equal(table, 'social_message_reads', 'the only table this route writes');
                     assert.deepEqual(options, { onConflict: 'message_id,user_id', ignoreDuplicates: true });
@@ -281,6 +305,47 @@ test('the route and widget hold no account id and take identity from the session
     assert.match(widget, /if \(!response\.ok \|\| !data\?\.success\) \{[^}]*setLoadError\(true\);\s*return;/);
     assert.match(widget, /request\(\{ action: 'read', reportId: report\.id \}\)/);
     assert.match(widget, /request\(\{ action: 'read_all' \}\)/);
+    assert.match(widget, /sp:messenger-read-updated/);
+    assert.match(widget, /selected\.messageId \? `&message=\$\{selected\.messageId\}` : ''/);
     assert.doesNotMatch(widget, /mark-read/, 'the widget never marks the whole conversation read');
     assert.match(page, /<BugReportInboxWidget contextPath="\/hub\/messenger"/);
+});
+
+test('owner resolve action updates source ticket, stamps social_messages resolved metadata, marks read, and refuses non-owners', async () => {
+    const tables = fixtureTables();
+    const db = fakeDb(tables);
+
+    // Non-owner is refused with 403 and touches only bug_report_routing.
+    const nonOwnerDb = fakeDb(fixtureTables());
+    const refused = await call(handlerFor(nonOwnerDb, PLAYER), {
+        body: { action: 'resolve', sourceTable: 'live_help_tickets', sourceId: MESSAGE_A },
+    });
+    assert.equal(refused.status, 403);
+    assert.deepEqual(nonOwnerDb.touched, ['bug_report_routing']);
+    assert.deepEqual(nonOwnerDb.updates, []);
+
+    // Missing or invalid target returns 400; unknown UUID returns 404.
+    assert.equal((await call(handlerFor(db, OWNER), { body: { action: 'resolve', sourceTable: 'profiles', sourceId: MESSAGE_A } })).status, 400);
+    assert.equal((await call(handlerFor(db, OWNER), { body: { action: 'resolve', reportId: OWNER } })).status, 404);
+
+    // Owner resolving live_help_tickets updates ticket, social_messages.media_metadata.resolved, and social_message_reads.
+    const resTicket = await call(handlerFor(db, OWNER), {
+        body: { action: 'resolve', sourceTable: 'live_help_tickets', sourceId: MESSAGE_A },
+    });
+    assert.equal(resTicket.status, 200);
+    assert.equal(resTicket.body.resolved.status, 'resolved');
+    assert.equal(tables.live_help_tickets[0].status, 'resolved');
+    assert.ok(tables.live_help_tickets[0].resolved_at);
+    assert.equal(tables.social_messages[0].media_metadata.resolved, true);
+    assert.equal(resTicket.body.reports.find(r => r.id === REPORT_A).resolved, true);
+    assert.equal(resTicket.body.reports.find(r => r.id === REPORT_A).unread, false);
+
+    // Owner resolving Club Arena user_feedback row updates user_feedback.status = 'resolved'.
+    const resFeedback = await call(handlerFor(db, OWNER), {
+        body: { action: 'resolve', reportId: REPORT_B },
+    });
+    assert.equal(resFeedback.status, 200);
+    assert.equal(tables.user_feedback[0].status, 'resolved');
+    assert.equal(tables.social_messages[1].media_metadata.resolved, true);
+    assert.equal(resFeedback.body.unreadCount, 0);
 });

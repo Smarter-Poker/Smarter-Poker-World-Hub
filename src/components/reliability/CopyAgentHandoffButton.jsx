@@ -33,3 +33,45 @@ export default function CopyAgentHandoffButton({
         </span>
     </>;
 }
+
+// Native mobile Share button (iOS AirDrop / iMessage / Slack / Notes to Mac).
+// Capability is checked inside useEffect so SSR markup remains deterministic.
+export function ShareHandoffButton({
+    getText,
+    title = 'Smarter.Poker Alert',
+    style,
+    label = 'Share',
+    sharedLabel = 'Shared',
+    testId = 'share-handoff',
+}) {
+    const [canShare, setCanShare] = useState(false);
+    const [shared, setShared] = useState(false);
+    const timer = useRef(null);
+
+    useEffect(() => {
+        setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+        return () => clearTimeout(timer.current);
+    }, []);
+
+    if (!canShare) return null;
+
+    const share = async (event) => {
+        event.stopPropagation();
+        const payload = typeof getText === 'function' ? String(getText() || '') : '';
+        if (!payload) return;
+        try {
+            await navigator.share({ title, text: payload });
+            setShared(true);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setShared(false), 3000);
+        } catch {
+            /* user cancelled native share sheet */
+        }
+    };
+
+    return (
+        <button type="button" data-testid={testId} onClick={share} style={style}>
+            {shared ? sharedLabel : label}
+        </button>
+    );
+}
