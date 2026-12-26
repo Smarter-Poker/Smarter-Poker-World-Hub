@@ -113,7 +113,7 @@ test('build:vercel caps the heap for an 8 GB build machine', () => {
       'for the build workers; deployment dpl_CvwKska6XPK6DAeqyQxwwy74msDd was OOM-killed at 7168'
   );
   assert.ok(caps[0] >= 3072, 'below 3072 MB the build was never measured to complete');
-  assert.match(script, /NODE_OPTIONS='--max-old-space-size=\d+' next build --webpack/);
+  assert.match(script, /NODE_OPTIONS='--max-old-space-size=\d+' (?:timeout -k 30 20m )?next build --webpack/);
 });
 
 // -- 2. A preview deployment is opt-in ---------------------------------------
