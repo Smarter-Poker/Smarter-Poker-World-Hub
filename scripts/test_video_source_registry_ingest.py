@@ -177,5 +177,154 @@ class PermanentSourceAbsenceTests(unittest.TestCase):
         self.assertEqual(ingestor.supabase.log, [])
 
 
+class LibraryTable:
+    """video_library_videos with the filters the renewal uses, in memory."""
+
+    def __init__(self, db):
+        self.db, self.tests, self.values, self.cap = db, [], None, None
+
+    def select(self, _columns):
+        return self
+
+    def update(self, values):
+        self.values = values
+        return self
+
+    def eq(self, c, v):
+        self.tests.append(lambda r: r[c] == v)
+        return self
+
+    def in_(self, c, v):
+        self.tests.append(lambda r: r[c] in v)
+        return self
+
+    def is_(self, c, _null):
+        self.tests.append(lambda r: r[c] is None)
+        return self
+
+    def lt(self, c, v):
+        self.tests.append(lambda r: r[c] < v)
+        return self
+
+    def gt(self, c, v):
+        self.tests.append(lambda r: r[c] > v)
+        return self
+
+    def order(self, _c):
+        return self
+
+    def limit(self, n):
+        self.cap = n
+        return self
+
+    def execute(self):
+        rows = sorted((r for r in self.db.rows if all(t(r) for t in self.tests)), key=lambda r: r['youtube_video_id'])
+        if self.values is None:
+            rows = [dict(r) for r in rows[:self.cap]]
+        else:
+            self.db.writes.append(len(rows))
+            for r in rows:
+                r.update(self.values)
+        return unittest.mock.Mock(data=rows)
+
+
+class LibraryRenewalTests(unittest.TestCase):
+    """2026-12-26: 3,340 healthy poker and slots videos were hidden because their check had aged out."""
+
+    def library(self, count, days, **over):
+        checked = (MODULE.utcnow() - MODULE.timedelta(days=days)).isoformat()
+        return [{'youtube_video_id': f'vid{days:02d}{i:06d}', 'type': 'cash', 'availability_status': 'verified',
+                 'embeddable': True, 'moderation_state': 'active', 'taken_down_at': None,
+                 'availability_checked_at': checked, 'availability_source': 'youtube_embed_verifier', **over}
+                for i in range(count)]
+
+    def run_with(self, rows, answer=None, budget=9000):
+        db = unittest.mock.Mock(rows=rows, writes=[])
+        db.table = lambda name: LibraryTable(db)
+        ingestor = MODULE.RegistryIngestor(db, 'unused')
+        self.asked = []
+
+        def youtube(resource, params):
+            if ingestor.quota_units >= budget:
+                raise MODULE.QuotaStopped('daily YouTube quota budget exhausted')
+            ingestor.quota_units += 1
+            ids = params['id'].split(',')
+            self.asked.extend(ids)
+            return {'items': answer(ids) if answer else [self.good(i) for i in ids]}
+        ingestor.youtube = youtube
+        return ingestor.renew_library(), db
+
+    def good(self, video_id, status=None, details=None):
+        return {'id': video_id, 'status': {'privacyStatus': 'public', 'embeddable': True, **(status or {})},
+                'contentDetails': details or {}}
+
+    def visible(self, db):
+        cutoff = (MODULE.utcnow() - MODULE.timedelta(days=7)).isoformat()
+        return sum(r['availability_status'] == 'verified' and r['availability_checked_at'] >= cutoff for r in db.rows)
+
+    def test_the_whole_december_library_comes_back_in_one_run(self):
+        rows = self.library(3340, 12) + self.library(1500, 5) + self.library(1102, 1)
+        summary, db = self.run_with(rows)
+        self.assertEqual((summary['status'], summary['renewed'], summary['expired']), ('succeeded', 4840, 0))
+        self.assertEqual(self.visible(db), 5942)
+        self.assertLessEqual(summary['quota_units'], 97)
+        self.assertLessEqual(max(db.writes), 50)
+
+    def test_five_times_that_library_still_fits_one_day(self):
+        summary, db = self.run_with(self.library(30000, 9))
+        self.assertEqual((summary['status'], summary['quota_units']), ('succeeded', 600))
+        self.assertEqual(self.visible(db), 30000)
+
+    def test_only_a_yes_from_youtube_is_written(self):
+        rows = self.library(9, 8)
+        ids = [r['youtube_video_id'] for r in rows]
+        answers = {ids[0]: self.good(ids[0]), ids[1]: self.good(ids[1], {'privacyStatus': 'private'}),
+                   ids[2]: self.good(ids[2], {'embeddable': False}),
+                   ids[3]: self.good(ids[3], details={'contentRating': {'ytRating': 'ytAgeRestricted'}}),
+                   ids[4]: self.good(ids[4], details={'regionRestriction': {'blocked': ['US']}}),
+                   ids[5]: self.good(ids[5], details={'regionRestriction': {'allowed': ['DE']}}),
+                   ids[6]: self.good(ids[6], details={'regionRestriction': {'allowed': ['US', 'DE']}}),
+                   ids[7]: self.good(ids[7], details={'regionRestriction': {'blocked': ['DE']}})}
+        summary, db = self.run_with(rows, lambda asked: [answers[i] for i in asked if i in answers])
+        self.assertEqual(self.visible(db), 3)
+        self.assertEqual((summary['renewed'], summary['not_playable'], summary['expired'], summary['status']), (3, 6, 0, 'succeeded'))
+        self.assertTrue(all(r['availability_status'] == 'verified' for r in db.rows), 'no failure verdict is written here')
+
+    def test_sports_failed_and_moderated_rows_are_never_touched(self):
+        rows = (self.library(1, 8, type='sports') + self.library(1, 9, availability_status='error')
+                + self.library(1, 10, moderation_state='removed') + self.library(1, 11, taken_down_at='2026-12-01'))
+        summary, db = self.run_with(rows)
+        self.assertEqual((summary['due'], self.asked, db.writes), (0, [], []))
+
+    def test_a_verdict_written_while_youtube_answers_is_not_overwritten(self):
+        rows = self.library(6, 8)
+
+        def answer(ids):
+            rows[0]['availability_status'] = 'unavailable'
+            return [self.good(i) for i in ids]
+        summary, _db = self.run_with(rows, answer)
+        self.assertEqual((summary['renewed'], rows[0]['availability_status']), (5, 'unavailable'))
+
+    def test_an_empty_answer_or_an_outage_renews_nothing_and_fails_the_run(self):
+        summary, db = self.run_with(self.library(60, 5), lambda ids: [])
+        self.assertEqual((summary['status'], summary['failure_code'], db.writes), ('failed', 'youtube_empty_batch', []))
+
+        def down(ids):
+            raise RuntimeError('youtube_transport: URLError')
+        summary, _db = self.run_with(self.library(60, 5), down)
+        self.assertEqual(summary['status'], 'failed')
+
+    def test_a_run_that_leaves_healthy_videos_hidden_fails(self):
+        summary, _db = self.run_with(self.library(200, 8), budget=2)
+        self.assertEqual((summary['status'], summary['expired']), ('failed', 100))
+
+    def test_the_daily_job_renews_first_and_its_failure_fails_the_job(self):
+        source = Path(MODULE.__file__).read_text()
+        main = source[source.index('def main()'):]
+        self.assertLess(main.index('ingestor.renew_library()'), main.index('ingestor.run('))
+        self.assertIn("return max(run_exit_code(summary), 0 if renewal['status'] == 'succeeded' else 1)", main)
+        self.assertLess(MODULE.RENEW_AFTER, MODULE.PUBLIC_MAX_AGE - MODULE.timedelta(days=1), 'two daily runs may fail')
+
+
 if __name__ == '__main__':
     unittest.main()

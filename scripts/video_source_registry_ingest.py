@@ -58,6 +58,34 @@ def is_permanent_source_absence(failure: str | None) -> bool:
     return bool(failure) and any(failure.startswith(code) for code in PERMANENT_SOURCE_ABSENCE)
 
 
+# A HEALTHY LIBRARY VIDEO NEVER EXPIRES (2026-12-26).
+# The public gate hides a video whose check is older than 7 days. Only the Reels
+# verifier renewed checks: one player page at a time, 750 a day, shared with the
+# sports pool. That was sized for about 2,200 poker and slots videos. By December
+# there were 5,942, each was reached about every 18 days, and 3,340 healthy ones
+# were hidden. videos.list answers for 50 videos in one request, so this daily run
+# renews every poker and slots video in about 120 of the 9,000 daily units. The
+# strict verifier still runs and still owns every failure verdict.
+LIBRARY_TYPES = ('cash', 'tournament', 'slots')
+RENEW_AFTER = timedelta(days=4)
+PUBLIC_MAX_AGE = timedelta(days=7)
+VIEWER_REGION = 'US'
+
+
+def playable_in_library(item: dict) -> bool:
+    """YouTube says this video is public, embeddable, unrestricted and viewable here."""
+    status = item.get('status') or {}
+    details = item.get('contentDetails') or {}
+    region = details.get('regionRestriction') or {}
+    if status.get('privacyStatus') != 'public' or status.get('embeddable') is not True:
+        return False
+    if (details.get('contentRating') or {}).get('ytRating') == 'ytAgeRestricted':
+        return False
+    if VIEWER_REGION in (region.get('blocked') or []):
+        return False
+    return 'allowed' not in region or VIEWER_REGION in region['allowed']
+
+
 # CREATOR CHAPTERS ARE READ, NEVER INVENTED (2026-11-27).
 # A creator's own YouTube chapters live in the video description: lines that
 # start with a timestamp, the first at 0:00, at least three, ascending, each at
@@ -518,6 +546,72 @@ class RegistryIngestor:
         summary['quota_units'] = self.quota_units - quota_before
         return summary
 
+    def library_rows_checked_before(self, cutoff: datetime) -> list[dict]:
+        """Every poker and slots video whose last good check is older than cutoff."""
+        rows: list[dict] = []
+        after = ''
+        while True:
+            query = (self.supabase.table('video_library_videos').select('youtube_video_id')
+                     .in_('type', list(LIBRARY_TYPES)).eq('availability_status', 'verified').eq('embeddable', True)
+                     .in_('moderation_state', ['active', 'restored']).is_('taken_down_at', 'null')
+                     .lt('availability_checked_at', cutoff.isoformat()))
+            if after:
+                query = query.gt('youtube_video_id', after)
+            page = query.order('youtube_video_id').limit(1000).execute().data or []
+            rows.extend(page)
+            if len(page) < 1000:
+                return rows
+            after = page[-1]['youtube_video_id']
+
+    def renew_library(self) -> dict:
+        """Renew the check on every poker and slots video before the public gate hides it.
+
+        Only a yes from YouTube is written. A video YouTube does not return, or no
+        longer lets us play, is left alone: it expires on time and the strict
+        verifier records why. An empty answer for a whole batch is a fault, not
+        fifty deleted videos.
+        """
+        quota_before = self.quota_units
+        summary = {'mode': 'library_renewal', 'due': 0, 'renewed': 0, 'not_playable': 0, 'expired': 0,
+                   'status': 'succeeded', 'failure_code': None}
+        not_playable: set[str] = set()
+        try:
+            due = [row['youtube_video_id'] for row in self.library_rows_checked_before(utcnow() - RENEW_AFTER)]
+            summary['due'] = len(due)
+            for start in range(0, len(due), 50):
+                batch = due[start:start + 50]
+                asked_at = iso_now()
+                items = self.metadata(batch)
+                if not items and len(batch) >= 5:
+                    raise RuntimeError('youtube_empty_batch')
+                playable = [item['id'] for item in items if item.get('id') in batch and playable_in_library(item)]
+                not_playable.update(set(batch) - set(playable))
+                if playable and not self.dry_run:
+                    # Still verified and still older: a verdict written meanwhile wins.
+                    result = (self.supabase.table('video_library_videos')
+                              .update({'availability_checked_at': asked_at,
+                                       'availability_source': 'youtube_data_api_v3'})
+                              .in_('youtube_video_id', playable).eq('availability_status', 'verified')
+                              .eq('embeddable', True).lt('availability_checked_at', asked_at).execute())
+                    summary['renewed'] += len(result.data or [])
+        except QuotaStopped as error:
+            summary['status'], summary['failure_code'] = 'quota_stopped', str(error)
+        except Exception as error:
+            summary['status'], summary['failure_code'] = 'failed', str(error)[:240]
+        summary['not_playable'] = len(not_playable)
+        if not self.dry_run and summary['status'] != 'failed':
+            # The library can outgrow any limit. What is measured is what players lost.
+            try:
+                hidden = {row['youtube_video_id'] for row in self.library_rows_checked_before(utcnow() - PUBLIC_MAX_AGE)}
+                summary['expired'] = len(hidden - not_playable)
+                if summary['expired']:
+                    summary['status'] = 'failed'
+                    summary['failure_code'] = summary['failure_code'] or 'healthy_library_videos_are_hidden'
+            except Exception as error:
+                summary['status'], summary['failure_code'] = 'failed', str(error)[:240]
+        summary['quota_units'] = self.quota_units - quota_before
+        return summary
+
     def quarantine(self, source: dict) -> None:
         """Move a source YouTube says does not exist out of the active registry.
 
@@ -552,6 +646,8 @@ def main() -> int:
     parser.add_argument('--source-id')
     parser.add_argument('--max-sources', type=int, default=500)
     parser.add_argument('--preflight-only', action='store_true')
+    parser.add_argument('--renew-library-only', action='store_true',
+                        help='Renew the poker and slots checks, then exit without ingesting')
     parser.add_argument('--backfill-chapters', type=int, default=0,
                         help='One-off: read creator chapters for up to N catalog videos, then exit')
     args = parser.parse_args()
@@ -576,9 +672,14 @@ def main() -> int:
         summary = ingestor.backfill_chapters(max(1, min(args.backfill_chapters, 10000)))
         print(json.dumps(summary, sort_keys=True))
         return 0 if summary['status'] == 'succeeded' else 1
+    # First, so that a long ingest can never use the time or the quota it needs.
+    renewal = {'status': 'succeeded'} if args.source_id else ingestor.renew_library()
+    print(json.dumps(renewal, sort_keys=True), flush=True)
+    if args.renew_library_only:
+        return 0 if renewal['status'] == 'succeeded' else 1
     summary = ingestor.run(args.source_id, max(1, min(args.max_sources, 500)))
     print(json.dumps(summary, sort_keys=True))
-    return run_exit_code(summary)
+    return max(run_exit_code(summary), 0 if renewal['status'] == 'succeeded' else 1)
 
 
 def run_exit_code(summary: dict) -> int:

@@ -325,3 +325,17 @@ test('one daily verifier run can renew the whole poker-and-slots catalog inside 
       + 'Cutting the limit this far lets verified rows expire before they are renewed.',
   );
 });
+
+test('the daily ingest renews every poker and slots video before the 7-day expiry (2026-12-26)', () => {
+  // The verifier limit above was sized against one day's row count. The library
+  // tripled, nothing measured it, and 3,340 healthy videos were hidden.
+  const ingest = readFileSync(new URL('../scripts/video_source_registry_ingest.py', import.meta.url), 'utf8');
+  const after = ingest.match(/^RENEW_AFTER = timedelta\(days=(\d+)\)$/m);
+  const expiry = ingest.match(/^PUBLIC_MAX_AGE = timedelta\(days=(\d+)\)$/m);
+  assert.equal(Number(expiry?.[1]), CONTRACT_MAX_AGE_DAYS);
+  assert.ok(Number(after?.[1]) <= CONTRACT_MAX_AGE_DAYS - 3, 'two missed days never hide a healthy video');
+  assert.match(ingest, /^LIBRARY_TYPES = \('cash', 'tournament', 'slots'\)$/m);
+  assert.match(ingest, /healthy_library_videos_are_hidden/);
+  assert.match(DISPATCHER, /'\/api\/cron\/video-library-scraper':\s*\[\]/, 'the daily job runs with no flag that skips the renewal');
+  assert.match(DISPATCHER, /\('\/api\/cron\/video-library-scraper',\s*dict\(hour=\d{1,2}, minute=\d{1,2}\)\)/);
+});
