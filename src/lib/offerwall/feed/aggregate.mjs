@@ -5,7 +5,7 @@
  * - Unions live adapter offers with `micro_task_offers` catalog rows (stamping
  *   the signed-in player's attributed `clickUrl` via `adapter.buildClickUrl`),
  *   so rate-limited or degraded live partners seamlessly serve from catalog in <50ms.
- * - Excludes `hidden_reason = 'x_frame_blocked'` and server-side non-repeatable
+ * - Excludes hidden catalog rows and server-side non-repeatable
  *   `completedOfferIds`.
  * - Computes `completed`, `inProgress` (`canClaimMissing: ageHours >= 24`,
  *   `claimSubmitted`), and personalized `recommended` (`matchReason`).
@@ -1025,7 +1025,7 @@ export async function buildOfferFeed({
 
   const unioned = [...byExactId.values()].filter((offer) => {
     if (!offer) return false;
-    if (offer.hidden_reason === 'x_frame_blocked' || offer.hidden_reason === 'low_player_rating') return false;
+    if (offer.hidden_reason === 'low_player_rating') return false;
     // Before the duplicates are settled, so a copy closed here never replaces an open one.
     if (!offerOpenIn(offer, country || CATALOG_COUNTRY)) return false;
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {

@@ -14,6 +14,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
 import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
+import { isTaskListLink } from '../../src/lib/offerwall/unifiedEarnFeed.mjs';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -825,6 +826,10 @@ export default function DiamondStorePage({
   const activeTab = initialTab || 'diamonds';
   const rewardsSubTab = filters.rewardsSubTab;
   const setRewardsSubTab = (val) => setFilter('rewardsSubTab', val);
+  // A link to a task opens the list the task is in, not the Overview.
+  useEffect(() => {
+    if (router.isReady && activeTab === 'rewards' && isTaskListLink(router.query)) setFilter('rewardsSubTab', 'earn');
+  }, [router.isReady, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const handleRewardsTabKeyDown = (event, currentTab) => {
     const currentIndex = REWARD_TABS.indexOf(currentTab);
     let nextIndex = null;

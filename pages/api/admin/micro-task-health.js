@@ -130,7 +130,6 @@ async function handler(req, res) {
     featured: offerRows.filter((row) => row.featured || row.status === 'featured').length,
     probation: offerRows.filter((row) => row.status === 'probation').length,
     hidden: offerRows.filter((row) => row.status === 'hidden').length,
-    frameBlocked: offerRows.filter((row) => row.hidden_reason === 'x_frame_blocked').length,
     expired: offerRows.filter((row) => row.status === 'expired').length,
     live: offerRows.filter((row) => row.status === 'live' || row.status === 'featured').length,
   };
