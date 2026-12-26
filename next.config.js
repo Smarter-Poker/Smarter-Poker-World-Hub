@@ -5062,8 +5062,37 @@ const nextConfig = {
           source: '/tools/showdown-calculator',
           destination: '/tools/who-wins-calculator',
         },
+        {
+          source: '/api/commander/home-games/groups/:id/posts',
+          destination: '/api/home-games/groups/:id/posts',
+        },
+        {
+          source: '/api/commander/tournaments/:id/my-checkin',
+          destination: '/api/commander-player-checkin/:id',
+        },
+        {
+          source: '/api/commander/tournaments',
+          destination: '/api/commander-tournaments',
+        },
+        {
+          source: '/api/commander/tournaments/:path*',
+          destination: '/api/commander-tournaments/:path*',
+        },
       ],
-      fallback: [],
+      fallback: [
+        {
+          source: '/commander',
+          destination: 'https://commander.smarter.poker/commander',
+        },
+        {
+          source: '/commander/:path*',
+          destination: 'https://commander.smarter.poker/commander/:path*',
+        },
+        {
+          source: '/api/commander/:path*',
+          destination: 'https://commander.smarter.poker/api/:path*',
+        },
+      ],
     };
     // Vercel allows 2048 routes in total: src/lib/build/markdownRewriteGroups.js
     rewritesConfig.beforeFiles = compactMarkdownRewrites(withFormatMdParity(rewritesConfig.beforeFiles));

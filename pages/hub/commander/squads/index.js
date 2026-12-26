@@ -10,14 +10,17 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import { Users, Plus, Clock, UserPlus, Check, X } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { extractMySquadsPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
 import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 function isConfirmedMember(member) {
-  return ['confirmed', 'joined', 'accepted'].includes(String(member?.status || member?.member_status || '').toLowerCase());
+  return ['confirmed', 'joined', 'accepted', 'active'].includes(
+    String(member?.status || member?.member_status || '').toLowerCase()
+  );
 }
 
 function normalizeSquadWithMembers(raw, viewerId = null) {
@@ -37,13 +40,18 @@ function SquadCard({ squad, onView }) {
     seated: 'cmd-badge cmd-badge-live',
     expired: 'cmd-badge cmd-badge-chrome',
     cancelled: 'cmd-badge cmd-badge-chrome',
+    disbanded: 'cmd-badge cmd-badge-chrome',
+    closed: 'cmd-badge cmd-badge-chrome',
   };
 
-  const memberCount = squad.members?.length || squad.member_count || 0;
-  const confirmedCount = squad.members?.length
-    ? squad.members.filter(isConfirmedMember).length
+  const members = Array.isArray(squad.members) ? squad.members : [];
+  const memberCount = members.length || squad.member_count || 0;
+  const confirmedCount = members.length > 0
+    ? members.filter(isConfirmedMember).length
     : memberCount;
   const pendingCount = Math.max(0, memberCount - confirmedCount);
+  const venueLabel = squad.venue_name || squad.poker_venues?.name || 'Poker Room';
+  const squadStatus = squad.status || 'forming';
 
   return (
     <button
@@ -54,22 +62,26 @@ function SquadCard({ squad, onView }) {
       <div className="flex items-start justify-between mb-3">
         <div>
           <h3 className="font-bold text-white">{squad.name || 'Squad'}</h3>
-          <p className="text-sm text-[#9FB3C8]">{squad.venue_name || 'Poker Room'}</p>
+          <p className="text-sm text-[#9FB3C8]">{venueLabel}</p>
         </div>
-        <span className={statusColors[squad.status] || statusColors.forming}>
-          {squad.status}
+        <span className={statusColors[squadStatus] || statusColors.forming}>
+          {squadStatus}
         </span>
       </div>
 
       <div className="flex items-center gap-4 text-sm text-[#9FB3C8] mb-3">
-        <span className="font-medium text-white">{squad.stakes} {squad.game_type?.toUpperCase()}</span>
-        <span className="flex items-center gap-1">
-          <Users className="w-4 h-4" />
-          {confirmedCount}/{memberCount}
+        <span className="font-medium text-white">
+          {squad.stakes} {squad.game_type?.toUpperCase()}
         </span>
+        {memberCount > 0 && (
+          <span className="flex items-center gap-1">
+            <Users className="w-4 h-4" />
+            {confirmedCount}/{memberCount}
+          </span>
+        )}
       </div>
 
-      {(squad.status === 'waiting' || squad.status === 'submitted') && squad.position && (
+      {(squadStatus === 'waiting' || squadStatus === 'submitted') && squad.position && (
         <div className="flex items-center justify-between text-sm">
           <span className="text-[#9FB3C8]">Position #{squad.position}</span>
           <span className="flex items-center gap-1 text-[#22D3EE]">
@@ -79,7 +91,7 @@ function SquadCard({ squad, onView }) {
         </div>
       )}
 
-      {squad.status === 'forming' && (
+      {squadStatus === 'forming' && memberCount > confirmedCount && (
         <div className="text-sm text-[#22D3EE]">
           {pendingCount > 0
             ? `Waiting For ${pendingCount} Member(s) To Confirm`
@@ -122,11 +134,15 @@ export default function SquadsPage() {
   const { data: swrData, isLoading: loading, mutate: refreshSquads } = useSWR(
     authChecking ? null : '/api/commander/squads/my',
     async (url) => {
-      const token = getAccessToken();
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
       if (!token) return null;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-      const d = await res.json().catch(() => ({}));
-      return d.success ? d.data : { squads: [], invitations: [] };
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const body = await res.json().catch(() => ({}));
+      return body?.success ? extractMySquadsPayload(body) : { squads: [], invitations: [] };
     }
   );
 
@@ -148,9 +164,9 @@ export default function SquadsPage() {
   );
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) return undefined;
     const ch = supabase
-      .channel(`squads-list:${user?.id}`)
+      .channel(`squads-list:${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist_group_members', filter: `player_id=eq.${user.id}` }, () => {
         refreshSquads();
       })
@@ -162,16 +178,21 @@ export default function SquadsPage() {
   }, [user?.id, refreshSquads]);
 
   async function handleInvitation(invitationId, accept) {
+    if (!invitationId) return;
     setActionError(null);
     try {
-      const token = getAccessToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(invitationId)}/${accept ? 'join' : 'decline'}`, {
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) {
+        setActionError('Sign In Required');
+        return;
+      }
+      const res = await fetch(`/api/commander/squads/${encodeURIComponent(String(invitationId))}/${accept ? 'join' : 'decline'}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success === false) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Could Not Update Invitation';
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.success === false) {
+        const msg = body?.error?.message || (typeof body?.error === 'string' ? body.error : '') || 'Could Not Update Squad Invitation';
         setActionError(msg);
         setTimeout(() => setActionError(null), 4000);
         return;
@@ -180,21 +201,23 @@ export default function SquadsPage() {
       refreshSquads();
     } catch (err) {
       console.warn('Invitation action failed:', err);
-      setActionError('Could Not Update Invitation. Please Try Again.');
+      setActionError('Could Not Reach Squad Service. Please Try Again.');
       setTimeout(() => setActionError(null), 4000);
     }
   }
 
   function handleViewSquad(squadId) {
-    router.push(`/hub/commander/squads/${squadId}`);
+    if (!squadId) return;
+    router.push(`/hub/commander/squads/${encodeURIComponent(String(squadId))}`);
   }
 
   function handleCreateSquad() {
     router.push('/hub/commander/squads/create');
   }
 
-  const activeSquads = squads.filter(s => !['seated', 'expired', 'cancelled'].includes(s.status));
-  const pastSquads = squads.filter(s => ['seated', 'expired', 'cancelled'].includes(s.status));
+  const TERMINAL_STATUSES = ['seated', 'expired', 'cancelled', 'disbanded', 'closed', 'completed'];
+  const activeSquads = squads.filter((s) => !TERMINAL_STATUSES.includes(s.status));
+  const pastSquads = squads.filter((s) => TERMINAL_STATUSES.includes(s.status));
 
   return (
     <CommanderPageShell>
@@ -232,7 +255,7 @@ export default function SquadsPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={3} /></div>) : (
+          {loading ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={3} /></div>) : (
             <>
               {/* Invitations */}
               {invitations.length > 0 && (
@@ -242,7 +265,7 @@ export default function SquadsPage() {
                     Squad Invitations
                   </h2>
                   <div className="space-y-3">
-                    {invitations.map(invitation => (
+                    {invitations.map((invitation) => (
                       <div
                         key={invitation.id}
                         className="cmd-panel"
@@ -250,15 +273,17 @@ export default function SquadsPage() {
                       >
                         <div className="flex items-start justify-between mb-2">
                           <div>
-                            <h3 className="font-medium text-white">{invitation.name}</h3>
-                            <p className="text-sm text-[#9FB3C8]">{invitation.venue_name || 'Poker Room'}</p>
+                            <h3 className="font-medium text-white">{invitation.name || 'Squad Invitation'}</h3>
+                            <p className="text-sm text-[#9FB3C8]">{invitation.venue_name || invitation.venue?.name || 'Poker Room'}</p>
                           </div>
-                          <span className="text-sm text-[#9FB3C8]">
-                            {invitation.member_count} Members
-                          </span>
+                          {invitation.member_count != null && (
+                            <span className="text-sm text-[#9FB3C8]">
+                              {invitation.member_count} Members
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm text-[#9FB3C8] mb-3">
-                          {invitation.leader_name} Invited You To Join For {invitation.stakes} {invitation.game_type?.toUpperCase()}
+                          {invitation.leader_name || invitation.leader?.display_name || 'Squad Leader'} Invited You To Join For {invitation.stakes} {invitation.game_type?.toUpperCase()}
                         </p>
                         <div className="flex gap-2">
                           <button
@@ -289,7 +314,7 @@ export default function SquadsPage() {
                 <section>
                   <h2 className="font-bold text-white uppercase tracking-wide text-sm mb-3">Active Squads</h2>
                   <div className="space-y-3">
-                    {activeSquads.map(squad => (
+                    {activeSquads.map((squad) => (
                       <SquadCard
                         key={squad.id}
                         squad={squad}
@@ -326,7 +351,7 @@ export default function SquadsPage() {
                 <section>
                   <h2 className="font-bold text-white uppercase tracking-wide text-sm mb-3">Past Squads</h2>
                   <div className="space-y-3">
-                    {pastSquads.map(squad => (
+                    {pastSquads.map((squad) => (
                       <SquadCard
                         key={squad.id}
                         squad={squad}

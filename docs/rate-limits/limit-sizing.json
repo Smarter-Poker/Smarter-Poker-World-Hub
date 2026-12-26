@@ -229,6 +229,9 @@
     "pages/api/assistant/stats.js": {
       "LIMITS.read || LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/auth/commander-sso.js": {
+      "LIMITS.auth": "Sized for one person (a verified sign-in is counted by account, anyone else by address) exchanging a World Hub session for a single-use Commander SSO token by hand; generic LIMITS.auth 10 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/auth/delete-account.js": {
       "{ max: 3, windowMs: 3600000 }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 3, windowMs: 3600000 }; no timer, keystroke or per-item caller in this repository (timed-callers-scan). Code says: 3 per hour"
     },
@@ -1921,6 +1924,9 @@
     },
     "pages/api/trivia/weekly-quests.js": {
       "{ ...LIMITS.read, scope: 'trivia-weekly-quests' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/user/commander-cards.js": {
+      "LIMITS.read": "Sized for one signed-in player (counted by account) opening /hub/commander/player-card to load linked club membership cards by hand; generic LIMITS.read 120 a minute; one request when the player-card page opens, no timer, keystroke or per-item caller in this repository"
     },
     "pages/api/user/profile.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

@@ -105,17 +105,26 @@ export default function PlayerProfilePage() {
       statsRes.ok ? statsRes.json().catch(() => ({})) : {},
       sessionsRes.ok ? sessionsRes.json().catch(() => ({})) : {},
     ]);
-    // Fire AI recommendations in background cleanly without throwing noisy 401/404s
-    const profileId = profileData.success ? profileData.data?.profile?.id : null;
-    if (token && profileId) {
-      fetch(`/api/commander/ai/recommendations/${encodeURIComponent(profileId)}`, { headers: h })
-        .then((r) => (r.ok ? r.json().catch(() => null) : null))
-        .then((rec) => {
-          if (rec?.success && Array.isArray(rec.data?.recommendations)) {
-            setRecommendations(rec.data.recommendations);
-          }
+    // Load live games at the player's favorite or nearby Commander rooms via the
+    // public live-games endpoint (the AI recommendations endpoint is staff-only).
+    if (profileData.success && profileData.data?.profile?.id) {
+      fetch('/api/commander/games/live')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((live) => {
+          const games = Array.isArray(live?.data?.games) ? live.data.games : [];
+          const favIds = new Set((profileData.data?.profile?.favorite_venues || []).map((v) => String(v.id)));
+          const sorted = [...games].sort((a, b) => Number(favIds.has(String(b.venue_id))) - Number(favIds.has(String(a.venue_id))));
+          const recs = sorted.slice(0, 3).map((g) => ({
+            id: g.id,
+            venue_id: g.venue_id,
+            title: `${g.stakes || ''} ${(g.game_type || 'NLHE').toUpperCase()}`.trim(),
+            reason: g.poker_venues?.name
+              ? `Live Now At ${g.poker_venues.name}`
+              : 'Live Game Running Now',
+          }));
+          setRecommendations(recs);
         })
-        .catch(() => { /* optional AI enrichment */ });
+        .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
     }
     const rawStats = statsData?.success ? (statsData.data?.stats || null) : null;
     const rawSessions = sessionsData?.success
@@ -209,14 +218,14 @@ export default function PlayerProfilePage() {
      *   1. Dan, 2026-08-25: "we need ONE DISPLAY." Commander notifications are
      *      the same player's notifications.
      *   2. pages/hub/commander/notifications/index.js reads
-     *      /api/commander/notifications/my, /[id] and /mark-all-read — and
+     *      /api/commander/notifications/my, /[id] and /mark-all-read - and
      *      pages/api/commander/ in this repo contains only home-games/ and
      *      tournaments/. Those three endpoints do not exist here, so that page
      *      has been rendering a permanent empty state. Pointing this entry at
      *      a working feed fixes a dead surface as well as the popup.
      *
      * The Commander page and its missing API are left in place and raised as
-     * follow-up work rather than deleted here — see the changelog entry.
+     * follow-up work rather than deleted here - see the changelog entry.
      */
     { href: '/hub/notifications', overlay: 'notifications', label: 'Notifications', icon: Bell },
     { href: '/hub/commander/profile/settings', label: 'Settings', icon: Settings }

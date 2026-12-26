@@ -5,7 +5,6 @@
  */
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
-import Head from 'next/head';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { supabase } from '../../../../src/lib/supabase';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
@@ -133,42 +132,52 @@ export default function PlayerCheckInPage() {
     router.push(`/hub/commander/waitlist/${venueId}`);
   }
 
+  const pageHead = (
+    <SEOHead
+      title={venue?.name ? `Check In - ${venue.name}` : 'Check In - Poker Venue'}
+      description="Check In At Your Club Commander Poker Room."
+      noindex={true}
+    />
+  );
+
   if (loading) {
     return (
-      <div className="cmd-page flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
-      </div>
+      <>
+        {pageHead}
+        <div className="cmd-page flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
+        </div>
+      </>
     );
   }
 
   if (!venue) {
     return (
-      <div className="cmd-page">
-        <header className="cmd-header-full p-6">
-          <div className="max-w-lg mx-auto text-center">
-            <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
-              <MapPin className="w-6 h-6" />
+      <>
+        {pageHead}
+        <div className="cmd-page">
+          <header className="cmd-header-full p-6">
+            <div className="max-w-lg mx-auto text-center">
+              <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
+                <MapPin className="w-6 h-6" />
+              </div>
+              <h1 className="text-xl font-extrabold text-white tracking-wider">Check In</h1>
             </div>
-            <h1 className="text-xl font-extrabold text-white tracking-wider">Check In</h1>
-          </div>
-        </header>
-        <main className="max-w-lg mx-auto px-4 py-12 text-center">
-          <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-3" />
-          <p className="text-white font-medium">Venue Not Found</p>
-          <p className="text-sm text-[#9FB3C8] mt-1">Please Check The QR Code And Try Again</p>
-        </main>
-      </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-12 text-center">
+            <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-3" />
+            <p className="text-white font-medium">Venue Not Found</p>
+            <p className="text-sm text-[#9FB3C8] mt-1">Please Check The QR Code And Try Again</p>
+          </main>
+        </div>
+      </>
     );
   }
 
   if (checkedIn) {
     return (
       <>
-        <SEOHead
-          title="Check In - Poker Venue"
-          description="Smarter.Poker - The Future Of The Game."
-          noindex={true}
-        />
+        {pageHead}
 
         <div className="cmd-page">
           <header className="cmd-header-full p-6">
@@ -209,10 +218,7 @@ export default function PlayerCheckInPage() {
   return (
     <CommanderPageShell>
     <>
-      <Head>
-        <title>Check In | {venue.name}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-      </Head>
+      {pageHead}
 
       <div className="cmd-page">
         {/* Header */}

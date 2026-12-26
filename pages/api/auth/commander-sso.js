@@ -30,6 +30,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import crypto from 'crypto';
 import { waitUntil } from '@vercel/functions';
 import { bearerToken } from '../../../src/lib/security/signInDevice.mjs';
@@ -47,9 +48,14 @@ function getAdminClient() {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (!applyRateLimit(req, res, LIMITS.auth)) return;
 
   try {
     // Validate the caller's Supabase session using the canonical hub pattern
