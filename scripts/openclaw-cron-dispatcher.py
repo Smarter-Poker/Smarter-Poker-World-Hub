@@ -1010,6 +1010,10 @@ ALL_CRONS = [
     # caught even when no users are loading the social-media feed.
     ('/api/cron/cleanup-stale-streams',           dict(minute='*/5')),       # every 5 min
     ('/api/cron/live-reminders',                  dict(minute='*/5')),       # every 5 min
+    # Micro Task reminders (owner order, 2026-12-25): 5:11 and 6:11 PM Central in
+    # winter, an hour later in summer. The database allows one a player a day, so
+    # the second run only reaches whoever the first did not.
+    ('/api/cron/live-reminders?mode=micro-tasks', dict(hour='23,0', minute=11)),
     # STREAM-POLISH-R4 STORY-EXPIRY-1: hard-delete stories whose
     # expires_at + 24h grace has elapsed. Audit found ~23k expired
     # rows accumulated because nothing was actually deleting them.

@@ -6,11 +6,17 @@
  * note: the task, its partner, when it was started and where it stands are read
  * here. A player has one open ticket per task (index
  * live_help_tickets_one_open_micro_task).
+ *
+ * A picture may come with it (proof.mjs). A picture that is refused or cannot be
+ * stored never costs the player the ticket: the answer says what happened to it.
  */
 
+import { randomUUID } from 'node:crypto';
 import { buildUserOfferHistory } from './feed/aggregate.mjs';
 import { rawOfferId } from './listedTerms.mjs';
 import { loadActivityRows, loadLedgerRows } from './playerRows.mjs';
+import { dropProof, readProof, storeProof } from './proof.mjs';
+import { PROOF_LINE, hasProof } from './proofLine.mjs';
 import { cleanMicroTaskTitle } from './ratings.mjs';
 
 export const HELP_SUBJECT = 'Micro Task Help:';
@@ -36,15 +42,34 @@ function ticketReference(id) {
 async function openTicketFor(supabase, userId, key) {
   const { data, error } = await supabase
     .from('live_help_tickets')
-    .select('id, subject')
+    .select('id, subject, description')
     .eq('user_id', userId)
     .in('status', ['open', 'in_progress'])
     .like('subject', `${HELP_SUBJECT}%`)
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw new Error(error.message);
-  const found = (data || []).find((row) => REFERENCE_RE.exec(String(row.subject || ''))?.[1] === key);
-  return found ? ticketReference(found.id) : '';
+  return (data || []).find((row) => REFERENCE_RE.exec(String(row.subject || ''))?.[1] === key) || null;
+}
+
+/** The answer for a ticket that is already open. A picture sent now is added to it. */
+async function alreadyOpen(supabase, ticket, picture) {
+  const body = { ok: true, ticket: ticketReference(ticket.id), duplicate: true };
+  if (!picture) return { statusCode: 200, body };
+  if (!picture.ok) return { statusCode: 200, body: { ...body, proof: { stored: false, error: picture.error } } };
+  let proof = await storeProof(supabase, ticket.id, picture);
+  if (proof.stored && !hasProof(ticket.description)) {
+    const { error } = await supabase
+      .from('live_help_tickets')
+      .update({ description: `${ticket.description || ''}\n${PROOF_LINE}` })
+      .eq('id', ticket.id);
+    if (error) {
+      // Staff find a picture by that line, so one without it is not kept.
+      await dropProof(supabase, ticket.id);
+      proof = { stored: false, error: 'Your Picture Could Not Be Saved Right Now.' };
+    }
+  }
+  return { statusCode: 200, body: { ...body, proof } };
 }
 
 /**
@@ -52,7 +77,7 @@ async function openTicketFor(supabase, userId, key) {
  *   ticket is written; when it answers false it has already answered the request
  * @returns {Promise<{ statusCode: number, body: object } | null>} null after mayOpen said no
  */
-export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note }, { mayOpen = async () => true } = {}) {
+export async function openTaskHelpTicket(supabase, { userId, provider: rawProvider, offerId: rawId, note, proof: rawProof }, { mayOpen = async () => true } = {}) {
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
   if (!userId || !PART_RE.test(provider) || !PART_RE.test(offerId)) {
@@ -60,9 +85,10 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
   }
   const key = `${provider}:${offerId}`;
   const failed = { statusCode: 503, body: { ok: false, ticket: null, error: 'Your Help Ticket Could Not Be Opened Right Now. Please Try Again.' } };
+  const picture = rawProof ? readProof(rawProof) : null;
   try {
     const existing = await openTicketFor(supabase, userId, key);
-    if (existing) return { statusCode: 200, body: { ok: true, ticket: existing, duplicate: true } };
+    if (existing) return alreadyOpen(supabase, existing, picture);
 
     const [catalog, ledgerRows, activityRows] = await Promise.all([
       supabase
@@ -87,12 +113,19 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
 
     if (!(await mayOpen())) return null;
 
+    // The picture is stored under the ticket's id before the ticket is written,
+    // so the message that reaches staff already says it is there.
+    const id = randomUUID();
+    let proof = null;
+    if (picture) proof = picture.ok ? await storeProof(supabase, id, picture) : { stored: false, error: picture.error };
+
     // The subject ends with the task's own key, so a bracket in a title cannot be read as one.
     const title = cleanMicroTaskTitle(item?.title || catalogRow?.title).slice(0, 120);
     const words = String(note || '').trim().slice(0, HELP_NOTE_MAX);
     const { data, error } = await supabase
       .from('live_help_tickets')
       .insert({
+        id,
         user_id: userId,
         subject: `${HELP_SUBJECT} ${title} [${key}]`,
         description: [
@@ -105,21 +138,23 @@ export async function openTaskHelpTicket(supabase, { userId, provider: rawProvid
           `Started: ${firstStart ? when(firstStart) : 'Not Started'}`,
           `Stage: ${item ? STAGE_WORDS[item.stage] || item.stage : 'Not Started'}${item?.stageNote ? ` (${item.stageNote})` : ''}`,
           `Player: ${userId}`,
+          ...(proof?.stored ? [PROOF_LINE] : []),
         ].join('\n'),
         priority: 'medium',
         status: 'open',
       })
       .select('id')
       .maybeSingle();
+    if ((error || !data?.id) && proof?.stored) await dropProof(supabase, id);
     if (error?.code === '23505') {
       const other = await openTicketFor(supabase, userId, key);
-      return other ? { statusCode: 200, body: { ok: true, ticket: other, duplicate: true } } : failed;
+      return other ? alreadyOpen(supabase, other, picture) : failed;
     }
     if (error || !data?.id) {
       console.error('[offerwall/help] ticket not written', error?.message || 'no row');
       return failed;
     }
-    return { statusCode: 200, body: { ok: true, ticket: ticketReference(data.id) } };
+    return { statusCode: 200, body: { ok: true, ticket: ticketReference(data.id), ...(proof ? { proof } : {}) } };
   } catch (error) {
     console.error('[offerwall/help] ticket not opened', error?.message || error);
     return failed;
