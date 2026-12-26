@@ -149,13 +149,23 @@ test('every public page title fits a search result once SEOHead has added the si
  */
 const SIZED_IMAGES = [
   { file: 'pages/index.js', asset: 'public/images/bridge/glass-bridge-scene-992.webp', needle: 'src="/images/bridge/glass-bridge-scene-992.webp"' },
-  {
-    // #SMARTERDESIGN (2026-11-27): the lobby grid is twelve tiles of this size.
-    file: 'src/components/poker-near-me/lobby/LobbyOverlay.jsx',
-    asset: 'public/images/smarterdesign/pnm/tile-nearme.webp',
-    needle: 'src={`/images/smarterdesign/pnm/tile-${hotspot.id}.webp`}',
-  },
 ];
+
+test('Poker Near Me reserves square control space before the four-by-four artwork loads', () => {
+  const lobby = read('src/components/poker-near-me/lobby/LobbyOverlay.jsx');
+  assert.match(lobby, /<DiscoveryArt index=/);
+  assert.doesNotMatch(lobby, /tile-\$\{hotspot/);
+  const css = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  const art = css.match(/\.pnm-art\s*\{([^}]+)\}/)?.[1];
+  assert.ok(art);
+  assert.match(art, /inline-size:\s*36px/);
+  assert.match(art, /aspect-ratio:\s*1;/);
+  assert.match(art, /background-size:\s*400% 400%/);
+  assert.match(art, /\/images\/pnm-redesign\/controls\.webp/);
+  const pixels = webpSize(fs.readFileSync(path.join(ROOT, 'public/images/pnm-redesign/controls.webp')));
+  assert.equal(pixels.width, pixels.height);
+  assert.ok(pixels.width >= 4 * 36 * 3);
+});
 
 test('every early image declares the pixels the file actually has', () => {
   for (const { file, asset, needle } of SIZED_IMAGES) {

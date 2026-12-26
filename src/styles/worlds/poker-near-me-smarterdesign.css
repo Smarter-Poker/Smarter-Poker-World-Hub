@@ -738,7 +738,7 @@ body.world-poker-near-me dialog.pnm-directory {
   font-size:clamp(21px,5vw,28px);
   line-height:1.1;
 }
-.pnm-directory header {position:sticky;top:0;z-index:2;background:#07152a;padding:10px 0}
+.pnm-directory header {position:sticky;top:0;z-index:2;background:#07152a;padding:10px 0;padding-top:calc(10px + env(safe-area-inset-top, 0px));box-sizing:border-box}
 .pnm-directory h2 {font-size:21px;margin:16px 0 8px}
 body.world-poker-near-me .pnm-directory section a,
 body.world-poker-near-me .pnm-nearby a.pnm-pick {
