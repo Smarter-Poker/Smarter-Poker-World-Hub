@@ -232,8 +232,7 @@ export async function updateLevelProgress(
         .upsert({
             user_id: userId,
             level_id: levelId,
-            ...updates,
-            updated_at: new Date().toISOString()
+            ...updates
         })
         .select()
         .maybeSingle();

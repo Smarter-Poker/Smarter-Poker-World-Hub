@@ -1909,7 +1909,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
                           .from('social_follows')
                           .upsert(
                             { follower_id: userId, following_id: broadcasterId },
-                            { onConflict: 'follower_id,following_id' }
+                            { onConflict: 'follower_id,following_id', ignoreDuplicates: true }
                           );
                         if (error) throw error;
                         setIsFollowing(true);
