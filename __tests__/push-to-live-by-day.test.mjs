@@ -7,8 +7,8 @@ const at = (clock, day = '26') => `2026-12-${day}T${clock}:00Z`;
 const commit = ({ number, finished, tested, merged, live }) => ({
   deployments: { nodes: live ? [{ environment: 'Production', statuses: { nodes: [{ state: 'IN_PROGRESS', createdAt: merged }, { state: 'SUCCESS', createdAt: live }, { state: 'INACTIVE', createdAt: at('23:59') }] } }] : [] },
   associatedPullRequests: { nodes: [{ number, title: `change ${number}`, mergedAt: merged, commits: { nodes: [{ commit: { checkSuites: { nodes: [
-    { createdAt: finished, checkRuns: { nodes: [{ conclusion: 'SUCCESS', completedAt: tested }] } },
-    { createdAt: at('22:00'), checkRuns: { nodes: [{ conclusion: 'SUCCESS', completedAt: at('22:30') }] } },
+    { createdAt: finished, conclusion: 'SUCCESS', updatedAt: tested },
+    { createdAt: at('22:00'), conclusion: 'SUCCESS', updatedAt: at('22:30') },
   ] } } }] } }] },
 });
 

@@ -9,19 +9,19 @@
  * Every instant is one GitHub already keeps, so nothing has to run on a timer to
  * collect them and any past day can be asked for:
  *   finished    the last commit of the pull request reached GitHub (its first check began)
- *   testing     until the last check that passed before the merge ended
+ *   testing     until the last group of checks that passed before the merge ended
  *   waiting     from then until the merge
  *   publishing  from the merge until the first production build that holds it was live
  * An instant GitHub did not give is "n/m", never zero. A change still being built is
  * counted as "not live yet" and left out of the medians.
  *
- * Reads only. About one GraphQL point for 40 changes. Exit 3: could not tell.
+ * Reads only. About one GraphQL point for 20 changes. Exit 3: could not tell.
  * Club Arena has the same command: `node scripts/push-to-live.mjs --daily` there.
  */
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const PAGE = 40;
+const PAGE = 20;
 export const QUERY = `query($after:String){repository(owner:"Smarter-Poker",name:"Smarter-Poker-World-Hub"){
 ref(qualifiedName:"refs/heads/main"){target{...on Commit{history(first:${PAGE},after:$after){pageInfo{hasNextPage endCursor}nodes{
 oid committedDate deployments(last:10){nodes{environment statuses(last:10){nodes{state createdAt}}}}
@@ -47,9 +47,8 @@ export function changes(history) {
     const suites = pull.commits?.nodes?.[0]?.commit?.checkSuites?.nodes ?? [];
     const finished = Math.min(...suites.map((suite) => time(suite.createdAt)).filter(Number.isFinite));
     const ends = suites
-      .flatMap((suite) => suite.checkRuns?.nodes ?? [])
-      .filter((run) => run.conclusion === 'SUCCESS')
-      .map((run) => time(run.completedAt))
+      .filter((suite) => suite.conclusion === 'SUCCESS')
+      .map((suite) => time(suite.updatedAt))
       .filter((end) => end <= merged);
     const tested = ends.length ? Math.max(...ends) : NaN;
     rows.push({
@@ -97,7 +96,7 @@ function read(days) {
   let after = null;
   for (let page = 0; page < 60; page += 1) {
     const args = ['api', 'graphql', '-f', `query=${QUERY}`, ...(after ? ['-f', `after=${after}`] : [])];
-    const found = JSON.parse(execFileSync('gh', args, { env, encoding: 'utf8', maxBuffer: 1 << 28 })).data.repository.ref.target.history;
+    const found = JSON.parse(execFileSync('gh', args, { env, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })).data.repository.ref.target.history;
     history.push(...found.nodes);
     if (!found.pageInfo.hasNextPage || time(found.nodes.at(-1).committedDate) < from) break;
     after = found.pageInfo.endCursor;
