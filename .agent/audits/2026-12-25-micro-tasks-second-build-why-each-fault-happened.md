@@ -15,3 +15,9 @@ The list, launch, country and money faults are in `2026-12-25-micro-task-list-st
 | Easy task offers never reached a player who had been paid once (found before release) | The first version read only `starters`, which are empty after one payment | Starter, then a pick from what they finished, then the first easy task for the device | Club Arena `tasks-come-at-the-right-moment.law` |
 
 Not proven here: a real partner payment on the new pages, a real push, and one RapidoReach survey from start to payment. RapidoReach stays off until then.
+
+## The live check was left behind (2026-12-25, night)
+
+| Fault | Why it broke | Fix | What stops it returning |
+| --- | --- | --- | --- |
+| Three Earn Diamonds live tests failed on phone and desktop from the first run after #4808, on a page that was right | They pressed the card's first button (now Save), looked for the removed Resume banner, and waited for the payment notice to leave by itself (it now waits for Dismiss). The live check only runs after a release, so the merge could not see it | The three tests follow the approved page | `the-earn-list-is-one-row-of-keys.law`: every word the live check looks for must still be drawn by its component |
