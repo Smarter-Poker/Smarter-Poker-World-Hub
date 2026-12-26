@@ -903,6 +903,15 @@ and session safeguards that prevent that failure.
 
 ---
 
+## 10.86 AN EMAIL IS MATCHED EXACTLY (2026-12-26)
+
+Emails are looked up with `.ilike()` because stored case can differ. `_`, `%` and
+`*` are legal in an address and mean "anything" there. Every such lookup passes
+`exactEmailPattern(value)` (`src/lib/security/exactEmailPattern.mjs`); no other
+escape is written by hand. The same fault was fixed in one route on 2026-08-04 and
+copied into eight more, because the fix was a line and not a rule. Pinned by
+`__tests__/an-email-is-matched-exactly.law.test.mjs`.
+
 ## 10.9 NEVER SCHEDULE ANYTHING ON THE CLAUDE SCHEDULER (Dan, 2026-09-04, BINDING)
 
 **Dan, verbatim: "IF YOU ARE SCHEDULING ANYTHING TO 'RUN ON CLAUDE SCHEDULER'

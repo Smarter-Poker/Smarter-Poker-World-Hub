@@ -7,6 +7,7 @@
  * hours tracked, freeroll progress, and active self-exclusion status.
  * Always sets Cache-Control: private, no-store, max-age=0.
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
       queries.push(q.then((r) => r.data || []).catch(() => []));
     }
     if (userEmail) {
-      let q = supabase.from('commander_members').select(memberSelect).ilike('email', userEmail).limit(25);
+      let q = supabase.from('commander_members').select(memberSelect).ilike('email', exactEmailPattern(userEmail)).limit(25);
       if (venueId) q = q.eq('venue_id', venueId);
       queries.push(q.then((r) => r.data || []).catch(() => []));
     }
