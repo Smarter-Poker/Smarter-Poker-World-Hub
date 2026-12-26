@@ -323,6 +323,32 @@ test('OWN 7: figures are set in code, whichever writer wrote them', async () => 
     assert.equal(O.printableVaultItems([row])[0].deck, '1,710 entrants played for $2,420,000.', 'a story banked earlier prints right too');
 });
 
+test('OWN 8: a banked retelling is checked as it prints, so a figure set in code cannot bring back the outlet\u2019s sentence', async () => {
+    const O = await import('../src/lib/magazine/ownWords.mjs');
+    // December 2026 page 12: banked as "eight million dollars", printed as "$8 million".
+    const src = { ...outletStory, section: 'news_brief', body_text: '', headline: 'How Profitable Was The Festival', deck: 'Alex Foxen won the $26,000 Super Main Event for $8 million and the WSOP Player of the Year title at WSOP Paradise 2026.' };
+    const banked = { headline: 'Foxen Takes The Festival Title In Nassau', deck: 'Alex Foxen won the $26,000 Super Main Event for eight million dollars and the WSOP Player of the Year title.', body: '', source: O.sourceFingerprint(src) };
+    assert.match(O.printedTextProblem(src, { ...banked, deck: O.setFigures(banked.deck) }), /copies the source: "alex foxen won the \$26 000 super main event for \$8 million"/);
+    const row = { ...src, metadata_json: { ourWords: banked } };
+    assert.equal(O.currentOurWords(row), null, 'it does not print');
+    assert.equal(O.printableVaultItems([row])[0].deck, '', 'the page carries the headline and facts only');
+    assert.equal(O.ownWordsQueue([row], 5).length, 1, 'and it is written again');
+    assert.match(O.checkOurWords(src, banked).reason, /copies the source/, 'the writer\u2019s answer meets the same check');
+    // One check both ways: the writer's check and the banked check call the same function.
+    const code = read('src/lib/magazine/ownWords.mjs');
+    const fn = (name) => code.slice(code.indexOf(`export function ${name}(`), code.indexOf('\n}\n', code.indexOf(`export function ${name}(`)));
+    assert.match(fn('checkOurWords'), /printedTextProblem\(item, \{ headline, deck, body \}\)/);
+    assert.match(fn('currentOurWords'), /printedTextProblem\(item, ow\)/);
+    assert.doesNotMatch(fn('currentOurWords'), /copiedRunFrom|figureProblem|nameProblem/, 'no second, drifting copy of the rules');
+});
+
+test('ART 1: a photo taken from another story prints with its credit but never that story\u2019s headline as its caption', () => {
+    const code = read('src/lib/magazine/magazineArtDirection.mjs');
+    const pool = code.slice(code.indexOf('const takeFromPool'), code.indexOf('// Pass 2'));
+    assert.match(pool, /role: 'photo', caption: '' \}/);
+    assert.doesNotMatch(pool, /caption: best\.headline/);
+});
+
 test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {
     const { mergePreservedFlags } = await import('../src/lib/magazine/vaultHarvester.mjs');
     const { sourceFingerprint, currentOurWords } = await import('../src/lib/magazine/ownWords.mjs');
