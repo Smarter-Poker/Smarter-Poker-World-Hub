@@ -1965,6 +1965,7 @@ jobs:
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/offerwall-gemiad-adapter.test.mjs \
             __tests__/offerwall-mylead-adapter.test.mjs \
+            __tests__/offerwall-new-partners.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
             __tests__/partner-profit-counts-each-payment-once.law.test.mjs \
             __tests__/old-page-against-new-page.law.test.mjs \

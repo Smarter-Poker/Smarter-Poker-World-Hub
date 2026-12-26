@@ -30,6 +30,10 @@ import gemiadAdapter from './gemiad.mjs';
 import myleadAdapter from './mylead.mjs';
 import cpxAdapter from './cpx.mjs';
 import bitlabsAdapter from './bitlabs.mjs';
+import toroxAdapter from './torox.mjs';
+import primeSurveysAdapter from './primesurveys.mjs';
+import bradiumAdapter from './bradium.mjs';
+import perkoxAdapter from './perkox.mjs';
 
 export const BUNDLED_ADAPTERS = Object.freeze([
   offerwallGgAdapter,
@@ -43,6 +47,10 @@ export const BUNDLED_ADAPTERS = Object.freeze([
   myleadAdapter,
   cpxAdapter,
   bitlabsAdapter,
+  toroxAdapter,
+  primeSurveysAdapter,
+  bradiumAdapter,
+  perkoxAdapter,
 ]);
 
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */
@@ -128,6 +136,9 @@ export async function loadRegisteredOffers(ctx) {
       && adapter.id !== 'offerwallgg'
       && adapter.id !== 'gemiad'
       && adapter.id !== 'mylead'
+      && adapter.id !== 'torox'
+      && adapter.id !== 'primesurveys'
+      && adapter.id !== 'perkox'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });

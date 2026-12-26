@@ -181,24 +181,23 @@ export function ogadsTransactionId({ offerId, userId, ran, ts }) {
 }
 
 /**
- * Hosts OGAds sends conversion postbacks from. OGAds does not sign a postback,
- * so where it came from is part of what proves it. OGADS_POSTBACK_IPS replaces
- * the list. A shared value in OGADS_POSTBACK_SECRET, sent back as `secret`,
- * proves the sender on its own.
+ * OGAds does not publish postback IPs. The signed player subid is the primary
+ * check. OGADS_POSTBACK_IPS, when set, is a comma-separated allowlist on top of
+ * that signature. OGADS_POSTBACK_SECRET, sent back as `secret`, also proves the
+ * sender. No address is hardcoded here.
  */
-export const OGADS_POSTBACK_IPS = Object.freeze([
-  '50.18.215.132', '50.18.215.133', '50.18.215.134', '50.18.215.135',
-  '107.21.28.235', '107.21.36.214', '107.23.2.46', '107.23.2.50',
-  '54.64.15.176', '54.64.21.195',
-  '54.94.179.76', '54.207.34.180', '54.207.36.218',
-  '54.246.166.8', '54.246.166.9', '54.246.166.12', '54.246.166.17',
-  '209.170.120.242', '209.170.120.243', '209.170.120.244',
-]);
+export function ogadsPostbackIps(env) {
+  return String(env?.OGADS_POSTBACK_IPS || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export function ogadsSenderProven({ ip, secret, env } = {}) {
   const shared = String(env?.OGADS_POSTBACK_SECRET || '').trim();
   if (shared && secret && safeEqual(String(secret), shared)) return true;
-  const configured = String(env?.OGADS_POSTBACK_IPS || '').split(',').map((item) => item.trim()).filter(Boolean);
+  const configured = ogadsPostbackIps(env);
+  if (configured.length === 0) return true;
   const source = String(ip || '').trim();
-  return Boolean(source) && ipAllowed(source, configured.length ? configured : OGADS_POSTBACK_IPS);
+  return Boolean(source) && ipAllowed(source, configured);
 }

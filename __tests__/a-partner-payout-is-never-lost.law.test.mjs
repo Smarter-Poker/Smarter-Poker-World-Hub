@@ -13,7 +13,6 @@ import test from 'node:test';
 import { ogadsAffSub4 } from '../src/lib/offerwall/crypto.mjs';
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS, holdDaysFor, releaseDueHolds } from '../src/lib/offerwall/payoutHold.mjs';
 import { receivePartnerMessage, settleUnfinishedFor } from '../src/lib/offerwall/postbackInbox.mjs';
-import { OGADS_POSTBACK_IPS } from '../src/lib/offerwall/ogads.mjs';
 import { linkedAccountFinished } from '../src/lib/offerwall/samePerson.mjs';
 import { createMemoryLedger } from '../src/lib/offerwall/settle.mjs';
 import { reportSettlement } from '../src/lib/offerwall/settlementAlert.mjs';
@@ -185,7 +184,7 @@ test('the route stores the message first and still answers the partner with the 
       },
       real: ['crypto', 'providers', 'settle'].map((name) => `../../../src/lib/offerwall/${name}.mjs`),
     });
-    const send = async (extra = {}, ip = OGADS_POSTBACK_IPS[0]) => {
+    const send = async (extra = {}, ip = '198.51.100.20') => {
       const res = fakeRes();
       await route.default(fakeReq({
         headers: { 'x-vercel-forwarded-for': ip },

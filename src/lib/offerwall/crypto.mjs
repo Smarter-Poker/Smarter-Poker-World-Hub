@@ -102,6 +102,30 @@ export function toroxPostbackHash(oid, userId, secret) {
   return md5Hex(`${oid}-${userId}-${secret}`);
 }
 
+/** Bradium: HMAC-SHA256 of `${t}.${rawBody}` keyed with the wall secret. */
+export function bradiumSignature(timestamp, rawBody, secret) {
+  return hmacHex('sha256', secret, `${timestamp}.${rawBody}`);
+}
+
+export function bradiumSignatureValid({ header, rawBody, secret, now = Date.now() } = {}) {
+  const parts = Object.fromEntries(
+    String(header || '')
+      .split(',')
+      .map((item) => item.trim().split('=', 2))
+      .filter((pair) => pair.length === 2),
+  );
+  const t = Number(parts.t);
+  const given = String(parts.v1 || '').trim().toLowerCase();
+  if (!secret || !given || !Number.isFinite(t)) return false;
+  if (Math.abs(Math.floor(Number(now) / 1000) - t) > 300) return false;
+  return safeEqual(bradiumSignature(t, String(rawBody || ''), secret), given);
+}
+
+/** PerkOX: HMAC-SHA256 of click_id|conversion_id|payout|status. */
+export function perkoxPostbackSignature({ clickId, conversionId, payout, status, secret }) {
+  return hmacHex('sha256', secret, `${clickId}|${conversionId}|${payout}|${status}`);
+}
+
 /**
  * TapResearch GET postback: HMAC-MD5 of the percent-decoded query string
  * before the trailing sig, keyed with the API secret. Literal + stays +.
