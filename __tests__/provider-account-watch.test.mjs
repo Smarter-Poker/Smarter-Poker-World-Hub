@@ -49,7 +49,9 @@ function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
     }
     if (u.startsWith('https://api.vercel.com')) {
       if (!vercel) return json(403, { error: { code: 'forbidden' } });
-      if (u === 'https://api.vercel.com/v6/user/tokens?status=active&limit=100') return json(200, { pagination: {count: 1, next: null, prev: null}, tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team', teamId: 'tt', lastAuthenticatedAt: 99 }, { type: 'user', sudo: { email: 'private@example.invalid' } }], createdAt: 1 }] });
+      // As Vercel documents it: any parameter but kind and status is a 400.
+      if (u.includes('/v6/user/tokens?') && [...new URL(u).searchParams.keys()].some(k => !['kind', 'status'].includes(k))) return json(400, { error: { code: 'bad_request' } });
+      if (u === 'https://api.vercel.com/v6/user/tokens?status=active') return json(200, { pagination: {count: 1, next: null, prev: null}, tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team', teamId: 'tt', lastAuthenticatedAt: 99 }, { type: 'user', sudo: { email: 'private@example.invalid' } }], createdAt: 1 }] });
       if (u === `https://api.vercel.com/v3/teams/${pw.DEFAULT_VERCEL_TEAM}/members?limit=100`) return json(200, { members: [{ uid: 'u1', username: 'admin', role: 'OWNER', confirmed: true, mfaEnabled: false }], pagination: { count: 1, hasNext: false, next: null, prev: null } });
       if (u.includes('/integrations/configurations')) return json(200, [{ id: 'icfg1', slug: 'upstash' }]);
       if (u.includes('/v3/events')) {
@@ -228,6 +230,12 @@ test('buildExpiringTokenAlerts warns 14 days before a manual Vercel token expire
   assert.equal(alerts[0].severity, 'warning');
   assert.equal(alerts[0].payload.token_id, 'tok_soon');
   assert.equal(alerts[0].payload.days_remaining, 7);
+});
+
+test('the token list is asked only for what Vercel accepts, so it is really read', async () => {
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl: fakeFetch() });
+  assert.equal(coverage.endpoints['vercel:user-tokens'], 200);
+  assert.ok(coverage.complete.includes('vercel:token'));
 });
 
 test('Vercel snapshots retain access scope without private step-up or transient activity data', async () => {
@@ -413,7 +421,7 @@ test('Vercel inventories follow encoded opaque token cursors and numeric member 
       seen.push([u.pathname, next]);
       if (u.pathname.endsWith('/tokens')) {
         assert.equal(u.searchParams.get('status'), 'active');
-        assert.equal(u.searchParams.get('limit'), '100');
+        assert.equal(u.searchParams.has('limit'), false, 'Vercel answers 400 to a limit here');
         assert.equal(u.searchParams.has('teamId'), false);
         const tokens = [{ id: next ? 'second' : 'first', name: 'fixture', type: 'token' }];
         return json(200, { tokens, pagination: { count: 1, next: next ? null : cursor } });
