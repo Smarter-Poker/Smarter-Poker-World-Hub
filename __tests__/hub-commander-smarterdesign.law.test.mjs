@@ -227,7 +227,7 @@ test('every player page resolves to a scene of its own family, and reuse only co
   const routes = walk(PAGES_DIR)
     .filter((f) => f.endsWith('.js'))
     .map((f) => `/${f.replace(/^pages\//, '').replace(/\.js$/, '').replace(/\/index$/, '')}`);
-  assert.equal(routes.length, 37);
+  assert.equal(routes.length, 38);
   const byArt = new Map();
   for (const route of routes) {
     const hit = sceneFor(route);

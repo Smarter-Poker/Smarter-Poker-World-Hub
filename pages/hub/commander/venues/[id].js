@@ -15,6 +15,7 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../src/compone
 import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
+import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 
 function GameRow({ game, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -435,6 +436,9 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
             )}
           </div>
+
+          {/* Smart Game-Starter Player Interest Pools */}
+          <GameStarterInterestPoolsCard venueId={venue.id} venueName={venue.name} />
 
           {/* Active Poker Leagues */}
           <VenueActiveLeagues venueId={venue.id} enabled={true} />
