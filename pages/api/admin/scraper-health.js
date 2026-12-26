@@ -45,6 +45,7 @@ import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { classifyScraperHealth } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { DISABLED_SCRAPERS } from '../../../src/lib/poker-near-me/disabledScrapers.mjs';
 
 
 let _supabase = null;
@@ -66,17 +67,13 @@ function getSupabase() {
 // (24h / 72h) daemons are never evicted by high-frequency 15-minute slices.
 const SOURCE_SCAN_CAP = 1000;
 
-// Daemons that are OFF ON PURPOSE, with the reason a human needs to read.
-// These are never scored and never counted as a fault.
-const DISABLED_DAEMONS = {
-  bravo: 'Intentionally disabled. The Bravo live scraper is switched off by policy (.agent/workflows/live-cash-games-policy.md); Cash Games Running is published from modelled history, not a live Bravo scrape. Absence of Bravo heartbeats is the expected state, not a fault.',
-};
-
+// Daemons that are OFF ON PURPOSE live in DISABLED_SCRAPERS, shared with the
+// public health route. They are never scored and never counted as a fault.
 // hasOwnProperty, not a bare lookup: daemon ids partly come from a DB column,
 // and a source literally named "constructor" would otherwise resolve to a
 // truthy inherited property and be reported as deliberately disabled.
 function disabledReason(id) {
-  return Object.prototype.hasOwnProperty.call(DISABLED_DAEMONS, id) ? DISABLED_DAEMONS[id] : null;
+  return Object.prototype.hasOwnProperty.call(DISABLED_SCRAPERS, id) ? DISABLED_SCRAPERS[id] : null;
 }
 
 // Explanation attached to any daemon that simply does not report telemetry.
@@ -86,7 +83,7 @@ const NOT_INSTRUMENTED_REASON =
 // Daemon display metadata, cadence thresholds, and persisted output tables
 const DAEMON_META = [
   { id: 'bravo',                      label: 'Bravo Live Scraper',        type: 'live',       interval: '15 min' },
-  { id: 'bravo-simulator',            label: 'Modeled Cash Activity',     type: 'model',      interval: '15 min',   healthyMinutes: 30,   deadMinutes: 60,   dataTable: 'venue_live_tables',       timestampCol: 'scrape_timestamp' },
+  { id: 'bravo-simulator',            label: 'Modeled Cash Activity',     type: 'model',      interval: '15 min' },
   { id: 'pokeratlas',                 label: 'PokerAtlas Live Scraper',   type: 'live',       interval: '15 min',   healthyMinutes: 30,   deadMinutes: 60,   dataTable: 'venue_live_tables',       timestampCol: 'scrape_timestamp' },
   { id: 'series-scraper',             label: 'Series Scraper',            type: 'tournament', interval: '6 hours',  healthyMinutes: 420,  deadMinutes: 900,  dataTable: 'poker_series',            timestampCol: 'scrape_timestamp' },
   { id: 'tournament-schedule-daemon', label: 'Tournament Schedule',       type: 'tournament', interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880, dataTable: 'venue_daily_tournaments', timestampCol: 'scrape_timestamp' },
@@ -175,11 +172,7 @@ async function readLastSave(daemonMeta) {
       .select(timestampCol)
       .not(timestampCol, 'is', null);
     if (dataTable === 'venue_live_tables') {
-      if (source === 'bravo-simulator') {
-        query = query.eq('source', 'bravo').like('scrape_batch_id', 'sim-%');
-      } else {
-        query = query.eq('source', source);
-      }
+      query = query.eq('source', source);
     } else if (dataTable === 'venue_daily_tournaments' || dataTable === 'tour_source_registry') {
       query = query.eq('is_active', true);
     }
