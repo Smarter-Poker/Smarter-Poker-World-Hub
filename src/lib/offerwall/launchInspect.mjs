@@ -343,6 +343,16 @@ export function opensInTab(inspected) {
 }
 
 /**
+ * A frame is known to stay empty: the page refuses frames, or a step it takes is
+ * not on our frame list. Not knowing the end is not that. A page loaded before
+ * `openIn` existed reads only this, and would refuse a task that works.
+ */
+export function frameStaysEmpty(inspected) {
+  return inspected?.frameBlocked === true
+    || (Array.isArray(inspected?.chain) && inspected.chain.some((url) => !frameHosts.frameUrlAllowed(url)));
+}
+
+/**
  * What one look at a link proves. 'dead': the page is gone (404 or 410).
  * 'failing': the partner's own server answered 5xx. 'answers': anything else we
  * could read; an advertiser that refuses our server with a 5xx may still open

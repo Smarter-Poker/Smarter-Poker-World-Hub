@@ -45,6 +45,7 @@ import {
   isSafePublicHttpUrl,
   isSurveyLink,
   launchVerdict,
+  frameStaysEmpty,
   opensInTab,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
 import { noteLaunchFailed, noteLaunchWorked } from '../../../src/lib/offerwall/launchFailures.mjs';
@@ -384,7 +385,8 @@ export default async function handler(req, res) {
       clickId,
       mode: 'frame',
       frameUrl: clickUrl,
-      ...(opensInTab(inspected) ? { frameBlocked: true, openIn: 'tab', tabUrl: clickUrl } : { frameBlocked: false, openIn: 'frame' }),
+      frameBlocked: frameStaysEmpty(inspected),
+      ...(opensInTab(inspected) ? { openIn: 'tab', tabUrl: clickUrl } : { openIn: 'frame' }),
       hops: inspected.hops || 0,
     });
   }
