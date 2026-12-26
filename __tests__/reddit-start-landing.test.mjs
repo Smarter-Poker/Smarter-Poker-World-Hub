@@ -502,6 +502,7 @@ test('browser copies match the source modules and boot reports the funnel', () =
     ['../src/lib/signupOutcome.mjs', '../public/start/lib/signupOutcome.mjs'],
     ['../src/lib/redditStart/inAppBrowser.mjs', '../public/start/lib/inAppBrowser.mjs'],
     ['../src/lib/redditStart/account.mjs', '../public/start/lib/account.mjs'],
+    ['../src/lib/firstSignInOpening.mjs', '../public/start/lib/firstSignInOpening.mjs'],
   ];
   for (const [left, right] of pairs) {
     const a = createHash('sha256').update(read(left)).digest('hex');

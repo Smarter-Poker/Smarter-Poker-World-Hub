@@ -1,13 +1,13 @@
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
-import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
+import { DECEMBER_SIGNUP_CHIPS, isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
 import styles from './VerifyWelcomeChoice.module.css';
 
 /*
- * THE PICK-ONE WELCOME STEP - True 1:1 Clone of pick-your-welcome-ref.webp.
+ * THE PICK-ONE WELCOME STEP - True 1:1 Clone of the approved artwork.
  *
- * Keeps 100% of the reference artwork's exact typography, colors, 3D diamond,
- * poker chips, gold corner brackets, glass cards, buttons, and bottom skip pill
- * untouched so there is zero font drift, zero color mismatch, and zero wrapping.
+ * Keeps the artwork's typography, colors, 3D diamond, poker chips, gold corner
+ * brackets, glass cards, buttons, and bottom skip pill untouched, except the
+ * phone card's reward line and its note, which are live text (see below).
  *
  * Precision-aligned transparent interactive buttons + exact perspective-clipped
  * GPU-accelerated shimmer (`shimmerSweep`) and ambient cyan glow (`auraPulse`)
@@ -40,9 +40,11 @@ export function welcomeChoiceCopy(introState, decemberChips = false) {
             },
         phone: {
             title: 'Verify Phone Only',
-            line: decemberChips ? `10 Free Chips & ${P.phoneDiamonds} Diamonds` : `10 Free Chips & ${P.phoneDiamonds} Diamonds`,
+            // What the phone pays THIS player. The art printed "10 Free Chips",
+            // which is what the INVITER earns (Club Arena, midway_referral_pay).
+            line: decemberChips ? `${DECEMBER_SIGNUP_CHIPS} Free Chips & ${P.phoneDiamonds} Diamonds` : `${P.phoneDiamonds} Free Diamonds`,
             cta: 'VERIFY & CLAIM',
-            note: 'No Card Needed. Once Per Account. Chips Go To Your KINGS CLUB Wallet.',
+            note: `No Card Needed. Once Per Account.${decemberChips ? ' Chips Go To KINGS CLUB Wallet.' : ''}`,
         },
         skip: {
             title: 'Skip For Now',
@@ -117,6 +119,10 @@ export default function VerifyWelcomeChoice({
                         {words.phone.title} {words.phone.line} {words.phone.cta} {words.phone.note}
                     </span>
                 </button>
+
+                {/* The two money lines are live text, never art: what is paid changes, a picture does not. */}
+                <p className={styles.phoneLine} aria-hidden="true" data-phone-reward="">{words.phone.line}</p>
+                <p className={styles.phoneNote} aria-hidden="true">{words.phone.note}</p>
 
                 {/* Dedicated precision shimmer directly over VERIFY & CLAIM button */}
                 <div className={styles.phoneCtaShimmer} aria-hidden="true" />

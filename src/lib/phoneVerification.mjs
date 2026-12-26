@@ -123,7 +123,8 @@ export function normalizePhone(raw, defaultDialCode = '+1') {
 
     const ccDigits = cleanDial.slice(1);
     // Avoid doubling the country code if the user already typed it without '+'
-    if (digits.startsWith(ccDigits) && digits.length >= ccDigits.length + 7 && digits.length <= 15) {
+    // (an Italian mobile may itself start 39: 392 123 4567 is national).
+    if (digits.startsWith(ccDigits) && digits.length >= ccDigits.length + (cleanDial === '+39' ? 9 : 7) && digits.length <= 15) {
         return '+' + digits;
     }
 
@@ -152,7 +153,8 @@ export function isValidPhoneE164(e164) {
 export function formatPhoneDisplay(value, countryCode = '+1') {
     const raw = String(value || '');
     if (countryCode === '+1' && !raw.trim().startsWith('+') && !raw.trim().startsWith('00')) {
-        const cleaned = raw.replace(/\D/g, '').slice(0, 10);
+        // No US or Canadian area code starts with 1: a leading 1 is the country code.
+        const cleaned = raw.replace(/\D/g, '').replace(/^1/, '').slice(0, 10);
         if (cleaned.length <= 3) return cleaned;
         if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
         return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;

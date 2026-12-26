@@ -1,6 +1,6 @@
 import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN } from './signupAlias.mjs';
 import { NON_US_COUNTRIES, US_COUNTRY } from './countries.js';
-import { sanitizeSignupAvatarUrl } from './signupAvatars.mjs';
+import { isPlaceholderPlayerUsername, sanitizeSignupAvatarUrl } from './signupAvatars.mjs';
 
 // US States for dropdown
 export const US_STATES = [
@@ -77,6 +77,40 @@ export function isNewSocialSignup(user, now = Date.now(), maxAgeMs = 10 * 60 * 1
     const signedIn = Date.parse(user.last_sign_in_at);
     return Number.isFinite(created) && Number.isFinite(signedIn)
         && Math.abs(signedIn - created) <= 60_000 && now - created >= -60_000 && now - created <= maxAgeMs;
+}
+
+/**
+ * May Step 2 begin for this account? A new social signup, or one that never got
+ * past the missing email: it has no address, so it has never finished signing up,
+ * however long ago it began.
+ */
+export function mayBeginSocialSignup(user, now = Date.now()) {
+    return isNewSocialSignup(user, now)
+        || (['google', 'facebook'].includes(user?.app_metadata?.provider) && !user.email);
+}
+
+/**
+ * Step 2 is finished on the server, but this browser's session still says it is
+ * owed until its token renews, up to an hour later. Renew it now, so nothing here
+ * asks the player for it again. Never rejects, and never holds a player for long.
+ */
+export async function renewFinishedSignup(auth, limitMs = 4000) {
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+    await Promise.race([Promise.resolve().then(() => auth.refreshSession()).catch(() => null), late]);
+    clearTimeout(timer);
+}
+
+/**
+ * What a player chose before Step 2 was finished, for the form to start from.
+ * A player sent back to Step 2 was offered a random name and the first portrait,
+ * and one tap replaced the ones they already play under (2026-12-26).
+ * `keepsAvatar`: they hold a portrait, so the form preselects none over it.
+ */
+export function chosenIdentity(profile) {
+    const username = typeof profile?.username === 'string' ? profile.username.trim() : '';
+    if (!username || isPlaceholderPlayerUsername(username)) return null;
+    return { username, keepsAvatar: typeof profile.arena_avatar_url === 'string' && profile.arena_avatar_url.trim() !== '' };
 }
 
 /** Whitelist the Social Signup values before either persistent write. */

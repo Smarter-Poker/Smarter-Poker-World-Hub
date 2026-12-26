@@ -27,7 +27,7 @@ function load(path) {
             if (id.endsWith('.module.css')) return { __esModule: true, default: styles };
             if (id.endsWith('decemberSignupChips.mjs')) return december;
             if (id.endsWith('/PlainStopsCard')) return load('src/components/gates/PlainStopsCard.jsx');
-            if (id.endsWith('/useCardArt')) return { useCardArtMissing: () => artMissing };
+            if (id.endsWith('/useCardArt')) return { useCardArtMissing: () => artMissing, useCardDialog: () => {} };
             return require(id);
         },
     });

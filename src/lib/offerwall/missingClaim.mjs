@@ -28,14 +28,16 @@ function cleanOfferId(provider, rawOfferId) {
 export async function quarantineUnpaidOffer(supabase, { provider, offerId }) {
   const { data, error } = await supabase
     .from('offerwall_user_activity')
-    .select('user_id, event')
+    .select('user_id, event, diamonds')
     .eq('provider', provider)
     .in('offer_id', [offerId, `${provider}:${offerId}`]) // in-list: bounded 2-item raw and prefixed offer_id lookup
     .in('event', ['missing_claim', 'credit', 'completion', 'payout'])
     .limit(1000);
   if (error || !Array.isArray(data)) return false;
-  if (data.some((row) => row.event !== 'missing_claim')) return false;
-  if (new Set(data.map((row) => row.user_id)).size < MISSING_CLAIM_QUARANTINE_THRESHOLD) return false;
+  // An operator closing a claim without paying writes a payout of 0.
+  const claims = data.filter((row) => row.event !== 'payout' || Number(row.diamonds) > 0);
+  if (claims.some((row) => row.event !== 'missing_claim')) return false;
+  if (new Set(claims.map((row) => row.user_id)).size < MISSING_CLAIM_QUARANTINE_THRESHOLD) return false;
   const quarantined = await quarantineOffer(supabase, { provider, offerId, reason: UNPAID_CLAIMS_REASON });
   if (quarantined.ok) clearSharedFeedCaches();
   return quarantined.ok;

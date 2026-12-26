@@ -63,9 +63,19 @@ export async function runGoogleOneTapPostAuth({
   }
 
   let inviteJoinPath = null;
+  let bound = null;
   try {
+    // A friend, player or crew link is bound in a cookie only the server can read.
+    // This door looked for club links alone, so those players lost their referrer.
+    if (isFresh && typeof fetch === 'function') {
+      bound = await fetch('/api/profile/signup-details', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ action: 'referral', accountId: user.id }),
+      }).then((r) => (r.ok ? r.json() : null)).then((body) => body?.referral?.code || null).catch(() => null);
+    }
     const pendingInvite = typeof readPendingInvite === 'function' ? readPendingInvite() : null;
-    const pendingInviteCode = pendingInvite?.code || null;
+    const pendingInviteCode = bound || pendingInvite?.code || null;
 
     const redeemPromise = typeof redeemPendingSignupCodes === 'function'
       ? redeemPendingSignupCodes({

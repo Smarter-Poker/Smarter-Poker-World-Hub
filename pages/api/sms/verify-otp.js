@@ -81,8 +81,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
+import { resolvePhone } from '../../../src/lib/smsSendGuard.mjs';
 import {
-    normalizePhone,
     isValidPhoneE164,
     checkTwilioVerification,
     lookupPhoneCarrierType,
@@ -213,7 +213,7 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Verification Code Must Be 4 To 6 Digits' });
           }
 
-          const cleanPhone = normalizePhone(phone, countryCode || '+1');
+          const cleanPhone = resolvePhone(phone, countryCode || '+1');
 
           // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
           if (!isValidPhoneE164(cleanPhone)) {
@@ -391,7 +391,18 @@ export default async function handler(req, res) {
                   codeMatched = check.approved === true;
               } catch (verifyErr) {
                   console.warn('[verify-otp] Twilio Verify check failed:', verifyErr?.message || verifyErr);
-                  codeMatched = false;
+                  // Twilio never judged this code. Calling it wrong cost the player
+                  // an attempt and sent them hunting for a typo that was not there.
+                  if (verifyErr?.code === 'too_many_requests') {
+                      return res.status(429).json({ success: false, error: 'Too many attempts. Please request a new code.', tooManyAttempts: true });
+                  }
+                  // Twilio refusing the code's own form is an answer: it is wrong.
+                  if (verifyErr?.status !== 400) {
+                      const { error: refundErr } = await supabase.from('sms_otp_codes')
+                          .update({ attempts: newAttempts - 1 }).eq('id', storedOtp.id).eq('attempts', newAttempts);
+                      if (refundErr) console.warn('[verify-otp] attempt refund failed:', refundErr.message);
+                      return res.status(503).json({ success: false, error: 'Your Code Could Not Be Checked Right Now. Please Try Again.' });
+                  }
               }
           } else {
               // A local code (digits). A marker left by the retired stand-in

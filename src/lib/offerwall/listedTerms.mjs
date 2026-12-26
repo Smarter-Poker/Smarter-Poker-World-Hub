@@ -22,27 +22,34 @@ function proofKey(env) {
   return String(env?.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 }
 
-function signListing({ userId, provider, offerId, diamonds }, key) {
+function signListing({ userId, provider, offerId, diamonds, repeatable }, key) {
   return createHmac('sha256', key)
-    .update(['offer-listing-v1', userId, provider, rawOfferId(provider, offerId), diamonds].join('|'))
+    .update(['offer-listing-v1', userId, provider, rawOfferId(provider, offerId), diamonds, ...(repeatable ? ['repeatable'] : [])].join('|'))
     .digest('hex')
     .slice(0, 32);
 }
 
-/** `<amount>.<signature>` for one player's live offer, or '' when it cannot be signed. */
-export function listingProof({ userId, provider, offerId, diamonds }, env = process.env) {
+/** `<amount>.<signature>` (`<amount>r.` when it repeats) for one player's live offer, or '' when it cannot be signed. */
+export function listingProof({ userId, provider, offerId, diamonds, repeatable = false }, env = process.env) {
   const key = proofKey(env);
   const amount = Math.trunc(Number(diamonds) || 0);
   if (!key || !userId || !provider || !offerId || amount <= 0) return '';
-  return `${amount}.${signListing({ userId, provider, offerId, diamonds: amount }, key)}`;
+  return `${amount}${repeatable ? 'r' : ''}.${signListing({ userId, provider, offerId, diamonds: amount, repeatable }, key)}`;
 }
 
-export function diamondsFromListingProof({ userId, provider, offerId, proof }, env = process.env) {
+/** What a proof states: `{ diamonds, repeatable }`, or zeros when it is not ours. */
+export function readListingProof({ userId, provider, offerId, proof }, env = process.env) {
+  const none = { diamonds: 0, repeatable: false };
   const key = proofKey(env);
-  const match = /^([1-9]\d{0,8})\.([0-9a-f]{32})$/.exec(String(proof || ''));
-  if (!key || !match || !userId || !provider || !offerId) return 0;
-  const expected = signListing({ userId, provider, offerId, diamonds: Number(match[1]) }, key);
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(match[2])) ? Number(match[1]) : 0;
+  const match = /^([1-9]\d{0,8})(r?)\.([0-9a-f]{32})$/.exec(String(proof || ''));
+  if (!key || !match || !userId || !provider || !offerId) return none;
+  const stated = { diamonds: Number(match[1]), repeatable: match[2] === 'r' };
+  const expected = signListing({ userId, provider, offerId, ...stated }, key);
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(match[3])) ? stated : none;
+}
+
+export function diamondsFromListingProof(input, env = process.env) {
+  return readListingProof(input, env).diamonds;
 }
 
 async function catalogRow(supabase, provider, offerId) {
@@ -64,15 +71,17 @@ export async function listedTermsFor(supabase, { userId, provider: rawProvider, 
   const provider = String(rawProvider || '').trim().toLowerCase();
   const offerId = rawOfferId(provider, rawId);
   if (OWN_SURVEY_PROVIDERS.has(provider)) {
-    return { provider, offerId, listedDiamonds: SURVEY_REWARD_DIAMONDS, claimedMinutes: null, title: '', category: 'surveys' };
+    return { provider, offerId, listedDiamonds: SURVEY_REWARD_DIAMONDS, repeatable: false, claimedMinutes: null, title: '', category: 'surveys' };
   }
   const row = await catalogRow(supabase, provider, offerId);
-  const listed = Math.trunc(Number(row?.payout_diamonds) || 0)
-    || diamondsFromListingProof({ userId, provider, offerId, proof }, env);
+  const stated = readListingProof({ userId, provider, offerId, proof }, env);
+  const listed = Math.trunc(Number(row?.payout_diamonds) || 0) || stated.diamonds;
   return {
     provider,
     offerId,
     listedDiamonds: listed > 0 ? listed : null,
+    // Never from the request: it switches off the one-payout-per-person check.
+    repeatable: !row && stated.repeatable,
     claimedMinutes: Number(row?.claimed_minutes) > 0 ? Number(row.claimed_minutes) : null,
     title: String(row?.title || ''),
     category: String(row?.category || ''),

@@ -1,6 +1,7 @@
 import { OPENING_Z_INDEX, useSignInOpening } from '../../src/world/components/CinematicIntro';
 import { browserFirstSignInOpeningDue, browserRecordFirstSignInOpening } from '../../src/lib/firstSignInOpening.mjs';
 import { isInvitedDestination, newPlayerFirstScreen, referralMetadata } from '../../src/lib/firstStops.mjs';
+import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — SIGN UP REGISTRATION NODE
    Email/Password Registration with Supabase OTP Email Verification
@@ -95,7 +96,7 @@ import {
 import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
-import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
+import { signupBirthMonthError, socialProfileValues, US_STATES, renewFinishedSignup } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
@@ -535,6 +536,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       setHandingOff(true);
       if (browserFirstSignInOpeningDue(userId, { honorSignInFlag })) await beginOpening();
       browserRecordFirstSignInOpening(userId);
+      // Counted where it plays: a player who left at the club card was never seen.
+      if (typeof recordWelcomeStep === 'function') recordWelcomeStep('opening', { token: getAccessToken() });
     } catch { /* presentation never blocks signup */ }
   };
 
@@ -544,6 +547,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const socialStep = router.query?.profile === 'social';
   const formStep = socialStep ? 2 : emailStep;
   const [socialUserId, setSocialUserId] = useState(null);
+  const [keepsAvatar, setKeepsAvatar] = useState(false);
   const [socialCompletion, setSocialCompletion] = useState(null);
   const [socialLookupError, setSocialLookupError] = useState(false);
   const [socialLookupAttempt, setSocialLookupAttempt] = useState(0);
@@ -966,10 +970,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Session Unavailable');
       // Server-managed enrollment may be newer than the browser's cached user metadata.
-      const started = await fetch('/api/profile/signup-details', { method: 'POST',
+      const begin = (referralExpected) => fetch('/api/profile/signup-details', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected: router.query?.signup_referral || null }),
+        body: JSON.stringify({ action: 'begin', accountId: account.id, next: socialNext, referralExpected }),
       });
+      let started = await begin(router.query?.signup_referral || null);
+      // This link's code is not the referral on the account (the first link wins).
+      // Every retry said the same, so the player could never leave this screen.
+      // The account's own referral is shown on the form, where it can be read.
+      if (started.status === 409) started = await begin(null);
       if (!current) return;
       if (started.status === 403) { window.location.replace(socialNext); return; }
       if (!started.ok) throw new Error('Signup Could Not Be Resumed');
@@ -979,6 +988,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         referralEntry.showAccountReferral(enrollment.referral);
         if (enrollment.referral.kind === 'club') clearPendingInvite();
       }
+      if (enrollment.completed && typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
+      if (!current) return;
       if (enrollment.completed) {
         // A Google or Facebook button plays the opening as its sign-in
         // gesture; it plays here only when that one did not.
@@ -1016,22 +1027,31 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // The Poker Avatar is always library art, never the sign-in picture.
         const defaultAvatar = (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url) || '';
         const seedName = metaFirst || 'Player';
-        const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        // A player who already plays under a name starts from it, not a new one.
+        const chosen = enrollment.chosen || null;
+        const suggested = chosen?.username || suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        setKeepsAvatar(chosen?.keepsAvatar === true);
         setFormData((prev) => ({
           ...prev,
           firstName: prev.firstName || metaFirst,
           lastName: prev.lastName || metaLast,
           pokerAlias: (!aliasEditedRef.current && !prev.pokerAlias && suggested) ? suggested : prev.pokerAlias,
-          avatarUrl: prev.avatarUrl || defaultAvatar,
+          avatarUrl: chosen?.keepsAvatar ? '' : (prev.avatarUrl || defaultAvatar),
         }));
+        // THE SPADE BOOM IS FIRST: a sign-in sheet or Google One Tap plays no
+        // opening of its own, so it plays here, before the first field is drawn.
+        await playFirstSignInOpening(account.id, { honorSignInFlag: true });
+        if (!current) return;
         setSocialUserId(account.id);
+        setHandingOff(false);
       }
     }).catch(() => { if (current) setSocialLookupError(true); });
     return () => { current = false; };
   }, [router.isReady, socialStep, socialNext, socialLookupAttempt]);
 
   const avatarOptions = Array.isArray(SIGNUP_AVATAR_OPTIONS) ? SIGNUP_AVATAR_OPTIONS : [];
-  const requireAvatarChoice = avatarOptions.length > 0;
+  // The portrait they already hold stays unless they pick another.
+  const requireAvatarChoice = avatarOptions.length > 0 && !keepsAvatar;
   const finishSocialProfile = async (event) => {
     event.preventDefault();
     if (loading || !socialUserId || aliasStatus !== 'available') return;
@@ -1093,6 +1113,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           });
         }
       } catch { /* conversion telemetry never blocks signup */ }
+      if (typeof renewFinishedSignup === 'function') await renewFinishedSignup(supabase.auth);
       await playFirstSignInOpening(socialUserId, { honorSignInFlag: true });
       if (clubReferral) {
         setClubCompletion({
@@ -1476,6 +1497,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         ? referralEntry.referral
         : (referralEntry.hasInput ? await referralEntry.verify(true) : null);
       const attributionNonce = beginOAuthAttribution();
+      // The email form keeps a promo code for later; this button dropped it.
+      if (formData.promoCode && promoValid && !isRedditOfferToken(formData.promoCode)) {
+        try { localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode); } catch { /* storage refused */ }
+      }
       const callbackBase =
         typeof buildCallbackUrl === 'function'
           ? buildCallbackUrl()
@@ -2479,7 +2504,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         })()}
       </div>
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
-        <legend>Choose Your Poker Avatar</legend>
+        <legend>{keepsAvatar ? 'Keep Your Poker Avatar, Or Pick A New One' : 'Choose Your Poker Avatar'}</legend>
         <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
           {avatarOptions.map((opt) => {
             const selected = formData.avatarUrl === opt.url;
@@ -2522,7 +2547,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // cover. The form and the old success card are not drawn at all, so neither
   // can show behind, between or after them. The form's values are state, so a
   // failed signup brings it back filled in.
-  if (handingOff && !clubCompletion && !socialCompletion) {
+  // Until Step 2 knows its account it draws nothing either: the opening may be due.
+  const findingAccount = socialStep && !socialUserId && !socialLookupError;
+  if ((handingOff || findingAccount) && !clubCompletion && !socialCompletion) {
     return (
       <>
         {OpeningComponent}

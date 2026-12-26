@@ -6,6 +6,8 @@
  * diamond_transactions nor offerwall_ledger is published to Realtime, so an
  * event never comes.
  */
+import { wasPaid } from './unifiedEarnFeed.mjs';
+
 export const CREDIT_TYPES = Object.freeze([
   'offerwall_reward',
   'offerwall_screenout',
@@ -43,4 +45,16 @@ export async function readNewCredits(supabase, { userId, since = '' }) {
     amount: data.reduce((sum, row) => sum + Math.floor(Number(row.amount) || 0), 0),
     isScreenout: data.every((row) => row.transaction_type === 'offerwall_screenout'),
   };
+}
+
+const SAME_PAYMENT_MS = 60_000;
+
+/**
+ * The task a new payment finished, or null: a step of a task still open, a streak
+ * bonus, or a list that has not caught up yet. `since`: the payment before this one,
+ * whose own row can be stamped a moment after it.
+ */
+export function justFinished(completed, since) {
+  const after = Date.parse(since) + SAME_PAYMENT_MS;
+  return (completed || []).find((row) => wasPaid(row) && Date.parse(row.completedAt) > after) || null;
 }

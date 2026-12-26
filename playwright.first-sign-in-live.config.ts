@@ -14,8 +14,9 @@ export default defineConfig({
   retries: 1,
   workers: 1,
   timeout: 120_000,
+  maxFailures: 3,
   expect: { timeout: 20_000 },
   outputDir: 'test-results/first-sign-in-live/artifacts',
   reporter: [['list'], ['json', { outputFile: 'test-results/first-sign-in-live/report.json' }]],
-  use: { ...devices['Pixel 5'], baseURL: 'https://smarter.poker', trace: 'off', video: 'off', screenshot: 'only-on-failure', timezoneId: 'America/Chicago', locale: 'en-US' },
+  use: { ...devices['Pixel 5'], actionTimeout: 20_000, navigationTimeout: 45_000, baseURL: 'https://smarter.poker', trace: 'off', video: 'off', screenshot: 'only-on-failure', timezoneId: 'America/Chicago', locale: 'en-US' },
 });

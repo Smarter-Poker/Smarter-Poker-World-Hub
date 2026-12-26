@@ -73,6 +73,7 @@ import {
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
+import { cityTitleToSlug } from '../../../src/lib/home-games/locationUtils';
 import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
 import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venuePageSchema.mjs';
@@ -412,7 +413,7 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
     });
 
     if (venue.city) {
-      const citySlug = String(venue.city).trim().toLowerCase().replace(/\s+/g, '-');
+      const citySlug = cityTitleToSlug(venue.city);
       breadcrumbItems.push({
         name: String(venue.city).trim(),
         item: `https://smarter.poker/hub/poker-near-me/in/${encodeURIComponent(stateCode.toLowerCase())}/${encodeURIComponent(citySlug)}`,
@@ -2883,7 +2884,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 }] : []),
                 ...(venue.state && venue.city ? [{
                   label: String(venue.city).trim(),
-                  href: `/hub/poker-near-me/in/${encodeURIComponent(String(venue.state).trim().toLowerCase())}/${encodeURIComponent(String(venue.city).trim().toLowerCase().replace(/\s+/g, '-'))}`,
+                  href: `/hub/poker-near-me/in/${encodeURIComponent(String(venue.state).trim().toLowerCase())}/${encodeURIComponent(cityTitleToSlug(venue.city))}`,
                 }] : []),
                 { label: venue.name },
               ]}

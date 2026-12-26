@@ -15,6 +15,15 @@ description: How "Cash Games Running" is produced and published, why the Bravo l
 to bring `bravo-live-daemon.py` back, and do not treat its `connect_failed`
 heartbeat as an incident to resolve.
 
+**The estimator is switched off too (2026-12-26).** It reads only observed Bravo
+history, which stays at 0 rows while the live scraper is off, so it ran every 15
+minutes from 2026-09-18 without publishing one row. Both are declared off in
+`src/lib/poker-near-me/disabledScrapers.mjs`, and the health routes read that
+list. To bring either back, observed Bravo history has to exist first; then
+remove its entry, restore its source in the health and metrics routes, and load
+its LaunchAgent. To switch a daemon off, get its entry live BEFORE stopping it,
+or the public health route reports "critical".
+
 "Cash Games Running" may be published by
 **`scripts/bravo-simulator-daemon.py`** only when `game_live_history` contains
 qualified Bravo observations for the exact venue, game, Central weekday, and
@@ -70,7 +79,7 @@ UI consumers must read `data_mode` and label accordingly. `[pnmTab].js` renders
 
 | Daemon | Role | Heartbeat |
 |---|---|---|
-| `bravo-simulator-daemon.py` | Qualified observed-history estimator; valid-empty with no qualified context | `data/bravo-logs/simulator-heartbeat.json` |
+| `bravo-simulator-daemon.py` | Qualified observed-history estimator — **off since 2026-12-26** | `data/bravo-logs/simulator-heartbeat.json` |
 | `pokeratlas-live-daemon.py` | Game catalogue | `data/pokeratlas-logs/heartbeat.json` |
 | `bravo-live-daemon.py` | Real cash games — **intentionally off** | `data/bravo-logs/heartbeat.json` |
 
@@ -83,7 +92,9 @@ created therefore has to live **in-process**, not in a launcher. That is why
 Restart without launchctl: find the pid in the heartbeat and `kill -9 <pid>` —
 launchd respawns it and it re-reads `.env.local`.
 
-`scripts/scraper-watchdog-local.sh` monitors all three, restarting on a stale
+The Mac watchdog that restarted these was retired on 2026-10-17, and its older
+shell version was deleted on 2026-12-26 because it restarted both Bravo daemons.
+While it ran, it restarted on a stale
 heartbeat, an unhealthy `status`, `consecutive_failures >= 3`, or a dead pid.
 For the simulator, a fresh `idle` heartbeat with `run_status=valid_empty` is
 healthy even with 0 venues / 0 tables; restarting cannot create missing

@@ -91,8 +91,12 @@ test('fail closed: a counter that cannot be read refuses the send and the check'
     assert.equal(checked.status, 503);
 });
 
-async function phoneRoutes(db) {
-    const stack = await loadSmsStack();
+// verify-otp again, on the same fake Twilio after a test has changed how it answers.
+async function phoneRoutesVerify(db, stack) {
+    return (await phoneRoutes(db, stack)).verify;
+}
+async function phoneRoutes(db, stack = null) {
+    stack ||= await loadSmsStack();
     const common = {
         ...stack.shared,
         supabaseServerClient: { createClient: () => db },
@@ -151,4 +155,35 @@ test('legitimate and restricted: a first verification succeeds; ten wrong checks
     const locked = await verify({ phone: PHONE, code: lastCodeTo(PHONE) });
     assert.equal(locked.statusCode, 429);
     assert.equal(db.tables.profiles[0].phone_verified, false);
+});
+
+test('a Twilio outage is said to be one, and costs the player no attempt', async () => {
+    const db = phoneDb();
+    const routes = await phoneRoutes(db);
+    await routes.send({ phone: PHONE });
+    const real = routes.shared.phoneVerification.checkTwilioVerification;
+    const fail = (code, status) => { routes.shared.phoneVerification.checkTwilioVerification = async () => { throw Object.assign(new Error('down'), { code, status }); }; };
+    fail('network', 503);
+    const down = await phoneRoutesVerify(db, routes);
+    const res = await down({ phone: PHONE, code: '1234' });
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.body.invalid, undefined);
+    assert.equal(db.tables.sms_otp_codes[0].attempts, 0, 'the attempt is given back');
+    fail('invalid', 400);
+    const refused = await (await phoneRoutesVerify(db, routes))({ phone: PHONE, code: '1234' });
+    assert.equal(refused.statusCode, 400);
+    assert.equal(db.tables.sms_otp_codes[0].attempts, 1, 'a refused code still counts');
+    routes.shared.phoneVerification.checkTwilioVerification = real;
+});
+
+test('two spellings of one phone are one phone, end to end', async () => {
+    const db = phoneDb();
+    const { send, verify, texts, lastCodeTo } = await phoneRoutes(db);
+    const sent = await send({ phone: '+44 (0)7911 123456', countryCode: '+1' });
+    assert.equal(sent.statusCode, 200);
+    assert.equal(sent.body.phone, '+447911123456');
+    assert.equal(texts.at(-1).to, '+447911123456');
+    const ok = await verify({ phone: '07911 123456', countryCode: '+44', code: lastCodeTo('+447911123456') });
+    assert.equal(ok.statusCode, 200);
+    assert.equal(db.tables.profiles[0].phone, '+447911123456');
 });

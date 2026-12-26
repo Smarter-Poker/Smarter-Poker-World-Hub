@@ -152,7 +152,7 @@ test('checkout, webhooks, catalog, and Diamond fulfillment stay wired together',
   assert.match(stripeWebhook, /createPrintfulOrder/);
   assert.match(stripeWebhook, /provider_unknown/);
   assert.match(stripeWebhook, /settle_paid_merch_order_atomic/);
-  assert.match(stripeWebhook, /if \(releaseError\) throw releaseError/);
+  assert.match(stripeWebhook, /if \(recordError\) throw recordError/);
   assert.match(printfulWebhook, /timingSafeEqual/);
   assert.match(printfulWebhook, /createHmac\('sha256'/);
   assert.match(printfulWebhook, /x-pf-webhook-signature/);

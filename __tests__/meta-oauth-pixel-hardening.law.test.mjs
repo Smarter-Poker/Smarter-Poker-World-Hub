@@ -438,7 +438,7 @@ describe('Law 6 & 7: Phone-Only Facebook Recovery, Meta OG/Domain Tags & Ops Run
   test('callback.js handles phone-only Facebook accounts inline and forwards name fields to CAPI', () => {
     const cb = readFileSync('pages/auth/callback.js', 'utf8');
     assert.match(cb, /data-testid="oauth-no-email-recovery"/);
-    assert.match(cb, /supabase\.auth\.updateUser\(\{\s*email:\s*clean\s*\}\)/);
+    assert.match(cb, /supabase\.auth\.updateUser\(\s*\{\s*email:\s*clean\s*\},\s*\{\s*emailRedirectTo:/);
     assert.match(cb, /supabase\.auth\.signOut\(\{\s*scope:\s*'local'\s*\}\)/);
     assert.match(cb, /fullName:\s*oauthFullName/);
   });

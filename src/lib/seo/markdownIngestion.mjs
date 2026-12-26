@@ -24,6 +24,7 @@ import {
   solveSatelliteSpot,
 } from '../poker/satelliteIcm.mjs';
 import { PREFLOP_MATCHUPS, DRAW_ODDS } from '../poker/oddsReference.mjs';
+import { cityTitleToSlug } from '../home-games/locationUtils.js';
 /**
  * Clean Raw Markdown Document Generators for AI Search Engines & LLM Agents
  *
@@ -183,7 +184,7 @@ export function renderVenueMarkdown(venue, { canonicalUrl } = {}) {
   const tournaments = venue.has_tournaments ? 'Yes: scheduled daily/weekly tournaments' : 'No regular scheduled tournaments';
   const about = clean(venue.about || '');
   const stateCode = state ? state.toLowerCase() : '';
-  const citySlug = city ? city.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+  const citySlug = cityTitleToSlug(city);
   const coords = venue.latitude && venue.longitude && Number.isFinite(Number(venue.latitude)) && Number.isFinite(Number(venue.longitude))
     ? `${Number(venue.latitude).toFixed(5)}, ${Number(venue.longitude).toFixed(5)}`
     : null;

@@ -364,7 +364,6 @@ export default function ScraperHealthDashboard() {
               it only if the API ever reports it again, and state the retirement
               explicitly rather than showing a single unexplained source. */}
           <SourcePanel name="Real-Time Engine" data={health.scrapers?.bravo} />
-          <SourcePanel name="Saved-Data Model Engine" data={health.scrapers?.bravo_simulator} />
           <SourcePanel name="Catalog Engine" data={health.scrapers?.pokeratlas} />
           {!health.scrapers?.bravo && (
             <div style={{
@@ -372,7 +371,7 @@ export default function ScraperHealthDashboard() {
               background: 'rgba(139,148,158,0.06)', border: '1px solid rgba(139,148,158,0.2)',
               color: '#9fbacc', fontSize: 12,
             }}>
-              Real-Time Engine: Retired. The Saved-Data Engine Publishes Only From Qualified Observed History; Otherwise Current Counts Remain Unknown.
+              Real-Time Engine And Saved-Data Model Engine: Switched Off. Current Table Counts Remain Unknown.
             </div>
           )}
 
@@ -472,7 +471,7 @@ export default function ScraperHealthDashboard() {
               {/* The metrics API always returns an empty `bravo` bucket, which
                   rendered a "Real-Time Engine" card of 0 cycles / 0 records for
                   a source that no longer exists. Skip buckets with no cycles. */}
-              {metrics && ['bravo', 'bravo_simulator', 'pokeratlas', 'tournament_schedule', 'series_scraper', 'tour_scraper'].map(source => {
+              {metrics && ['bravo', 'pokeratlas', 'tournament_schedule', 'series_scraper', 'tour_scraper'].map(source => {
                 const src = metrics[source];
                 if (!src) return null;
                 const s = src.summary;
@@ -481,9 +480,7 @@ export default function ScraperHealthDashboard() {
                 const maxDur = Math.max(...hist.map(h => h.duration || 0), 1);
                 const sourceLabel = source === 'bravo'
                   ? 'Real-Time Engine'
-                  : source === 'bravo_simulator'
-                    ? 'Saved-Data Model Engine'
-                    : source === 'tournament_schedule'
+                  : source === 'tournament_schedule'
                       ? 'Daily Tournament Collector'
                       : source === 'series_scraper'
                         ? 'Tournament Series Collector'

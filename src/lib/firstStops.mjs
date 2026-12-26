@@ -31,6 +31,11 @@ export function claimDiamondsPath(next = null) {
     return `/hub/verify-phone?choice=phone&next=${encodeURIComponent(welcomePath({ step: 'first-stop', next }))}`;
 }
 
+/** The Reddit bonus is paid by the /start page itself, so nothing may stand between it and the player. */
+export function isBonusClaimPath(path) {
+    return typeof path === 'string' && /^\/start(?:[/?#]|$)/.test(path);
+}
+
 /** An address that itself carries an invitation: a club invite, a join code or a referral. */
 export function isInvitedDestination(path) {
     if (!isSafeRedirectPath(path)) return false;
@@ -60,11 +65,18 @@ export function playerHasReferral({ signals = [], metadata = null } = {}) {
  * Every door that signs a new player in asks this; none decides it alone.
  */
 export function newPlayerFirstScreen({ referral = false, destination = null, paidTraining = false } = {}) {
-    if (referral || isInvitedDestination(destination)) return null;
+    if (referral || isInvitedDestination(destination) || isBonusClaimPath(destination)) return null;
     if (typeof destination === 'string' && /^\/(?:auth|commander|hub\/verify-phone)(?:[/?#]|$)/.test(destination)) return null;
     // The Academy is only the old default landing, unless an ad promised it.
     const headed = destination === ACADEMY_SIGNUP_NEXT && !paidTraining ? null : destination;
     return welcomePath({ next: headed });
+}
+
+/** Step 2 (age, location, alias, avatar) for a Google or Facebook signup that left it. */
+export const STEP_2_PATH = '/auth/signup?profile=social';
+export function owesSignupDetails(user) {
+    return user?.app_metadata?.signup_profile_details_pending === true
+        && user.app_metadata.signup_profile_details_completed !== true;
 }
 
 // Accounts older than the cards already had their first screens.
@@ -87,6 +99,10 @@ export function welcomeCardsDue(user, storage = null) {
  */
 export async function hubFirstScreen({ user, storage = null, readSteps }) {
     const offer = '/hub/verify-phone?welcome=1';
+    // The step they owe comes before any offer; the server then sends them on to
+    // the destination it holds. Sent to the offer instead, four players verified
+    // a phone with no age on record (2026-12-25).
+    if (owesSignupDetails(user)) return STEP_2_PATH;
     if (!(Date.parse(user?.created_at || '') >= WELCOME_CARDS_SINCE)) return offer;
     if (playerHasReferral({ signals: [user.app_metadata?.signup_referral?.code], metadata: user.user_metadata })) return offer;
     if (!welcomeCardsDue(user, storage)) return null;
@@ -96,6 +112,26 @@ export async function hubFirstScreen({ user, storage = null, readSteps }) {
         return null;
     }
     return WELCOME_PAGE_PATH;
+}
+
+/**
+ * Where a sign-in sends a player whose phone is not verified. The World Hub's own
+ * answer, carrying where they were headed: Google, Facebook and password sign-ins
+ * each chose for themselves until 2026-12-25, so a player who came back an hour
+ * after signing up was sent to the referral offer with no referral.
+ */
+export async function prepareSignInFirstScreen({ user, storage = null, readSteps }) {
+    // Asked once, before the destination is known; the answer below never waits.
+    const first = await hubFirstScreen({ user, storage, readSteps }).catch(() => null);
+    return (destination = '/hub') => {
+        if (first === STEP_2_PATH) return first;
+        if (isBonusClaimPath(destination)) return destination;
+        const headed = isSafeRedirectPath(destination) && destination !== '/hub' ? destination : null;
+        const offer = `/hub/verify-phone?welcome=1${headed ? `&next=${encodeURIComponent(headed)}` : ''}`;
+        if (isInvitedDestination(headed)) return offer;
+        if (!first) return destination;
+        return first === WELCOME_PAGE_PATH ? newPlayerFirstScreen({ destination }) || offer : offer;
+    };
 }
 
 export function recordWelcomeCards(userId, storage = null) {

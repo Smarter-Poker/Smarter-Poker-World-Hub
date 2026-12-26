@@ -14,7 +14,7 @@ test('the proof is manual-only and never also runs the footer contract', () => {
     assert.match(workflow, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.trivia_live == 'pvp' \|\| inputs\.trivia_live == 'nightly'\) \}\}/);
     // Every pull-request browser job stands down when the live proof is dispatched.
     const pullRequestJobs = Object.entries(browserGates().workflow.jobs)
-        .filter(([key]) => key.startsWith('browser-') || ['required-browser-gates', 'pnm-trivia-marketplace'].includes(key));
+        .filter(([key]) => key.startsWith('browser-') || ['required-browser-gates', 'pnm-render', 'pnm-trivia-marketplace'].includes(key));
     assert.ok(pullRequestJobs.length >= 10);
     for (const [key, job] of pullRequestJobs) {
         assert.match(job.if, /\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/, `${key} must not also run during the live proof`);

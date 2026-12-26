@@ -99,7 +99,7 @@ test('a provider sign-in sends only a brand-new, unreferred paid training signup
   const referred = { ...fresh, user_metadata: { referral_player_number: '1001' } };
   const run = ({ user, firstTouch, nextPath = null, inviteDest = null }) => vm.runInNewContext(`${block}\ndest`, {
     user, nextPath, inviteDest, newPlayerNeedsPhone: false, isCommanderOrigin: false, encodeURIComponent,
-    router: { query: {} },
+    router: { query: {} }, carriedOffer: null,
     ACADEMY_SIGNUP_NEXT, isBrandNewAccount, signupCameFromReferral, defaultSignupNext, firstTouchIsPaidTraining: signupRule,
     firstTouchMetadata: () => firstTouch,
     isSafeRelativePath: (p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//'),

@@ -81,11 +81,11 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     assert.match(notice.title, /\+20 Promo Chips & \+500 Diamonds/);
     assert.match(notice.message, /\$20/);
 
-    // Must not fire on intro invoice, unpaid invoice, or inactive subscription
+    // Must not fire on the $1 invoice, unpaid invoice, or inactive subscription
     assert.equal(
         buildVipRenewalRewardNotice({
             award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
-            subscription: baseSub,
+            subscription: { ...baseSub, metadata: { vip_intro_offer: 'first_month_1usd' } },
             invoice: { ...paidRenewal, billing_reason: 'subscription_create' },
             tier: 'monthly',
             status: 'active',

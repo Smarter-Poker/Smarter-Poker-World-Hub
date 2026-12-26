@@ -1,4 +1,4 @@
-import { formatRemainingClaimCountdown, isFeaturedPlayerSurvey } from '../../lib/offerwall/unifiedEarnFeed.mjs';
+import { formatRemainingClaimCountdown, isFeaturedPlayerSurvey, wasPaid } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import { TaskGoals } from './TaskSheet';
 import styles from './UnifiedEarnFeed.module.css';
 
@@ -25,7 +25,7 @@ export function InProgressTasks({ items, message, claimingId, onContinue, onClai
               {claimingId === item.id ? 'Sending...' : 'Report Missing Diamonds'}
             </button>
           ) : null}
-          {!item.claimSubmitted && !item.canClaimMissing && item.stage !== 'held' && !isFeaturedPlayerSurvey(item) ? (
+          {!item.claimSubmitted && !item.canClaimMissing && item.stage !== 'held' && item.remainingClaimHours > 0 && !isFeaturedPlayerSurvey(item) ? (
             <p className={styles.muted}>
               Not Paid Yet? You Can Report It In {formatRemainingClaimCountdown(item.remainingClaimHours)}
             </p>
@@ -43,7 +43,7 @@ export function CompletedTasks({ rows, referral }) {
       {rows.map((row) => (
         <article key={row.id} className={styles.row}>
           <h3>{row.title}</h3>
-          <p className={styles.diamonds}>+{row.diamonds.toLocaleString()} Diamonds</p>
+          {row.diamonds > 0 ? <p className={styles.diamonds}>{wasPaid(row) ? '+' : ''}{row.diamonds.toLocaleString()} Diamonds</p> : null}
           {row.stageNote ? <p>{row.stageNote}</p> : null}
         </article>
       ))}

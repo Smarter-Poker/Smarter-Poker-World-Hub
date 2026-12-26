@@ -204,6 +204,29 @@ export function hideCompletedOffers(offers, completed = []) {
   });
 }
 
+/** Diamonds really arrived for this finished task. */
+export function wasPaid(row) {
+  if (!(row?.diamonds > 0)) return false;
+  return row.stage ? row.stage === 'paid' || row.stage === 'screened_out' : row.status !== 'reversed';
+}
+
+/** A newer feed over the one on screen. A history that could not be read is not an empty one. */
+export function newerFeed(held, next) {
+  if (!next.historyUnread || !held || held.userId !== next.userId) return next;
+  const started = new Set(held.inProgress.map((item) => item.id));
+  return {
+    ...next,
+    offers: hideCompletedOffers(next.offers, held.completed)
+      .map((offer) => (started.has(offer.id) ? { ...offer, inProgress: true } : offer)),
+    completed: held.completed,
+    inProgress: held.inProgress,
+    streak: held.streak,
+    starters: held.starters,
+    because: held.because,
+    historyUnread: held.historyUnread,
+  };
+}
+
 export function stepsOf(offer) {
   if (Array.isArray(offer?.milestones) && offer.milestones.length > 0) {
     return offer.milestones
@@ -451,6 +474,7 @@ export function readFeedPayload(payload) {
     because: source.because?.title && asList(source.because.offerIds).length > 0
       ? { title: String(source.because.title), offerIds: source.because.offerIds.map(String) } : null,
     surveysPending: source.surveysPending === true,
+    historyUnread: source.historyKnown === false,
     pending,
     inProgress,
     completed,

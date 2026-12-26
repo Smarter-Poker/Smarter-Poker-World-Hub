@@ -23,7 +23,8 @@ import { ensureSmsStopFooter, inSendHours, promoRefusal } from './sendRules.mjs'
 /**
  * promo  the hour, the player's choices, and one a day
  * news   the hour and the player's choices, but neither held for nor counted in
- *        the one a day: chips arrived, or something they have is about to end
+ *        the one a day: chips arrived, or something they have is about to end.
+ *        A text is the exception: it is recorded, because two a month is every text
  * owner  the owner's own announcement: as news, and it takes the player's day
  * free   none of these: a receipt for what the player just did, or something
  *        they asked for by name. No code or password ever comes through here.
@@ -49,6 +50,7 @@ export const MESSAGE_RULES = Object.freeze([
     [/^kings-club-invite-25(?:-rem72)?:/, 'promo', 'club_invite'],
     [/^step2-recovery:/, 'promo', 'finish_signup'],
     [/^join-club:/, 'promo', 'join_club'],
+    [/^page-setup:/, 'promo', 'page_setup'],
     [/^referral-verification:/, 'free'],
     // KINGS CLUB ad offers (acquisition/kingsClubAdOfferPayout.mjs). Paid is the receipt.
     [/^kc-ad-offer-paid:/, 'free'],
@@ -109,7 +111,7 @@ export function createPromoLimit(sb, { sendEmail, sendSms, notify, now = () => n
             summary.blocked = (summary.blocked || 0) + 1;
             return { ok: false, blocked: true, error: `not sent: ${refusal}` };
         }
-        if (rule.kind === 'news') { summary.allowed += 1; return send(player); }
+        if (rule.kind === 'news' && channel !== 'sms') { summary.allowed += 1; return send(player); }
 
         const { data: claim, error } = await sb.rpc('fn_promo_message_claim', {
             p_user: player, p_stage: rule.stage, p_key: String(key).slice(0, 200), p_channel: channel, p_limited: rule.kind === 'promo',
