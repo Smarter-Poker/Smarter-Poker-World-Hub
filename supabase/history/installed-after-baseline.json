@@ -3201,6 +3201,12 @@
       "installedName": "map_bankroll_ad_3_v10_copy_offer"
     },
     {
+      "path": "supabase/migrations/20261226164500_add_source_to_club_invite_ad_offer_map.sql",
+      "sha256": "18ab65e4fecbca4c3a2ed86dc2acee28f8cfde2564e2f1d8aa7067ff1f6409a6",
+      "installedVersion": "20261226164155",
+      "installedName": "add_source_to_club_invite_ad_offer_map"
+    },
+    {
       "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
       "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
       "installedVersion": "20261226174122",

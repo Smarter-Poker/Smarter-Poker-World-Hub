@@ -2372,7 +2372,8 @@
         "ad_or_campaign_id",
         "created_at",
         "label",
-        "offer_type"
+        "offer_type",
+        "source"
       ]
     },
     "club_invite_attributions": {
