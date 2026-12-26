@@ -89,11 +89,12 @@ export function selectRecentWorldCards(recentIds, availableIds = RECENT_WORLD_CA
 
 // The row is always four cards. Name what is really in it: a visitor who has
 // opened nothing must never be told that suggested cards are their history.
+// The answer is the name of a phrase in words.mjs.
 export function recentWorldHeading(cardIds, recentIds) {
   const visited = new Set(normalizeRecentWorldVisits(recentIds));
   const count = cardIds.filter((id) => visited.has(id)).length;
-  if (!count) return 'Start Here';
-  return count === cardIds.length ? 'Recently Visited' : 'Recent And Suggested';
+  if (!count) return 'rowStart';
+  return count === cardIds.length ? 'rowRecent' : 'rowSuggested';
 }
 
 export function resolveRecentWorldCardId(value) {

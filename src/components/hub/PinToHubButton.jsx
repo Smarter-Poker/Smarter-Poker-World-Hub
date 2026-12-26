@@ -31,7 +31,7 @@ export default function PinToHubButton({ place, userId, className, style, starCo
         if (!pinned && shortcuts.pins.length >= MAX_PINS) { toast.error(phrase(words, 'hubFull')); return; }
         const result = await change(all => togglePin(withPlace(all, latest.current), id));
         // Another device may have filled the row first.
-        if (result.ok && !pinned && !readShortcuts(userId).pins.includes(id)) toast.error(phrase(words, 'hubFull'));
+        if (!pinned && !result.kept.pins.includes(id)) toast.error(phrase(words, 'hubFull'));
         else if (result.ok) toast.success(phrase(words, pinned ? 'unpinned' : 'pinned'));
         else toast.error(phrase(words, 'savedHere'));
     };

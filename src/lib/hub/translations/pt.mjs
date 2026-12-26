@@ -209,12 +209,21 @@ cutRequests|Pedidos de saque
 cutGone|Não está mais aqui
 cutEdit|Editar
 rowMine|Meus atalhos
+rowStart|Comece aqui
+rowRecent|Visitados recentemente
+rowSuggested|Recentes e sugeridos
 rowMixed|Atalhos e recentes
 addHub|Adicionar ao meu Hub
 onHub|No meu Hub
 pinned|Fixado no seu World Hub
 unpinned|Removido do seu World Hub
 hubFull|Sua linha do Hub está cheia. Toque em Editar no World Hub para remover um.
+toolSearch|Buscar
+toolView|Visualização do Hub
+toolCarousel|Visualização em carrossel
+toolGrid|Visualização em grade
+toolCards|Todos os cartões do Hub
+toolExplore|Ver todos os recursos
 gTables1|{0} mesa
 gTables|{0} mesas
 gUnion1|{0} mesa da união
@@ -222,6 +231,7 @@ gUnion|{0} mesas da união
 gUnionShort|{0} união
 gSeats1|{0} lugar livre
 gSeats|{0} lugares livres
+gOpen1|{0} livre
 gOpen|{0} livres
 gWait|Lista de espera aberta
 gWaitShort|Lista de espera
@@ -252,6 +262,7 @@ gLive|{0} mesas ao vivo
 gLiveShort|{0} ao vivo
 gPost1|{0} post novo
 gPosts|{0} posts novos
+gNewShort1|{0} novo
 gNewShort|{0} novos
 gGames|Seus jogos
 newBoxes|Escolha o que suas caixas azuis e a linha de baixo mostram

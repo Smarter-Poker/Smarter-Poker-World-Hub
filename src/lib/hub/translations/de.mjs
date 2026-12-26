@@ -209,12 +209,21 @@ cutRequests|Auszahlungsanfragen
 cutGone|Nicht mehr da
 cutEdit|Ändern
 rowMine|Meine Kurzwege
+rowStart|Hier starten
+rowRecent|Zuletzt besucht
+rowSuggested|Zuletzt besucht und empfohlen
 rowMixed|Kurzwege und Letzte
 addHub|Zu meinem Hub
 onHub|In meinem Hub
 pinned|An deinen World Hub angeheftet
 unpinned|Von deinem World Hub entfernt
 hubFull|Deine Hub-Reihe ist voll. Tippe im World Hub auf Ändern, um etwas zu entfernen.
+toolSearch|Suchen
+toolView|Hub-Ansicht
+toolCarousel|Karussellansicht
+toolGrid|Rasteransicht
+toolCards|Alle Hub-Karten
+toolExplore|Alle Funktionen ansehen
 gTables1|{0} Tisch
 gTables|{0} Tische
 gUnion1|{0} Union-Tisch
@@ -222,6 +231,7 @@ gUnion|{0} Union-Tische
 gUnionShort|{0} Union
 gSeats1|{0} freier Platz
 gSeats|{0} freie Plätze
+gOpen1|{0} frei
 gOpen|{0} frei
 gWait|Warteliste offen
 gWaitShort|Warteliste
@@ -252,6 +262,7 @@ gLive|{0} Tische live
 gLiveShort|{0} live
 gPost1|{0} neuer Beitrag
 gPosts|{0} neue Beiträge
+gNewShort1|{0} neu
 gNewShort|{0} neu
 gGames|Deine Spiele
 newBoxes|Wähle, was deine blauen Felder und die untere Reihe zeigen
