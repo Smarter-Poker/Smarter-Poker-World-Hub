@@ -143,11 +143,11 @@
 }
 
 .inkGold {
-    color: #ffd700;
-    -webkit-text-fill-color: #ffd700;
+    color: #86daff;
+    -webkit-text-fill-color: #86daff;
     text-shadow:
-        0 0 1cqw rgb(255 215 0 / 70%),
-        0 0 2cqw rgb(255 215 0 / 30%),
+        0 0 1cqw rgb(134 218 255 / 70%),
+        0 0 2cqw rgb(134 218 255 / 30%),
         0 0.25cqw 0 rgb(0 0 0 / 70%);
 }
 
@@ -261,3 +261,90 @@
     text-align: end;
     text-transform: uppercase;
 }
+
+.workspace {
+    box-sizing: border-box;
+    padding: clamp(12px, 2vw, 24px);
+    background: linear-gradient(155deg, #182d43, #0b1c2c 43%, #050e18 87%);
+    border-radius: var(--sd-body-radius, 10px);
+    outline: var(--sd-body-outline, 2px solid #a3b2be);
+    outline-offset: -2px;
+    overflow-wrap: anywhere;
+}
+
+.intro {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+    padding-block-end: 16px;
+}
+
+.kicker, .intro p {
+    width: 100%;
+    margin: 0;
+    color: #bdcede;
+    font: 400 15px/1.45 Inter, system-ui, sans-serif;
+}
+
+.kicker {
+    color: #86daff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+.intro :is(h1, h2) {
+    margin: 0 auto 0 0;
+    color: #f4f8ff;
+    font: italic 800 clamp(26px, 5cqw, 38px)/1.1 'Roboto Condensed', sans-serif;
+}
+
+.status {
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.workspace .dataRow { padding-block: 12px; }
+.workspace .dataFace {
+    white-space: normal;
+    overflow: visible;
+    font-size: 15px;
+    letter-spacing: .02em;
+    text-shadow: none;
+    text-transform: none;
+}
+
+.workspace .dataLabel { color: #9bdeff; }
+.workspace .dataFace > span { font-size: inherit; }
+
+.actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.actions button,
+.workspace :global(.vlc-word-action) :is(a, button),
+.workspace :global(.vlc-collection-pager) button {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    min-width: 0;
+    white-space: normal;
+    font-size: 15px;
+    letter-spacing: normal;
+    text-transform: none;
+    color: white;
+}
+
+.workspace :global(.vlc-word-action) :is(a, button),
+.workspace :global(.vlc-collection-pager) button {
+    background: #104ba4;
+    border: 1px solid #a3b2be;
+    border-radius: var(--sd-body-radius, 10px);
+}
+
+.workspace .status, .workspace .actions button { text-shadow: none; }
