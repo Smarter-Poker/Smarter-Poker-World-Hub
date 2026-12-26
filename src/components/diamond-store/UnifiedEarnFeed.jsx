@@ -9,7 +9,7 @@ import TaskSheet, { StarKeys } from './TaskSheet';
 import TaskFrame from './TaskFrame';
 import useTaskLaunch, { readToken } from './useTaskLaunch';
 import { CompletedTasks, InProgressTasks } from './TaskProgress';
-import { CREDIT_WATCH_MS, readNewCredits } from '../../lib/offerwall/creditWatch.mjs';
+import { CREDIT_WATCH_MS, justFinished, readNewCredits } from '../../lib/offerwall/creditWatch.mjs';
 import { TASK_ENDED, rawOfferIdOf } from '../../lib/offerwall/openTask.mjs';
 import {
   becausePicks,
@@ -25,6 +25,7 @@ import {
   listTasks,
   minutesOf,
   needsPhone,
+  newerFeed,
   nextEasyTask,
   readFeedPayload,
   shownTaskKeys,
@@ -33,7 +34,9 @@ import {
 import styles from './UnifiedEarnFeed.module.css';
 
 const SURVEYS_AGAIN_MS = 4000;
+// Before December 26, 2026 these belonged to the browser, whoever was signed in.
 const FAVORITES_ON_ACCOUNT_KEY = 'smarter-earn-feed-favorites-on-account';
+const TO_SEND_KEY = 'smarter-earn-feed-favorites-to-send';
 
 export default function UnifiedEarnFeed() {
   const [reloadKey, setReloadKey] = useState(0);
@@ -44,8 +47,10 @@ export default function UnifiedEarnFeed() {
   const [chosenTab, setChosenTab] = useState('available');
   const [allDevices, setAllDevices] = useState(false);
   const [endedIds, setEndedIds] = useState([]);
-  const [favorites, setFavorites] = usePersistedState(FEED_FAVORITES_KEY, []);
-  const [startedIds, setStartedIds] = usePersistedState(FEED_STARTED_KEY, []);
+  // What this browser remembers is one player's, not the next player's.
+  const creditUserId = String(state.feed?.userId || '').trim();
+  const [favorites, setFavorites] = usePersistedState(`${FEED_FAVORITES_KEY}:${creditUserId}`, []);
+  const [startedIds, setStartedIds] = usePersistedState(`${FEED_STARTED_KEY}:${creditUserId}`, []);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState(null);
   const [endedNotice, setEndedNotice] = useState('');
@@ -99,7 +104,8 @@ export default function UnifiedEarnFeed() {
           throw new Error('feed_not_read');
         }
         if (!cancelled) {
-          setState({ status: 'ready', error: '', feed: readFeedPayload(payload) });
+          const next = readFeedPayload(payload);
+          setState((current) => ({ status: 'ready', error: '', feed: newerFeed(current.feed, next) }));
         }
       } catch (error) {
         if (!cancelled) {
@@ -130,7 +136,6 @@ export default function UnifiedEarnFeed() {
 
   // Credit toast: read this player's new payments on opening, on coming back to
   // the page, and every 30 seconds while it is on screen.
-  const creditUserId = String(state.feed?.userId || '').trim();
   useEffect(() => {
     if (typeof window === 'undefined' || !creditUserId) return undefined;
     const storageKey = `earn-diamonds-credit-seen:${creditUserId}`;
@@ -148,6 +153,7 @@ export default function UnifiedEarnFeed() {
       const found = await readNewCredits(supabase, { userId: creditUserId, since }).catch(() => null);
       reading = false;
       if (stopped || !found) return;
+      const before = since;
       since = found.since;
       try {
         window.localStorage.setItem(storageKey, since);
@@ -155,7 +161,8 @@ export default function UnifiedEarnFeed() {
         // As above.
       }
       if (found.amount <= 0) return;
-      setCreditToast({ amount: found.amount, isScreenout: found.isScreenout });
+      setRatingNotice('');
+      setCreditToast({ amount: found.amount, isScreenout: found.isScreenout, before, stars: 0 });
       setReloadKey((k) => k + 1);
       window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
     }
@@ -289,17 +296,23 @@ export default function UnifiedEarnFeed() {
   const accountSaved = state.feed?.saved || null;
   useEffect(() => {
     if (!accountSaved) return;
-    let sentUp = true;
+    const toSendKey = `${TO_SEND_KEY}:${creditUserId}`;
+    let older = [];
     try {
-      sentUp = window.localStorage.getItem(FAVORITES_ON_ACCOUNT_KEY) === '1';
+      const store = window.localStorage;
+      const unsent = store.getItem(FAVORITES_ON_ACCOUNT_KEY) === '1' ? null : store.getItem(FEED_FAVORITES_KEY);
+      if (unsent) store.setItem(toSendKey, unsent);
+      store.removeItem(FEED_FAVORITES_KEY);
+      store.removeItem(FEED_STARTED_KEY);
+      const held = JSON.parse(store.getItem(toSendKey) || '[]');
+      older = (Array.isArray(held) ? held : []).filter((id) => !accountSaved.includes(id)).slice(0, 50);
     } catch {
       // Without storage there is nothing older to send.
     }
-    const older = sentUp ? [] : favoriteIds.filter((id) => !accountSaved.includes(id)).slice(0, 50);
     setFavorites([...accountSaved, ...older]);
     (async () => {
       for (const id of older) if (!await saveOnAccount(id, true)) return;
-      window.localStorage.setItem(FAVORITES_ON_ACCOUNT_KEY, '1');
+      window.localStorage.removeItem(toSendKey);
     })().catch(() => {});
     // Runs when the feed brings a list, not when a star is pressed.
   }, [accountSaved]);
@@ -376,7 +389,7 @@ export default function UnifiedEarnFeed() {
   }
 
   async function handleRateOffer(offer, stars) {
-    if (!offer || ratingBusy) return;
+    if (!offer || ratingBusy) return false;
     setRatingBusy(true);
     setRatingNotice('');
     try {
@@ -426,8 +439,10 @@ export default function UnifiedEarnFeed() {
         };
       });
       setRatingNotice(`Saved Your ${stars}-Star Rating!`);
+      return true;
     } catch (err) {
       setRatingNotice(err?.message || 'Could Not Save Rating.');
+      return false;
     } finally {
       setRatingBusy(false);
     }
@@ -490,7 +505,7 @@ export default function UnifiedEarnFeed() {
   const nextBestTask = nextEasyTask(feed)
     || listTasks(feed, { key: keys[0]?.id || 'top' }).tasks.find((offer) => !isFeaturedPlayerSurvey(offer))
     || null;
-  const latestCreditedOffer = completedRows[0] || null;
+  const finishedTask = creditToast ? justFinished(completedRows, creditToast.before) : null;
 
   const card = (offer) => (
     <TournamentStyleOfferCard
@@ -512,10 +527,18 @@ export default function UnifiedEarnFeed() {
               +{creditToast.amount.toLocaleString()} Diamonds Credited!
               {creditToast.isScreenout ? ' (Survey Screen-Out)' : ''}
             </strong>
-            {latestCreditedOffer ? (
+            {finishedTask ? (
               <div className={styles.toastRow}>
-                <span>How Was {latestCreditedOffer.title}?</span>
-                <StarKeys label="Rate Your Finished Task" busy={ratingBusy} onRate={(star) => handleRateOffer(latestCreditedOffer, star)} />
+                <span>How Was {finishedTask.title}?</span>
+                <StarKeys
+                  label="Rate Your Finished Task"
+                  value={creditToast.stars}
+                  busy={ratingBusy}
+                  onRate={async (stars) => {
+                    if (await handleRateOffer(finishedTask, stars)) setCreditToast((toast) => toast && { ...toast, stars });
+                  }}
+                />
+                {ratingNotice && !selected ? <span>{ratingNotice}</span> : null}
               </div>
             ) : null}
             <div className={styles.toastRow}>
@@ -549,6 +572,13 @@ export default function UnifiedEarnFeed() {
             ? ` · +${streak.nextBonusDiamonds.toLocaleString()} Diamonds At ${streak.nextMilestoneDays} Days`
             : ''}
         </p>
+      ) : null}
+
+      {feed.historyUnread ? (
+        <div className={styles.notice} role="status">
+          <p>Your Started And Finished Tasks Could Not Be Read.</p>
+          <button type="button" className={styles.button} onClick={() => setReloadKey((value) => value + 1)}>Try Again</button>
+        </div>
       ) : null}
 
       {hasStarted ? (

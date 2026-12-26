@@ -147,8 +147,8 @@
 }
 
 .effort[data-effort='easy'] {
-  border-color: #35d95a;
-  color: #c8ffd2;
+  border-color: #86daff;
+  color: #86daff;
 }
 
 .toDoBox {
@@ -209,7 +209,7 @@
 }
 
 .facts .pay {
-  color: #c8ffd2;
+  color: #86daff;
   font-weight: 700;
   text-wrap: balance;
 }
