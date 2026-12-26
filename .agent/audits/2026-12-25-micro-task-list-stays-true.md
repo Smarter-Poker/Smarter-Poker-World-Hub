@@ -1,6 +1,6 @@
 # Micro Tasks: The List Stays True (2026-12-25)
 
-Laws: `__tests__/micro-task-list-stays-true.law.test.mjs`, `__tests__/offerwall-money-is-exact.law.test.mjs`.
+Laws: `__tests__/micro-task-list-stays-true.law.test.mjs`, `__tests__/offerwall-money-is-exact.law.test.mjs`, `__tests__/a-task-opens-where-it-works.law.test.mjs`.
 
 | Fault | Why it broke | Changed at the source |
 |---|---|---|
@@ -15,12 +15,21 @@ Laws: `__tests__/micro-task-list-stays-true.law.test.mjs`, `__tests__/offerwall-
 | The partner list named a BitLabs adapter that did not exist | A second set of partner readers in `fetchCatalog.mjs` stood in for a missing adapter | The copies are gone, BitLabs has an adapter, and a law ties the list to the files |
 | A paid survey would have stayed "Not Reported Yet" | RapidoReach and CPX do not name the survey in their message | `surveyMatch.mjs` finds the player's own start |
 | $0.29 paid 28 Diamonds, $1.15 paid 114 | A plain floor of a floating point product. 573 of the first 10,000 cent amounts were one short | `wholeDiamonds` in `money.mjs`, the only place that converts |
-| One reversal counted as two | It is stored as two rows with the status `reversed`; the 15% partner warning, the P&L and the three-reversal launch limit each counted both | Each counts the payment once. The launch limit really is three now, not two |
+| One reversal counted as two | It is stored as two rows with the status `reversed`; the 15% partner warning and the three-reversal launch limit counted both | Each counts the payment once. The launch limit really is three now, not two |
+
+| A web task opened as an empty page | Launch read the partner's framing headers and never our own enforced `frame-src`, which the browser checks at every step. `offery.io` was never on that list, so no Offery web task could show | One list, `src/lib/security/frameHosts.js`, builds the policy and answers the launch: `openIn: 'tab'` whenever any step is not on it or the end is not known |
+| Our server visited a player's survey link before the player did | Launch inspected every link | Surveys are not inspected |
+| One 5xx hid a task from everybody for good | Launch hid on the first bad answer, from any site on the way, and every sync kept it hidden | Three different players an hour apart, with no launch that worked between them (`launchFailures.mjs`). 404 and 410 still hide at once. The refresh looks at the link again and brings the task back |
+| A slow survey partner would have held up the whole list | The feed waited for every partner | It waits 0.3 seconds for surveys, answers `surveysPending`, and the rest arrives with the next read (`playerSurveys.mjs`) |
+
+## The light refresh and the DDL windows
+
+It runs at 7 minutes past, so never inside :50 to :03. In summer 05:07 UTC is 12:07 AM Chicago, inside the nightly schema freeze (23:45 to 04:15), as the 4 AM sync always is. Both only insert and update rows, and those guards refuse schema changes only.
 
 ## RapidoReach is still off, and why
 
-`RAPIDOREACH_ENABLED` was made the switch in #4571 on 2026-12-22, with the words "RapidoReach surveys, offers, and games are not delivering". That is a commit note, not a recorded order of Dan's. The faults above are fixed, but one is outside them: a survey starts on `www.rapidoreach.com` and moves to the survey company's own site, and our enforced `frame-src` in `next.config.js` lists only the first. The browser will refuse the second page inside our frame. Prove one real survey to its end before switching it on.
+`RAPIDOREACH_ENABLED` was made the switch in #4571 on 2026-12-22, with the words "RapidoReach surveys, offers, and games are not delivering". That is a commit note, not a recorded order of Dan's. The likely cause is the empty frame above: a survey starts on `www.rapidoreach.com` and moves to a survey company our policy refuses. The server now answers `openIn: 'tab'`. Switch it on only after both pages open `tabUrl`, and one real survey has been seen to its end and paid.
 
 ## BitLabs
 
-The adapter follows the published API. Their account manager has to allow server calls, `client_ip` and `client_useragent` for us. The same frame question applies.
+The adapter follows the published API. Their account manager has to allow server calls, `client_ip` and `client_useragent` for us.

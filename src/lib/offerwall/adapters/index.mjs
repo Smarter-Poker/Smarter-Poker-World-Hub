@@ -10,6 +10,8 @@
  * offerwall home.
  */
 
+import { getMicroTaskProvider } from '../engine/registry.mjs';
+import { playerSurveys } from '../playerSurveys.mjs';
 import {
   adapterEnabled,
   dropUnpaidOffers,
@@ -87,7 +89,10 @@ export function getOfferwallAdapter(id) {
  * API offers only.
  *
  * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
- * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[] }>}
+ * `pending` is true while a survey partner has not answered yet. `madeAt` is when
+ * the oldest survey answer in the list arrived, or null.
+ *
+ * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[], pending: boolean, madeAt: number|null }>}
  */
 export async function loadRegisteredOffers(ctx) {
   await ensureOfferwallAdaptersLoaded();
@@ -98,9 +103,19 @@ export async function loadRegisteredOffers(ctx) {
   const adapters = enabledOfferwallAdapters(env).filter((adapter) => !skipSet.has(adapter.id));
   const failures = [];
   const offers = [];
+  let pending = false;
+  let madeAt = null;
 
   const results = await Promise.all(adapters.map((adapter) => isolateProvider(adapter.id, async () => {
-    const fetched = await adapter.fetchOffers({ ...ctx, env });
+    let fetched;
+    if (getMicroTaskProvider(adapter.id)?.perPlayer) {
+      const answer = await playerSurveys(adapter, { ...ctx, env });
+      if (answer.pending) pending = true;
+      else if (answer.offers.length) madeAt = Math.min(madeAt ?? answer.at, answer.at);
+      fetched = answer.offers;
+    } else {
+      fetched = await adapter.fetchOffers({ ...ctx, env });
+    }
     const rows = Array.isArray(fetched) ? fetched : [];
     const normalized = [];
     for (const row of rows) {
@@ -130,5 +145,5 @@ export async function loadRegisteredOffers(ctx) {
     offers.push(...(result.value || []));
   }
 
-  return { offers, failures };
+  return { offers, failures, pending, madeAt };
 }

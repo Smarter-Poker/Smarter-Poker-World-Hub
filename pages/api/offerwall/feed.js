@@ -283,6 +283,8 @@ export default async function handler(req, res) {
     referralProgress: feed.referralProgress,
     anomalies: feed.anomalies,
     failures: feed.failures,
+    // A survey partner is still answering: ask once more in a few seconds.
+    surveysPending: feed.surveysPending === true,
     providers: feed.providers,
     beforeGate: feed.beforeGate,
     afterGate: feed.afterGate,

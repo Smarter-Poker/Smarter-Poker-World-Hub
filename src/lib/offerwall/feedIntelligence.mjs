@@ -345,11 +345,6 @@ export const UNPAID_CLAIMS_REASON = 'unpaid_claims';
 export const PARTNER_ENDED_REASON = 'partner_ended';
 export const MISSING_CLAIM_QUARANTINE_THRESHOLD = 5;
 
-export function isDeadLaunchStatus(status) {
-  const code = Number(status);
-  return code === 404 || code === 410 || (code >= 500 && code <= 599);
-}
-
 /**
  * Hide a catalog offer whose partner link is dead. Only a live, unhidden row
  * is touched, so an operator decision is never overwritten.

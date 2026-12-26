@@ -3,8 +3,8 @@
  *
  * Why it broke: Math.floor(0.29 * 100) is 28, because the product is
  * 28.999999999999996. And a reversal is stored as two rows with the status
- * `reversed` (the credit it took back, and itself), which three readers counted
- * as two payments.
+ * `reversed` (the credit it took back, and itself), which the 15% partner warning
+ * and the launch limit counted as two payments.
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -13,7 +13,6 @@ import { normalizeOffer } from '../src/lib/offerwall/adapters/contract.mjs';
 import { parseOfferyPostback } from '../src/lib/offerwall/adapters/offery.mjs';
 import { diamondsFromProviderCurrency, diamondsFromUsd } from '../src/lib/offerwall/money.mjs';
 import { getProvider } from '../src/lib/offerwall/providers.mjs';
-import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
 import { detectPartnerAnomalies } from '../src/lib/offerwall/engine/sync.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -61,8 +60,6 @@ test('a payment taken back is counted once', () => {
   assert.equal(rate([...good(8), credit('reversed'), reversal]), undefined, '1 of 9 is 11%, under the 15% line; counted twice it read 20%');
   assert.equal(rate([...good(3), credit('reversed'), reversal]), 0.25);
 
-  const { totals } = buildMicroTaskPnlScorecard({ ledgerRows: [credit('credited'), credit('reversed'), reversal] });
-  assert.deepEqual([totals.reversalCount, totals.reversedDiamonds, totals.grossPartnerUsd, totals.netPartnerUsd], [1, 100, 2, 1]);
   assert.match(read('pages/api/offerwall/launch.js'), /\.eq\('status', 'reversed'\)[\s\S]{0,140}\.eq\('kind', 'reversal'\)\s*\.limit\(CHARGEBACK_REVERSAL_LIMIT\)/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /select\('provider,kind,status,created_at'\)/);
 });

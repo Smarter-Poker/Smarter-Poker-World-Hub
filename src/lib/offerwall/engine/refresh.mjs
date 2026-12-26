@@ -10,7 +10,7 @@
  * micro_task_sync_log, from which two empty daily answers in a row are counted.
  */
 import { idBatches } from '../../inBatches.mjs';
-import { clearSharedFeedCaches, PARTNER_ENDED_REASON } from '../feedIntelligence.mjs';
+import { clearSharedFeedCaches, LAUNCH_FAILED_REASON, PARTNER_ENDED_REASON } from '../feedIntelligence.mjs';
 import { microTaskArtSrc } from './art.mjs';
 import {
   attachPartnerSteps,
@@ -21,6 +21,7 @@ import {
   probeCatalogFrameability,
   pullPartners,
   readStoredOffers,
+  recheckHiddenLinks,
   rowsToExpire,
 } from './sync.mjs';
 
@@ -30,10 +31,11 @@ async function write(query) {
 }
 
 /** A task that is back goes live, unless we had hidden it for a reason of our own. */
-async function bringBack(supabase, rows, nowIso) {
-  const free = rows.filter((row) => !row.hidden_reason || row.hidden_reason === PARTNER_ENDED_REASON);
+async function bringBack(supabase, rows, { answersAgain, nowIso }) {
+  const free = rows.filter((row) => !row.hidden_reason || row.hidden_reason === PARTNER_ENDED_REASON
+    || (row.hidden_reason === LAUNCH_FAILED_REASON && answersAgain.has(row.id)));
   const ours = rows.filter((row) => !free.includes(row));
-  for (const [group, patch] of [[free, { status: 'live', probation: false, hidden_reason: null }], [ours, { status: 'hidden' }]]) {
+  for (const [group, patch] of [[free, { status: 'live', probation: false, hidden_reason: null, launch_failures: null }], [ours, { status: 'hidden' }]]) {
     for (const batch of idBatches(group.map((row) => row.id))) {
       await write(supabase.from('micro_task_offers').update({ ...patch, updated_at: nowIso }).in('id', batch));
     }
@@ -51,6 +53,8 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
   const storedById = new Map(stored.map((row) => [row.id, row]));
   await attachPartnerSteps(offers, { existingById: storedById, env, fetchImpl, now, turns: false });
 
+  const answersAgain = await recheckHiddenLinks(offers, { existingById: storedById, fetchImpl, now });
+
   const known = [];
   const added = [];
   const returned = [];
@@ -63,7 +67,7 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
     if (existing) {
       // No status here: a task hidden while this ran must stay hidden.
       known.push(terms);
-      if (existing.status === 'expired') returned.push(existing);
+      if (existing.status === 'expired' || answersAgain.has(existing.id)) returned.push(existing);
     } else {
       added.push({
         ...terms,
@@ -83,7 +87,7 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
 
   if (known.length) await write(supabase.from('micro_task_offers').upsert(known, { onConflict: 'id' }));
   if (added.length) await write(supabase.from('micro_task_offers').upsert(added, { onConflict: 'id' }));
-  await bringBack(supabase, returned, nowIso);
+  await bringBack(supabase, returned, { answersAgain, nowIso });
   const expiring = rowsToExpire({ stored, keptIds, providerReports, now });
   await expireRows(supabase, expiring, { partnerIds: new Set(pulled.map((offer) => offerKey(offer).id)), nowIso });
   clearSharedFeedCaches();
