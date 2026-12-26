@@ -62,36 +62,40 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     assert.equal(synthesizeFbc('bad<script>'), '');
   });
 
-  test('sendCompleteRegistration hashes phone, city, state, country and NFKD names with zero raw PII, ignores FACEBOOK_APP_SECRET, and attaches appsecret_proof only for META_CAPI_APP_SECRET', async () => {
-    const prevToken = process.env.META_CAPI_TOKEN;
-    const prevLoginSecret = process.env.FACEBOOK_APP_SECRET;
-    const prevCapiSecret = process.env.META_CAPI_APP_SECRET;
-    process.env.META_CAPI_TOKEN = 'test_capi_tok_xyz';
-    // Regression proof (2026-12-26 outage): Website Login App FACEBOOK_APP_SECRET
-    // must NEVER be used to sign META_CAPI_TOKEN requests.
-    process.env.FACEBOOK_APP_SECRET = 'wrong_login_app_secret_838993589254717';
+  test('the Facebook Login app secret never signs an event, because Meta refuses a proof from another app (2026-12-26)', async () => {
+    const names = ['META_CAPI_TOKEN', 'FACEBOOK_APP_SECRET', 'META_CAPI_APP_SECRET'];
+    const before = names.map((name) => process.env[name]);
+    process.env.META_CAPI_TOKEN = 'events_manager_token';
+    process.env.FACEBOOK_APP_SECRET = 'login_app_secret';
     delete process.env.META_CAPI_APP_SECRET;
-    let calledUrl = '';
-    let payload = null;
     try {
-      const resNoCapiSecret = await sendCompleteRegistration(
-        {
-          eventId: 'evt_emq_test_0',
-          userId: 'user-uuid-123',
-          email: 'José.Test@Example.COM',
-        },
+      let calledUrl = '';
+      const res = await sendCompleteRegistration(
+        { eventId: 'evt_unsigned_1', userId: 'user-uuid-1', email: 'a@example.com' },
         async (url) => {
           calledUrl = url;
           return { ok: true, status: 200 };
         }
       );
-      assert.equal(resNoCapiSecret.sent, true);
-      assert.ok(
-        !calledUrl.includes('appsecret_proof='),
-        'FACEBOOK_APP_SECRET (Login App) must NEVER attach appsecret_proof to META_CAPI_TOKEN'
-      );
+      assert.equal(res.sent, true);
+      assert.ok(calledUrl.includes('access_token=events_manager_token'));
+      assert.ok(!calledUrl.includes('appsecret_proof'));
+    } finally {
+      names.forEach((name, i) => {
+        if (before[i] === undefined) delete process.env[name];
+        else process.env[name] = before[i];
+      });
+    }
+  });
 
-      process.env.META_CAPI_APP_SECRET = 'test_capi_app_secret_123';
+  test('sendCompleteRegistration hashes phone, city, state, country and NFKD names with zero raw PII and attaches appsecret_proof', async () => {
+    const prevToken = process.env.META_CAPI_TOKEN;
+    const prevSecret = process.env.META_CAPI_APP_SECRET;
+    process.env.META_CAPI_TOKEN = 'test_capi_tok_xyz';
+    process.env.META_CAPI_APP_SECRET = 'test_fb_app_secret_123';
+    let calledUrl = '';
+    let payload = null;
+    try {
       const res = await sendCompleteRegistration(
         {
           eventId: 'evt_emq_test_1',
@@ -113,7 +117,7 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
         }
       );
       assert.equal(res.sent, true);
-      const expectedProof = createHmac('sha256', 'test_capi_app_secret_123')
+      const expectedProof = createHmac('sha256', 'test_fb_app_secret_123')
         .update('test_capi_tok_xyz')
         .digest('hex');
       assert.ok(calledUrl.includes(`appsecret_proof=${expectedProof}`), 'Graph API URL must include exact META_CAPI_APP_SECRET proof');
@@ -135,10 +139,8 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     } finally {
       if (prevToken === undefined) delete process.env.META_CAPI_TOKEN;
       else process.env.META_CAPI_TOKEN = prevToken;
-      if (prevLoginSecret === undefined) delete process.env.FACEBOOK_APP_SECRET;
-      else process.env.FACEBOOK_APP_SECRET = prevLoginSecret;
-      if (prevCapiSecret === undefined) delete process.env.META_CAPI_APP_SECRET;
-      else process.env.META_CAPI_APP_SECRET = prevCapiSecret;
+      if (prevSecret === undefined) delete process.env.META_CAPI_APP_SECRET;
+      else process.env.META_CAPI_APP_SECRET = prevSecret;
     }
   });
 

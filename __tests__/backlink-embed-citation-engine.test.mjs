@@ -563,7 +563,9 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
 test('Schema.org JSON-LD & Google Scholar citation structured data pass rich-result validation across backlink, dataset, and citation pages', async () => {
   const sharedSeoSrc = read('vendor/commander-shared/src/components/seo/SEOHead.js');
   assert.ok(
-    sharedSeoSrc.includes("JSON.stringify(toJsonLdDocument(jsonLd)).replace(/</g, '\\\\u003c')"),
+    sharedSeoSrc.includes('dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}') &&
+      sharedSeoSrc.includes('JSON.stringify(toJsonLdDocument(jsonLd))') &&
+      sharedSeoSrc.includes(".replace(/</g, '\\\\u003c')"),
     'Shared SEOHead escapes < as \\u003c at the JSON-LD script boundary'
   );
 

@@ -146,7 +146,16 @@ test('store purchase controls close synchronous double-submit gaps', () => {
     STORE,
     /if \(!purchaseTarget \|\| !targetClubId \|\| clubShopProcessingRef\.current\) return/
   );
-  assert.match(STORE, /purchaseRequestId\s*=\s*getOrCreateCommerceRequestId\(commerceIntent\)/);
+  // A canceled review never becomes a verification request. Reserve the
+  // durable key only under the synchronous submit lock and before transport.
+  const review = STORE.indexOf('const openClubPurchaseReview =');
+  const submit = STORE.indexOf('const handleClubPurchase = async', review);
+  const lock = STORE.indexOf('setClubProcessing(true)', submit);
+  const reserve = STORE.indexOf('getOrCreateCommerceRequestId(purchaseTarget.commerceIntent)', submit);
+  const send = STORE.indexOf("boundedCommerceFetch('/api/club-arena/marketplace-purchase'", submit);
+  assert.ok(review > 0 && submit > review && lock > submit && reserve > lock && send > reserve);
+  assert.doesNotMatch(STORE.slice(review, submit), /getOrCreateCommerceRequestId/);
+  assert.match(STORE.slice(reserve, send), /purchaseRequestId: idempotencyKey, purchaseWasResumed: true/);
   assert.match(
     STORE,
     /clearCommerceRequestId\(\{[\s\S]{0,140}\.\.\.purchaseTarget\.commerceIntent,[\s\S]{0,100}expectedRequestId: idempotencyKey/

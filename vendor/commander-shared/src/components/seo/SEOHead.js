@@ -35,6 +35,20 @@ export function toJsonLdDocument(jsonLd) {
 }
 
 /**
+ * Serialize JSON-LD safely for embedding inside an HTML <script> element.
+ * Escapes `<`, `>`, `&`, U+2028, and U+2029 as unicode escapes so user-authored
+ * strings containing `</script>` or `<!--` can never break out of `<head>`.
+ */
+export function serializeJsonLd(jsonLd) {
+    return JSON.stringify(toJsonLdDocument(jsonLd))
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
+/**
  * Normalize a canonical path or URL to a clean, query-free, hash-free,
  * zero-trailing-slash (except root '/') https://smarter.poker URL.
  * Watch pages on /hub/reels?id=<id> and /hub/lives?id=<id> retain their
@@ -140,7 +154,7 @@ export default function SEOHead({
             {jsonLd && (
                 <script
                     type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: JSON.stringify(toJsonLdDocument(jsonLd)).replace(/</g, '\\u003c') }}
+                    dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
                 />
             )}
 

@@ -298,6 +298,9 @@ async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
   if (testCode) payload.test_event_code = testCode;
 
   const token = metaCapiToken();
+  // Meta accepts a proof only from the app that issued the token, and refuses the
+  // whole event otherwise. META_CAPI_TOKEN comes from Events Manager, not from the
+  // Facebook Login app, so FACEBOOK_APP_SECRET must never sign it (2026-12-26).
   const appSecret = metaCapiAppSecret();
   const proofParam = appSecret
     ? `&appsecret_proof=${encodeURIComponent(createHmac('sha256', appSecret).update(token).digest('hex'))}`
@@ -313,14 +316,11 @@ async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
       return { sent: true, status: response.status };
     }
     const metaErr = await parseMetaGraphError(response);
-    console.warn('[meta-capi] Graph API rejected event', {
-      eventName: eventObj?.event_name || 'unknown',
+    console.warn('[meta-capi] event refused', {
+      event: eventObj?.event_name || 'unknown',
       status: response?.status ?? null,
-      errorCode: metaErr.errorCode ?? null,
-      errorSubcode: metaErr.errorSubcode ?? null,
-      errorType: metaErr.errorType || null,
-      errorMessage: metaErr.errorMessage || null,
       hasProof: Boolean(proofParam),
+      ...metaErr,
     });
     return {
       sent: false,

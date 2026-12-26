@@ -197,7 +197,7 @@ test('LAW: Meta App secrets are strictly isolated per Meta App (FACEBOOK_APP_SEC
     'conversionsApi.mjs must NEVER read FACEBOOK_APP_SECRET (Website Login App 838993589254717) to sign META_CAPI_TOKEN',
   );
   assert.match(capiSrc, /process\.env\.META_CAPI_APP_SECRET/, 'conversionsApi.mjs must only read dedicated META_CAPI_APP_SECRET');
-  assert.match(capiSrc, /console\.warn\('\[meta-capi\] Graph API rejected event'/, 'conversionsApi.mjs must log sanitized Graph API rejection details');
+  assert.match(capiSrc, /console\.warn\('\[meta-capi\] event refused'/, 'conversionsApi.mjs must log sanitized Graph API rejection details');
 
   const leadsSrc = readRepo('pages/api/webhooks/meta-leads.js');
   assert.doesNotMatch(
