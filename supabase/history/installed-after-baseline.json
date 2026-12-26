@@ -3169,6 +3169,12 @@
       "sha256": "5b0d4313deaca42d5fe2553fa19ece020247dd0df199b3cb671868b64998ece8",
       "installedVersion": "20261226103525",
       "installedName": "a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou"
+    },
+    {
+      "path": "supabase/migrations/20261226143408_offerwall_pays_a_transaction_once_and_its_ledger_is_server_only.sql",
+      "sha256": "50cf4a36c8108b262524e33d0eaea72a96cf02062bad53593645044b3df97bdf",
+      "installedVersion": "20261226143408",
+      "installedName": "offerwall_pays_a_transaction_once_and_its_ledger_is_server_only"
     }
   ]
 }
