@@ -1,6 +1,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { checkSurveyDevice } from '../../../src/lib/playerSurvey/device.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { attemptGate, readSurveyRow, surveyReceipt } from '../../../src/lib/playerSurvey/server.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
   try {
     const row = await readSurveyRow(db, userId);
     const rewarded = Boolean(row?.rewarded_at);
+    if (!surveyIsOver(row) && !await checkSurveyDevice(req, res, db, userId, false)) return;
     const { data: profile } = await db
       .from('profiles')
       .select('phone_verified, email_verified, referral_code, player_number')

@@ -204,6 +204,7 @@ async function post(path, db, body, { doubles = {}, real = [] } = {}) {
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
         '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
+        '../../../src/lib/playerSurvey/device.mjs': { checkSurveyDevice: async () => true },
         ...doubles,
       },
       real,

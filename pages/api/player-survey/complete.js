@@ -1,6 +1,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { checkSurveyDevice } from '../../../src/lib/playerSurvey/device.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import {
   awardSurveyDiamonds,
@@ -129,6 +130,7 @@ export default async function handler(req, res) {
       });
     }
 
+    if (!await checkSurveyDevice(req, res, db, userId, true)) return;
     // Score the exact snapshot once. An overlapping edit or submission invalidates
     // the write before any payment. Never send private answers in URL filters.
     if (attempt.quality_passed == null) {

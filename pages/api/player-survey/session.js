@@ -1,6 +1,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { checkSurveyDevice } from '../../../src/lib/playerSurvey/device.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import {
   attemptGate,
@@ -38,6 +39,7 @@ export default async function handler(req, res) {
   try {
     let row = await readSurveyRow(db, userId);
     if (req.method === 'GET') {
+      if (!row?.rewarded_at && !await checkSurveyDevice(req, res, db, userId, false)) return;
       if (!row) return res.status(200).json({ started: false, rewarded: false, status: 'none' });
       const { data: attempt, error } = await db
         .from('player_profile_survey_attempts')
@@ -60,6 +62,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: gate.message || 'Survey is not available.', reason: gate.reason, retryAt: gate.retryAt || null });
     }
 
+    if (!await checkSurveyDevice(req, res, db, userId, true)) return;
     const now = new Date().toISOString();
     if (!row) {
       const seed = newSeed();

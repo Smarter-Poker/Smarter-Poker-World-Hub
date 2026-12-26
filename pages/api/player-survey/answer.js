@@ -2,6 +2,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { SURVEY_ANSWER_LIMIT } from '../../../src/lib/playerSurvey/requestBudget.mjs';
+import { checkSurveyDevice } from '../../../src/lib/playerSurvey/device.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { SURVEY_VERSION } from '../../../src/lib/playerSurvey/constants.mjs';
 import { currentDraft, readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
@@ -42,6 +43,7 @@ export default async function handler(req, res) {
         || (req.body?.attemptNumber != null && req.body.attemptNumber !== row.attempt_count)) {
       return res.status(409).json({ error: 'No survey is in progress.' });
     }
+    if (!await checkSurveyDevice(req, res, db, userId, true)) return;
     const { data: attempt, error } = await db
       .from('player_profile_survey_attempts')
       .select('*')

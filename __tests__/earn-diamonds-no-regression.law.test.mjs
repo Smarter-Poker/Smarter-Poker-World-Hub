@@ -1312,6 +1312,7 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
         },
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
         '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+        '../../../src/lib/playerSurvey/device.mjs': { checkSurveyDevice: async () => true },
         '../../../src/lib/playerSurvey/server.mjs': {
           attemptGate: () => ({ ok: false, reason: 'max_attempts' }),
           surveyReceipt: async () => ({ amount: null }),
