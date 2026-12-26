@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import MarketplaceRouteIcon from './MarketplaceRouteIcon';
 import useCartStore from '../../stores/cartStore';
 import styles from './MarketplaceCommerceNav.module.css';
 
@@ -21,6 +22,7 @@ export default function MarketplaceCommerceNav({ active = 'store', variant = 'de
           className={styles.link}
           aria-current={active === 'store' ? 'page' : undefined}
         >
+          {variant !== 'pageFooter' && <MarketplaceRouteIcon id="store" />}
           <span>Marketplace</span>
         </Link>
         <Link
@@ -28,6 +30,7 @@ export default function MarketplaceCommerceNav({ active = 'store', variant = 'de
           className={styles.link}
           aria-current={active === 'cart' ? 'page' : undefined}
         >
+          {variant !== 'pageFooter' && <MarketplaceRouteIcon id="cart" />}
           <span>Cart</span>
           {itemCount > 0 && (
             <strong className={styles.count} aria-label={`${itemCount} Items In Cart`}>
@@ -40,6 +43,7 @@ export default function MarketplaceCommerceNav({ active = 'store', variant = 'de
           className={styles.link}
           aria-current={active === 'orders' ? 'page' : undefined}
         >
+          {variant !== 'pageFooter' && <MarketplaceRouteIcon id="orders" />}
           <span>Orders</span>
         </Link>
         <Link
@@ -47,6 +51,7 @@ export default function MarketplaceCommerceNav({ active = 'store', variant = 'de
           className={styles.link}
           aria-current={active === 'wishlist' ? 'page' : undefined}
         >
+          {variant !== 'pageFooter' && <MarketplaceRouteIcon id="wishlist" />}
           <span>Wishlist</span>
         </Link>
       </div>

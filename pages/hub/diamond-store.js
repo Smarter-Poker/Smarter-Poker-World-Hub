@@ -3747,10 +3747,6 @@ export default function DiamondStorePage({
                     .store-redesign-content strong, .store-redesign-content summary {
                         text-transform: capitalize;
                     }
-                    .store-redesign-content button, .store-redesign-content a,
-                    .store-redesign-content details, .store-redesign-content section,
-                    .store-redesign-content article,
-                    .store-redesign-content [style*="border-radius"] { border-radius: 0 !important; }
                     @keyframes fadeIn {
                         from { opacity: 0; transform: translate(-50%, -6px); }
                         to { opacity: 1; transform: translate(-50%, 0); }
@@ -3809,11 +3805,6 @@ export default function DiamondStorePage({
               {activeTab === 'vip' && (
                 <>
                   <section className={vipStyles.hero} aria-labelledby="vip-page-title">
-                    <nav className={`sd-header-back ${vipStyles.back}`} aria-label="Back">
-                      <Link href={vipProduct ? '/hub/vip-membership' : '/hub'} prefetch={false} className="sd-button" data-header-back="">
-                        {vipProduct ? 'Back To VIP' : 'Back To Dashboard'}
-                      </Link>
-                    </nav>
                     <VipMasthead
                       parent="Smarter.Poker VIP"
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}

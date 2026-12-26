@@ -960,7 +960,18 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     for (const pkg of PAGE1_DIAMOND_PACKAGES) {
       const offer = page.locator(`[data-diamond-package="${pkg.id}"]`);
       await expect(offer.locator('[data-package-media]')).toBeVisible();
-      await expect(offer.locator('[data-package-media]')).not.toHaveCSS('background-image', 'none');
+      if (pkg.id === 'micro' || pkg.id === 'small') {
+        const art = offer.locator('[data-package-media] img');
+        await expect(art).toBeVisible();
+        await expect(art).toHaveAttribute('src', pkg.id === 'micro'
+          ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp');
+        await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      } else {
+        await expect(offer.locator('[data-package-media]')).not.toHaveCSS('background-image', 'none');
+      }
+      await expect(offer).toHaveCSS('outline-color', 'rgb(163, 178, 190)');
+      await expect(offer).toHaveCSS('outline-width', '2px');
+      await expect(offer).toHaveCSS('border-radius', '10px');
       await expect(offer.locator('[data-package-quantity]')).toContainText(
         (pkg.diamonds + pkg.bonus).toLocaleString('en-US')
       );
@@ -1042,6 +1053,8 @@ test.describe('5. Storefront Routes And Design Contract', () => {
         nodes.map((node) => node.getAttribute('data-diamond-package'))
       )
     ).toEqual(catalog.map((pkg) => pkg.id));
+    await expect(page.locator('[data-diamond-package="micro"] [data-package-media] img')).toHaveAttribute('src', '/images/wallet-diamond.png');
+    await expect(page.locator('[data-diamond-package="small"] [data-package-media] img')).toHaveAttribute('src', '/rewards/daily-v2/diamonds.webp');
     await expect(page.locator('[data-diamond-package="whale"] [data-package-media]')).toHaveCSS(
       'background-position',
       '100% 100%'
