@@ -6,6 +6,20 @@ Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_US
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
+## Payout safety
+
+- Every verified, non-test partner message is stored in `offerwall_postback_inbox` before it is settled. If settling fails, the partner still gets the failure and retries, and the stored message settles when that player's feed loads or another message for them arrives (`src/lib/offerwall/postbackInbox.mjs`). A reversal waits for an unsettled credit from the same partner.
+- A partner reward of 5,000 Diamonds or more is written as `held` and credited 7 days later (`holdPolicy.mjs`, `payoutHold.mjs`, `fn_offerwall_release_due_holds`). The release happens on the player's feed load or in the daily Micro Task sync. A reversal in that time cancels it and takes nothing. An offer the player opened before `offerwall_hold_policy.holds_began_at` credits at once.
+- `/api/offerwall/launch` does not open a one-time task that a linked account of the same person was already paid for (`samePerson.mjs`). It never refuses a payout the partner sent.
+- A task is judged by distinct players who had time to finish: 7 days with steps, 24 hours without. Five such players and no payout keeps it out of Featured; ten hides it (`engine/learn.mjs`).
+- Poker rooms, casinos, sportsbooks and sweepstakes casinos are never listed (`competitors.mjs`).
+
+## Freshness
+
+- The full sync runs at 4 AM Chicago. A light refresh runs at 01:07, 05:07, 13:07, 17:07 and 21:07 UTC through the same route and updates what is listed, its price and its steps (`engine/refresh.mjs`).
+- `/api/offerwall/launch` and `/start` answer 410 `task_ended` when the partner no longer lists a task, and 403 `not_in_your_country` when it states other countries (`taskStanding.mjs`). A check that cannot be read never refuses.
+- `/api/offerwall/art?id=` serves the app picture stored in `micro_task_offers.app_image` from our own address (`appArt.mjs`).
+
 ## Survey screen-out
 
 Survey entries show `SCREENOUT_DISCLOSURE` from `src/lib/offerwall/screenout.mjs`: `You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.` It is not a guarantee: a partner that sends no screen-out callback pays nothing for one.
@@ -61,7 +75,7 @@ Shared:
 
 Providers:
 
-- BitLabs: `BITLABS_API_TOKEN`, `BITLABS_APP_SECRET`
+- BitLabs: `BITLABS_API_TOKEN`, `BITLABS_APP_SECRET`. Surveys are asked for per player. BitLabs must allow server calls, `client_ip` and `client_useragent` for the account
 - ayeT-Studios: `AYET_ADSLOT_ID`, `AYET_API_KEY`
 - CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`. Surveys are asked for per player and never stored in the shared catalog
 - TheoremReach: `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET`
@@ -76,7 +90,7 @@ Providers:
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
 - Prime: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET` (the dashboard security hash salt). No offer feed yet: their docs do not show the link format, and our launch route opens only links that carry the player id
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
-- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. The Earn Diamonds tab stays hidden until `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The postback stays active while the three keys are set.
+- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. Surveys are asked for per player and never stored, and only while `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The hosted wall is never shown. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
 - AdMantum: `ADMANTUM_APP_ID`, `ADMANTUM_SECRET_KEY`
 - OGAds: `OGADS_API_KEY`, `OGADS_AFFILIATE_ID`, `OGADS_API_ENDPOINT`

@@ -10,6 +10,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { CURRENT_MEMBER } from '../../../src/lib/clubMembership.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -144,7 +145,8 @@ export default async function handler(req, res) {
               // Total members
               // 2026-08-15 CHECK 13 fix: no `id` column on club_members — count by user_id
               getSupabase().from('club_members').select('user_id', { count: 'exact', head: true })
-                  .eq('club_id', clubId).eq('status', 'active'),
+                  // in-list: bounded, two words
+                  .eq('club_id', clubId).in('status', CURRENT_MEMBER),
               // Today's rake
               getSupabase().rpc('sum_chip_transactions', {
                   p_club_id: clubId, p_type: 'rake', p_start: `${today}T00:00:00Z`

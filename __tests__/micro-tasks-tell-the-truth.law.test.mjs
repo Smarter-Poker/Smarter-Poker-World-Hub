@@ -174,7 +174,7 @@ test('an unknown time neither lifts nor buries an offer when Featured is picked'
 
 test('the sync stores no time for an offer whose partner stated none', () => {
   const sync = read('src/lib/offerwall/engine/sync.mjs');
-  assert.match(sync, /const estimatedMinutes = statedOfferMinutes\(offer\);/);
+  assert.match(sync, /estimatedMinutes: statedOfferMinutes\(offer\),/);
   assert.match(sync, /claimed_minutes: offer\.estimatedMinutes,/);
   for (const file of ['engine/sync', 'adapters/contract', 'feed/aggregate', 'unifiedEarnFeed']) {
     assert.doesNotMatch(read(`src/lib/offerwall/${file}.mjs`), /DEFAULT_MINUTES|estimateOfferMinutes/, file);

@@ -7,8 +7,11 @@
  */
 
 import PokerToolsPage from '../hub/poker-tools';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import ProductVideo from '../../src/components/seo/ProductVideo';
 import { useRouter } from 'next/router';
@@ -54,6 +57,15 @@ export default function PokerOddsCalculatorLander() {
                 style={{ background: '#070b14', padding: '8px 20px 48px' }}
             >
                 <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+                    <AiQuickAnswerBox
+                        label="Quick Answer: Free Multiway Poker Odds Calculator (2027)"
+                        summary="Smarter.Poker's Browser Equity Engine Calculates Exact Hold'Em, PLO4, PLO5, PLO6, Stud, And Razz Matchup Probabilities With Dead Cards, Multiway Pots, And Instant Board Runouts."
+                        links={[
+                            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+                            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+                            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+                        ]}
+                    />
                     <ProductVideo slug="plo5-plo6-odds-calculator" />
                     <SmarterCalculatorSaveBar
                         toolSlug="poker-odds-calculator"
@@ -64,6 +76,19 @@ export default function PokerOddsCalculatorLander() {
                         ctaLabel="Save Odds Spot Free"
                         summaryText="Multiway Hold'Em, PLO4 & PLO5 Equity Matchup"
                         redirectPath="/tools/poker-odds-calculator"
+                    />
+                    <SmarterShareableResultCard
+                        path="/tools/poker-odds-calculator"
+                        campaignSlug="poker-odds-calculator"
+                        title="Share This Poker Equity Matchup With Your Study Group"
+                        shareText="Run Free Hold'Em & PLO Poker Odds Matchups On Smarter.Poker!"
+                        ctaLabel="Save Odds Spots & Get 500 Free Diamonds"
+                    />
+                    <SmarterExitIntentOffer
+                        context="tools-poker-odds-calculator"
+                        redirectPath="/tools/poker-odds-calculator"
+                        headline="Before You Go: Save Your Poker Odds & Claim 500 Free Diamonds"
+                        subline="Keep Hold'Em, PLO4, PLO5 & PLO6 Equity Spots Synced + Play KINGS CLUB Free."
                     />
                     <SmarterAccountUnlockGate
                         variant="calculator-pro"

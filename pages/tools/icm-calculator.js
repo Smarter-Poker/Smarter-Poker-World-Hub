@@ -7,9 +7,12 @@
  */
 
 import ICMCalculatorPage from '../hub/training/icm-calculator';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
@@ -54,6 +57,15 @@ export default function ICMCalculatorLander() {
                 style={{ background: '#070b14', padding: '8px 20px 48px' }}
             >
                 <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+                    <AiQuickAnswerBox
+                        label="Quick Answer: Free Tournament ICM Calculator (2027)"
+                        summary="Smarter.Poker's Malmuth-Harville ICM Calculator Computes Exact Final-Table Dollar Equity, Bubble Factors, Risk Premiums, And Deal Chop Payouts Directly In Your Browser."
+                        links={[
+                            { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+                            { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+                            { href: '/poker-series/2027', label: '2027 Tournament Series' },
+                        ]}
+                    />
                     <SmarterCalculatorSaveBar
                         toolSlug="icm-calculator"
                         toolName="Tournament ICM Calculator"
@@ -63,6 +75,19 @@ export default function ICMCalculatorLander() {
                         ctaLabel="Save ICM Spot Free"
                         summaryText="Final-Table ICM Equity & Bubble Factor Spot"
                         redirectPath="/tools/icm-calculator"
+                    />
+                    <SmarterShareableResultCard
+                        path="/tools/icm-calculator"
+                        campaignSlug="icm-calculator"
+                        title="Share This Final-Table ICM Spot With Your Study Group"
+                        shareText="Check Out This Tournament ICM Bubble Spot On Smarter.Poker!"
+                        ctaLabel="Save ICM Spots & Get 500 Free Diamonds"
+                    />
+                    <SmarterExitIntentOffer
+                        context="tools-icm-calculator"
+                        redirectPath="/tools/icm-calculator"
+                        headline="Before You Go: Save Unlimited ICM Spots & Get 500 Free Diamonds"
+                        subline="Sync Final-Table Bubble Calculations, 107 GTO Games & Play KINGS CLUB Free."
                     />
                     <SmarterAccountUnlockGate
                         variant="calculator-pro"

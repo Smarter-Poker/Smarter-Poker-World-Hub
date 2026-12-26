@@ -205,7 +205,6 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
   const dependencies = {
     processingRef,
     vipIntro: { eligible: false },
-    comebackAvailable: false,
     VIP_MONTHLY_VERSION: 'monthly-usd-1-20-v1',
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,

@@ -45,6 +45,20 @@ import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
 
+function mergeSafeInviteAttribution(href, safeSearch) {
+    if (typeof href !== 'string' || !href.startsWith('/') || href.startsWith('//') || !safeSearch) return href;
+    try {
+        const url = new URL(href, ORIGIN);
+        const incoming = new URLSearchParams(String(safeSearch).replace(/^\?/, ''));
+        for (const [key, val] of incoming.entries()) {
+            if (!url.searchParams.has(key) && val) url.searchParams.set(key, val);
+        }
+        return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+        return href;
+    }
+}
+
 export async function getServerSideProps({ params, req, res, query = {} }) {
     const code = normalizeInviteCode(String(params?.code || ''));
     if (!code) return { props: { invite: null, code: null } };
@@ -124,11 +138,15 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // the first verified referral, including a still-live pre-upgrade club invite.
     let clickedOffer = null;
     let clickedAdId = null;
+    let forwardAttrSearch = '';
     try {
         const [offerMod, adminMod] = await Promise.all([
             import('../../src/lib/acquisition/kingsClubAdOffers.mjs'),
             import('../../lib/supabaseAdmin').catch(() => null),
         ]);
+        if (!bot && typeof offerMod?.extractSafeAttributionSearch === 'function') {
+            forwardAttrSearch = offerMod.extractSafeAttributionSearch(query);
+        }
         const adminDb = typeof adminMod?.getSupabaseAdmin === 'function' ? adminMod.getSupabaseAdmin() : null;
         const resolvedOffer = await Promise.race([
             offerMod.resolveKingsClubAdOfferWithMap(adminDb, {
@@ -208,6 +226,10 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // out, they go to Sign In with the club kept, never to Create Account.
     const forMember = [].concat(query?.member)[0] === '1';
 
+    const resolvedCardOffer = (referral?.adOffer === 'ticket35' || referral?.adOffer === 'chips25')
+        ? referral.adOffer
+        : ((clickedOffer === 'ticket35' || clickedOffer === 'chips25') ? clickedOffer : null);
+
     return {
         props: {
             code,
@@ -215,6 +237,8 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             signupHref,
             loginHref,
             entryHref: forMember ? loginHref : signupHref,
+            forwardAttrSearch,
+            adOffer: resolvedCardOffer,
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
@@ -235,7 +259,8 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     };
 }
 
-export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref, signupClubCode }) {
+export default function ClubInviteLanding({ invite, code, preview, signupHref, loginHref, entryHref: rawEntryHref, signupClubCode, forwardAttrSearch = '', adOffer = null }) {
+    const entryHref = mergeSafeInviteAttribution(rawEntryHref, forwardAttrSearch);
 
     const [failedLogoUrl, setFailedLogoUrl] = useState(null);
 
@@ -278,31 +303,45 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, l
 
     const { club, inviter } = invite;
     const pageUrl = `${ORIGIN}/i/${code}`;
-    const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}`;
+    const offerParam = adOffer === 'ticket35' || adOffer === 'chips25' ? `&offer=${encodeURIComponent(adOffer)}` : '';
+    const ogImage = `${ORIGIN}/api/og/club-invite?code=${encodeURIComponent(code)}${offerParam}`;
     const forwarding = !preview && Boolean(signupHref);
     const headline = inviteHeadline(inviter.alias, club.name);
     const description = inviteDescription(club.figureLines, club.clubNumber);
+    const ogTitle = adOffer === 'ticket35'
+        ? `Free 35 Ticket For Nightly $35K GTD - ${club.name} On Smarter.Poker`
+        : adOffer === 'chips25'
+            ? `25 Free Bankroll Builder Chips - ${club.name} On Smarter.Poker`
+            : headline;
+    const ogDescription = adOffer === 'ticket35'
+        ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Claim Your Free Nightly $35K Tournament Ticket.`
+        : adOffer === 'chips25'
+            ? `${inviter.alias} Invited You To ${club.name} On Smarter.Poker. Create Your Free Account In Seconds To Unlock 25 Free Chips.`
+            : description;
 
     return (
         <>
             <Head>
-                <title>{headline}</title>
-                <meta name="description" content={description} />
+                <title>{ogTitle}</title>
+                <meta name="description" content={ogDescription} />
                 <meta name="robots" content="noindex" />
+                <link rel="preconnect" href="https://www.facebook.com" />
+                <link rel="preconnect" href="https://graph.facebook.com" />
+                <link rel="preconnect" href="https://kuklfnapbkmacvwxktbh.supabase.co" />
                 <link key="canonical" rel="canonical" href={pageUrl} />
                 <meta key="og-type" property="og:type" content="website" />
                 <meta key="og-site-name" property="og:site_name" content="Smarter.Poker" />
                 <meta key="og-url" property="og:url" content={pageUrl} />
-                <meta key="og-title" property="og:title" content={headline} />
-                <meta key="og-description" property="og:description" content={description} />
+                <meta key="og-title" property="og:title" content={ogTitle} />
+                <meta key="og-description" property="og:description" content={ogDescription} />
                 <meta key="og-image" property="og:image" content={ogImage} />
-                <meta key="og-image-alt" property="og:image:alt" content={headline} />
+                <meta key="og-image-alt" property="og:image:alt" content={ogTitle} />
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/png" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
-                <meta key="twitter-title" name="twitter:title" content={headline} />
-                <meta key="twitter-description" name="twitter:description" content={description} />
+                <meta key="twitter-title" name="twitter:title" content={ogTitle} />
+                <meta key="twitter-description" name="twitter:description" content={ogDescription} />
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 

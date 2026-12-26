@@ -22,6 +22,7 @@ import {
     MAGAZINE_STORAGE_BUCKET,
     isValidIssuePeriod,
     normalizeIssueManifest,
+    welcomeOfferIsStale,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
 import {
     buildMagazineIssuePdfBuffer,
@@ -227,7 +228,11 @@ export default async function handler(req, res) {
             isAllowedMagazineAssetImageUrl(existingPdfUrl) &&
             existingPdfUrl.toLowerCase().endsWith('.pdf');
 
-        if (hasValidCachedPdf && !playerStoryWithdrawn && !wantsRefresh && !wantsStream && !wantsPress) {
+        // The inside front cover always shows today's offer (magazineSchema.mjs). A PDF
+        // made before the offer changed still holds the old one, so it is stale too.
+        const welcomeOfferChanged = welcomeOfferIsStale(chosen.manifest_json?.pages);
+
+        if (hasValidCachedPdf && !playerStoryWithdrawn && !welcomeOfferChanged && !wantsRefresh && !wantsStream && !wantsPress) {
             let redirectTarget = existingPdfUrl;
             if (wantsDownload) {
                 try {
@@ -302,9 +307,9 @@ export default async function handler(req, res) {
                         .update({
                             pdf_url: uploadedPublicUrl,
                             pdf_storage_path: storagePath,
-                            // The stored issue drops a withdrawn story too, so the next
-                            // request serves this PDF from the cache.
-                            ...(playerStoryWithdrawn ? { manifest_json: manifest } : {}),
+                            // The stored issue drops a withdrawn story and takes today's
+                            // welcome offer too, so the next request serves this PDF from the cache.
+                            ...(playerStoryWithdrawn || welcomeOfferChanged ? { manifest_json: manifest } : {}),
                             updated_at: nowIso,
                         })
                         .eq('id', chosen.id);

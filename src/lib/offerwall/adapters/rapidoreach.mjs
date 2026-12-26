@@ -1,23 +1,21 @@
 /**
- * RapidoReach Earn Diamonds adapter.
+ * RapidoReach surveys, one player at a time.
  *
- * Survey inventory: POST https://www.rapidoreach.com/getallsurveys-api
+ * Docs: https://docs.rapidoreach.com/docs/v2/api/apiendpoints
+ *   POST https://www.rapidoreach.com/getallsurveys-api
  *   Header X-RapidoReach-Api-Key is RAPIDOREACH_APP_KEY.
  *   Body UserId, AppId, IpAddress, City, CountryLanguageCode.
  *   Open SurveyUrl unchanged. Do not use Link.
- *   Docs: https://docs.rapidoreach.com/docs/v2/api/apiendpoints
  *
- * Wall fallback: https://www.rapidoreach.com/ofw/?userId=<UID>
- *   UID is internalUserId-appId-md5(internalUserId-appId-appKey).
- *   Internal user id has hyphens stripped; RapidoReach splits the UID on '-'.
- *   Docs: https://docs.rapidoreach.com/docs/v2/sdk/GenerateUserID
+ * SurveyUrl is bound to the player it was asked for, and what is listed depends
+ * on that player's address, city and country. So surveys never enter the shared
+ * catalog (perPlayer in ../engine/registry.mjs) and are asked for with each feed.
  *
  * The feed stays off unless RAPIDOREACH_ENABLED is on. Postbacks stay on
- * /api/offerwall/rapidoreach while the three credential keys are set.
- * This module does not register itself; the aggregator thread imports it.
+ * /api/offerwall/rapidoreach while the three credential keys are set. The hosted
+ * wall is never listed: a wall has no reward or time to show.
  */
 
-import { rapidoreachUid } from '../crypto.mjs';
 import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
 import {
@@ -27,14 +25,14 @@ import {
 } from './contract.mjs';
 
 export const RAPIDOREACH_SURVEYS_URL = 'https://www.rapidoreach.com/getallsurveys-api';
-export const RAPIDOREACH_WALL_ORIGIN = 'https://www.rapidoreach.com/ofw/';
 export const RAPIDOREACH_REQUIRED_ENV = Object.freeze([
   'RAPIDOREACH_APP_ID',
   'RAPIDOREACH_APP_KEY',
   'RAPIDOREACH_SECRET',
 ]);
 
-const SURVEY_TIMEOUT_MS = 10000;
+// A player waits for this with the page, so a slow partner is left out of it.
+const SURVEY_TIMEOUT_MS = 2500;
 const EMPTY_INVENTORY_CODES = new Set([
   'NOT_FOUND',
   'FRAUD_BLOCKED',
@@ -84,34 +82,19 @@ export function rapidoreachInternalUserId(userId) {
   return String(userId || '').trim().toLowerCase().replace(/-/g, '');
 }
 
-export function rapidoreachCountryLanguageCode(lang) {
-  const raw = String(lang || '').trim();
-  if (/^[A-Za-z]{3}-[A-Za-z]{2}$/.test(raw)) {
-    const [language, country] = raw.split('-');
-    return `${language.toUpperCase()}-${country.toUpperCase()}`;
-  }
-  const match = raw.match(/^([A-Za-z]{2,3})(?:[-_]([A-Za-z]{2}))?$/);
-  if (!match) return 'ENG-US';
-  const language = LANG_TO_RAPIDO[match[1].toLowerCase()] || match[1].toUpperCase();
-  const country = (match[2] || 'US').toUpperCase();
-  if (language.length !== 3) return 'ENG-US';
-  return `${language}-${country}`;
-}
-
-export function rapidoreachWallUrl({ userId, env }) {
-  const internalUserId = rapidoreachInternalUserId(userId);
-  const appId = String(env?.RAPIDOREACH_APP_ID || '').trim();
-  const appKey = String(env?.RAPIDOREACH_APP_KEY || '').trim();
-  if (!internalUserId || !appId || !appKey) return '';
-  const uid = rapidoreachUid(internalUserId, appId, appKey);
-  return `${RAPIDOREACH_WALL_ORIGIN}?userId=${encodeURIComponent(uid)}`;
+/** `country` is where the player is; the browser's own region only stands in for it. */
+export function rapidoreachCountryLanguageCode(lang, country = '') {
+  const [first = '', region = ''] = String(lang || '').trim().split(/[-_]/);
+  const known = LANG_TO_RAPIDO[first.toLowerCase()];
+  const where = [country, region].map((item) => String(item || '').trim().toUpperCase()).find((item) => /^[A-Z]{2}$/.test(item));
+  if (known || /^[A-Za-z]{3}$/.test(first)) return `${known || first.toUpperCase()}-${where || 'US'}`;
+  return `ENG-${where || 'US'}`;
 }
 
 function surveyTitle(row) {
   const named = String(row?.Survey?.SurveyName || row?.SurveyName || '').trim();
   if (named) return named;
-  const number = String(row?.SurveyNumber || '').trim();
-  return number ? `Survey ${number}` : 'RapidoReach Survey';
+  return `Survey ${String(row?.SurveyNumber || '').trim()}`;
 }
 
 function surveyPayout(row, env) {
@@ -147,7 +130,7 @@ function mapSurvey(row, ctx) {
     id,
     provider: 'rapidoreach',
     title: surveyTitle(row),
-    description: String(row.ProvidedBy || 'RapidoReach').trim(),
+    description: 'Share your opinion in a short survey.',
     image: '',
     category: 'surveys',
     payoutDiamonds: payout.payoutDiamonds,
@@ -172,28 +155,21 @@ async function postSurveyInventory(ctx) {
     AppId: String(env.RAPIDOREACH_APP_ID).trim(),
     IpAddress: ip,
     City: city,
-    CountryLanguageCode: rapidoreachCountryLanguageCode(ctx.lang || ctx.countryLanguageCode),
+    CountryLanguageCode: rapidoreachCountryLanguageCode(ctx.lang, ctx.country),
   };
   if (ctx.dateOfBirth) body.DateOfBirth = String(ctx.dateOfBirth);
   if (ctx.gender === 'M' || ctx.gender === 'F') body.Gender = ctx.gender;
   if (ctx.zipCode) body.ZipCode = String(ctx.zipCode);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SURVEY_TIMEOUT_MS);
-  let response;
-  try {
-    response = await fetch(RAPIDOREACH_SURVEYS_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-RapidoReach-Api-Key': String(env.RAPIDOREACH_APP_KEY).trim(),
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  const response = await (ctx.fetchImpl || fetch)(RAPIDOREACH_SURVEYS_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-RapidoReach-Api-Key': String(env.RAPIDOREACH_APP_KEY).trim(),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(SURVEY_TIMEOUT_MS),
+  });
 
   const payload = await response.json().catch(() => null);
   const errorCode = String(payload?.ErrorCode || '').trim();
@@ -227,8 +203,7 @@ const adapter = {
     const env = ctx?.env || process.env;
     if (!rapidoreachFeedOn(env)) return '';
     const existing = String(ctx?.offer?.clickUrl || '').trim();
-    if (existing && clickUrlCarriesUserId(existing, ctx.userId)) return existing;
-    return rapidoreachWallUrl({ userId: ctx?.userId, env });
+    return existing && clickUrlCarriesUserId(existing, ctx.userId) ? existing : '';
   },
 
   verifyPostback(ctx) {
@@ -252,25 +227,8 @@ const adapter = {
     };
   },
 
-  async getFallbackTile(ctx) {
-    const env = ctx?.env || process.env;
-    if (!rapidoreachFeedOn(env)) return null;
-    const clickUrl = rapidoreachWallUrl({ userId: ctx?.userId, env });
-    if (!clickUrl || !clickUrlCarriesUserId(clickUrl, ctx.userId)) return null;
-    return {
-      id: 'wall-rapidoreach',
-      provider: 'rapidoreach',
-      title: 'RapidoReach Surveys',
-      description: 'Complete a RapidoReach survey to earn Diamonds.',
-      image: '',
-      category: 'surveys',
-      payoutDiamonds: 50,
-      estimatedMinutes: null,
-      devices: [],
-      repeatable: true,
-      clickUrl,
-      kind: 'wall',
-    };
+  async getFallbackTile() {
+    return null;
   },
 };
 

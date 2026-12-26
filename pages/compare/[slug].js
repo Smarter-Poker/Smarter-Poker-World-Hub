@@ -20,9 +20,11 @@
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
@@ -440,12 +442,28 @@ function ComparePage({ slug }) {
           />
 
           <div style={{ margin: '24px 0' }}>
+            <AiQuickAnswerBox
+              label="Quick Answer: Verified Comparison Summary (2027)"
+              summary={page.description}
+              links={[
+                { href: '/compare', label: 'All Software Comparisons' },
+                { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+                { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              ]}
+            />
             <SmarterAccountUnlockGate
               variant="dataset-export"
               context="compare-detail"
               redirectPath={comparePath(page.slug)}
             />
           </div>
+
+          <SmarterExitIntentOffer
+            context={`compare-${page.slug}`}
+            redirectPath={comparePath(page.slug)}
+            headline="Before You Go: Try Smarter.Poker Free & Claim 500 Diamonds"
+            subline="Create Your Free Smarter.Poker Account To Save Poker Tools, Live Room Alerts, And Join KINGS CLUB."
+          />
 
           <CitationBacklinkBox
             title={page.h1}

@@ -1,19 +1,7 @@
 import Link from 'next/link';
 import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
+import { COUNTRY_CODES } from '../../lib/phoneVerification.mjs';
 import styles from './VerificationConsole.module.css';
-
-const DEFAULT_COUNTRY_CODES = [
-    { code: '+1', label: 'US / Canada (+1)', short: '+1' },
-    { code: '+44', label: 'United Kingdom (+44)', short: '+44' },
-    { code: '+61', label: 'Australia (+61)', short: '+61' },
-    { code: '+49', label: 'Germany (+49)', short: '+49' },
-    { code: '+33', label: 'France (+33)', short: '+33' },
-    { code: '+55', label: 'Brazil (+55)', short: '+55' },
-    { code: '+52', label: 'Mexico (+52)', short: '+52' },
-    { code: '+91', label: 'India (+91)', short: '+91' },
-    { code: '+63', label: 'Philippines (+63)', short: '+63' },
-    { code: 'other', label: 'Other (+)', short: 'Other' },
-];
 
 const CHANNEL_LABELS = {
     sms: 'SMS Text',
@@ -27,7 +15,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
     sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, welcomeDiamonds,
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
-    countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
+    countryCode = '+1', countryCodes = COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
     choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false,
     canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa, signedUpAt = null }) {
@@ -156,7 +144,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 </>}
             </div>}
             <form onSubmit={(event) => { event.preventDefault(); if (!checking && !busy && (complete || (isCode ? isCodeReady : isPhoneReady && cooldown === 0))) action(); }}>
-                <label className={isCode || complete || checking ? styles.liveLabel : styles.srOnly} htmlFor={isCode ? 'vp-code' : 'vp-phone'}>
+                {/* Always live: the artwork prints "US Mobile Number" here, and we text other countries too. */}
+                <label className={styles.liveLabel} htmlFor={isCode ? 'vp-code' : 'vp-phone'}>
                     {checking ? 'Loading Your Account...' : complete ? 'Your Phone Is Verified' : isCode ? 'Verification Code' : 'Mobile Phone Number'}
                 </label>
                 {isCode && <span className={styles.codePrefix}>Code</span>}
@@ -229,7 +218,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p className={styles.channelTitle}>
                     {isCode
                         ? 'Did Not Receive The Code? Try Another Delivery Method:'
-                        : 'Outside The US? Pick Your Country Code Above And Delivery Method:'}
+                        : countryCode === 'other'
+                            ? 'If Your Country Is Not In The Menu, We Cannot Send A Code There Yet. You Can Still Close This And Keep Going.'
+                            : 'Outside The US? Pick Your Country Code Above And Delivery Method:'}
                 </p>
                 <div className={styles.channelGrid} role="group" aria-label="Verification Delivery Method">
                     {['sms', 'call', 'whatsapp'].map((ch) => {
@@ -251,7 +242,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                                 }}
                             >
                                 <span>{label}</span>
-                                {ch === 'call' && <small>Worldwide Voice</small>}
+                                {ch === 'call' && <small>Spoken Code</small>}
                                 {ch === 'sms' && <small>Text Message</small>}
                                 {ch === 'whatsapp' && (
                                     <small>{whatsappEnabled ? 'Instant App' : 'Requires Setup'}</small>

@@ -142,7 +142,7 @@ test('the World Hub mounts one heartbeat for ordinary pages, never embedded page
     const app = read('pages/_app.js');
     assert.match(app, /import usePresenceHeartbeat from '..\/src\/hooks\/usePresenceHeartbeat'/);
     assert.match(app, /usePresenceHeartbeat\(user\?\.id \|\| null\)/);
-    assert.match(app, /const hideGlobalChrome = isEmbedded \|\| isEmbedRoute;/);
+    assert.match(app, /const hideGlobalChrome = isEmbedded \|\| isEmbedRoute \|\| isFirstRunScreen;/);
     assert.match(app, /\{automaticPlayerWrites && !hideGlobalChrome && <PresenceHeartbeat \/>\}/);
     assert.equal([...app.matchAll(/<PresenceHeartbeat \/>/g)].length, 1, 'exactly one heartbeat mount');
     const hook = read('src/hooks/usePresenceHeartbeat.js');

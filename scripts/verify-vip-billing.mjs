@@ -4,7 +4,6 @@ import Stripe from 'stripe';
 import runtime from '../src/lib/store/stripeRuntimeMode.js';
 import { WEBHOOK_URL, missingEvents } from '../pages/api/store/webhooks/stripe-ensure.js';
 import { VIP_INTRO_OFFER, readVipIntroOfferSwitch, vipIntroCouponMismatch } from '../src/lib/store/vipIntroOffer.mjs';
-import { VIP_COMEBACK_OFFER, readVipComebackOfferSwitch, vipComebackCouponMismatch } from '../src/lib/store/vipComebackOffer.mjs';
 import { vipStripePriceMismatch } from '../src/lib/store/vipStripePrice.mjs';
 
 export async function verifyVipBilling(env, stripe) {
@@ -32,21 +31,7 @@ export async function verifyVipBilling(env, stripe) {
   }
   const intro = await stripe.coupons.retrieve(VIP_INTRO_OFFER.couponId);
   if (intro.livemode !== live || vipIntroCouponMismatch(intro)) return { ready: false, reason: 'intro_coupon' };
-  let comeback = readVipComebackOfferSwitch(env);
-  if (comeback === 'unknown') return { ready: false, reason: 'comeback_switch' };
-  if (comeback === 'on') {
-    try {
-      const coupon = await stripe.coupons.retrieve(VIP_COMEBACK_OFFER.couponId);
-      if (coupon.livemode !== live || vipComebackCouponMismatch(coupon))
-        return { ready: false, reason: 'comeback_coupon' };
-      comeback = 'verified';
-    } catch (error) {
-      // Only checkout can provision this on first use. Report the gap.
-      if (error.code !== 'resource_missing' || error.statusCode !== 404) throw error;
-      comeback = 'unprovisioned';
-    }
-  }
-  return { ready: true, mode: config.keyMode, prices, comeback };
+  return { ready: true, mode: config.keyMode, prices };
 }
 
 if (import.meta.main) {

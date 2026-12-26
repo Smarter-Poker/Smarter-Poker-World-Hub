@@ -257,3 +257,139 @@ export async function resolveKingsClubAdOfferWithMap(
 
   return { offerType: null, offerSource: null, adId: resolvedAdId, label: null };
 }
+
+const SAFE_ATTRIBUTION_QUERY_KEYS = Object.freeze([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'fbclid',
+  'gclid',
+  'ttclid',
+  'rdt_cid',
+]);
+
+const SAFE_ATTR_VALUE_RE = /^[A-Za-z0-9._:@/+ -]{1,180}$/;
+
+/**
+ * Extract ONLY strictly allowlisted non-PII ad attribution & click-ID params
+ * from a query object so `/i/[code]` can forward `utm_*` and `fbclid` onto
+ * `/auth/signup` without ever leaking PII (`email`, `phone`, `fn`, `ln`, `p`).
+ */
+export function extractSafeAttributionSearch(query = {}) {
+  if (!query || typeof query !== 'object') return '';
+  const params = new URLSearchParams();
+  for (const key of SAFE_ATTRIBUTION_QUERY_KEYS) {
+    const val = cleanStr(query[key]);
+    if (!val || val.length > 180 || !SAFE_ATTR_VALUE_RE.test(val)) continue;
+    params.set(key, val);
+  }
+  return params.toString();
+}
+
+/**
+ * Append allowlisted non-PII attribution parameters onto a relative `/auth/...`
+ * href without overwriting any existing parameters (e.g. `invite`, `ref`, `offer`).
+ */
+export function appendSafeAttributionQuery(href, queryOrSearch) {
+  if (typeof href !== 'string' || !href.startsWith('/') || href.startsWith('//')) return href;
+  const searchStr = typeof queryOrSearch === 'string'
+    ? queryOrSearch.replace(/^\?/, '').trim()
+    : extractSafeAttributionSearch(queryOrSearch);
+  if (!searchStr) return href;
+  try {
+    const url = new URL(href, 'https://smarter.poker');
+    const incoming = new URLSearchParams(searchStr);
+    for (const key of SAFE_ATTRIBUTION_QUERY_KEYS) {
+      if (url.searchParams.has(key)) continue;
+      const val = cleanStr(incoming.get(key));
+      if (!val || val.length > 180 || !SAFE_ATTR_VALUE_RE.test(val)) continue;
+      url.searchParams.set(key, val);
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return href;
+  }
+}
+
+const CREATIVE_HOOK_PROFILES = Object.freeze({
+  lightning: Object.freeze({
+    key: 'lightning',
+    offerType: 'chips25',
+    badgeLabel: 'Fast-Fold Action · 25 Free Chips',
+    step1Promise: 'Zero Waiting Between Hands. Finish Your Free Smarter.Poker Account And Verify Your Phone To Claim 25 Free Chips In KINGS CLUB.',
+  }),
+  mystery_bounty: Object.freeze({
+    key: 'mystery_bounty',
+    offerType: 'chips25',
+    badgeLabel: 'Mystery Bounty · 25 Free Chips',
+    step1Promise: 'Knockouts And Mystery Bounties Running Daily. Finish Your Free Smarter.Poker Account And Verify Your Phone To Claim 25 Free Chips In KINGS CLUB.',
+  }),
+  bankroll: Object.freeze({
+    key: 'bankroll',
+    offerType: 'chips25',
+    badgeLabel: 'Auto-Drop: 25 Free Bankroll Builder Chips',
+    step1Promise: 'Start Your Bankroll Free. Finish Your Free Smarter.Poker Account And Verify Your Phone To Auto-Receive 25 Free Bankroll Builder Chips In KINGS CLUB.',
+  }),
+  nightly_35k: Object.freeze({
+    key: 'nightly_35k',
+    offerType: 'ticket35',
+    badgeLabel: 'Nightly $35K GTD · Free 35 Ticket (30 Days)',
+    step1Promise: 'Your Free 35 Seat Into The Nightly $35K GTD Is Waiting. Finish Your Free Smarter.Poker Account And Verify Your Phone To Auto-Receive Your 35 Ticket In KINGS CLUB.',
+  }),
+});
+
+const AD_ID_TO_HOOK_KEY = Object.freeze({
+  // Original Lead Form Deposit Players campaign (active)
+  '120249421009820539': 'lightning',
+  '120249421040900539': 'lightning',
+  '120249425747690539': 'mystery_bounty',
+  '120249420838400539': 'nightly_35k',
+  '120249438588260539': 'nightly_35k',
+  // Original Lead Form New Leads campaign (active)
+  '120249378908120539': 'lightning',
+  '120249378908130539': 'lightning',
+  '120249378908140539': 'bankroll',
+  '120249378908150539': 'nightly_35k',
+  '120249378908160539': 'nightly_35k',
+  // Deposit Players campaign - Copy
+  '120249467579190539': 'lightning',
+  '120249467579200539': 'lightning',
+  '120249467579230539': 'mystery_bounty',
+  '120249467579180539': 'nightly_35k',
+  '120249467579210539': 'nightly_35k',
+  // New Leads campaign - Copy
+  '120249467533820539': 'lightning',
+  '120249467533810539': 'lightning',
+  '120249467533790539': 'bankroll',
+  '120249467533840539': 'nightly_35k',
+  '120249467533830539': 'nightly_35k',
+});
+
+/**
+ * Resolve creative-specific headline/promise copy so the signup page matches
+ * the exact video ad hook the player clicked (`utm_content={{ad.id}}`).
+ * Returns null when no specific creative hook matches so default promo copy applies.
+ */
+export function resolveKingsClubAdCreativeHook({
+  adId = '',
+  utmContent = '',
+  utmCampaign = '',
+  adOffer = null,
+} = {}) {
+  const candidates = [cleanStr(adId), cleanStr(utmContent)].filter(Boolean);
+  for (const raw of candidates) {
+    if (AD_ID_TO_HOOK_KEY[raw]) {
+      const hook = CREATIVE_HOOK_PROFILES[AD_ID_TO_HOOK_KEY[raw]];
+      if (hook) return hook;
+    }
+  }
+  const combined = [cleanStr(utmContent), cleanStr(utmCampaign)].filter(Boolean).join(' ').toLowerCase();
+  if (!combined) return null;
+  if (/mystery|bounty/.test(combined)) return CREATIVE_HOOK_PROFILES.mystery_bounty;
+  if (/lightning|hate.?waiting|fast.?fold/.test(combined)) return CREATIVE_HOOK_PROFILES.lightning;
+  if (adOffer === 'ticket35' && /35k|nightly|trailer|ticket/.test(combined)) return CREATIVE_HOOK_PROFILES.nightly_35k;
+  if (adOffer === 'chips25' && /bankroll/.test(combined)) return CREATIVE_HOOK_PROFILES.bankroll;
+  return null;
+}

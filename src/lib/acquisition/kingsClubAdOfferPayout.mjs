@@ -560,6 +560,27 @@ ${nextEventLine ? `<p style="margin:0 0 14px;padding:10px 12px;background:#0b132
 }
 
 /**
+ * Concise, personal host welcome SMS sent right when a player's Kings Club
+ * ad offer (25 Free Chips or 35 Free Tournament Ticket) auto-issues.
+ */
+export function buildAutoPayoutWelcomeSms({
+  offerType,
+  offerSource = null,
+  username = '',
+  nextTournament35 = null,
+}) {
+  const offer = describeKingsClubAdOffer(offerType);
+  if (!offer) return '';
+  const alias = cleanShort(username, 40) || 'Player';
+  if (offer.key === 'ticket35') {
+    const tourneyUrl = nextTournament35?.url || `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`;
+    return `Hey ${alias}, it is Dan from KINGS CLUB on Smarter.Poker! Your 35 Free Nightly 35K Tournament Ticket is live in your account. Enter here: ${tourneyUrl} Reply STOP to opt out.`;
+  }
+  const chipsLabel = chips25OfferLabel(offerSource);
+  return `Hey ${alias}, it is Dan from KINGS CLUB on Smarter.Poker! Your ${chipsLabel} are live in your wallet. Pick a table and jump in: https://smarter.poker/hub/club-arena/?welcome=chips Reply STOP to opt out.`;
+}
+
+/**
  * Attempt atomic auto-payout of a player's bound Kings Club ad offer
  * (`chips25` or `ticket35`) from the Midway Union promo wallet.
  *
@@ -578,6 +599,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
     carrierType = null,
     adminOverride = false,
     sendEmail = sendTransactionalEmail,
+    sendSms = null,
     sendCapi = sendMetaActivationEvent,
     notifyPlayer = null,
   } = {},
@@ -689,6 +711,31 @@ export async function attemptKingsClubAdOfferAutoPayout(
       }
     } catch { /* non-blocking lookup */ }
 
+    if (playerPhone && sendSms !== false) {
+      try {
+        const dispatchSms = typeof sendSms === 'function'
+          ? sendSms
+          : await import('../dailyDigest/delivery.mjs')
+            .then((m) => (typeof m?.sendSms === 'function' ? m.sendSms : null))
+            .catch(() => null);
+        if (typeof dispatchSms === 'function') {
+          const smsBody = buildAutoPayoutWelcomeSms({
+            offerType,
+            offerSource: resolved.offerSource || null,
+            username,
+            nextTournament35,
+          });
+          if (smsBody) {
+            await dispatchSms(smsBody, {
+              to: playerPhone,
+              sb: supabase,
+              messageKey: `kc-ad-offer-welcome-sms:${userId}:${offerType}`,
+            });
+          }
+        }
+      } catch { /* non-blocking personal host welcome SMS */ }
+    }
+
     if (playerEmail && typeof sendEmail === 'function') {
       try {
         const msg = buildAutoPayoutConfirmationEmail({
@@ -712,12 +759,26 @@ export async function attemptKingsClubAdOfferAutoPayout(
 
     if (typeof sendCapi === 'function') {
       try {
+        let offerLeadId = '';
+        if (typeof supabase?.from === 'function') {
+          try {
+            const { data: leadRow } = await supabase
+              .from('meta_lead_ads_intake')
+              .select('leadgen_id')
+              .eq('matched_user_id', userId)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (leadRow?.leadgen_id) offerLeadId = String(leadRow.leadgen_id).trim();
+          } catch { /* non-blocking lead_id lookup */ }
+        }
         await sendCapi({
           eventName: 'OfferAutoIssued',
           eventId: `kc_offer_paid_${userId}_${offerType}`,
           userId,
           email: playerEmail,
           phone: playerPhone,
+          leadId: offerLeadId || undefined,
           clientIp: cleanShort(clientIp, 64) || undefined,
           eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
           customData: {
@@ -1084,16 +1145,17 @@ export async function runKingsClubAdOfferSweep(
     log(`[kings-club-ad-offers] expiry warning sweep failed: ${err?.message || err}`);
   }
 
-  // 4. 24h First-Hand Activation Nudge for auto-paid players still at 0 hands played
+  // 4. 2h Same-Evening First-Hand Activation Nudge for auto-paid players still at 0 hands played
+  //    (lowered from 24h so afternoon claimers get nudged the same evening while intent is warm)
   try {
-    const cutoff24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const cutoff2hIso = new Date(nowMs - 2 * 60 * 60 * 1000).toISOString();
     const cutoff7dIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: paidRows } = await supabase
       .from('club_invite_promo_offers')
       .select('user_id, offer_type, offer_source, claimed_at')
       .eq('status', 'auto_issued')
       .is('first_hand_nudge_sent_at', null)
-      .lte('claimed_at', cutoff24hIso)
+      .lte('claimed_at', cutoff2hIso)
       .gte('claimed_at', cutoff7dIso)
       .limit(25);
 
@@ -1101,9 +1163,21 @@ export async function runKingsClubAdOfferSweep(
       const uids = [...new Set(paidRows.map((r) => r.user_id).filter(Boolean))];
       const { data: profs } = await supabase
         .from('profiles')
-        .select('id, username, email, total_hands_played')
+        .select('id, username, email, phone, total_hands_played')
         .in('id', uids.slice(0, 25));
       const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      const leadIdByUser = new Map();
+      try {
+        const { data: leadRows } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('matched_user_id, leadgen_id')
+          .in('matched_user_id', uids.slice(0, 25));
+        for (const lr of leadRows || []) {
+          if (lr?.matched_user_id && lr?.leadgen_id && !leadIdByUser.has(lr.matched_user_id)) {
+            leadIdByUser.set(lr.matched_user_id, String(lr.leadgen_id).trim());
+          }
+        }
+      } catch { /* non-blocking lead_id batch lookup */ }
       const optedOut = await optedOutOfEmail(supabase, uids);
 
       for (const row of paidRows) {
@@ -1117,6 +1191,8 @@ export async function runKingsClubAdOfferSweep(
                 eventId: `kc_first_hand_${row.user_id}`,
                 userId: row.user_id,
                 email: prof.email || '',
+                phone: prof.phone || undefined,
+                leadId: leadIdByUser.get(row.user_id) || undefined,
                 eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
                 customData: {
                   offer_type: row.offer_type,

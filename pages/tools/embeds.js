@@ -14,6 +14,8 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
@@ -1609,6 +1611,16 @@ function WebmasterEmbedPortal() {
             redirectPath="/tools/embeds"
           />
 
+          <AiQuickAnswerBox
+            label="Quick Answer: Free Embeddable Poker Widgets (2027)"
+            summary="Webmasters, Card Rooms, And Poker Streamers Can Embed 51 Zero-Cookie Smarter.Poker Calculators, Live Room Schedules, 16 Attribution Badges, And 44 Chatbot Commands Using One Responsive Iframe Or 1-Line JS SDK."
+            links={[
+              { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+              { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+            ]}
+          />
+
           <div className={r1.pickGrid}>
             {FEATURED_EMBED_WIDGETS.map((item) => {
               const isSelected = activeFeaturedWidget.widgetSlug === item.widgetSlug;
@@ -2125,6 +2137,13 @@ function WebmasterEmbedPortal() {
           title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
           canonicalUrl="https://smarter.poker/tools/embeds"
           markdownUrl="https://smarter.poker/tools/embeds.md"
+        />
+
+        <SmarterExitIntentOffer
+          context="tools-embeds"
+          redirectPath="/tools/embeds"
+          headline="Before You Go: Save Your Custom Embed Presets & Claim 500 Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Save Calculator Presets, Live Venue Widgets, And Streamer Attribution Links."
         />
       </ToolPageShell>
     </>

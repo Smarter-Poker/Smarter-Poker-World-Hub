@@ -21,6 +21,8 @@ import {
     resolveCanonicalClubSlug,
 } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 import { invalidateMessengerClubMetadataCache } from '../../../../src/lib/messenger/clubMetadataCache.mjs';
+import { maySeePrivatePage } from '../../../../src/lib/social/privatePageViewer.mjs';
+import { CURRENT_MEMBER } from '../../../../src/lib/clubMembership.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -139,33 +141,11 @@ function viewOfPage(row, viewerId) {
 // is linked to, and the staff of the venue it is linked to. The viewer is the
 // verified bearer token. A read that fails answers "no".
 async function viewerMaySeePrivatePage(db, viewerId, page) {
-    if (!viewerId || !page) return false;
-    if (page.owner_id && page.owner_id === viewerId) return true;
     try {
-        if (page.linked_entity_type === 'club' && page.linked_entity_id) {
-            const { data: member, error } = await db.from('club_members')
-                .select('club_id').eq('club_id', page.linked_entity_id).eq('user_id', viewerId)
-                .eq('status', 'active').limit(1);
-            if (!error && Array.isArray(member) && member.length > 0) return true;
-        }
-        const venue = String(page.linked_venue_id ?? '').trim();
-        if (/^[0-9]{1,12}$|^[0-9a-f-]{36}$/i.test(venue)) {
-            if (/^[0-9]+$/.test(venue)) {
-                const { data: grant, error } = await db.from('venue_managers')
-                    .select('id').eq('venue_id', Number(venue)).eq('user_id', viewerId).eq('is_active', true)
-                    .limit(1);
-                if (!error && Array.isArray(grant) && grant.length > 0) return true;
-            }
-            const { data: staff, error: staffError } = await db.from('commander_staff')
-                .select('id').eq('venue_id', venue).eq('is_active', true)
-                .or(`user_id.eq.${viewerId},linked_user_id.eq.${viewerId}`)
-                .limit(1);
-            if (!staffError && Array.isArray(staff) && staff.length > 0) return true;
-        }
+        return await maySeePrivatePage(db, viewerId, page);
     } catch (_err) {
         return false;
     }
-    return false;
 }
 
 /** True when this viewer may be handed the page row. */
@@ -471,7 +451,8 @@ export default async function handler(req, res) {
                       .from('club_members')
                       .select('club_id')
                       .eq('user_id', owner_id)
-                      .eq('status', 'active');
+                      // in-list: bounded, two words
+                      .in('status', CURRENT_MEMBER);
                   joinedClubIds = (memberships || []).map(m => m.club_id);
               } catch (e) {
                   console.warn('[SocialPages] Membership lookup failed:', e);

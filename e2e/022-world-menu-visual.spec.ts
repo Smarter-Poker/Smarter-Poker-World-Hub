@@ -127,7 +127,7 @@ async function expectDrawerSnapshot(
     await dismissErrorNotice.click();
   }
   // The Sign Up For VIP row is decided per account by the server (visitor,
-  // intro, comeback, member...) and arrives after the drawer opens, so its
+  // intro, regular, member...) and arrives after the drawer opens, so its
   // pixels cannot be a fixed reference. It is pinned by its own laws
   // (__tests__/sign-up-for-vip-is-the-top-menu-setting.law.test.mjs) and the
   // nightly live check. When it joined every drawer on 2026-12-17 (#4257) the

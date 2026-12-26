@@ -482,8 +482,12 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it with money: the $1 first month, the $10 comeback and $20 monthly Card
-subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+it with money: the $1 first month and the $20 monthly Card subscription,
+card-paid gift terms and Lifetime by card. The $10 comeback price was removed
+on 2026-12-25 by the owner's ruling ("THERE IS NO $10 VIP PRICE", then
+"THEY PAY $20 OR DON'T GET IT, THEY CAN QUIT ANYTIME THEY WANT, BUT WE AREN'T REDUCING THE PRICE EVER."):
+a returning or lapsed member is offered the regular $20 month and nothing
+cheaper. Pinned by `__tests__/vip-has-no-ten-dollar-price.law.test.mjs`. **Diamonds do not buy
 VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
 plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
 refuses on its own (Club Arena migration 20261223045248). The first version
@@ -794,6 +798,50 @@ address in full. Pinned by
 `__tests__/no-address-says-horses-and-message-links-are-short.law.test.mjs` and
 the rendered Help Ticket case in `__tests__/messenger-media-attachments.test.mjs`.
 
+## 10.73 THE SPADE BOOM IS FIRST (Dan, 2026-12-25, BINDING)
+
+Dan, verbatim: "the first thing any player see's when they sign in for the
+first time is the smarter poker 'spade boom animation'. thats ALWAYS THE VERY
+FIRST THING ANY PLAYER MUST SEE BEFORE ANYTHING ELSE APPEARS."
+
+After it: WITH a referral code, the offer (`/hub/verify-phone?welcome=1`), then
+the tutorial. With NO referral code, `/hub/welcome`: the tutorial (watched or
+skipped), the Welcome Aboard card, and after Claim is verified or skipped,
+Choose Your First Stop. The owner approved both cards' artwork.
+
+- `src/lib/firstSignInOpening.mjs` owns "has this account been shown the opening".
+- `newPlayerFirstScreen` in `src/lib/firstStops.mjs` owns which lane. Signup,
+  `/auth/callback`, Google One Tap and the World Hub all ask that file. A new
+  sign-in door asks it too; none decides alone. A plain address the player was
+  headed for is not a referral: it travels as `?next=` and Skip returns to it.
+- A first screen draws nothing until `useFirstSignInOpening` has settled, and it
+  is not settled until `router.isReady`. Signup draws nothing of its own once
+  the account is signed in. The opening is above every header
+  (`OPENING_Z_INDEX`), and `/hub/welcome` has no site chrome or prompts.
+
+Why it broke, four ways: the opening was wired to buttons an email signup never
+presses; a static page does not know its own address on the first render, so the
+offer painted for 27 ms first; the header's layer was above the opening; and
+each door chose its own destination. 1,752 source and component tests passed
+with three of those present, because only a browser sees what is on screen.
+Proof: `e2e/041-first-sign-in-flow.spec.ts` (a frame log, browser gate),
+`__tests__/the-spade-boom-is-first-on-first-sign-in.law.test.mjs`,
+`__tests__/a-player-with-no-referral-code-gets-the-welcome-cards.law.test.mjs`.
+
+**The cards are shown once per ACCOUNT, and never without their words.**
+`public.welcome_flow_steps` keeps the first time each account reached each step
+(`src/lib/welcomeProgress.mjs`, `/api/hub/welcome-progress`; counts at
+`/admin/signup-health`, New Player Screens). `hubFirstScreen` decides what the
+World Hub opens: a new player with no referral gets the cards once or stays on
+the Hub, never the referral offer. The Hub marks the welcome as shown only on the
+line that sends the player there: marked earlier, a restarted check read "already
+shown" and nobody was sent (live, 2026-12-25; only the live check saw it). A card whose art fails or takes 3 seconds is
+drawn in plain text (`PlainStopsCard`), because its words are painted into the
+art and the buttons over it are invisible. The line under Claim is live text,
+never art: the Diamonds arrive when the phone is verified, and December 23 to 31
+signups are told about their 25 chips. The published screens are opened every
+four hours by the `first-sign-in` job of `hub-live-check.yml`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.
@@ -1021,7 +1069,11 @@ GitHub's environment to execute:
   labelled `hub-live` while it fails. It needs a browser and issue access,
   which Open Claw does not hold. Added 2026-12-22 (owner:
   alert if the Hub, search or the tour breaks). Pinned by
-  `__tests__/hub-my-games.test.mjs`.
+  `__tests__/hub-my-games.test.mjs`. Since 2026-12-25 the same run, with no
+  second schedule, has a second job, `first-sign-in`: it opens the new-player
+  screens (CLAUDE.md 10.73) with every account, API and tracker request answered
+  or refused in the browser, so it signs nobody up and writes nothing, and opens
+  or closes one `first-sign-in-live` GitHub issue.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
@@ -1082,6 +1134,19 @@ GitHub's environment to execute:
   fixture, the mint step states one adult date through the fixture's own
   session (`fn_set_my_birthday`), once (2026-12-18). Pinned
   by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
+  Since 2026-12-25 the same run, with no second schedule, has a second job,
+  `promotions`: after the menu job, pass or fail, it opens the fixture's club
+  Promotions page and Micro Tasks at 393px and 375px
+  (`scripts/qualification/promotionsLive.mjs`) and checks that the counts,
+  words, width, tasks and one task's details are what a player should see and
+  that the feed answers within 10 seconds (and refuses a signed-out caller
+  with a JSON 401). It never presses Launch Task: every `/api/offerwall/`
+  address but the feed, and every host that is not ours, is aborted in the
+  browser, and the page's own counters are answered there, so it changes
+  nothing. The club is the one `/api/hub/my-games` names for the fixture; with
+  none the outcome is could-not-tell, never a pass. It opens or closes one
+  `promotions-phone-check` GitHub issue. Pinned by
+  `__tests__/promotions-phone-check-changes-nothing.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:

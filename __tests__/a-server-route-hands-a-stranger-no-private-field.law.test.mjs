@@ -43,6 +43,8 @@ const PRIVATE = new Set([...OWNER_ONLY_PROFILE_COLUMNS, ...SENSITIVE_PROFILE_COL
 
 // Reviewed 2026-10-06. Each entry says why the read never reaches a stranger.
 const REVIEWED = {
+  'pages/api/sms/send-otp.js': 'SELF: the signed-in caller\'s own country; only its dial code is returned, to them (the phone page starts on it)',
+  'pages/api/internal/kings-club-lead-feed.js': 'STAFF: x-lead-key header verified via service_role fn_service_lead_key_ok before reading any profile field; owner Mac lead-watcher only',
   'src/lib/server/messengerAccounts.mjs': 'STAFF: caller-token fn_is_platform_admin must return true before reading real names of authorized direct conversation peers',
   'pages/api/admin/check-auth-uuid.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-notification-actors.js': 'STAFF: 404 in production before any read',

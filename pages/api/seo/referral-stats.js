@@ -383,12 +383,12 @@ export default function handler(req, res) {
       try {
         return decodeURIComponent(String(val))
           .replace(/[\r\n\t]+/g, ' ')
-          .replace(/[^a-zA-Z0-9 .,'-]/g, '')
+          .replace(/[^\p{L}\p{M}0-9 .,'-]/gu, '')
           .trim()
           .slice(0, 48);
       } catch (_e) {
         return String(val)
-          .replace(/[^a-zA-Z0-9 .,'-]/g, '')
+          .replace(/[^\p{L}\p{M}0-9 .,'-]/gu, '')
           .trim()
           .slice(0, 48);
       }

@@ -8,6 +8,9 @@
 import shell from '../tools/ToolPageShell.module.css';
 import Link from 'next/link';
 import SEOHead from '../seo/SEOHead';
+import AiQuickAnswerBox from '../seo/AiQuickAnswerBox';
+import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../seo/SmarterExitIntentOffer';
 import UniversalHeader from '../ui/UniversalHeader';
 
 /** The share picture's font has no accents and drops the letters that carry them. */
@@ -17,6 +20,7 @@ const SITE = 'https://smarter.poker';
 
 export function SpanishLanding({ path, english, alternates, title, h1, description, lead, cta, sections, table, steps, stepsTitle, faqs, related, appName }) {
   const url = `${SITE}${path}`;
+  const contextSlug = String(path || 'es-landing').replace(/^\/+/, '').replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -54,6 +58,14 @@ export function SpanishLanding({ path, english, alternates, title, h1, descripti
               <Link href={english} hrefLang="en" className="sd-button">Ver Esta Página En Inglés</Link>
             </div>
           </section>
+          <AiQuickAnswerBox
+            label="Respuesta Rapida (2027)"
+            summary={lead || description}
+            links={[
+              { href: '/es/herramientas-poker', label: 'Calculadoras De Poker En Espanol' },
+              { href: english, label: 'English Version' },
+            ]}
+          />
           {sections.map((s) => (
             <section key={s.title} className="sd-panel sd-tool-panel">
               <h2 className="sd-section-title">{s.title}</h2>
@@ -90,6 +102,17 @@ export function SpanishLanding({ path, english, alternates, title, h1, descripti
               {related.map((r) => <Link key={r.href} href={r.href} className="sd-button">{r.label}</Link>)}
             </div>
           </section>
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context={contextSlug}
+            redirectPath={path}
+          />
+          <SmarterExitIntentOffer
+            context={contextSlug}
+            redirectPath={path}
+            headline="Antes De Salir: Reclama 500 Diamantes Gratis En Smarter.Poker"
+            subline="Crea Tu Cuenta Gratis Para Guardar Tus Calculadoras, Registros Y Alertas De Torneos."
+          />
         </main>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import {
+  EFFORT_LABELS,
   SURVEY_DISCLOSURE,
   categoryLabel,
   isFeaturedPlayerSurvey,
@@ -71,7 +72,15 @@ export default function TournamentStyleOfferCard({
         </span>
         <span className={styles.strip}>
           <span className={styles.copy}>
-            <span className={styles.description}>{offer.description}</span>
+            {(offer.toDo || []).length > 0 ? (
+              <span className={styles.toDo}>
+                {offer.toDo.map((step, index) => (
+                  <span key={step}><b>{index + 1}.</b> {step}</span>
+                ))}
+              </span>
+            ) : (
+              <span className={styles.description}>{offer.description}</span>
+            )}
             <span className={styles.metaRow}>
               <span className={styles.meta}>
                 {categoryLabel(offer.category)}{timeValue ? ` · ${timeValue}` : ''}
@@ -79,6 +88,12 @@ export default function TournamentStyleOfferCard({
               <span className={styles.diamonds}>
                 {offer.payoutDiamonds.toLocaleString()} Diamonds
               </span>
+              {EFFORT_LABELS[offer.effort] ? (
+                <span className={styles.tagMilestone}>{EFFORT_LABELS[offer.effort]}</span>
+              ) : null}
+              {(offer.warnings || []).map((warning) => (
+                <span key={warning} className={styles.tagPrevious}>{warning}</span>
+              ))}
               {offer.fastCredit ? (
                 <span className={styles.tagFastCredit}>Fast Credit</span>
               ) : null}
@@ -98,6 +113,11 @@ export default function TournamentStyleOfferCard({
                 <span className={styles.tagPrevious}>Previously Installed</span>
               ) : null}
             </span>
+            {offer.firstPayout ? (
+              <span className={styles.disclosure}>
+                First {offer.firstPayout.diamonds.toLocaleString()} Diamonds: {offer.firstPayout.title}
+              </span>
+            ) : null}
             {status === 'In Progress' && milestoneCount >= 2 ? (
               <span
                 className={styles.milestoneBar}

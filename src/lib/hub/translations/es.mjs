@@ -88,6 +88,7 @@ privacy|Ajusta tu privacidad
 notifications|Mira tus últimas novedades
 notification-settings|Elige qué avisos recibes
 customize|Elige qué tarjetas aparecen en tu Hub
+shortcuts|Elige tus cuadros azules y las páginas de tu fila de abajo
 display|Elige tamaño de texto, contraste, movimiento e idioma
 help|Lee respuestas o busca ayuda
 guides|Lee instrucciones paso a paso
@@ -167,13 +168,92 @@ xTraining|Lecciones, juegos de práctica, tablas y herramientas
 xMedia|Amigos, noticias, videos, trivia y la tienda
 tapAnything|Toca algo para saber qué hace
 whatsThis|¿Qué es esto?
-new-0|Practica en una mesa real contra la computadora
-new-1|Sigue pasos sencillos para lo que más preguntan los jugadores
-new-2|Toca cualquier cosa en tu Hub para saber qué hace
-new-3|Elige tu idioma, el tamaño del texto y un Hub más sencillo
+newPractice|Practica en una mesa real contra la computadora
+newSteps|Sigue pasos sencillos para lo que más preguntan los jugadores
+newExplain|Toca cualquier cosa en tu Hub para saber qué hace
+newDisplay|Elige tu idioma, el tamaño del texto y un Hub más sencillo
 lookTitle|¿Qué estabas buscando?
 lookHint|Cuéntanos en pocas palabras. No incluyas nombres ni datos personales.
 lookSend|Enviar
 lookThanks|Gracias. Leemos todos los mensajes.
 lookFailed|No se pudo enviar. Inténtalo de nuevo.
+cutTitle|Personalizar mis accesos
+cutBoxes|Cuadros azules
+cutLeft|Cuadro izquierdo
+cutRight|Cuadro derecho
+cutAutoLeft|Automático: el último club donde jugaste
+cutAutoRight|Automático: tu torneo o el próximo Free Buy
+cutNone|Nada
+cutSeat|El cuadro izquierdo te lleva a tu mesa mientras tengas asiento, y a tu torneo cuando está por empezar.
+cutRow|Fila de abajo ({0} de {1} fijados)
+cutUp|Subir
+cutRemove|Quitar
+cutEmpty|Aún no hay nada fijado. La fila muestra lo último que visitaste.
+cutAdd|Añadir una página, un club o una función
+cutTry|Prueba el nombre de un club o torneos
+cutFrom|Para guardar a un jugador o una sala de póker, ábrelo y toca Añadir a mi Hub.
+cutFull|Tu fila está llena. Quita uno para añadir otro.
+cutSearching|Buscando
+cutDown|La búsqueda de páginas no está disponible ahora.
+cutReset|Volver a automático
+savedHere|Guardado solo en este dispositivo. Revisa tu conexión e inténtalo de nuevo.
+cutClubs|Mis clubes
+cutPlaces|Lugares guardados y recientes
+cutFeatures|Funciones
+kind-page|Página social
+kind-club|Club de Poker Arena
+kind-player|Jugador
+kind-room|Sala de póker
+kind-feature|Función
+cutRequests|Solicitudes de retiro
+cutGone|Ya no está aquí
+cutEdit|Editar
+rowMine|Mis accesos
+rowMixed|Accesos y recientes
+addHub|Añadir a mi Hub
+onHub|En mi Hub
+pinned|Fijado en tu World Hub
+unpinned|Quitado de tu World Hub
+hubFull|Tu fila del Hub está llena. Toca Editar en el World Hub para quitar uno.
+gTables1|{0} mesa
+gTables|{0} mesas
+gUnion1|{0} mesa de la unión
+gUnion|{0} mesas de la unión
+gUnionShort|{0} unión
+gSeats1|{0} asiento libre
+gSeats|{0} asientos libres
+gOpen|{0} libres
+gWait|Lista de espera abierta
+gWaitShort|Lista de espera
+gLobby|Abre el lobby de tu club
+gMinutes1|En {0} minuto
+gMinutes|En {0} minutos
+gTomorrow|Mañana {0}
+gArena|Abre tus clubes y mesas
+gTour|Tu torneo
+gPlaying|Jugando ahora
+gStarts|Empieza: {0}
+gStarting|Empieza ahora
+gBagged|Fichas guardadas para el próximo día
+gWaiting|{0} en espera
+gNoneWaiting|Ninguna en espera
+gSeat|Volver a tu mesa
+gSeatHint|Tu asiento te espera
+gMyClub|Mi club
+gJoin|Únete a tu primer club
+gJoinHint|¿Tienes un código? Empieza aquí
+gFree|Próximo Free Buy
+gPage|Ver página
+gRoom|Ver sala
+gProfile|Ver perfil
+gNow|Abrir ahora
+gLive1|{0} mesa en vivo
+gLive|{0} mesas en vivo
+gLiveShort|{0} en vivo
+gPost1|{0} publicación nueva
+gPosts|{0} publicaciones nuevas
+gNewShort|{0} nuevas
+gGames|Tus juegos
+newBoxes|Elige lo que muestran tus cuadros azules y la fila de abajo
+newPins|Toca Añadir a mi Hub en cualquier página que quieras guardar
 `);

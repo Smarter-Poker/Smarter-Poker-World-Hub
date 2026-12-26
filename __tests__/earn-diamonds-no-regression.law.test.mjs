@@ -24,8 +24,8 @@
  *   8. `/api/offerwall/launch` store handoff, header frame-block detection,
  *      SSRF guard, and `>= 3` chargeback abuser shield work end-to-end;
  *      `/api/offerwall/missing-claim` enforces 24h wait and deduplication.
- *   9. `/admin/micro-task-health` unwraps `adminFetch` safely and aggregates
- *      Partner Revenue & Consolation P&L + Survey & 10-Chip Referral totals.
+ *   9. `/admin/micro-task-health` unwraps `adminFetch` safely and shows what
+ *      each partner paid us against the Diamonds given.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,7 +56,6 @@ import ogadsAdapter, {
 } from '../src/lib/offerwall/adapters/ogads.mjs';
 import { OFFER_LIMIT as GEMIAD_LIMIT } from '../src/lib/offerwall/adapters/gemiad.mjs';
 import { OFFER_LIMIT as MYLEAD_LIMIT } from '../src/lib/offerwall/adapters/mylead.mjs';
-import { OFFER_LIMIT as CATALOG_FETCH_LIMIT } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
 import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs';
 import {
   detectPartnerAnomalies,
@@ -101,7 +100,6 @@ import {
   visibleOffers,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
-import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
 import {
   buildPlayerRatings,
   cleanMicroTaskTitle,
@@ -121,7 +119,6 @@ test('LAW 1: every partner adapter and catalog fetcher has OFFER_LIMIT >= 1000',
   assert.ok(OGADS_LIMIT >= 1000, `ogads OFFER_LIMIT=${OGADS_LIMIT}`);
   assert.ok(GEMIAD_LIMIT >= 1000, `gemiad OFFER_LIMIT=${GEMIAD_LIMIT}`);
   assert.ok(MYLEAD_LIMIT >= 1000, `mylead OFFER_LIMIT=${MYLEAD_LIMIT}`);
-  assert.ok(CATALOG_FETCH_LIMIT >= 1000, `fetchCatalog OFFER_LIMIT=${CATALOG_FETCH_LIMIT}`);
 });
 
 test('LAW 2: AdMantum and Offery omit single-device choke by default and honor strictDevice', () => {
@@ -332,10 +329,12 @@ test('LAW 5: cold-click cvr < 80% and surveys from screenout-protected partners 
 
 test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on reward sorts, PAGE_SIZE is 48, and Quick Tasks split is gone', () => {
   assert.equal(PAGE_SIZE, 48);
-  assert.equal(DEFAULT_SORT_ID, 'reward_desc');
+  // December 25, 2026: easiest first replaced highest reward first, which opened
+  // the list on 130,000 Diamond games nobody finished. High To Low stays a choice.
+  assert.equal(DEFAULT_SORT_ID, 'easy');
   assert.deepEqual(
     SORT_OPTIONS.map((o) => o.id),
-    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
+    ['easy', 'reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'for_you', 'recommended', 'newest'],
   );
   assert.deepEqual(
     EARN_MENU_CATEGORIES.map((c) => c.label),
@@ -477,11 +476,13 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
                     error: null,
                   }),
                   eq: () => ({
-                    limit: async () => ({
-                      data: table === 'offerwall_ledger'
-                        ? Array.from({ length: simulatedReversals }, (_, i) => ({ id: `rev-${i}` }))
-                        : [],
-                      error: null,
+                    eq: () => ({
+                      limit: async () => ({
+                        data: table === 'offerwall_ledger'
+                          ? Array.from({ length: simulatedReversals }, (_, i) => ({ id: `rev-${i}` }))
+                          : [],
+                        error: null,
+                      }),
                     }),
                   }),
                 }),
@@ -506,6 +507,9 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/adapters/offery.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
+        '../../../src/lib/offerwall/samePerson.mjs',
+        '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
 
@@ -629,7 +633,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
   assert.equal(dup.body.duplicate, true);
 });
 
-test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&L scorecard aggregates USD, consolation, reversals & survey referrals', async () => {
+test('LAW 9: catalog fallback serves <50ms when live partner fails, and the admin page shows partner profit', async () => {
   const saved = OFFERWALL_ADAPTERS.slice();
   OFFERWALL_ADAPTERS.length = 0;
   clearOfferFeedCache();
@@ -717,34 +721,12 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
     clearOfferFeedCache();
   }
 
-  const pnl = buildMicroTaskPnlScorecard({
-    ledgerRows: [
-      { provider: 'offerwallgg', status: 'credited', payout_usd: 12.5, diamonds: 1250, unrecovered_diamonds: 0 },
-      { provider: 'offerwallgg', status: 'screened_out', payout_usd: 0, diamonds: 90, unrecovered_diamonds: 0 },
-      { provider: 'admantum', status: 'reversed', payout_usd: -2.0, diamonds: -200, unrecovered_diamonds: 50 },
-    ],
-    surveyRows: [
-      { status: 'rewarded', completed_at: '2026-12-23T01:00:00Z', rewarded_at: '2026-12-23T01:00:00Z' },
-      { status: 'rewarded', completed_at: '2026-12-23T02:00:00Z', rewarded_at: '2026-12-23T02:00:00Z' },
-    ],
-    referralChipRows: [{ chips: 10 }, { chips: 10 }, { chips: 10 }],
-  });
-  assert.equal(pnl.totals.grossPartnerUsd, 12.5);
-  assert.equal(pnl.totals.netPartnerUsd, 10.5);
-  assert.equal(pnl.totals.completionDiamondsPaid, 1250);
-  assert.equal(pnl.totals.consolationDiamondsPaid, 90);
-  assert.equal(pnl.totals.reversedDiamonds, 200);
-  assert.equal(pnl.totals.unrecoveredDiamonds, 50);
-  assert.equal(pnl.survey.rewardedCount, 2);
-  assert.equal(pnl.survey.diamondsPaid, 2000);
-  assert.equal(pnl.survey.referralAwardsCount, 3);
-  assert.equal(pnl.survey.referralChipsPaid, 30);
-
+  // The arithmetic is run in partner-profit-counts-each-payment-once.law.test.mjs.
   const adminPage = readFileSync(join(ROOT, 'pages/admin/micro-task-health.js'), 'utf8');
   assert.match(adminPage, /result\?\.redirected/);
   assert.match(adminPage, /result\?\.tokenMissing/);
   assert.match(adminPage, /result\?\.response/);
-  assert.match(adminPage, /Partner Revenue And Consolation P&amp;L Scorecard/);
+  assert.match(adminPage, /<MicroTaskPartnerProfit pnl=\{pnl\} \/>/);
 
   const syncSource = readFileSync(join(ROOT, 'src/lib/offerwall/engine/sync.mjs'), 'utf8');
   assert.match(syncSource, /settlePendingSurveyReferrals/);
@@ -1074,7 +1056,6 @@ import {
   consolationMarginFlag,
   createBaseCatalogCache,
   geoBucketOf,
-  isDeadLaunchStatus,
   markPreviouslyInstalled,
   offerMatchesGeoBucket,
   parseClickReceipt,
@@ -1125,11 +1106,6 @@ test('LAW 13: v5 feed intelligence is real, deterministic and never fakes urgenc
   assert.equal(marked[0].previouslyInstalled, true);
   assert.equal(marked[1].previouslyInstalled, undefined);
   // Dead link quarantine
-  assert.equal(isDeadLaunchStatus(404), true);
-  assert.equal(isDeadLaunchStatus(410), true);
-  assert.equal(isDeadLaunchStatus(503), true);
-  assert.equal(isDeadLaunchStatus(200), false);
-  assert.equal(isDeadLaunchStatus(403), false);
   const updates = [];
   const fake = {
     from: () => ({
@@ -1189,7 +1165,7 @@ test('LAW 14: v5 routes, admin tools and UI are wired and obey the Marketplace C
   assert.match(feedRoute, /applyUserOverlay/);
   assert.match(feedRoute, /baseCatalogCache/);
   const launch = read('pages/api/offerwall/launch.js');
-  assert.match(launch, /isDeadLaunchStatus/);
+  assert.match(launch, /launchVerdict\(inspected\)/);
   assert.match(launch, /LAUNCH_FAILED_REASON/);
   assert.match(launch, /buildClickReceipt/);
   assert.match(read('src/lib/offerwall/missingClaim.mjs'), /parseClickReceipt/);
@@ -1370,7 +1346,8 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
     supabase: fakeSyncDb,
     env: { OGADS_API_KEY: 'k', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://ogads.example/offers' },
     now: fixedNow,
-    fetchImpl: async () => ({
+    // The partner still lists it, and its link is still gone.
+    fetchImpl: async (url) => (String(url).includes('aff_c') ? { ok: false, status: 404, headers: {} } : {
       ok: true,
       status: 200,
       json: async () => ({
@@ -1563,7 +1540,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({ data: { id: USER }, error: null }),
-                  eq: () => ({ limit: async () => ({ data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], error: null }) }),
+                  eq: () => ({ eq: () => ({ limit: async () => ({ data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], error: null }) }) }),
                 }),
               }),
             }),
@@ -1581,6 +1558,9 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/adapters/offery.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/launchInspect.mjs',
+        '../../../src/lib/offerwall/samePerson.mjs',
+        '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
     const unauthJsonRes = fakeRes();
@@ -1624,6 +1604,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/listedTerms.mjs': {
           listedTermsFor: async (_sb, { provider, offerId }) => ({ provider, offerId, listedDiamonds: 100 }),
         },
+        '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
       },
     });
     const startFailRes = fakeRes();

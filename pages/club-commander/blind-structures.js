@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/blind-structures';
 const PAGE_TITLE = 'Printable Poker Blind Structures';
@@ -289,6 +290,13 @@ export default function ClubCommanderBlindStructuresPage() {
             Powered By Club Commander By Smarter.Poker
           </p>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/blind-structures"
+          title={PAGE_TITLE}
+          summary={PAGE_DESC}
+          slug="blind-structures"
+        />
       </main>
     </div>
   );

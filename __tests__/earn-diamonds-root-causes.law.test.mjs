@@ -32,6 +32,7 @@ const ENV = {
   OGADS_API_KEY: 'og', OGADS_AFFILIATE_ID: '50752', OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
   MYLEAD_POSTBACK_SECRET: 'ml',
   CPX_APP_ID: '7', CPX_SECURE_HASH: 'cx',
+  BITLABS_API_TOKEN: 'bt', BITLABS_APP_SECRET: 'bs',
   PRIME_SURVEYS_APP_KEY: 'pk', PRIME_SURVEYS_POSTBACK_SECRET: 'ps',
 };
 
@@ -41,8 +42,9 @@ test('every adapter file is bundled, and nothing looks a module up on disk', () 
     .map((name) => name.replace('.mjs', '')).sort();
   assert.deepEqual(BUNDLED_ADAPTERS.map((adapter) => adapter.id).sort(), files);
   const folder = new URL('../src/lib/offerwall/', import.meta.url);
+  // import() of a written-out path is bundled with the route (paidNotice.mjs). A computed path is not.
   for (const name of readdirSync(folder, { recursive: true }).map(String).filter((item) => item.endsWith('.mjs'))) {
-    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /await import\(|existsSync|readdirSync|pathToFileURL/, `${name} loads code at runtime`);
+    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /import\((?!['"])|existsSync|readdirSync|pathToFileURL/, `${name} loads code at runtime`);
   }
 });
 
@@ -108,7 +110,7 @@ test('a streak counts Chicago days with a partner-paid credit', () => {
 
 function ledgerDb(rows, award) {
   const calls = [];
-  const chain = { select: () => chain, eq: () => chain, gte: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
+  const chain = { select: () => chain, eq: () => chain, in: () => chain, gte: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
   return { calls, from: () => chain, rpc: async (name, args) => { calls.push({ name, args }); return award(args); } };
 }
 
@@ -134,7 +136,10 @@ test('what the header promises is what the postback pays, once per streak', asyn
     assert.ok(migration.includes(`('${bonus.actionKey}', ${bonus.diamonds}, 1, false, false, 'daily', true)`));
     assert.equal(computeStreak(credits(...Array.from({ length: bonus.days - 1 }, (_, i) => new Date(now - i * 86_400_000).toISOString())), now).nextBonusDiamonds, bonus.diamonds);
   }
-  assert.match(read('pages/api/offerwall/[provider].js'), /await payStreakBonuses\(supabase, \{ userId: activityUserId \}\)/);
+  assert.match(read('pages/api/offerwall/[provider].js'), /await receivePartnerMessage\(supabase,/);
+  assert.match(read('src/lib/offerwall/postbackInbox.mjs'), /payStreak: payStreakBonuses,[\s\S]*await act\.payStreak\(supabase, \{ userId \}\)/);
+  // The partner did pay on the day of a large reward, though we hold it.
+  assert.equal(computeStreak(rows.map((row, i) => (i === 3 ? { ...row, status: 'held' } : row)), now).currentDays, 7);
   for (const file of ['src/components/diamond-store/UnifiedEarnFeed.jsx', 'src/lib/offerwall/unifiedEarnFeed.mjs', 'src/lib/offerwall/feed/aggregate.mjs']) {
     assert.doesNotMatch(read(file), /nextBonusDiamonds:\s*[1-9]|bonusDiamonds:\s*\d/, `${file} holds its own bonus amount`);
   }
@@ -244,7 +249,7 @@ test('a multi-step offer stays open until its last paying milestone is paid', ()
 });
 
 test('milestones survive the sync and the catalog', () => {
-  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /milestones: Array\.isArray\(offer\.milestones\)/);
+  assert.match(read('src/lib/offerwall/engine/sync.mjs'), /milestones: steps\.length \? steps : null/);
   assert.match(read('pages/api/offerwall/feed.js'), /requirements, milestones, tracking_url/);
   const [offer] = normalizeCatalogOfferRows([{
     provider: 'offery', offer_id: '77', title: 'Castle Game', category: 'games', payout_diamonds: 500, payout_usd: 5, status: 'live',

@@ -355,23 +355,41 @@ export default function Custom404() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
-                    <Link
-                        href="/hub"
+                    <button
+                        type="button"
+                        data-testid="404-free-account-rescue-cta"
+                        onClick={() => {
+                            trackSeoFunnelEvent('seo_404_rescue_signup_clicked', { path: router?.asPath || '/404' });
+                            if (typeof window !== 'undefined') {
+                                window.dispatchEvent(
+                                    new CustomEvent('sp:open-quick-signup', {
+                                        detail: {
+                                            source: '404-organic-rescue',
+                                            unlockKey: '404-organic-rescue',
+                                            context: '404-organic-rescue',
+                                            redirectPath: '/hub',
+                                            title: 'Create Your Free Account & Claim 500 Diamonds',
+                                        },
+                                    })
+                                );
+                            }
+                        }}
                         style={{
                             display: 'inline-block',
                             padding: '12px 28px',
                             background: '#00D4FF',
                             color: '#000',
-                            textDecoration: 'none',
+                            border: 'none',
                             borderRadius: 8,
-                            fontWeight: 700,
+                            fontWeight: 800,
                             fontSize: 15,
+                            cursor: 'pointer',
                         }}
                     >
-                        Go To World Hub
-                    </Link>
+                        Create Free Account (500 Diamonds)
+                    </button>
                     <Link
-                        href="/tools/icm-calculator"
+                        href="/daily-tournaments"
                         style={{
                             display: 'inline-block',
                             padding: '12px 24px',
@@ -384,7 +402,39 @@ export default function Custom404() {
                             fontSize: 15,
                         }}
                     >
-                        ICM Calculator
+                        Daily Tournaments
+                    </Link>
+                    <Link
+                        href="/club-commander"
+                        style={{
+                            display: 'inline-block',
+                            padding: '12px 24px',
+                            background: 'rgba(255, 255, 255, 0.07)',
+                            border: '1px solid rgba(255, 255, 255, 0.16)',
+                            color: '#fff',
+                            textDecoration: 'none',
+                            borderRadius: 8,
+                            fontWeight: 600,
+                            fontSize: 15,
+                        }}
+                    >
+                        Club Commander
+                    </Link>
+                    <Link
+                        href="/hub"
+                        style={{
+                            display: 'inline-block',
+                            padding: '12px 24px',
+                            background: 'rgba(255, 255, 255, 0.07)',
+                            border: '1px solid rgba(255, 255, 255, 0.16)',
+                            color: '#fff',
+                            textDecoration: 'none',
+                            borderRadius: 8,
+                            fontWeight: 600,
+                            fontSize: 15,
+                        }}
+                    >
+                        Go To World Hub
                     </Link>
                 </div>
             </div>

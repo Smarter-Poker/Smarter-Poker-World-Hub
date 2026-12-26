@@ -92,6 +92,9 @@ export const PUSH_TYPES = [
     // toggle names it: an unregistered type resolves to null, which means
     // "unknown, allow it", and a player could never switch it off.
     { key: 'academy_reminder', group: 'Rewards and Account', label: 'Poker Academy Reminders', desc: 'Your streak ends tonight or review cards are due' },
+    // One reminder a day at most, for a Micro Task the player started and left
+    // unfinished (src/lib/offerwall/taskReminders.mjs, 2026-12-25).
+    { key: 'micro_task_reminder', group: 'Rewards and Account', label: 'Micro Task Reminders', desc: 'A task you started still has Diamonds to collect' },
     { key: 'vip', group: 'Rewards and Account', label: 'VIP Status', desc: 'VIP renewals, stipends and expiry warnings' },
     { key: 'venue_claim', group: 'Rewards and Account', label: 'Venue Claims', desc: 'Updates on a venue you claimed' },
     { key: 'system', group: 'Rewards and Account', label: 'System and Security', desc: 'Account, security and platform notices' },
@@ -673,7 +676,7 @@ export const WAITS_OVERNIGHT_TYPES = new Set([
     'home_game_new', 'home_group_announcement', 'home_group_friend_joined',
     'club_announcement', 'nightly_invites', 'venue_alert',
     'personal_assistant_audit_complete', 'personal_assistant_review_due', 'personal_assistant_weekly_digest',
-    'diamond_received', 'bonus', 'achievement', 'daily_challenge', 'academy_reminder', 'vip', 'venue_claim',
+    'diamond_received', 'bonus', 'achievement', 'daily_challenge', 'academy_reminder', 'micro_task_reminder', 'vip', 'venue_claim',
 ]);
 /** Routine notices filed under a switch whose other events must come through. */
 export const WAITS_OVERNIGHT_EVENTS = new Set([

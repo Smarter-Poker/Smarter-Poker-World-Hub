@@ -55,6 +55,7 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral } from '../../src/lib/firstStops.mjs';
 import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
@@ -63,6 +64,7 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
+import { buildOAuthRecoverySignupHref } from '../../src/lib/auth/oauthRecoveryReturn.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -289,14 +291,19 @@ export default function AuthCallback() {
                         ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
                         : 'Please Try Again Or Continue With Email Below.';
                     let retryOrigin = '/auth/login';
+                    let savedRecoverySearch = '';
                     try {
                         const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
                         if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                        savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
                     } catch (_e) { /* private mode */ }
+                    const recoverySignupHref = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
+                    const retryHref = retryOrigin === '/auth/signup' ? recoverySignupHref : retryOrigin;
                     setOauthErrorRecovery({
                         headline: friendlyHeadline,
                         detail: friendlyDetail,
-                        retryHref: retryOrigin,
+                        retryHref,
+                        emailHref: recoverySignupHref,
                     });
                     if (wasCanceled) {
                         return goLogin('Sign-in was canceled. Please try again.', 'canceled');
@@ -548,25 +555,32 @@ export default function AuthCallback() {
                         };
                         const ftMeta = firstTouchMetadata(window, nowMs) || {};
                         const seoFunnelSid = getSeoFunnelSessionId();
-                        trackSeoFunnelEvent('seo_signup_completed', {
-                            user_id: user.id,
-                            auth_method: oauthProvider,
-                            seo_funnel_sid: seoFunnelSid,
-                            ...ftMeta,
-                        });
                         const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
                         const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
                         let fallbackExpVariant = null;
                         if (!existingMeta.experiment_variant && !ftMeta.experiment_variant) {
                             try {
                                 const expMod = await import('../../src/lib/seo/seoExperiment');
-                                fallbackExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+                                const expVal = expMod?.getSeoOfferExperiment?.();
+                                fallbackExpVariant = (typeof expVal === 'string' ? expVal : expVal?.variant) || null;
                             } catch { /* non-blocking */ }
                         }
+                        const resolvedUnlockKey = cleanTag(rawUnlock) || ftMeta.unlock_key || null;
+                        const resolvedSeoSource = cleanTag(rawSrc) || ftMeta.seo_source || null;
+                        const resolvedExpVariant = ftMeta.experiment_variant || fallbackExpVariant || null;
+                        trackSeoFunnelEvent('seo_signup_completed', {
+                            user_id: user.id,
+                            auth_method: oauthProvider,
+                            seo_funnel_sid: seoFunnelSid,
+                            ...ftMeta,
+                            ...(resolvedUnlockKey ? { unlock_key: resolvedUnlockKey } : {}),
+                            ...(resolvedSeoSource ? { seo_source: resolvedSeoSource } : {}),
+                            ...(resolvedExpVariant ? { experiment_variant: resolvedExpVariant } : {}),
+                        });
                         const candidates = {
-                            unlock_key: cleanTag(rawUnlock) || ftMeta.unlock_key || null,
-                            seo_source: cleanTag(rawSrc) || ftMeta.seo_source || null,
-                            experiment_variant: ftMeta.experiment_variant || fallbackExpVariant || null,
+                            unlock_key: resolvedUnlockKey,
+                            seo_source: resolvedSeoSource,
+                            experiment_variant: resolvedExpVariant,
                             acquisition_ai_engine: ftMeta.acquisition_ai_engine || null,
                             acquisition_landing_path: ftMeta.acquisition_landing_path || null,
                         };
@@ -806,9 +820,27 @@ export default function AuthCallback() {
                         ? isSafeRelativePath(destination)
                         : Boolean(nextPath || safeClubArenaPath(destination)))
                 );
-                const dest = newPlayerNeedsPhone && !isCommanderOrigin
-                    ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
-                    : destination;
+                // NO REFERRAL CODE (Dan, 2026-12-25): a brand-new, unreferred account
+                // goes to the tutorial and the Welcome Aboard card, wherever it was
+                // headed. firstStops.mjs owns the rule for every door.
+                const welcomeFirst = typeof newPlayerFirstScreen === 'function'
+                    && isBrandNewAccount(user)
+                    && !isCommanderOrigin
+                    && !(typeof commanderInviteDest !== 'undefined' && commanderInviteDest)
+                    ? newPlayerFirstScreen({
+                        referral: isInvitedDestination(inviteDest) || playerHasReferral({
+                            signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                            metadata: user.user_metadata,
+                        }),
+                        destination,
+                        paidTraining: typeof firstTouchIsPaidTraining === 'function' && firstTouchIsPaidTraining(firstTouchMetadata()),
+                    })
+                    : null;
+                const dest = welcomeFirst
+                    ? welcomeFirst
+                    : newPlayerNeedsPhone && !isCommanderOrigin
+                        ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`
+                        : destination;
 
 
 
@@ -907,13 +939,18 @@ export default function AuthCallback() {
 
     const handleCancelNoEmailSession = async () => {
         setRecoveryBusy(true);
+        let savedRecoverySearch = '';
+        try {
+            savedRecoverySearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
+        } catch {
+            /* storage unavailable */
+        }
         try {
             await supabase.auth.signOut({ scope: 'local' });
         } catch {
             /* best effort */
         }
-        const iab = typeof window !== 'undefined' ? detectInAppBrowser(window.navigator?.userAgent || '') : detectInAppBrowser('');
-        const target = iab.isMetaIAB ? '/auth/signup' : '/auth/signup';
+        const target = buildOAuthRecoverySignupHref(savedRecoverySearch, router.query);
         router.replace(target);
     };
 
@@ -1002,7 +1039,7 @@ export default function AuthCallback() {
                             Try Again
                         </a>
                         <a
-                            href="/auth/signup"
+                            href={oauthErrorRecovery.emailHref || '/auth/signup'}
                             style={{
                                 display: 'block',
                                 textAlign: 'center',

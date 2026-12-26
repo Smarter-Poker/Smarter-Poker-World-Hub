@@ -133,7 +133,7 @@ export default function SmarterQuickSignupSheet() {
       setMagicLinkSent(false);
       setMagicLinkError('');
       const nextPayload = {
-        unlockKey: detail.unlockKey || 'free-account',
+        unlockKey: detail.unlockKey || detail.context || 'free-account',
         eyebrow: detail.eyebrow || 'Free Smarter.Poker Account',
         title: detail.title || 'Unlock Full Poker Tools & Live Room Intel Free',
         subtitle:

@@ -13,6 +13,7 @@ import {
   DEFAULT_SORT_ID,
   DEVICE_FILTERS,
   DURATION_BUCKETS,
+  EFFORT_LABELS,
   FEED_FAVORITES_KEY,
   FEED_PATH,
   FEED_PREFS_KEY,
@@ -22,6 +23,7 @@ import {
   PAGE_SIZE,
   QUICK_FILTER_PRESETS,
   RATE_PATH,
+  SAVED_PATH,
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
   buildEarnDiamondsDeepLink,
@@ -68,6 +70,8 @@ function frameOfferUrl(raw) {
   }
 }
 
+const FAVORITES_ON_ACCOUNT_KEY = 'smarter-earn-feed-favorites-on-account';
+
 const QUICK_PILL_NAMES = Object.freeze({
   quick_wins: 'Quick Wins',
   high_reward: '1,000+ Diamonds',
@@ -86,11 +90,12 @@ function clientDeviceId() {
 /** Pre-launch eligibility pills derived only from what the offer itself says. */
 function eligibilityChecklist(offer) {
   const text = `${offer?.requirements || ''} ${offer?.description || ''}`.toLowerCase();
+  const warnings = Array.isArray(offer?.warnings) ? offer.warnings : [];
   const devices = Array.isArray(offer?.devices) ? offer.devices.map((d) => String(d).toLowerCase()) : [];
   const mine = clientDeviceId();
   const isInstall = offer?.category === 'app-installs' || offer?.category === 'games' || /\binstall\b/.test(text);
   return [
-    { id: 'new_users', label: 'New Users Only', ok: /new (users|players|customers|accounts)|first[- ]time (user|player)/.test(text) },
+    { id: 'new_users', label: 'New Users Only', ok: warnings.includes('New Users Only') },
     { id: 'first_install', label: 'First-Time Install', ok: isInstall && !offer?.previouslyInstalled },
     { id: 'device_match', label: 'Device Match', ok: devices.length === 0 || !mine || devices.includes(mine) },
   ];
@@ -459,11 +464,44 @@ export default function UnifiedEarnFeed() {
     return () => observer.disconnect();
   }, [loadMore, offers.length, statusTab, visibleCount]);
 
-  function toggleFavorite(id) {
-    setFavorites((current) => {
-      const list = Array.isArray(current) ? current : [];
-      return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  async function saveOnAccount(offerId, isSaved) {
+    const token = await readToken();
+    if (!token) return null;
+    const response = await fetch(SAVED_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ offerId, saved: isSaved }),
     });
+    const body = await response.json().catch(() => ({}));
+    return Array.isArray(body?.saved) ? body.saved : null;
+  }
+
+  // Saved tasks belong to the account. What this browser held from before is
+  // sent up once, then the account's list is the list.
+  const accountSaved = state.feed?.saved || null;
+  useEffect(() => {
+    if (!accountSaved) return;
+    let sentUp = true;
+    try {
+      sentUp = window.localStorage.getItem(FAVORITES_ON_ACCOUNT_KEY) === '1';
+    } catch {
+      // Without storage there is nothing older to send.
+    }
+    const older = sentUp ? [] : favoriteIds.filter((id) => !accountSaved.includes(id)).slice(0, 50);
+    setFavorites([...accountSaved, ...older]);
+    (async () => {
+      for (const id of older) if (!await saveOnAccount(id, true)) return;
+      window.localStorage.setItem(FAVORITES_ON_ACCOUNT_KEY, '1');
+    })().catch(() => {});
+    // Runs when the feed brings a list, not when a star is pressed.
+  }, [accountSaved]);
+
+  function toggleFavorite(id) {
+    const isSaved = !favoriteIds.includes(id);
+    setFavorites(isSaved ? [...favoriteIds, id] : favoriteIds.filter((item) => item !== id));
+    saveOnAccount(id, isSaved)
+      .then((list) => { if (list) setFavorites(list); })
+      .catch(() => {});
   }
 
   async function recordOfferStart(offer) {
@@ -854,7 +892,7 @@ export default function UnifiedEarnFeed() {
           </div>
         </div>
         <p className={styles.muted}>
-          Sort By Highest Payout Or Shortest Time Needed. Diamonds Credit Automatically To Your Account And Have No Cash Value.
+          Easiest Tasks Come First. Sort By Payout Or Time Needed. Diamonds Credit Automatically To Your Account And Have No Cash Value.
         </p>
       </header>
 
@@ -1100,6 +1138,7 @@ export default function UnifiedEarnFeed() {
                 {item.payoutDiamonds > 0 ? (
                   <span className={styles.diamonds}>{item.payoutDiamonds.toLocaleString()} Diamonds</span>
                 ) : null}
+                {item.stageNote ? <span className={styles.via}>{item.stageNote}</span> : null}
                 {Array.isArray(item.milestones) && item.milestones.length > 0 ? (
                   <ol className={styles.steps}>
                     {item.milestones.map((m, idx) => (
@@ -1124,9 +1163,9 @@ export default function UnifiedEarnFeed() {
                   >
                     {claimingId === item.id ? 'Submitting...' : 'Report Missing Diamonds'}
                   </button>
-                ) : (
+                ) : item.stage === 'held' || isFeaturedPlayerSurvey(item) ? null : (
                   <span className={styles.via}>
-                    Awaiting Partner Callback · Claim Unlocks In {formatRemainingClaimCountdown(item.remainingClaimHours)}
+                    Report Missing Diamonds Unlocks In {formatRemainingClaimCountdown(item.remainingClaimHours)}
                   </span>
                 )}
               </div>
@@ -1156,9 +1195,8 @@ export default function UnifiedEarnFeed() {
                 <strong className={styles.title}>{row.title}</strong>
                 <span className={styles.meta}>
                   {row.providerName || row.provider || 'Smarter.Poker'}
-                  {row.status === 'screened_out' ? ' · Survey Screen-Out' : ''}
-                  {row.status === 'reversed' ? ' · Reversed' : ''}
                 </span>
+                {row.stageNote ? <span className={styles.via}>{row.stageNote}</span> : null}
               </div>
               <span className={styles.diamonds}>+{row.diamonds.toLocaleString()} Diamonds</span>
             </div>
@@ -1199,6 +1237,7 @@ export default function UnifiedEarnFeed() {
             </div>
             <p className={styles.meta}>
               {categoryLabel(selected.category)} · {selected.providerName || selected.provider}
+              {EFFORT_LABELS[selected.effort] ? ` · ${EFFORT_LABELS[selected.effort]}` : ''}
               {minutesLabel(selected) ? ` · ${minutesLabel(selected)}` : ''}
               {selected.typicalCreditMinutes ? ` · Typical Credit ~${selected.typicalCreditMinutes} Min` : ''}
             </p>
@@ -1210,6 +1249,22 @@ export default function UnifiedEarnFeed() {
             <p className={styles.trackingHeadsUp}>
               Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion
             </p>
+            {(selected.toDo || []).length > 0 ? (
+              <ol role="list" aria-label="What You Do">
+                {selected.toDo.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+            ) : null}
+            {(selected.warnings || []).length > 0 ? (
+              <p className={styles.disclosure}>Before You Start: {selected.warnings.join(', ')}</p>
+            ) : null}
+            {selected.firstPayout ? (
+              <p className={styles.disclosure}>
+                First {selected.firstPayout.diamonds.toLocaleString()} Diamonds: {selected.firstPayout.title}
+              </p>
+            ) : null}
+            {selected.holdDays ? (
+              <p className={styles.disclosure}>Rewards This Large Arrive {selected.holdDays} Days After The Partner Pays</p>
+            ) : null}
             {selected.matchReason ? (
               <p className={styles.disclosure}>{selected.matchReason}</p>
             ) : null}
@@ -1255,7 +1310,7 @@ export default function UnifiedEarnFeed() {
             {selectedInProgress ? (
               <div className={styles.inProgressNotice}>
                 <span>
-                  In Progress · {selectedInProgress.typicalCreditMinutes
+                  {selectedInProgress.stageNote || 'In Progress'} · {selectedInProgress.typicalCreditMinutes
                     ? `Partner ETA ~${selectedInProgress.typicalCreditMinutes} Min`
                     : 'Awaiting Partner Credit'}
                 </span>

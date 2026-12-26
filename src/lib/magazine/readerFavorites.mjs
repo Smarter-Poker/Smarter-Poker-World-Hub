@@ -55,6 +55,7 @@
 import { sanitizeUtmTag } from '../newsletter/utmAttribution.mjs';
 import { MAGAZINE_FEATURE_CLICK_EVENT, MAGAZINE_WEB_MEDIUMS } from './magazineWebAttribution.mjs';
 import { MAGAZINE_PAGE_VIEW_EVENT } from './magazineReaderMetrics.mjs';
+import { MAGAZINE_LIVE_VIEW_EVENT, MAGAZINE_READER_RETENTION_DAYS, centralDay } from './magazineReaderCounts.mjs';
 
 export const READER_FAVORITES_WINDOW_DAYS = 30;
 export const READER_FAVORITES_META_KEY = 'reader_favorites';
@@ -140,7 +141,7 @@ export function summarizeReaderRows(rows, { now = new Date(), windowDays = READE
             if (day > entry.lastDay) entry.lastDay = day;
             clicksByFeature[key] = entry;
             totalClicks += n;
-        } else if (event === MAGAZINE_PAGE_VIEW_EVENT || event === '$pageview') {
+        } else if (event === MAGAZINE_PAGE_VIEW_EVENT || event === MAGAZINE_LIVE_VIEW_EVENT || event === '$pageview') {
             viewsByDay[day] = (viewsByDay[day] || 0) + n;
             totalViews += n;
         }
@@ -187,6 +188,36 @@ export async function fetchReaderFavoriteStats({ now = new Date(), env = process
         const result = await response.json();
         if (result?.error || result?.query_status?.complete === false || !Array.isArray(result?.results)) return null;
         return summarizeReaderRows(result.results, { now: end, windowDays });
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Reads the last `windowDays` from the magazine's own counts
+ * (public.magazine_reader_events, magazineReaderCounts.mjs) through
+ * fn_magazine_reader_counts, which applies the same filters as the PostHog
+ * query: counted click mediums only, New On Smarter.Poker page views and
+ * Live Edition views. Also removes rows past MAGAZINE_READER_RETENTION_DAYS.
+ * Returns the summarized stats, or null when the read fails. Never throws.
+ */
+export async function fetchFirstPartyReaderStats(sb, { now = new Date(), windowDays = READER_FAVORITES_WINDOW_DAYS } = {}) {
+    if (!sb || typeof sb.rpc !== 'function') return null;
+    try {
+        const end = new Date(now);
+        const dayAfter = new Date(end.getTime() + 86_400_000);
+        const from = centralDay(new Date(end.getTime() - windowDays * 86_400_000));
+        const to = centralDay(dayAfter);
+        const { data, error } = await sb.rpc('fn_magazine_reader_counts', { p_from: from, p_to: to });
+        if (error || !Array.isArray(data)) return null;
+        try {
+            const cutoff = centralDay(new Date(end.getTime() - MAGAZINE_READER_RETENTION_DAYS * 86_400_000));
+            await sb.from('magazine_reader_events').delete().lt('day', cutoff);
+        } catch {
+            /* retention is housekeeping; the numbers are already read */
+        }
+        const rows = data.map((r) => [r?.event, r?.day, r?.feature_id, r?.sessions]);
+        return summarizeReaderRows(rows, { now: end, windowDays });
     } catch {
         return null;
     }

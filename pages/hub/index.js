@@ -1,4 +1,6 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { hubFirstScreen } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
    Empire Hub Synchronization Protocol | Next.js Unified
@@ -28,7 +30,7 @@ import WelcomePackageNudge from '../../src/components/hub/WelcomePackageNudge';
 import { isDecemberSignup } from '../../src/lib/decemberSignupChips.mjs';
 import PendingInviteForward from '../../src/components/gates/PendingInviteForward';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../src/lib/authUtils';
 import { claimReward } from '../../src/lib/claimReward';
 import { warmCache } from '../../src/lib/cacheWarmer';
 import { reapStaleCaches } from '../../src/lib/cacheReaper';
@@ -143,11 +145,24 @@ export default function HubPage() {
                 let shownThisSession = false;
                 try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
                 if (!dismissed && !skippedThisSession && !shownThisSession) {
+                    setRedirectingToWelcome(true);
+                    // A new player with no referral gets the tutorial and the
+                    // welcome cards, once per account, never the referral offer card.
+                    const firstScreen = await hubFirstScreen({
+                        user: authUser,
+                        storage: window.localStorage,
+                        readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
+                    });
+                    // A newer check has taken over (the profile settled while the
+                    // account answered): it decides. Nothing may be marked as
+                    // shown before this line, or the newer check reads "already
+                    // shown" and the player gets no welcome (live, 2026-12-25).
+                    if (cancelled || request !== generation) return;
                     // Once per session: leaving the welcome screen by any route
                     // (header, back button) does not bounce the player back.
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
-                    setRedirectingToWelcome(true);
-                    router.replace('/hub/verify-phone?welcome=1');
+                    if (firstScreen) router.replace(firstScreen);
+                    else setRedirectingToWelcome(false);
                 }
             } catch (_e) { /* never block the hub on this */ }
         };

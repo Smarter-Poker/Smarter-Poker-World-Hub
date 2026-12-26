@@ -39,6 +39,8 @@ import ProfileSkeleton from '../../../src/components/skeletons/ProfileSkeleton';
 import ContentSkeleton from '../../../src/components/skeletons/ContentSkeleton';
 import PokerSkeleton from '../../../src/components/skeletons/PokerSkeleton';
 import { authedFetch, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import PinToHubButton from '../../../src/components/hub/PinToHubButton';
+import { playerPlace } from '../../../src/lib/hub/shortcuts.mjs';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
@@ -4989,6 +4991,15 @@ export default function UserProfilePage() {
               </>
             ) : (
               <>
+                <PinToHubButton
+                  place={playerPlace(profile)}
+                  userId={getAuthUser()?.id}
+                  starColor="#86daff"
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '10px 16px', borderRadius: 8, border: '1px solid #2b5f8f',
+                    background: '#0a2145', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+                  }}
+                />
                 {isFriend ? (
                   <button
                     onClick={() => setShowUnfriendConfirm(true)}

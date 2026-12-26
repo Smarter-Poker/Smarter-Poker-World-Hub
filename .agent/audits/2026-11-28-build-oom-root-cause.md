@@ -77,3 +77,21 @@ bundle numbers (initialJavaScriptBytes 65,101, totalInitialJavaScriptBytes
 another 56 s of compile on every deployment.
 
 Pinned by `__tests__/the-build-compiles-in-a-worker.law.test.mjs`.
+
+## 2026-12-25: native memory held by allocator arenas
+
+The parity gate refused PR #4778 twice (6,078 and 6,024 MB against 6,000). The
+same work had measured 5,524 MB before a main merge. The difference is the
+restored `.next/cache`: cold or exact-match caches measured 5,520-5,590 MB, a
+cache from an older commit 5,810-6,078 MB. A refused job never saves its cache,
+so a rerun restores the same stale one and is refused again.
+
+`MALLOC_ARENA_MAX=2` on `next build` in `build:vercel` limits how many glibc
+arenas keep freed native memory. One pair, target 2d5e7a79, warm from 861f7ddb:
+
+| build | compile peak PSS | static generation peak PSS | duration |
+|---|---|---|---|
+| baseline (run 51846299964) | 5,885 MB | 5,428 MB | 355.3 s |
+| two arenas (run 51846475306) | 5,689 MB | 4,922 MB | 355.9 s |
+
+Pinned by `__tests__/the-build-compiles-in-a-worker.law.test.mjs`.

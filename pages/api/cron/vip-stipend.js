@@ -169,7 +169,6 @@ async function handler(req, res) {
         failed:         0,   // RPC errors
         introPeriodSkipped: 0, // first-ever monthly subscribers inside the $1 period
         introUnknownSkipped: 0, // first-period subscribers Stripe could not classify this run
-        comebackPeriodSkipped: 0, // members inside a comeback-price ($10) first month
         truncated:      false,
         budgetExhausted: false,
         lifetimeScanned: 0,
@@ -200,7 +199,6 @@ async function handler(req, res) {
         ).toISOString();
         const introCandidateUserIds = new Set();
         const introCandidateSubscriptionIds = new Map();
-        const eligibleSubscriptionIds = new Map();
 
         for (let page = 0; page < MAX_PAGES; page++) {
             if (isPastDeadline()) {
@@ -243,7 +241,6 @@ async function handler(req, res) {
                     || !row.current_period_end || row.current_period_end <= periodFloorISO) continue;
 
                 eligibleUserIds.add(row.user_id);
-                eligibleSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
                 if (row.tier === 'monthly') {
                     introCandidateUserIds.add(row.user_id);
                     introCandidateSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
@@ -252,35 +249,6 @@ async function handler(req, res) {
 
             if (rows.length < PAGE_SIZE) break;
             if (page === MAX_PAGES - 1) stats.truncated = true;
-        }
-
-        /* THE COMEBACK PRICE DOES NOT EARN THE STIPEND EITHER (2026-11-27).
-           A lapsed member who returns at $10 for the first month is treated
-           like a $1 member: the stipend starts with the first full-price
-           renewal. vip_subscriptions recycles one row per user, so the row's
-           age cannot show a comeback month; the webhook's record of it
-           (vip_comeback_redemptions, written when the comeback subscription
-           was admitted) can. Only the SAME subscription, inside one period of
-           that record, is skipped. An unreadable record fails the run, as the
-           intro lookup does: unknown is not eligible. */
-        const comebackTargetIds = Array.from(eligibleUserIds);
-        for (let i = 0; i < comebackTargetIds.length; i += CHUNK_SIZE) {
-            const chunk = comebackTargetIds.slice(i, i + CHUNK_SIZE);
-            const { data: comebackRows, error: comebackError } = await supabase
-                .from('vip_comeback_redemptions')
-                .select('user_id, stripe_subscription_id')
-                .in('user_id', chunk)
-                .gt('created_at', introPeriodFloorISO);
-            if (comebackError) {
-                console.error('[cron/vip-stipend] comeback lookup failed:', comebackError.message);
-                return res.status(500).json({ success: false, error: comebackError.message, stats });
-            }
-            for (const row of comebackRows || []) {
-                if (!row?.user_id || !eligibleUserIds.has(row.user_id)) continue;
-                if (eligibleSubscriptionIds.get(row.user_id) !== row.stripe_subscription_id) continue;
-                eligibleUserIds.delete(row.user_id);
-                stats.comebackPeriodSkipped += 1;
-            }
         }
 
         const introCandidates = Array.from(introCandidateUserIds);

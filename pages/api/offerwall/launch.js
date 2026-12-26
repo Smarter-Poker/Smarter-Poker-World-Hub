@@ -7,7 +7,11 @@
  *   2. Checks `offerwall_ledger` for chargeback abuse (`>= 3` confirmed
  *      `reversed` rows) while keeping honest players 100% uncapped. A ledger
  *      that cannot be read answers 503 `ledger_unreadable`, never "zero".
- *   3. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
+ *   3. Refuses a one-time task that a linked account of the same person already
+ *      finished (samePerson.mjs). A check that cannot be read never refuses.
+ *   4. Refuses a task the partner no longer lists (410 task_ended) or states is
+ *      closed in the player's country (taskStanding.mjs). Not knowing never refuses.
+ *   5. Walks up to 5 HTTP 301/302/303/307/308 hops (`redirect: 'manual'`,
  *      3.5s budget, forwarding client `User-Agent` and `X-Forwarded-For` for
  *      partner MMP attribution):
  *        - If any hop lands on an allowed App Store / Google Play URL,
@@ -25,7 +29,6 @@ import {
   buildClickReceipt,
   clearSharedFeedCaches,
   detectDeviceOs,
-  isDeadLaunchStatus,
   LAUNCH_FAILED_REASON,
   newClickId,
   quarantineOffer,
@@ -40,7 +43,14 @@ import {
   inspectOfferLaunch,
   isAllowedPartnerClickHost,
   isSafePublicHttpUrl,
+  isSurveyLink,
+  launchVerdict,
+  frameStaysEmpty,
+  opensInTab,
 } from '../../../src/lib/offerwall/launchInspect.mjs';
+import { noteLaunchFailed, noteLaunchWorked } from '../../../src/lib/offerwall/launchFailures.mjs';
+import { linkedAccountFinished } from '../../../src/lib/offerwall/samePerson.mjs';
+import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
@@ -200,6 +210,8 @@ async function countConfirmedReversals(supabase, userId) {
     .select('id')
     .eq('user_id', userId)
     .eq('status', 'reversed')
+    // The credit it took back is reversed too, and that is the same payment.
+    .eq('kind', 'reversal')
     .limit(CHARGEBACK_REVERSAL_LIMIT);
   if (error || !Array.isArray(data)) {
     try {
@@ -275,7 +287,12 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'Click URL Does Not Match Signed-In Account' });
   }
 
-  const reversals = await countConfirmedReversals(supabase, auth.userId);
+  const country = String(req.headers?.['x-vercel-ip-country'] || '').trim().toUpperCase();
+  const [reversals, finishedElsewhere, standing] = await Promise.all([
+    countConfirmedReversals(supabase, auth.userId),
+    linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId }),
+    taskStanding(supabase, { provider, offerId, country }),
+  ]);
   if (reversals === null) {
     return res.status(503).json({
       error: 'We Could Not Check Your Offer History. Please Try Again In A Moment.',
@@ -291,7 +308,19 @@ export default async function handler(req, res) {
     });
   }
 
-  const inspected = await inspectOfferLaunch({
+  if (finishedElsewhere) {
+    return res.status(403).json({
+      ok: false,
+      code: 'finished_on_linked_account',
+      error: 'Another Account Of Yours Was Already Paid For This Task. Each Person Can Do It Once.',
+    });
+  }
+
+  if (standing === 'ended') return res.status(410).json(TASK_ENDED);
+  if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
+
+  const survey = isSurveyLink({ provider, offerId });
+  const inspected = survey ? { mode: 'frame', frameBlocked: true, hops: 0 } : await inspectOfferLaunch({
     clickUrl,
     clientIpAddr: clientIp(req),
     clientUserAgent: String(req.headers?.['user-agent'] || '').trim(),
@@ -303,28 +332,36 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: inspected.error || 'Invalid Launch Target URL' });
   }
 
-  // Dead partner link (404, 410 or 5xx): hide the offer from every player and do not launch it.
-  if (isDeadLaunchStatus(inspected.partnerStatus) && provider && offerId) {
+  const verdict = launchVerdict(inspected);
+  if (verdict === 'dead' && provider && offerId) {
+    // The page is gone: hidden from everybody until the link answers again.
     await quarantineOffer(supabase, { provider, offerId, reason: LAUNCH_FAILED_REASON });
     clearSharedFeedCaches();
     clearOfferFeedCache();
-    return res.status(502).json({
+    return res.status(410).json(TASK_ENDED);
+  }
+  if (verdict === 'failing') {
+    if (provider && offerId) await noteLaunchFailed(supabase, { provider, offerId, userId: auth.userId });
+    return res.status(503).json({
       ok: false,
-      code: LAUNCH_FAILED_REASON,
-      error: 'This Offer Is No Longer Available. Try Another Task.',
+      code: 'partner_not_answering',
+      error: 'This Partner Is Not Answering Right Now. Please Try Again In A Few Minutes.',
     });
   }
 
   // Click id attribution receipt: click_id and device_os ride in transaction_id, launched_at is the row time.
   const clickId = newClickId();
   if (provider && offerId) {
-    await recordOfferwallActivity(supabase, {
-      userId: auth.userId,
-      provider,
-      offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
-      event: 'click',
-      transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
-    });
+    await Promise.all([
+      recordOfferwallActivity(supabase, {
+        userId: auth.userId,
+        provider,
+        offerId: offerId.replace(new RegExp(`^${provider}:`), ''),
+        event: 'click',
+        transactionId: buildClickReceipt({ clickId, deviceOs: detectDeviceOs(req.headers?.['user-agent']) }),
+      }),
+      verdict === 'answers' && noteLaunchWorked(supabase, { provider, offerId }),
+    ]);
   }
 
   if (inspected.mode === 'store' && inspected.storeUrl) {
@@ -348,7 +385,8 @@ export default async function handler(req, res) {
       clickId,
       mode: 'frame',
       frameUrl: clickUrl,
-      frameBlocked: Boolean(inspected.frameBlocked),
+      frameBlocked: frameStaysEmpty(inspected),
+      ...(opensInTab(inspected) ? { openIn: 'tab', tabUrl: clickUrl } : { openIn: 'frame' }),
       hops: inspected.hops || 0,
     });
   }

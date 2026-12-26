@@ -12,11 +12,12 @@ import {
   statedOfferMinutes,
   normalizeMilestones,
 } from './adapters/contract.mjs';
+import { EFFORT_LABELS, compareByEffort } from './guidance.mjs';
 import { cleanMicroTaskTitle, describeMicroTask, plainPartnerText } from './ratings.mjs';
 import { SCREENOUT_DISCLOSURE } from './screenout.mjs';
 import { dedupeAdjacentOfferArt } from './microTaskArt.mjs';
 
-export { dedupeAdjacentOfferArt };
+export { EFFORT_LABELS, dedupeAdjacentOfferArt };
 
 export const QUICK_FILTER_PRESETS = Object.freeze([
   Object.freeze({ id: 'quick_wins', label: 'Quick Wins (< 5 Min)' }),
@@ -54,6 +55,7 @@ export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
 export const MISSING_CLAIM_PATH = '/api/offerwall/missing-claim';
 export const RATE_PATH = '/api/offerwall/rate';
+export const SAVED_PATH = '/api/offerwall/saved';
 export const DAILY_CAP_DEFAULT = null;
 export const QUICK_WIN_MINUTES = 5;
 export const PAGE_SIZE = 48;
@@ -67,6 +69,7 @@ export const RELIABLE_CATEGORY_IDS = Object.freeze([
 ]);
 
 export const SORT_OPTIONS = Object.freeze([
+  { id: 'easy', label: 'Easiest First' },
   { id: 'reward_desc', label: 'Earn: High To Low' },
   { id: 'reward_asc', label: 'Earn: Low To High' },
   { id: 'time_asc', label: 'Time Needed: Low To High' },
@@ -79,9 +82,10 @@ export const SORT_OPTIONS = Object.freeze([
   { id: 'newest', label: 'Newest' },
 ]);
 
-export const DEFAULT_SORT_ID = 'reward_desc';
+export const DEFAULT_SORT_ID = 'easy';
 
 const SORT_ALIASES = Object.freeze({
+  easy: 'easy',
   reward: 'reward_desc',
   reward_desc: 'reward_desc',
   reward_asc: 'reward_asc',
@@ -374,6 +378,8 @@ function compareIds(left, right) {
 export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
   const mode = normalizeSortId(sort);
   const rows = Array.isArray(offers) ? [...offers] : [];
+  // The feed's own order. The survey is pinned by the caller.
+  if (mode === 'easy') return rows.sort(compareByEffort);
   rows.sort((left, right) => {
     if (mode === 'reward_desc') {
       return diamondsOf(right) - diamondsOf(left)
@@ -461,6 +467,23 @@ export function providerVia(offer, providers = []) {
   return String(match?.name || id).trim();
 }
 
+/** What the server says a task takes. Nothing is worked out here. */
+function guidanceOf(input) {
+  const first = input.firstPayout && typeof input.firstPayout === 'object' ? input.firstPayout : null;
+  const firstDiamonds = Math.floor(finiteNumber(first?.diamonds) || 0);
+  const holdDays = Math.floor(finiteNumber(input.holdDays) || 0);
+  return {
+    effort: Object.hasOwn(EFFORT_LABELS, String(input.effort)) ? String(input.effort) : '',
+    firstPayout: firstDiamonds > 0 && first.title ? { title: String(first.title), diamonds: firstDiamonds } : null,
+    warnings: Array.isArray(input.warnings) ? input.warnings.map(String) : [],
+    toDo: Array.isArray(input.toDo) ? input.toDo.map(String).filter(Boolean) : [],
+    moneyTask: Boolean(input.moneyTask),
+    holdDays: holdDays > 0 ? holdDays : null,
+    deviceMatch: input.deviceMatch !== false,
+    paidBefore: Boolean(input.paidBefore),
+  };
+}
+
 export function normalizeOfferRow(input, providers = []) {
   if (!input || typeof input !== 'object') return null;
   const id = String(input.id || '').trim();
@@ -525,6 +548,7 @@ export function normalizeOfferRow(input, providers = []) {
     inProgress: Boolean(input.inProgress || input.in_progress),
     featured: Boolean(input.featured),
     recommended: Boolean(input.recommended),
+    ...guidanceOf(input),
     payoutBoosted: Boolean(input.payoutBoosted),
     previousPayoutDiamonds,
     endingSoon: Boolean(input.endingSoon),
@@ -574,6 +598,8 @@ export function readFeedPayload(payload) {
     title: String(row?.title || 'Offer'),
     diamonds: Math.max(0, Math.floor(finiteNumber(row?.payoutDiamonds ?? row?.diamonds) || 0)),
     status: String(row?.status || 'credited'),
+    stage: String(row?.stage || ''),
+    stageNote: String(row?.stageNote || ''),
     completedAt: row?.completedAt || row?.createdAt || row?.created_at || '',
     createdAt: row?.createdAt || row?.completedAt || row?.created_at || '',
     providerName: providerVia(row, providers),
@@ -605,6 +631,9 @@ export function readFeedPayload(payload) {
       typicalCreditMinutes: finiteNumber(row?.typicalCreditMinutes) ?? matchedOffer?.typicalCreditMinutes ?? null,
       canClaimMissing: Boolean(row?.canClaimMissing),
       claimSubmitted: Boolean(row?.claimSubmitted),
+      stage: String(row?.stage || ''),
+      stageNote: String(row?.stageNote || ''),
+      releaseAt: row?.releaseAt || null,
       milestones: Array.isArray(row?.milestones) && row.milestones.length > 0
         ? row.milestones
         : (matchedOffer?.milestones || []),
@@ -669,6 +698,7 @@ export function readFeedPayload(payload) {
   const anomalies = asList(source.anomalies);
   return {
     userId: String(source.userId || ''),
+    saved: source.savedKnown === true && Array.isArray(source.saved) ? source.saved.map(String) : null,
     featured: featuredRow && keepFeedOffer(featuredRow) ? featuredRow : marked.find(isFeaturedPlayerSurvey) || null,
     offers: pinFeaturedSurvey(sortOffers(marked, DEFAULT_SORT_ID)),
     pending,

@@ -7,6 +7,9 @@
  *   3. then paid first-touch traffic (/hub/training, unchanged),
  *   4. then a referral flow (friend, arena or club code, promo token or code,
  *      Reddit offer) keeps the club lobby it always had,
+ * Since 2026-12-25 a brand-new player with no referral sees /hub/welcome first
+ * (CLAUDE.md 10.73, firstStops.mjs newPlayerFirstScreen); these stay the rule
+ * for where they continue.
  *   5. every other brand-new player lands on the Academy home with
  *      welcome=signup: Lesson 1 first, and a Skip To The World Hub button.
  * A provider sign-in (/auth/callback) applies step 5 only to an account
@@ -18,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isInvitedDestination, newPlayerFirstScreen, playerHasReferral } from '../src/lib/firstStops.mjs';
 import vm from 'node:vm';
 
 import {
@@ -79,7 +83,9 @@ test('only an account created in the last half hour is brand new', () => {
   assert.equal(isBrandNewAccount(null, now), false);
 });
 
-test('the callback sends only a brand-new, unreferred account to the Academy', () => {
+// 2026-12-25 (owner): a brand-new account with no referral code goes straight to
+// the tutorial and the Welcome Aboard card (/hub/welcome), not to the Academy.
+test('the callback sends only a brand-new, unreferred account to the welcome page', () => {
   const callback = read('pages/auth/callback.js');
   assert.match(callback, /import \{ ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral \}/);
   const start = callback.indexOf('const brandNewAcademyStart =');
@@ -94,19 +100,21 @@ test('the callback sends only a brand-new, unreferred account to the Academy', (
   const run = ({ user, nextPath = null, inviteDest = null, needsPhone = false, paid = false, query = {} }) => vm.runInNewContext(`${block}\ndest`, {
     user, nextPath, inviteDest, newPlayerNeedsPhone: needsPhone, isCommanderOrigin: false, encodeURIComponent,
     router: { query },
-    ACADEMY_SIGNUP_NEXT, isBrandNewAccount, signupCameFromReferral, defaultSignupNext,
+    ACADEMY_SIGNUP_NEXT, newPlayerFirstScreen, isInvitedDestination, playerHasReferral, isBrandNewAccount, signupCameFromReferral, defaultSignupNext,
     firstTouchMetadata: () => (paid ? { utm_medium: 'paid' } : null),
     isSafeRelativePath: (p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//'),
     safeClubArenaPath: (p) => (p?.startsWith('/hub/club-arena/') ? p : null),
   });
-  assert.equal(run({ user: fresh }), ACADEMY_SIGNUP_NEXT);
-  assert.equal(run({ user: fresh, needsPhone: true }), `/hub/verify-phone?welcome=1&next=${encodeURIComponent(ACADEMY_SIGNUP_NEXT)}`);
+  assert.equal(run({ user: fresh }), '/hub/welcome');
+  assert.equal(run({ user: fresh, needsPhone: true }), '/hub/welcome', 'the welcome page comes before the phone offer');
   assert.equal(run({ user: old }), '/hub', 'a returning player keeps the World Hub');
   assert.equal(run({ user: referred }), '/hub', 'a referral signup keeps its old destination');
   assert.equal(run({ user: fresh, query: { signup_referral: 'ABC' } }), '/hub');
-  assert.equal(run({ user: fresh, nextPath: '/hub/series/1' }), '/hub/series/1');
+  assert.equal(run({ user: fresh, nextPath: '/hub/series/1' }), '/hub/welcome?next=%2Fhub%2Fseries%2F1', 'the welcome comes first and remembers where they were headed');
+  assert.equal(run({ user: { ...fresh, user_metadata: { club_join_path: '/hub/club-arena/' } }, nextPath: '/hub/club-arena/' }), '/hub/welcome?next=%2Fhub%2Fclub-arena%2F', 'a plain Club Arena address is not a referral');
+  assert.equal(run({ user: old, nextPath: '/hub/series/1' }), '/hub/series/1');
   assert.equal(run({ user: fresh, inviteDest: club }), club);
-  assert.equal(run({ user: fresh, paid: true }), '/hub/training');
+  assert.equal(run({ user: fresh, paid: true }), '/hub/welcome?next=%2Fhub%2Ftraining', 'an ad keeps its promised page');
 });
 
 test('the signup page passes every referral signal to the rule', () => {

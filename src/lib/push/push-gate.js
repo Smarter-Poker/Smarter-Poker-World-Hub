@@ -205,7 +205,7 @@ export default { loadGateContext, gateDecision, needsDailyCount, countSentToday,
 function attentionTopic(key) {
     if (['like','comment','new_follow','friend_request','friend_accept','mention'].includes(key)) return 'social';
     if (['live','video_library_upload'].includes(key)) return 'streams';
-    if (['academy_reminder','personal_assistant_review_due','personal_assistant_weekly_digest','daily_challenge','nightly_invites'].includes(key)) return 'reminders';
+    if (['academy_reminder','micro_task_reminder','personal_assistant_review_due','personal_assistant_weekly_digest','daily_challenge','nightly_invites'].includes(key)) return 'reminders';
     return null;
 }
 

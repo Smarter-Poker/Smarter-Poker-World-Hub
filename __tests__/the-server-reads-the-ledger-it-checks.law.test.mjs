@@ -63,6 +63,9 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/adapters/offery.mjs',
       '../../../src/lib/offerwall/providers.mjs',
       '../../../src/lib/offerwall/launchInspect.mjs',
+      '../../../src/lib/offerwall/samePerson.mjs',
+      '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
     ],
   });
   const res = fakeRes();
