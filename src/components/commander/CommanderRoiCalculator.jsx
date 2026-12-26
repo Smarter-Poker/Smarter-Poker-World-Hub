@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../../lib/commanderPlans.mjs';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 /**
  * First-year cost estimator. The room types what it pays or was quoted; our
@@ -26,6 +27,13 @@ export default function CommanderRoiCalculator() {
   const [setup, setSetup] = useState('');
   const [planIndex, setPlanIndex] = useState(PLANS.length - 1);
   const [proposalCopied, setProposalCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const plan = PLANS[planIndex];
   const currentFirstYear = amount(setup) + amount(monthly) * 12;
@@ -47,11 +55,24 @@ export default function CommanderRoiCalculator() {
       '3. Point Lobby Smart TVs To Your Synced Cloud Display URL.',
       '4. Embed Free Zero-Cookie Schedule Widgets On Your Room Website.',
     ].join('\n');
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(proposal).catch(() => {});
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(proposal).catch(() => {});
+      } else if (typeof document !== 'undefined') {
+        const ta = document.createElement('textarea');
+        ta.value = proposal;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+    } catch (_e) {
+      // Clipboard blocked
     }
+    trackSeoFunnelEvent('club_commander_roi_proposal_copied', { plan: plan.name, savings: Math.round(difference) });
     setProposalCopied(true);
-    setTimeout(() => setProposalCopied(false), 2500);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setProposalCopied(false), 2500);
   };
 
   return (
@@ -181,6 +202,7 @@ export default function CommanderRoiCalculator() {
         <button
           type="button"
           onClick={handleCopyProposal}
+          data-testid="commander-roi-copy-proposal-btn"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -196,6 +218,29 @@ export default function CommanderRoiCalculator() {
           }}
         >
           {proposalCopied ? 'Copied 1-Page Executive Proposal' : 'Copy 1-Page Executive Proposal'}
+        </button>
+        <button
+          type="button"
+          data-testid="commander-roi-print-proposal-btn"
+          onClick={() => {
+            trackSeoFunnelEvent('club_commander_roi_proposal_printed', { plan: plan.name });
+            if (typeof window !== 'undefined') window.print();
+          }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            minHeight: 44,
+            padding: '10px 18px',
+            background: '#06101f',
+            color: '#cbd5e1',
+            border: '1px solid rgba(148, 184, 224, 0.4)',
+            fontWeight: 700,
+            fontSize: 14,
+            borderRadius: 0,
+            cursor: 'pointer',
+          }}
+        >
+          Print GM Proposal
         </button>
       </div>
     </section>
