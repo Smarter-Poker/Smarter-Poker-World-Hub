@@ -34,6 +34,12 @@ const CHECKS = [
       : ['scripts/seo/audit-live-schema-and-ttfb.mjs'],
   },
   {
+    name: 'Sitemap Freshness Audit',
+    args: dryRun
+      ? ['scripts/seo/audit-sitemap-freshness.mjs', '--dry-run']
+      : ['scripts/seo/audit-sitemap-freshness.mjs'],
+  },
+  {
     name: 'Organic Conversion Report',
     args: dryRun
       ? ['scripts/seo/organic-conversion-report.mjs', '--dry-run']

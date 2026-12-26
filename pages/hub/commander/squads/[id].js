@@ -3,7 +3,7 @@
  * View and manage a specific squad
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { supabase } from '../../../../src/lib/supabase';
@@ -12,6 +12,7 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { extractSquadFromPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
+import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   ChevronLeft,
   Users,
@@ -25,21 +26,41 @@ import {
   Play,
   Trash2,
   AlertCircle,
+  AlertTriangle,
   Share2
 } from 'lucide-react';
 
-function MemberCard({ member, onRemove, canRemove }) {
+function isConfirmedMember(member) {
+  return ['confirmed', 'joined', 'accepted', 'active'].includes(
+    String(member?.status || member?.member_status || '').toLowerCase()
+  );
+}
+
+function MemberCard({ member, leaderId, onRemove, canRemove }) {
   const statusColors = {
     confirmed: 'bg-[#10B981]/10 text-[#10B981]',
+    joined: 'bg-[#10B981]/10 text-[#10B981]',
+    accepted: 'bg-[#10B981]/10 text-[#10B981]',
+    active: 'bg-[#10B981]/10 text-[#10B981]',
     pending: 'bg-[#22D3EE]/10 text-[#22D3EE]',
+    invited: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     declined: 'bg-[#EF4444]/10 text-[#EF4444]'
   };
+
+  const memberIdentity = member.player_id || member.user_id || member.id;
+  const memberIsLeader = Boolean(
+    member.is_leader
+    || (leaderId && memberIdentity && String(memberIdentity) === String(leaderId))
+  );
+  const avatarUrl = member.avatar_url || member.profiles?.avatar_url || null;
+  const displayName = member.display_name || member.profiles?.display_name || 'Player';
+  const statusKey = String(member.status || member.member_status || 'pending').toLowerCase();
 
   return (
     <div className="flex items-center justify-between p-3 bg-[#132240] rounded-lg border border-[#445E77]">
       <div className="flex items-center gap-3">
-        {member.profiles?.avatar_url ? (
-          <img src={member.profiles.avatar_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{ borderRadius: '50%' }} />
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{ borderRadius: '50%' }} />
         ) : (
           <div className="w-10 h-10 rounded-full bg-[#22D3EE]/10 flex items-center justify-center">
             <Users className="w-5 h-5 text-[#22D3EE]" />
@@ -47,20 +68,21 @@ function MemberCard({ member, onRemove, canRemove }) {
         )}
         <div>
           <p className="font-medium text-white">
-            {member.profiles?.display_name || 'Player'}
-            {member.is_leader && (
+            {displayName}
+            {memberIsLeader && (
               <span className="ml-2 text-xs text-[#22D3EE] font-normal">(Leader)</span>
             )}
           </p>
-          <span className={`text-xs px-2 py-0.5 rounded ${statusColors[member.status] || statusColors.pending}`}>
-            {member.status || 'pending'}
+          <span className={`text-xs px-2 py-0.5 rounded capitalize ${statusColors[statusKey] || statusColors.pending}`}>
+            {statusKey}
           </span>
         </div>
       </div>
-      {canRemove && !member.is_leader && (
+      {canRemove && !memberIsLeader && memberIdentity && (
         <button
           type="button"
-          onClick={() => onRemove(member.player_id)}
+          aria-label={`Remove ${displayName}`}
+          onClick={() => onRemove(memberIdentity, displayName)}
           className="p-2 text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
         >
           <X className="w-4 h-4" />
@@ -76,11 +98,12 @@ export default function SquadDetailPage() {
   const squadId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
 
   const [loading, setLoading] = useState(true);
-  const [squad, setSquad] = useState(null);
+  const [rawSquad, setRawSquad] = useState(null);
   const [userId, setUserId] = useState(null);
   const [copied, setCopied] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null);
 
   const authRedirectPath = squadId
     ? `/hub/commander/squads/${encodeURIComponent(squadId)}`
@@ -88,9 +111,24 @@ export default function SquadDetailPage() {
   const { user: authUser, checking: authChecking } = useRequireAuth(authRedirectPath);
   useTrainingBus('squad-detail');
 
+  const viewerId = authUser?.id || userId || null;
+
+  const squad = useMemo(() => {
+    if (!rawSquad) return null;
+    const rawMembers = Array.isArray(rawSquad.members)
+      ? rawSquad.members
+      : (Array.isArray(rawSquad.commander_waitlist_group_members) ? rawSquad.commander_waitlist_group_members : []);
+    return normalizeSquadRecord({ ...rawSquad, members: rawMembers }, viewerId);
+  }, [rawSquad, viewerId]);
+
   const resolveBearerToken = useCallback(async () => {
     const fresh = await getFreshAccessToken().catch(() => null);
     return fresh || getAccessToken() || null;
+  }, []);
+
+  const showTransientError = useCallback((msg) => {
+    setError(msg);
+    setTimeout(() => setError(null), 4000);
   }, []);
 
   const fetchSquad = useCallback(async (maybeSignal) => {
@@ -108,9 +146,9 @@ export default function SquadDetailPage() {
       const data = await res.json().catch(() => ({}));
       if (signal?.aborted) return;
 
-      const normalized = extractSquadFromPayload(data);
-      if (res.ok && data?.success && normalized) {
-        setSquad(normalized);
+      const extracted = extractSquadFromPayload(data) || data?.data?.squad || data?.squad || null;
+      if (res.ok && data?.success && extracted) {
+        setRawSquad(extracted);
         setError(null);
       } else {
         setError(data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Squad Not Found');
@@ -156,13 +194,16 @@ export default function SquadDetailPage() {
   }
 
   async function handleShare() {
-    if (!squad) return;
-    const shareUrl = squad.invite_code
-      ? `${window.location.origin}/hub/commander/squads/join/${encodeURIComponent(squad.invite_code)}`
-      : `${window.location.origin}/hub/commander/squads/${encodeURIComponent(squadId)}`;
+    if (!squad?.invite_code) {
+      showTransientError('Invite Code Unavailable For This Squad');
+      return;
+    }
+
+    const shareUrl = `${window.location.origin}/hub/commander/squads/join/${encodeURIComponent(squad.invite_code)}`;
+    const venueLabel = squad.venue_name || squad.poker_venues?.name || 'Poker Room';
     const shareData = {
       title: squad.name || 'Join My Squad',
-      text: `Join my poker squad for ${squad.stakes} ${squad.game_type?.toUpperCase()}${squad.poker_venues?.name ? ` at ${squad.poker_venues.name}` : ''}!`,
+      text: `Join My Poker Squad For ${squad.stakes || ''} ${(squad.game_type || 'NLH').toUpperCase()} At ${venueLabel}!`,
       url: shareUrl,
     };
 
@@ -175,6 +216,7 @@ export default function SquadDetailPage() {
         setTimeout(() => setCopied(false), 2000);
       }
     } catch (err) {
+      if (err?.name === 'AbortError') return;
       console.warn('Share failed:', err);
     }
   }
@@ -199,108 +241,117 @@ export default function SquadDetailPage() {
         busEmit.dataMutated('squads');
         fetchSquad();
       } else {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Failed To Join Waitlist';
-        setError(msg);
-        setTimeout(() => setError(null), 4000);
+        showTransientError(data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || 'Failed To Join Waitlist');
       }
     } catch (err) {
       console.warn('Join waitlist failed:', err);
-      setError('Failed To Join Waitlist');
-      setTimeout(() => setError(null), 4000);
+      showTransientError('Failed To Join Waitlist');
     } finally {
       setActionLoading(false);
     }
   }
 
-  async function handleRemoveMember(memberId) {
-    if (!memberId || !squadId || !confirm('Remove this member from the squad?')) return;
+  function requestRemoveMember(memberId, memberName = 'This Member') {
+    if (!memberId || !squadId) return;
+    setConfirmModal({
+      title: 'Remove Squad Member',
+      message: `Remove ${memberName} From The Squad?`,
+      confirmLabel: 'Remove Member',
+      onConfirm: async () => {
+        setConfirmModal(null);
+        setActionLoading(true);
+        try {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(String(memberId))}`, {
+            method: 'DELETE',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
 
-    setActionLoading(true);
-    setError(null);
-    try {
-      const token = await resolveBearerToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(String(memberId))}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        busEmit.dataMutated('squads');
-        fetchSquad();
-      } else {
-        setError(data?.error?.message || 'Failed To Remove Member');
-        setTimeout(() => setError(null), 4000);
-      }
-    } catch (err) {
-      console.warn('Remove member failed:', err);
-      setError('Failed To Remove Member');
-      setTimeout(() => setError(null), 4000);
-    } finally {
-      setActionLoading(false);
-    }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.success) {
+            showTransientError(data?.error?.message || 'Failed To Remove Member');
+            return;
+          }
+          busEmit.dataMutated('squads');
+          fetchSquad();
+        } catch (err) {
+          console.warn('Remove member failed:', err);
+          showTransientError('Failed To Remove Member');
+        } finally {
+          setActionLoading(false);
+        }
+      },
+    });
   }
 
-  async function handleDisbandSquad() {
-    if (!squadId || !confirm('Are you sure you want to disband this squad? This cannot be undone.')) return;
+  function requestDisbandSquad() {
+    if (!squadId) return;
+    setConfirmModal({
+      title: 'Disband Squad',
+      message: 'Disband This Squad Permanently? This Action Cannot Be Undone.',
+      confirmLabel: 'Disband Squad',
+      onConfirm: async () => {
+        setConfirmModal(null);
+        setActionLoading(true);
+        try {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}`, {
+            method: 'DELETE',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ player_id: viewerId }),
+          });
 
-    setActionLoading(true);
-    setError(null);
-    try {
-      const token = await resolveBearerToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ player_id: userId }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        busEmit.dataMutated('squads');
-        router.push('/hub/commander/squads');
-      } else {
-        setError(data?.error?.message || 'Failed To Disband Squad');
-        setTimeout(() => setError(null), 4000);
-      }
-    } catch (err) {
-      console.warn('Disband failed:', err);
-      setError('Failed To Disband Squad');
-      setTimeout(() => setError(null), 4000);
-    } finally {
-      setActionLoading(false);
-    }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.success) {
+            showTransientError(data?.error?.message || 'Failed To Disband Squad');
+            return;
+          }
+          busEmit.dataMutated('squads');
+          router.push('/hub/commander/squads');
+        } catch (err) {
+          console.warn('Disband failed:', err);
+          showTransientError('Failed To Disband Squad');
+        } finally {
+          setActionLoading(false);
+        }
+      },
+    });
   }
 
-  async function handleLeaveSquad() {
-    if (!squadId || !confirm('Leave this squad?')) return;
+  function requestLeaveSquad() {
+    if (!squadId) return;
+    setConfirmModal({
+      title: 'Leave Squad',
+      message: 'Leave This Squad And Release Your Spot?',
+      confirmLabel: 'Leave Squad',
+      onConfirm: async () => {
+        setConfirmModal(null);
+        setActionLoading(true);
+        try {
+          const token = await resolveBearerToken();
+          const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/leave`, {
+            method: 'POST',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
 
-    setActionLoading(true);
-    setError(null);
-    try {
-      const token = await resolveBearerToken();
-      const res = await fetch(`/api/commander/squads/${encodeURIComponent(squadId)}/leave`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        busEmit.dataMutated('squads');
-        router.push('/hub/commander/squads');
-      } else {
-        setError(data?.error?.message || 'Failed To Leave Squad');
-        setTimeout(() => setError(null), 4000);
-      }
-    } catch (err) {
-      console.warn('Leave failed:', err);
-      setError('Failed To Leave Squad');
-      setTimeout(() => setError(null), 4000);
-    } finally {
-      setActionLoading(false);
-    }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.success) {
+            showTransientError(data?.error?.message || 'Failed To Leave Squad');
+            return;
+          }
+          busEmit.dataMutated('squads');
+          router.push('/hub/commander/squads');
+        } catch (err) {
+          console.warn('Leave failed:', err);
+          showTransientError('Failed To Leave Squad');
+        } finally {
+          setActionLoading(false);
+        }
+      },
+    });
   }
 
   const pageHead = (
@@ -349,20 +400,23 @@ export default function SquadDetailPage() {
     );
   }
 
-  const members = squad?.commander_waitlist_group_members || [];
-  const confirmedCount = members.filter((m) => m.status === 'confirmed').length;
-  const isLeader = Boolean(userId && String(squad?.leader_id) === String(userId));
-  const isMember = Boolean(userId && members.some((m) => String(m.player_id) === String(userId)));
-  const groupStatus = squad?.group_status || 'forming';
-  const isManageable = groupStatus === 'forming' || groupStatus === 'waiting';
-  const canJoinWaitlist = groupStatus === 'forming' && confirmedCount >= 2;
+  const members = squad?.members || squad?.commander_waitlist_group_members || [];
+  const confirmedCount = members.filter(isConfirmedMember).length;
+  const squadStatus = squad?.status || squad?.group_status || 'forming';
+  const leaderId = squad?.leader_id || squad?.created_by || null;
+  const isLeader = Boolean(squad?.is_leader || (viewerId && leaderId && String(leaderId) === String(viewerId)));
+  const isMember = members.some((m) => viewerId && String(m.player_id || m.user_id || m.id) === String(viewerId));
+  const canJoinWaitlist = squadStatus === 'forming' && confirmedCount >= 2;
+  const hasInviteCode = Boolean(squad?.invite_code);
 
   const statusColors = {
     forming: 'bg-[#22D3EE]/10 text-[#22D3EE]',
+    submitted: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     waiting: 'bg-[#22D3EE]/10 text-[#22D3EE]',
     called: 'bg-[#10B981]/10 text-[#10B981]',
     seated: 'bg-[#10B981]/10 text-[#10B981]',
-    expired: 'bg-[#445E77]/10 text-[#8FA6BE]'
+    expired: 'bg-[#445E77]/10 text-[#8FA6BE]',
+    cancelled: 'bg-[#445E77]/10 text-[#8FA6BE]',
   };
 
   return (
@@ -380,9 +434,11 @@ export default function SquadDetailPage() {
 
         {/* Header */}
         <div className="cmd-back-row">
-          <button type="button" className="cmd-back-link"
+          <button
+            type="button"
+            className="cmd-back-link"
             onClick={() => router.push('/hub/commander/squads')}
-            >
+          >
             <ChevronLeft className="w-5 h-5 text-[#9FB3C8]" aria-hidden="true" />
             <span>Back</span>
           </button>
@@ -393,19 +449,21 @@ export default function SquadDetailPage() {
               <div className="flex items-center gap-3">
                 <div>
                   <h1 className="text-xl font-bold text-white">{squad?.name || 'Squad'}</h1>
-                  <span className={`text-xs px-2 py-0.5 rounded capitalize ${statusColors[groupStatus] || statusColors.forming}`}>
-                    {groupStatus}
+                  <span className={`text-xs px-2 py-0.5 rounded capitalize ${statusColors[squadStatus] || statusColors.forming}`}>
+                    {squadStatus}
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                aria-label="Share Squad"
-                onClick={handleShare}
-                className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-              >
-                <Share2 className="w-5 h-5 text-[#9FB3C8]" />
-              </button>
+              {hasInviteCode && (
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share Squad Invite"
+                  className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
+                >
+                  <Share2 className="w-5 h-5 text-[#9FB3C8]" />
+                </button>
+              )}
             </div>
           </div>
         </header>
@@ -420,10 +478,10 @@ export default function SquadDetailPage() {
                 </p>
                 <p className="text-[#9FB3C8] flex items-center gap-1 mt-1">
                   <MapPin className="w-4 h-4" />
-                  {squad?.poker_venues?.name || squad?.venue_name || 'Poker Room'}
+                  {squad?.venue_name || squad?.poker_venues?.name || 'Poker Room'}
                 </p>
               </div>
-              {squad?.position && groupStatus === 'waiting' && (
+              {squad?.position && (squadStatus === 'waiting' || squadStatus === 'submitted') && (
                 <div className="text-right">
                   <p className="text-2xl font-bold text-[#22D3EE]">#{squad.position}</p>
                   <p className="text-sm text-[#9FB3C8]">In Line</p>
@@ -431,16 +489,16 @@ export default function SquadDetailPage() {
               )}
             </div>
 
-            {squad?.estimated_wait && groupStatus === 'waiting' && (
+            {squad?.estimated_wait && (squadStatus === 'waiting' || squadStatus === 'submitted') && (
               <div className="flex items-center gap-2 mt-3 text-sm text-[#9FB3C8]">
                 <Clock className="w-4 h-4" />
-                Estimated Wait: ~{squad.estimated_wait} Min
+                Estimated Wait: {squad.estimated_wait} Min
               </div>
             )}
           </div>
 
           {/* Invite Code */}
-          {squad?.invite_code && isManageable && (
+          {squadStatus === 'forming' && hasInviteCode && (
             <div className="bg-[#22D3EE]/5 rounded-xl p-4">
               <p className="text-sm text-[#9FB3C8] mb-2">Share This Code With Friends</p>
               <div className="flex items-center gap-3">
@@ -449,8 +507,8 @@ export default function SquadDetailPage() {
                 </div>
                 <button
                   type="button"
-                  aria-label="Copy Invite Code"
                   onClick={handleCopyCode}
+                  aria-label="Copy Invite Code"
                   className="cmd-btn cmd-btn-primary p-3"
                 >
                   {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
@@ -466,17 +524,18 @@ export default function SquadDetailPage() {
               Members ({confirmedCount}/{members.length})
             </h2>
             <div className="space-y-2">
-              {members.map(member => (
+              {members.map((member, index) => (
                 <MemberCard
-                  key={member.id || member.player_id}
+                  key={member.id || member.player_id || member.user_id || index}
                   member={member}
-                  canRemove={isLeader && isManageable}
-                  onRemove={handleRemoveMember}
+                  leaderId={leaderId}
+                  canRemove={isLeader && squadStatus === 'forming'}
+                  onRemove={requestRemoveMember}
                 />
               ))}
             </div>
 
-            {isLeader && isManageable && (
+            {isLeader && squadStatus === 'forming' && hasInviteCode && (
               <button
                 type="button"
                 onClick={handleShare}
@@ -490,7 +549,8 @@ export default function SquadDetailPage() {
 
           {/* Actions */}
           <div className="space-y-3">
-            {isLeader && groupStatus === 'forming' && canJoinWaitlist && (
+            {/* Join Waitlist Button - for leader when confirmed threshold reached */}
+            {isLeader && squadStatus === 'forming' && canJoinWaitlist && (
               <button
                 type="button"
                 onClick={handleJoinWaitlist}
@@ -508,10 +568,12 @@ export default function SquadDetailPage() {
               </button>
             )}
 
-            {isLeader && groupStatus === 'forming' && !canJoinWaitlist && (
+            {/* Waiting for confirmations message */}
+            {isLeader && squadStatus === 'forming' && !canJoinWaitlist && (
               <div className="bg-[#22D3EE]/10 rounded-xl p-4 text-center">
                 <p className="text-[#22D3EE] font-medium">
-                  Waiting For {Math.max(1, members.length - confirmedCount)} Member(S) To Confirm
+                  Waiting For {Math.max(1, members.length - confirmedCount)}{' '}
+                  {Math.max(1, members.length - confirmedCount) === 1 ? 'Member' : 'Members'} To Confirm
                 </p>
                 <p className="text-sm text-[#9FB3C8] mt-1">
                   Need At Least 2 Confirmed Members To Join Waitlist
@@ -519,10 +581,11 @@ export default function SquadDetailPage() {
               </div>
             )}
 
-            {isMember && !isLeader && isManageable && (
+            {/* Leave Squad Button - for non-leaders */}
+            {isMember && !isLeader && squadStatus === 'forming' && (
               <button
                 type="button"
-                onClick={handleLeaveSquad}
+                onClick={requestLeaveSquad}
                 disabled={actionLoading}
                 className="cmd-btn cmd-btn-secondary w-full h-12"
               >
@@ -530,10 +593,11 @@ export default function SquadDetailPage() {
               </button>
             )}
 
-            {isLeader && isManageable && (
+            {/* Disband Squad Button - for leader only */}
+            {isLeader && squadStatus === 'forming' && (
               <button
                 type="button"
-                onClick={handleDisbandSquad}
+                onClick={requestDisbandSquad}
                 disabled={actionLoading}
                 className="w-full h-12 border border-[#EF4444] text-[#EF4444] font-medium rounded-xl hover:bg-[#EF4444]/5 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
@@ -568,6 +632,52 @@ export default function SquadDetailPage() {
             </section>
           )}
         </main>
+
+        {/* Non-Blocking Styled Confirmation Modal */}
+        {confirmModal && (
+          <div
+            className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="squad-confirm-modal-title"
+            onClick={() => !actionLoading && setConfirmModal(null)}
+          >
+            <div
+              className="w-full max-w-md cmd-panel p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-11 h-11 bg-[#EF4444]/10 rounded-full flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-[#EF4444]" />
+                </div>
+                <h2 id="squad-confirm-modal-title" className="text-lg font-bold text-white">
+                  {confirmModal.title}
+                </h2>
+              </div>
+              <p className="text-sm text-[#BDD0E2] mb-6">
+                {confirmModal.message}
+              </p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => setConfirmModal(null)}
+                  className="cmd-btn cmd-btn-secondary flex-1 h-11 justify-center"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={confirmModal.onConfirm}
+                  className="cmd-btn cmd-btn-danger flex-1 h-11 justify-center"
+                >
+                  {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : confirmModal.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
     </CommanderPageShell>

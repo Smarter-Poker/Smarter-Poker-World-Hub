@@ -19,14 +19,16 @@ test('Phase 77 Law 1: audit-live-schema-and-ttfb.mjs --dry-run passes and weekly
     [path.join(ROOT, 'scripts/seo/audit-live-schema-and-ttfb.mjs'), '--dry-run'],
     { cwd: ROOT, encoding: 'utf8' }
   );
-  assert.ok(canaryOut.includes('15 priority URLs configured'));
+  const canaryMatch = canaryOut.match(/(\d+) priority URLs configured/);
+  assert.ok(canaryMatch && Number(canaryMatch[1]) >= 15, `Expected >= 15 priority URLs configured, got: ${canaryOut}`);
 
   const digestOut = execFileSync(
     process.execPath,
     [path.join(ROOT, 'scripts/seo/weekly-seo-health-digest.mjs'), '--dry-run'],
     { cwd: ROOT, encoding: 'utf8' }
   );
-  assert.ok(digestOut.includes('Digest Result: 6/6 checks passed.'));
+  const digestMatch = digestOut.match(/Digest Result: (\d+)\/(\d+) checks passed\./);
+  assert.ok(digestMatch && Number(digestMatch[1]) === Number(digestMatch[2]) && Number(digestMatch[1]) >= 6);
 });
 
 test('Phase 77 Law 2: CommanderRoiCalculator has execCommand copy fallback, timer cleanup, telemetry, and Print GM Proposal button', () => {

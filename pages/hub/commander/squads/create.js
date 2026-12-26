@@ -255,7 +255,7 @@ export default function CreateSquadPage() {
                           <p className="font-medium text-white">{venue.name}</p>
                           <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
                             <MapPin className="w-4 h-4" />
-                            {venue.city}
+                            {[venue.city, venue.state].filter(Boolean).join(', ') || 'Live Poker Venue'}
                           </p>
                         </div>
                         {isSelected && (

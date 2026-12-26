@@ -259,3 +259,80 @@ summaries. The live agent statement card and stored messages are unchanged.
 The real bubble test in `__tests__/messenger-reliability-incident-controls.test.mjs`
 failed on the old span. It checks all three layouts, the original figures,
 deleted messages and ordinary text in the Build Safety Gate.
+
+
+## 2026-12-25: Mobile Smarter.Poker Official readability, stacked header, cashier bar, and scroll/copy hardening
+
+**What people saw.** On mobile (`375px`–`390px` phones), opening a message from
+**Smarter.Poker Official** (`@smarterpoker`, `2d1cd6c3-5700-4af9-a271-d4863fdab20d`)
+left only ~80px of readable message height:
+
+1. The chat header consumed ~240px because `"Smarter.Poker Official"`,
+   `"@smarterpoker"`, `"Owner Of ..."`, and `"Offline"` wrapped mid-word into
+   11 vertical lines (`Smart / er.Pok / er / Officia / l`) beside four 40px
+   action buttons.
+2. Below the header, the Kings Club cashier strip (`Kings Club · Player`,
+   `0 Chips`, `Send Chips`, `Claim Back`) consumed ~64px on an automated
+   official platform account.
+3. Below the cashier strip, `Jump To First Unread` consumed ~52px even when the
+   thread had just opened anchored at that unread message.
+4. Opening a tall multi-line message (such as a database-routed Bug Report or
+   operational alert) jumped straight to `scrollHeight` (showing only the last
+   3 footer lines), `ResizeObserver` + async `LinkPreviewCard` mounts snapped
+   the scroll position back to the bottom during touch drag, side-by-side
+   timestamps pinched mobile bubble width to 70%, and routed Bug Reports lacked
+   one-tap copy controls (while mobile long-press cleared text selection to open
+   the emoji picker).
+
+**Causes and how each got in.**
+
+| # | Cause | How it got in |
+|---|---|---|
+| 1 | `[data-messenger-chat-header]` switched the account name to `whiteSpace: 'normal'` with `overflowWrap: 'anywhere'` whenever `account.alias` existed, while rendering four 40px action buttons (`Search`, `Voice Call`, `Video Call`, `Info`) on the right. Both floating docks (`.dock-conversation strong:has(a)`) and Club Arena's `.dock-chat-person small` also used `overflow-wrap: anywhere`. | Mid-word wrapping was added so long aliases would not clip on desktop, without measuring the ~70px column left between the mobile avatar/back button and four 40px header icons at 375px. |
+| 2 | `messengerAccounts.mjs` attached `row.kingsManager` to every non-group, non-accounting DM peer when the viewer managed Kings Club, and `enrichMessengerClubRelationships` queried club roles for every DM peer. `dockAccount` and `MessengerChips` in both World Hub and Club Arena trusted those fields without excluding platform service accounts (`Smarter.Poker Official` and `Smarter.Poker Support`). | `Smarter.Poker Official` is a real `public.profiles` row with club memberships for operational postings, so generic DM enrichment treated it like a human Kings Club player. |
+| 3 | `loadMessages` set `firstUnreadMessageId` even when `target === result.firstUnreadMessageId`, and `<div key="continuity-bar">` rendered its padded wrapper even when all three continuity buttons were falsy. | `continuity-bar` was keyed unconditionally for DOM reconciliation safety without gating the container on at least one active continuity action. |
+| 4 | Initial scroll placement (`placeViewport` in `pages/hub/messenger.js` and `load` in both `MessengerChat.jsx` docks) unconditionally set `scrollTop = scrollHeight` when opening without an explicit saved offset, and `ResizeObserver` re-pinned `scrollTop = scrollHeight` while `stickToBottomRef.current` stayed true (including during touch drag or when `LinkPreviewCard` mounted 300ms later on `/admin` URLs inside Bug Reports). | Bottom-pinning was written for short 1-2 line chat bubbles, not 20-line operational reports taller than a mobile viewport. |
+| 5 | Routed Bug Reports (`fn_route_bug_report_to_owner`, `Record: live_help_tickets` / `user_feedback`) arrived as plain text from `2d1cd6c3-5700-4af9-a271-d4863fdab20d`, while `MessageBubble` long-press cleared native iOS selection after 400ms to open reactions. | `ReliabilityIncidentControls` (`Copy Agent Handoff`) was built for `media_metadata.kind = 'reliability_incident'`, leaving database-routed Bug Reports from the same platform sender without a one-tap copy button on mobile. |
+
+**Fixes (World Hub & Club Arena).**
+
+- `src/components/messenger/dock/dockState.mjs` (World Hub) and
+  `src/components/messenger/dock/messengerDock.mjs` (Club Arena): canonical
+  `OFFICIAL_MESSENGER_IDS` (`2d1cd6c3-5700-4af9-a271-d4863fdab20d`,
+  `7f5b582a-b07e-40c6-81cc-35fbfd74b885`) and `isOfficialMessengerAccount()`;
+  `dockAccount()` never attaches `adminPath` to official platform accounts.
+- `src/lib/server/messengerAccounts.mjs` & `src/lib/messengerClubRelationships.mjs`:
+  server projections exclude `isOfficialMessengerAccount` from `kingsManager`
+  and `relationshipTags`.
+- `MessengerChips.jsx` (World Hub & Club Arena): refuses to render `Send Chips`
+  / `Claim Back` for `isOfficialMessengerAccount(conversation)`.
+- `pages/hub/messenger.js`, `ConversationItem.js`, `MessengerChat.jsx`, and
+  `MessengerDock.css` (World Hub & Club Arena): single-line `nowrap` ellipsis
+  on names, `@aliases`, and mobile relationship tags; Voice/Video call controls,
+  relationship tags, redundant `"Offline"` subtitle, and duplicate mobile
+  `intro-member` card suppressed on official platform threads.
+- `pages/hub/messenger.js` & `MessengerChat.jsx` (World Hub & Club Arena):
+  collapse empty/already-anchored `continuity-bar`; preserve multi-line breaks
+  (`.messenger-page .sp-message-row [data-user-content] > span { white-space: pre-wrap }`);
+  wrap mobile `.sp-message-row` timestamps beneath bubbles so bubbles get
+  `calc(100% - 36px)` width with zero horizontal overflow; align tall messages
+  (`> 0.75 * clientHeight`) to their top on open; isolate mobile touch scrolling
+  (`-webkit-overflow-scrolling: touch`, `overscroll-behavior-y: contain`,
+  `touch-action: pan-y`) and block `ResizeObserver` snap-back during touch/wheel
+  interaction.
+- `src/lib/messenger/reliabilityIncident.mjs`,
+  `src/components/messenger/ReliabilityIncidentControls.jsx`, and
+  `src/components/messenger/MessageBubble.js`: verified platform-sender routed
+  Bug Reports render `OfficialBugReportControls` (`Copy Report`, `Open Queue`,
+  and account-only `Delete`), and `MessageBubble` skips async `LinkPreviewCard`
+  fetches on messages from `RELIABILITY_PLATFORM_SENDER_ID`.
+
+**Guards.**
+
+- World Hub: `__tests__/messenger-mobile-official-readability.law.test.mjs`,
+  wired into `.github/workflows/build-safety-gate.yml` (`Messenger Club And Invoice Separation`),
+  `package.json` (`prebuild` and `test:messenger-media`), and self-checking its
+  own CI registration.
+- Club Arena: `tests/unit/messengerDock.test.ts` and
+  `tests/unit/messengerChips.test.tsx`, executed by required
+  `Client Unit Tests (vitest)` and `.husky/pre-push`.

@@ -61,7 +61,14 @@ export const CREDENTIALS = {
     id: (body) => body?.token?.id,
   },
   GH_PAT: github,
-  PRINTFUL_API_TOKEN: { provider: 'printful', url: 'https://api.printful.com/oauth/scopes', headers: bearer },
+  PRINTFUL_API_TOKEN: {
+    provider: 'printful',
+    url: 'https://api.printful.com/oauth/scopes',
+    headers: bearer,
+    // Checkout is fail-closed until PRINTFUL_AUTO_CONFIRM=true; a dead token
+    // blocks live orders only when auto-confirm is enabled.
+    severity: (env) => (String(env?.PRINTFUL_AUTO_CONFIRM || '').trim().toLowerCase() === 'true' ? 'critical' : 'warning'),
+  },
   STRIPE_SECRET_KEY: { provider: 'stripe', url: 'https://api.stripe.com/v1/products?limit=1', headers: bearer },
   RESEND_API_KEY: resend,
   RESEND_BULK_API_KEY: resend,
@@ -119,14 +126,16 @@ export async function askProviders({ env = process.env, fetchImpl = globalThis.f
 const problemKey = (name) => `credential:world-hub:${name}`;
 
 /** The alert events for today's answers. `open` holds the problem keys that are firing now. */
-export function credentialAlerts(answers, open) {
+export function credentialAlerts(answers, open, env = process.env) {
   const events = [];
   for (const { name, provider, verdict, status, expiresAt } of answers) {
     const problem_key = problemKey(name);
     const event = { source: CREDENTIAL_ALERT_SOURCE, event_key: `${problem_key}:open`, alertname: CREDENTIAL_ALERT_NAME };
     const until = expiresAt ? new Date(expiresAt).toISOString() : null;
+    const rawSeverity = CREDENTIALS[name].severity;
+    const rejectedSeverity = typeof rawSeverity === 'function' ? rawSeverity(env) : (rawSeverity ?? 'critical');
     if (verdict === 'rejected' || verdict === 'expiring') {
-      events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? CREDENTIALS[name].severity ?? 'critical' : 'warning', payload: withDestination({
+      events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? rejectedSeverity : 'warning', payload: withDestination({
         problem_key, variable: name, provider, state: verdict, http_status: status,
         ...(until ? { expires_at: until } : {}),
         summary: verdict === 'rejected'
@@ -162,7 +171,7 @@ async function openProblems({ url, key, fetchImpl }) {
 export async function runCredentialWatch({ env, fetchImpl, now, supabase, record, confirmMs }) {
   const answers = await askProviders({ env, fetchImpl, now, confirmMs });
   const open = await openProblems({ ...supabase, fetchImpl });
-  const events = credentialAlerts(answers, open ?? new Set());
+  const events = credentialAlerts(answers, open ?? new Set(), env);
   let recorded = 0;
   if (events.length) {
     try {

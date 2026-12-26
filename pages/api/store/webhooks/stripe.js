@@ -334,13 +334,13 @@ export default async function handler(req, res) {
           // it is asked of the charge's invoice before it counts as a store event.
           const commanderEvent = commanderEventMetadata(event)
               ? event
-              : await commanderReversalEvent(stripe, event);
+              : await commanderReversalEvent(stripe, await disputeEventNow(event));
           if (commanderEvent) {
               await forwardCommanderBillingEvent(commanderEvent, {
                   mint: (secret, payload) => mintRelayTicket(secret, RELAY_PURPOSE_BILLING_EVENT, payload),
               });
               if (event.type.startsWith('charge.dispute.')) {
-                  await settleStripeDisputeAlerts(event.data.object, event.type, { correlation: 'club_commander' });
+                  await settleStripeDisputeAlerts(commanderEvent.data.object, commanderEvent.type, { correlation: 'club_commander' });
               }
               if (typeof extractPaidNonVipStripeCheckout === 'function'
                   && typeof resolvePaidStripeCheckoutAlerts === 'function') {
@@ -506,6 +506,7 @@ export default async function handler(req, res) {
                       p_event_id: event.id,
                       p_error_code: webhookFailureCode(error, stage),
                       p_deferred: freezeDeferred,
+                      p_stripe_invoice_id: failedVipInvoiceId(event, verifiedPayment),
                   });
                   if (recordError) throw recordError;
               } catch (recordErr) {
@@ -540,6 +541,16 @@ export default async function handler(req, res) {
 
 // Report only signed, paid VIP evidence. A retry must keep its original
 // non-2xx response even if the operational inbox is also unavailable.
+// The invoice a failed VIP payment event was about, or null. Settling that
+// invoice later completes the event, whoever settles it.
+function failedVipInvoiceId(event, verifiedPayment) {
+    const object = event?.data?.object;
+    const id = verifiedPayment?.invoice?.id
+        ?? (event?.type === 'invoice.payment_succeeded' ? object?.id
+            : String(event?.type || '').startsWith('checkout.session.') ? stripeObjectId(object?.invoice) : null);
+    return /^in_[A-Za-z0-9]+$/.test(String(id || '')) ? id : null;
+}
+
 async function alertPaidVipFailure(event, stage, verifiedPayment = null, error = null) {
     const object = verifiedPayment?.invoice ?? event.data?.object;
     const invoice = Boolean(verifiedPayment) || event.type === 'invoice.payment_succeeded';
@@ -2556,7 +2567,36 @@ async function settleStripeDisputeAlerts(dispute, eventType, details) {
     if (holdOpen) await emitStripeDisputeAlert({ dispute, eventType, ...details });
 }
 
-async function handleDispute(dispute, eventType) {
+// Stripe sends dispute events in no fixed order, and a failed one again for
+// three days. An event acts on the dispute as it is now, never as it was when
+// the event was written: a late "created" after a win took back a Lifetime
+// term or froze a Diamond pack that was already ours again.
+async function currentStripeDispute(dispute) {
+    const disputeId = String(dispute?.id || '');
+    if (!disputeId) throw new Error('Stripe dispute arrived without an id');
+    const current = await stripe.disputes.retrieve(disputeId);
+    if (current?.id !== disputeId || !current.status
+        || stripeObjectId(current.charge) !== stripeObjectId(dispute.charge)) {
+        throw new Error('Stripe returned a different dispute');
+    }
+    return current;
+}
+
+// Any event of a dispute that has ended in our favor does what its closing does.
+function disputeActsAs(dispute, eventType) {
+    return isDisputeFavorableClosure(dispute.status) && eventType !== 'charge.dispute.funds_reinstated'
+        ? 'charge.dispute.closed' : eventType;
+}
+
+async function disputeEventNow(event) {
+    if (!event.type.startsWith('charge.dispute.')) return event;
+    const object = await currentStripeDispute(event.data.object);
+    return { ...event, type: disputeActsAs(object, event.type), data: { ...event.data, object } };
+}
+
+async function handleDispute(eventDispute, eventType) {
+    const dispute = await currentStripeDispute(eventDispute);
+    const acts = disputeActsAs(dispute, eventType);
     const rawDueByTop = Number(dispute?.evidence_details?.due_by);
     const evidenceDueByTop = Number.isFinite(rawDueByTop) && rawDueByTop > 0
         ? new Date(rawDueByTop * 1000).toISOString()
@@ -2566,7 +2606,7 @@ async function handleDispute(dispute, eventType) {
 
     // The closing event already gives back a gift, a Lifetime term or a Diamond
     // lot. Returned funds change only a VIP invoice's reward hold.
-    if (!reinstated && await reverseVipGift(getSupabase(), stripe, dispute, eventType)) {
+    if (!reinstated && await reverseVipGift(getSupabase(), stripe, dispute, acts)) {
         await settleStripeDisputeAlerts(dispute, eventType, { correlation: 'vip_gift', evidenceDueBy: evidenceDueByTop });
         return;
     }
@@ -2585,7 +2625,7 @@ async function handleDispute(dispute, eventType) {
             const favorableLifetime = typeof isDisputeFavorableClosure === 'function'
                 ? isDisputeFavorableClosure(dispute?.status)
                 : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
-            const eventName = eventType === 'charge.dispute.closed'
+            const eventName = acts === 'charge.dispute.closed'
                 ? (favorableLifetime && dispute?.status !== 'won'
                     ? 'dispute_closed_won'
                     : `dispute_closed_${dispute?.status === 'won' ? 'won' : 'lost'}`)
@@ -2649,11 +2689,11 @@ async function handleDispute(dispute, eventType) {
     const favorableDiamond = typeof isDisputeFavorableClosure === 'function'
         ? isDisputeFavorableClosure(dispute?.status)
         : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
-    const eventName = eventType === 'charge.dispute.closed'
+    const eventName = acts === 'charge.dispute.closed'
         ? (favorableDiamond && dispute?.status !== 'won'
             ? 'charge.dispute.closed:won'
             : `charge.dispute.closed:${dispute?.status === 'won' ? 'won' : 'lost'}`)
-        : eventType;
+        : acts;
 
     const rawAmount = Number(dispute?.amount);
     const amountCents = Number.isSafeInteger(rawAmount) && rawAmount >= 0 ? rawAmount : null;

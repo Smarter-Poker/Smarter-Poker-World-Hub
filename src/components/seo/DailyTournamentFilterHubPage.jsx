@@ -5,6 +5,8 @@ import UniversalHeader from '../ui/UniversalHeader';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from './SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import AiQuickAnswerBox from './AiQuickAnswerBox';
+import SmarterExitIntentOffer from './SmarterExitIntentOffer';
 import { createClient } from '../../lib/supabaseServerClient';
 import { requireServiceRoleKey } from '../../lib/server/serviceRoleKey';
 import { applyListedRoomFilter, isListedRoom } from '../../lib/poker-near-me/listedRooms.mjs';
@@ -523,7 +525,28 @@ export default function DailyTournamentFilterHubPage({
           iframeTitle={`${cfg.title} | Smarter.Poker`}
         />
 
-        <SmarterAccountUnlockGate variant="video-drill" />
+        <AiQuickAnswerBox
+          label={`Quick Answer: ${cfg.title} (2027)`}
+          summary={cfg.description}
+          links={[
+            { href: '/daily-tournaments', label: 'All US Daily Tournaments' },
+            { href: '/poker-rooms', label: 'Live US Poker Rooms' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+          ]}
+        />
+
+        <SmarterAccountUnlockGate
+          variant="video-drill"
+          context={`daily-tournaments-${cfg.slug}`}
+          redirectPath={`/daily-tournaments/${cfg.slug}`}
+        />
+
+        <SmarterExitIntentOffer
+          context={`daily-tournaments-${cfg.slug}`}
+          redirectPath={`/daily-tournaments/${cfg.slug}`}
+          headline="Before You Go: Get Tonight's Poker Tournament Alerts Free"
+          subline="Create Your Free Smarter.Poker Account To Save Favorite Rooms, Track Buy-Ins, And Join KINGS CLUB."
+        />
       </main>
     </div>
   );

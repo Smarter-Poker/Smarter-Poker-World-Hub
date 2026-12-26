@@ -55,6 +55,8 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
         reportLedgerUnreadable: async (error, reader) => { alerts.push({ code: error?.code, reader }); },
       },
+      // Isolate the ledger verdict with a task that has already passed review.
+      '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
       '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
     },
     real: [
@@ -66,7 +68,8 @@ async function launch(ledger) {
       '../../../src/lib/offerwall/providers.mjs',
       '../../../src/lib/offerwall/launchInspect.mjs',
       '../../../src/lib/offerwall/samePerson.mjs',
-      '../../../src/lib/offerwall/taskStanding.mjs',
+
+      '../../../src/lib/offerwall/listedTerms.mjs',
         '../../../src/lib/offerwall/launchFailures.mjs',
     ],
   });

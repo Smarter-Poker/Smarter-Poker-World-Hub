@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   const country = String(req.headers?.['x-vercel-ip-country'] || '').trim().toUpperCase();
   const [terms, standing] = await Promise.all([
     listedTermsFor(supabase, { userId: stableId, provider: body.provider, offerId, proof: body.listingProof }),
-    taskStanding(supabase, { provider: body.provider, offerId, country }),
+    taskStanding(supabase, { provider: body.provider, offerId, country, review: 'start' }),
   ]);
   if (standing === 'ended') return res.status(410).json(TASK_ENDED);
   if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
@@ -58,7 +58,9 @@ export default async function handler(req, res) {
 
   res.setHeader('Cache-Control', 'private, no-store');
   if (recorded.ok !== true) {
-    return res.status(500).json({ ok: false, duplicate: false, error: 'Could Not Record Activity' });
+    const status = recorded.skipped ? 400 : 500;
+    const error = recorded.skipped ? 'Missing provider or offerId' : 'Could Not Record Activity';
+    return res.status(status).json({ ok: false, duplicate: false, error });
   }
   return res.status(200).json({ ok: true, duplicate: recorded.duplicate === true });
 }

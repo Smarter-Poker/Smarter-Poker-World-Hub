@@ -26,7 +26,7 @@
  *      each partner paid us against the Diamonds given.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -68,6 +68,7 @@ import {
   inspectOfferLaunch,
   isAllowedPartnerClickHost,
   isFrameBlockedByHeaders,
+  isSafePublicHttpUrl,
 } from '../src/lib/offerwall/launchInspect.mjs';
 import {
   buildOfferFeed,
@@ -446,6 +447,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
         '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/listedTerms.mjs',
         '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
@@ -476,10 +478,10 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), directStoreRes);
-    assert.equal(directStoreRes.statusCode, 200);
-    assert.equal(directStoreRes.body.mode, 'store');
+    assert.equal(directStoreRes.statusCode, 410);
+    assert.equal(directStoreRes.body.code, 'task_ended');
 
-    // Catalog-backed rotating partner tracking domain passes, while uncatalogued attacker host fails closed (403)
+    // A known but unreviewed campaign is retired. An unapproved host still fails separately (403).
     const rotatingRes = fakeRes();
     await launchRoute.default(fakeReq({
       method: 'GET',
@@ -491,8 +493,8 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
         mode: 'json',
       },
     }), rotatingRes);
-    assert.equal(rotatingRes.statusCode, 200);
-    assert.equal(rotatingRes.body.ok, true);
+    assert.equal(rotatingRes.statusCode, 410);
+    assert.equal(rotatingRes.body.code, 'task_ended');
 
     const evilRes = fakeRes();
     await launchRoute.default(fakeReq({
@@ -1306,6 +1308,7 @@ test('LAW 15: P0 audit hardening (401 UI, geo filtering, launch_failed sync pres
         '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
         '../../../src/lib/playerSurvey/server.mjs': {
           attemptGate: () => ({ ok: false, reason: 'max_attempts' }),
+          surveyReceipt: async () => ({ amount: null }),
           readSurveyRow: async () => ({ status: 'failed', attempt_count: 2, rewarded_at: null, quality_passed: false }),
         },
         '../../../src/lib/playerSurvey/referralChips.mjs': { settleSurveyReferralChips: async () => null },
@@ -1427,7 +1430,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
   assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok' }), false);
   assert.equal(providerEnabled(myleadReg, { MYLEAD_API_TOKEN: 'tok', MYLEAD_ENABLED: '1' }), true);
 
-  // 4. Security & consistency: sanitizeValue shared and applied in profile.js; launch mode=json requires session auth;
+  // 4. Security & consistency: only draft answers may be edited; launch mode=json requires session auth;
   //    micro-task-health rate limited & sized; offerwall/start returns 500 on write failure.
   assert.equal(
     sanitizeValue({ type: 'single', options: [{ id: 'a' }] }, 'invalid'),
@@ -1437,7 +1440,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
     sanitizeValue({ type: 'slider', min: 1, max: 10 }, 99),
     10,
   );
-  assert.match(read('pages/api/player-survey/profile.js'), /sanitizeValue/);
+  assert.equal(existsSync(join(ROOT, 'pages/api/player-survey/profile.js')), false);
   assert.match(read('pages/api/player-survey/answer.js'), /sanitizeValue/);
   assert.match(read('pages/api/admin/micro-task-health.js'), /applyRateLimit\(req, res, LIMITS\.read\)/);
   const sizing = JSON.parse(read('docs/rate-limits/limit-sizing.json')).sites;
@@ -1476,6 +1479,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/offerwall/launchInspect.mjs',
         '../../../src/lib/offerwall/samePerson.mjs',
         '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/listedTerms.mjs',
         '../../../src/lib/offerwall/launchFailures.mjs',
       ],
     });
@@ -1527,6 +1531,260 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
     await startRoute.default(fakeReq({ method: 'POST', body: { provider: 'offery', offerId: '1' } }), startFailRes);
     assert.equal(startFailRes.statusCode, 500);
     assert.equal(startFailRes.body.ok, false);
+  } finally {
+    if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+  }
+});
+
+test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey multi/grid preservation, describeMicroTask, launch RegExp, held non-UUID, start 400, SSRF IPv6/CGNAT, survey hygiene)', async () => {
+  // 1. Unpaid admin claim closure (claim_resolved:*, 0 diamonds) never shows as credited and is removed from inProgress.
+  const claimHistory = buildUserOfferHistory({
+    activityRows: [
+      { provider: 'offery', offer_id: 'c1', event: 'start', diamonds: 500, title: 'Claimed Game', category: 'games', created_at: '2026-12-20T00:00:00Z' },
+      { provider: 'offery', offer_id: 'c1', event: 'payout', transaction_id: 'claim_resolved:abc', diamonds: 0, title: 'Claimed Game', category: 'games', created_at: '2026-12-22T00:00:00Z' },
+    ],
+  });
+  assert.equal(claimHistory.completed.some((item) => item.id === 'offery:c1'), false);
+  assert.equal(claimHistory.inProgress.some((item) => item.id === 'offery:c1'), false);
+
+  // 2. describeMicroTask never overwrites a third-party featured: true offer with Player Survey copy.
+  const partnerFeaturedDesc = describeMicroTask({
+    id: 'offery:99',
+    provider: 'offery',
+    featured: true,
+    title: 'Dragon Quest',
+    category: 'games',
+    payoutDiamonds: 500,
+    description: 'Reach castle level 15 in Dragon Quest within 14 days.',
+  });
+  assert.doesNotMatch(partnerFeaturedDesc, /poker player profile survey/i);
+  assert.match(partnerFeaturedDesc, /Dragon Quest/i);
+  const ownSurveyDesc = describeMicroTask({
+    id: 'smarterpoker:player-survey',
+    provider: 'smarterpoker',
+    title: 'Smarter.Poker Player Survey',
+  });
+  assert.match(ownSurveyDesc, /poker player profile survey/i);
+
+  // 3. launch.js has zero dynamic new RegExp( calls from provider.
+  assert.doesNotMatch(read('pages/api/offerwall/launch.js'), /new RegExp\(/);
+
+  // 4. SSRF filter blocks IPv4-mapped IPv6, ::, and CGNAT 100.64.0.0/10.
+  assert.equal(isSafePublicHttpUrl('http://[::ffff:169.254.169.254]/latest/meta-data/'), false);
+  assert.equal(isSafePublicHttpUrl('http://[::ffff:127.0.0.1]/'), false);
+  assert.equal(isSafePublicHttpUrl('http://[::]/'), false);
+  assert.equal(isSafePublicHttpUrl('http://100.64.0.1/'), false);
+  assert.equal(isSafePublicHttpUrl('http://100.127.255.254/'), false);
+  assert.equal(isSafePublicHttpUrl('https://100.128.0.1/'), true);
+
+  // Completed answers have no player-facing editor. Drafts use accessible controls.
+  assert.equal(existsSync(join(ROOT, 'src/components/player-survey/SurveyAnswersSettings.jsx')), false);
+  const draft = read('src/components/player-survey/SurveyAnswer.jsx');
+  assert.match(draft, /aria-pressed/);
+  assert.match(draft, /<select/);
+  assert.doesNotMatch(draft, /JSON\.stringify/);
+  assert.match(read('src/components/player-survey/PlayerSurveyApp.jsx'), /!response\.ok/);
+
+  // 6. All player-survey API routes set Cache-Control: private, no-store, and answer.js checks DB update error.
+  for (const rel of [
+    'pages/api/player-survey/answer.js',
+    'pages/api/player-survey/complete.js',
+    'pages/api/player-survey/session.js',
+    'pages/api/player-survey/status.js',
+  ]) {
+    assert.match(read(rel), /res\.setHeader\('Cache-Control', 'private, no-store'\)/, `${rel} sets Cache-Control`);
+  }
+  assert.match(read('pages/api/player-survey/answer.js'), /if \(updateSurvey\) throw updateSurvey;/);
+
+  const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+  try {
+    // 7. micro-task-claim-resolve: 409 on consolation refusal without closing, 500 on recordOfferwallActivity fail, 500 on claimError.
+    let recordedCalls = 0;
+    const makeClaimResolveRoute = ({ claimResult, settleResult, recordResult }) => loadRoute(
+      'pages/api/admin/micro-task-claim-resolve.js',
+      {
+        doubles: {
+          '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (h) => h },
+          '../../../src/lib/supabaseServerClient': {
+            createClient: () => ({
+              from: () => ({
+                select: () => ({
+                  eq: () => ({
+                    eq: () => ({
+                      eq: () => ({
+                        eq: () => ({
+                          limit: () => ({
+                            maybeSingle: async () => claimResult,
+                          }),
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          },
+          '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+          '../../../src/lib/offerwall/settle.mjs': { settleWithDatabase: async () => settleResult },
+          '../../../src/lib/offerwall/activity.mjs': {
+            recordOfferwallActivity: async () => {
+              recordedCalls += 1;
+              return recordResult;
+            },
+          },
+        },
+        real: [
+          '../../../src/lib/offerwall/providers.mjs',
+          '../../../src/lib/offerwall/feedIntelligence.mjs',
+        ],
+      },
+    );
+
+    const claimData = { data: { diamonds: 200, listed_diamonds: 200, title: 'Test Offer', category: 'games' }, error: null };
+    recordedCalls = 0;
+    const consolationRefusedRoute = await makeClaimResolveRoute({
+      claimResult: claimData,
+      settleResult: { ok: false, status: 'daily_cap', diamonds: 0 },
+      recordResult: { ok: true },
+    });
+    const refusedRes = fakeRes();
+    await consolationRefusedRoute.default(fakeReq({
+      method: 'POST',
+      body: { userId: USER, provider: 'offery', offerId: '1', action: 'consolation' },
+    }), refusedRes);
+    assert.equal(refusedRes.statusCode, 409);
+    assert.equal(refusedRes.body.ok, false);
+    assert.equal(refusedRes.body.status, 'daily_cap');
+    assert.equal(recordedCalls, 0);
+
+    const recordFailRoute = await makeClaimResolveRoute({
+      claimResult: claimData,
+      settleResult: { ok: true, status: 'screened_out', diamonds: 100 },
+      recordResult: { ok: false, error: 'insert_failed' },
+    });
+    const recordFailRes = fakeRes();
+    await recordFailRoute.default(fakeReq({
+      method: 'POST',
+      body: { userId: USER, provider: 'offery', offerId: '1', action: 'resolve' },
+    }), recordFailRes);
+    assert.equal(recordFailRes.statusCode, 500);
+    assert.equal(recordFailRes.body.ok, false);
+
+    const claimErrRoute = await makeClaimResolveRoute({
+      claimResult: { data: null, error: { message: 'db down' } },
+      settleResult: { ok: true },
+      recordResult: { ok: true },
+    });
+    const claimErrRes = fakeRes();
+    await claimErrRoute.default(fakeReq({
+      method: 'POST',
+      body: { userId: USER, provider: 'offery', offerId: '1', action: 'resolve' },
+    }), claimErrRes);
+    assert.equal(claimErrRes.statusCode, 500);
+    assert.equal(claimErrRes.body.ok, false);
+
+    // Only a draft accepts edits, and malformed multi/grid payloads are rejected.
+    const { isWholeAnswer } = await import('../src/lib/playerSurvey/quality.mjs');
+    const { QUESTION_BY_ID } = await import('../src/lib/playerSurvey/questions.mjs');
+    assert.equal(isWholeAnswer(QUESTION_BY_ID.hobbies, '["poker"]'), false);
+    assert.equal(isWholeAnswer(QUESTION_BY_ID.habit_grid, '{"play_online":"never"}'), false);
+    assert.match(read('pages/api/player-survey/answer.js'), /isWholeAnswer\(question,/);
+
+    // 9. launch.js does not throw RegExp SyntaxError when provider='['.
+    const launchRoute = await loadRoute('pages/api/offerwall/launch.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            from: () => ({
+              select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+            }),
+          }),
+        },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+        '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
+        '../../../src/lib/offerwall/feed/aggregate.mjs': {
+          clearOfferFeedCache: () => {},
+          stampCatalogRowClickUrl: () => '',
+        },
+      },
+      real: [
+        '../../../src/lib/offerwall/activity.mjs',
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/offerwall/crypto.mjs',
+        '../../../src/lib/offerwall/adapters/contract.mjs',
+        '../../../src/lib/offerwall/adapters/offery.mjs',
+        '../../../src/lib/offerwall/providers.mjs',
+        '../../../src/lib/offerwall/launchInspect.mjs',
+        '../../../src/lib/offerwall/samePerson.mjs',
+        '../../../src/lib/offerwall/taskStanding.mjs',
+        '../../../src/lib/offerwall/listedTerms.mjs',
+        '../../../src/lib/offerwall/launchFailures.mjs',
+      ],
+    });
+    const regexRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      query: { provider: '[', offerId: '[:99', u: 'https://unlisted.example.com/click' },
+    }), regexRes);
+    assert.equal(regexRes.statusCode, 403);
+
+    // 10. [provider].js returns 403 on event.held with non-UUID userId without querying Postgres.
+    let dbQueriedForHeld = false;
+    const providerRoute = await loadRoute('pages/api/offerwall/[provider].js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            from: () => {
+              dbQueriedForHeld = true;
+              throw new Error('should not query postgres with empty uuid');
+            },
+          }),
+        },
+        '../../../src/lib/offerwall/providers.mjs': {
+          getProvider: () => ({
+            id: 'testprov',
+            successBody: 'OK',
+            failureBody: 'ERR',
+            parse: () => ({ verified: true, held: true, transactionId: 'tx-held-1', offerId: 'o1', userId: 'not-a-uuid' }),
+          }),
+          enabledProviders: () => [{ id: 'testprov' }],
+          stableOfferwallUserId: () => '',
+        },
+        '../../../src/lib/offerwall/postbackInbox.mjs': { receivePartnerMessage: async () => ({ ok: true }) },
+      },
+      real: [
+        '../../../src/lib/offerwall/crypto.mjs',
+        '../../../src/lib/offerwall/settle.mjs',
+      ],
+    });
+    const heldRes = fakeRes();
+    await providerRoute.default(fakeReq({ method: 'GET', query: { provider: 'testprov' } }), heldRes);
+    assert.equal(heldRes.statusCode, 403);
+    assert.equal(dbQueriedForHeld, false);
+
+    // 11. start.js returns 400 when recordOfferwallActivity returns { ok: false, skipped: true }.
+    const startSkippedRoute = await loadRoute('pages/api/offerwall/start.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+        '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+        '../../../src/lib/offerwall/qualityActivity.mjs': {
+          recordOfferwallActivity: async () => ({ ok: false, skipped: true }),
+        },
+        '../../../src/lib/offerwall/providers.mjs': { stableOfferwallUserId: (id) => id },
+        '../../../src/lib/offerwall/listedTerms.mjs': {
+          listedTermsFor: async () => ({ provider: '', offerId: '', listedDiamonds: null }),
+        },
+        '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
+      },
+    });
+    const startSkippedRes = fakeRes();
+    await startSkippedRoute.default(fakeReq({ method: 'POST', body: {} }), startSkippedRes);
+    assert.equal(startSkippedRes.statusCode, 400);
+    assert.equal(startSkippedRes.body.ok, false);
+    assert.equal(startSkippedRes.body.error, 'Missing provider or offerId');
   } finally {
     if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;

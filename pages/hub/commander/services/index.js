@@ -13,6 +13,7 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   formatServiceRequestDetails,
   buildServiceRequestPayload,
@@ -97,6 +98,7 @@ function ServiceTypeCard({ service, onSelect, disabled }) {
 }
 
 function ActiveRequestCard({ request, onCancel }) {
+  const normalized = normalizeServiceRequestRecord(request) || request;
   const statusBadge = {
     pending: 'cmd-badge cmd-badge-warning',
     in_progress: 'cmd-badge cmd-badge-primary',
@@ -104,11 +106,11 @@ function ActiveRequestCard({ request, onCancel }) {
     cancelled: 'cmd-badge cmd-badge-chrome'
   };
 
-  const serviceType = SERVICE_TYPES.find(s => s.type === request.request_type);
+  const serviceType = SERVICE_TYPES.find(s => s.type === normalized.request_type);
   const Icon = serviceType?.icon || Coffee;
-  const detailText = formatServiceRequestDetails(request);
-  const tableNumber = request.table_number ?? request.details?.table_number ?? '-';
-  const seatNumber = request.seat_number ?? request.details?.seat_number ?? '-';
+  const detailText = normalized.detail_text || formatServiceRequestDetails(request);
+  const tableNumber = normalized.table_number ?? request.table_number ?? request.details?.table_number ?? '-';
+  const seatNumber = normalized.seat_number ?? request.seat_number ?? request.details?.seat_number ?? '-';
 
   return (
     <div className="cmd-panel p-4">
@@ -125,8 +127,8 @@ function ActiveRequestCard({ request, onCancel }) {
             <p className="text-sm text-[#9FB3C8]">Table {tableNumber}, Seat {seatNumber}</p>
           </div>
         </div>
-        <span className={`${statusBadge[request.status] || 'cmd-badge cmd-badge-chrome'}`}>
-          {String(request.status || 'pending').replace('_', ' ')}
+        <span className={`${statusBadge[normalized.status] || 'cmd-badge cmd-badge-chrome'}`}>
+          {String(normalized.status || 'pending').replace('_', ' ')}
         </span>
       </div>
 
@@ -137,14 +139,14 @@ function ActiveRequestCard({ request, onCancel }) {
       <div className="flex items-center justify-between">
         <span className="text-sm text-[#9FB3C8] flex items-center gap-1">
           <Clock className="w-4 h-4" />
-          {request.created_at
-            ? new Date(request.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+          {normalized.created_at
+            ? new Date(normalized.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
             : 'Just Now'}
         </span>
-        {request.status === 'pending' && (
+        {normalized.status === 'pending' && (
           <button
             type="button"
-            onClick={() => onCancel(request.id)}
+            onClick={() => onCancel(normalized.id)}
             className="text-sm text-[#EF4444] font-medium hover:underline"
           >
             Cancel
@@ -312,6 +314,9 @@ export default function ServicesPage() {
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/services');
   useTrainingBus('services');
 
+  // useSWR declared BEFORE the useEffect that references refreshServices.
+  // Turbopack enforces strict TDZ - const bindings cannot be referenced
+  // before their declaration line, unlike webpack which masked this.
   const { data: swrData, isLoading: loading, mutate: refreshServices } = useSWR(
     authChecking ? null : '/api/commander/sessions/current',
     async () => {
@@ -329,7 +334,7 @@ export default function ServicesPage() {
       ]);
       return {
         session: sd?.success ? sd.data?.session : null,
-        requests: rd?.success ? (rd.data?.requests || []) : []
+        requests: rd?.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : []
       };
     }
   );

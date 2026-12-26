@@ -62,8 +62,9 @@ function Rewards({ playerId }) {
   const { data: swrData, error, isLoading: loading, mutate: refreshRewards } = useSWR(playerId ? ['/api/commander/comps/balances', playerId] : null, async () => {
     const token = getAccessToken();
     if (!token) throw new Error('Sign In Required');
+    const authHeaders = { Authorization: `Bearer ${token}` };
     async function read(url) {
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(url, { headers: authHeaders });
       if (!response.ok) throw new Error('Rewards Unavailable');
       const body = await response.json();
       if (body?.success !== true || body.error || !body.data) throw new Error('Invalid Rewards');
@@ -94,7 +95,18 @@ function Rewards({ playerId }) {
         }
       }
     }
-    const earnRate = Array.isArray(myPromos?.venues)
+    const primaryVenueId = mergedBalances.find((row) => row?.venue_id)?.venue_id || null;
+    let rates = null;
+    if (primaryVenueId) {
+      const rateRes = await fetch(`/api/commander/comps/rates?venue_id=${encodeURIComponent(primaryVenueId)}`, {
+        headers: authHeaders,
+      }).catch(() => null);
+      if (rateRes?.ok) {
+        const rateBody = await rateRes.json().catch(() => null);
+        rates = rateBody?.success ? rateBody.data : null;
+      }
+    }
+    const promoEarnRate = Array.isArray(myPromos?.venues)
       ? myPromos.venues.map((v) => v?.play_rewards?.rate_per_hour).find((r) => Number.isFinite(Number(r)) && Number(r) > 0) ?? null
       : null;
     return {
@@ -102,7 +114,7 @@ function Rewards({ playerId }) {
       balance: mergedTotal,
       balances: mergedBalances,
       transactions: Array.isArray(tx?.transactions) ? tx.transactions : null,
-      earnRate,
+      earnRate: rates?.rate_per_hour ?? promoEarnRate ?? null,
     };
   }, { shouldRetryOnError: false });
   const { balance, balances = [], lifetime_earned: lifetimeEarned = 0, total_hours: hoursPlayed = 0, transactions, earnRate } = swrData || {};

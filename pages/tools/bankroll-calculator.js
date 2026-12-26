@@ -19,6 +19,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -299,6 +300,15 @@ export default function BankrollCalculatorPage({
           title="Share This Poker Bankroll & Risk Of Ruin Plan"
           shareText="Calculate Your Poker Bankroll Buy-In Requirements & Risk Of Ruin On Smarter.Poker!"
           ctaLabel="Save Bankroll Plan & Get 500 Free Diamonds"
+        />
+        <AiQuickAnswerBox
+          label="Quick Answer: Poker Bankroll & Risk Of Ruin Calculator (2027)"
+          summary="Compute Required Cash-Game And Tournament Buy-In Bankrolls, Variance Swings, And Mathematical Risk Of Ruin Based On Your Winrate And Standard Deviation On Smarter.Poker."
+          links={[
+            { href: '/compare/best-free-poker-bankroll-tracker-apps', label: 'Best Bankroll Tracker Apps' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+          ]}
         />
         <SmarterExitIntentOffer
           context="tools-bankroll-calculator"

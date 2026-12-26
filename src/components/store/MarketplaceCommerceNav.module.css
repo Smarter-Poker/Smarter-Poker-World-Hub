@@ -148,3 +148,16 @@
     min-height: 48px;
   }
 }
+
+.rail:not(.pageFooter) .link svg {
+  flex: none;
+  color: #a7e2ff;
+}
+
+@media (max-width: 760px) {
+  .rail:not(.pageFooter) .link {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}

@@ -3169,6 +3169,66 @@
       "sha256": "5b0d4313deaca42d5fe2553fa19ece020247dd0df199b3cb671868b64998ece8",
       "installedVersion": "20261226103525",
       "installedName": "a_news_text_never_takes_the_day_and_two_texts_a_month_is_cou"
+    },
+    {
+      "path": "supabase/migrations/20261226150500_a_match_in_play_is_not_a_late_settlement.sql",
+      "sha256": "cc195021986393807f65904258db505df2f4164f87b6cc3153900a11ecfe185f",
+      "installedVersion": "20261226151033",
+      "installedName": "a_match_in_play_is_not_a_late_settlement"
+    },
+    {
+      "path": "supabase/migrations/20261226081000_a_failed_stripe_event_names_its_invoice.sql",
+      "sha256": "1b37e8e2e875d3d43b35b4d20cc02dd30bb1caa97ba04d47743a8695ccba4c8b",
+      "installedVersion": "20261226143056",
+      "installedName": "a_failed_stripe_event_names_its_invoice"
+    },
+    {
+      "path": "supabase/migrations/20261226081100_a_paid_vip_month_is_settled_from_its_own_receipt.sql",
+      "sha256": "c88e21ba94fd58fbf3631dc4e4267bea343f661ec6e73d0c2aca08989aa59056",
+      "installedVersion": "20261226143216",
+      "installedName": "a_paid_vip_month_is_settled_from_its_own_receipt"
+    },
+    {
+      "path": "supabase/migrations/20261226143408_offerwall_pays_a_transaction_once_and_its_ledger_is_server_only.sql",
+      "sha256": "50cf4a36c8108b262524e33d0eaea72a96cf02062bad53593645044b3df97bdf",
+      "installedVersion": "20261226143408",
+      "installedName": "offerwall_pays_a_transaction_once_and_its_ledger_is_server_only"
+    },
+    {
+      "path": "supabase/migrations/20261226144500_map_bankroll_ad_3_v10_copy_offer.sql",
+      "sha256": "8c32f58a3e8cc4eee9a030228a1698dcd377199ec6b47f9ec79f5004e8fd0227",
+      "installedVersion": "20261226150005",
+      "installedName": "map_bankroll_ad_3_v10_copy_offer"
+    },
+    {
+      "path": "supabase/migrations/20261226161401_private_player_survey_answers.sql",
+      "sha256": "79f3a8d052fdb9ae10021f78ecd02deaa9a2b54c2b800272033926a973e5cd9e",
+      "installedVersion": "20261226161401",
+      "installedName": "private_player_survey_answers"
+    },
+    {
+      "path": "supabase/migrations/20261226164500_add_source_to_club_invite_ad_offer_map.sql",
+      "sha256": "18ab65e4fecbca4c3a2ed86dc2acee28f8cfde2564e2f1d8aa7067ff1f6409a6",
+      "installedVersion": "20261226164155",
+      "installedName": "add_source_to_club_invite_ad_offer_map"
+    },
+    {
+      "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
+      "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
+      "installedVersion": "20261226174122",
+      "installedName": "friend_and_reply_notice_functions"
+    },
+    {
+      "path": "supabase/migrations/20261226174314_saves_and_reports_rules.sql",
+      "sha256": "e994fe99dc7564b520030de7dcc2a1f3b017ebc723ce0a381e01f0dafeafde6b",
+      "installedVersion": "20261226174314",
+      "installedName": "saves_and_reports_rules"
+    },
+    {
+      "path": "supabase/migrations/20261226174340_observed_games_are_found_by_source.sql",
+      "sha256": "819cc51bf468959e45271cac0f1a849a5e4cd6a7739a76144a254ccdcb07fe51",
+      "installedVersion": "20261226174340",
+      "installedName": "observed_games_are_found_by_source"
     }
   ]
 }

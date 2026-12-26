@@ -32,6 +32,37 @@ import {
   extractApiErrorMessage,
   normalizeActiveExclusions,
 } from '../../../../src/lib/commander/responsibleGamingHelpers.mjs';
+import { normalizeSelfExclusionRequest } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
+
+/**
+ * Derive risk status directly from the player's own exclusion & limits payload
+ * without calling the staff-only responsible-gaming check endpoint.
+ */
+function computePlayerRiskStatus(primaryExclusion, limits, rawData = {}) {
+  if (typeof rawData?.risk_level === 'string' && ['low', 'moderate', 'high'].includes(rawData.risk_level)) {
+    return rawData.risk_level;
+  }
+  if (primaryExclusion) return 'high';
+  const usage = rawData?.usage || {};
+  const pairs = [
+    [usage.daily_spent, limits?.daily_limit],
+    [usage.weekly_spent, limits?.weekly_limit],
+    [usage.monthly_spent, limits?.monthly_limit],
+    [usage.session_minutes, limits?.session_duration_limit ? Number(limits.session_duration_limit) * 60 : null],
+    [usage.net_loss, limits?.loss_limit],
+  ];
+  let highestRatio = 0;
+  for (const [used, cap] of pairs) {
+    const u = Number(used);
+    const c = Number(cap);
+    if (Number.isFinite(u) && Number.isFinite(c) && c > 0) {
+      highestRatio = Math.max(highestRatio, u / c);
+    }
+  }
+  if (highestRatio >= 1) return 'high';
+  if (highestRatio >= 0.8) return 'moderate';
+  return 'low';
+}
 
 function LimitCard({ icon: Icon, label, value, onChange, max, step, unit = '$', suffix = '' }) {
   const effectiveStep = step || Math.max(1, Math.round(max / 20));
@@ -101,6 +132,7 @@ export default function ResponsibleGamingPage() {
   // Holds the selected exclusion duration: 1 | 7 | 30 | 90 | 'permanent' | null.
   const [exclusion, setExclusion] = useState(null);
   const [activeExclusions, setActiveExclusions] = useState([]);
+  const [riskStatus, setRiskStatus] = useState('low');
   const [showExclusionConfirm, setShowExclusionConfirm] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
   const [exclusionError, setExclusionError] = useState(null);
@@ -111,6 +143,13 @@ export default function ResponsibleGamingPage() {
   const resolveBearerToken = useCallback(async () => {
     const fresh = await getFreshAccessToken().catch(() => null);
     return fresh || getAccessToken() || null;
+  }, []);
+
+  const showFeedback = useCallback((type, text) => {
+    setSaveMessage({ type, text });
+    setTimeout(() => {
+      setSaveMessage((prev) => (prev?.text === text ? null : prev));
+    }, 5000);
   }, []);
 
   const reloadExclusions = useCallback(async (existingToken) => {
@@ -156,12 +195,19 @@ export default function ResponsibleGamingPage() {
   useEffect(() => {
     if (!swrData) return;
     const rawLimits = swrData.limData?.data?.limits || swrData.limData?.limits;
+    const nextLimits = swrData.limOk && rawLimits
+      ? normalizeLimitsFromApi(rawLimits)
+      : limits;
     if (swrData.limOk && rawLimits) {
-      setLimits(normalizeLimitsFromApi(rawLimits));
+      setLimits(nextLimits);
     }
+    const nextExclusions = swrData.exOk && swrData.exData
+      ? normalizeActiveExclusions(swrData.exData)
+      : [];
     if (swrData.exOk && swrData.exData) {
-      setActiveExclusions(normalizeActiveExclusions(swrData.exData));
+      setActiveExclusions(nextExclusions);
     }
+    setRiskStatus(computePlayerRiskStatus(nextExclusions[0] || null, nextLimits, swrData.limData?.data));
   }, [swrData]);
 
   async function handleSaveLimits() {
@@ -170,7 +216,7 @@ export default function ResponsibleGamingPage() {
     try {
       const token = await resolveBearerToken();
       if (!token) {
-        setSaveMessage({ type: 'error', text: 'Sign In Required To Save Limits' });
+        showFeedback('error', 'Sign In Required To Save Limits');
         return;
       }
       const payload = buildLimitsSavePayload(limits);
@@ -184,23 +230,22 @@ export default function ResponsibleGamingPage() {
       });
 
       const data = await res.json().catch(() => null);
-      if (res.ok && data?.success) {
-        const savedLimits = data.data?.limits || data.limits;
-        if (savedLimits) {
-          setLimits(normalizeLimitsFromApi(savedLimits));
-        }
-        busEmit.dataMutated('responsible-gaming');
-        setSaveMessage({ type: 'success', text: 'Limits Saved Successfully' });
-        setTimeout(() => {
-          setSaveMessage((prev) => (prev?.type === 'success' ? null : prev));
-        }, 4000);
-      } else {
+      if (!res.ok || !data?.success) {
         const refusalText = extractApiErrorMessage(data, `Failed To Save Limits (${res.status})`);
-        setSaveMessage({ type: 'error', text: refusalText });
+        showFeedback('error', refusalText);
+        return;
       }
+
+      const savedLimits = data.data?.limits || data.limits;
+      if (savedLimits) {
+        setLimits(normalizeLimitsFromApi(savedLimits));
+      }
+      busEmit.dataMutated('responsible-gaming');
+      showFeedback('success', 'Limits Saved Successfully');
+      refreshSettings();
     } catch (err) {
       console.warn('Save failed:', err);
-      setSaveMessage({ type: 'error', text: 'Could Not Reach Server To Save Limits. Please Try Again.' });
+      showFeedback('error', 'Could Not Reach Server To Save Limits. Please Try Again.');
     } finally {
       setSaving(false);
     }
@@ -208,6 +253,17 @@ export default function ResponsibleGamingPage() {
 
   async function handleSelfExclude() {
     if (!exclusion) return;
+
+    const normalizedReq = normalizeSelfExclusionRequest({
+      exclusion_type: exclusion === 'permanent' ? 'permanent' : 'temporary',
+      duration_days: exclusion === 'permanent' ? null : exclusion,
+    });
+    if (!normalizedReq.ok) {
+      const validationMsg = normalizedReq.error || 'Invalid Self-Exclusion Selection';
+      setExclusionError(validationMsg);
+      showFeedback('error', validationMsg);
+      return;
+    }
 
     setSaving(true);
     setExclusionError(null);
@@ -217,11 +273,11 @@ export default function ResponsibleGamingPage() {
       if (!token) {
         const authMsg = 'Sign In Required To Submit Self-Exclusion';
         setExclusionError(authMsg);
-        setSaveMessage({ type: 'error', text: authMsg });
+        showFeedback('error', authMsg);
         return;
       }
 
-      const isPermanent = exclusion === 'permanent';
+      const isPermanent = normalizedReq.exclusion_type === 'permanent';
       const res = await fetch('/api/commander/responsible-gaming/exclusion', {
         method: 'POST',
         headers: {
@@ -230,7 +286,7 @@ export default function ResponsibleGamingPage() {
         },
         body: JSON.stringify({
           exclusion_type: isPermanent ? 'permanent' : 'self',
-          duration_days: isPermanent ? null : Number(exclusion),
+          duration_days: normalizedReq.duration_days,
           scope: 'network',
         }),
       });
@@ -242,7 +298,7 @@ export default function ResponsibleGamingPage() {
           `Self-Exclusion Could Not Be Activated (${res.status}). Please Try Again.`
         );
         setExclusionError(errMsg);
-        setSaveMessage({ type: 'error', text: errMsg });
+        showFeedback('error', errMsg);
         return;
       }
 
@@ -263,14 +319,12 @@ export default function ResponsibleGamingPage() {
             scope: 'network',
             venue_id: null,
             venue_name: null,
-            duration_days: isPermanent ? null : Number(exclusion),
-            expires_at: isPermanent
-              ? null
-              : new Date(Date.now() + Number(exclusion) * 24 * 60 * 60 * 1000).toISOString(),
+            duration_days: normalizedReq.duration_days,
+            expires_at: normalizedReq.expires_at,
             is_permanent: isPermanent,
             expiry_label: isPermanent
               ? 'Permanent'
-              : new Date(Date.now() + Number(exclusion) * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', {
+              : new Date(normalizedReq.expires_at || Date.now()).toLocaleDateString('en-US', {
                   month: 'short',
                   day: 'numeric',
                   year: 'numeric',
@@ -280,14 +334,15 @@ export default function ResponsibleGamingPage() {
         ]);
       }
 
+      setRiskStatus('high');
       await reloadExclusions(token).catch(() => null);
       refreshSettings();
-      setSaveMessage({ type: 'success', text: 'Self-Exclusion Activated' });
+      showFeedback('success', 'Self-Exclusion Activated');
     } catch (err) {
       console.warn('Exclusion failed:', err);
       const netMsg = 'Could Not Reach Server To Activate Self-Exclusion. Please Try Again.';
       setExclusionError(netMsg);
-      setSaveMessage({ type: 'error', text: netMsg });
+      showFeedback('error', netMsg);
     } finally {
       setSaving(false);
     }
@@ -297,10 +352,7 @@ export default function ResponsibleGamingPage() {
   const effectiveTimeHours = limits.time_limit_hours ?? limits.session_duration_limit ?? null;
   const effectiveEnabled = limits.enabled ?? limits.alerts_enabled ?? true;
 
-  // The head is rendered in BOTH branches (2026-09-17): this page is public
-  // and indexed, and a crawler that reads the server HTML met the loading
-  // spinner with the app's default head - no title, description, canonical or
-  // schema of its own - because SEOHead sat below this early return.
+  // Rendered in both loading and loaded branches so crawlers always receive full metadata
   const head = (
     <SEOHead
       title="Responsible Gaming"
@@ -330,7 +382,7 @@ export default function ResponsibleGamingPage() {
       {head}
 
       <div className="cmd-page">
-        {/* Save / Error Banner */}
+        {/* Save / Error Feedback Banner */}
         {saveMessage && (
           <div
             role={saveMessage.type === 'error' ? 'alert' : 'status'}
@@ -346,9 +398,7 @@ export default function ResponsibleGamingPage() {
 
         {/* Header */}
         <div className="cmd-back-row">
-          <button type="button" className="cmd-back-link"
-            onClick={() => router.back()}
-            >
+          <button type="button" className="cmd-back-link" onClick={() => router.back()}>
             <ChevronLeft className="w-5 h-5 text-[#9FB3C8]" aria-hidden="true" />
             <span>Back</span>
           </button>
@@ -416,6 +466,31 @@ export default function ResponsibleGamingPage() {
             </div>
           )}
 
+          {/* Risk Status Alert */}
+          {riskStatus && riskStatus !== 'low' && (
+            <div className={`cmd-panel p-4 ${
+              riskStatus === 'high' ? 'border-[#EF4444]' : 'border-[#22D3EE]'
+            }`}>
+              <div className="flex items-start gap-3">
+                <AlertTriangle className={`w-5 h-5 flex-shrink-0 ${
+                  riskStatus === 'high' ? 'text-[#EF4444]' : 'text-[#22D3EE]'
+                }`} />
+                <div>
+                  <p className={`font-medium ${
+                    riskStatus === 'high' ? 'text-[#EF4444]' : 'text-[#22D3EE]'
+                  }`}>
+                    {riskStatus === 'high' ? 'High Risk Detected' : 'Moderate Risk Detected'}
+                  </p>
+                  <p className="text-sm text-[#9FB3C8] mt-1">
+                    {riskStatus === 'high'
+                      ? 'Your Recent Activity Or Exclusion Status Suggests Elevated Risk. Review Your Limits Or Support Options Below.'
+                      : 'Your Spending Patterns Are Approaching Your Configured Limits. Review Your Limits Below.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Spending Limits */}
           <section>
             <h2 className="font-semibold text-white mb-3">Spending Limits</h2>
@@ -424,21 +499,21 @@ export default function ResponsibleGamingPage() {
                 icon={Calendar}
                 label="Daily Buy-In Limit"
                 value={limits.daily_limit}
-                onChange={(v) => setLimits(prev => ({ ...prev, daily_limit: v }))}
+                onChange={(v) => setLimits((prev) => ({ ...prev, daily_limit: v }))}
                 max={5000}
               />
               <LimitCard
                 icon={Calendar}
                 label="Weekly Buy-In Limit"
                 value={limits.weekly_limit}
-                onChange={(v) => setLimits(prev => ({ ...prev, weekly_limit: v }))}
+                onChange={(v) => setLimits((prev) => ({ ...prev, weekly_limit: v }))}
                 max={20000}
               />
               <LimitCard
                 icon={Calendar}
                 label="Monthly Buy-In Limit"
                 value={limits.monthly_limit}
-                onChange={(v) => setLimits(prev => ({ ...prev, monthly_limit: v }))}
+                onChange={(v) => setLimits((prev) => ({ ...prev, monthly_limit: v }))}
                 max={50000}
               />
             </div>
@@ -453,7 +528,7 @@ export default function ResponsibleGamingPage() {
                 label="Session Time Limit"
                 value={effectiveTimeHours}
                 onChange={(v) =>
-                  setLimits(prev => ({
+                  setLimits((prev) => ({
                     ...prev,
                     time_limit_hours: v,
                     session_duration_limit: v,
@@ -473,7 +548,7 @@ export default function ResponsibleGamingPage() {
                 icon={DollarSign}
                 label="Loss Limit"
                 value={limits.loss_limit}
-                onChange={(v) => setLimits(prev => ({ ...prev, loss_limit: v }))}
+                onChange={(v) => setLimits((prev) => ({ ...prev, loss_limit: v }))}
                 max={10000}
               />
             </div>
@@ -494,7 +569,7 @@ export default function ResponsibleGamingPage() {
                 checked={Boolean(effectiveEnabled)}
                 onChange={(e) => {
                   const checked = e.target.checked;
-                  setLimits(prev => ({
+                  setLimits((prev) => ({
                     ...prev,
                     enabled: checked,
                     alerts_enabled: checked,
@@ -600,7 +675,7 @@ export default function ResponsibleGamingPage() {
 
         {/* Exclusion Confirmation Modal */}
         {showExclusionConfirm && (
-          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="rg-exclusion-confirm-title">
             <div className="w-full max-w-md cmd-panel cmd-corner-lights p-6 relative">
               <span className="cmd-light cmd-light-tl" />
               <span className="cmd-light cmd-light-tr" />
@@ -618,7 +693,7 @@ export default function ResponsibleGamingPage() {
                   <AlertTriangle className="w-6 h-6 text-[#EF4444]" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-white">Confirm Self-Exclusion</h2>
+                  <h2 id="rg-exclusion-confirm-title" className="text-xl font-bold text-white">Confirm Self-Exclusion</h2>
                   <p className="text-sm text-[#9FB3C8]">This Action Cannot Be Undone Early</p>
                 </div>
               </div>

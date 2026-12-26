@@ -463,3 +463,16 @@ test('the player footer executes a catalog-confirmed canonical sampler instead o
     await assert.rejects(sample(request({ success: true, player: { ...player, id: 'sample' }, data: [] })), /sample/);
     await assert.rejects(sample(request({ success: true, player: { ...player, path: '/hub/video-library/players/sample' }, data: [] })), /sample/);
 });
+
+/* A minimum height taller than the content freezes the document height, so the
+   footer cannot tell the browser keeping its place from the reader scrolling up.
+   CI's short catalog turned that into a failure that looked random (2026-12-26). */
+test('the footer gate makes a page tall with real content, not a minimum height alone', () => {
+    const spec = read('e2e/global-footer-visual.spec.ts');
+    const helper = /async function makePageTall[\s\S]*?\n\}\n/.exec(spec)?.[0];
+    assert.ok(helper, 'makePageTall is missing');
+    assert.match(helper, /cssText = 'height:400vh;/);
+    assert.match(helper, /document\.body\.appendChild\(spacer\)/);
+    assert.doesNotMatch(spec.replace(helper, ''), /style\.minHeight\s*=/, 'every tall page must go through makePageTall');
+    assert.equal(spec.match(/await makePageTall\(page\)/g)?.length, 2);
+});

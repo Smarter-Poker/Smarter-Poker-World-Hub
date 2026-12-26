@@ -20,9 +20,9 @@
  *   4. M-27 & Functional Hardening:
  *      - `venue/[id].js` & `venues/[id].js` validate `venue.website` via
  *        `safeExternalHttpUrl` (`^https?://` + `new URL`) with `rel="noopener noreferrer"`.
- *      - `venues/[id].js`, `rewards/index.js`, and `profile/index.js` never hit
- *        staff-only 401 Commander endpoints (`/api/commander/promotions?`, `/api/commander/comps/rates`,
- *        `/api/commander/ai/recommendations/`).
+ *      - `venues/[id].js` and `profile/index.js` never hit staff-only 401
+ *        Commander endpoints (`/api/commander/promotions?`, `/api/commander/ai/recommendations/`),
+ *        and `rewards/index.js` calls `/api/commander/comps/rates?venue_id=` strictly with Bearer `authHeaders`.
  *      - `pages/api/commander-invite/resolve.js` never leaks plaintext `email`
  *        to unauthenticated callers.
  *      - `pages/api/commander/home-games/[id]/posts.js` refuses posting into
@@ -401,8 +401,10 @@ test('M-27: safeExternalHttpUrl permits http/https and rejects javascript:/data:
     assert.doesNotMatch(src, /href=\{venue\.website\}/, `${rel} must never pass raw venue.website directly into href`);
   }
 
-  assert.doesNotMatch(read('pages/hub/commander/venues/[id].js'), /\/api\/commander\/promotions\?/, 'venues/[id].js must use publicPromotionsUrl instead of staff-only /promotions');
-  assert.doesNotMatch(read('pages/hub/commander/rewards/index.js'), /\/api\/commander\/comps\/rates/, 'rewards/index.js must not call staff-only /comps/rates');
+  assert.doesNotMatch(read('pages/hub/commander/venues/[id].js'), /\/api\/commander\/promotions\?/, 'venues/[id].js must use promotions/active instead of staff-only /promotions');
+  const rewardsPageSrc = read('pages/hub/commander/rewards/index.js');
+  assert.match(rewardsPageSrc, /\/api\/commander\/comps\/rates\?venue_id=\$\{encodeURIComponent\(primaryVenueId\)\}/, 'rewards/index.js must scope comps/rates by venue_id');
+  assert.match(rewardsPageSrc, /headers:\s*authHeaders/, 'rewards/index.js must send Bearer authHeaders when reading comps/rates');
   assert.doesNotMatch(read('pages/hub/commander/profile/index.js'), /\/api\/commander\/ai\/recommendations\//, 'profile/index.js must not call staff-only /ai/recommendations');
 });
 

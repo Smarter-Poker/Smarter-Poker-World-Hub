@@ -11,6 +11,7 @@ import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import { extractSquadFromPayload } from '../../../../../src/lib/commander/squadHelpers.mjs';
+import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 export default function SquadJoinPage() {
   const router = useRouter();
@@ -56,7 +57,10 @@ export default function SquadJoinPage() {
         const data = await res.json().catch(() => ({}));
         if (controller.signal.aborted) return;
 
-        const normalized = extractSquadFromPayload(data);
+        const raw = extractSquadFromPayload(data) || data?.data?.squad || null;
+        const normalized = raw
+          ? normalizeSquadRecord({ ...raw, members: raw.members || raw.commander_waitlist_group_members || [] })
+          : null;
         if (res.ok && data?.success && normalized) {
           setSquad(normalized);
           setStatus('found');
@@ -157,6 +161,9 @@ export default function SquadJoinPage() {
                   <Users size={32} className="text-[#22D3EE]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">{squad.name || 'Waitlist Squad'}</h2>
+                {squad.venue_name && (
+                  <p className="text-sm text-[#9FB3C8] mt-1">{squad.venue_name}</p>
+                )}
                 {(squad.stakes || squad.game_type) && (
                   <p className="text-sm text-[#22D3EE] font-medium mt-1">
                     {squad.stakes} {squad.game_type?.toUpperCase()}

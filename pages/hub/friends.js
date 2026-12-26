@@ -4,6 +4,7 @@
  * Features SmarterPoker-style follow system with auto-follow on declined requests
  */
 
+import { declineFriendship } from '../../src/lib/friends/declineFriendship.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
@@ -699,7 +700,7 @@ function FriendsPage() {
 
         const { error } = await supabase
             .from('social_follows')
-            .insert({ follower_id: user.id, following_id: userId, source: 'direct' });
+            .upsert({ follower_id: user.id, following_id: userId }, { onConflict: 'follower_id,following_id', ignoreDuplicates: true });
 
         if (error) {
             // Rollback on failure
@@ -768,21 +769,8 @@ function FriendsPage() {
                 toast.success('Friend request sent!');
                 busEmit.friendRequestSent(friendId);
                 broadcastSyncDebounced('smarter_poker_friends_sync', { action: 'refresh', tabId: BROADCAST_TAB_ID });
-                // Insert in-app notification for the recipient so it shows in their bell
-                const senderName = user?.user_metadata?.username || 'Someone';
-                const senderUsername = user?.user_metadata?.username || user?.id;
-                supabase.from('notifications').insert({
-                    user_id: friendId,
-                    actor_id: user.id,
-                    type: 'friend_request',
-                    title: senderName,
-                    message: 'sent you a friend request',
-                    action_url: `/hub/user/${senderUsername}`,
-                    data: { sender_id: user.id, sender_name: senderName },
-                    read: false,
-                }).then(({ error: notifErr }) => {
-                    if (notifErr) console.warn('[friends] Notification insert failed (non-fatal):', notifErr.message);
-                }).catch(e => console.warn('[friends] Notification insert (non-fatal):', e));
+                // The recipient's notice is written by the database (trg_notify_friend_request).
+                // A browser may not insert into notifications.
             } else {
                 // Rollback optimistic update
                 setPendingIds(prev => {
@@ -832,70 +820,37 @@ function FriendsPage() {
                     setFriendIds(prev => { const s = new Set(prev); s.delete(request.user_id); return s; });
                     setFriendRequests(prev => [...prev, request]);
                     toast.error('Failed to accept friend request.');
-                } else {
-                    // Insert in-app notification for the requester (same authenticated Supabase path as handleAddFriend)
-                    const accepterName = user?.user_metadata?.poker_alias || user?.user_metadata?.username || 'Your Friend';
-                    const accepterSlug = user?.user_metadata?.poker_alias || user?.user_metadata?.username || user?.id;
-                    supabase.from('notifications').insert({
-                        user_id: request.user_id,
-                        actor_id: user.id,
-                        type: 'friend_accepted',
-                        title: accepterName,
-                        message: 'Accepted Your Friend Request',
-                        action_url: `/hub/user/${accepterSlug}`,
-                        data: { type: 'friend_accepted', friend_id: user?.id },
-                        read: false,
-                    }).then(({ error: notifErr }) => {
-                        if (notifErr) console.warn('[friends] Accept notification insert failed (non-fatal):', notifErr.message);
-                    }).catch(e => console.warn('[friends] Accept notification insert (non-fatal):', e));
                 }
             }).catch(e => console.warn('[friends] Handled exception:', e));
 
         actionInProgress.current = false;
     };
 
-    //  DECLINE = AUTO-FOLLOW (SmarterPoker style)
+    // Decline. The person who asked is left following you, so they show there
+    // once the database says so.
     const handleDeclineRequest = (request) => {
         if (!user || actionInProgress.current) return;
         actionInProgress.current = true;
 
         // EAGER STATE SYNCHRONIZATION: Update UI immediately with rollback snapshot
-        const prevFollowers = followers;
-        const prevFollowerIds = new Set(followerIds);
         const prevFriendRequests = friendRequests;
-        const newFollower = request.requester;
-        if (newFollower && !followerIds.has(newFollower.id)) {
-            setFollowers(prev => [...prev, newFollower]);
-            setFollowerIds(prev => new Set([...prev, newFollower.id]));
-        }
         setFriendRequests(prev => prev.filter(r => r.id !== request.id));
         busEmit.dataMutated('friends');
         broadcastSyncDebounced('smarter_poker_friends_sync', { action: 'refresh', tabId: BROADCAST_TAB_ID });
 
         const rollbackDecline = () => {
-            setFollowers(prevFollowers);
-            setFollowerIds(prevFollowerIds);
             setFriendRequests(prevFriendRequests);
             toast.error('Could Not Decline Friend Request. Please Try Again.');
         };
 
-        // Delete friendship first; roll back UI if the authoritative write fails
-        supabase.from('friendships').delete().eq('id', request.id)
-            .then(({ error: delErr }) => {
-                if (delErr) {
-                    console.warn('[friends] Decline: friendship delete failed:', delErr.message);
-                    rollbackDecline();
-                    return;
-                }
-                supabase.from('social_follows').upsert({
-                    follower_id: request.user_id,
-                    following_id: user.id
-                }, { onConflict: 'follower_id,following_id' })
-                    .then(({ error: followErr }) => {
-                        if (followErr) console.warn('[friends] Decline: auto-follow upsert failed:', followErr.message);
-                    }).catch(e => console.warn('[friends] Handled exception:', e));
+        declineFriendship(supabase, { friendshipId: request.id, requesterId: request.user_id, userId: user.id })
+            .then(({ followed }) => {
+                const person = request.requester;
+                if (!followed || !person) return;
+                setFollowers(prev => (prev.some(f => f.id === person.id) ? prev : [...prev, person]));
+                setFollowerIds(prev => new Set([...prev, person.id]));
             }).catch(e => {
-                console.warn('[friends] Handled exception:', e);
+                console.warn('[friends] Decline was refused:', e?.message || e);
                 rollbackDecline();
             });
 

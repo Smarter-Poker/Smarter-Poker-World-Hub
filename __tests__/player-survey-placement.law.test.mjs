@@ -26,9 +26,10 @@ test('privacy policy says survey answers are saved and never sold', () => {
   assert.match(terms, /We Never Sell This Data/);
 });
 
-test('settings can view survey answers', () => {
+test('completed answers are private and not editable in Settings', () => {
   const settings = read('pages/hub/settings.js');
-  assert.match(settings, /SurveyAnswersSettings/);
+  assert.doesNotMatch(settings, /SurveyAnswersSettings|player-survey\/profile/);
+  assert.doesNotMatch(read('src/components/player-survey/PlayerSurveyApp.jsx'), /Survey Answers In Settings/i);
 });
 
 test('survey reward is server only and catalogued at 1000', () => {
@@ -59,10 +60,12 @@ test('survey relations revoke service_role ALL and grant only used operations', 
   assert.doesNotMatch(sql, /GRANT ALL ON public\.player_/);
 });
 
-test('Settings shows the real choices, sends only what changed, and says when it could not read', async () => {
+test('The resumable survey shows the real choices, sends only what changed, and says when it could not read', async () => {
   const { act, create } = createRequire(import.meta.url)('react-test-renderer');
   const React = createRequire(import.meta.url)('react');
-  const { default: Settings } = await loadJsx(join(root, 'src/components/player-survey/SurveyAnswersSettings.jsx'), {
+  const { default: Survey } = await loadJsx(join(root, 'src/components/player-survey/PlayerSurveyApp.jsx'), {
+    SurveyCelebration: { default: () => null }, BankrollImageHeader: { default: () => null },
+    NextEasyTask: { default: () => null }, SynthAudioEngine: { synthAudio: { play() {} } },
     authUtils: { getFreshAccessToken: async () => 't' },
   });
   const multi = QUESTIONS.find((question) => question.type === 'multi');
@@ -72,30 +75,35 @@ test('Settings shows the real choices, sends only what changed, and says when it
   let sent = null;
   const before = globalThis.fetch;
   globalThis.fetch = async (_path, init) => {
-    if (init.method === 'PATCH') {
-      sent = JSON.parse(init.body).answers;
+    assert.ok(!_path.endsWith('/profile'));
+    if (init.method === 'POST') {
+      assert.ok(_path.endsWith('/answer'));
+      sent = JSON.parse(init.body);
       return { ok: true, status: 200, json: async () => ({ saved: true, answers: sent }) };
     }
     return readable
-      ? { ok: true, status: 200, json: async () => ({ answers: { [multi.id]: [first], [single.id]: single.options[0].id }, questions: QUESTIONS }) }
+      ? { ok: true, status: 200, json: async () => ({ started: true, answers: { [multi.id]: [first] }, questions: [multi, single] }) }
       : { ok: false, status: 500, json: async () => ({ error: 'x' }) };
   };
   try {
     let page;
-    await act(async () => { page = create(React.createElement(Settings)); });
+    await act(async () => { page = create(React.createElement(Survey)); });
     const text = () => JSON.stringify(page.toJSON());
-    assert.match(text(), /Your Survey Answers Could Not Be Loaded/);
-    assert.doesNotMatch(text(), /No Player Survey Answers Yet/);
+    assert.match(text(), /Check Survey Status/);
+    assert.doesNotMatch(text(), /Agree And Start/);
     readable = true;
     const press = (label) => act(async () => { await page.root.findAll((node) => node.type === 'button' && node.children.includes(label))[0].props.onClick(); });
-    await press('Try Again');
+    await act(async () => { page.unmount(); page = create(React.createElement(Survey)); });
+    assert.match(text(), /Rush Through/);
+    await press('Resume Survey');
+    await press('Back');
     const group = page.root.findAll((node) => node.type === 'div' && node.props['aria-label'] === multi.prompt)[0];
-    const boxes = group.findAllByType('input');
-    assert.deepEqual(boxes.map((box) => box.props.type), multi.options.map(() => 'checkbox'));
-    await act(async () => boxes[1].props.onChange({ target: { checked: true } }));
-    await press('Save Answers');
-    assert.deepEqual(sent, { [multi.id]: [first, second] });
-    assert.match(text(), /Answers Saved/);
+    const boxes = group.findAllByType('button');
+    assert.deepEqual(boxes.map((box) => box.props['aria-pressed']), multi.options.map(o => o.id === first));
+    await act(async () => boxes[1].props.onClick());
+    await press('Save And Continue');
+    assert.deepEqual(sent, { questionId: multi.id, value: [first, second] });
+    assert.ok(text().includes(single.prompt));
   } finally {
     globalThis.fetch = before;
   }

@@ -189,38 +189,6 @@ function serializeJsonLd(obj) {
     return JSON.stringify(obj).replace(/</g, '\\u003c');
 }
 
-// Bookmarks made from this page before it moved to `news_bookmarks` live in the
-// legacy `article_bookmarks` table. Read it as a fallback (and migrate the row
-// forward) so pre-existing bookmarks are not silently orphaned.
-async function hasLegacyBookmark(userId, articleId) {
-    try {
-        const { data, error } = await supabase
-            .from('article_bookmarks')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('article_id', articleId)
-            .maybeSingle();
-        if (error) return false;
-        return !!data;
-    } catch (e) {
-        console.warn('[article.js] Legacy bookmark lookup failed:', e?.message || e);
-        return false;
-    }
-}
-
-async function removeLegacyBookmark(userId, articleId) {
-    try {
-        const { error } = await supabase
-            .from('article_bookmarks')
-            .delete()
-            .eq('user_id', userId)
-            .eq('article_id', articleId);
-        if (error) console.warn('[article.js] Legacy bookmark cleanup failed:', error.message);
-    } catch (e) {
-        console.warn('[article.js] Legacy bookmark cleanup failed:', e?.message || e);
-    }
-}
-
 const ARTICLE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Next.js gives an array for a repeated query key (?id=a&id=b); the article lookup needs one string.
@@ -549,18 +517,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         const check = async () => {
             try {
                 if (userId) {
-                    let bookmarked = await isArticleBookmarked(userId, article.id);
-                    if (!bookmarked && (await hasLegacyBookmark(userId, article.id))) {
-                        bookmarked = true;
-                        // One-time forward migration so /hub/news sees it too.
-                        const migrated = await addNewsBookmark(userId, article.id, {
-                            title: article.title,
-                            url: article.source_url,
-                            source: article.source_name,
-                            thumbnail: article.image_url
-                        });
-                        if (migrated) await removeLegacyBookmark(userId, article.id);
-                    }
+                    const bookmarked = await isArticleBookmarked(userId, article.id);
                     if (!cancelled) setIsBookmarked(bookmarked);
                 } else {
                     const list = readGuestBookmarks();
@@ -657,8 +614,6 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
             if (isBookmarked) {
                 if (userId) {
                     await removeNewsBookmark(userId, articleId);
-                    // Clear any legacy row too, or it would resurrect on reload.
-                    await removeLegacyBookmark(userId, articleId);
                 } else {
                     writeGuestBookmarks(readGuestBookmarks().filter((x) => String(x) !== String(articleId)));
                 }

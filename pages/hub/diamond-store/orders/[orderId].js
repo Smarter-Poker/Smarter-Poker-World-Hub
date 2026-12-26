@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -255,26 +254,10 @@ export default function MarketplaceReceiptPage({ routeOrderId = null }) {
         help: {
           steps: [
             'This Private Receipt Is Read From Your Verified Marketplace Ledger And Shows Its Lines, Total And Timeline.',
-            'Use Back To Orders To Return To Your Order History Or Track Package For Carrier Updates.',
+            'Select Orders In The Marketplace Navigation For Your Order History Or Track Package For Carrier Updates.',
           ],
         },
       }}
-      actions={
-        <>
-          <Link
-            href="/hub/diamond-store/orders"
-            className={`${accountControls.action} ${accountControls.actionSecondary}`}
-          >
-            Back To Orders
-          </Link>
-          <Link
-            href="/hub/diamond-store"
-            className={`${accountControls.action} ${accountControls.actionPrimary}`}
-          >
-            Marketplace
-          </Link>
-        </>
-      }
       structuredData={{
         '@context': 'https://schema.org',
         '@type': 'WebPage',

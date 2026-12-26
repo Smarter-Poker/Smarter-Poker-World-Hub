@@ -149,6 +149,23 @@ export default async function handler(req, res) {
     if (!offerType) {
       offerType = 'chips25';
     }
+    // Auto-register newly observed Meta ad creatives (e.g. duplicated "... - Copy" ads)
+    // in club_invite_ad_offer_map without overwriting explicit operator mappings.
+    if (supabase && adId && (offerType === 'chips25' || offerType === 'ticket35')) {
+      try {
+        await supabase
+          .from('club_invite_ad_offer_map')
+          .upsert(
+            {
+              ad_or_campaign_id: adId,
+              offer_type: offerType,
+              label: (adName || adId).slice(0, 160),
+              source: 'auto_inferred',
+            },
+            { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true }
+          );
+      } catch { /* non-blocking ad_offer_map auto-registration */ }
+    }
     const prefillBase = {
       firstName,
       lastName,

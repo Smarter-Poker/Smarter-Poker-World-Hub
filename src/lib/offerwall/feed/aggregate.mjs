@@ -13,6 +13,7 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
+import { reviewedTask } from '../reviewedTasks.mjs';
 import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
@@ -620,6 +621,13 @@ export function buildUserOfferHistory({
     }
 
     if (event === 'credit' || event === 'completion' || event === 'payout' || event === 'screened_out') {
+      const isUnpaidClaimClosure = event === 'payout'
+        && String(row?.transaction_id || '').startsWith('claim_resolved:')
+        && Math.floor(Number(row?.diamonds || 0)) <= 0;
+      if (isUnpaidClaimClosure) {
+        startedMap.delete(key);
+        continue;
+      }
       reversedSet.delete(key);
       if (!repeatable && oid !== 'wall') {
         completedOfferIds.add(key);
@@ -934,6 +942,7 @@ function resolveFeedDailyCap(env) {
  * }} input
  */
 export async function buildOfferFeed({
+  reviewedOnly = false,
   req,
   userId,
   env = process.env,
@@ -968,7 +977,8 @@ export async function buildOfferFeed({
 
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
-  const historyStamp = `${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const approved = reviewedOnly ? new Set(catalogRows.filter(reviewedTask).map(row => row.id)) : null;
+  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -991,6 +1001,13 @@ export async function buildOfferFeed({
   const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
+  // Unreviewed live offers must neither replace the reviewed terms nor
+  // receive player targeting data. The internal survey is first party.
+  if (approved) {
+    for (const adapter of enabledOfferwallAdapters(env)) {
+      if (!['smarter', 'smarterpoker'].includes(adapter.id)) skipProviders.add(adapter.id);
+    }
+  }
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
 
   const completedList = [...history.completedOfferIds];
@@ -1013,10 +1030,11 @@ export async function buildOfferFeed({
   // then deduping cross-provider titles by effective yield).
   const byExactId = new Map();
   for (const catOffer of catalogNormalized) {
-    byExactId.set(catOffer.id, catOffer);
+    if (!approved || approved.has(catOffer.id)) byExactId.set(catOffer.id, catOffer);
   }
   for (const liveOffer of loaded.offers) {
     if (!liveOffer) continue;
+    if (approved && !['smarter', 'smarterpoker'].includes(liveOffer.provider)) continue;
     const prev = byExactId.get(liveOffer.id);
     if (!prev || (liveOffer.payoutDiamonds || 0) >= (prev.payoutDiamonds || 0)) {
       byExactId.set(liveOffer.id, liveOffer);
@@ -1139,6 +1157,12 @@ export async function buildOfferFeed({
     catalogNormalized.map((offer) => [offer.id, withFirstPartyHeroImage(offer)]),
   );
 
+  // A click records the category at launch. Use current guidance when available
+  // without changing the original activity, payout or credit status.
+  const historyCategory = (item) => {
+    const current = offerById.get(item.id) || catalogOfferById.get(item.id);
+    return current?.category && current.category !== 'other' ? current.category : item.category;
+  };
   const inProgress = history.inProgress.map((item) => {
     const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
     const source = offerById.get(item.id) || catalogOfferById.get(item.id) || null;
@@ -1154,10 +1178,11 @@ export async function buildOfferFeed({
     }
     return {
       ...item,
+      category: historyCategory(item),
       typicalCreditMinutes,
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
-      ...(source?.clickUrl ? { startUrl: source.clickUrl } : {}),
+      ...(source?.clickUrl && (!approved || offerById.has(item.id)) ? { startUrl: source.clickUrl } : {}),
     };
   });
 
@@ -1204,7 +1229,7 @@ export async function buildOfferFeed({
   const value = {
     featured: pinned.featured,
     offers,
-    completed: history.completed,
+    completed: history.completed.map((item) => ({ ...item, category: historyCategory(item) })),
     inProgress,
     failures: effectiveFailures,
     providers,

@@ -68,7 +68,7 @@ const BELLS = {
     // Promotions: the row is written inside the gate's push().
     promo: ['src/lib/hub/joinClubReminder.mjs', 'src/lib/acquisition/kingsClubInviteOffers.mjs', 'pages/api/cron/social-page-completion-nudge.js'],
     // The two bell writers every event uses, and events somebody caused or asked to hear about.
-    events: ['src/lib/notify.js', 'src/lib/club-arena/notify.js', 'src/lib/store/vipLifecycleNotices.mjs', 'pages/hub/friends.js', 'pages/hub/user/[username].js', 'pages/hub/social-media/index.js',
+    events: ['src/lib/notify.js', 'src/lib/club-arena/notify.js', 'src/lib/store/vipLifecycleNotices.mjs',
         'pages/api/admin/venue-contributions.js', 'pages/api/social/share-to-feed.js', 'pages/api/public/home-games/[slug]/follow.js', 'pages/api/public/home-games/[slug]/events/[eventId]/request-seat.js',
         'pages/api/notifications/follow.js', 'pages/api/club-arena/leave-club.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js'],
     // Subscriptions: bell only, or a release push with its own once-an-issue claim.

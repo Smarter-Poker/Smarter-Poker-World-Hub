@@ -94,22 +94,27 @@ export default function PlayerProfilePage() {
     const token = getAccessToken();
     if (!token) return null;
     const h = { Authorization: `Bearer ${token}` };
-    const [profileRes, statsRes] = await Promise.all([
+    const [profileRes, statsRes, sessionsRes] = await Promise.all([
       fetch('/api/commander/profile', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/profile/stats', { headers: h }).catch(() => ({ ok: false }))
+      fetch('/api/commander/profile/stats', { headers: h }).catch(() => ({ ok: false })),
+      fetch('/api/commander/sessions?status=all&limit=100', { headers: h }).catch(() => ({ ok: false })),
     ]);
     if (!profileRes.ok) throw new Error(`Request failed (${profileRes.status})`);
-    const [profileData, statsData] = await Promise.all([profileRes.json(), statsRes.json()]);
+    const [profileData, statsData, sessionsData] = await Promise.all([
+      profileRes.json(),
+      statsRes.ok ? statsRes.json().catch(() => ({})) : {},
+      sessionsRes.ok ? sessionsRes.json().catch(() => ({})) : {},
+    ]);
     // Load live games at the player's favorite or nearby Commander rooms via the
     // public live-games endpoint (the AI recommendations endpoint is staff-only).
     if (profileData.success && profileData.data?.profile?.id) {
       fetch('/api/commander/games/live')
-        .then(r => (r.ok ? r.json() : null))
-        .then(live => {
+        .then((r) => (r.ok ? r.json() : null))
+        .then((live) => {
           const games = Array.isArray(live?.data?.games) ? live.data.games : [];
-          const favIds = new Set((profileData.data?.profile?.favorite_venues || []).map(v => String(v.id)));
+          const favIds = new Set((profileData.data?.profile?.favorite_venues || []).map((v) => String(v.id)));
           const sorted = [...games].sort((a, b) => Number(favIds.has(String(b.venue_id))) - Number(favIds.has(String(a.venue_id))));
-          const recs = sorted.slice(0, 3).map(g => ({
+          const recs = sorted.slice(0, 3).map((g) => ({
             id: g.id,
             venue_id: g.venue_id,
             title: `${g.stakes || ''} ${(g.game_type || 'NLHE').toUpperCase()}`.trim(),
@@ -119,21 +124,35 @@ export default function PlayerProfilePage() {
           }));
           setRecommendations(recs);
         })
-        .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
     }
-    // 2026-07-25 audit fix: achievements live at data.profile.achievements (not
-    // data.achievements), stats come back snake_case (total_sessions,
-    // total_hours, ...), and favorite venues ride on the profile - the old
-    // reads all resolved to undefined/[]. Guard missing fields to 0/empty.
-    const rawStats = statsData.success ? (statsData.data?.stats || null) : null;
-    const mappedStats = rawStats ? {
-      totalSessions: rawStats.total_sessions ?? 0,
-      totalHours: rawStats.total_hours ?? 0,
-      totalBuyins: rawStats.total_buyins ?? 0,
-      avgSession: (rawStats.total_sessions > 0 && rawStats.total_hours != null)
-        ? Math.round((rawStats.total_hours / rawStats.total_sessions) * 10) / 10
+    const rawStats = statsData?.success ? (statsData.data?.stats || null) : null;
+    const rawSessions = sessionsData?.success
+      ? (sessionsData.data?.sessions || sessionsData.sessions || [])
+      : [];
+    const sessionsBuyinSum = Array.isArray(rawSessions)
+      ? rawSessions.reduce((acc, s) => acc + (Number(s?.total_buyin ?? s?.buyin_amount ?? 0) || 0), 0)
+      : 0;
+    const resolvedTotalSessions = rawStats?.total_sessions ?? (Array.isArray(rawSessions) ? rawSessions.length : 0);
+    const resolvedTotalHours = rawStats?.total_hours ?? (
+      Array.isArray(rawSessions)
+        ? Math.round(rawSessions.reduce((acc, s) => acc + (Number(s?.total_time_minutes ?? 0) || 0), 0) / 60)
+        : 0
+    );
+    const statsBuyins = Number(rawStats?.total_buyins ?? rawStats?.total_buyin);
+    const resolvedTotalBuyins = Number.isFinite(statsBuyins) && statsBuyins > 0
+      ? statsBuyins
+      : sessionsBuyinSum;
+    const mappedStats = (rawStats || Array.isArray(rawSessions)) ? {
+      totalSessions: resolvedTotalSessions,
+      totalHours: resolvedTotalHours,
+      totalBuyins: resolvedTotalBuyins,
+      avgSession: (resolvedTotalSessions > 0 && resolvedTotalHours != null)
+        ? Math.round((resolvedTotalHours / resolvedTotalSessions) * 10) / 10
         : 0,
-      compBalance: rawStats.total_comps_earned ?? 0
+      compBalance: rawStats?.total_comps_earned ?? 0,
+      memberLevel: rawStats?.member_level || null,
+      currentStreak: rawStats?.current_streak ?? 0,
     } : null;
     const rawAchievements = profileData.success
       ? (profileData.data?.profile?.achievements || profileData.data?.achievements || [])
@@ -199,14 +218,14 @@ export default function PlayerProfilePage() {
      *   1. Dan, 2026-08-25: "we need ONE DISPLAY." Commander notifications are
      *      the same player's notifications.
      *   2. pages/hub/commander/notifications/index.js reads
-     *      /api/commander/notifications/my, /[id] and /mark-all-read — and
+     *      /api/commander/notifications/my, /[id] and /mark-all-read - and
      *      pages/api/commander/ in this repo contains only home-games/ and
      *      tournaments/. Those three endpoints do not exist here, so that page
      *      has been rendering a permanent empty state. Pointing this entry at
      *      a working feed fixes a dead surface as well as the popup.
      *
      * The Commander page and its missing API are left in place and raised as
-     * follow-up work rather than deleted here — see the changelog entry.
+     * follow-up work rather than deleted here - see the changelog entry.
      */
     { href: '/hub/notifications', overlay: 'notifications', label: 'Notifications', icon: Bell },
     { href: '/hub/commander/profile/settings', label: 'Settings', icon: Settings }
