@@ -12,6 +12,8 @@ import { inSendHours, latestSendTime } from '../src/lib/promoCampaigns/sendRules
 import { completeMarketingEmail } from '../src/lib/email/marketingFooter.mjs';
 import { dueStep, runOrganicWelcomeDrip } from '../src/lib/seo/organicWelcomeDripRunner.mjs';
 import { runWelcomeBack } from '../src/lib/welcomeBack/run.mjs';
+import { resolvePromoAudience } from '../src/lib/promoCampaigns/dispatch.mjs';
+import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 import { runKingsClubAdOfferSweep } from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -59,6 +61,87 @@ test('every file that can send a text or an email is named here, with its reason
     assert.ok(found.length > 40, `only ${found.length} files were read`);
     assert.deepEqual(found.filter((f) => !named.includes(f)), [], 'A new sender. If it promotes anything, send it through createPromoLimit and list it under promo; if not, list it with its reason.');
     assert.deepEqual(named.filter((f) => !found.includes(f)), [], 'named here, and no longer sends');
+});
+
+// A row in `notifications` rings the phone too (fn_mirror_notification_to_push_outbox).
+const BELLS = {
+    // Promotions: the row is written inside the gate's push().
+    promo: ['src/lib/hub/joinClubReminder.mjs', 'src/lib/acquisition/kingsClubInviteOffers.mjs', 'pages/api/cron/social-page-completion-nudge.js'],
+    // The two bell writers every event uses, and events somebody caused or asked to hear about.
+    events: ['src/lib/notify.js', 'src/lib/club-arena/notify.js', 'src/lib/store/vipLifecycleNotices.mjs', 'pages/hub/friends.js', 'pages/hub/user/[username].js', 'pages/hub/social-media/index.js',
+        'pages/api/admin/venue-contributions.js', 'pages/api/social/share-to-feed.js', 'pages/api/public/home-games/[slug]/follow.js', 'pages/api/public/home-games/[slug]/events/[eventId]/request-seat.js',
+        'pages/api/notifications/follow.js', 'pages/api/club-arena/leave-club.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js'],
+    // Subscriptions: bell only, or a release push with its own once-an-issue claim.
+    newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js'],
+    staff: ['src/lib/magazine/releasePreflight.mjs'],
+};
+const WRITES_A_BELL = /\.from\(\s*['"`]notifications['"`]\s*\)\s*\.(?:insert|upsert)\(|\bfn_raise_notification\b/;
+
+test('every file that writes a bell row itself is named here, and a promotional one is inside the gate', () => {
+    const named = Object.values(BELLS).flat();
+    const found = [...files('src/'), ...files('pages/')].filter((f) => WRITES_A_BELL.test(read(f))).sort();
+    assert.deepEqual(found, [...named].sort(), 'A bell row also rings the phone. If it promotes anything, write it inside promoLimit.push and list it under promo; if not, list it with its reason.');
+    for (const file of BELLS.promo) {
+        const source = read(file);
+        const at = source.search(WRITES_A_BELL);
+        assert.match(source.slice(Math.max(0, at - 900), at), /\bpush\(`[a-z0-9-]+:\$\{/, `${file} writes its row outside push()`);
+    }
+});
+
+/** The real page nudge route, with the real gate at a chosen time. */
+async function pageNudge(at, tables = {}) {
+    const written = [];
+    const stamped = [];
+    const choices = player(tables);
+    const page = { id: '22222222-2222-4222-8222-222222222222', name: 'My Room', owner_id: A, avatar_url: null, cover_url: null, description: null, metadata: {} };
+    const db = {
+        rpc: choices.rpc,
+        from: (table) => {
+            if (table === 'notifications') return { insert: async (r) => { written.push(r); return { error: null }; } };
+            if (table !== 'social_pages') return choices.from(table);
+            const q = { update: () => ({ eq: async (_c, id) => { stamped.push(id); return { error: null }; } }) };
+            for (const f of ['select', 'not', 'or', 'order', 'limit']) q[f] = () => q;
+            q.then = (done) => done({ data: [page], error: null });
+            return q;
+        },
+    };
+    const route = await loadModule('pages/api/cron/social-page-completion-nudge.js', {
+        supabaseServerClient: { createClient: () => db }, apiErrorHandler: { reportApiError() {} }, cronHealth: { withCronHealth: (_n, h) => h },
+        operationalAlerts: { authorizedAlert: () => true }, promoLimit: { createPromoLimit: (sb, o) => createPromoLimit(sb, { ...o, now: () => at }) },
+    }, createRouteContext());
+    const res = response();
+    await route.namespace.default({ method: 'GET', headers: {}, query: {} }, res);
+    return { written: written.length, stamped: stamped.length, body: res.body };
+}
+
+test('the finish your page nudge keeps the hours and the player\'s choices, and is scheduled in the day', async () => {
+    const day = await pageNudge(NOON);
+    assert.deepEqual([day.written, day.stamped, day.body.nudged], [1, 1, 1]);
+    const night = await pageNudge(NIGHT);
+    assert.deepEqual([night.written, night.stamped, night.body.held], [0, 0, 1], 'not told, so not stamped');
+    const off = await pageNudge(NOON, { notification_preferences: [{ marketing_enabled: false }] });
+    assert.deepEqual([off.written, off.stamped, off.body.blocked], [0, 0, 1]);
+    const [, hour, minute] = /'\/api\/cron\/social-page-completion-nudge',\s*dict\(day='\*\/3', hour=(\d+), minute=(\d+)\)/.exec(read('scripts/openclaw-cron-dispatcher.py'));
+    assert.match(read('pages/api/cron/social-page-completion-nudge.js'), /\.order\('metadata->>nudge_sent_at', \{ ascending: true, nullsFirst: true \}\)/, 'the longest waiting page first');
+    for (const month of ['01', '07']) assert.equal(inSendHours(null, new Date(`2027-${month}-10T${hour.padStart(2, '0')}:${minute.padStart(2, '0')}:00Z`)), true, `month ${month}`);
+});
+
+test('a broadcast leaves out muted and limited players, and stops when a choice cannot be read', async () => {
+    const db = (tables, broken) => ({
+        rpc: async () => ({ data: [], error: null }),
+        from: (table) => {
+            const q = {};
+            for (const f of ['select', 'eq', 'in', 'or', 'order', 'range', 'limit', 'gte']) q[f] = () => q;
+            q.then = (done) => done(table === broken ? { data: null, error: new Error(`${table} timeout`) } : { data: tables[table] || [], error: null });
+            return q;
+        },
+    });
+    const profiles = [{ id: A, email: 'one.player@gmail.com', username: 'one' }];
+    const emails = async (tables, broken) => (await resolvePromoAudience(db({ profiles, ...tables }, broken), { scope: 'all', nowMs: NOON.getTime() })).emails;
+    assert.deepEqual(await emails({}), ['one.player@gmail.com']);
+    assert.deepEqual(await emails({ notification_preferences: [{ user_id: A, mute_all: true }] }), []);
+    assert.deepEqual(await emails({ responsible_gaming_limits: [{ user_id: A, self_excluded_until: '2027-06-01T00:00:00Z' }] }), []);
+    for (const broken of ['notification_preferences', 'email_preferences', 'responsible_gaming_limits']) await assert.rejects(emails({}, broken), new RegExp(broken), broken);
 });
 
 test('a promotion never reaches for a real transport itself', () => {
@@ -142,6 +225,11 @@ test('a player who said stop, or never said yes, is not sent to, and it is final
         ['email', prefs({ email_enabled: false }), {}, 'email turned off'],
         ['push', prefs({ mute_all: true }), {}, 'muted'],
         ['sms', prefs({ mute_all: true }), {}, 'muted'],
+        // Responsible gaming, the rule the chip notices already keep (fn_chip_notice_block).
+        ...['email', 'sms', 'push'].map((channel) => [channel, { responsible_gaming_limits: [{ self_excluded_until: '2027-06-01T00:00:00Z' }] }, {}, 'self-excluded or has a play limit']),
+        ['push', { responsible_gaming_limits: [{ cooling_off_until: '2026-12-28T00:00:00Z' }] }, {}, 'self-excluded or has a play limit'],
+        ['email', { responsible_gaming_limits: [{ weekly_deposit_limit: 100 }] }, {}, 'self-excluded or has a play limit'],
+        ['email', { responsible_gaming_limits: [{ self_excluded_until: '2026-12-01T00:00:00Z', weekly_deposit_limit: null }] }, {}, null],
         ['sms', { newsletter_subscribers: [{ email: 'sms:+13122340100', is_active: false, source: 'sms_opt_out' }] }, {}, 'replied STOP'],
         ['sms', {}, { choice: no }, 'no permission for promotional texts'],
         ['sms', prefs({ updated_at: '2026-12-25T00:00:00Z' }), {}, 'texts turned off'],
@@ -162,7 +250,7 @@ test('a player who said stop, or never said yes, is not sent to, and it is final
 });
 
 test('a choice that cannot be read holds the message and opens the alert, even for an announcement', async () => {
-    for (const broken of ['notification_preferences', 'email_preferences', 'newsletter_subscribers']) {
+    for (const broken of ['notification_preferences', 'email_preferences', 'newsletter_subscribers', 'responsible_gaming_limits']) {
         const w = gate(player({}, { broken }));
         assert.equal((await w.send(`announcement-new-year-${A}`).email()).held, true, broken);
         assert.deepEqual([w.sent.length, w.limit.summary.errors.length], [0, 1]);

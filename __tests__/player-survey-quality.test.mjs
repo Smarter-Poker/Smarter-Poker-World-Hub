@@ -20,6 +20,7 @@ import {
 import { zipAgreesWithState } from '../src/lib/playerSurvey/zipState.mjs';
 import { featuredSurveyOffer } from '../src/lib/playerSurvey/featured.mjs';
 import smarterpoker from '../src/lib/offerwall/adapters/smarterpoker.mjs';
+import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
 import { isOfferwallAdapter, normalizeOffer } from '../src/lib/offerwall/adapters/contract.mjs';
 
 function passingAnswers() {
@@ -202,4 +203,39 @@ test('featured survey offer is a first-party adapter row the feed can adopt', as
   assert.equal(offer.provider, 'smarterpoker');
   assert.equal(offer.payoutDiamonds, 1000);
   assert.equal(featuredSurveyOffer({ completed: true }), null);
+});
+
+test('an edited answer is saved whole or refused, never emptied', async () => {
+  const by = (type) => QUESTIONS.find((question) => question.type === type);
+  const [multi, grid, single, slider] = ['multi', 'grid', 'single', 'slider'].map(by);
+  const chosen = multi.options.slice(0, 2).map((option) => option.id);
+  const saved = { ...passingAnswers(), [multi.id]: chosen };
+  let stored = null;
+  const db = { from: () => ({ update: (row) => ({ eq: async () => { stored = row.answers; return { error: null }; } }) }) };
+  const { default: handler } = await loadRoute('pages/api/player-survey/profile.js', {
+    doubles: {
+      '../../../src/lib/supabaseServerClient': { createClient: () => db },
+      '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'k', sendServiceKeyMissing: () => {} },
+      '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
+      '../../../src/lib/rewards/auth': { requireAuth: async () => 'player' },
+      '../../../src/lib/playerSurvey/server.mjs': { readSurveyRow: async () => ({ answers: saved }) },
+    },
+    real: ['../../../src/lib/playerSurvey/questions.mjs', '../../../src/lib/playerSurvey/quality.mjs'],
+  });
+  const patch = async (answers) => {
+    stored = null;
+    const res = fakeRes();
+    await handler(fakeReq({ method: 'PATCH', body: { answers } }), res);
+    return res;
+  };
+  for (const [question, value] of [
+    [multi, JSON.stringify(chosen)], [multi, [...chosen, 'nonsense']], [grid, JSON.stringify(saved[grid.id])],
+    [grid, { [grid.rows[0].id]: 'nonsense' }], [single, single.options[1].label], [slider, ''],
+  ]) {
+    const res = await patch({ [question.id]: value });
+    assert.deepEqual([res.statusCode, res.body.questionId, stored], [400, question.id, null], JSON.stringify(value));
+  }
+  const res = await patch({ [multi.id]: [chosen[0]], [single.id]: single.options[1].id, [slider.id]: '7' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual([stored[multi.id], stored[single.id], stored[slider.id], stored[grid.id]], [[chosen[0]], single.options[1].id, 7, saved[grid.id]]);
 });

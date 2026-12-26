@@ -233,6 +233,61 @@ export function linkVerdict({ path, status, location }) {
   return `answers HTTP ${status}`;
 }
 
+/**
+ * A VIDEO CAN LEAVE THE LIBRARY WHILE THIS CHECK RUNS (2026-12-26).
+ *
+ * The links are collected first and followed afterwards, minutes apart for
+ * 800 targets. Every day at 07:00 UTC the verifier re-checks hundreds of
+ * videos, and one it cannot confirm leaves the library at that moment. Run
+ * 51912528112 read a watch page, the linked video left, and the check then
+ * followed a link the page no longer had.
+ *
+ * So a watch link that now answers "not in the library" is settled by reading
+ * the page that had it again. The page and the watch address ask the same
+ * rule, so a page rendered after the video left cannot link to it. If the
+ * link is still there, the two disagree, and that is broken. Everything that
+ * is not proof stays broken: any other path, status or destination, a page
+ * that does not load again, and a page whose video lists came back empty.
+ */
+const VIDEO_LIBRARY = '/hub/video-library';
+const isWatchPath = (path) => path.startsWith(`${VIDEO_LIBRARY}/watch/`);
+
+export async function videoLeftDuringRun({ target, from, status, location, base, read = get }) {
+  if (!isWatchPath(new URL(target).pathname) || status !== 308 || !location) return false;
+  const destination = new URL(location, base);
+  if (destination.origin !== new URL(base).origin || destination.pathname !== VIDEO_LIBRARY) return false;
+  const again = await read(from);
+  if (again.status !== 200) return false;
+  const videoId = (url) => new URL(url).pathname.split('/')[4];
+  const own = videoId(from);
+  const listed = internalLinks(again.text, base)
+    .filter((link) => isWatchPath(new URL(link).pathname))
+    .map(videoId)
+    .filter((id) => id !== own);
+  return listed.length > 0 && !listed.includes(videoId(target));
+}
+
+/** Follow every collected link (target -> the page it was on) and judge it. */
+export async function judgeLinks(targets, { base, disallow, read = get }) {
+  const out = { broken: [], left: [], skipped: 0, deliberate: 0 };
+  for (const [target, from] of targets) {
+    const u = new URL(target);
+    if (disallowedFor(u.pathname, disallow)) { out.skipped += 1; continue; }
+    const r = await read(target);
+    const location = r.headers.get('location');
+    const verdict = linkVerdict({ path: u.pathname, status: r.status, location });
+    if (verdict === 'ok') continue;
+    if (verdict === 'deliberate') { out.deliberate += 1; continue; }
+    const where = `${target.replace(base, '')} (on ${from.replace(base, '') || '/'})`;
+    if (await videoLeftDuringRun({ target, from, status: r.status, location, base, read })) {
+      out.left.push(`video left the library during the run, and its link left the page: ${where}`);
+      continue;
+    }
+    out.broken.push(`internal link ${where} ${verdict}`);
+  }
+  return out;
+}
+
 async function waitForDeploy(sha) {
   for (let i = 1; i <= 18; i += 1) {
     try {
@@ -365,22 +420,13 @@ async function main() {
       if (!targets.has(t)) targets.set(t, src);
     }
   }
-  let linkProblems = 0;
-  let skipped = 0;
-  let deliberate = 0;
-  for (const [target, from] of targets) {
-    const u = new URL(target);
-    if (disallowedFor(u.pathname, robots.disallow)) { skipped += 1; continue; }
-    const r = await get(target);
-    const verdict = linkVerdict({ path: u.pathname, status: r.status, location: r.headers.get('location') });
-    if (verdict === 'ok') continue;
-    if (verdict === 'deliberate') { deliberate += 1; continue; }
-    linkProblems += 1;
-    fail(`internal link ${target.replace(BASE, '')} (on ${from.replace(BASE, '') || '/'}) ${verdict}`);
-  }
+  const links = await judgeLinks(targets, { base: BASE, disallow: robots.disallow });
+  for (const problem of links.broken) fail(problem);
+  for (const note of links.left) notes.push(note);
   notes.push(
     `internal links: ${targets.size} distinct targets from ${linkSources.length} pages, ` +
-      `${skipped} robots-disallowed and skipped, ${deliberate} deliberate redirects, ${linkProblems} broken`
+      `${links.skipped} robots-disallowed and skipped, ${links.deliberate} deliberate redirects, ` +
+      `${links.left.length} left the video library during the run, ${links.broken.length} broken`
   );
 }
 

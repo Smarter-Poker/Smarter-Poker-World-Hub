@@ -45,7 +45,9 @@ function account(initial = [], { paused = false } = {}) {
           if (state.searches.length >= 8 || state.searches.some((s) => s.name === item.name)) continue;
           state.searches.push(row({ id: 'i' + imported, name: item.name, value: item.value, seen: item.events })); imported += 1;
         }
-        return list({ imported });
+        const answer = list({ imported });
+        await state.hold;
+        return answer;
       }
       case 'hg_remove_saved_search': state.searches = state.searches.filter((s) => s.id !== args.p_id); return list();
       case 'hg_mark_saved_search_seen': { const s = find(args.p_id); if (!s) return refuse('SAVED_SEARCH_NOT_FOUND', 'P0002');
@@ -174,6 +176,17 @@ function screen({ searches = [], paused = false, device = {}, props = {} } = {})
   return {
     state, storage, restored,
     async mount() { await renderer.act(async () => { tree = renderer.create(React.createElement(SavedHomeSearch, base)); }); await settle(); },
+    /** The first panel is replaced after the account took its searches and before it could report. */
+    async rebuiltWhileMoving() {
+      let answer;
+      state.hold = new Promise((done) => { answer = done; });
+      await this.mount();
+      assert.equal(this.calls('hg_import_saved_searches').length, 1, 'the move has begun');
+      await renderer.act(async () => { tree.unmount(); });
+      await this.mount();
+      answer();
+      await settle();
+    },
     async update(next) { await renderer.act(async () => { tree.update(React.createElement(SavedHomeSearch, { ...base, ...next })); }); await settle(); },
     text() { return text(tree.toJSON()); },
     button(label) { return tree.root.findAll((n) => n.type === 'button' && (text({ children: n.children.map((c) => typeof c === 'string' ? c : c.props?.children ?? '') }) === label || n.props['aria-label'] === label))[0]; },
@@ -185,6 +198,21 @@ function screen({ searches = [], paused = false, device = {}, props = {} } = {})
     unmount() { renderer.act(() => tree.unmount()); },
   };
 }
+
+// 2026-12-26: the browser gate lost this sentence on two unrelated pull requests.
+// The panel had been rebuilt while the first load was still moving the searches.
+test('a panel rebuilt while searches are moving still tells the player', async () => {
+  const key = store.deviceSearchKey('ann');
+  const ui = screen({ device: { [key]: JSON.stringify([{ name: 'From Device', value: value({ search: 'Joliet' }), events: [] }]) } });
+  await ui.rebuiltWhileMoving();
+  assert.match(ui.text(), /Saved Searches \(1\)/);
+  assert.match(ui.text(), /Searches From This Device Were Moved To Your Account\./);
+  assert.equal(ui.storage.map.has(key), false);
+  ui.unmount();
+  await ui.mount();
+  assert.doesNotMatch(ui.text(), /Were Moved To Your Account/, 'told once');
+  ui.unmount();
+});
 
 test('the screen reads the account, moves device searches once and says they follow the player', async () => {
   const key = store.deviceSearchKey('ann');

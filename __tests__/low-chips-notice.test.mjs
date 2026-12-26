@@ -18,7 +18,7 @@ const row = (over = {}) => ({
     sms_consent: true, marketing_off: false, host_kind: 'agent', reload_pushed: false, timezone: null, bonus_percent: null, bonus_max: null, blocked: null, ...over,
 });
 
-function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
+function world({ rows = [row()], firstPlay = [], subscribers = [], textsSent = 0, claimSays = {}, fail = {}, phone = { sent: false, outboxId: 'o1' } } = {}) {
     const claimed = new Set();
     const w = { emails: [], texts: [], pushes: [], finished: [], claims: 0 };
     w.sb = {
@@ -31,12 +31,17 @@ function world({ rows = [row()], firstPlay = [], subscribers = [], fail = {}, ph
                 const key = `${args.p_user}:${args.p_stage}:${args.p_bust_key}`;
                 if (claimed.has(key)) return { data: { ok: false, reason: 'capped' }, error: null };
                 claimed.add(key);
-                return { data: { ok: true, id: `notice-${claimed.size}`, code: 'abcdef012345' }, error: null };
+                return { data: { ok: true, id: `notice-${claimed.size}`, code: 'abcdef012345', ...claimSays }, error: null };
             }
             if (name === 'fn_low_chips_finish') { w.finished.push(args); return { data: null, error: null }; }
             throw new Error(`unexpected rpc ${name}`);
         },
         from(table) {
+            if (table === 'low_chip_notices') {
+                const q = { then: (done) => done(fail.texts ? { data: null, error: { message: 'down' } } : { data: Array.from({ length: textsSent }, (_, id) => ({ id })), error: null }) };
+                for (const f of ['select', 'eq', 'gte', 'limit']) q[f] = () => q;
+                return q;
+            }
             assert.equal(table, 'newsletter_subscribers');
             const q = { select: () => q, order: () => q, range: async () => (fail.subscribers ? { data: null, error: { message: 'down' } } : { data: subscribers, error: null }) };
             return q;
@@ -108,6 +113,30 @@ test('a text needs the separate opt-in and a real phone', async () => {
         assert.equal(w.texts.length, 0, JSON.stringify(over));
         assert.equal(out.emailed, 1);
     }
+});
+
+test('the claim has the last word on the text: another job may have sent the second one since', async () => {
+    const w = world({ claimSays: { text_ok: false } });
+    const out = await w.run();
+    assert.deepEqual([w.emails.length, w.texts.length, w.pushes.length, out.failed], [1, 0, 1, 0]);
+    assert.deepEqual(out.skipped, { text_cap: 1 });
+    assert.equal(w.finished[0].p_channels.sms, 'not sent: two texts this month already');
+    const allowed = world({ claimSays: { text_ok: true } });
+    await allowed.run();
+    assert.equal(allowed.texts.length, 1);
+});
+
+test('two promotional texts this month, from any sender, stop the text and nothing else', async () => {
+    const w = world({ textsSent: 2 });
+    const out = await w.run();
+    assert.deepEqual([w.emails.length, w.texts.length, w.pushes.length], [1, 0, 1]);
+    assert.deepEqual(out.skipped, { text_cap: 1 });
+    const textOnly = world({ textsSent: 2, rows: [row({ marketing_off: true })] });
+    await textOnly.run();
+    assert.equal(textOnly.claims, 0, 'nothing left to send, so the notice is not used up');
+    const blind = world({ fail: { texts: true } });
+    assert.deepEqual((await blind.run()).skipped, { texts_unreadable: 1 });
+    assert.deepEqual([blind.claims, blind.texts.length], [0, 0], 'the next hour asks again');
 });
 
 test('every reason the database gives stops every channel', async () => {

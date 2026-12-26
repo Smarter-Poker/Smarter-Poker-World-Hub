@@ -19,6 +19,7 @@
 //        exclusion across 200+ VIP datasets. There is no `$10` first month
 //        (Dan, 2026-12-25): a returning monthly member is an ordinary monthly
 //        member, and the stipend reads no ledger for one.
+import { REQUIRED_EVENTS, WEBHOOK_URL, ensureStripeWebhookEvents } from '../pages/api/store/webhooks/stripe-ensure.js';
 import test from 'node:test';
 import { paidCharge, paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
@@ -277,6 +278,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     lifetimeGrantRpcs: 0,
     expiryRpcs: 0,
     stripeRetrieves: 0,
+    webhookLists: 0,
   };
 
   function resetCounters() {
@@ -285,6 +287,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     counts.lifetimeGrantRpcs = 0;
     counts.expiryRpcs = 0;
     counts.stripeRetrieves = 0;
+    counts.webhookLists = 0;
     stripePeakConcurrency = 0;
   }
 
@@ -298,6 +301,12 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
           await sleep(15);
           stripeInFlight -= 1;
           return stripeSubsById.get(subId) || null;
+        },
+      },
+      webhookEndpoints: {
+        async list() {
+          counts.webhookLists += 1;
+          return { data: [{ id: 'we_1', url: WEBHOOK_URL, status: 'enabled', enabled_events: REQUIRED_EVENTS }] };
         },
       },
     };
@@ -403,6 +412,7 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
     validateCronAuth: () => true,
     withCronHealth: (name, fn) => { wrappedName = name; return fn; },
     Stripe: fakeStripe,
+    ensureStripeWebhookEvents,
     isVipIntroSubscription, hasCapturedVipPayment, fullVipPrice,
   });
 
@@ -419,17 +429,20 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
   assert.equal(res1.code, 200);
   assert.equal(res1.body.success, true);
   assert.equal(res1.body.stats.scanned, 205);
-  assert.equal(res1.body.stats.introPeriodSkipped, 21);
-  assert.equal(res1.body.stats.introUnknownSkipped, 3);
-  assert.equal(counts.stripeRetrieves, 29, 'an existing renewal receipt avoids a provider lookup');
+  // Every monthly charge pays through its own invoice, the first full-price one
+  // included, so this job asks Stripe nothing and pays no monthly member.
+  assert.equal(res1.body.stats.monthlyPaidByInvoice, 45);
+  assert.equal(counts.stripeRetrieves, 0);
+  assert.equal(counts.webhookLists, 1, 'one Stripe read a run confirms every event is sent');
   assert.equal(Object.hasOwn(res1.body.stats, 'comebackPeriodSkipped'), false, 'no $10 month exists to skip');
-  assert.equal(res1.body.stats.eligible, 165, '160 established + 5 full-price new = 165 eligible');
-  assert.equal(res1.body.stats.awarded, 165);
-  assert.equal(res1.body.stats.diamonds, 165 * 500);
+  assert.equal(res1.body.stats.eligible, 160, 'the 160 yearly members');
+  assert.equal(res1.body.stats.awarded, 160);
+  assert.equal(res1.body.stats.diamonds, 160 * 500);
+  assert.equal([...diamondTxRefs].some((ref) => /user-vip-0(16[1-9]|1[7-9]\d|200)|member-/.test(ref)), false,
+    'no monthly member is paid by calendar month');
   assert.equal(res1.body.stats.lifetimeEligible, 60);
   assert.equal(res1.body.stats.lifetimeAwarded, 60);
   assert.equal(res1.body.stats.lifetimeDiamonds, 60 * 2000);
-  assert.equal(stripePeakConcurrency, 10, 'first-month Stripe reads must batch at STRIPE_CONCURRENCY=10, not N+1 sequential');
   assert.ok(counts.tableReads <= 8, `expected O(1) bounded batch table reads (<=8), got ${counts.tableReads}`);
 
   // ── RUN 2: Days 2..31 steady-state idempotent re-run ────────────────────
@@ -442,10 +455,10 @@ paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked q
 
   assert.equal(res2.code, 200);
   assert.equal(res2.body.stats.awarded, 0, 'idempotent re-run must double-pay zero users');
-  assert.equal(res2.body.stats.alreadyPaid, 165);
+  assert.equal(res2.body.stats.alreadyPaid, 160);
   assert.equal(res2.body.stats.lifetimeAwarded, 0, 'idempotent re-run must double-grant zero lifetime lots');
   assert.equal(res2.body.stats.lifetimeAlreadyGranted, 60);
-  assert.equal(counts.awardRpcs, 0, 'batched diamond_transactions pre-filter must eliminate all 165 duplicate award_diamonds_v2 RPCs');
+  assert.equal(counts.awardRpcs, 0, 'batched diamond_transactions pre-filter must eliminate all 160 duplicate award_diamonds_v2 RPCs');
   assert.equal(counts.lifetimeGrantRpcs, 0, 'batched lifetime_vip_diamond_lots pre-filter must eliminate all 60 duplicate grant RPCs');
   assert.ok(counts.tableReads <= 8, `steady-state daily run must stay O(1) bounded (<=8 batch reads for 260 VIPs), got ${counts.tableReads}`);
 });

@@ -84,6 +84,7 @@ async function promo({ method, body, query = {}, cookie }) {
         operatorRoute: await operatorRule(context),
         apiErrorHandler: { reportApiError() {} },
         crypto: { randomInt: nodeCrypto.randomInt },
+        promoRedemption: { PAID_PROMO_REWARD_TYPES: ['signup_bonus', 'diamonds'] },
     }, context);
     const res = response();
     await route.namespace.default({

@@ -266,6 +266,110 @@ test('a sign-in sheet that plays no opening of its own: Step 2 comes after it', 
   await expectShown(page, ['opening', 'step-2']);
 });
 
+test('a Facebook account with no email: the invite is held first, and the link comes back to Step 2', async ({ page, context }) => {
+  const session = newSession();
+  Object.assign(session.user, { email: '', last_sign_in_at: new Date().toISOString(), app_metadata: { provider: 'facebook' }, user_metadata: {} });
+  await stage(context, session);
+  const invite = '/hub/club-arena/invite/shark?ref=1&i=ABC1234';
+  const offer = `/hub/verify-phone?welcome=1&next=${encodeURIComponent(invite)}`;
+  const order: string[] = [];
+  let sent: URL | null = null;
+  let answers = [503, 200];
+  await context.route(/\/api\/profile\/signup-details/, (route) => {
+    const body = route.request().postDataJSON();
+    order.push(body.action);
+    // Step 2 begins again on its own later; only the holds before the link are checked.
+    if (!order.includes('email')) expect(body).toMatchObject({ next: offer, referralExpected: 'ABC1234' });
+    return route.fulfill({ status: answers.shift() ?? 200, json: { success: true, referral: null, next: offer } });
+  });
+  await context.route(/\/auth\/v1\/user/, (route) => {
+    const request = route.request();
+    if (request.method() !== 'PUT' || !request.postDataJSON().email) return route.fallback();
+    order.push('email');
+    sent = new URL(request.url());
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: session.user });
+  });
+  await page.goto(`/auth/callback?signup_profile=1&signup_referral=ABC1234&next=${encodeURIComponent(invite)}`);
+  await page.getByLabel('Email Address').fill('new-player@example.com');
+  await page.getByRole('button', { name: 'Send Confirmation Link' }).click();
+  await expect(page.getByText('We Sent A Link To new-player@example.com')).toBeVisible();
+  // The first save was refused, so it was saved again before any link went out.
+  expect(order).toEqual(['begin', 'begin', 'email']);
+  expect(new URL(sent!.searchParams.get('redirect_to')!).pathname).toBe('/auth/callback');
+  await expect(page.getByRole('button', { name: /Send Again In \d+s/ })).toBeDisabled();
+
+  // The link, opened: the account now has its address and what was held on it.
+  Object.assign(session.user, { email: 'new-player@example.com', app_metadata: { provider: 'facebook', signup_profile_details_pending: true, signup_profile_next: offer } });
+  await page.evaluate((value) => localStorage.setItem('smarter-poker-auth', value), JSON.stringify(session));
+  answers = [];
+  await page.goto('/auth/callback?signup_profile=1');
+  await page.waitForURL((url) => url.pathname === '/auth/signup' && url.searchParams.get('next') === offer);
+  await expect(page.locator('#signup-alias')).toBeVisible();
+  await expectShown(page, ['opening', 'step-2']);
+});
+
+test('a player who left Step 2 and opens the World Hub goes back to it, not to the offer', async ({ page, context }) => {
+  const session = newSession({ club_invite_code: 'ABC1234' });
+  Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+  await stage(context, session);
+  await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/verify-phone?welcome=1' } }));
+  await page.goto('/hub');
+  await page.waitForURL(/\/auth\/signup\?profile=social/);
+  await expect(page.locator('#signup-alias')).toBeVisible();
+  await expectShown(page, ['opening', 'step-2']);
+});
+
+test('a verified player who still owes Step 2 is asked once, under the name and portrait they play with', async ({ page, context }) => {
+  const session = newSession({ club_invite_code: 'ABC1234', phone_prompt_dismissed_at: '2026-12-25T00:00:00Z' });
+  Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+  await stage(context, session);
+  await context.route(/\/rest\/v1\/profiles/, (route) => {
+    if (/username=/.test(route.request().url())) return route.fallback();
+    const profile = { id: PLAYER, username: 'froggyxx420', phone_verified: true, is_vip: false, vip_tier: null };
+    const one = (route.request().headers().accept || '').includes('pgrst.object');
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: one ? profile : [profile] });
+  });
+  await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/verify-phone?welcome=1', chosen: { username: 'froggyxx420', keepsAvatar: true } } }));
+  await page.goto('/hub');
+  await page.waitForURL(/\/auth\/signup\?profile=social/);
+  await expect(page.locator('#signup-alias')).toHaveValue('froggyxx420');
+  await expect(page.getByText('Keep Your Poker Avatar, Or Pick A New One')).toBeVisible();
+  await expect(page.getByTestId('signup-avatar-picker').locator('[aria-checked=true]')).toHaveCount(0);
+  await expectShown(page, ['opening', 'step-2']);
+  // Leaving it does not bounce them back in the same visit.
+  await page.goto('/hub');
+  await page.waitForTimeout(3000);
+  expect(new URL(page.url()).pathname).toBe('/hub');
+});
+
+for (const lane of ['the welcome', 'Step 2'] as const) {
+  test(`a World Hub check that runs while the player is leaving for ${lane} starts nothing`, async ({ page, context }) => {
+    const session = newSession();
+    if (lane === 'Step 2') Object.assign(session.user, { app_metadata: { provider: 'google', signup_profile_details_pending: true } });
+    await stage(context, session);
+    await context.route(/\/api\/profile\/signup-details/, (route) => route.fulfill({ json: { success: true, referral: null, next: '/hub/welcome' } }));
+    // The next page is slow to arrive, as on a weak connection.
+    await context.route(/\/_next\/.*(?:hub\/welcome|auth\/signup)[^/]*\.(?:js|json)/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      await route.continue().catch(() => {});
+    });
+    await context.addInitScript(() => {
+      let told = false;
+      const timer = setInterval(() => {
+        if (told || !location.pathname.startsWith('/hub') || sessionStorage.getItem('phone_prompt_shown') !== '1') return;
+        told = true;
+        clearInterval(timer);
+        window.dispatchEvent(new Event('profile-updated'));
+      }, 5);
+    });
+    await page.goto('/hub');
+    await page.waitForURL(lane === 'Step 2' ? /\/auth\/signup\?profile=social/ : /\/hub\/welcome/);
+    const screens = lane === 'Step 2' ? ['opening', 'step-2'] : ['opening', 'tutorial'];
+    await expect.poll(async () => (await shownSoFar(page)).length).toBeGreaterThanOrEqual(2);
+    expect((await shownSoFar(page)).slice(0, 2)).toEqual(screens);
+  });
+}
+
 test('back on the Reddit page from Google: the opening, then the bonus, never the signup form', async ({ page, context }) => {
   await stage(context, newSession());
   let asked = 0;

@@ -38,7 +38,7 @@ import {
     defaultSendLifecycleEmail,
     renderLifecycleEmail,
 } from './lifecycleEngine.mjs';
-import { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours, isSourceSuppressedForLifecycle } from './sendRules.mjs';
+import { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours, isSourceSuppressedForLifecycle, textsUsedUp } from './sendRules.mjs';
 
 export { SEND_FROM_HOUR, SEND_UNTIL_HOUR, inSendHours };
 
@@ -132,6 +132,17 @@ export async function runLowChipsNotices(sb, {
     const byStage = {};
     for (const { row, plan } of due.slice(0, limit)) {
         if (Date.now() >= deadline) { out.stoppedAtDeadline = true; break; }
+        // Two texts a month is every sender's. Asked first so that a text-only notice is not used up;
+        // the claim asks again under the player's lock.
+        if (plan.phone) {
+            let used;
+            try { used = await textsUsedUp(sb, row.user_id, now); } catch { bump(out.skipped, 'texts_unreadable'); continue; }
+            if (used) {
+                plan.phone = null;
+                bump(out.skipped, 'text_cap');
+                if (!plan.email && !(notifyFn && plan.push)) continue;
+            }
+        }
         const { data: claim, error } = await sb.rpc('fn_low_chips_claim', {
             p_user: row.user_id, p_stage: row.stage, p_bust_key: row.bust_key,
         });
@@ -145,6 +156,12 @@ export async function runLowChipsNotices(sb, {
         };
         const copy = buildLowChipsCopy(lowChips, site);
         const channels = {};
+        // Another job may have sent the month's second text since it was counted above.
+        if (plan.phone && claim.text_ok === false) {
+            plan.phone = null;
+            channels.sms = `${NOT_SENT}: two texts this month already`;
+            bump(out.skipped, 'text_cap');
+        }
         if (plan.email) {
             const token = encodeURIComponent(makeUnsubscribeToken(plan.email));
             const unsubscribeUrl = `${site}/api/news/subscribe?unsubscribe=${token}`;

@@ -10,6 +10,7 @@
  */
 import { ensureOfferwallAdaptersLoaded, getOfferwallAdapter } from './adapters/index.mjs';
 import { clearSharedFeedCaches, offerOpenIn, PARTNER_ENDED_REASON } from './feedIntelligence.mjs';
+import { CATALOG_COUNTRY } from './engine/registry.mjs';
 import { rawOfferId } from './listedTerms.mjs';
 
 export const ASK_MS = 1200;
@@ -78,7 +79,10 @@ export async function taskStanding(supabase, { provider: rawProvider, offerId: r
     if (row && row.status !== 'expired') await markEnded(supabase, id);
     return 'ended';
   }
-  if (listed === null && row?.status === 'expired' && row.hidden_reason === PARTNER_ENDED_REASON) return 'ended';
+  // The refresh reads each list as a player in CATALOG_COUNTRY sees it, so "no longer
+  // listed" there says nothing about another country's list.
+  const refreshed = !/^[A-Z]{2}$/.test(country) || country === CATALOG_COUNTRY;
+  if (refreshed && listed === null && row?.status === 'expired' && row.hidden_reason === PARTNER_ENDED_REASON) return 'ended';
   if (row && /^[A-Z]{2}$/.test(country) && !offerOpenIn(row, country)) return 'closed_here';
   return 'open';
 }

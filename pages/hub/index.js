@@ -1,12 +1,12 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
-import { hubFirstScreen } from '../../src/lib/firstStops.mjs';
+import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
 import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
    Empire Hub Synchronization Protocol | Next.js Unified
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import Head from 'next/head';
@@ -97,6 +97,10 @@ export default function HubPage() {
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
+    // The player has been sent to their first screen and this page is only waiting
+    // for it to load. A check that ran in that gap read "already sent", took the
+    // flag above down, and the Hub's own tutorial played before the opening.
+    const sentToFirstScreen = useRef(false);
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
@@ -108,6 +112,7 @@ export default function HubPage() {
         let cancelled = false;
         let generation = 0;
         const checkPhoneWelcome = async () => {
+            if (sentToFirstScreen.current) return;
             const request = ++generation;
             setPhonePromptEligible(null);
             try {
@@ -124,7 +129,10 @@ export default function HubPage() {
                 try { skippedThisSession = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
                 let shownThisSession = false;
                 try { shownThisSession = sessionStorage.getItem('phone_prompt_shown') === '1'; } catch (_e) { /* ignore */ }
-                const willAsk = eligible && !dismissed && !skippedThisSession && !shownThisSession;
+                // Step 2 is owed whatever the phone says, and skipping a phone offer
+                // is not skipping it: verified players with no age were never asked.
+                const owesDetails = owesSignupDetails(authUser);
+                const willAsk = !shownThisSession && (owesDetails || (eligible && !dismissed && !skippedThisSession));
                 // Together: published apart, the Hub's own tutorial could start (and be
                 // spent) before the player was sent to the welcome screens. A newer
                 // check also takes the flag down when it has nobody to send.
@@ -148,7 +156,7 @@ export default function HubPage() {
                 } catch (_clubErr) {
                     // Fail open: never block the hub on club membership lookup
                 }
-                if (!eligible) return;
+                if (!eligible && !owesDetails) return;
                 if (willAsk) {
                     // A new player with no referral gets the tutorial and the
                     // welcome cards, once per account, never the referral offer card.
@@ -165,8 +173,13 @@ export default function HubPage() {
                     // Once per session: leaving the welcome screen by any route
                     // (header, back button) does not bounce the player back.
                     try { sessionStorage.setItem('phone_prompt_shown', '1'); } catch (_e) { /* ignore */ }
-                    if (firstScreen) router.replace(firstScreen);
-                    else setRedirectingToWelcome(false);
+                    if (firstScreen) {
+                        sentToFirstScreen.current = true;
+                        Promise.resolve(router.replace(firstScreen)).catch(() => {
+                            sentToFirstScreen.current = false;
+                            if (!cancelled) setRedirectingToWelcome(false);
+                        });
+                    } else setRedirectingToWelcome(false);
                 }
             } catch (_e) {
                 /* never block the hub on this */

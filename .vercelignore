@@ -208,46 +208,36 @@ _legacy_sql/
 # The Vercel build runs the compact marketplace contract suite. Keep those
 # exact files in the upload while excluding the rest of the large test tree.
 /__tests__/*
-# Vercel runs the permanent Training authority gate before compiling. Keep
-# every tracked Node contract test so new gate members cannot disappear from a
-# direct Vercel CLI upload while remaining present in Git and local CI.
-!/__tests__/*.test.mjs
-# 2026-12-07: main sat at 13,998 of the 14,000-file ceiling, so the next pull
-# request to add three files was refused whatever it changed. 1,480 tests were
-# uploaded and build:vercel runs 205. These families have no member in
-# build:vercel; GitHub runs them. check-vercelignore-parity.mjs refuses a
-# build test that lands here.
-/__tests__/trivia-*.test.mjs
-/__tests__/horses-*.test.mjs
-/__tests__/video-*.test.mjs
-/__tests__/pnm-*.test.mjs
-/__tests__/bankroll-*.test.mjs
-/__tests__/poker-*.test.mjs
-/__tests__/messenger-*.test.mjs
-/__tests__/gsc-*.test.mjs
-/__tests__/reels-*.test.mjs
-/__tests__/otc-*.test.mjs
-/__tests__/social-*.test.mjs
-/__tests__/world-hub-phase*.test.mjs
-/__tests__/aeo-*.test.mjs
-/__tests__/magazine-*.test.mjs
-/__tests__/seo-*.test.mjs
-/__tests__/commander-*.test.mjs
-/__tests__/news-*.test.mjs
-/__tests__/openclaw-*.test.mjs
-/__tests__/push-*.test.mjs
-# 2026-12-14: main sat at 13,999 of the 14,000-file ceiling, and the VIP
-# signup promo adds five files. The reel-* family (singular, beside reels-*)
-# has no member in build:vercel; GitHub runs it.
-/__tests__/reel-*.test.mjs
-# 2026-12-16: main sat at 13,998 of the 14,000-file ceiling; exclude CI-only
-# every-* and no-* law test families (run in GitHub Actions, not build:vercel).
-/__tests__/every-*.test.mjs
-/__tests__/no-*.test.mjs
-# 2026-12-17: main sat at exactly 14,000 of the 14,000-file ceiling, so the
-# Sign Up For VIP menu row (two files) was refused. The the-* law family has no
-# member in build:vercel; GitHub runs it.
-/__tests__/the-*.test.mjs
+# A TEST STAYS OUT UNLESS THE BUILD RUNS IT (2026-12-25). Until today every new
+# test was uploaded by default and families were excluded by name each time main
+# reached the 14,000-file ceiling: December 7, 14, 16 and 17, each time after it
+# had refused somebody's unrelated pull request. Now nothing is uploaded by
+# default. Adding a test to build:vercel means adding its line here;
+# check-vercelignore-parity.mjs names the missing line before the push.
+# The training family is the bulk of the build's own tests, so it stays whole.
+!/__tests__/training-*.test.mjs
+!/__tests__/action-button-style-contract.test.mjs
+!/__tests__/award-diamonds-v2-concurrency.test.mjs
+!/__tests__/chart-question-node.test.mjs
+!/__tests__/cinematic-intro-playback.test.mjs
+!/__tests__/daily-digest.test.mjs
+!/__tests__/leak-engine-wiring.test.mjs
+!/__tests__/marketplace-accessibility-outline-and-targets.test.mjs
+!/__tests__/marketplace-account-surfaces-final.test.mjs
+!/__tests__/marketplace-checkout-url.test.mjs
+!/__tests__/marketplace-club-arena-handoff.test.mjs
+!/__tests__/marketplace-diamond-offer-confirmation.test.mjs
+!/__tests__/marketplace-merch-diamond-response.test.mjs
+!/__tests__/marketplace-painted-residuals.test.mjs
+!/__tests__/marketplace-verified-catalog.test.mjs
+!/__tests__/odds-calculator-accuracy.test.mjs
+!/__tests__/organic-discovery-wave18.law.test.mjs
+!/__tests__/organic-discovery-wave19.law.test.mjs
+!/__tests__/preflop-local-practice-authority.test.mjs
+!/__tests__/sql-migration-transaction-control.test.mjs
+!/__tests__/supabase-admin-credential-safety.test.mjs
+!/__tests__/wave20-forensic-hardening.law.test.mjs
+!/__tests__/welcome-back.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs

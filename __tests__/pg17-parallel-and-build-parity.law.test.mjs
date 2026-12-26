@@ -223,6 +223,10 @@ const EXPECTED_PG17_SUITES = [
     name: 'Partner Payout Holds And Stored Messages PostgreSQL 17',
     commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs/,
   },
+  {
+    name: 'Promotional Message Limits PostgreSQL 17',
+    commandMatch: /node scripts\/qualify-low-chips-pg17\.mjs/,
+  },
 ];
 
 test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {

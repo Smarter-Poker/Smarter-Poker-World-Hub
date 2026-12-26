@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     claimedMinutes: terms.claimedMinutes,
     listedDiamonds: terms.listedDiamonds,
     diamonds: terms.listedDiamonds ?? 0,
-    repeatable: Boolean(body.repeatable),
+    repeatable: terms.repeatable,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');

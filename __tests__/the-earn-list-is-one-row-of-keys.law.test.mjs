@@ -16,6 +16,8 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as feedClient from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import * as art from '../src/lib/offerwall/microTaskArt.mjs';
+import { mountEarnFeed } from './helpers/earn-feed-page.mjs';
+import { EARN_WORDS } from '../e2e/fixtures/earnDiamondsWords.mjs';
 import { NOT_HERE, NOT_OPENED, OPENS_IN_TAB, TASK_ENDED, openTask, sendTaskToPhone } from '../src/lib/offerwall/openTask.mjs';
 
 const { becausePicks, isTaskListLink, listTasks, needsPhone, nextEasyTask, payLine, readFeedPayload, shownTaskKeys } = feedClient;
@@ -203,5 +205,79 @@ test('every size on the list follows the text size of the player, and nothing is
     const css = read(`src/components/diamond-store/${file}.module.css`);
     assert.doesNotMatch(css, /font(?:-size)?:[^;]*\b\d+px(?![^;]*rem)/, file);
     assert.doesNotMatch(css, /nowrap|ellipsis|line-clamp/, file);
+  }
+});
+
+test('the live check looks for words this page still draws', () => {
+  // The redesign (#4808) took the Resume banner away and moved Start behind Save.
+  // The live check runs after a release, so it failed on production for a page
+  // that was right, and a real fault would have looked the same.
+  const spec = read('e2e/earn-diamonds-live.spec.ts');
+  for (const [name, word] of Object.entries(EARN_WORDS)) {
+    assert.ok(read(word.drawnBy).includes(word.as), `${word.drawnBy} no longer draws ${word.as}: change e2e/earn-diamonds-live.spec.ts and its words with it`);
+    assert.ok(spec.includes(`WORDS.${name}.says`), `${name} is checked by the live check`);
+  }
+  assert.doesNotMatch(spec, /getBy(?:Text|Label|Placeholder)\(|name: ['"/]/, 'every word the live check looks for is in the shared list');
+});
+
+test('what a browser remembers belongs to one player', async () => {
+  const offers = [row('a'), row('b')];
+  const page = await mountEarnFeed({
+    feed: { userId: 'second', offers, saved: [], savedKnown: true },
+    storage: {
+      'smarter-earn-feed-started': JSON.stringify(['p:a']),
+      'smarter-earn-feed-started:first': JSON.stringify(['p:a']),
+      'smarter-earn-feed-favorites:first': JSON.stringify(['p:b']),
+    },
+  });
+  try {
+    assert.doesNotMatch(page.text(), /In Progress \(/, "another player's started task is not this one's");
+    assert.deepEqual(page.posts, [], "another player's saves are not sent to this account");
+  } finally {
+    page.close();
+  }
+  const mine = await mountEarnFeed({
+    saved: ['p:b'],
+    feed: { userId: 'first', offers, saved: [], savedKnown: true },
+    storage: { 'smarter-earn-feed-started:first': JSON.stringify(['p:a']), 'smarter-earn-feed-favorites': JSON.stringify(['p:b']) },
+  });
+  try {
+    await mine.press('In Progress (1)');
+    assert.match(mine.text(), /Continue/);
+    assert.doesNotMatch(mine.text(), /0h 0m|You Can Report It In/, 'no countdown for a start the server has not confirmed');
+    // Saves from before they were kept per player go up once, then the old list is gone.
+    assert.deepEqual(mine.posts.map((post) => [post.name, post.body]), [['saved', { offerId: 'p:b', saved: true }]]);
+    assert.equal(mine.store.has('smarter-earn-feed-favorites'), false);
+    assert.equal(mine.store.has('smarter-earn-feed-favorites-to-send:first'), false);
+  } finally {
+    mine.close();
+  }
+});
+
+test('a history that could not be read keeps the one on screen, and says so when there is none', async () => {
+  const done = { id: 'p:a', provider: 'p', title: 'Task a', status: 'credited', stage: 'paid', diamonds: 50, completedAt: '2026-12-25T00:00:00Z' };
+  const unread = { userId: 'u', offers: [row('a'), row('b')], historyKnown: false };
+  const page = await mountEarnFeed({ feed: unread });
+  try {
+    assert.match(page.text(), /Your Started And Finished Tasks Could Not Be Read/);
+    page.feed({ userId: 'u', offers: [row('b')], completed: [done] });
+    await page.press('Try Again');
+    assert.doesNotMatch(page.text(), /Could Not Be Read/);
+    assert.match(page.text(), /Completed \(1\)/);
+  } finally {
+    page.close();
+  }
+  const held = readFeedPayload({ userId: 'u', offers: [row('b')], completed: [done] });
+  const next = feedClient.newerFeed(held, readFeedPayload(unread));
+  assert.deepEqual([next.completed, next.offers.map((offer) => offer.id), next.historyUnread], [held.completed, ['p:b'], false]);
+  assert.equal(feedClient.newerFeed(held, readFeedPayload({ ...unread, userId: 'other' })).completed.length, 0);
+});
+
+test('the Earn Diamonds list uses no green, as the Marketplace asks', () => {
+  for (const name of ['TournamentStyleOfferCard', 'UnifiedEarnFeed']) {
+    const css = read(`src/components/diamond-store/${name}.module.css`);
+    const green = [...css.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)]
+      .filter(([, r, g, b]) => parseInt(g, 16) > 1.12 * Math.max(parseInt(r, 16), parseInt(b, 16)));
+    assert.deepEqual(green.map(([hex]) => hex), [], name);
   }
 });

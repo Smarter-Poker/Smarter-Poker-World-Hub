@@ -1088,7 +1088,7 @@ export async function runKingsClubAdOfferSweep(
   // 3. Day 23 (7d left) & Day 28 (2d left) unused ticket35 expiry reminders
   try {
     const sevenDaysAheadIso = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: expSoonRows } = await supabase
+    const { data: expSoonRows, error: expSoonErr } = await supabase
       .from('club_invite_promo_offers')
       .select('user_id, ticket_id, expires_at, expiry_warn_7d_sent_at, expiry_warn_2d_sent_at')
       .eq('status', 'auto_issued')
@@ -1097,26 +1097,27 @@ export async function runKingsClubAdOfferSweep(
       .gt('expires_at', nowIso)
       .lte('expires_at', sevenDaysAheadIso)
       .limit(30);
+    if (expSoonErr) throw expSoonErr;
 
     if (Array.isArray(expSoonRows) && expSoonRows.length > 0) {
       const ticketIds = [...new Set(expSoonRows.map((r) => r.ticket_id).filter(Boolean))];
-      const activeTicketIds = new Set();
+      const unusedTicketIds = new Set();
       if (ticketIds.length > 0) {
-        const { data: tickets } = await supabase
+        const { data: tickets, error: ticketErr } = await supabase
           .from('tournament_tickets')
           .select('id, status')
           .in('id', ticketIds.slice(0, 30));
-        for (const t of tickets || []) {
-          if (t?.id && String(t.status || '').toLowerCase() === 'active') activeTicketIds.add(t.id);
-        }
+        if (ticketErr) throw ticketErr;
+        // The table allows issued, redeemed and cancelled; issued is a ticket not used yet.
+        for (const t of tickets || []) if (t?.status === 'issued') unusedTicketIds.add(t.id);
       }
 
-      const nextTournament35 = activeTicketIds.size > 0
+      const nextTournament35 = unusedTicketIds.size > 0
         ? await lookupNextKingsClub35Tournament(supabase, { nowMs })
         : null;
 
       for (const row of expSoonRows) {
-        if (!activeTicketIds.has(row.ticket_id)) continue;
+        if (!unusedTicketIds.has(row.ticket_id)) continue;
         const msLeft = Date.parse(row.expires_at) - nowMs;
         const is2dWindow = msLeft <= 2 * 24 * 60 * 60 * 1000;
         const needs2d = is2dWindow && !row.expiry_warn_2d_sent_at;

@@ -6,7 +6,7 @@ import { signupReferralMetadata, referralDestination } from '../../../src/lib/si
 import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
 import * as clubInviteLib from '../../../src/lib/clubInvite';
 const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
-import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
+import { chosenIdentity, mayBeginSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
 
@@ -104,7 +104,7 @@ export default async function handler(req, res) {
                 next: completedNext,
             });
         }
-        if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
+        if (membership.signup_profile_details_pending !== true && !mayBeginSocialSignup(account)) {
             return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
         }
         const previouslyBound = membership.signup_referral || null;
@@ -139,7 +139,13 @@ export default async function handler(req, res) {
             // players must pick their Poker Alias and Avatar on Step 2 before
             // joining Kings Club so no placeholder Player... handle joins or alerts the host.
             if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
-            return res.status(200).json({ success: true, referral, next });
+            // The name and portrait they already play under, if they chose any.
+            let chosen = null;
+            try {
+                const { data: held } = await db.from('profiles').select('username,arena_avatar_url').eq('id', caller.id).maybeSingle();
+                chosen = chosenIdentity(held);
+            } catch { /* the form suggests a name instead */ }
+            return res.status(200).json({ success: true, referral, next, ...(chosen ? { chosen } : {}) });
         }
         const { error, profile, metadata } = socialProfileValues(req.body);
         if (error) return res.status(400).json({ error });

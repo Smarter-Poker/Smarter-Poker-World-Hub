@@ -114,6 +114,9 @@ test('the Hub decides the move before anything of its own can start, and always 
     const hub = read('pages/hub/index.js');
     assert.match(hub, /setRedirectingToWelcome\(willAsk\);\s*setPhonePromptEligible\(eligible\);/);
     assert.match(hub, /if \(!cancelled && request === generation\) setRedirectingToWelcome\(false\);/);
+    // Sent once: a check that runs while the next page loads changes nothing.
+    assert.match(hub, /const checkPhoneWelcome = async \(\) => \{\s*if \(sentToFirstScreen\.current\) return;/);
+    assert.match(hub, /sentToFirstScreen\.current = true;\s*Promise\.resolve\(router\.replace\(firstScreen\)\)/);
 });
 
 test('a live check that hangs fails, because a cancelled job raises no alert', () => {

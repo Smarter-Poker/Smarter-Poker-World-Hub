@@ -83,7 +83,7 @@ test('only a change that cannot reach a page skips the browsers', () => {
 test('the app is built once, and every browser job uses that build', () => {
     const builders = Object.entries(wf.jobs).filter(([, job]) => job.steps.some((s) => /npm run build|next build|run-build-half\.mjs app/.test(s.run ?? ''))).map(([key]) => key);
     assert.deepEqual(builders, ['browser-build'], 'a second build is five more minutes on every pull request');
-    assert.deepEqual(runners.sort(), [...gated, 'pnm-trivia-marketplace'].sort());
+    assert.deepEqual(runners.sort(), [...gated, 'pnm-render', 'pnm-trivia-marketplace'].sort());
     for (const key of runners) {
         const job = wf.jobs[key];
         assert.match(job.if, /needs\.browser-build\.outputs\.app == 'true' && /, key);
@@ -156,6 +156,27 @@ test('every gate the owner made required runs once, in a required part', () => {
     assert.equal(budget.steps.filter((s) => /playwright test/.test(s.run ?? '')).length, 1, 'a load budget must not be measured beside another gate');
 });
 
+// 2026-12-25: a pull request waits for its slowest part. Four parts held two
+// unrelated suites each and took 6.5 to 8.6 minutes; split, none does.
+test('suites that ran one after another stay in separate parts', () => {
+    const partOf = (gate) => steps.find((s) => gate.test(s.run ?? ''))?.part;
+    for (const [a, b] of [
+        [/--grep "\$FOOTER_POSITION_CONTRACT"/, /--grep-invert "\$FOOTER_POSITION_CONTRACT"/],
+        [/029-bankroll-toke-smarterdesign/, /036-preflop-charts/],
+        [/personalAssistantBrowser\.mjs/, /videoLibraryOwnerToolsBrowser\.mjs/],
+        [/022-world-menu-visual/, /024-world-menu-mobile-phase3/],
+    ]) {
+        assert.ok(partOf(a) && partOf(b), `${a} and ${b} must both run`);
+        assert.notEqual(partOf(a), partOf(b), `${a} and ${b} in one part make every pull request wait for both`);
+    }
+    const render = wf.jobs['pnm-render'];
+    const shards = render.strategy.matrix.shard;
+    assert.deepEqual(shards, shards.map((_, i) => i + 1));
+    const run = render.steps.find((s) => /pnm-smarterdesign-render/.test(s.run ?? '')).run;
+    assert.ok(run.includes(`--shard=\${{ matrix.shard }}/${shards.length}`), 'a shard total that disagrees with the matrix silently drops tests');
+    assert.ok(!wf.jobs['pnm-trivia-marketplace'].steps.some((s) => /pnm-smarterdesign-render/.test(s.run ?? '')));
+});
+
 test('the footer spec is partitioned, never duplicated or dropped', () => {
     const footer = steps.filter((s) => /global-footer-visual\.spec\.ts/.test(s.run ?? ''));
     assert.equal(footer.length, 2);
@@ -169,4 +190,14 @@ test('the footer spec is partitioned, never duplicated or dropped', () => {
     const named = expr.split('|');
     assert.ok(named.length >= 3);
     for (const part of named) assert.ok(spec.includes(part), `no test in the footer spec matches "${part}"`);
+});
+
+// 2026-12-26: World Hub order takes 170 to 230 seconds by itself. With five
+// more gates behind it, its part took 390 and every pull request waited for it.
+test('World Hub order shares its part with nothing but the one-frame check', () => {
+    const gates = wf.jobs['browser-home'].steps.map((step) => step.run ?? '').filter((run) => /playwright test|scripts\/qualification\//.test(run));
+    assert.deepEqual(gates, [
+        'node scripts/qualification/worldHubLayoutBrowser.mjs',
+        'node scripts/qualification/videoLibraryOneFrameBrowser.mjs',
+    ], 'put a new gate in another part: this one is already as long as the rest');
 });
