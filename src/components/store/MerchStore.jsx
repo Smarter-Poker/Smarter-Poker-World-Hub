@@ -326,6 +326,8 @@ const CATEGORY_LABELS = {
   lifestyle: 'Drinkware',
   merch: 'More Gear',
 };
+// Navigation artwork only. The catalog still owns all product photography.
+const categoryArt = ['apparel', 'headwear', 'tabletop', 'lifestyle', 'eyewear', 'accessories'];
 const categoryLabel = (key) => CATEGORY_LABELS[key] || marketplaceCopy(key);
 const STATIC_PRODUCTS = MERCHANDISE.map((row, index) =>
   normalizeProduct(row, index, 'static')
@@ -572,7 +574,8 @@ function MerchProductCard({
               onClick={() => onToggleWishlist(product)}
               className={`${merchStyles.wishlistControl} ${isWishlisted ? merchStyles.wishlistControlSelected : ''}`}
             >
-              {isWishlisted ? 'Saved' : 'Save'}
+              <span className={merchStyles.bookmarkArt} aria-hidden="true" />
+              <span className="sr-only">{isWishlisted ? 'Saved' : 'Save'}</span>
             </button>
           </div>
           {detailMode && product.description && (
@@ -951,7 +954,10 @@ export default function MerchStore({
   }, [detailMode, products]);
 
   const categories = useMemo(
-    () => Array.from(new Set(lineup.map((product) => product.category))).sort(),
+    () => {
+      const available = new Set(lineup.map((product) => product.category));
+      return [...new Set([...categoryArt, ...available])].filter((key) => available.has(key));
+    },
     [lineup]
   );
 
@@ -1640,7 +1646,13 @@ export default function MerchStore({
             aria-label="Browse Marketplace Gear"
             data-console-surface="merch-discovery"
           >
+            <button type="button" aria-pressed={categoryFilter === 'all'}
+              onClick={() => setCategoryFilter('all')}
+              className={`${merchStyles.categoryControl} ${categoryFilter === 'all' ? merchStyles.categoryControlSelected : ''}`}>
+              All
+            </button>
             <label className={merchStyles.searchControl}>
+              <span className={merchStyles.searchArt} aria-hidden="true" />
               <span className="sr-only">Search Marketplace Gear</span>
               <input
                 data-preserve-case="true"
@@ -1674,7 +1686,7 @@ export default function MerchStore({
               aria-label="All Categories"
               className={merchStyles.categoryGroup}
             >
-              {['all', ...categories].map((category) => (
+              {categories.map((category) => (
                 <button
                   key={category}
                   type="button"
@@ -1682,7 +1694,8 @@ export default function MerchStore({
                   aria-pressed={categoryFilter === category}
                   className={`${merchStyles.categoryControl} ${categoryFilter === category ? merchStyles.categoryControlSelected : ''}`}
                 >
-                  {category === 'all' ? 'All' : category === 'headwear' ? 'Hats' : category === 'tabletop' ? 'Table Gear' : categoryLabel(category)}
+                  <span className={merchStyles.categoryArt} data-art={category} aria-hidden="true" />
+                  {category === 'headwear' ? 'Hats' : category === 'tabletop' ? 'Table Gear' : categoryLabel(category)}
                 </button>
               ))}
             </div>

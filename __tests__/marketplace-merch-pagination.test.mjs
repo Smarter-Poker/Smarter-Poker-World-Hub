@@ -43,3 +43,24 @@ test('the photo stays part of the link throughout a press', () => {
   assert.match(styles, /\.productCard:has\(\.openProduct:active\)\s*\{[^}]*filter: brightness/);
   assert.doesNotMatch(styles, /\.openProduct:active\s*\{[^}]*(?:filter|transform):/);
 });
+
+test('illustrated filters use distinct navigation artwork and preserve catalog categories', () => {
+  const seed = readFileSync(resolve(root, 'src/data/diamondStoreData.js'), 'utf8');
+  const categories = ['apparel', 'headwear', 'tabletop', 'lifestyle', 'eyewear', 'accessories'];
+  const positions = new Set();
+  for (const category of categories) {
+    assert.ok(seed.includes(`category: '${category}'`));
+    const rule = styles.split(`.categoryArt[data-art='${category}']`)[1]?.split('}')[0];
+    assert.ok(rule?.includes('background-position:'));
+    positions.add(rule.trim());
+  }
+  assert.equal(positions.size, categories.length);
+  assert.match(component, /categories\.map\(\(category\)[\s\S]*setCategoryFilter\(category\)[\s\S]*data-art=\{category\}/);
+  assert.match(component, /categoryFilter === 'all'[\s\S]*setCategoryFilter\('all'\)/);
+  const iconFile = 'collection-icons.webp';
+  assert.ok(styles.includes(iconFile));
+  assert.ok(!component.includes(iconFile), 'navigation art stays out of product image data');
+  const bytes = readFileSync(resolve(root, 'public/images/merch/neural-steel', iconFile));
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  assert.ok(bytes.length > 1024 && bytes.length < 200 * 1024);
+});
