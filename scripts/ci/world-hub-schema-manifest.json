@@ -7998,8 +7998,10 @@
         "article_id",
         "article_source",
         "article_title",
+        "article_url",
         "created_at",
         "id",
+        "thumbnail_url",
         "user_id"
       ]
     },
@@ -8017,8 +8019,10 @@
         "article_id",
         "article_source",
         "article_title",
+        "article_url",
         "created_at",
         "id",
+        "thumbnail_url",
         "user_id"
       ]
     },

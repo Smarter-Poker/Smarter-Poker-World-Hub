@@ -3211,6 +3211,24 @@
       "sha256": "18ab65e4fecbca4c3a2ed86dc2acee28f8cfde2564e2f1d8aa7067ff1f6409a6",
       "installedVersion": "20261226164155",
       "installedName": "add_source_to_club_invite_ad_offer_map"
+    },
+    {
+      "path": "supabase/migrations/20261226174122_friend_and_reply_notice_functions.sql",
+      "sha256": "231aef97778ea7982006cf895915be75b0816b7b1905f7a069b82b8e1578e44c",
+      "installedVersion": "20261226174122",
+      "installedName": "friend_and_reply_notice_functions"
+    },
+    {
+      "path": "supabase/migrations/20261226174314_saves_and_reports_rules.sql",
+      "sha256": "e994fe99dc7564b520030de7dcc2a1f3b017ebc723ce0a381e01f0dafeafde6b",
+      "installedVersion": "20261226174314",
+      "installedName": "saves_and_reports_rules"
+    },
+    {
+      "path": "supabase/migrations/20261226174340_observed_games_are_found_by_source.sql",
+      "sha256": "819cc51bf468959e45271cac0f1a849a5e4cd6a7739a76144a254ccdcb07fe51",
+      "installedVersion": "20261226174340",
+      "installedName": "observed_games_are_found_by_source"
     }
   ]
 }
