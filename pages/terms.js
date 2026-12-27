@@ -327,6 +327,20 @@ export function PrivacySection() {
                 <li><strong>Chips:</strong> Chips Are Club Play Credits. Smarter.Poker Does Not Sell, Redeem Or Pay Out Chips And Assigns Them No Monetary Value.</li>
             </ul>
 
+            <h2 style={styles.heading}>9. App Review: Diamonds, Offers, And The Native App</h2>
+            <p style={styles.paragraph}>
+                This Section Is Written So An App Reviewer Can Read The Same Facts A Player Sees.
+            </p>
+            <ul style={styles.list}>
+                <li><strong>Diamonds:</strong> Diamonds Are Play Money. They Have No Cash Value. They Cannot Be Cashed Out, Sold For Money, Or Redeemed For Gift Cards. 100 Diamonds Equal $1.00 Of Partner Reward Accounting. The Player Survey Pays 1,000 Diamonds And Its Rules Do Not Change.</li>
+                <li><strong>Partner Offers:</strong> Earn Diamonds Lists Surveys, First-Party Tasks, And Reviewed Partner Offers. A Partner Offer Pays Only After The Partner Confirms. We Never Credit Before That Confirmation. A Reward Of 5,000 Diamonds Or More Is Held For 7 Days.</li>
+                <li><strong>Country And Device:</strong> We Use The Country From The Network Edge And The Device From The Browser Or App. A Partner Offer That States Other Countries Or Devices Is Hidden. In The Native App, An Offer Whose Country Or Device We Cannot Read Stays Hidden.</li>
+                <li><strong>Native App:</strong> Inside The Native App, Earn Diamonds Shows Surveys And Smarter.Poker Tasks. Game-Install And Other Store-Install Offers Stay On The Website. The App Does Not Pay For Downloading Other Apps.</li>
+                <li><strong>Tracking:</strong> Partners Receive A Stable Account ID, IP Address, And User Agent To Attribute A Task. Survey Matching Shares Gender, Country, And Postal Code Only After A Separate Opt-In.</li>
+                <li><strong>Deletion:</strong> Settings, Then Delete Account, Removes Profile, Survey, And Earn Diamonds Consent Rows. Payment Ledger Rows Stay As Financial Records With An ID That No Longer Names A Person.</li>
+                <li><strong>Read More:</strong> <Link href="/diamonds" style={styles.link}>Diamonds</Link>, <Link href="/diamonds-terms" style={styles.link}>Diamonds Terms</Link>, And <Link href="/offerwall-disclosure" style={styles.link}>Offerwall Disclosure</Link>.</li>
+            </ul>
+
             <h2 style={styles.heading}>9. Contact Us</h2>
             <p style={styles.paragraph}>
                 For Privacy-Related Inquiries, Contact Us at{' '}

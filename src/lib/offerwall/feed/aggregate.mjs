@@ -65,6 +65,12 @@ import { holdRowsFromLedger } from '../holdLedger.mjs';
 import { ticketForOffer, ticketAnswer } from '../missingCreditTicket.mjs';
 import { whatToDo } from '../whatToDo.mjs';
 import { allowedInStoreSafeMode, filterStoreSafeOffers, isNativeAppRequest } from '../nativeAppMode.mjs';
+import {
+  filterOffersForPlayer,
+  offerReachableForPlayer,
+  playerCountryFromRequest,
+  playerDeviceFromRequest,
+} from '../playerTargeting.mjs';
 import { firstPartySurveyHints, matchCacheStamp, partnerMatchProfile } from '../surveyPartnerMatch.mjs';
 import { summarizeOfferActivity } from '../engine/learn.mjs';
 import {
@@ -324,8 +330,7 @@ function headerText(value) {
 }
 
 function countryOf(req) {
-  const country = headerText(req?.headers?.['x-vercel-ip-country']).toUpperCase();
-  return /^[A-Z]{2}$/.test(country) ? country : '';
+  return playerCountryFromRequest(req);
 }
 
 /** Vercel sends the city percent-encoded. */
@@ -339,14 +344,7 @@ function cityOf(req) {
 }
 
 function detectClientDevice(userAgent, surveyRow) {
-  const ua = String(userAgent || '').toLowerCase();
-  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
-  if (/android/.test(ua)) return 'android';
-  if (/windows|macintosh|x11/.test(ua)) return 'desktop';
-  const phoneOs = String(surveyRow?.phone_os || surveyRow?.answers?.phone_os || '').toLowerCase();
-  if (phoneOs.includes('ios') || phoneOs.includes('iphone')) return 'ios';
-  if (phoneOs.includes('android')) return 'android';
-  return '';
+  return playerDeviceFromRequest({ headers: { 'user-agent': userAgent } }, surveyRow);
 }
 
 export function offerFeedCacheKey({
@@ -1040,7 +1038,9 @@ export async function buildOfferFeed({
 
   // The catalog is synced from a United States address, so it holds offers that
   // track for United States players. Everyone else gets offers the partners
-  // return for their own address and country.
+  // return for their own address and country. An unknown country still reads
+  // the catalog, then targeting hides any offer whose stated country or device
+  // this player cannot be shown to match.
   const catalogServesPlayer = !country || country === CATALOG_COUNTRY;
   const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(playerCatalogRows, { userId, env }) : [];
   const catalogIds = new Set((Array.isArray(playerCatalogRows) ? playerCatalogRows : []).map((row) => String(row?.id || '')));
@@ -1089,11 +1089,14 @@ export async function buildOfferFeed({
     }
   }
 
+  const clientDevice = detectClientDevice(userAgent, surveyRow);
+  const targeting = { country, device: clientDevice, storeSafe };
+
   const unioned = filterOffersByKill([...byExactId.values()], killState).filter((offer) => {
     if (!offer) return false;
     if (offer.hidden_reason === 'low_player_rating') return false;
     // Before the duplicates are settled, so a copy closed here never replaces an open one.
-    if (!offerOpenIn(offer, country || CATALOG_COUNTRY)) return false;
+    if (!offerReachableForPlayer(offer, targeting)) return false;
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {
       return false;
     }
@@ -1123,7 +1126,6 @@ export async function buildOfferFeed({
   );
 
   const withPicture = new Set((Array.isArray(playerCatalogRows) ? playerCatalogRows : []).filter((row) => row?.app_image).map((row) => row.id));
-  const clientDevice = detectClientDevice(userAgent, surveyRow);
   const userRatingsByKey = new Map();
   for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
     if (String(row?.user_id || '').trim().toLowerCase() === String(userId || '').trim().toLowerCase()) {
@@ -1246,7 +1248,7 @@ export async function buildOfferFeed({
     return !intelligenceHideDecision(offer, funnelForOffer(funnels, offer)).hide;
   });
   const pinned = pinFeaturedOffers(ranked.sort(compareByQuality));
-  const offers = filterStoreSafeOffers(pinned.offers, storeSafe)
+  const offers = filterOffersForPlayer(filterStoreSafeOffers(pinned.offers, storeSafe), targeting)
     .map((offer, index) => ({ ...offer, serverRank: index }));
   if (storeSafe && pinned.featured && !allowedInStoreSafeMode(pinned.featured)) {
     pinned.featured = offers.find((offer) => allowedInStoreSafeMode(offer)) || null;

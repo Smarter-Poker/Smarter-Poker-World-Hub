@@ -27,7 +27,7 @@ export function formatRemainingClaimCountdown(remainingHours) {
   return `${hours}h ${mins}m`;
 }
 
-export const FEED_PATH = '/api/offerwall/feed';
+export { FEED_PATH } from './feedPath.mjs';
 export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
 export const VIEW_EVENT = 'view';
@@ -507,6 +507,7 @@ export function readFeedPayload(payload) {
     surveysPending: source.surveysPending === true,
     historyUnread: source.historyKnown === false,
     storeSafe: source.storeSafe === true,
+    deviceTestKit: source.deviceTestKit && source.deviceTestKit.visible === true ? source.deviceTestKit : null,
     diamondsTermsAccepted: source.diamondsTermsAccepted === true,
     surveyMatchOptIn: source.surveyMatchOptIn === true,
     bigOfferOptIn: source.bigOfferOptIn === true,
