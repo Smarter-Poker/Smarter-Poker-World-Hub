@@ -128,3 +128,19 @@ test('domination and voluntary preflop actions agree with both answer keys',()=>
     assert.match(vpip.options[2].label,/big blind|ciega grande/i);
   }
 });
+
+test('the fallback studio is browser-only and still loads the film planner and renderer', async () => {
+  const { loadFilmStudio } = await import('../src/components/training/academy/loadFilmStudio.mjs');
+  assert.equal(loadFilmStudio, null);
+  // A separate module cache lets the browser and server evaluate the
+  // environment branch independently without mutating this test process.
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    globalThis.window = {};
+    const browser = await import('./src/components/training/academy/loadFilmStudio.mjs');
+    const fallback = await browser.loadFilmStudio();
+    assert.equal(typeof fallback.filmPlan, 'function');
+    assert.equal(typeof fallback.studio, 'function');
+  `], { cwd:new URL('../',import.meta.url), stdio:'pipe' });
+});

@@ -2456,27 +2456,8 @@ const nextConfig = {
         permanent: true,
       },
       {
-        source: '/poker-academy',
-        destination: '/hub/poker-academy',
-        permanent: true,
-      },
-      {
-        source: '/academy',
-        destination: '/hub/poker-academy',
-        permanent: true,
-      },
-      {
-        source: '/free-poker-course',
-        destination: '/hub/poker-academy',
-        permanent: true,
-      },
-      {
-        source: '/learn-poker',
-        destination: '/hub/poker-academy',
-        permanent: true,
-      },
-      {
-        source: '/learn/poker',
+        // These five literal aliases share one permanent redirect and one route slot.
+        source: '/:academyAlias(poker-academy|academy|free-poker-course|learn-poker|learn/poker)',
         destination: '/hub/poker-academy',
         permanent: true,
       },

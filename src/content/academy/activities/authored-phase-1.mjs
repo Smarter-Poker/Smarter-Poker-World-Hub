@@ -237,7 +237,7 @@ add('follow-the-deal', 3, {
 
 add('follow-the-deal', 4, {
   type: 'choice',
-  prompt: ['Why does the dealer burn a card before each new street?', '¿Por qué el repartidor quema una carta antes de cada calle nueva?'],
+  prompt: ['Why does the dealer burn a card before dealing the flop, turn and river?', '¿Por qué el repartidor quema una carta antes de repartir el flop, el turn y el river?'],
   options: [
     ['a', 'A marked top card stays off the board', 'Una carta superior marcada no sale en la mesa'],
     ['b', 'To give the button an extra card', 'Para darle una carta extra al botón'],
@@ -258,7 +258,7 @@ add('follow-the-deal', 5, {
   answer: 'a',
   explain: ['One card is burned before the flop, one before the turn and one before the river: three in all.', 'Se quema una carta antes del flop, una antes del turn y una antes del river: tres en total.'],
   wrong: {
-    b: ['A card is burned before every new street, not only the flop.', 'Se quema una carta antes de cada calle nueva, no solo antes del flop.'],
+    b: ['The dealer burns one before the flop, one before the turn and one before the river.', 'Se quema una carta antes del flop, otra antes del turn y otra antes del river.'],
     c: ['Five is the number of shared cards. Burns happen only before the flop, turn and river.', 'Cinco es el número de cartas comunitarias. Solo se quema antes del flop, el turn y el river.'],
   },
 });
@@ -310,7 +310,7 @@ add('the-five-actions', 0, {
   options: [['a', 'Call', 'Igualar'], ['b', 'Raise', 'Subir'], ['c', 'Fold', 'Retirarse'], ['d', 'Check', 'Pasar']],
   answer: ['a', 'b', 'c'],
   explain: ['Facing a bet you can call to match it, raise the price or fold your cards.', 'Frente a una apuesta puedes igualar para cubrirla, subir el precio o retirarte.'],
-  wrong: { d: ['Checking is only possible when nobody has bet this round. There is a 4-chip bet to answer.', 'Pasar solo es posible cuando nadie ha apostado en esta ronda. Hay una apuesta de 4 fichas que responder.'] },
+  wrong: { d: ['You can check when you owe nothing. Here you face a bet of 4 chips.', 'Puedes pasar si no tienes que añadir fichas. Aquí enfrentas una apuesta de 4 fichas.'] },
 });
 
 add('the-five-actions', 1, {
@@ -412,8 +412,8 @@ add('the-five-actions', 8, {
   answer: 'a',
   explain: ['Say your whole action at once. "Raise to 20" leaves no doubt about what you mean.', 'Di toda tu acción de una vez. "Subo a 20" no deja dudas sobre lo que quieres hacer.'],
   wrong: {
-    b: ['That is a string bet, and the dealer may hold you to just the call.', 'Eso es una apuesta en cadena, y el repartidor puede dejarte solo en igualar.'],
-    c: ['Adding chips in two separate motions is a string bet too.', 'Agregar fichas en dos movimientos separados también es una apuesta en cadena.'],
+    b: ['Saying “call” first commits you to a call. You cannot add a raise afterward.', 'Al decir «igualo» te comprometes a igualar. Ya no puedes añadir una subida.'],
+    c: ['Silently calling and then adding chips is a string bet.', 'Igualar en silencio y luego añadir más fichas es una apuesta en cadena.'],
   },
 });
 
@@ -528,7 +528,7 @@ add('stronger-hands', 2, {
   answer: ['a', 'b'],
   explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diamantes en la segunda.'],
   wrong: {
-    c: ['It mixes hearts and diamonds, so the five cards are not one suit. Check the symbol on every card.', 'Las cinco cartas son rojas, pero mezclan corazones y diamantes. Compara la figura, no el color.'],
+    c: ['It mixes hearts and diamonds, so the five cards are not one suit. Check the symbol on every card.', 'Hay corazones y diamantes. Para formar un color, las cinco cartas deben tener el mismo símbolo.'],
     d: ['Five ranks in a row in mixed suits is a straight, not a flush.', 'Cinco valores seguidos de palos mezclados es una escalera, no un color.'],
   },
 });
@@ -1456,7 +1456,7 @@ add('play-from-the-button', 2, {
   explain: ['Every big blind hand starts with 1 big blind already paid, so folding all 100 loses 100 big blinds. Defending selectively can reduce that loss.', 'Cada mano en la ciega grande empieza con 1 ciega grande ya pagada, así que retirarse en las 100 pierde 100 ciegas grandes. Defender de forma selectiva puede reducir esa pérdida.'],
   wrong: {
     b: ['Half a big blind is the small blind. In the big blind you pay a full one each hand.', 'Media ciega grande es la ciega pequeña. En la ciega grande pagas una completa en cada mano.'],
-    c: ['Folding still loses the blind you already posted.', 'Retirarte igual pierde la ciega que ya pusiste.'],
+    c: ['Folding still loses the blind you already posted.', 'Si te retiras, pierdes la ciega que ya pusiste.'],
   },
 });
 
@@ -1503,17 +1503,17 @@ add('play-from-the-button', 6, {
   ],
   answer: ['a', 'b'],
   explain: ['Your edge comes from playing more hands from the cutoff and button and being careful in the early seats.', 'Tu ventaja viene de jugar más manos desde el cutoff y el botón y tener cuidado en los asientos tempranos.'],
-  wrong: { c: ['The chips you already posted are gone either way. Do not put in more just because you paid.', 'Las fichas que ya pusiste se pierden de todos modos. No metas más solo porque ya pagaste.'] },
+  wrong: { c: ['Your blind counts toward the call. Decide whether your hand is worth the extra chips.', 'Tu ciega cuenta para igualar. Decide si tu mano vale las fichas adicionales.'] },
 });
 
 add('play-from-the-button', 7, {
   type: 'scenario',
-  prompt: ['A player raises before you act. You are in the big blind with 8♣ 3♦. What is your play?', 'Un jugador sube antes de que actúes. Estás en la ciega grande con 8♣ 3♦. ¿Cuál es tu jugada?'],
+  prompt: ['A tight player raises to 10. Everyone folds to you in the big blind with 8♣ 3♦. What is your play?', 'Un jugador que juega pocas manos sube a 10. Todos se retiran hasta llegar a ti en la ciega grande con 8♣ 3♦. ¿Qué haces?'],
   scenario: { position: 'BB', heroCards: ['8c', '3d'], note: ['Your 2-chip blind is already in.', 'Tu ciega de 2 fichas ya está puesta.'] },
   options: [['a', 'Fold', 'Retirarse'], ['b', 'Call; you already paid', 'Igualar; ya pagaste']],
   answer: 'a',
   explain: ['Folding a weak hand like eight-three in the big blind costs nothing extra. Playing it can cost many more chips later in the hand.', 'Retirar una mano débil como ocho y tres en la ciega grande no cuesta nada extra. Jugarla puede costar muchas más fichas más adelante.'],
-  wrong: { b: ['Your blind is already spent either way. Calling with a weak hand only risks more chips.', 'Tu ciega ya está gastada de todos modos. Igualar con una mano débil solo arriesga más fichas.'] },
+  wrong: { b: ['Your blind covers 2 of the 10. Calling costs 8 more with a weak hand against a likely strong range.', 'Tu ciega cubre 2 de las 10 fichas. Igualar cuesta 8 más con una mano débil frente a un rango probablemente fuerte.'] },
 });
 
 add('play-from-the-button', 8, {
@@ -1541,7 +1541,7 @@ add('hands-by-position', 0, {
 
 add('hands-by-position', 2, {
   type: 'choice',
-  prompt: ['You are first to act at a six-player table. How many players still have cards to look at behind you?', 'Eres el primero en actuar en una mesa de seis. ¿Cuántos jugadores tienen cartas por mirar detrás de ti?'],
+  prompt: ['You are first to act at a six-player table. How many other players still have to act?', 'Eres el primero en actuar en una mesa de seis. ¿Cuántos jugadores quedan por actuar después de ti?'],
   options: [['a', '5', '5'], ['b', '2', '2'], ['c', '6', '6'], ['d', '4', '4']],
   answer: 'a',
   explain: ['From the first seat at a six-player table, five players still act after you, and any of them may hold a strong hand.', 'Desde el primer asiento de una mesa de seis, cinco jugadores actúan después de ti, y cualquiera puede tener una mano fuerte.'],
@@ -1643,7 +1643,7 @@ add('meet-the-cards', 2, {
   answer: 'a',
   explain: ['In Hold’em no suit ranks above another. Both cards are queens, so they are equal.', 'En Hold’em ningún palo vale más que otro. Las dos cartas son reinas, así que son iguales.'],
   wrong: {
-    b: ['Spades do not beat hearts in Hold’em. Only the rank counts.', 'Las picas no le ganan a los corazones en Hold’em. Solo cuenta el valor.'],
+    b: ['Spades do not beat hearts in Hold’em. These two queens have equal rank.', 'Las picas no le ganan a los corazones en Hold’em. Las dos reinas tienen el mismo valor.'],
     c: ['A red card does not rank higher. No suit ranks above another.', 'Una carta roja no vale más. Ningún palo vale más que otro.'],
   },
 });

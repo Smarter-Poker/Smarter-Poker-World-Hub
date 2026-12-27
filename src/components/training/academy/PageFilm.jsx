@@ -4,7 +4,9 @@ import { loadVoiceManifest, voiceManifestUrl, pageVoiceTimings, pageVoiceUrl, vo
 import { lessonIdForAuthoredKey } from '../../../content/academy/activities/authoredKey.mjs';
 import scenes from '../../../content/academy/openerScenes.json';
 import { readAlongPlan, voiceHashFromUrl } from '../../../lib/academy/readAlong.mjs';
-import { filmPlan } from './filmPlan.mjs';
+// The server only emits a loading status. Keep the canvas renderer and its
+// environment assets out of the server compilation and the normal movie path.
+import { loadFilmStudio } from './loadFilmStudio.mjs';
 import { masterUrl } from './masterUrl.mjs';
 import styles from './PageFilm.module.css';
 
@@ -60,9 +62,10 @@ function LiveScene({ topic, page, index, lang }) {
       track.addEventListener('loadedmetadata',async () => {
         try {
           const timings = pageVoiceTimings(manifest,lesson,index,language);
-          const plan = filmPlan(page,language,url,track.duration,timings,topic);
-          const { studio } = await import('./filmStudio.mjs');
+          if (signal.aborted || !loadFilmStudio) return;
+          const { filmPlan, studio } = await loadFilmStudio();
           if (signal.aborted) return;
+          const plan = filmPlan(page,language,url,track.duration,timings,topic);
           draw = await studio(surface,plan,'/images/smarterdesign/headers/'+scenes[topic]+'-scene.webp',signal);
           paint();
         } catch { fail(); }
