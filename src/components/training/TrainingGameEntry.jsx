@@ -5,10 +5,13 @@ import Link from 'next/link';
 import { ArrowLeft, Play } from 'lucide-react';
 import SEOHead from '../seo/SEOHead';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
+import PublicDiscoverySection from '../seo/PublicDiscoverySection';
 import TrainingGameArt from './TrainingGameArt';
 import TrainingImageHeader from './TrainingImageHeader';
 import { getGameById, CATEGORIES } from '../../data/TRAINING_LIBRARY';
 import { GAME_CONFIGS } from '../../config/gameConfigs';
+import { discoveryPageFor } from '../../lib/seo/sitewideDiscoveryPages.mjs';
+import { hubProductSchema } from '../../lib/seo/hubPageSchema';
 import s from '../../styles/training/training-play.module.css';
 
 const toTitle = (value) => String(value || '')
@@ -29,7 +32,7 @@ export default function TrainingGameEntry({
   gameHref,
   allowAutoRedirect = false,
   canonical,
-  indexable = false,
+  indexable = true,
   jsonLd,
 }) {
   const router = useRouter();
@@ -56,19 +59,50 @@ export default function TrainingGameEntry({
   };
 
   // Each entry page has its own header art keyed by its route.
-  if (!playable) return null;
+  // Public entry pages stay indexable. A missing review packet still keeps
+  // the briefing off the table, but crawlers must not receive an empty shell.
   const slug = 'training-' + String(router.pathname || '').split('/').pop();
+  const resolvedPath = canonical
+    || (router.pathname && !String(router.pathname).includes('[') ? router.pathname : null);
+  const discovery = discoveryPageFor(resolvedPath);
   const game = getGameById(gameId) || getGameById(hrefGameId) || null;
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
   const difficulty = Math.max(0, Math.min(5, Number(game?.difficulty) || 0));
-  const title = game?.isCatalogExercise ? game.name : entryTitle;
-  const description = game?.isCatalogExercise ? game.focus
-    : hrefGameId === 'adv-006' ? 'Calculate Break-Even Equity And Call EV For River Bets With Stated Odds.' : entryDescription;
+  const title = discovery?.title || entryTitle;
+  const description = discovery?.description
+    || (hrefGameId === 'adv-006' ? 'Calculate Break Even Equity And Call EV For River Bets With Stated Odds.' : entryDescription);
   const seoMetaDescription =
-    typeof entryDescription === 'string' && entryDescription.trim().length >= 110
-      ? entryDescription.trim()
-      : description;
+    typeof description === 'string' && description.trim().length >= 110
+      ? description.trim()
+      : `${title} On Smarter.Poker. ${description || ''} Free To Open. No Buy-In Necessary.`.trim();
+  const resolvedJsonLd = jsonLd || (indexable && resolvedPath
+    ? {
+        '@context': 'https://schema.org',
+        '@graph': hubProductSchema({
+          path: resolvedPath,
+          name: title,
+          description: seoMetaDescription,
+          trail: discovery?.trail || [['Hub', '/hub'], ['Training', '/hub/training'], [title, resolvedPath]],
+          faqs: discovery?.faqs || null,
+        }),
+      }
+    : undefined);
+
+  if (!playable) {
+    return (
+      <>
+        <SEOHead
+          title={title}
+          description={seoMetaDescription}
+          canonical={resolvedPath}
+          noindex={!indexable}
+          jsonLd={indexable ? (jsonLd || resolvedJsonLd) : undefined}
+        />
+        {discovery ? <PublicDiscoverySection page={discovery} /> : null}
+      </>
+    );
+  }
   const truthClassification = trainingTruthClassificationForGame(hrefGameId || gameId);
   const facts = [
     ...(game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
@@ -80,7 +114,7 @@ export default function TrainingGameEntry({
 
   return (
     <>
-      <SEOHead title={title} description={seoMetaDescription} canonical={canonical} noindex={!indexable} jsonLd={indexable ? jsonLd : undefined} />
+      <SEOHead title={title} description={seoMetaDescription} canonical={resolvedPath} noindex={!indexable} jsonLd={indexable ? (jsonLd || resolvedJsonLd) : undefined} />
       <div className={s.shell}>
         <main className={s.page}>
           <div className="sp-training-head">
@@ -187,6 +221,7 @@ export default function TrainingGameEntry({
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(gameHref || '/hub/training')}`}
           />
+          {discovery ? <PublicDiscoverySection page={discovery} /> : null}
         </main>
       </div>
     </>

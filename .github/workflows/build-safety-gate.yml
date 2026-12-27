@@ -1911,6 +1911,7 @@ jobs:
             __tests__/home-games-commander-pnm-seo-cannot-regress.law.test.mjs \
             __tests__/home-games-commander-pnm-round2-seo-cannot-regress.law.test.mjs \
             __tests__/public-hub-seo-cannot-regress.law.test.mjs \
+            __tests__/every-public-page-is-discoverable.law.test.mjs \
             __tests__/bankroll-training-assistant-seo-cannot-regress.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/a-video-link-reaches-a-live-video.law.test.mjs \

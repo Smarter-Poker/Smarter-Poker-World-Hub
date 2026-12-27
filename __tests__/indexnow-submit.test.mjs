@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeForChangedFile, readIndexNowKey, urlsForRound2 } from '../scripts/indexnow-submit.mjs';
+import { routeForChangedFile, readIndexNowKey, urlsForRound2, urlsForSitewideDiscovery } from '../scripts/indexnow-submit.mjs';
 
 test('static page files map to their public route', () => {
   assert.equal(routeForChangedFile('pages/index.js'), '/');
@@ -47,4 +47,11 @@ test('Round 2 IndexNow URLs include the Chicago metro page', () => {
   assert.ok(urls.includes('https://smarter.poker/hub/poker-near-me/in/il/chicago'));
   assert.ok(urls.includes('https://smarter.poker/features/private-poker-clubs'));
   assert.ok(urls.includes('https://smarter.poker/club-commander/badges'));
+});
+
+test('Sitewide IndexNow URLs include the newly public training and trivia pages', () => {
+  const urls = urlsForSitewideDiscovery();
+  assert.ok(urls.includes('https://smarter.poker/hub/training/spr-trainer'));
+  assert.ok(urls.includes('https://smarter.poker/hub/trivia/cash'));
+  assert.ok(urls.includes('https://smarter.poker/hub/trivia/mtt'));
 });

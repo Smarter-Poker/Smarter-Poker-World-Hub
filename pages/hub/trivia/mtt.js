@@ -4,23 +4,36 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import PublicDiscoverySection from '../../../src/components/seo/PublicDiscoverySection';
 import StrategyTrivia from '../../../src/components/trivia/StrategyTrivia';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { discoveryPageFor } from '../../../src/lib/seo/sitewideDiscoveryPages.mjs';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
+
+const PATH = '/hub/trivia/mtt';
+const PAGE = discoveryPageFor(PATH);
 
 export default function MTTPage() {
     useTrainingBus('trivia-mtt');
     return (
         <TriviaErrorBoundary pageName="Trivia - MTT Scenarios">
             <SEOHead
-                title="MTT Trivia - Tournament Scenarios"
-                description="Test Your Multi-Table Tournament Knowledge With Real MTT Situations And Decisions On Smarter.Poker."
-                canonical="/hub/trivia/mtt"
-                noindex={true}
+                title="MTT Trivia"
+                description="Test Multi Table Tournament Knowledge With Real MTT Situations And Decisions On Smarter.Poker. Read The Public Briefing, Then Sign In To Play."
+                canonical={PATH}
+                jsonLd={{
+                    '@context': 'https://schema.org',
+                    '@graph': hubProductSchema({
+                        path: PATH,
+                        name: PAGE.title,
+                        description: PAGE.description,
+                        trail: PAGE.trail,
+                        faqs: PAGE.faqs,
+                    }),
+                }}
             />
-            {/* Reserves room for the fixed BottomNavBar (was an inline
-                height override on .strategy-trivia that clipped the console
-                foot under the nav bar on mobile). */}
+            <PublicDiscoverySection page={PAGE} headingAs="h1" />
             <div className="strategy-trivia-page">
                 <StrategyTrivia mode="mtt" />
             </div>

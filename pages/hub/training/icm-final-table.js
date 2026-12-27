@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function IcmFinalTablePage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/icm-final-table"
+        indexable={true}
       title="Final Table ICM"
       description="Practice Final Table Decisions When Pay Jumps Change What Your Chips Are Worth."
       gameId="mtt-004"

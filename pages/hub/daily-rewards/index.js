@@ -336,6 +336,7 @@ export default function DailyPassport() {
           content="Track your daily Smarter.Poker World Hub passport stamps, free reward collection choices, streak milestones, and member visit history."
         />
         <link rel="canonical" href="https://smarter.poker/hub/daily-rewards" />
+        <meta name="robots" content="noindex, nofollow" />
       </Head>
       <UniversalHeader pageDepth={2} />
       <main className={styles.page}>

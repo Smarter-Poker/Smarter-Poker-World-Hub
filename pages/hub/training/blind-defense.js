@@ -6,6 +6,8 @@ export default function BlindDefensePage() {
     <>
       <UniversalHeader pageDepth={2} />
       <TrainingGameEntry
+        canonical="/hub/training/blind-defense"
+        indexable={true}
         title="Blind Defense"
         description="Practice Defending Your Blind Against A Raise."
         gameId="cash-003"

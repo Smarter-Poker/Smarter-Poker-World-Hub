@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function FrequencyLockingPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/frequency-locking"
+        indexable={true}
       title="Frequency Math"
       description="Practice Choosing How Often To Take Each Action."
       gameId="adv-005"

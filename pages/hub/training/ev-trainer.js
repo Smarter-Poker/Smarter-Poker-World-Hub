@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function EvTrainerPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/ev-trainer"
+        indexable={true}
       title="Expected Value"
       description="Practice Choosing The Action With The Best Long-Term Value."
       gameId="adv-006"

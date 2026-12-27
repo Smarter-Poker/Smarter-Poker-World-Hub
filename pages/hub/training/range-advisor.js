@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function RangeAdvisorPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/range-advisor"
+        indexable={true}
       title="Range Construction"
       description="Practice Which Hands Belong In A Range."
       gameId="adv-004"

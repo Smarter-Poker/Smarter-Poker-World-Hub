@@ -14,8 +14,8 @@
  *     /hub/training/final-table-sim (listed in /sitemap.xml and /sitemap-core.xml)
  *     MUST pass `indexable={true}` and `canonical="/hub/training/final-table-sim"`
  *     to TrainingGameEntry AND render `<HubPageSummary page="training-final-table-sim" />`.
- *     TrainingGameEntry MUST keep `noindex` by default for non-sitemap internal
- *     game entry routes while honoring `indexable` and `canonical`.
+ *     TrainingGameEntry MUST default to indexable public entry pages, while
+ *     still honoring `indexable` and `canonical`.
  *
  *   Law 3 — Article SSR Transient-Error Resilience & Edge Caching:
  *     pages/hub/article.js MUST return HTTP 503 + Retry-After + Cache-Control: no-store
@@ -122,13 +122,13 @@ test('Law 1: zero static sitemap-listed pages emit unconditional noindex or unin
   );
 });
 
-test('Law 2: /hub/training/final-table-sim is indexable with self-canonical and HubPageSummary, while TrainingGameEntry defaults noindex', () => {
+test('Law 2: /hub/training/final-table-sim is indexable with self-canonical and HubPageSummary, and TrainingGameEntry defaults indexable', () => {
   const entrySrc = read('src/components/training/TrainingGameEntry.jsx');
-  assert.match(entrySrc, /\bindexable\s*=\s*false\b/, 'TrainingGameEntry must default indexable = false for non-sitemap entry routes');
+  assert.match(entrySrc, /\bindexable\s*=\s*true\b/, 'TrainingGameEntry must default indexable = true for public entry routes');
   assert.match(entrySrc, /\bcanonical\b/, 'TrainingGameEntry must accept canonical prop');
   assert.match(
     entrySrc,
-    /<SEOHead[^>]*canonical=\{canonical\}[^>]*noindex=\{!indexable\}/,
+    /<SEOHead[^>]*canonical=\{resolvedPath\}[^>]*noindex=\{!indexable\}/,
     'TrainingGameEntry must pass canonical and noindex={!indexable} to SEOHead',
   );
 

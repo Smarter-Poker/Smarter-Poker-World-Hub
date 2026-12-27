@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function MixedStrategyLabPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/mixed-strategy-lab"
+        indexable={true}
       title="Mixed Strategy Lab"
       description="Practice Choosing Actions In Spots Where More Than One Play Can Work."
       gameId="mixed-strategy-lab"

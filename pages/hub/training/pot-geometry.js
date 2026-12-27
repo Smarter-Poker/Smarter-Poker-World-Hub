@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function PotGeometryPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/pot-geometry"
+        indexable={true}
       title="Pot Geometry"
       description="Practice Planning Bets Around The Pot And Remaining Stacks."
       gameId="adv-011"

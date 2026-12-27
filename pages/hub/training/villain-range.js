@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function VillainRangePage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/villain-range"
+        indexable={true}
       title="Range Advantage"
       description="Practice Recognizing Which Player Has The Stronger Range."
       gameId="adv-008"

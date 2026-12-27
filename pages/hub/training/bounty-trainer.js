@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function BountyTrainerPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/bounty-trainer"
+        indexable={true}
       title="Bounty Trainer"
       description="Practice When To Chase A Knockout And When To Protect Your Stack."
       gameId="mtt-005"

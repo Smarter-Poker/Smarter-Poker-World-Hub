@@ -78,3 +78,7 @@ jobs:
       - name: Submit Round 2 URLs after production is live
         if: github.event_name == 'deployment_status'
         run: node scripts/indexnow-submit.mjs --round2
+
+      - name: Submit Sitewide Discovery URLs after production is live
+        if: github.event_name == 'deployment_status'
+        run: node scripts/indexnow-submit.mjs --sitewide

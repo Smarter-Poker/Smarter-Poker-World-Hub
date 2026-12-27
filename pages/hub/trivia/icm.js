@@ -4,23 +4,36 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import PublicDiscoverySection from '../../../src/components/seo/PublicDiscoverySection';
 import StrategyTrivia from '../../../src/components/trivia/StrategyTrivia';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { discoveryPageFor } from '../../../src/lib/seo/sitewideDiscoveryPages.mjs';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
+
+const PATH = '/hub/trivia/icm';
+const PAGE = discoveryPageFor(PATH);
 
 export default function ICMPage() {
     useTrainingBus('trivia-icm');
     return (
         <TriviaErrorBoundary pageName="Trivia - ICM & Chip EV">
             <SEOHead
-                title="ICM Trivia - Tournament Equity & Chip EV"
-                description="Test Your ICM Knowledge With Tournament Equity And Chip EV Decisions On Smarter.Poker."
-                canonical="/hub/trivia/icm"
-                noindex={true}
+                title="ICM Trivia"
+                description="Test ICM Knowledge With Tournament Equity And Chip EV Decisions On Smarter.Poker. Read The Public Briefing And FAQ, Then Sign In To Play."
+                canonical={PATH}
+                jsonLd={{
+                    '@context': 'https://schema.org',
+                    '@graph': hubProductSchema({
+                        path: PATH,
+                        name: PAGE.title,
+                        description: PAGE.description,
+                        trail: PAGE.trail,
+                        faqs: PAGE.faqs,
+                    }),
+                }}
             />
-            {/* Reserves room for the fixed BottomNavBar (was an inline
-                height override on .strategy-trivia that clipped the console
-                foot under the nav bar on mobile). */}
+            <PublicDiscoverySection page={PAGE} headingAs="h1" />
             <div className="strategy-trivia-page">
                 <StrategyTrivia mode="icm" />
             </div>

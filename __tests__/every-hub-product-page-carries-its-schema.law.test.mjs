@@ -93,9 +93,12 @@ test('custom heads replace the default canonical and public page data uses stati
   for (const file of ['src/components/store/MarketplaceDetailExperience.jsx', 'pages/hub/magazine/table-tent.js']) {
     assert.match(read(file), /<link key="canonical" rel="canonical" href=\{canonicalUrl\}/);
   }
-  for (const route of ['personal-assistant/review', 'training/gto-vs-exploitative', 'trivia/group-quiz', 'magazine/table-tent']) {
+  for (const route of ['personal-assistant/review', 'trivia/group-quiz', 'magazine/table-tent']) {
     const source = read('pages/hub/' + route + '.js');
     assert.ok(source.includes("hubWebPageSchema('/hub/" + route + "', '"), route);
   }
-  assert.match(read('src/components/training/TrainingGameEntry.jsx'), /jsonLd=\{indexable \? jsonLd : undefined\}/);
+  const gto = read('pages/hub/training/gto-vs-exploitative.js');
+  assert.match(gto, /canonical="\/hub\/training\/gto-vs-exploitative"/);
+  assert.match(read('src/components/training/TrainingGameEntry.jsx'), /hubProductSchema/);
+  assert.match(read('src/components/training/TrainingGameEntry.jsx'), /jsonLd=\{indexable \? \(jsonLd \|\| resolvedJsonLd\) : undefined\}/);
 });

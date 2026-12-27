@@ -33,6 +33,7 @@ import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROUND2_DISCOVERY_PATHS } from '../src/lib/seo/round2DiscoveryPaths.mjs';
+import { SITEWIDE_DISCOVERY_PATHS } from '../src/lib/seo/sitewideDiscoveryPages.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const SITE = 'https://smarter.poker';
@@ -91,6 +92,10 @@ export function urlsForRound2() {
   return ROUND2_INDEXNOW_PATHS.map((route) => `${SITE}${route}`);
 }
 
+export function urlsForSitewideDiscovery() {
+  return SITEWIDE_DISCOVERY_PATHS.map((route) => `${SITE}${route}`);
+}
+
 async function submit(urls, key, { dryRun = false } = {}) {
   if (urls.length === 0) {
     console.log('indexnow: no public page changed in this range; nothing to submit');
@@ -126,10 +131,12 @@ async function main(argv) {
     urls = String(args.get('--urls')).split(',').map((u) => u.trim()).filter(Boolean).map((u) => (u.startsWith('http') ? u : `${SITE}${u}`));
   } else if (args.has('--round2')) {
     urls = urlsForRound2();
+  } else if (args.has('--sitewide')) {
+    urls = urlsForSitewideDiscovery();
   } else if (args.has('--range')) {
     urls = urlsForRange(String(args.get('--range')));
   } else {
-    console.error('usage: indexnow-submit.mjs --range <base>..<head> | --urls /a,/b | --round2 [--dry-run]');
+    console.error('usage: indexnow-submit.mjs --range <base>..<head> | --urls /a,/b | --round2 | --sitewide [--dry-run]');
     return 2;
   }
   return submit(urls, key, { dryRun });

@@ -3,6 +3,8 @@ import TrainingGameEntry from '../../../src/components/training/TrainingGameEntr
 export default function MultiwayPostflopPage() {
   return (
     <TrainingGameEntry
+        canonical="/hub/training/multiway-postflop"
+        indexable={true}
       title="Multiway Postflop"
       description="Practice Playing A Pot With Several Players."
       gameId="cash-016"

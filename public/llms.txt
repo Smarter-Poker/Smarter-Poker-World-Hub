@@ -541,6 +541,33 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Club Commander Public Room Membership & Rewards Feed**: https://smarter.poker/api/commander/public/venue-offerings?venue_id=1828
 - **Subscribable Live iCalendar (.ics) Schedule Feeds**: https://smarter.poker/api/poker/calendar-feed?state=NV&day=all
 
+## Public Training Games And Trivia Modes
+
+These pages are public. Each one has a briefing, FAQ and facts a crawler can read without an account.
+
+- Blind Defense Trainer: https://smarter.poker/hub/training/blind-defense
+- Bluff Catcher Trainer: https://smarter.poker/hub/training/bluff-catcher
+- Bounty Trainer: https://smarter.poker/hub/training/bounty-trainer
+- Expected Value Trainer: https://smarter.poker/hub/training/ev-trainer
+- Frequency Math Trainer: https://smarter.poker/hub/training/frequency-locking
+- GTO Versus Exploitative: https://smarter.poker/hub/training/gto-vs-exploitative
+- Final Table ICM Trainer: https://smarter.poker/hub/training/icm-final-table
+- Mixed Strategy Lab: https://smarter.poker/hub/training/mixed-strategy-lab
+- Multiway Postflop Trainer: https://smarter.poker/hub/training/multiway-postflop
+- Node Locking Trainer: https://smarter.poker/hub/training/nodelocking
+- Population Reads Trainer: https://smarter.poker/hub/training/player-profiles
+- Pot Geometry Trainer: https://smarter.poker/hub/training/pot-geometry
+- Preflop Decisions Trainer: https://smarter.poker/hub/training/preflop-advisor
+- Range Construction Trainer: https://smarter.poker/hub/training/range-advisor
+- Stack To Pot Ratio Trainer: https://smarter.poker/hub/training/spr-trainer
+- Three Way Postflop Trainer: https://smarter.poker/hub/training/three-way-postflop
+- Range Advantage Trainer: https://smarter.poker/hub/training/villain-range
+- Final Table Sim: https://smarter.poker/hub/training/final-table-sim
+- Cash Game Trivia: https://smarter.poker/hub/trivia/cash
+- GTO Trivia: https://smarter.poker/hub/trivia/gto
+- ICM Trivia: https://smarter.poker/hub/trivia/icm
+- MTT Trivia: https://smarter.poker/hub/trivia/mtt
+
 ## The company
 
 - Legal entity: Smarter Software Inc.

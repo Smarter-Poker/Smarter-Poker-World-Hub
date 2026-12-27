@@ -73,6 +73,7 @@ export default function DailyRewardCollection() {
       <title>Daily Reward Collection | Smarter.Poker</title>
       <meta name="description" content="Explore Smarter.Poker daily reward tracks, qualifying streak days, and free World Hub member collection unlocks." />
       <link rel="canonical" href="https://smarter.poker/hub/daily-rewards/collection" />
+      <meta name="robots" content="noindex, nofollow" />
     </Head>
     <div className={styles.wrapper}>
       <a className={styles.back} href="/hub">‹ World Hub</a>
