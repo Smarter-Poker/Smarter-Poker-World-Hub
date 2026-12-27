@@ -323,6 +323,14 @@ test('survey device checks require a signed cookie round trip and send only scop
   assert.match(calls[1].p_login_hash, /^[a-f0-9]{64}$/);
   assert.ok(!JSON.stringify(calls).includes(login));
   assert.ok(!JSON.stringify(calls).includes(cookie.split('=')[1].split('.')[0]));
+  for (const [code, reason] of [['PS002', 'verify_phone'], ['PS003', 'phone_changed']]) {
+    const res = fakeRes();
+    const dbError = { rpc: async () => ({ error: { code, message: 'private' } }) };
+    assert.equal(await checkSurveyDevice(req, res, dbError, 'second', true), false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.reason, reason);
+    assert.doesNotMatch(JSON.stringify(res.body), /private/);
+  }
   for (const reply of [{ data: false }, { data: null }, { data: 'true' }, { data: true, error: { message: 'private' } }]) {
     const res = fakeRes();
     assert.equal(await checkSurveyDevice(req, res, { rpc: async () => reply }, 'second', true), false);
