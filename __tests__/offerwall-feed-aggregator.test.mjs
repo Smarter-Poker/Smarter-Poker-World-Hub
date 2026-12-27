@@ -23,6 +23,7 @@ const FEED_PARTS = [
   'earnConsent', 'nativeAppMode', 'bigOfferAlerts', 'deviceTestKit', 'playerTargeting',
   'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
   'featuredOfferOfTheDay', 'diamondSpendOptions', 'chipMilestones', 'comebackNudges',
+  'partnerKillSwitch',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
 /** The local token check and the live session check, as the route uses them. */

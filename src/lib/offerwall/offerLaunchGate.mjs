@@ -10,6 +10,7 @@ import {
   playerDeviceFromRequest,
   targetingRefusal,
 } from './playerTargeting.mjs';
+import { PARTNER_KILLED, loadPartnerKillState, partnerIsKilled } from './partnerKillSwitch.mjs';
 
 export async function readOfferForGate(supabase, provider, offerId) {
   const id = `${String(provider || '').trim()}:${rawOfferId(provider, offerId)}`;
@@ -28,6 +29,8 @@ export async function readOfferForGate(supabase, provider, offerId) {
 
 export async function refuseOfferLaunch(supabase, req, { userId, provider, offerId }) {
   const offer = await readOfferForGate(supabase, provider, offerId);
+  const killState = await loadPartnerKillState(supabase);
+  if (partnerIsKilled(provider, killState)) return { status: 403, body: PARTNER_KILLED };
   const storeSafe = isNativeAppRequest(req);
   const gated = { ...offer, provider: offer.provider || provider };
   if (storeSafe && !allowedInStoreSafeMode(gated)) {

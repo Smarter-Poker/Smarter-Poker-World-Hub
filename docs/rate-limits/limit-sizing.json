@@ -85,6 +85,18 @@
     "pages/api/admin/micro-task-revenue.js": {
       "LIMITS.read": "Sized for one staff member on /admin/micro-task-revenue viewing partner and offer revenue by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-kill-switch.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing or saving a partner kill switch by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-weekly-match.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing the weekly payout match or entering a weekly partner report by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-weekly-summary.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing the Monday owner summary by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-books-export.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops downloading a books CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/micro-task-sync.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
