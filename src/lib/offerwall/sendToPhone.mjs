@@ -7,6 +7,7 @@
  */
 import { cleanMicroTaskTitle } from './ratings.mjs';
 import { savedOfferKey } from './savedTasks.mjs';
+import { PARTNER_KILLED, loadPartnerKillState, partnerIsKilled } from './partnerKillSwitch.mjs';
 
 export const TO_PHONE_TYPE = 'micro_task_to_phone';
 export const TO_PHONE_PER_HOUR = 10;
@@ -46,6 +47,11 @@ async function hasPhone(supabase, userId) {
 export async function sendTaskToPhone(supabase, { userId, offerId }, { maySend = async () => true, notify = platformNotify } = {}) {
   const key = savedOfferKey(offerId);
   if (!userId || !key) return { statusCode: 400, body: { ok: false, sent: false, error: 'Choose A Task To Send.' } };
+  const provider = key.slice(0, key.indexOf(':'));
+  const killState = await loadPartnerKillState(supabase);
+  if (partnerIsKilled(provider, killState)) {
+    return { statusCode: 403, body: { ok: false, sent: false, ...PARTNER_KILLED } };
+  }
   const link = microTaskLink(key);
   const answer = (sent) => ({ statusCode: 200, body: { ok: true, sent, link } });
   try {

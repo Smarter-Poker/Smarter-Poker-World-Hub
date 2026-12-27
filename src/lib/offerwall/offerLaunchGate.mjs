@@ -5,6 +5,7 @@
 import { allowedInStoreSafeMode, isNativeAppRequest, STORE_SAFE_BLOCKED } from './nativeAppMode.mjs';
 import { isFirstPartyOffer, loadEarnConsent, TERMS_REQUIRED } from './earnConsent.mjs';
 import { rawOfferId } from './listedTerms.mjs';
+import { PARTNER_KILLED, loadPartnerKillState, partnerIsKilled } from './partnerKillSwitch.mjs';
 
 export async function readOfferForGate(supabase, provider, offerId) {
   const id = `${String(provider || '').trim()}:${rawOfferId(provider, offerId)}`;
@@ -23,6 +24,8 @@ export async function readOfferForGate(supabase, provider, offerId) {
 
 export async function refuseOfferLaunch(supabase, req, { userId, provider, offerId }) {
   const offer = await readOfferForGate(supabase, provider, offerId);
+  const killState = await loadPartnerKillState(supabase);
+  if (partnerIsKilled(provider, killState)) return { status: 403, body: PARTNER_KILLED };
   const storeSafe = isNativeAppRequest(req);
   if (storeSafe && !allowedInStoreSafeMode({ ...offer, provider: offer.provider || provider })) {
     // A live survey partner offer may not be in the shared catalog. Surveys stay.

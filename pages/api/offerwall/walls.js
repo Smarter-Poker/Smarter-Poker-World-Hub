@@ -23,6 +23,7 @@ import {
   loadOfferwallActivity,
 } from '../../../src/lib/offerwall/qualityActivity.mjs';
 import { loadPlayerProfile } from '../../../src/lib/offerwall/playerProfile.mjs';
+import { filterOffersByKill, loadPartnerKillState } from '../../../src/lib/offerwall/partnerKillSwitch.mjs';
 
 function qualityOptions(summary, offers, provider) {
   const withCategories = attachCategoryActivity(summary, offers, provider);
@@ -120,7 +121,8 @@ export default async function handler(req, res) {
     }
   }
 
-  const visible = collected.filter((offer) => screenCampaign(offer).publish);
+  const killState = await loadPartnerKillState(supabase);
+  const visible = filterOffersByKill(collected, killState).filter((offer) => screenCampaign(offer).publish);
   const curatedMax = readCuratedMax(process.env);
   const ranked = curateOffers(visible, {
     ...qualityOptions(activity, visible, ''),

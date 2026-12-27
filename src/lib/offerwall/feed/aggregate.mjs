@@ -16,6 +16,7 @@
 import { hiddenMilestonesOf, publishedReviewedOffer } from '../reviewedTasks.mjs';
 import { publishableTask } from '../campaignScreen.mjs';
 import { dedupeOffersByPayAndReliability } from '../offerIntelligence.mjs';
+import { filterOffersByKill, killCacheStamp } from '../partnerKillSwitch.mjs';
 import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
@@ -987,6 +988,7 @@ export async function buildOfferFeed({
   referralProgress = null,
   surveyMatchOptIn = false,
   ticketRows = [],
+  killState = { readable: true, killed: new Set() },
 } = {}) {
   await ensureOfferwallAdaptersLoaded();
 
@@ -1019,7 +1021,7 @@ export async function buildOfferFeed({
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
   const ticketStamp = (Array.isArray(ticketRows) ? ticketRows : []).map((row) => `${row?.id || ''}:${row?.status || ''}`).sort().join(',');
-  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}:${ticketStamp}`;
+  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}:${ticketStamp}:${killCacheStamp(killState)}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -1087,7 +1089,7 @@ export async function buildOfferFeed({
     }
   }
 
-  const unioned = [...byExactId.values()].filter((offer) => {
+  const unioned = filterOffersByKill([...byExactId.values()], killState).filter((offer) => {
     if (!offer) return false;
     if (offer.hidden_reason === 'low_player_rating') return false;
     // Before the duplicates are settled, so a copy closed here never replaces an open one.

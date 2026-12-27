@@ -49,6 +49,7 @@ import {
   lifetimeTaskDiamonds, milestoneState, loadClaimedMilestoneIds, readLiveChipRate,
 } from '../../../src/lib/offerwall/chipMilestones.mjs';
 import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
+import { filterOffersByKill, loadPartnerKillState } from '../../../src/lib/offerwall/partnerKillSwitch.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -233,6 +234,7 @@ export default async function handler(req, res) {
     spendOptions,
     claimedMilestones,
     chipRate,
+    killState,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -249,15 +251,17 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
     within(GUIDANCE_BUDGET_MS, () => loadClaimedMilestoneIds(supabase, stableId), []),
     within(GUIDANCE_BUDGET_MS, () => readLiveChipRate(supabase), 100),
+    loadPartnerKillState(supabase),
   ]);
   const pricedSpend = await within(
     GUIDANCE_BUDGET_MS,
     () => loadSpendOptions(supabase, { rate: chipRate || 100 }),
     spendOptions || [],
   );
+  const visibleCatalogRows = filterOffersByKill(catalogRows, killState);
   const featuredDay = await within(
     GUIDANCE_BUDGET_MS,
-    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows, now: Date.now() }),
+    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows: visibleCatalogRows, now: Date.now() }),
     null,
   );
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
@@ -275,12 +279,13 @@ export default async function handler(req, res) {
     surveyRow,
     ledgerRows,
     activityRows,
-    catalogRows,
+    catalogRows: visibleCatalogRows,
     playerRatingRows,
     globalOutcomeRows,
     referralProgress,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
     ticketRows,
+    killState,
   });
 
   // After the answer: a few tasks learn their goals, for the next player too.

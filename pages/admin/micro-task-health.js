@@ -154,6 +154,8 @@ export default function MicroTaskHealthPage() {
           <a href="/admin/micro-task-revenue">Owner Revenue</a>
           {' · '}
           <a href="/admin/micro-task-reconciliation">Monthly Reconciliation</a>
+          {' · '}
+          <a href="/admin/micro-task-owner-ops">Owner Operations</a>
         </p>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '28px' }}>
           <button type="button" className={adminStyles.button} disabled={syncing} onClick={triggerSyncNow}>
