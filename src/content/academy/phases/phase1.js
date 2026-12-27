@@ -143,8 +143,8 @@ export const PHASE_1_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'The dealer button moves one seat clockwise after every hand, so everyone takes turns paying the blinds.',
-      'The small blind sits one seat clockwise from the button and the big blind sits two seats clockwise. The big blind is the larger forced bet.',
+      'At a full table with no seat changes, the dealer button moves one seat clockwise after every hand, so everyone takes turns paying the blinds.',
+      'With three or more players, the small blind sits one seat clockwise from the button and the big blind sits two seats clockwise. The big blind is the larger forced bet.',
       'A posted blind counts toward the price you must match. An ante does not.',
     ],
     mythBuster: {
@@ -152,7 +152,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       truth: 'The chips you posted already belong to the pot. Each new decision is about the chips you would add next, not the ones already in.',
     },
     beginnerTrap:
-      'Forgetting to post your blind at a live table. Watch the button: when it sits one or two seats to your right, a blind is due from you before the cards come out.',
+      'Forgetting to post your blind at a live table. With three or more players, watch the button. When it sits one or two seats to your right, a blind is due from you before the cards come out.',
     proTip:
       'Before you look at your cards, find the button and say which seats post the blinds. It takes two seconds and helps you know when your turn is coming.',
     lingoSlugs: ['blinds', 'dealer-button', 'small-blind', 'big-blind', 'ante'],
@@ -284,7 +284,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Nobody has bet this round: you may check or bet.',
-      'Facing a bet: you may fold, call or raise.',
+      'Facing a bet, you can fold or call. You can raise if betting is still open to you and an opponent has chips left to respond.',
       'Say your action clearly before you move chips. What you say is binding.',
     ],
     mythBuster: {
@@ -438,7 +438,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'A straight beats a flush because five numbers in a row feel harder to get.',
-      truth: 'A 52-card deck has 10,200 ways to make a straight but only 5,108 ways to make a flush. The flush is rarer, so it ranks higher.',
+      truth: 'Among five-card hands from a 52-card deck, excluding straight flushes, there are 10,200 ways to make a straight but only 5,108 ways to make a flush. The flush is rarer, so it ranks higher.',
     },
     beginnerTrap:
       'Holding a flush on a paired board such as Q♥ 9♥ 9♣ 4♥ 2♠ and betting everything without noticing that a player with Q-9 or 9-4 has a full house, which beats every flush.',
@@ -500,7 +500,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Your Hold’em hand is the best five of seven cards, using two, one or none of your private cards.',
-      'One card in your hand plus four matching cards on the board makes a flush or a straight.',
+      'One hole card can complete a flush with four board cards of its suit or a straight with four board cards that complete a five-rank sequence.',
       'If the five board cards are your best hand, you play the board. Stay in and show to claim your share.',
     ],
     mythBuster: {
@@ -508,9 +508,9 @@ export const PHASE_1_LESSONS = withTransferExamples({
       truth: 'In Hold’em you may use two, one or none of your private cards.',
     },
     beginnerTrap:
-      'Throwing your cards away at showdown on a board like A-K-Q-J-T because you "only have 4-2". The board is your straight, and you just gave up your share of the pot.',
+      'Throwing your cards away at showdown on a board like A♣ K♦ Q♥ J♠ T♣ because you "only have 4-2". The board is your straight, and you just gave up your share of the pot.',
     proTip:
-      'On every river, point out your exact five cards before you bet or call, so you never misread a board with four of a suit or four in a row.',
+      'On every river, identify your best five silently before you bet or call, so you never misread a board with four of a suit or four in a row.',
     lingoSlugs: ['split-pot', 'broadway', 'the-nuts', 'showdown'],
     quickCheck: {
       prompt: "The five shared cards make an ace-high straight in mixed suits. Your private cards cannot improve it. What may you use?",
@@ -572,7 +572,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       truth: 'Suits never break ties in Hold’em. Only a higher card within the best five decides; identical five-card hands split the pot.',
     },
     beginnerTrap: 'Do not compare only the pair; check the remaining cards too.',
-    proTip: 'Say each player’s best five cards out loud, highest first, then compare them one card at a time.',
+    proTip: 'When practicing, compare the pair first. If the pairs tie, compare the three kickers from highest to lowest.',
     lingoSlugs: ['kicker', 'split-pot', 'odd-chip-rule'],
     quickCheck: {
       prompt: "Both players have one pair of queens. One has an ace as their highest side card and the other has a king. Who wins?",
@@ -749,7 +749,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Columns of 20 are quick to count: 20 reds = 100, 20 greens = 500, 20 blacks = 2,000.',
+      'Check the denominations at your table. In this example, 20 reds = 100, 20 greens = 500, 20 blacks = 2,000.',
       'Count the columns, multiply by the column value, then add the loose chips.',
       'Check the other stacks in the hand before you bet.',
     ],
@@ -817,15 +817,15 @@ export const PHASE_1_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'After the flop, the smallest full bet is one big blind.',
-      'Smallest raise total = current bet + the last increase. With a big blind of 2 and a raise to 10, the smallest re-raise is to 18, not 20.',
+      'Minimum full raise total = current bet + the last full bet or full raise increment on this street. With a big blind of 2 and a raise to 10, the smallest re-raise is to 18, not 20.',
       'If you have the right to raise, you may go all-in for less than a full raise. Check the total increase each player faces before reopening action.',
     ],
     mythBuster: {
       myth: 'A minimum raise always means doubling the previous bet.',
-      truth: 'Doubling only works when the last bet was the first one of the round (a bet of 10 can be raised to 20). Once there has been a raise, add its increase: after 2 is raised to 10, an increase of 8, the smallest re-raise is to 18.',
+      truth: 'Doubling only works when the last bet was the first one of the round (a bet of 10 can be raised to 20). After a full raise, add its increase: after 2 is raised to 10, an increase of 8, the smallest re-raise is to 18.',
     },
     beginnerTrap:
-      'Putting in a raise that is too small at a live table. Depending on how much you put in, the dealer will either make you complete the legal minimum or treat it as a call.',
+      'Putting in a raise that is too small at a live table. If you have chips behind, depending on your declaration and the chips you move, the dealer will either make you complete the legal minimum or treat it as a call.',
     proTip:
       'At a live table, if you want the smallest raise and are unsure of the amount, say "minimum raise" clearly. The dealer will work out the legal total.',
     lingoSlugs: ['min-raise', '3-bet', 'all-in', 'big-blind'],
@@ -904,7 +904,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     beginnerTrap:
       'Throwing your cards away in frustration when the all-in player shows a strong hand. You might still beat the other player and win the side pot.',
     proTip:
-      'When a short stack is already all-in, any new bet between the bigger stacks goes into the side pot. Before you bet, ask yourself which pot you are playing for.',
+      'When a short stack is already all-in, any further matched bet between the bigger stacks goes into the side pot. Before you bet, ask yourself which pot you are playing for.',
     lingoSlugs: ['all-in', 'effective-stack', 'side-pot', 'showdown'],
     quickCheck: {
       prompt: "You put your last 8 chips in. Two opponents put in 20 each. Which chips can you win?",
@@ -1086,18 +1086,18 @@ export const PHASE_1_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Before the flop, action starts left of the big blind, and the big blind acts last.',
-      'On the flop, turn and river, action starts left of the button, and the button acts last.',
+      'In a standard game with two blinds, action before the flop starts to the left of the big blind. The big blind acts last on the first pass.',
+      'On the flop, turn and river, action starts left of the button, and the button acts last on the first pass if still in the hand and able to act.',
       'Find the button as soon as the flop lands so you never act out of turn.',
     ],
     mythBuster: {
       myth: 'Whoever raised before the flop has to act first on the flop.',
-      truth: 'Action order never depends on who raised. After the flop it always starts with the first player still in the hand to the left of the button.',
+      truth: 'The preflop raise does not set the order on the flop. After the flop it always starts with the first player still in the hand to the left of the button.',
     },
     beginnerTrap:
       'Raising on the button before the flop, getting called by the big blind, and then betting the flop before the big blind has acted. After the flop, the big blind goes first.',
     proTip:
-      'When you are on the button and the flop lands, keep your hands still until every earlier player has checked or bet.',
+      'When you are on the button and the flop lands, keep your hands still until the action reaches you.',
     lingoSlugs: ['dealer-button', 'small-blind', 'under-the-gun', 'acting-out-of-turn'],
     quickCheck: {
       prompt: "At a six-player table, everyone stays in for the flop. Who acts first on the flop?",
@@ -1219,7 +1219,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'The button is the most profitable seat: it pays no blind and acts last after the flop.',
+      'With three or more players, the button is usually the most profitable seat because it pays no blind and acts last after the flop.',
       'Even strong players lose chips in the small and big blinds over time because of the forced bets and acting early.',
       'Winning players earn the most from the cutoff and button and lose as little as they can in the blinds.',
     ],
@@ -1230,7 +1230,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     beginnerTrap:
       'Fighting for every big blind with weak hands like queen-five just to protect it, turning a 1 big blind cost into a much bigger loss.',
     proTip:
-      'In the small blind you will act first on every street after the flop. As a beginner, play fewer hands from there than from the button.',
+      'With three or more players, the small blind will act first on every street after the flop. As a beginner, play fewer hands from there than from the button.',
     lingoSlugs: ['dealer-button', 'small-blind', 'big-blind', 'out-of-position'],
     quickCheck: {
       prompt: "The button and the big blind are the only players who see the flop. Who acts last?",

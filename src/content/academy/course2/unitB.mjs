@@ -85,7 +85,7 @@ export const UNIT_B_LESSONS = {
       truth: 'Good players keep a group of hands, weighted by how likely each is, and update it on every street.',
     },
     beginnerTrap:
-      'Forgetting the board. On a king-high flop there are only 3 combos of pocket kings left, not 6.',
+      'Forgetting the board. With just one king on the flop and none in your hand there are only 3 combos of pocket kings left, not 6.',
     proTip:
       'Write a range as a short list with combo counts on your hand reviews. Counting makes you notice when value hands outnumber bluffs, or the other way round.',
     lingoSlugs: ['range', 'combo', 'set', 'top-pair-top-kicker', 'overpair', 'barrel'],
@@ -298,13 +298,13 @@ export const UNIT_B_LESSONS = {
       },
     ],
     keyTakeaways: [
-      'VPIP is how often a player puts money in before the flop, PFR how often they raise, and 3-bet percentage how often they re-raise when given the chance.',
-      'A big gap between VPIP and PFR means a passive caller.',
+      'VPIP is how often a player voluntarily puts chips in before the flop, PFR how often they raise preflop, and 3-bet percentage how often they re-raise when given the chance.',
+      'A big gap between VPIP and PFR can suggest frequent limping or calling.',
       'Small samples mislead: trust 3-bet percentage only after many chances, and write notes as facts.',
     ],
     mythBuster: {
       myth: 'A statistic from one orbit tells you a player’s style.',
-      truth: `Over 50 hands a 30% VPIP could really be anywhere within about ${VPIP_50} points of that. Treat early numbers as hints.`,
+      truth: `Over 50 hands, a measured VPIP of 30% has an approximate 95% margin of error of ${VPIP_50} percentage points under a simple independent-hand model. Treat early numbers as hints.`,
     },
     beginnerTrap:
       'Treating a 0% 3-bet figure as proof that a player never re-raises, when they have only had three chances.',

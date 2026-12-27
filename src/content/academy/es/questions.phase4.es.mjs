@@ -38,7 +38,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Un proyecto, así que cuenta solo outs de escalera',
       d: 'Mano muy fuerte, así que espera para subir en el river',
     },
-    explanation: 'Par medio en Q-T-4 es una mano media de Categoría 3: demasiado fuerte para retirarla o convertirla en farol, pero demasiado débil para construir un bote grande contra damas. Mantener el bote pequeño te permite atrapar faroles y ganar a pares peores.',
+    explanation: 'Par medio en Q-T-4 es una mano media de Categoría 3: a menudo conviene pasar porque puedes ganar en el showdown. Ante mucha presión puedes retirarte. Mantener el bote pequeño te permite atrapar faroles y ganar a pares peores.',
     caption: 'Segundo par en Q-T-4 arcoíris',
   },
   'c41-q3': {
@@ -86,7 +86,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Flop emparejado: pocas manos hacen trío y las cartas altas suelen seguir por delante',
   },
   'c41-q7': {
-    prompt: 'Abriste desde UTG y la ciega grande igualó. El flop trae As Kd 6c. ¿Quién tiene aquí tanto la ventaja de rango como la ventaja de manos máximas, y por qué?',
+    prompt: 'Abriste desde UTG y la ciega grande igualó. El flop trae As Kd 6c. Si la ciega grande suele resubir con manos premium, ¿quién suele tener aquí tanto la ventaja de rango como la ventaja de manos máximas, y por qué?',
     options: {
       a: 'La ciega, cuyas igualadas contienen todas las combinaciones de AA y KK',
       b: 'UTG, cuyo rango de apertura conserva más AA, KK y AK',
@@ -97,7 +97,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Apertura de UTG contra igualada de la BB en As Kd 6c',
   },
   'c41-q8': {
-    prompt: 'Ahora cambia el tablero: UTG abre, la ciega grande iguala y el flop trae 6h 5d 4c. ¿Por qué la ciega grande gana de repente una fuerte ventaja de manos máximas aquí?',
+    prompt: 'Ahora cambia el tablero: UTG abre, la ciega grande iguala y el flop trae 6h 5d 4c. ¿Por qué puede tener la ciega grande ventaja en las manos más fuertes aquí?',
     options: {
       a: 'La ciega puede usar una carta privada extra después de igualar',
       b: 'Quien abrió ya no tiene ningún par de mano posible',
@@ -115,7 +115,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Leen solo la última apuesta, sin tener en cuenta el asiento ni la acción anterior',
       d: 'Quitan todas las manos sin emparejar en cuanto alguien iguala el flop',
     },
-    explanation: 'Asignarle a alguien una mano exacta es adivinar. Empieza con todas las manos que podría tener y quita algunas después de cada acción (por ejemplo, “la BB igualó antes del flop, pasó e igualó en un flop K-8-3 y luego subió en el turn”) hasta que solo queden las manos fuertes y los faroles que encajan.',
+    explanation: 'Asignarle a alguien una mano exacta es adivinar. Empieza con todas las manos que podría tener y ajusta la probabilidad de cada mano después de cada acción (por ejemplo, “la BB igualó antes del flop, pasó e igualó en un flop K-8-3 y luego subió en el turn”) hasta que solo queden las manos fuertes y los faroles que encajan.',
   },
   'c41-q10': {
     prompt: 'Un rival cerrado iguala tu subida antes del flop en posición, pasa detrás en un flop Ks 9d 4c y pasa detrás en un turn 2h. ¿Cómo se ha reducido su rango para el river?',
@@ -138,7 +138,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Una subida antes del flop puede volver a representar manos fuertes en el flop',
       d: 'Quien sube antes del flop siempre tiene más equidad en todos los flops',
     },
-    explanation: 'Dos cartas sin emparejar fallan el flop (sin par ni nada mejor) alrededor de dos veces de cada tres, y tu subida antes del flop ya contó una historia de cartas fuertes. Juntas, esas dos cosas hacen que una c-bet bien elegida gane a menudo.',
+    explanation: 'Con dos cartas propias de distinto valor, ninguno de esos valores aparece en el flop aproximadamente dos de cada tres veces, y tu subida antes del flop ya contó una historia de cartas fuertes. Juntas, esas dos cosas hacen que una c-bet bien elegida gane a menudo.',
   },
   'c42-q2': {
     prompt: 'Antes de pulsar “Apostar” para una c-bet en el flop, ¿qué dos preguntas rápidas debes revisar siempre primero?',
@@ -151,7 +151,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     explanation: 'Hacer c-bet en todos los flops sin pensar pierde fichas. Preguntarte a las manos de quién favorece el tablero y cuántos rivales quedan lleva dos segundos y separa las buenas c-bets de las desperdiciadas.',
   },
   'c42-q3': {
-    prompt: 'Abriste en el botón y solo la ciega grande igualó. El flop es As 8c 3d (seco, con as alto y arcoíris) y la BB pasa. Si haces una c-bet de 1/3 del bote (por ejemplo, 10 fichas en un bote de 30), ¿con qué frecuencia tiene que retirarse el rival para que tu farol no pierda?',
+    prompt: 'Abriste en el botón y solo la ciega grande igualó. El flop es As 8c 3d (seco, con as alto y arcoíris) y la BB pasa. Si haces una c-bet de 1/3 del bote (por ejemplo, 10 fichas en un bote de 30), ¿con qué frecuencia debe retirarse el rival para que tu farol quede en equilibrio si siempre pierdes cuando te iguala?',
     options: {
       a: '33.3%',
       b: '20%',
@@ -169,10 +169,10 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: '9c 8c 7d',
       d: '6s 5h 4h',
     },
-    explanation: 'Qs 7d 2c es seco, sin conexión y con cartas altas, lo que favorece el rango de quien subió antes del flop. Las c-bets pequeñas y frecuentes funcionan mejor en tableros secos y altos, mientras que los tableros bajos y húmedos como 9-8-7 o 6-5-4 favorecen a la BB que igualó y exigen pasar mucho más a menudo.',
+    explanation: 'Qs 7d 2c es seco, sin conexión y con dama alta, lo que favorece el rango de quien subió antes del flop. Las c-bets pequeñas y frecuentes funcionan mejor en tableros secos y altos, mientras que los tableros bajos y húmedos como 9-8-7 o 6-5-4 favorecen a la BB que igualó y exigen pasar mucho más a menudo.',
   },
   'c42-q5': {
-    prompt: 'Abriste desde el cutoff con Ac Qc y la BB igualó. El flop trae Qs Td 9s (muy húmedo, lleno de proyectos) y la BB pasa. ¿Por qué el tamaño de tu c-bet debe subir del 33% del bote a alrededor del 66%-75% del bote aquí?',
+    prompt: 'Abriste desde el cutoff con Ac Qc y la BB igualó. El flop trae Qs Td 9s (muy húmedo, lleno de proyectos) y la BB pasa. ¿Por qué podrías aumentar el tamaño de tu c-bet del 33% del bote a alrededor del 66%-75% del bote aquí?',
     options: {
       a: 'Para mantener el bote pequeño mientras das a los proyectos un precio más barato',
       b: 'Para dejar sin precio a toda mano que tenga alguna equidad contra par mayor',
@@ -226,7 +226,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Bote a 4 bandas en un tablero bajo y coordinado: fallaste por completo con AJo',
   },
   'c42-q10': {
-    prompt: '¿Por qué “buscar c-bets de farol ajustadas” es mucho menos rentable contra 3 rivales que contra 1 rival?',
+    prompt: '¿Por qué es más difícil ganar de inmediato con un farol contra 3 rivales que contra 1 rival?',
     options: {
       a: 'Con retiradas independientes del 50%, los tres se retiran alrededor del 37.5%',
       b: 'La probabilidad de que todos se retiren sigue en el 50% con cualquier número de jugadores',
@@ -238,24 +238,24 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
 
   // Course 4.3 quiz
   'c43-q1': {
-    prompt: '¿Qué respuesta describe la apuesta por valor y el farol, incluido hacer que un rival retire una mano que todavía podría ganar?',
+    prompt: '¿Qué buscan una apuesta por valor y un farol, respectivamente?',
     options: {
       a: 'Que te iguale una mano peor, o que se retire una mano mejor',
       b: 'Saber dónde estás o recuperar tu imagen en la mesa',
       c: 'Evitar una decisión difícil o mostrar tu mano barata',
       d: 'Obligar a las manos peores a retirarse o pagar a las mejores por valor',
     },
-    explanation: '“Apostar para obtener información” es un error común: las manos peores se retiran y las mejores suben, así que solo te enteras de malas noticias. Cada apuesta debe tener un propósito claro: que te igualen manos peores (valor) o que se retiren manos mejores, o manos que todavía podrían ganar (farol).',
+    explanation: 'Al apostar por valor buscas que te paguen manos peores. Con un farol intentas que se retiren manos mejores. Antes del river puedes evitar que una mano peor mejore si consigues que se retire.',
   },
   'c43-q2': {
-    prompt: 'Tienes 8h 8d en un tablero en el river de As Kd Qs 6c 2h. Tu rival pasa. Si apuestas aquí, las manos peores se retiran y las mejores (cualquier A, K, Q, 99-JJ) igualan. ¿Qué error sería apostar con 88?',
+    prompt: 'Tienes 8h 8d en un tablero en el river de As Kd Qs 6c 2h. Tu rival pasa. Si apuestas aquí, las manos peores se retiran y las mejores (cualquier A, K, Q, 99-JJ) igualan. ¿Cómo debes jugar 88?',
     options: {
       a: 'Apostar por valor porque algunas manos peores llegan al river',
       b: 'Tirarte un farol porque los pares más débiles pueden soltar ante una apuesta',
       c: 'Pasar detrás porque las peores se retiran y las mejores igualan',
       d: 'Apostar como protección contra un proyecto en la siguiente calle',
     },
-    explanation: 'Si una apuesta hace retirarse a todo lo que ganas y solo la igualan manos que te ganan, no es ni una apuesta por valor ni un farol. Pasa detrás con 88 y gana en el enfrentamiento final contra proyectos fallidos y manos como 6-x y 77.',
+    explanation: 'Si una apuesta hace retirarse a todo lo que ganas y solo la igualan manos que te ganan, no ganas nada extra de las manos peores y pierdes más contra las mejores. Pasa detrás con 88 y gana en el enfrentamiento final contra proyectos fallidos y manos como 76 y 77.',
     caption: 'River con par de ochos en A-K-Q-6-2: el rival pasa',
   },
   'c43-q3': {
@@ -266,7 +266,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Un pase pierde una calle de valor y da a los proyectos una carta gratis',
       d: 'Una apuesta elimina la posibilidad de ser superado más adelante',
     },
-    explanation: 'Pasar en el flop se salta una ronda de apuestas: apostar en tres calles puede hacer crecer un bote de 6 ciegas grandes hasta 84, mientras que apostar solo en el turn y el river llega a 34. Un pase también da a los proyectos una carta gratis.',
+    explanation: 'Empieza con 6 ciegas grandes. Si un rival iguala apuestas de 4, 10 y 25, el bote llega a 84. Si pasas detrás y solo apuestas 4 y 10, el bote llega a 34 y tu rival ve el turn gratis.',
     caption: 'Set ligado en un tablero K-T-5 de dos palos y húmedo: haz crecer el bote ahora',
   },
   'c43-q4': {
@@ -277,7 +277,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Siempre que un flop contenga dos cartas del mismo palo',
       d: 'Siempre que las manos peores ya quieran meter dinero',
     },
-    explanation: 'Jugar lento tiene sentido solo cuando 1) casi ninguna carta del turn o del river puede hacerte daño, y 2) tienes las cartas que tu rival necesitaría para igualar (como los cuatro reyes en K-K-4). Si no, apuesta por valor.',
+    explanation: 'Jugar lento puede tener sentido cuando 1) casi ninguna carta del turn o del river puede hacerte daño, y 2) tienes las cartas que tu rival necesitaría para igualar (como los cuatro reyes en K-K-4). Si no, apuesta por valor.',
     caption: 'Póker de reyes en K-K-4 arcoíris: tienes las cartas que tu rival necesitaría para continuar',
   },
   'c43-q5': {
@@ -288,8 +288,8 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'La apuesta niega a los ases más débiles una carta gratis para doble par',
       d: 'Los ases más débiles y algunos nueves pueden pagar la apuesta',
     },
-    explanation: 'Muchos principiantes pasan detrás con AJ aquí porque temen AQ o un set jugado lento, y pierden fichas que podrían haber ganado. Cuando ganas a más de la mitad de las manos que igualarán tu apuesta en el river (AT, A8, A7, A5, A4, 9x), la apuesta gana fichas con el tiempo.',
-    caption: 'River con AJ en un desarrollo seguro: el rival pasó e igualó dos veces y pasa en el river',
+    explanation: 'Muchos principiantes pasan detrás con AJ aquí porque temen AQ o un set jugado lento, y pierden fichas que podrían haber ganado. Cuando ganas a más de la mitad de las manos que igualarán tu apuesta en el river (AT, A8, A7, A5, A4, K9), la apuesta gana fichas con el tiempo.',
+    caption: 'River con AJ en este tablero: el rival pasó e igualó dos veces y pasa en el river',
   },
   'c43-q6': {
     prompt: '¿Cuál es la regla principal de tamaño para una “apuesta de valor ajustado” en el river?',
@@ -334,14 +334,14 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Apuestas en el flop y en el turn con TPTK (AK): un rival pasivo te hace check-raise en el turn',
   },
   'c43-q10': {
-    prompt: 'En un river seco de Qh 8d 4s 2c 7h, tienes As Qs (par mayor con el mejor kicker) y apuestas medio bote por valor. Un rival cerrado y pasivo que igualó en el flop y en el turn de repente te hace check-raise de 3.5x all-in. ¿Cuál es la jugada ganadora?',
+    prompt: 'Con una mesa final de Qh 8d 4s 2c 7h, tienes As Qs (par mayor con el mejor kicker) y apuestas medio bote por valor. Un rival cerrado y pasivo que igualó en el flop y en el turn de repente te hace check-raise de 3.5x all-in. Si casi nunca sube de farol ni con manos peores, ¿cuál es tu mejor respuesta?',
     options: {
       a: 'Retirarte ante la línea fuerte del jugador pasivo',
       b: 'Igualar porque el par mayor tiene el mejor kicker',
       c: 'Igualar porque la apuesta original ofrecía buenas probabilidades',
       d: 'Igualar porque el rival pasó antes de subir',
     },
-    explanation: 'Igualar “solo para verlo” el check-raise en el river de un jugador cerrado y pasivo suele costarte todo el stack. Los jugadores ganadores retiran un solo par con calma aquí y conservan sus fichas.',
+    explanation: 'El river permite una escalera con 65. Si este jugador casi nunca hace este farol, es poco probable que el par mayor gane con suficiente frecuencia.',
     caption: 'Un jugador cerrado y pasivo hace check-raise de 3.5x all-in en el river',
   },
 
@@ -354,7 +354,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Tienes que hacer la mejor mano para ganar siempre',
       d: 'Un semi-farol siempre tiene más de la mitad de la equidad',
     },
-    explanation: 'Un farol puro solo gana cuando tu rival se retira. Un semi-farol puede ganar ahora cuando se retira, o después cuando tu proyecto liga, lo que hace que apostar con proyectos fuertes sea más rentable que solo igualar.',
+    explanation: 'Un farol puro solo gana cuando tu rival se retira. Un semi-farol puede ganar ahora cuando se retira, o después cuando tu proyecto liga, así que compara la probabilidad de que el rival se retire con el precio de igualar.',
     caption: 'Proyecto de color más cartas altas: apostar te da dos formas de ganar',
   },
   'c44-q2': {
@@ -365,7 +365,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Una subida en el flop te da la opción de una carta gratis en el river',
       d: 'Una retirada gana ahora y una pica puede darte el color máximo',
     },
-    explanation: 'Hacer un semi-farol con el proyecto de color máximo funciona bien: puedes hacer retirarse a manos más débiles de inmediato, y cuando sale una pica tienes el mejor color posible, así que ningún color más alto puede ganarte.',
+    explanation: 'Hacer un semi-farol con el proyecto de color máximo funciona bien: puedes lograr que se retire una mano mejor de inmediato, y cuando sale una pica tienes el mejor color posible, así que ningún color más alto puede ganarte.',
     caption: 'Proyecto de color máximo más el as como carta alta (35% solo con el color hasta el river)',
   },
   'c44-q3': {
@@ -376,7 +376,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'As le da a tu mano un color al as ya hecho',
       d: 'As bloquea más manos débiles del rival que se retirarían',
     },
-    explanation: 'Los buenos faroles en el river tienen tres rasgos: 1) la mano no puede ganar en el enfrentamiento final, así que no conviertes una mano ganadora en farol, 2) tiene bloqueadores de las manos que igualarían (aquí As elimina todos los colores al as), y 3) cuenta una historia creíble que encaja con tus apuestas anteriores.',
+    explanation: 'Los buenos faroles en el river tienen tres rasgos: 1) la mano tiene poco valor en el showdown, así que no conviertes una mano ganadora en farol, 2) tiene bloqueadores de las manos que igualarían (aquí As elimina todos los colores al as), y 3) cuenta una historia creíble que encaja con tus apuestas anteriores.',
     caption: 'As 5h bloquea el color máximo de tu rival',
   },
   'c44-q4': {
@@ -418,19 +418,19 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: '2d, porque cambia más manos de par mayor que una carta alta',
       d: 'Kc, porque mejora más el rango de quien subió',
     },
-    explanation: 'Las cartas altas (A, K, Q) encajan con las manos de quien subió antes del flop y convierten el par mayor ligado en el flop por tu rival (9-x) en segundo par, así que son buenas cartas para una segunda apuesta. Una carta en blanco como el 2d no cambia nada, así que las manos que igualaron el flop vuelven a igualar.',
+    explanation: 'Las cartas altas (A, K, Q) encajan con las manos de quien subió antes del flop y convierten el par mayor ligado en el flop por tu rival (9-x) en segundo par, así que son buenas cartas para una segunda apuesta. El 2d presiona menos a los pares, aunque puede completar una escalera con 54 o dar un proyecto de color a quien tenga dos diamantes.',
     caption: 'Carta amenazante en el turn (Kc) frente a carta en blanco (2d)',
   },
   'c44-q8': {
-    prompt: 'Haces c-bet en un flop de Kh 8h 4c con Qd Jd (fallaste por completo) y la BB pasa e iguala. El turn es el 2s (una carta en blanco total). ¿Por qué abandonar (pasar detrás) suele ser más inteligente que volver a apostar sin nada?',
+    prompt: 'Haces c-bet en un flop de Kh 8h 4c con Qd Jd (fallaste por completo) y la BB pasa e iguala. El turn es el 2s (una carta que cambia poco). ¿Por qué abandonar (pasar detrás) suele ser más inteligente que volver a apostar sin nada?',
     options: {
       a: 'La carta en blanco quita todos los pares de rey del rival',
       b: 'La carta en blanco apenas presiona el rango con el que igualó el flop',
       c: 'La carta en blanco hace que tu mano sea favorita contra par mayor',
       d: 'La carta en blanco significa que un proyecto de color debe retirarse ante cualquier apuesta',
     },
-    explanation: 'Saber cuándo abandonar es parte de ganar. Cuando un turn en blanco deja sin cambios las manos con las que tu rival iguala y no tienes proyecto, pasa detrás y pasa a la siguiente mano.',
-    caption: 'El turn 2s no cambia nada: las igualadas del rival en el flop (Kx, 8x, proyectos de color) siguen sin retirarse',
+    explanation: 'Saber cuándo abandonar es parte de ganar. Cuando un turn en blanco deja sin cambios las manos con las que tu rival iguala y no tienes proyecto, pasa detrás y reevalúa en el river.',
+    caption: 'El 2s del turn cambia poco: las igualadas del rival en el flop (Kx, 8x, proyectos de color) siguen sin retirarse',
   },
   'c44-q9': {
     prompt: 'En el river (sin más cartas por salir), ¿cómo es un rango de apuesta “polarizado” en el river?',
@@ -450,7 +450,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Dos tercios de sus apuestas',
       d: 'Un cuarto de sus apuestas',
     },
-    explanation: 'Igualar 100 hace que el bote final sea de 300, así que necesitas ganar 100 ÷ 300 = 33.3%, una vez de cada tres. Si al menos una apuesta de cada tres es un farol, la igualada queda en equilibrio. Contra jugadores prudentes que rara vez se tiran faroles en el river, retírate.',
+    explanation: 'Igualar 100 hace que el bote final sea de 300, así que necesitas ganar 100 ÷ 300 = 33.3%, una vez de cada tres. Con exactamente un farol de cada tres apuestas, igualar queda en equilibrio. Con más faroles, igualar es rentable. Contra jugadores prudentes que rara vez se tiran faroles en el river, retírate.',
     caption: 'Apuesta del tamaño del bote en el river: igualas 100 para ganar un bote final de 300, 33.3%',
   },
 
@@ -474,7 +474,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: '8h 7d 6c',
       d: 'Ks Qc 2h',
     },
-    explanation: 'En A-K-Q, A-A-K y K-Q-2, el rango de UTG es mucho más fuerte. En 8-7-6, UTG rara vez tiene 9-5, 5-4, 8-7 o 7-6, mientras que la BB puede igualar con algunas de ellas, así que la ventaja de manos máximas se inclina hacia la ciega grande.',
+    explanation: 'T9 forma la escalera máxima en 8-7-6. La ciega grande puede defender más combinaciones de T9 de las que abre un jugador conservador en UTG, además de manos como 54 y 87 del mismo palo.',
   },
   'ex4-q3': {
     prompt: 'Abres en el botón con Kc Jc y la BB iguala. El flop es Kd 6s 2h (seco y arcoíris) y la BB pasa. ¿Qué tamaño y frecuencia de c-bet funcionan mejor para tu rango completo de botón aquí?',
@@ -540,10 +540,10 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       d: 'Retirarte porque el rival pasó dos veces',
     },
     explanation: 'Por eso funciona apostar en el flop, pasar en el turn y apostar en el river: tu as medio fuerte consigue dos apuestas de valor de 9-x, 7-x y ases más débiles sin construir un bote enorme contra AJ, AQ o sets.',
-    caption: 'Apuesta en el flop, pase detrás en el turn (control del bote), river 2d seguro, la BB pasa',
+    caption: 'Apuesta en el flop, pase detrás en el turn (control del bote), river 2d, la BB pasa',
   },
   'ex4-q9': {
-    prompt: 'En un tablero final en el river de Ks Td 6c 3h 2s (sin color posible, y solo 5-4 hace escalera), tienes Kh Jd (par mayor con buen kicker). Un rival estándar pasó e igualó en el flop y en el turn, y luego pasa en el river. ¿Por qué apostar alrededor de medio bote es mejor que pasar detrás?',
+    prompt: 'En un tablero final en el river de Ks Td 6c 3h 2s (sin color posible, y solo 5-4 hace escalera), tienes Kh Jd (par mayor con buen kicker). Un rival que suele pagar con pares más débiles pasó e igualó en el flop y en el turn, y luego pasa en el river. ¿Por qué apostar alrededor de medio bote es mejor que pasar detrás?',
     options: {
       a: 'La apuesta hará retirarse a todas las escaleras y sets',
       b: 'Una apuesta mediana permite que KJ mejore en una calle posterior',
@@ -561,7 +561,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Ir all-in porque el as bloquea todas las escaleras',
       d: 'Igualar porque haber apostado en el flop compromete el stack',
     },
-    explanation: 'Este es el teorema de Baluga en acción. Los jugadores pasivos de límites bajos rara vez suben de farol en el turn, así que igualar con un solo par pierde fichas con el tiempo. Retirar AK aquí es lo que hacen los jugadores ganadores.',
+    explanation: 'El teorema de Baluga aconseja reevaluar un par ante una subida en el turn. El 5d completa la escalera de 76. Contra un rival que casi nunca farolea aquí, retirarse tiene sentido.',
     caption: 'Un rival cerrado y pasivo hace check-raise de 3x en el turn 5d',
   },
   'ex4-q11': {
@@ -608,7 +608,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Flop 8-5-2 arcoíris: ¿qué turn hace más creíble una segunda apuesta de farol?',
   },
   'ex4-q15': {
-    prompt: 'En el river, el bote es de 80 fichas y te tiras un farol de 60 fichas (tres cuartos del bote). ¿Con qué frecuencia debe retirarse tu rival para que el farol no pierda?',
+    prompt: 'En el river, el bote es de 80 fichas y te tiras un farol de 60 fichas (tres cuartos del bote). Si siempre pierdes cuando te igualan, ¿con qué frecuencia aproximada debe retirarse tu rival para que el farol no pierda?',
     options: {
       a: '57.1%',
       b: '33.3%',
@@ -619,14 +619,14 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Farol de 60 en un bote de 80: retiradas para el equilibrio = 60 ÷ 140 = 42.9%',
   },
   'ex4-q16': {
-    prompt: 'Cuando tienes un “atrapafaroles” en el river (una mano de un par que pierde contra todas las apuestas por valor del rival y solo gana a sus faroles), ¿qué rasgo del rival debe guiar más tu decisión de igualar o retirarte?',
+    prompt: 'Cuando tienes un “atrapafaroles” en el river (una mano que pierde contra todas las apuestas por valor del rival y solo gana a sus faroles), ¿qué rasgo del rival debe guiar más tu decisión de igualar o retirarte?',
     options: {
       a: 'Con qué frecuencia esta línea contiene un farol en relación con tu precio',
       b: 'Cuánto de tu entrada original ya está en el bote',
       c: 'Con qué frecuencia el rival ha mostrado una mano grande en otros tableros',
       d: 'Cuánto tendrías que esperar para recibir otro par de mano',
     },
-    explanation: 'Una decisión con un atrapafaroles depende del precio y de este rival. Pregúntate: “¿Fallaron los proyectos evidentes de color y de escalera, y este jugador de verdad se tira faroles con ellos?” Si es así, iguala. Si el jugador es cerrado y pasivo, o todos los proyectos se completaron, retírate.',
+    explanation: 'Compara la proporción de faroles del rango de apuesta con la equity necesaria para igualar. Ante una apuesta del tamaño del bote necesitas ganar una de cada tres veces para quedar en equilibrio sin comisión.',
   },
   'ex4-q17': {
     prompt: 'Tienes Kd Qd en un flop de Kc 9c 4c (flop monocolor de tréboles, sin trébol en tu mano). ¿Por qué debes preferir una c-bet más pequeña (alrededor del 25%-33% del bote) o pasar detrás en lugar de apostar el 75% del bote aquí?',
@@ -636,7 +636,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Una apuesta más pequeña garantiza que el turn no pueda completar un color',
       d: 'Las apuestas grandes pueden aislarte contra manos fuertes con tréboles',
     },
-    explanation: 'En un flop monocolor ya es posible un color hecho, y muchas manos están cerca en fuerza. Las apuestas pequeñas (25%-33%) o los pases evitan que metas 100BB contra un color ligado en el flop, mientras que los proyectos con un solo trébol todavía pagan algo.',
+    explanation: 'Pasar mantiene el bote pequeño. Una apuesta pequeña puede cobrar a un rey peor o a una mano con un trébol. Una apuesta grande puede hacer que se retiren demasiadas manos peores.',
     caption: 'Flop monocolor de tréboles: par mayor con kicker fuerte y sin tréboles',
   },
   'ex4-q18': {
@@ -654,8 +654,8 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     prompt: 'Tienes Js Jd en As Kh 9c 5d 2s. Tu rival pasa y retirará manos más débiles e igualará con un as o un rey. ¿Qué debes hacer?',
     options: {
       a: 'Apostar como protección contra un as posterior',
-      b: 'Tirarte un farol para que se retire una mano con ocho alto',
-      c: 'Apostar porque todos los reyes sueltos soltarán',
+      b: 'Tirarte un farol para que se retire un proyecto fallido',
+      c: 'Apostar porque todo rival con un solo rey se retirará',
       d: 'Pasar detrás por su valor en el enfrentamiento final',
     },
     explanation: 'Esta es una situación de “ni valor ni farol”. JJ gana a muchas manos en el enfrentamiento final (TT, 9-x, 88, proyectos fallidos), pero si apuestas, te igualan sobre todo ases y reyes. Pasa detrás y llévala al enfrentamiento final.',
@@ -669,12 +669,12 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Te permite decidir antes de considerar el rango del rival',
       d: 'Impide que las acciones posteriores afecten tu decisión',
     },
-    explanation: 'Los principiantes juegan clic a clic y entran en pánico cuando les suben. Los jugadores ganadores se preguntan en el flop: “¿Vale esta mano tres apuestas, es una mano con la que mantengo el bote mediano o es un semi-farol, y con qué cartas del turn seguiré apostando?”',
+    explanation: 'Antes de apostar, piensa qué manos podrían igualar o subir. ¿En qué cartas del turn apostarías por valor, en cuáles farolearías y en cuáles pasarías?',
   },
 
   // Capstone questions that review Phase 4 lessons
   'cap-q16': {
-    prompt: 'Abres desde el CO con As Qd y la BB iguala. El flop es Ah 8d 3c (seco y arcoíris, donde el CO tiene tanto la ventaja de rango como la de manos máximas) y la BB pasa. Compara una c-bet del 33% del bote con una c-bet del 100% del bote para tu rango de CO:',
+    prompt: 'Abres desde el CO con As Qd y la BB iguala. El flop es Ah 8d 3c (seco y arcoíris) y la BB pasa. Compara una c-bet del 33% del bote con una c-bet del 100% del bote para tu rango de CO:',
     options: {
       a: 'Una apuesta del tamaño del bote garantiza igualadas de más pares débiles',
       b: 'Una apuesta del tamaño del bote necesita menos retiradas para no perder como farol',
@@ -696,15 +696,15 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Par mayor con kicker medio (KT): evita construir un bote grande contra KQ y KJ',
   },
   'cap-q18': {
-    prompt: 'Tienes Kd Qd en un flop de Qs 9s 4d. Apuestas en el flop y un rival cerrado y pasivo iguala. El turn es el 9h (el tablero empareja los nueves: Qs 9s 4d 9h). Apuestas medio bote y el jugador cerrado y pasivo de repente te hace check-raise de 3.5x. ¿Cuál es la jugada ganadora?',
+    prompt: 'Tienes Kd Qd en un flop de Qs 9s 4d. Apuestas en el flop y un rival cerrado y pasivo iguala. El turn es el 9h (el tablero empareja los nueves: Qs 9s 4d 9h). Apuestas medio bote y el jugador cerrado y pasivo de repente te hace check-raise de 3.5x. ¿Cuál es la respuesta prudente?',
     options: {
       a: 'Igualar porque tu dama bloquea todos los tríos de nueves',
       b: 'Ir all-in para sacar valor de los faroles del rival',
       c: 'Igualar porque un tablero emparejado elimina los full house',
       d: 'Retirarte ante el rango fuerte del jugador pasivo en el turn',
     },
-    explanation: 'Retirar KQ ante el check-raise en el turn de un jugador cerrado y pasivo en Q-9-4-9 puede ahorrarte 70BB o más, lo que vale más que ganar muchos botes pequeños. Respeta las subidas en el turn de los jugadores pasivos.',
-    caption: 'El tablero empareja el 9s: un rival cerrado y pasivo hace check-raise de 3.5x en el turn',
+    explanation: 'Con KQ tienes doble par de damas y nueves. Un rival que rara vez farolea puede tener un trío o un full. Retirarte evita pagar una subida grande con pocas opciones de mejorar.',
+    caption: 'El 9h empareja el tablero: un rival cerrado y pasivo hace check-raise de 3.5x en el turn',
   },
   'cap-q19': {
     prompt: 'En Js 8s 3d tienes Ts 9s y te enfrentas a una apuesta de dos tercios del bote. ¿Qué puede conseguir subir como semi-farol que igualar por sí solo no puede?',
@@ -714,7 +714,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Una subida hace independientes los outs de escalera y de color',
       d: 'Una subida solo gana cuando el rival se retira en esta calle',
     },
-    explanation: 'Subir puede ganar el bote actual cuando quien apostó se retira. Si te igualan, los proyectos de escalera y de color todavía pueden mejorar. Con 15 outs limpios, la probabilidad de ligar al menos uno hasta el river es de alrededor del 54.1%. Las cartas del rival, sus posibilidades de mejorar más y el tamaño de la apuesta determinan la equidad real y el valor de subir.',
+    explanation: 'Subir puede ganar el bote actual cuando quien apostó se retira. Si te igualan, los proyectos de escalera y de color todavía pueden mejorar. Con 15 outs para escalera o color, la probabilidad de ligar al menos uno hasta el river es de alrededor del 54.1%. Las cartas del rival, sus posibilidades de mejorar más y el tamaño de la apuesta determinan la equidad real y el valor de subir.',
     caption: 'Proyecto combinado de 15 outs (alrededor del 54.1% de ligar hasta el river)',
   },
   'cap-q20': {
