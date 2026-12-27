@@ -207,6 +207,8 @@ test('discovery guides keep full-tile links, illustrated destinations and always
   assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls\.webp/);
   assert.doesNotMatch(css, /\.sd-conv-cta__marker[^{}]*\{[^}]*font-size:\s*0\b/);
   assert.match(css, /\.sd-conv-cta__marker\)\[aria-hidden="true"\]\)::before\s*\{[^}]*linear-gradient/);
+  assert.match(css, /\[data-warmup-recommended="true"\]\s*\{[^}]*--pnm-face:linear-gradient\(155deg,#103b69/);
+  assert.match(css, /\[data-warmup-profile\] span\s*\{[^}]*color:#dcecff/);
   const faq = read('src/components/seo/FaqSection.js');
   assert.match(faq, /className="faq-answer">\{item.answer\}/);
   assert.doesNotMatch(faq, /<details/);

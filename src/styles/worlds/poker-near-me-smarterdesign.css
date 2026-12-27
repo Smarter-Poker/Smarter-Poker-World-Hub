@@ -1145,7 +1145,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     border-radius:12px!important;border:1px solid transparent!important;box-shadow:var(--pnm-lift)!important;
     padding:9px 12px;white-space:normal;overflow-wrap:anywhere;
   }
-  body.world-poker-near-me :is(.pnm-card-plate--primary,.ta-chip.active,.pnm-sub-tab.active,[aria-pressed="true"].ta-chip,[data-warmup-recommended="true"]) {--pnm-key:var(--pnm-on)}
+  body.world-poker-near-me :is(.pnm-card-plate--primary,.ta-chip.active,.pnm-sub-tab.active,[aria-pressed="true"].ta-chip) {--pnm-key:var(--pnm-on)}
   body.world-poker-near-me .series-page .section-card__body:has(.back-link-btn) > div:has(>.back-link-btn) {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
   body.world-poker-near-me .series-page .back-link-btn {display:flex;align-items:center;gap:12px;text-align:left}
   body.world-poker-near-me .series-page .back-link-btn::before,
@@ -1170,7 +1170,13 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   body.world-poker-near-me .venue-page [data-pre-session-warmup] > div:has([data-warmup-profile]) {grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
   body.world-poker-near-me .venue-page [data-warmup-profile] {padding:14px!important}
   body.world-poker-near-me .venue-page [data-warmup-profile] div {font-size:14px!important;line-height:1.35;flex-wrap:wrap}
-  body.world-poker-near-me .venue-page [data-warmup-recommended="true"] {--pnm-face:var(--pnm-on)}
+  body.world-poker-near-me .venue-page [data-warmup-recommended="true"] {
+    --pnm-face:linear-gradient(155deg,#103b69,#081e40 62%,#062856);
+    --pnm-key:var(--pnm-face);
+    --pnm-rim:linear-gradient(145deg,#b6eeff,#278bff 35%,#0758c0 75%,#83d2ff);
+  }
+  body.world-poker-near-me .venue-page [data-warmup-profile] span {color:#dcecff!important;font-size:14px!important}
+  body.world-poker-near-me .venue-page [data-warmup-recommended="true"] div span {color:#aceaff!important}
 }
 
 @media screen {
