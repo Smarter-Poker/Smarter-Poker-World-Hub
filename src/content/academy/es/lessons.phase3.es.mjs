@@ -54,7 +54,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     keyTakeaways: [
       'Las 1,326 manos iniciales se agrupan limpiamente en 169 casillas de una cuadrícula de 13x13.',
       'Diagonal = pares de mano (6 combinaciones cada uno); arriba a la derecha = suited (4 combinaciones); abajo a la izquierda = offsuit (12 combinaciones).',
-      'Las manos offsuit aparecen 3 veces más que las suited, así que las fugas en el triángulo inferior izquierdo cuestan muchas más fichas con el tiempo.',
+      'Con dos valores distintos, la versión offsuit aparece 3 veces por cada vez que aparece la suited. Los errores pequeños con esas manos se acumulan.',
     ],
     mythBuster: {
       myth: 'Todas las casillas de una tabla de manos de póker salen con la misma frecuencia en la mesa.',
@@ -122,9 +122,9 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Cualquier as o cualquier par de figuras es automáticamente una mano fuerte que vale la pena jugar desde cualquier asiento.',
-      truth: 'Los ases débiles offsuit como A6o y los reyes offsuit desiguales como K7o quedan de lleno en el Nivel 5 desde posiciones tempranas y medias, porque quedan dominados cada vez que ligan el par más alto.',
+      truth: 'Manos como A6o y K7o suelen enfrentarse a mejores kickers cuando ligan el par más alto contra una subida temprana. El curso las clasifica en el Nivel 5.',
     },
-    beginnerTrap: 'Sobrevalorar trampas broadway offsuit como KJo, QJo o ATo desde under the gun, donde enfrentar un 3-bet te obliga a retirarte o a perder fichas fuera de posición.',
+    beginnerTrap: 'Sobrevalorar trampas broadway offsuit como KJo, QJo o ATo desde under the gun, donde enfrentar un 3-bet puede dejarte una decisión difícil fuera de posición.',
     proTip: 'Cuando mires tus dos cartas, nombra el nivel en silencio en un segundo («Nivel 2» o «Nivel 5»). Clasificar rápido evita igualar por impulso cuando estás aburrido.',
     quickCheck: {
       prompt: '¿Qué mano ya tiene un par antes de que aparezca cualquier carta compartida?',
@@ -183,13 +183,13 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Ser suited añade solo unos 2 a 3 puntos porcentuales de equity preflop, nunca lo suficiente para convertir manos débiles como Q3s o J4s en manos buenas.',
+      'Contra una mano al azar, tener el mismo palo suele aportar unos 2 a 3 puntos porcentuales de equity. Con Q3s o J4s considera también tu posición y el precio.',
       'Ser suited brilla en la jugabilidad postflop: proyectos de color, proyectos backdoor y oportunidades de apostar con un proyecto que todavía puede mejorar.',
-      'Los ases suited (A5s-A2s) y los conectores suited sin hueco (JTs-76s) superan a las manos suited desiguales porque forman colores máximos y escaleras limpias.',
+      'Los ases del mismo palo como A5s-A2s pueden formar el color máximo. Los conectores del mismo palo como JTs-76s pueden formar varias escaleras distintas.',
     ],
     mythBuster: {
       myth: 'Cualquier par de cartas del mismo palo (como K3s u 83s) vale para igualar una subida porque puedes ligar color.',
-      truth: 'Ligas color en el flop menos del 1% de las veces y un proyecto de color solo cerca del 11% de las veces. Igualar subidas con cartas bajas suited desconectadas pierde fichas cada vez que ligas un par débil o no ligas nada.',
+      truth: 'Ligas color en el flop menos del 1% de las veces y un proyecto de color solo cerca del 11% de las veces. Igualar subidas con cartas bajas suited desconectadas puede resultar caro si ligas un par débil o no ligas nada.',
     },
     beginnerTrap: 'Igualar 3-bets fuera de posición con manos como 65s o Q8s solo porque son suited, y luego pasar y retirarte en el 70%+ de los flops.',
     proTip: 'Piensa en el palo como un desempate que mejora una mano jugable en el límite (como A5o que pasa a A5s, o KTo que pasa a KTs), no como algo que convierte una mano débil en una buena.',
@@ -257,8 +257,8 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       myth: 'Igualar una subida con A7o está bien porque si sale un as en el flop, tienes el par más alto.',
       truth: 'Cuando sale un as contra alguien que sube con un rango ajustado, el par más alto con kicker 7 suele ir por detrás de AK, AQ, AJ y AT. Entonces terminas pagando o tirando justo el par que igualaste para ligar.',
     },
-    beginnerTrap: 'Igualar subidas en posición temprana o media con A9o, KTo o QJo y luego perder todo el stack cada vez que el par más alto aparece en el tablero.',
-    proTip: 'Compara qué tan claras serán tus decisiones postflop: 77 y 87s saben de inmediato dónde están en un flop A-K-4, mientras que A6o cae en la tentación de pagar tres calles.',
+    beginnerTrap: 'Igualar subidas en posición temprana o media con A9o, KTo o QJo y luego arriesgar todo el stack cuando el par más alto aparece en el tablero.',
+    proTip: 'En A-K-4 de tres palos con A6o, piensa qué manos peores pagarían tres apuestas. Un par de ases solo puede valer un bote pequeño.',
     quickCheck: {
       prompt: 'Tienes as-cinco. Un rival tiene as-rey. El tablero es as-nueve-tres-dos-ocho, sin color posible. ¿Quién gana?',
       options: [
@@ -315,7 +315,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     keyTakeaways: [
       'Nuestros ejemplos TAG usan un VPIP del 22% al 26% en mesas de seis y del 17% al 21% en mesas de nueve. Pasar gratis en la ciega grande no cuenta como retirada ni como inversión voluntaria.',
-      'Tirar una mano inicial perdedora es una jugada rentable y basada en habilidad, no una debilidad pasiva.',
+      'Retirarte no cuesta fichas adicionales. Ahorras cuando las demás opciones tienen valor esperado negativo.',
       'Cuando te retires, observa cómo responden los rivales a las subidas. Busca patrones que se repitan antes de ajustar tu juego.',
     ],
     mythBuster: {
@@ -380,7 +380,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'No entres de limp: cuando todos se retiran hasta ti, sube primero (RFI) o retírate.',
+      'En esta estrategia para principiantes, cuando todos se retiran hasta ti, abre con una subida (RFI) o retírate.',
       'Subir crea fold equity, reduce el número de rivales para que tu equity aguante y te da la iniciativa de apuestas postflop.',
       'Usar un tamaño de subida constante oculta si tienes AA o T9s.',
     ],
@@ -445,7 +445,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     keyTakeaways: [
       'Abre cerca del 15% de las manos desde UTG en 6-max (cerca del 12% en 9-max), porque es el asiento con más jugadores hablando detrás de ti.',
-      'Basa tu núcleo UTG en 55+, broadways suited, ases suited, AKo-AJo y KQo.',
+      'Para UTG con seis jugadores, empieza con 55+, broadways suited, ases suited, AKo-AJo y KQo. Reduce el rango con nueve jugadores.',
       'Tirar KJo, QJo y ATo desde UTG evita las trampas de dominación fuera de posición más caras.',
     ],
     mythBuster: {
@@ -583,10 +583,10 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Jugar el 44% de las manos en el botón significa que eres un jugador suelto que apuesta a lo loco.',
-      truth: 'Abrir cerca del 44% en el botón cuando todos se retiran hasta ti es juego tight-aggressive (TAG) estándar. Como sigues retirándote en cerca del 85% desde UTG y cerca del 78% desde HJ, tu VPIP total se mantiene en la franja de 22%-26% de la Lección 3.1.5, mientras que el botón suele ser tu asiento más rentable.',
+      truth: 'Abrir un 44% de los botes sin abrir desde el botón puede encajar con un estilo ajustado y agresivo. Tu VPIP total también depende de las otras posiciones y de cómo respondes si alguien entra antes que tú.',
     },
     beginnerTrap: 'Jugar en el botón exactamente el mismo rango ajustado del 15% que juegas under the gun, y regalar muchos robos de ciegas fáciles.',
-    proTip: 'Antes de retirarte en el botón, haz una pausa y pregúntate: «¿De verdad ambas ciegas defenderían con suficiente frecuencia para frenar un robo de 2.5BB?». Normalmente la respuesta es no, así que sube.',
+    proTip: 'Antes de intentar un robo a 2.5 BB, fíjate en la frecuencia con que cada ciega se retira, iguala o sube. Reduce tu rango si contraatacan a menudo.',
     quickCheck: {
       prompt: 'Estás en el botón y las ciegas igualan tu subida. ¿Quién habla último en el flop?',
       options: [
@@ -653,7 +653,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Subir más grande con un par de ases o de reyes los protege para que nadie los rompa.',
-      truth: 'Subir 6BB con AA y 2.5BB con KQs les dice a los rivales atentos lo que tienes, así que tiran todo salvo los sets cuando subes grande. El tamaño estándar hace que sus manos dominadas te sigan igualando.',
+      truth: 'Abrir a 6 BB con AA y a 2.5 BB con KQs puede revelar tu fuerza. Usa el mismo tamaño en situaciones comparables para que sea más difícil leer tu mano.',
     },
     beginnerTrap: 'Hacer una subida diminuta de 2BB sobre tres limpers, dándole a cada limper un precio muy barato para igualar y creando un bote de cinco jugadores.',
     proTip: 'Practica tu tamaño exacto de subida preflop en Club Arena con créditos de juego de Smarter.Poker para que pulsar 2.5BB (o 3BB desde SB) se vuelva un hábito.',
@@ -714,7 +714,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'El concepto de la brecha: igualar la subida de un rival requiere una mano bastante más fuerte que abrir tú primero.',
+      'El concepto de la brecha: igualar la subida de un rival suele requerir una mano más fuerte que abrir tú primero.',
       'Igualar te deja con cero fold equity preflop y te obliga a pelear contra un rango de subida más estrecho y más fuerte.',
       'Evalúa siempre el asiento de quien abre antes de responder: una subida desde UTG exige una defensa mucho más ajustada que un robo desde el botón.',
     ],
@@ -723,7 +723,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       truth: 'Abrir con KJo ataca manos al azar con fold equity. Igualar una subida desde UTG con KJo choca de frente con AK, AQ, KQ y JJ+, con cero fold equity y fuertes probabilidades implícitas inversas.',
     },
     beginnerTrap: 'Igualar en frío subidas desde posición temprana con broadways offsuit dominadas (ATo, KJo, QJo) porque «se ven demasiado bonitas para tirarlas».',
-    proTip: 'Antes de igualar cualquier subida preflop, imagina el rango del 15% superior desde UTG en la cuadrícula de 13x13. Pregúntate con honestidad: ¿cómo rinde mi mano exacta contra esa cuadrícula, y no contra dos cartas al azar?',
+    proTip: 'Ante una apertura conservadora de UTG, imagina un rango del 15% en la cuadrícula de 13x13. ¿Cómo rinde tu mano contra ese rango?',
     quickCheck: {
       prompt: 'Tienes rey-jota. ¿Qué mano podría tener quien subió que te dejaría por detrás en un flop rey-siete-dos sin color posible?',
       options: [
@@ -780,13 +780,13 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Haz 3-bet por valor con QQ+, AKs y AKo contra cualquier asiento (ampliando a JJ y AQs contra aperturas desde posición tardía).',
+      'Haz 3-bet por valor con QQ+, AKs y AKo como punto de partida contra aperturas habituales (ampliando a JJ y AQs contra aperturas desde posición tardía).',
       'Usa cerca de 3x el tamaño de la apertura cuando haces 3-bet en posición y cerca de 4x cuando haces 3-bet fuera de posición.',
       'Los ases suited de rueda (A5s, A4s) son buenos 3-bets ligeros porque el as bloqueador reduce las combinaciones de AA y AK del rival y conserva equity de color máximo.',
     ],
     mythBuster: {
       myth: 'Un buen 3-bet de farol puede ser cualquier mano débil al azar como 83o, siempre que actúes con confianza.',
-      truth: 'Farolear con 83o no tiene ningún bloqueador de AA/KK/AK y liga flops pésimos cuando te igualan. Los bloqueadores (A5s, A4s, K5s) consiguen más retiradas preflop y ganan más botes después del flop.',
+      truth: 'Farolear con 83o no tiene ningún bloqueador de AA/KK/AK y liga flops pésimos cuando te igualan. Los bloqueadores (A5s, A4s, K5s) pueden reducir las respuestas fuertes y ofrecen más opciones si te igualan.',
     },
     beginnerTrap: 'Hacer un mini 3-bet (por ejemplo, subir de 2.5BB a 5BB), que le da a quien abrió un precio barato para igualar con todo su rango y te quita la mayor parte de tu fold equity.',
     proTip: 'En mesas en vivo de límites bajos donde los jugadores igualan 3-bets con demasiada facilidad, inclínate más hacia el valor (haz 3-bet solo con tus manos más fuertes, como JJ+, AQ+ y KQs) y usa menos faroles ligeros.',
@@ -850,7 +850,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'En la BB frente a una apertura de 2.5BB, necesitas solo 27.3% de equity bruta (comparado con 38.5% fuera de las ciegas) y cierras la acción sin riesgo de squeeze.',
+      'Ante una apertura a 2.5 BB, si la ciega pequeña se retira, la BB paga 1.5 de un bote final de 5.5 BB (27.3%). Fuera de las ciegas pagas 2.5 de 6.5 BB (38.5%) si todos los demás se retiran. Se excluyen antes, comisión y apuestas posteriores.',
       'Defiende más amplio contra aperturas pequeñas desde posición tardía (BTN/CO) y más ajustado contra aperturas grandes desde posición temprana (UTG).',
       'Prioriza manos suited y conectadas que conservan jugabilidad postflop fuera de posición; sigue tirando manos offsuit débiles como Q4o o 93o.',
     ],
@@ -917,12 +917,12 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     keyTakeaways: [
       'Un squeeze es un 3-bet sobre una subida de apertura más uno o más flat-calls en medio.',
-      'Quienes igualan suelen tener rangos limitados (sin AA/KK/QQ/AK), lo que añade dinero muerto y fold equity.',
+      'Muchos jugadores suelen resubir con AA, KK, QQ y AK. Aun así, sus rangos de call pueden incluir trampas.',
       'Haz tu squeeze más grande que un 3-bet normal (+2BB a +3BB por cada jugador que igualó) para que nadie reciba probabilidades del bote baratas para igualar.',
     ],
     mythBuster: {
       myth: 'Cuando alguien sube y otro jugador iguala, deberías simplemente igualar también con JJ o AQs para ver un flop seguro.',
-      truth: 'Hacer flat-call con JJ o AQs invita a todavía más jugadores detrás de ti y deja que manos débiles te superen en un bote multijugador. Hacer squeeze aísla a un rival o gana el dinero muerto de inmediato.',
+      truth: 'Hacer flat-call con JJ o AQs invita a todavía más jugadores detrás de ti y deja que manos débiles te superen en un bote multijugador. Hacer squeeze puede aislar a un rival o ganar el dinero muerto de inmediato.',
     },
     beginnerTrap: 'Usar un tamaño normal de 3-bet de 3x (7.5BB) cuando hay una apertura más dos calls: en cuanto un jugador iguala, todos los demás reciben un precio muy bueno para entrar.',
     proTip: 'Cada vez que veas a alguien que abre más un jugador suelto que hace flat-call, busca una razón para hacer squeeze (con valor o con bloqueadores suited fuertes) en lugar de igualar también de forma pasiva.',
@@ -1059,7 +1059,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       truth: 'Dos cartas (una en cada extremo de la escalera) son de tu palo del color y ya se contaron en los 9 outs de color. Sumarlas dos veces es un error común: un combinado de color más OESD tiene 15 outs, no 17.',
     },
     beginnerTrap: 'Contar los 8 outs de un proyecto de escalera abierta en un flop de dos palos, o contar outs de kicker débil cuando estás dominado, lo que lleva a malos calls con mucha menos equity real de la que creías.',
-    proTip: 'Cuando dudes frente a una apuesta grande que parece fuerte, quita 1 a 2 outs de tu cuenta en bruto como margen de seguridad por los outs sucios y las probabilidades implícitas inversas.',
+    proTip: 'Compara cada posible out con las manos probables del rival. Descuenta un out si también completa una mano mejor para él.',
     quickCheck: {
       prompt: 'Tienes dos corazones y ves dos corazones en el flop. ¿Cuántos corazones quedan sin ver?',
       options: [
@@ -1115,8 +1115,8 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Regla del 4 (flop, viendo las dos cartas): Outs × 4. Color (9) cerca del 36% (35% exacto); OESD (8) cerca del 32% (31.5% exacto).',
-      'Regla del 2 (turn, queda 1 carta): Outs × 2. Color (9) cerca del 18% (19.6% exacto); Gutshot (4) cerca del 8% (8.7% exacto).',
+      'Regla del 4 (flop, viendo las dos cartas): Outs × 4. Color (9) cerca del 36% (35% redondeado); OESD (8) cerca del 32% (31.5% redondeado).',
+      'Regla del 2 (turn, queda 1 carta): Outs × 2. Color (9) cerca del 18% (19.6% redondeado); Gutshot (4) cerca del 8% (8.7% redondeado).',
       'Usa la regla del 4 solo cuando estás all-in o seguro de ver el river gratis; si no, pagas carta por carta.',
     ],
     mythBuster: {
@@ -1124,7 +1124,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       truth: 'Solo obtienes el 35% completo del flop al river si ves el turn y el river sin pagar de más. Si tu rival hará una apuesta grande en el turn cuando no ligues, tu probabilidad de ligar en el turn, en una sola calle, es solo del 19.1%.',
     },
     beginnerTrap: 'Usar outs × 4 para justificar igualar una apuesta grande del tamaño del bote en el flop con un gutshot de 4 outs (pensando que 16% está «bastante cerca»), y luego retirarte en el turn después de ver solo una carta.',
-    proTip: 'Practica los 4 proyectos básicos como probabilidades exactas con dos cartas por salir / una carta por salir (9 outs: 35%/20%, 8: 31.5%/17%, 4: 16.5%/9%, 2: 8.4%/4%) en el Pot Odds Speed Lab de Smarter.Poker hasta que cada decisión con proyecto te salga de forma automática.',
+    proTip: 'Practica estos porcentajes redondeados del flop al river y del turn al river, respectivamente. Para 9 outs usa 35% y 19.6%, para 8 usa 31.5% y 17.4%, para 4 usa 16.5% y 8.7%, y para 2 usa 8.4% y 4.3%.',
     quickCheck: {
       prompt: 'Tienes nueve outs y queda una carta por salir. ¿Qué probabilidad estima la regla del dos?',
       options: [
@@ -1184,7 +1184,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     keyTakeaways: [
       'Memoriza los 4 números clave: un tercio del bote pide 20%, medio bote 25%, dos tercios 28.6% y un bote completo 33.3%.',
       'Incluye siempre tu propio call en el bote final: Call ÷ (Bote antes de la apuesta + Apuesta + Tu call).',
-      'Compara la equity de tu mano directamente con la equity necesaria: cuando tu equity es mayor que el precio, igualar es rentable en promedio (la Lección 3.4.4 lo llama +EV).',
+      'Si el call cierra la acción y no hay comisión ni apuestas posteriores, una equity superior al porcentaje necesario hace rentable igualar en promedio (+EV).',
     ],
     mythBuster: {
       myth: 'Necesitas ganar más del 50% de las veces para que un call sea rentable.',
@@ -1249,14 +1249,14 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     keyTakeaways: [
       'El valor esperado (EV) mide la ganancia promedio a largo plazo; un call +EV puede perder el 65% de las veces y aun así ganar dinero en una muestra grande.',
-      'Un par de mano liga un set en el flop solo el 11.8% de las veces (cerca de 1 de cada 8.5), así que revisa la regla de stacks de 15 a 1 antes de buscar sets.',
+      'Un par de mano liga al menos una de las dos cartas restantes de su valor en el flop cerca del 11.8% de las veces (cerca de 1 de cada 8.5), así que revisa la regla de stacks de 15 a 1 antes de buscar sets.',
       'Las manos ocultas (sets, escaleras bien disimuladas) tienen probabilidades implícitas altas; los rivers evidentes con cuatro cartas del mismo palo tienen probabilidades implícitas bajas.',
     ],
     mythBuster: {
       myth: 'Si igualé con un proyecto de color y no ligué en el river, hice un mal call.',
       truth: 'No califiques una decisión por la carta del river. Si tu call era +EV según las probabilidades del bote y las implícitas, fue una decisión ganadora aunque no hayas ligado.',
     },
-    beginnerTrap: 'Buscar sets contra un rival con stack corto (solo 25BB efectivas) frente a una subida de 3BB: incluso cuando ligas un set en el flop, no le quedan suficientes fichas para pagar las aproximadamente 7.5 veces que fallas por cada acierto.',
+    beginnerTrap: 'Con 25 BB efectivas, pagar 3 BB solo para ligar un set deja poco margen para los aproximadamente 7.5 fallos por acierto. Aunque ligues, quizá no te paguen más o pierdas.',
     proTip: 'Antes de estirar las probabilidades directas del bote con «probabilidades implícitas», hazte dos preguntas: (1) ¿A mi rival le quedan suficientes fichas? (2) ¿Mi rival es realmente de los que pagan apuestas grandes cuando llega mi carta?',
     quickCheck: {
       prompt: 'Un call pierde esta vez. ¿Qué te dice si la decisión tenía sentido?',
@@ -1320,7 +1320,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Un par de ases o el par más alto con el mejor kicker siempre deberían ir all-in en el flop o el turn, sin importar la profundidad de los stacks.',
-      truth: 'Con SPR 1.5, sí: estás comprometido. Con SPR 17.7+ (100BB-200BB de profundidad en un bote con una sola subida), comprometer tu stack con un solo par contra mucha agresión en el turn y el river es una de las formas más rápidas de perder un buy-in.',
+      truth: 'Con un SPR de 1.5 puede tener sentido jugar por todo el stack con un par fuerte. Con 17.7 arriesgas mucho más en relación con el bote. En ambos casos evalúa la mesa y el rango rival.',
     },
     beginnerTrap: 'Ignorar el SPR en partidas de cash con stacks profundos y meter 150BB en un bote de 6BB con una sola subida con el par más alto y un kicker débil.',
     proTip: 'Haz un hábito de revisar el SPR en cuanto cae el flop: «Stack efectivo dividido entre el bote: ¿bajo, medio o alto?».',

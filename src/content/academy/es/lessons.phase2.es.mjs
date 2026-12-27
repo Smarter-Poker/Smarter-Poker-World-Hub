@@ -194,9 +194,9 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Un c-bet lo hace el último jugador que subió antes del flop. Un donk bet es quien igualó apostando primero hacia ese jugador.',
+      'Una c-bet en el flop la hace el último jugador que subió antes del flop. En un donk bet, quien igualó apuesta antes de que actúe ese jugador.',
       'Un check-raise es pasar primero y luego subir una apuesta en la misma ronda.',
-      'Un float es un call con el plan de apostar después, una apuesta de sondeo llega después de que quien subió pasó detrás, y un barrel es apostar ronda tras ronda.',
+      'Un float es un call con el plan de apostar después, una apuesta de sondeo se hace sin posición después de que quien subió pasó detrás, y un barrel es apostar ronda tras ronda.',
     ],
     mythBuster: {
       myth: 'Todo donk bet es un error de principiante.',
@@ -263,7 +263,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Rainbow significa tres palos, two-tone significa dos cartas de un palo y monotone significa las tres del mismo palo.',
+      'En el flop, rainbow significa tres palos, two-tone significa dos cartas de un palo y monotone significa las tres del mismo palo.',
       'Los boards secos tienen pocos proyectos, como K-7-2 rainbow. Los mojados tienen muchos, como J-T-8 de dos palos.',
       'Un cooler es el choque de dos manos fuertes. Un bad beat es perder después de meter tus fichas siendo gran favorito.',
     ],
@@ -401,9 +401,9 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Ante una apuesta, incluida la ciega grande antes del flop, una ficha puesta en silencio es un call, nunca una subida.',
+      'Ante una apuesta, incluida la ciega grande antes del flop, si no tienes fichas apostadas delante, poner en silencio una sola ficha de mayor valor es un call.',
       'Para subir con una sola ficha grande, di “subo a” y la cantidad antes de moverla.',
-      'Cuando nadie ha apostado todavía en una ronda, una ficha en silencio es una apuesta por el valor completo de esa ficha.',
+      'Cuando nadie ha apostado todavía en una ronda, una ficha de al menos el mínimo puesta en silencio es una apuesta por el valor completo de esa ficha.',
     ],
     mythBuster: {
       myth: 'Si pones en silencio una ficha de 100 ante una apuesta de 5, el tamaño de la ficha deja claro que querías subir.',
@@ -467,8 +467,8 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Una string bet es agregar fichas en viajes separados sin anunciar antes una subida. No está permitida y se declara call.',
-      'Decir “igualo y subo” o “veo tu apuesta y subo” te deja amarrado a un call, porque “igualo” llegó primero.',
+      'Una string bet consiste en añadir fichas en varios movimientos sin anunciar antes el total. Si el primer movimiento solo iguala, las fichas adicionales no lo convierten en una subida.',
+      'Decir “igualo y subo” te deja amarrado a un call, porque “igualo” llegó primero.',
       'Di “subo a” y el total antes de tocar las fichas, o mueve todas las fichas hacia adelante en un solo movimiento.',
     ],
     mythBuster: {
@@ -476,7 +476,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       truth: 'Esa frase viene de las películas. En una sala de póker real, tu primera palabra de acción clara, “igualo”, es tu acción, y la subida no se permite.',
     },
     beginnerTrap:
-      'Agarrar un puñado de fichas, soltar 10 en la mesa y luego volver por 15 más sin hablar. El crupier te regresa el segundo puñado y lo declara un call.',
+      'Ante una apuesta de 10, agarrar un puñado de fichas, soltar 10 en la mesa y luego volver por 15 más sin hablar. El crupier te regresa el segundo puñado y lo declara un call.',
     proTip:
       'En tus primeras sesiones en vivo, haz de “primero las palabras, después las fichas” tu rutina en cada subida. Evita tanto las string bets como los errores de la ficha única.',
     quickCheck: {
@@ -606,7 +606,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Si el crupier barre por accidente mis cartas sin proteger al muck, el floor reconstruirá mi mano o me devolverá mis apuestas.',
-      truth: 'Las reglas de las salas de póker hacen que proteger tu mano sea responsabilidad del jugador. Una vez que tus cartas se mezclan en el muck, la mano está muerta y tus fichas se quedan en el bote.',
+      truth: 'Las reglas de las salas de póker hacen que proteger tu mano sea responsabilidad del jugador. Si tus cartas ya no se pueden identificar, la mano está muerta. Las fichas igualadas se quedan en el bote y recuperas la parte de tu apuesta que nadie igualó.',
     },
     beginnerTrap:
       'Sentarte justo al lado del crupier con tus cartas empujadas hacia el centro. Un barrido rápido entre rondas de apuestas puede llevárselas en medio segundo.',
@@ -678,7 +678,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'En el showdown, el último que apostó o subió en el river muestra primero. Si todos pasaron en el river, muestra primero el primer jugador en el sentido de las agujas del reloj desde el botón.',
+      'En el showdown sin all-in, el último que apostó o subió en el river muestra primero. Si todos pasaron en el river, muestra primero el primer jugador que siga en la mano en el sentido de las agujas del reloj desde el botón.',
       'Las cartas hablan: pon tus dos cartas boca arriba en la mesa y deja que el crupier las lea. No tires tu mano hasta estar seguro de que perdió.',
       'Si enseñas a uno, enseñas a todos significa nada de mostrar cartas en privado. Fichas grandes al frente significa que tus fichas más grandes quedan a la vista.',
     ],
@@ -819,7 +819,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       truth: 'Salpicar el bote hace más lento el juego, porque el crupier tiene que detenerse y volver a contar el bote para confirmar lo que pusiste.',
     },
     beginnerTrap:
-      'Tardar 20 segundos en igualar un all-in cuando tienes las nuts. Los rivales lo verán como un slowroll, aunque solo estuvieras nervioso.',
+      'Retrasar a propósito el call ante un all-in en el river cuando tienes las nuts y eres el último en actuar. Esa demora crea falsas esperanzas en tu rival.',
     proTip:
       'En el showdown, voltea tus cartas boca arriba junto a tus fichas con un gesto amable. Los ganadores rápidos y cordiales son bienvenidos en cualquier mesa.',
     quickCheck: {
@@ -877,7 +877,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Nunca tires tus cartas hasta que un rival muestre de verdad una mano mejor o te entreguen el bote.',
+      'En el showdown protege tus cartas mientras puedas ganar algún bote. Si hay un solo bote, nunca tires tus cartas hasta que un rival muestre de verdad una mano mejor o te entreguen el bote.',
       'Cuando los movimientos de fichas o las palabras no estén claros, espera a que el crupier confirme la acción antes de reaccionar.',
       'Pregunta cómo funciona la comisión de la casa antes de jugar en una partida privada, y pide al floor con calma en cualquier disputa.',
     ],
@@ -1009,7 +1009,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
     keyTakeaways: [
       'Lee el indicador de turno y la cantidad antes de pulsar un botón.',
       'Guarda tu reserva de tiempo para las decisiones de verdad difíciles, y nunca escribas en el chat sobre manos vivas.',
-      '“Retirarse” por adelantado es un atajo seguro. “Igualar cualquier apuesta” puede hacerte igualar con todo tu stack.',
+      'Marca «Retirarse» por adelantado solo si vas a retirarte pase lo que pase. “Igualar cualquier apuesta” puede hacerte igualar con todo tu stack.',
     ],
     mythBuster: {
       myth: 'Dejar correr el reloj en cada decisión en línea te hace ver astuto.',
@@ -1312,18 +1312,18 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'El straddle es opcional, y está bien no hacerlo mientras aprendes.',
-      'Al repartir las ciegas, sé coherente: siempre haz chop o nunca lo hagas.',
-      'Correrla dos veces divide el mismo bote entre dos repartos. Los bomb pots meten a todos los jugadores en el flop, donde un solo par rara vez aguanta.',
+      'Si el straddle es voluntario, puedes rechazarlo, y está bien no hacerlo mientras aprendes.',
+      'Al acordar que cada jugador recupere su ciega, sé coherente: siempre haz chop o nunca lo hagas.',
+      'Correrla dos veces divide el mismo bote entre dos repartos. En un bomb pot de Hold’em todos los participantes ven el flop. Un solo par es vulnerable ante tantos rivales.',
     ],
     mythBuster: {
       myth: 'Correrla dos veces ayuda al jugador que va perdiendo y perjudica al que va ganando.',
-      truth: 'A lo largo de muchas manos, correrla dos veces le da a cada jugador la misma parte promedio del bote que correrla una vez. Solo reduce las oscilaciones.',
+      truth: 'Sin comisiones adicionales, correrla dos veces le da a cada jugador la misma parte promedio del bote que correrla una vez. Solo reduce las oscilaciones.',
     },
     beginnerTrap:
       'Meter todo tu stack con top pair (par máximo) en un bomb pot de ocho jugadores. Siete rivales tienen 14 cartas ocultas, y uno de ellos a menudo tiene doble par, un set o una escalera.',
     proTip:
-      'Poco después de sentarte, pregúntale a tu vecino en un momento tranquilo: “¿Aquí se suelen repartir las ciegas?”. Una pregunta amable evita una sorpresa incómoda.',
+      'Poco después de sentarte, pregúntale a tu vecino en un momento tranquilo: “¿Aquí se suele hacer chop de ciegas?”. Una pregunta amable evita una sorpresa incómoda.',
     quickCheck: {
       prompt: 'Alguien pide correrla dos veces. Nunca has oído esa expresión. ¿Qué debes hacer?',
       options: [
@@ -1396,7 +1396,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Ante una subida a 6, igualar siempre cuesta 6 más.',
-      truth: 'Las fichas que ya pusiste en esta ronda cuentan para el call.',
+      truth: 'Las ciegas vivas y las apuestas de esta calle cuentan para el call.',
     },
     beginnerTrap:
       'Actuar mientras el jugador que va antes que tú todavía está decidiendo puede regalar información.',

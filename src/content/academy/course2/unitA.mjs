@@ -106,7 +106,7 @@ export const UNIT_A_LESSONS = {
     ],
     keyTakeaways: [
       'A bankroll is money set aside only for poker, measured in buy-ins of the game you play.',
-      `Variance math, not confidence, sets the size: about ${BI_5_AT_5} buy-ins for 5% risk and ${BI_5_AT_1} for 1% at a 5 big blind per 100 win rate.`,
+      `In this model with a standard deviation of 80 BB per 100 hands and 100 BB per buy-in, the estimated requirements are: about ${BI_5_AT_5} buy-ins for 5% risk and ${BI_5_AT_1} for 1% at a win rate of 5 BB per 100 hands.`,
       'A smaller or unknown edge needs more buy-ins, and no bankroll rescues a losing player.',
     ],
     mythBuster: {
@@ -116,7 +116,7 @@ export const UNIT_A_LESSONS = {
     beginnerTrap:
       'Counting money you need for bills as part of your bankroll. A bankroll you cannot afford to lose changes how you play the moment it shrinks.',
     proTip:
-      'Write your bankroll and your minimum buy-ins for each stake on one line, such as “4,000 = 20 buy-ins of 1/2, play 1/2 while above 20.” A rule written in advance is easier to follow.',
+      'Write your bankroll and your minimum buy-ins for each stake on one line, such as “4,000 = 20 buy-ins of 1/2, play 1/2 with at least 20 buy-ins.” A rule written in advance is easier to follow.',
     lingoSlugs: ['buy-in', 'variance', 'expected-value', 'cash-game', 'mtt'],
     quickCheck: {
       prompt: 'Your poker money is 3,000 and the game you play has a 200 buy-in. How many buy-ins is your bankroll?',
@@ -403,7 +403,7 @@ export const UNIT_A_LESSONS = {
       },
     ],
     keyTakeaways: [
-      'Choosing a softer game raises your edge without changing your play.',
+      'Choosing a softer game can raise your edge without changing your play.',
       'Sit with loose players and aggressive players to your right when you can, so they act before you.',
       'Leave or change tables when a game turns tough. Ego is not a reason to stay.',
     ],

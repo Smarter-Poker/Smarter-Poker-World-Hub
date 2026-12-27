@@ -40,7 +40,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'De JJ a AA más AK',
       d: 'De 99 a QQ más KQ',
     },
-    explanation: 'El Nivel 1 reúne las manos iniciales más fuertes del Hold’em (AA, KK, QQ, JJ, AK), cerca del 3% superior de todas las manos iniciales. Son lo bastante fuertes para subir y hacer 3-bet desde cualquier asiento.',
+    explanation: 'El Nivel 1 reúne las manos iniciales más fuertes del Hold’em (AA, KK, QQ, JJ, AK), cerca del 3% superior de todas las manos iniciales. Son manos fuertes para abrir. Ante una subida, revisa las posiciones y los stacks antes de decidir si haces 3-bet.',
     caption: 'Manos Iniciales Premium Del Nivel 1',
   },
   'c31-q4': {
@@ -73,7 +73,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: '87s liga el par más alto más a menudo cuando igualan varios jugadores',
       d: '87s gana más a menudo que cualquier mano con rey alto antes del flop',
     },
-    explanation: 'K6o tiene probabilidades implícitas inversas: cuando sale un rey en el flop, pierdes botes grandes contra AK, KQ, KJ y KT y solo ganas botes pequeños. 8s 7s puede retirarse barato cuando no liga y ganar botes grandes cuando forma escalera o color.',
+    explanation: 'K6o tiene probabilidades implícitas inversas: cuando sale un rey en el flop, puedes perder un bote grande contra AK, KQ, KJ o KT y ganar poco contra manos peores. 8s 7s puede retirarse barato cuando no liga y ganar botes grandes cuando forma escalera o color.',
     caption: 'Conector suited frente a rey offsuit débil (K6o)',
   },
   'c31-q7': {
@@ -84,7 +84,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Una mano tiene dos cartas más altas que el par de la otra',
       d: 'Una carta alta compartida deja a una mano con peor kicker',
     },
-    explanation: 'A5o gana solo cerca del 28% contra AK (contando los botes divididos como medio). Peor aún, cuando sale un as en el flop formas el par más alto y puedes perder un bote grande a lo largo de tres rondas de apuestas contra el mejor kicker. Eso son las probabilidades implícitas inversas.',
+    explanation: 'A5o gana solo cerca del 28% contra AK (contando los botes divididos como medio). Peor aún, si ligas un par de ases en el flop y puedes perder un bote grande a lo largo de tres rondas de apuestas contra el mejor kicker. Eso son las probabilidades implícitas inversas.',
     caption: 'Dominación: ambas manos comparten el as y la tuya tiene un kicker mucho más débil',
   },
   'c31-q8': {
@@ -99,14 +99,14 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'Frente a una apertura desde posición temprana con K8o',
   },
   'c31-q9': {
-    prompt: 'Aproximadamente, ¿qué porcentaje de las manos iniciales tiran preflop los jugadores tight-aggressive (TAG) ganadores, sumando todos los asientos?',
+    prompt: 'Un jugador invierte fichas voluntariamente antes del flop en el 22% al 26% de las manos. ¿En qué porcentaje no invierte fichas voluntariamente?',
     options: {
       a: 'Entre el 50% y el 55%',
       b: 'Entre el 20% y el 25%',
       c: 'Entre el 74% y el 78%',
       d: 'Entre el 35% y el 40%',
     },
-    explanation: 'La paciencia paga. Los jugadores ganadores en mesas de seis y en vivo tiran preflop cerca del 74%-78% de las manos, y entran en los botes con cartas fuertes y buenos asientos, así que a menudo empiezan la mano por delante.',
+    explanation: 'Resta la tasa de participación voluntaria del 100%. Queda un 74%-78%, incluidas las manos en las que pasa gratis en la ciega grande.',
   },
   'c31-q10': {
     prompt: 'Llevas 35 minutos con cartas débiles y por fin recibes Qc 6d en posición temprana. ¿Qué deberías hacer?',
@@ -138,7 +138,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'La ciega grande puede recuperar su ciega antes del flop',
       d: 'Un bote sin subidas deja que la ciega grande pase con cualquier mano',
     },
-    explanation: 'Cuando entras de limp, la ciega grande simplemente pasa gratis y ve 3 cartas comunitarias con manos débiles que habría tirado ante una subida de 2.5BB-3BB.',
+    explanation: 'Si entras de limp y nadie sube, la ciega grande puede pasar y ver 3 cartas comunitarias con manos débiles que habría tirado ante una subida de 2.5BB-3BB.',
   },
   'c32-q3': {
     prompt: 'Aproximadamente, ¿qué porcentaje de las manos iniciales forma un rango de apertura RFI disciplinado desde posición temprana (UTG en 6-max / UTG-UTG+1 en 9-max)?',
@@ -148,7 +148,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Entre el 38% y el 43%',
       d: 'Entre el 55% y el 60%',
     },
-    explanation: 'Abrir cerca del 15% de las manos desde UTG (cerca del 12% en una mesa de 9 jugadores) te mantiene lejos de las manos dominadas y te deja lo bastante fuerte para manejar 3-bets y calls de quienes hablan después de ti.',
+    explanation: 'Abrir cerca del 15% de las manos desde UTG (cerca del 12% en una mesa de 9 jugadores) reduce el riesgo de dominación y te deja lo bastante fuerte para manejar 3-bets y calls de quienes hablan después de ti.',
     caption: 'Núcleo de apertura disciplinado desde posición temprana',
   },
   'c32-q4': {
@@ -225,7 +225,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Tirar todas las manos por debajo de un par de mano',
       d: 'Ir all-in con las manos que se juegan mal postflop',
     },
-    explanation: 'Algunos jugadores fuertes a veces solo igualan desde la ciega pequeña, pero una estrategia simple de subir o retirarse (una apertura de cerca de 3BB) es mucho más fácil de jugar bien en partidas de cash con rake: ganas el bote sin rake cuando la BB se retira, y conservas el liderazgo de las apuestas cuando te igualan.',
+    explanation: 'Algunos jugadores fuertes a veces solo igualan desde la ciega pequeña, pero una estrategia simple de subir o retirarse (una apertura de cerca de 3BB) es mucho más fácil de jugar bien en partidas de cash con rake: si la sala solo cobra rake al ver el flop, ganas el bote sin rake cuando la BB se retira, y conservas el liderazgo de las apuestas cuando te igualan.',
     caption: 'Todos se retiran hasta la ciega pequeña, solo contra la ciega grande',
   },
   'c33-q1': {
@@ -236,7 +236,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Igualar una subida suele requerir una mano más fuerte que abrir',
       d: 'El costo de igualar depende solo de la cantidad absoluta de fichas',
     },
-    explanation: 'Cuando abres subiendo, todos pueden retirarse y entregarte las ciegas. Cuando igualas la subida de otro, no puedes ganar el bote antes del flop y te enfrentas a un rango que ya es fuerte, así que tu mano para igualar debe ser más fuerte.',
+    explanation: 'Cuando abres subiendo, todos pueden retirarse y entregarte las ciegas. Cuando igualas la subida de otro, no puedes ganar el bote antes del flop y te enfrentas a un rango que ya es fuerte, así que a menudo necesitas una mano más fuerte para igualar. La ciega grande puede defender más manos porque paga menos.',
   },
   'c33-q2': {
     prompt: 'Abrirías con gusto Kh Ts si todos se retiraran hasta ti en el cutoff. En cambio, un jugador ajustado abre a 3BB desde UTG antes que tú. Aplicando el concepto de la brecha, ¿qué deberías hacer con Kh Ts?',
@@ -257,7 +257,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Abarata los calls de las ciegas con dinero muerto extra',
       d: 'Evita que aparezca cualquier sobrecarta en el flop',
     },
-    explanation: 'Solo igualar con QQ, KK, AA o AK deja que las ciegas entren barato y superen tu par grande en un bote con varios jugadores, y mantiene el bote pequeño cuando ganas. Haz 3-bet con tus manos más fuertes (QQ o mejor, AK).',
+    explanation: 'Igualar con QQ da mejor precio a las ciegas. Subir aumenta el bote frente a manos peores y puede reducir el número de rivales. Haz 3-bet con tus manos más fuertes (QQ o mejor, AK).',
     caption: 'Botón frente a una apertura de 2.5BB del cutoff con un par de damas',
   },
   'c33-q4': {
@@ -279,7 +279,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: '27.3% de equity, y hablas último postflop',
       d: '37.5% de equity, y cierras la acción',
     },
-    explanation: 'Igualar 1.5BB en un bote existente de 4BB (apertura de 2.5BB + 0.5BB de SB + 1BB de BB) te da un precio de 27.3%. Esa es la equity que necesitas. Suma ese buen precio a cerrar la acción antes del flop (no queda nadie detrás que pueda subir), y la BB puede igualar con muchas más manos que cualquier otro asiento, sobre todo contra una apertura amplia del botón.',
+    explanation: 'Igualar 1.5BB en un bote existente de 4BB (apertura de 2.5BB + 0.5BB de SB + 1BB de BB) te da un precio de 27.3%. Ese umbral supone que no hay rake ni más apuestas. Considera cuánta equity podrás realizar después del flop. Suma ese buen precio a cerrar la acción antes del flop (no queda nadie detrás que pueda subir), y la BB puede igualar con muchas más manos que cualquier otro asiento, sobre todo contra una apertura amplia del botón.',
     caption: 'La BB enfrenta una apertura de 2.5BB del BTN: 1.5BB más en un bote de 4BB = 27.3% de equity necesaria',
   },
   'c33-q6': {
@@ -294,14 +294,14 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'La BB frente a una apertura amplia de 2.5BB del botón con 8d 6d',
   },
   'c33-q7': {
-    prompt: 'El cutoff abre a 3BB y el botón hace flat-call de 3BB. Estás en la ciega grande con Ac Kc. ¿Cuál es la jugada más fuerte y qué tamaño funciona mejor para un squeeze fuera de posición?',
+    prompt: 'El cutoff abre a 3BB y el botón hace flat-call de 3BB. La ciega pequeña se retira. Tienes Ac Kc en la ciega grande con 100BB efectivas. ¿Cuál es la jugada más fuerte y qué tamaño funciona mejor para un squeeze fuera de posición?',
     options: {
-      a: 'Solo igualar las 3 BB para mantener dentro a quien abrió',
+      a: 'Igualar las 2 BB adicionales para mantener dentro a quien abrió',
       b: 'Subir a 5 BB para cobrarles a ambos jugadores',
       c: 'Hacer squeeze a cerca de 14-15 BB',
       d: 'Pasar usando la opción de la ciega grande',
     },
-    explanation: 'Solo igualar con AKs fuera de posición contra dos jugadores desperdicia una mano fuerte. Un squeeze grande desde la BB (un 3-bet estándar fuera de posición de cerca de 12BB más 2BB-3BB por quien igualó, cerca de 14-15BB) o gana las 7.5BB que ya están en el bote o prepara un bote grande contra un solo rival con una mano fuerte.',
+    explanation: 'Solo igualar con AKs fuera de posición contra dos jugadores desperdicia una mano fuerte. Un squeeze grande desde la BB (un 3-bet estándar fuera de posición de cerca de 12BB más 2BB-3BB por quien igualó, cerca de 14-15BB) puede ganar las 7.5BB del bote de inmediato o formar un bote grande con una mano fuerte frente a uno o ambos rivales.',
     caption: 'CO abre 3BB -> BTN iguala 3BB -> tú en la BB con Ac Kc',
   },
   'c33-q8': {
@@ -348,40 +348,40 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'Proyecto de escalera abierta (necesitas cualquier dama o cualquier 7)',
   },
   'c34-q2': {
-    prompt: 'Tienes Jh Td en un flop 9s 8s 2c (tienes un proyecto de escalera abierta de 8 outs, frente a un rival que probablemente tiene un proyecto de color de picas o el par más alto + proyecto de picas). ¿Por qué Qs y 7s se consideran «outs sucios»?',
+    prompt: 'Tienes Jh Td en un flop 9s 8s 2c (tienes un proyecto de escalera abierta de 8 outs, frente a un rival que puede tener dos picas). ¿Por qué Qs y 7s se consideran «outs sucios»?',
     options: {
       a: 'Cualquiera de esas picas empareja el tablero y le da full al rival',
       b: 'Una pica puede completar tu escalera y dar color a quien tenga dos picas',
       c: 'Cualquiera de esas picas le asegura al rival una escalera más alta',
       d: 'Cualquiera de esas picas deja tu mano a un valor de la escalera',
     },
-    explanation: 'Un «out sucio» mejora tu mano pero también mejora a tu rival a una mano todavía más fuerte (como completar un color o emparejar el tablero para un full house). No cuentes los outs sucios como outs completos: aquí tienes 6 outs limpios en lugar de 8.',
+    explanation: 'Un «out sucio» mejora tu mano pero también mejora a tu rival a una mano todavía más fuerte (como completar un color o emparejar el tablero para un full house). No cuentes los outs sucios como outs completos: 6 de las 8 cartas que completan tu escalera evitan poner una tercera pica en la mesa.',
     caption: 'Dos picas en el tablero: cuidado con la Qs y el 7s',
   },
   'c34-q3': {
-    prompt: 'En el flop tienes As Ks en 9s 4s 2d (9 outs limpios de color, 2 cartas todavía por salir). Con la regla del 4, ¿cuál es tu estimación mental rápida de ligar el color antes del river, y qué tan cerca está de la probabilidad exacta de la baraja?',
+    prompt: 'En el flop tienes As Ks en 9s 4s 2d (9 outs limpios de color, 2 cartas todavía por salir). Con la regla del 4, ¿cuál es tu estimación mental rápida de completar el color de aquí al river, incluido el river, y qué tan cerca está de la probabilidad aproximada de la baraja?',
     options: {
-      a: 'Cerca del 18% estimado y 20% exacto',
-      b: 'Cerca del 36% estimado y 39% exacto',
-      c: 'Cerca del 36% estimado y 35% exacto',
-      d: 'Cerca del 18% estimado y 35% exacto',
+      a: 'Cerca del 18% estimado y 20% redondeado',
+      b: 'Cerca del 36% estimado y 39% redondeado',
+      c: 'Cerca del 36% estimado y 35% redondeado',
+      d: 'Cerca del 18% estimado y 35% redondeado',
     },
-    explanation: 'Con dos cartas por salir (del flop al river, cuando estás all-in o seguro de ver ambas cartas), multiplica los outs x 4: 9 x 4 = 36% frente al 35% exacto. Usa x4 solo cuando vayas a ver ambas cartas. Si puedes enfrentar otra apuesta en el turn, usa la estimación de una carta (x2).',
-    caption: '9 outs x 4 = 36% (matemática exacta de la baraja = 35%)',
+    explanation: 'Con dos cartas por salir (del flop al river, cuando estás all-in o seguro de ver ambas cartas), multiplica los outs x 4: 9 x 4 = 36% frente al 35% redondeado. Usa x4 solo cuando vayas a ver ambas cartas. Si puedes enfrentar otra apuesta en el turn, usa la estimación de una carta (x2).',
+    caption: '9 outs x 4 = 36% (cálculo con la baraja ≈ 35%)',
   },
   'c34-q4': {
-    prompt: 'En el turn (solo queda 1 carta, el river), tienes 9h 8h en 7c 6d 2s Kc (8 outs limpios de OESD). ¿Qué estima la regla del 2 y cuál es la probabilidad exacta de ligar en el river con 46 cartas no vistas?',
+    prompt: 'En el turn (solo queda 1 carta, el river), tienes 9h 8h en 7c 6d 2s Kc (8 outs limpios de OESD). ¿Qué estima la regla del 2 y cuál es la probabilidad aproximada de ligar en el river con 46 cartas no vistas?',
     options: {
-      a: '16% estimado y 17.4% exacto',
-      b: '32% estimado y 34.8% exacto',
-      c: '16% estimado y 15.4% exacto',
-      d: '32% estimado y 17.4% exacto',
+      a: '16% estimado y 17.4% redondeado',
+      b: '32% estimado y 34.8% redondeado',
+      c: '16% estimado y 15.4% redondeado',
+      d: '32% estimado y 17.4% redondeado',
     },
-    explanation: 'En el turn quedan 46 cartas no vistas (52 - 2 privadas - 4 del tablero). 8 / 46 = 17.4%, y la regla del 2 (8 x 2 = 16%) se acerca a unos 1.4 puntos porcentuales, lo bastante rápido para usarla en la mesa.',
-    caption: 'Turn con 8 outs limpios: 8 x 2 = 16% | Exacto 8/46 = 17.4%',
+    explanation: 'En el turn quedan 46 cartas no vistas (52 - 2 privadas - 4 del tablero). 8 / 46 ≈ 17.4%, y la regla del 2 (8 x 2 = 16%) se acerca a unos 1.4 puntos porcentuales, lo bastante rápido para usarla en la mesa.',
+    caption: 'Turn con 8 outs limpios: 8 x 2 = 16% | 8/46 ≈ 17.4%',
   },
   'c34-q5': {
-    prompt: 'Frente a una apuesta de 1/3 del bote, 1/2 del bote, 2/3 del bote y el bote completo, ¿qué equity mínima necesitas para no perder con un call?',
+    prompt: 'Sin rake ni apuestas posteriores, frente a una apuesta de 1/3 del bote, 1/2 del bote, 2/3 del bote y el bote completo, ¿qué equity mínima necesitas para no perder con un call?',
     options: {
       a: '25%, 33.3%, 40%, 50%',
       b: '20%, 25%, 28.6%, 33.3%',
@@ -400,7 +400,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       d: '20% necesario, apenas por debajo con las probabilidades directas',
     },
     explanation: 'El bote final después de un call sería de 150, así que la equity de equilibrio es 30/150 = 20%. El proyecto liga 9/46 de las veces, cerca del 19.6%. Con estos supuestos necesitas un poco más de tres fichas extra en promedio cuando ligas para compensar la diferencia.',
-    caption: 'Igualas 30 para ganar un bote total de 150 -> 20% necesario frente a 19.6% exacto',
+    caption: 'Igualas 30 para ganar un bote total de 150 -> 20% necesario frente a 19.6% redondeado',
   },
   'c34-q7': {
     prompt: 'Enfrentas un all-in de 40 fichas en el river en un bote de 60 fichas (bote total antes de tu call = 100 fichas). Estimas que tu mano gana el 35% de las veces. ¿Cuál es el valor esperado (EV) de igualar?',
@@ -421,19 +421,19 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: '30 fichas más',
       d: '80 fichas más',
     },
-    explanation: 'Con 20% de equity (1 victoria por cada 4 derrotas), igualar 20 cuesta 80 a lo largo de los 4 fallos. El bote actual solo devuelve 50, así que necesitas 30 fichas extra en el river cuando ligas para no perder. Las probabilidades implícitas son más altas cuando los stacks son profundos y tu proyecto está disimulado (como un set o una escalera, en lugar de un color evidente de 4 cartas).',
+    explanation: 'Con 20% de equity (1 victoria por cada 4 derrotas), igualar 20 cuesta 80 a lo largo de los 4 fallos. El bote actual solo devuelve 50, así que necesitas 30 fichas extra en el river cuando ligas para no perder. Las probabilidades implícitas son más altas cuando los stacks son profundos y tu proyecto está disimulado (como una escalera difícil de detectar frente a una mesa con 4 cartas del mismo palo).',
     caption: 'Igualas 20 en un bote de 50 con 20% de equity -> fichas extra necesarias en el river = 30',
   },
   'c34-q10': {
-    prompt: 'Tienes 5h 5d preflop y enfrentas una apertura de 3BB de un rival ajustado. ¿Por qué la «regla de 15 a 1 para buscar sets» dice que necesitas stacks profundos para igualar solo para ligar un set en el flop (cerca del 11.8%, o 1 de cada 8.5)?',
+    prompt: 'Tienes 5h 5d preflop y enfrentas una apertura de 3BB de un rival ajustado. ¿Por qué la «regla de 15 a 1 para buscar sets» dice que necesitas stacks profundos para igualar solo para ligar al menos otro cinco en el flop (cerca del 11.8%, o 1 de cada 8.5)?',
     options: {
       a: 'El set llega rara vez y a veces gana poco cuando llega',
       b: 'El set siempre gana, pero un par no tiene valor en el enfrentamiento',
       c: 'El set aparece una vez cada cuatro flops y siempre gana todo a una overpair',
       d: 'El set llega rara vez, así que el bote actual siempre paga el call',
     },
-    explanation: 'Solo ligas un set en el flop cerca del 11.8% de las veces (cerca de 1 de cada 8.5). Tu rival a menudo no ligará y se retirará incluso cuando tú ligues, así que ambos necesitan stacks profundos (al menos 15 veces el call preflop). Así, las veces que ganas un bote grande pueden pagar todos los pequeños calls preflop en los que te retiras en el flop.',
-    caption: 'Buscar set con un par de cincos: cerca de 1 de cada 8.5 flops liga un set',
+    explanation: 'Ligas al menos otro cinco en el flop cerca del 11.8% de las veces (cerca de 1 de cada 8.5). Tu rival a menudo no ligará y se retirará incluso cuando tú ligues, así que ambos necesitan stacks profundos (al menos 15 veces el call preflop). Así, las veces que ganas un bote grande pueden pagar todos los pequeños calls preflop en los que te retiras en el flop.',
+    caption: 'Buscar set con un par de cincos: cerca de 1 de cada 8.5 flops trae otro cinco',
   },
   'c34-q9': {
     prompt: 'Llegas al flop con 180 fichas de stack efectivo y 60 fichas en el bote. ¿Cuál es la proporción entre stack y bote (SPR) y qué significa para un par alto fuerte o una overpair (como AA o AK en K-8-3)?',
@@ -508,7 +508,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'AJo pierde el derecho a hacer four-bet después de un squeeze',
       d: 'AJs añade potencial de color máximo y conserva la posición',
     },
-    explanation: 'Contra una subida temprana ajustada, ser suited añade la posibilidad del color máximo, y hablar último te ayuda a jugar bien la mano, lo que basta para continuar. Las manos offsuit como AJo y KQo a menudo están dominadas ahí.',
+    explanation: 'Ambas manos tienen posición sobre UTG. Con AJs de picas y dos picas en el flop puedes tener un proyecto de color máximo. También influyen los jugadores que faltan por actuar y la comisión.',
     caption: 'Cutoff IP frente a una apertura desde UTG: AJs frente a AJo',
   },
   'ex3-q7': {
@@ -530,7 +530,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Hacer squeeze a cerca de 11-12 BB sobre ambos jugadores',
       d: 'Pasar para conservar la posición contra ambos jugadores',
     },
-    explanation: 'Solo igualar con QQ deja que cuatro o cinco jugadores vean un flop barato. Hacer squeeze a cerca de 11-12BB o gana las fichas que ya están en el bote o prepara un bote más grande contra un solo rival, contigo hablando último.',
+    explanation: 'Si igualas, las ciegas reciben un buen precio. Un squeeze a 11-12 BB puede ganar el bote de inmediato. Si te igualan, juegas un bote mayor con QQ y con posición.',
     caption: 'UTG abre 3BB -> HJ iguala 3BB -> tú en el botón con QQ',
   },
   'ex3-q9': {
@@ -541,7 +541,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Un call más barato cierra la acción sin un squeeze detrás',
       d: 'Un call de la ciega grande obliga al botón a pasar en el flop',
     },
-    explanation: 'Cerrar la acción y tener ya 1BB en el bote reducen la equity que necesitas en la ciega grande comparada con la ciega pequeña, así que las manos suited como 75s son buenos calls contra una apertura de 2.5BB del botón.',
+    explanation: 'Pagas 1.5 BB en vez de 2 BB y nadie puede resubir detrás de ti. La rentabilidad del call con 75s depende del rango de apertura y de la comisión.',
     caption: 'La BB cierra la acción frente a una apertura de 2.5BB del BTN con 7c 5c',
   },
   'ex3-q10': {
@@ -556,36 +556,36 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'KQ en J-T-4 de tres palos: cuenta solo los outs de escalera',
   },
   'ex3-q11': {
-    prompt: 'Ligas un gran proyecto combinado en el flop: Qh Jh en Th 9h 2c (9 outs de color de corazones + 6 outs de escalera que no son corazones: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs limpios). ¿Por qué la regla del 4 (15 x 4 = 60%) sobreestima un poco tu probabilidad real de ligar del flop al river (54.1%)?',
+    prompt: 'Ligas un gran proyecto combinado en el flop: Qh Jh en Th 9h 2c (9 outs de color de corazones + 6 outs de escalera que no son corazones: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs para escalera o color). ¿Por qué la regla del 4 (15 x 4 = 60%) sobreestima un poco tu probabilidad real de ligar del flop al river (54.1%)?',
     options: {
       a: 'La aproximación trata el turn como la última carta repartida',
       b: 'La aproximación cuenta solo los seis outs de escalera sin corazones',
       c: 'La aproximación quita un out limpio después de cada turn fallado',
       d: 'La aproximación cuenta de más los desarrollos que ligan en ambas calles',
     },
-    explanation: 'Contar por separado un acierto en el turn y un acierto en el river cuenta de más los desarrollos que ligan en ambas. Con 15 outs limpios, la probabilidad de al menos un acierto es 1 − (32/47 × 31/46), cerca del 54.1%. Esta es la probabilidad de que el proyecto ligue, no su equity en el enfrentamiento contra cualquier mano.',
-    caption: 'Proyecto combinado de 15 outs: regla del 4 = 60% | Matemática exacta de la baraja = 54.1%',
+    explanation: 'Contar por separado un acierto en el turn y un acierto en el river cuenta de más los desarrollos que ligan en ambas. Con 15 outs para escalera o color, la probabilidad de al menos un acierto es 1 − (32/47 × 31/46), cerca del 54.1%. Esta es la probabilidad de que el proyecto ligue, no su equity en el enfrentamiento contra cualquier mano.',
+    caption: 'Proyecto combinado de 15 outs: regla del 4 = 60% | Cálculo con la baraja ≈ 54.1%',
   },
   'ex3-q12': {
-    prompt: 'En el flop tienes Ac Jd en Ks Qs 4c (un gutshot que solo necesita un diez, y el Ts es un out sucio si tu rival tiene un proyecto de color de picas). Con 3 dieces limpios que no son picas, ¿cuál es tu probabilidad exacta de ligar un diez limpio en la siguiente carta (el turn)?',
+    prompt: 'En el flop tienes Ac Jd en Ks Qs 4c (un gutshot que solo necesita un diez, y el Ts es un out sucio si tu rival tiene un proyecto de color de picas). Con 3 dieces limpios que no son picas, ¿cuál es tu probabilidad aproximada de ligar un diez limpio en la siguiente carta (el turn)?',
     options: {
       a: '8.5%',
       b: '6.4%',
       c: '12.8%',
       d: '17.0%',
     },
-    explanation: 'Descontando el Ts sucio quedan 3 dieces limpios (Th, Td, Tc) entre 47 cartas no vistas = 6.4% en el turn. Igualar apuestas grandes en el flop solo con un gutshot pierde fichas rápidamente.',
-    caption: '3 dieces limpios / 47 cartas no vistas en el flop = 6.4% (regla del 2 = 6%)',
+    explanation: 'Descontando el Ts sucio quedan 3 dieces limpios (Th, Td, Tc) entre 47 cartas no vistas ≈ 6.4% en el turn. Igualar apuestas grandes en el flop solo con un gutshot pierde fichas rápidamente.',
+    caption: '3 dieces limpios / 47 cartas no vistas en el flop ≈ 6.4% (regla del 2 = 6%)',
   },
   'ex3-q13': {
-    prompt: 'El bote es de 75 fichas y tu rival apuesta 50 fichas (2/3 del bote). ¿Qué equity mínima exacta necesitas para que un call quede en equilibrio?',
+    prompt: 'El bote es de 75 fichas y tu rival apuesta 50 fichas (2/3 del bote). Sin comisión ni apuestas posteriores, ¿qué equity mínima aproximada necesitas para que un call quede en equilibrio?',
     options: {
       a: '40.0%',
       b: '33.3%',
       c: '66.7%',
       d: '28.6%',
     },
-    explanation: 'Equity necesaria = 50 / (75 + 50 + 50) = 50 / 175 = 28.6% (cerca del 29%). Saber 1/3 del bote -> 20%, 1/2 del bote -> 25%, 2/3 del bote -> 29% y bote completo -> 33% te permite revisar las probabilidades del bote en un segundo.',
+    explanation: 'Equity necesaria = 50 / (75 + 50 + 50) = 50 / 175 ≈ 28.6% (cerca del 29%). Saber 1/3 del bote -> 20%, 1/2 del bote -> 25%, 2/3 del bote -> 29% y bote completo -> 33% te permite revisar las probabilidades del bote en un segundo.',
     caption: 'Igualas 50 en 75 + 50 (bote final de 175) -> 28.6%',
   },
   'ex3-q14': {
@@ -600,7 +600,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'Apuesta de 1.5 veces el bote (150 en 100): 150 / (100 + 300) = 37.5%',
   },
   'ex3-q15': {
-    prompt: 'Enfrentas una apuesta de 50 fichas en el river en un bote de 100 fichas (150 en total en el centro antes de que iguales). Supón que estimas que tu mano gana el 30% de las veces. ¿Cuál es el valor esperado (EV) de igualar?',
+    prompt: 'Enfrentas una apuesta de 50 fichas en el river en un bote de 100 fichas (150 en total en el centro antes de que iguales). Supón que estimas que tu mano gana el 30% de las veces y pierde el resto, sin comisión. ¿Cuál es el valor esperado (EV) de igualar?',
     options: {
       a: '−5 fichas',
       b: '+15 fichas',
@@ -611,7 +611,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'EV = (0.30 x 150) - (0.70 x 50) = +10 fichas',
   },
   'ex3-q16': {
-    prompt: 'En el turn tienes 8h 7h en 6c 5d 2s Kc (tienes un proyecto de escalera abierta, 8 outs limpios -> cerca del 17.4% exacto en el river). El bote es de 40 y el villano apuesta 40 (así que hay 80 en el centro antes de tu call). Aproximadamente, ¿cuántas fichas extra en el river (probabilidades implícitas) debes ganar cuando ligas para quedar en equilibrio?',
+    prompt: 'En el turn tienes 8h 7h en 6c 5d 2s Kc (tienes un proyecto de escalera abierta, 8 outs limpios -> cerca del 17.4% en el river, suponiendo que pierdes si fallas). El bote es de 40 y el villano apuesta 40 (así que hay 80 en el centro antes de tu call). Aproximadamente, ¿cuántas fichas extra en el river (probabilidades implícitas) debes ganar cuando ligas para quedar en equilibrio?',
     options: {
       a: 'Cerca de 110 fichas',
       b: 'Cerca de 40 fichas',
@@ -622,14 +622,14 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'Igualas 40 en 80 con 17.4% de equity -> fichas extra necesarias en el river = cerca de 110',
   },
   'ex3-q17': {
-    prompt: 'Llegas al flop con 100BB de profundidad en un bote con una sola subida antes del flop: el bote en el flop es de 7BB y el stack efectivo detrás es de 97BB (SPR = 13.9). ¿Cómo debería afectar un SPR alto (cerca de 14) a la soltura con la que comprometes 100BB con el par más alto y buen kicker?',
+    prompt: 'Empiezas la mano con 100BB de profundidad en un bote con una sola subida antes del flop: el bote en el flop es de 7BB y el stack efectivo detrás es de 97BB (SPR = 13.9). ¿Cómo debería afectar un SPR alto (cerca de 14) a la soltura con la que comprometes 100BB con el par más alto y buen kicker?',
     options: {
       a: 'Comprometer un solo par con más facilidad a medida que crece la profundidad',
       b: 'Controlar el bote y reevaluar el par más alto ante mucha acción',
       c: 'Tratar el par más alto como la mejor mano posible en un bote con una subida',
       d: 'Ignorar los rangos rivales cuando el bote en el flop supera seis ciegas',
     },
-    explanation: 'SPR = 97 / 7 = 13.9 (profundo). Con cerca de 14 botes detrás, los rivales que meten todas sus fichas en el turn o el river normalmente tienen doble par o algo mejor. Reserva meter todas tus fichas con un solo par para los botes con SPR bajo (menos de 4), como los botes de 3-bet.',
+    explanation: 'El SPR es de aproximadamente 13.9. Con tantas fichas por apostar, piensa qué manos peores arriesgarían todo el stack antes de comprometerte con un solo par.',
     caption: 'Stack efectivo = 97BB | Bote = 7BB -> SPR alto = 13.9',
   },
   'ex3-q18': {
@@ -640,8 +640,8 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Quien abrió pierde el derecho a apostar cuando la ciega pequeña iguala',
       d: 'Juegas fuera de posición y dejas un posible squeeze detrás',
     },
-    explanation: 'Un plan simple de «3-bet o retírate» desde la ciega pequeña corrige uno de los errores más comunes de los principiantes: o tomas la iniciativa con un 3-bet, que puede ganar el bote antes del flop sin rake, o te retiras y ahorras fichas.',
-    caption: 'Ciega pequeña frente a una apertura del cutoff: 3-bet o retírate supera a igualar en frío',
+    explanation: 'La ciega grande todavía puede hacer squeeze. Si ves el flop, actúas primero y un kicker superior puede costarte un bote grande.',
+    caption: 'Ciega pequeña frente a una apertura del cutoff: riesgos de igualar en frío',
   },
   'cap-q11': {
     prompt: 'En una partida de cash 6-max (100BB), todos se retiran hasta ti en el botón con Ks 8s. ¿Cuál es la jugada estándar y cómo se compara con tener Ks 8s under the gun (UTG) en una mesa 9-max?',
@@ -662,11 +662,11 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Subir a 4 BB como squeeze mínimo legal',
       d: 'Retirarte porque AKs necesita ligar color en el flop',
     },
-    explanation: 'AKs es una mano de Nivel 1. Un squeeze grande desde el botón evita un bote con muchos jugadores, presiona a un jugador que igualó y que rara vez tiene las mejores manos, y construye un bote grande en el que hablas último.',
+    explanation: 'AKs es una mano de Nivel 1. Un squeeze grande desde el botón puede reducir el número de rivales, presiona a un jugador que igualó y que rara vez tiene las mejores manos, y construye un bote grande en el que hablas último.',
     caption: 'UTG abre 3BB -> HJ iguala 3BB -> tú en el botón con Ah Kh',
   },
   'cap-q13': {
-    prompt: 'En el turn (queda 1 carta por salir), tienes Ah 9h en Kh 7h 3d 2c (9 outs limpios de color -> 19.6% exacto en el river, cerca del 18% con la regla del 2). El bote es de 100 fichas y tu rival apuesta 50 fichas (medio bote -> se necesita 25% según las probabilidades directas del bote). Si el villano tiene 200 fichas detrás y le encanta pagar colores, ¿cómo se combinan aquí las probabilidades del bote y las implícitas?',
+    prompt: 'En el turn (queda 1 carta por salir), tienes Ah 9h en Kh 7h 3d 2c (9 outs limpios de color -> aproximadamente 19.6% en el river, cerca del 18% con la regla del 2). El bote es de 100 fichas y tu rival apuesta 50 fichas (medio bote -> se necesita 25% según las probabilidades directas del bote). Suponiendo que pierdes si fallas, si tu rival tiene 200 fichas detrás y le encanta pagar colores, ¿cómo se combinan aquí las probabilidades del bote y las implícitas?',
     options: {
       a: 'Cerca de 6 fichas extra en los rivers de color para el equilibrio',
       b: 'Las probabilidades directas ya bastan sin pago adicional',
@@ -674,7 +674,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       d: 'Cerca de 150 fichas extra en los rivers de color para el equilibrio',
     },
     explanation: 'Con 19.6% (9/46), igualar 50 en 150 requiere ganar cerca de 56 fichas extra en el river (cerca del 28% del stack de 200 fichas del rival). Contra un rival con 200 detrás que paga colores, eso es muy probable.',
-    caption: 'Las probabilidades directas exigen 25% | Acierto exacto en el river = 19.6% | Fichas extra necesarias en el river = cerca de 56',
+    caption: 'Las probabilidades directas exigen 25% | Acierto en el river ≈ 19.6% | Fichas extra necesarias en el river = cerca de 56',
   },
   'cap-q14': {
     prompt: 'En un bote de 3-bet, llegas al flop con 140 fichas efectivas detrás y un bote de 40 fichas (SPR = 3.5). Tienes Qh Qs en Td 6c 2h (overpair en un flop seco). ¿Qué te dice este SPR bajo sobre comprometerte?',
@@ -684,7 +684,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Un SPR bajo hace razonable ir all-in por valor',
       d: 'Un SPR bajo significa que solo puedes apostar una vez más',
     },
-    explanation: 'SPR = 140 / 40 = 3.5. Con un SPR bajo (menos de 4), las overpairs y el par más alto con el mejor kicker son lo bastante fuertes para jugarse todas las fichas, porque los stacks pueden entrar en dos apuestas.',
+    explanation: 'SPR = 140 / 40 = 3.5. Una apuesta de 40 y un call dejan un bote de 120 con 100 detrás. Jugar por todo el stack puede tener sentido si manos peores como AT pagan.',
     caption: 'Bote de 3-bet: stack efectivo 140 / bote 40 -> SPR bajo = 3.5',
   },
   'cap-q15': {

@@ -266,7 +266,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Steal blinds from nits and take small pots when they miss.',
-      'When a nit raises or re-raises, give them a strong hand and fold hands that are only good, such as one pair.',
+      'Against a very tight player’s raise, compare your hand with their likely range and the price. One pair may be too weak to continue.',
       'Their action this hand matters more than the label. Check what they are doing now.',
     ],
     mythBuster: {
@@ -510,16 +510,16 @@ export const PHASE_5_LESSONS = withTransferExamples({
     keyTakeaways: [
       'Always measure your tournament stack in big blinds, and recheck it when the blinds rise.',
       'Deep stacks can play more like a cash game. Short stacks move toward all-in or fold.',
-      'High cards and pairs gain value as stacks shrink, while suited connectors and small pairs lose value.',
+      'Small pairs can still be good all-in hands, but calling just to flop a set becomes less attractive as stacks shrink. Suited connectors also lose implied odds.',
     ],
     mythBuster: {
       myth: 'When your stack drops to 12 big blinds, wait patiently for aces or kings.',
-      truth: 'Waiting lets the blinds and antes shrink you to a few big blinds, and then your all-in no longer makes anyone fold. Moving in earlier with reasonable hands keeps that pressure.',
+      truth: 'Waiting lets the blinds and antes shrink you to a few big blinds, and then opponents get a better price to call your all-in. Moving in earlier with reasonable hands keeps that pressure.',
     },
     beginnerTrap:
       'Raising to 3.5 big blinds from a 14-big-blind stack, facing an all-in and folding away a quarter of your chips.',
     proTip:
-      'Many players treat about 12 big blinds as the last stack size where an all-in still scares bigger stacks into folding. Use it before it is gone.',
+      'At 12 big blinds, check the antes, positions and stacks behind you. Fold equity changes gradually as stacks shrink.',
     lingoSlugs: ['effective-stack', 'fold-equity', 'blinds', 'all-in'],
     quickCheck: {
       prompt: 'You have 3,000 chips and the big blind is 100. How many big blinds is your stack?',
@@ -588,7 +588,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Below about 12 big blinds (up to about 14 with antes), shoving is usually better than a small raise you might have to fold.',
-      'A shove wins when everyone folds and still has a chance to win when called. Winning the blinds and ante grows a 10-big-blind stack by about 25%.',
+      'A shove wins when everyone folds and still has a chance to win when called. From the button, winning both blinds and a one-big-blind ante grows a 10-big-blind stack by about 25%.',
       'Consider wider opening shoves in late position. For a call, compare the price with your equity against the shoving range.',
     ],
     mythBuster: {
@@ -725,7 +725,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Respect pay jumps while a short stack is still in, and press as the chip leader.',
-      'With fewer players, early seats vanish, so open more hands from every seat.',
+      'When early seats disappear, the first player to act has fewer opponents behind and can often open wider.',
       'With two players left, the bubble effect disappears and chip value becomes simple again.',
     ],
     mythBuster: {
@@ -932,7 +932,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'If I folded jacks to a very tight player’s four-bet and a jack came on the flop, my fold was a mistake.',
-      truth: 'You could not know the flop. Against a range of mostly aces and kings, the fold was sound.',
+      truth: 'You could not know the flop. Against mostly aces and kings, folding can be sound if the price is poor.',
     },
     beginnerTrap:
       'Asking to see the cards that would have come after you folded, called rabbit hunting, and then blaming yourself for cards you could not have known.',
@@ -1000,7 +1000,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Know the four kinds of tilt: bad-beat, mistake, entitlement and winner’s tilt.',
       'There is no such thing as “house money.” Chips you won are as real as the chips you started with.',
       'Set a stop-loss and a time limit before every session and keep them.',
-      'Only play with money you can afford to lose. If play stops being fun or feels hard to control, free help is available at 1-800-MY-RESET.',
+      'Only play with money you can afford to lose. If play stops being fun or feels hard to control, free help is available in the United States at 1-800-MY-RESET (1-800-697-3738).',
     ],
     mythBuster: {
       myth: 'You should stay at the table until you win your losses back so you finish the night even.',
@@ -1139,7 +1139,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'Simple, solid poker is too predictable to win.',
-      truth: 'At beginner and low-stakes tables, opponents make many basic mistakes. Solid play plus small adjustments to each player is enough to do well over time.',
+      truth: 'A consistent starting strategy helps you notice repeated mistakes and adjust to them. It cannot guarantee a profit.',
     },
     beginnerTrap:
       'Abandoning solid fundamentals to copy wild bluffs from televised high-stakes games.',
@@ -1283,7 +1283,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       truth: 'These five hands used the same few ideas: the price of a call, board texture, betting for value and keeping the pot small with medium hands.',
     },
     beginnerTrap:
-      'Just calling the flop with three eights on J♠ 9♠ 8♦ and letting a spade or a ten arrive for free.',
+      'Checking back a set of eights on J♠ 9♠ 8♦ without considering a value bet. A free turn could bring another spade or a ten.',
     proTip:
       'For each hand, say your answer out loud before reading the explanation. Then compare your reason with the one given.',
     lingoSlugs: ['outs', 'pot-odds', 'c-bet', 'thin-value-bet'],

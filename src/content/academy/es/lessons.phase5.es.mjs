@@ -197,7 +197,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     keyTakeaways: [
       'Róbales las ciegas a los nits y llévate los botes pequeños cuando no ligan.',
-      'Cuando un nit sube o resube, ponle una mano fuerte y retírate con manos que solo son buenas, como un solo par.',
+      'Ante una subida de un rival muy conservador, compara tu mano con su rango probable y el precio. Un par puede ser insuficiente para continuar.',
       'Su acción en esta mano importa más que la etiqueta. Revisa lo que está haciendo ahora.',
     ],
     mythBuster: {
@@ -446,14 +446,14 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     keyTakeaways: [
       'Mide siempre tu stack de torneo en ciegas grandes y vuelve a revisarlo cuando suban las ciegas.',
       'Los stacks profundos pueden jugar más como en una partida de efectivo. Los stacks cortos se mueven hacia all-in o retirarse.',
-      'Las cartas altas y los pares ganan valor a medida que los stacks se encogen, mientras que los conectores del mismo palo y los pares pequeños pierden valor.',
+      'Los pares pequeños aún pueden servir para ir all-in, pero pagar solo para ligar un set pierde atractivo con stacks cortos. Los conectores del mismo palo también pierden probabilidades implícitas.',
     ],
     mythBuster: {
       myth: 'Cuando tu stack baja a 12 ciegas grandes, espera con paciencia ases o reyes.',
-      truth: 'Esperar deja que las ciegas y los antes te reduzcan a unas pocas ciegas grandes, y entonces tu all-in ya no hace retirarse a nadie. Ir all-in antes con manos razonables mantiene esa presión.',
+      truth: 'Esperar deja que las ciegas y los antes te reduzcan a unas pocas ciegas grandes, y entonces tus rivales reciben mejor precio para pagar tu all-in. Ir all-in antes con manos razonables mantiene esa presión.',
     },
     beginnerTrap: 'Subir a 3.5 ciegas grandes con un stack de 14 ciegas grandes, enfrentar un all-in y retirarte dejando ir una cuarta parte de tus fichas.',
-    proTip: 'Muchos jugadores consideran que unas 12 ciegas grandes es el último tamaño de stack en el que un all-in todavía asusta a los stacks más grandes y los hace retirarse. Úsalo antes de que se te acabe.',
+    proTip: 'Con 12 ciegas grandes, revisa los antes, las posiciones y los stacks detrás de ti. La fold equity cambia gradualmente al reducirse los stacks.',
     quickCheck: {
       prompt: 'Tienes 3,000 fichas y la ciega grande es de 100. ¿Cuántas ciegas grandes tiene tu stack?',
       options: [
@@ -523,7 +523,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     keyTakeaways: [
       'Por debajo de unas 12 ciegas grandes (hasta unas 14 con antes), hacer shove suele ser mejor que una subida pequeña ante la que quizá tengas que retirarte.',
-      'Un shove gana cuando todos se retiran y todavía tiene opciones de ganar cuando lo pagan. Ganar las ciegas y el ante hace crecer un stack de 10 ciegas grandes alrededor de un 25%.',
+      'Un shove gana cuando todos se retiran y todavía tiene opciones de ganar cuando lo pagan. Desde el botón, ganar las dos ciegas y un ante de una ciega grande hace crecer un stack de 10 ciegas grandes alrededor de un 25%.',
       'Considera ampliar el rango de apertura all-in en posición tardía. Para pagar, compara el precio con tu equity contra el rango de tu rival.',
     ],
     mythBuster: {
@@ -661,7 +661,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     keyTakeaways: [
       'Respeta los saltos de premio mientras siga en juego un stack corto, y presiona cuando seas el chip leader.',
-      'Con menos jugadores, los asientos tempranos desaparecen, así que abre más manos desde cada asiento.',
+      'Al desaparecer las primeras posiciones, quien actúa primero tiene menos rivales detrás y suele poder abrir más manos.',
       'Cuando quedan dos jugadores, el efecto burbuja desaparece y el valor de las fichas vuelve a ser sencillo.',
     ],
     mythBuster: {
@@ -734,7 +734,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Un jugador ganador solo necesita de 3 a 5 buy-ins, porque ganará la mayoría de las sesiones.',
-      truth: 'Incluso los jugadores fuertes pierden con regularidad de 5 a 10 buy-ins seguidos por simple mala suerte. Un presupuesto pequeño puede agotarse antes de que la habilidad tenga tiempo de notarse.',
+      truth: 'Incluso los jugadores fuertes pueden perder varios buy-ins seguidos. Un presupuesto pequeño puede agotarse antes de que la habilidad tenga tiempo de notarse.',
     },
     beginnerTrap: 'Subir a límites más altos después de perder dos buy-ins para intentar recuperarlos rápido. Eso se llama perseguir pérdidas.',
     proTip: 'Practica la misma disciplina con créditos de juego en Smarter.Poker. Fija una cantidad para la sesión y para cuando la hayas usado. Los hábitos que construyes al practicar se trasladan.',
@@ -868,7 +868,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Si me retiré con jotas ante el 4-bet de un jugador muy cerrado y salió una jota en el flop, retirarme fue un error.',
-      truth: 'No podías conocer el flop. Contra un rango formado sobre todo por ases y reyes, retirarte fue lo correcto.',
+      truth: 'No podías conocer el flop. Contra un rango formado sobre todo por ases y reyes, retirarte puede ser correcto si el precio es malo.',
     },
     beginnerTrap: 'Pedir ver las cartas que habrían salido después de que te retiraste, lo que se llama rabbit hunting, y luego culparte por cartas que no podías conocer.',
     proTip: 'Califica cada sesión según lo bien que seguiste tu plan, no por las fichas ganadas o perdidas.',
@@ -937,7 +937,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       'Conoce los cuatro tipos de tilt: por bad beat, por error, por merecimiento y del ganador.',
       'No existe el “dinero de la casa”. Las fichas que ganaste son tan reales como las fichas con las que empezaste.',
       'Fija un stop-loss y un límite de tiempo antes de cada sesión y respétalos.',
-      'Juega solo con dinero que puedas permitirte perder. Si jugar deja de ser divertido o se vuelve difícil de controlar, hay ayuda gratuita en el 1-800-MY-RESET.',
+      'Juega solo con dinero que puedas permitirte perder. Si jugar deja de ser divertido o se vuelve difícil de controlar, en Estados Unidos hay ayuda gratuita en el 1-800-MY-RESET (1-800-697-3738).',
     ],
     mythBuster: {
       myth: 'Debes quedarte en la mesa hasta recuperar tus pérdidas para terminar la noche sin perder.',
@@ -1075,7 +1075,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
     ],
     mythBuster: {
       myth: 'El póker simple y sólido es demasiado predecible para ganar.',
-      truth: 'En las mesas de principiantes y de límites bajos, los rivales cometen muchos errores básicos. El juego sólido más pequeños ajustes a cada jugador basta para que te vaya bien con el tiempo.',
+      truth: 'Una estrategia inicial coherente ayuda a reconocer errores repetidos y a ajustar el juego. No puede garantizar ganancias.',
     },
     beginnerTrap: 'Abandonar los fundamentos sólidos para copiar faroles locos de partidas televisadas de límites altos.',
     proTip: 'Guarda esta lista de control en tu Pocket Cheat Sheet y léela durante tu calentamiento hasta que las preguntas te salgan solas.',
@@ -1209,7 +1209,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       myth: 'Cada mano de póker necesita su propia respuesta memorizada.',
       truth: 'Estas cinco manos usaron las mismas pocas ideas: el precio de un pago, la textura de la mesa, apostar por valor y mantener el bote pequeño con manos medianas.',
     },
-    beginnerTrap: 'Solo pagar en el flop con trío de ochos en J♠ 9♠ 8♦ y dejar que llegue gratis una pica o un diez.',
+    beginnerTrap: 'Pasar detrás con un set de ochos en J♠ 9♠ 8♦ sin considerar una apuesta por valor. Un turn gratis podría traer otra pica o un diez.',
     proTip: 'En cada mano, di tu respuesta en voz alta antes de leer la explicación. Luego compara tu razonamiento con el que se da.',
     quickCheck: {
       prompt: 'Tienes dos ochos en jota-nueve-ocho con dos picas. ¿Por qué podrías subir una apuesta en el flop?',

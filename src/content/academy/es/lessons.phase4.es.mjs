@@ -142,7 +142,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Los flops secos (K-7-2 arcoíris, A-8-3) tienen pocos proyectos, así que la mano que lidera ahora normalmente sigue liderando después.',
+      'Los flops secos (K-7-2 arcoíris, A-8-3 arcoíris) tienen pocos proyectos, así que la mano que lidera ahora normalmente sigue liderando después.',
       'Los flops húmedos (J-10-8 de dos palos, 9-8-6 de dos palos) tienen muchos proyectos, así que muchas cartas del turn pueden cambiar quién va por delante.',
       'Revisa los palos y los huecos entre valores en cada flop para distinguir seco de húmedo.',
     ],
@@ -212,7 +212,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     keyTakeaways: [
       'Los flops emparejados son difíciles de ligar, pero una subida grande en ellos a menudo significa trío o full house.',
       'En los flops monocolor, dos cartas del palo ya hacen color; una carta del palo es un proyecto.',
-      'Los flops con as favorecen a quien subió antes del flop y convierten los reyes o las damas en manos medias.',
+      'Un flop seco con as alto como A-9-4 arcoíris suele favorecer a quien subió antes del flop. Un par de reyes o damas en mano pierde contra cualquier as.',
     ],
     mythBuster: {
       myth: 'En un flop monocolor debes apostar enorme con un par superior para espantar los proyectos de color.',
@@ -272,7 +272,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     ],
     mythBuster: {
       myth: 'El jugador que subió antes del flop tiene ventaja en todos los flops.',
-      truth: 'En flops bajos y conectados como 8-7-5 o 6-5-4, quien igualó tiene muchas escaleras y dobles pares que un jugador que sube con un rango cerrado tiró antes del flop.',
+      truth: 'En flops bajos y conectados como 8-7-5 o 6-5-4, la ciega grande puede tener escaleras y dobles pares con manos que un jugador conservador normalmente descartaría antes del flop.',
     },
     beginnerTrap: 'Lanzar apuestas grandes con A-K o Q-Q en 7-6-5 u 8-7-4 después de subir desde primera posición, directamente contra las escaleras y los dobles pares de quien igualó.',
     proTip: 'Hazte una pregunta en cada flop: “¿Quién tiene más de las manos muy fuertes aquí, el que subió o el que igualó?” Si es el que igualó, pasa más a menudo.',
@@ -339,7 +339,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       truth: 'Los jugadores fuertes piensan en rangos y los reducen con cada acción. Lo que parece una lectura perfecta suele ser una eliminación cuidadosa.',
     },
     beginnerTrap: 'Decidir “seguro que tiene el set” y retirar par mayor con el mejor kicker contra un rango que tiene muchos más reyes peores y proyectos fallidos.',
-    proTip: 'Cuando revises una mano, escribe el rango del rival en el river en tres partes: manos que me ganan, manos a las que gano, proyectos fallidos.',
+    proTip: 'Agrupa las manos del river según ganes, empates o pierdas. ¿Con qué proyectos fallidos podría farolear tu rival?',
     quickCheck: {
       prompt: 'Un jugador sube antes del flop y apuesta en rey-siete-dos. ¿Qué puedes concluir razonablemente?',
       options: [
@@ -401,7 +401,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       myth: 'Apostar con un par medio para saber dónde estás es jugar con cuidado.',
       truth: 'Aprendes poco y pagas por ello. Pasar mantiene el bote pequeño y permite que tu par gane en el enfrentamiento final contra las manos a las que ganas.',
     },
-    beginnerTrap: 'Apostar en el river con una mano media con la que ninguna mano peor igualará y ninguna mano mejor se retirará, convirtiendo una victoria en el enfrentamiento final en una derrota.',
+    beginnerTrap: 'Apostar en el river cuando ninguna mano peor iguala y ninguna mejor se retira arriesga fichas adicionales contra manos más fuertes.',
     proTip: 'Antes de pulsar Apostar, di para ti “valor” o “farol”. Si ninguna de las dos palabras encaja, pulsa Pasar.',
     quickCheck: {
       prompt: 'Apuestas porque esperas que un jugador con un par más débil iguale. ¿Cómo se llama esa apuesta?',
@@ -458,7 +458,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     ],
     keyTakeaways: [
       'Mide las apuestas como fracción del bote: un tercio, la mitad, dos tercios o el bote entero.',
-      'Un farol de un tercio del bote necesita retiradas el 25% de las veces; quien iguala necesita ganar el 20% de las veces.',
+      'En el river contra un solo rival y sin comisión, un farol puro de un tercio del bote queda en equilibrio con un 25% de retiradas. Quien iguala necesita un 20% de equity.',
       'En flops secos y altos que favorecen tu rango, una apuesta pequeña a menudo gana el bote y mantiene pagando a los pares más débiles.',
     ],
     mythBuster: {
@@ -526,7 +526,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Apostar grande en tableros húmedos es arriesgado porque te pueden subir.',
-      truth: 'Apostar diminuto en tableros húmedos es más arriesgado: le da a cada proyecto una mirada barata a la siguiente carta e invita a subidas baratas.',
+      truth: 'Una apuesta pequeña mejora el precio para los proyectos. Con una mano fuerte, considera apostar más si las manos peores y los proyectos seguirán pagando.',
     },
     beginnerTrap: 'Apostar tres cuartos del bote sin nada, como A♠ 3♣ en J♥ 10♥ 8♠, donde tu rival conecta a menudo y rara vez se retira.',
     proTip: 'Recuerda una frase: “Flop seco, pequeño y a menudo. Flop húmedo, grande y selectivo.”',
@@ -706,7 +706,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     keyTakeaways: [
       'El último en subir preflop puede abrir las apuestas del flop con una apuesta de continuación. Aunque no emparejes tus cartas, puedes seguir en la mano.',
       'Haz c-bet con más libertad cuando actúas último y en flops que favorecen tu rango; sé más selectivo cuando actúas primero.',
-      'Nunca hagas c-bet en todos los flops. Pasa cuando el tablero favorece a tu rival o quedan varios jugadores.',
+      'Nunca hagas c-bet en todos los flops. Pasa con más frecuencia cuando el tablero favorece a tu rival o quedan varios jugadores.',
     ],
     mythBuster: {
       myth: 'Si subiste antes del flop, siempre debes apostar en el flop para no parecer débil.',
@@ -823,7 +823,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Apuesta en el river por valor ajustado cuando tu mano gana a más de la mitad de las manos que igualarán.',
+      'En el river contra un solo rival, si es poco probable que suba y ganas a algo más de la mitad de las manos que igualarán, considera apostar por valor ajustado.',
       'Usa un tamaño moderado, de alrededor de un tercio a la mitad del bote, para que los pares más débiles todavía puedan igualar.',
       'Apostar y retirarse: haz la apuesta pequeña por valor y retírate si un rival prudente sube.',
     ],
@@ -1007,7 +1007,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     ],
     keyTakeaways: [
       'Clasifica cada turn: carta en blanco, carta alta, carta que completa proyectos o carta que empareja el tablero.',
-      'Una carta alta en un flop bajo ayuda a quien subió antes del flop y es una buena carta para seguir apostando.',
+      'Una carta alta en el turn tras un flop bajo suele ayudar a quien subió antes del flop y es una buena carta para seguir apostando.',
       'Cuando el turn completa un color o una escalera, pasa más con un solo par para mantener el bote pequeño.',
     ],
     mythBuster: {
@@ -1067,7 +1067,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Un semi-farol apuesta con un proyecto: gana cuando el rival se retira ahora o cuando el proyecto liga después.',
+      'Un semifarol puede ganar de inmediato si todos se retiran. Si te igualan, aún puedes completar el proyecto y ganar.',
       'Con dos cartas por salir, un proyecto de color liga alrededor del 35% de las veces y un proyecto de escalera abierta alrededor del 31.5%.',
       'Haz semi-faroles con proyectos fuertes contra jugadores que pueden retirarse; iguala con proyectos más débiles que ya tienen un par.',
     ],
@@ -1137,7 +1137,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       myth: 'La mejor mano para tirarse un farol es siempre la peor mano que podrías tener.',
       truth: 'Las manos falladas no son todas iguales. Una con el bloqueador adecuado consigue más retiradas que una cualquiera.',
     },
-    beginnerTrap: 'Tirarte un farol con un proyecto de diamantes fallido en un river tranquilo y olvidar que tus dos diamantes eliminan los proyectos de diamantes fallidos que se habrían retirado.',
+    beginnerTrap: 'Tirarte un farol con un proyecto de diamantes fallido en un river tranquilo y olvidar que tus dos diamantes eliminan algunos proyectos de diamantes fallidos que se habrían retirado.',
     proTip: 'Antes de un farol en el river, pregúntate: “¿Qué mano fuerte estoy representando, y la habría jugado así en el flop y en el turn?” Si no, pasa.',
     quickCheck: {
       prompt: 'Una tercera pica cae en el river. Solo tienes el as de picas y ningún par. ¿Qué mano rival puedes descartar?',
@@ -1275,14 +1275,14 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
     keyTakeaways: [
       'Cuando te toca apostar: apuesta por valor con manos fuertes, haz apuestas de valor ajustado con manos ajustadas que igualarán manos peores, pasa con manos medias y tírate un farol solo cuando la historia, el rival y la lista coinciden.',
       'Ante una apuesta: precio = lo que igualas ÷ bote después de igualar. 25% ante una apuesta de medio bote, 33.3% ante una apuesta del tamaño del bote.',
-      'Iguala con un atrapafaroles cuando los proyectos fallaron y el jugador se tira faroles; retírate contra jugadores prudentes o cuando los proyectos se completaron.',
+      'Iguala con un atrapafaroles si la proporción estimada de faroles supera la equity necesaria. Los proyectos fallidos son posibles faroles.',
     ],
     mythBuster: {
       myth: 'Una apuesta enorme en el river tiene que ser un farol, porque una mano fuerte apostaría pequeño para que la igualen.',
       truth: 'La mayoría de los jugadores habituales hacen sus apuestas más grandes en el river con sus manos más fuertes. Busca proyectos fallidos y revisa los hábitos del jugador antes de igualar una apuesta grande.',
     },
     beginnerTrap: 'Igualar apuestas grandes en el river después de que se completa el color contra un jugador prudente “solo para que no me engañe”.',
-    proTip: 'Ante una apuesta difícil en el river, nombra tres faroles realistas que podría tener tu rival. Si no puedes nombrar ni dos, retírate.',
+    proTip: 'Compara las combinaciones de farol y de valor. Ante una apuesta del tamaño del bote en el river, un farol por cada dos manos de valor deja el call en equilibrio sin comisión.',
     quickCheck: {
       prompt: 'Hay 60 fichas en el bote después de una apuesta en el river. Igualar cuesta 20. Sin contar empates ni comisiones, ¿con qué frecuencia debes ganar para no perder?',
       options: [

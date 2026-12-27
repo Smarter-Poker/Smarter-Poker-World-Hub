@@ -56,7 +56,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Un call extra obligatorio para quien está a la izquierda de la ciega',
       d: 'Una ciega viva opcional que se pone antes del reparto',
     },
-    explanation: 'Un straddle es una ciega extra opcional (normalmente 2x la BB) que se pone a ciegas antes de repartir las cartas; en la práctica duplica lo que está en juego en esa mano y le da a quien hace el straddle la última opción antes del flop.',
+    explanation: 'Un straddle es una ciega extra opcional (normalmente 2x la BB) que se pone a ciegas antes de repartir las cartas. Aumenta el precio de entrada y suele dar a quien la pone la última opción en la primera vuelta preflop. Consulta las reglas de la sala.',
   },
   'c21-q5': {
     prompt: 'Subiste antes del flop desde el cutoff y la ciega grande igualó. Antes de que puedas actuar en el flop, la ciega grande sale apostando hacia ti. ¿Cómo se llama esa jugada?',
@@ -133,14 +133,14 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
     caption: 'Ante la BB de 3 fichas, sueltas en silencio una ficha de 25',
   },
   'c22-q2': {
-    prompt: 'En el flop, todos pasan hasta ti (todavía no hay apuesta). Sin hablar, arrojas una sola ficha de 25 al bote. ¿Cuál es tu apuesta?',
+    prompt: 'En una partida sin límite con apuesta mínima de 5, todos pasan hasta ti en el flop (todavía no hay apuesta). Sin hablar, arrojas una sola ficha de 25 al bote. ¿Cuál es tu apuesta?',
     options: {
       a: 'Pasar detrás',
       b: 'Una apuesta de 25',
       c: 'Una apuesta de 5',
       d: 'Un call de 25',
     },
-    explanation: 'Cuando nadie ha apostado todavía en una calle después del flop, no puedes “igualar” cero. Así que poner adelante una sola ficha de 25 sin apuesta previa es una apuesta legal de 25. La regla del call con una sola ficha se aplica solo cuando enfrentas una apuesta existente.',
+    explanation: 'Cuando nadie ha apostado todavía en el flop, el turn o el river, no puedes “igualar” cero. Así que poner adelante una sola ficha de 25 sin apuesta previa es una apuesta legal de 25. La regla del call con una sola ficha se aplica solo cuando enfrentas una apuesta existente.',
     caption: 'Pasan hasta ti en el flop (apuesta de 0 frente a ti): sueltas en silencio una ficha de 25',
   },
   'c22-q3': {
@@ -151,7 +151,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Call de 20. El segundo movimiento no cuenta',
       d: 'Call de 20 y eliges si agregas la subida',
     },
-    explanation: 'Volver a tu stack sin anunciar antes “subo” es una string bet (apuesta en dos tiempos). No está permitida, porque un jugador podría usarla para observar una reacción antes de decidir. Para subir, di primero “subo” o empuja todas las fichas de la subida en un solo movimiento.',
+    explanation: 'Volver a tu stack sin anunciar antes “subo” es una string bet (apuesta en dos tiempos). No está permitida, porque un jugador podría usarla para observar una reacción antes de decidir. Para subir, anuncia primero el total de la subida o empuja todas las fichas de la subida en un solo movimiento.',
     caption: 'Dos movimientos separados y en silencio hacia el bote',
   },
   'c22-q4': {
@@ -162,7 +162,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Poner una ficha grande en silencio y anunciar después',
       d: 'Esperar a que el crupier cuente antes de decir una acción',
     },
-    explanation: 'Hablar primero (“Igualo”, “Subo a 45”, “All-in”) hace que tu acción sea vinculante y clara. Una vez que anuncias “Subo a 45”, puedes hacer dos viajes a tu stack para juntar las 45 fichas sin riesgo de string bet.',
+    explanation: 'Hablar primero (“Igualo”, “Subo a 45”, “All-in”) hace que tu acción sea vinculante y clara. Una vez que anuncias “Subo a 45”, el total queda fijado. Cuenta las 45 fichas y ponlas todas juntas.',
   },
   'c22-q5': {
     prompt: 'Ante la primera apuesta de 30 en el flop, con 200 detrás, dices “subo” en tu turno y luego intentas retractarte. ¿Cuál es tu obligación?',
@@ -212,7 +212,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'El rival gana con el color que mostró',
       d: 'El resultado depende de quién nombró primero su mano',
     },
-    explanation: 'Las cartas hablan. Una vez que una mano está bien mostrada boca arriba sobre el paño, el crupier y la mesa leen su verdadero valor de 5 cartas; los errores de palabra no pueden matar una mano ganadora mostrada. (Y recuerda: en el river, el último jugador que apostó o subió muestra primero; si todos pasaron, muestra primero el primer jugador activo a la izquierda del botón).',
+    explanation: 'Las cartas hablan. Una vez que una mano está bien mostrada boca arriba sobre el paño, el crupier y la mesa leen su verdadero valor de 5 cartas; los errores de palabra no pueden matar una mano ganadora mostrada. Aquí Ah y Kh se combinan con 9h, 6h y 4h para formar un color al as.',
     caption: 'El villano pone Ah Kh boca arriba y lo lee mal como “carta alta al as”',
   },
   'c22-q10': {
@@ -245,10 +245,10 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Aconsejarlo después de mirar solo el board',
       d: 'Decirle el precio sin decir si debe igualar',
     },
-    explanation: 'La regla de una mano, un jugador se aplica en todas las salas en vivo y en todos los torneos. Dar consejos o leer las cartas de un jugador activo puede hacer que declaren muerta su mano o que le pongan una penalización.',
+    explanation: 'Cada jugador debe decidir por su cuenta. Deja que el crupier aclare la apuesta y espera al final de la mano para hablar de estrategia.',
   },
   'c23-q3': {
-    prompt: 'Tu rival va all-in en el river. Tienes las nuts (una escalera real). Suspiras de forma dramática, haces una pausa de 40 segundos fingiendo que podrías retirarte y luego sonríes con burla y volteas tu mano ganadora. ¿Cómo se llama esta jugada grosera?',
+    prompt: 'Quedan dos jugadores y tu rival va all-in en el river. Tienes las nuts (una escalera real). Suspiras de forma dramática, haces una pausa de 40 segundos fingiendo que podrías retirarte y luego igualas, sonríes con burla y volteas tu mano ganadora. ¿Cómo se llama esta jugada grosera?',
     options: {
       a: 'Un slowplay',
       b: 'Un squeeze',
@@ -265,7 +265,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Le da al siguiente jugador derecho a retirar un call',
       d: 'Cambia quién debe actuar primero en la siguiente calle',
     },
-    explanation: 'Pon siempre tus fichas ordenadas frente a ti, pasando la línea de apuestas, para que todos puedan verificar la cantidad exacta antes de que el crupier las lleve al bote. Del mismo modo, evita el “rabbit hunting” (pedir ver las cartas del turn o del river que no se repartieron), que hace más lento el juego y alimenta el tilt.',
+    explanation: 'Pon siempre tus fichas ordenadas frente a ti, a la vista del crupier, para que todos puedan verificar la cantidad exacta antes de que el crupier las lleve al bote. Del mismo modo, evita el “rabbit hunting” (pedir ver las cartas del turn o del river que no se repartieron), que hace más lento el juego y alimenta el tilt.',
   },
   'c23-q5': {
     prompt: 'En el showdown, un rival dice “Ganas tú, no ligué” sin empujar sus cartas al muck, con la esperanza de que tú tires primero boca abajo tu par ganador. ¿Qué táctica es esta y cómo te proteges?',
@@ -275,7 +275,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Un angle. Muestra tu mano y deja que el crupier la lea',
       d: 'Un fold verbal. Recoge el bote antes de mostrar',
     },
-    explanation: 'Es un angle shoot muy antiguo. Si tú tiras primero tus cartas, su mano sigue viva y gana aunque haya mentido o leído mal. Protégete: mantén tus cartas seguras y muéstralas boca arriba hasta que el crupier te entregue el bote.',
+    explanation: 'Es un angle shoot muy antiguo. Si tus cartas ya no se pueden identificar, podrías perder el bote incluso con la mejor mano. Protégete: mantén tus cartas seguras y muéstralas boca arriba hasta que el crupier te entregue el bote.',
   },
   'c23-q6': {
     prompt: 'En una mesa en vivo surge una disputa sobre si el movimiento de fichas hacia adelante de un rival fue una apuesta vinculante, y el rival empieza a discutir a gritos. ¿Qué es lo correcto?',
@@ -305,7 +305,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Decirle al ganador por qué igualar le bajó su rendimiento',
       d: 'Dejar pasar la mano y mantener la mesa acogedora',
     },
-    explanation: 'Regañar a los jugadores más flojos los ahuyenta o les enseña a jugar mejor, lo que hace la mesa menos divertida y el juego más difícil de ganar con el tiempo. Un simple “buena mano” mantiene el juego divertido y amistoso.',
+    explanation: 'Todos merecen respeto. Criticar las decisiones de otra persona puede incomodar a toda la mesa. Un simple “buena mano” mantiene el juego divertido y amistoso.',
   },
   'c23-q9': {
     prompt: '¿Qué hábito en la mesa mantiene un ritmo fluido y respetuoso en una sala de póker en vivo?',
@@ -337,7 +337,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Muestran las partidas activas, los límites, las listas de espera y los horarios',
       d: 'Fijan el nivel de ciegas de la partida para toda la noche',
     },
-    explanation: 'Revisar con anticipación las partidas activas y las listas de espera en Poker Near Me o Commander te asegura que la partida que buscas de verdad esté activa y te ayuda a anotarte en la lista sin contratiempos, en lugar de esperar dos horas sin haberlo previsto.',
+    explanation: 'Consulta la información publicada por las salas participantes. Las partidas y las listas de espera pueden cambiar antes de que llegues. Confirma la disponibilidad con la sala.',
   },
   'c24-q2': {
     prompt: 'En Pot-Limit Omaha tienes As Kc Qd Jd, y el board es 9s 7s 5s 2s 4c. Tienes una pica y el board tiene cuatro. ¿Tienes color?',
@@ -386,7 +386,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
     prompt: '¿Qué significa hacer “color up” en una partida de póker en vivo o en un torneo?',
     options: {
       a: 'Agregar fichas al stack entre manos a su valor nominal',
-      b: 'Cambiar fichas pequeñas por fichas más grandes del mismo valor',
+      b: 'Cambiar fichas por otras de mayor denominación sin cambiar el valor total',
       c: 'Cambiar fichas de torneo por efectivo en la caja',
       d: 'Convertir una ficha grande en cambio para una apuesta',
     },
@@ -400,7 +400,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Que las dos recuperen las ciegas que pusieron y se salten la mano',
       d: 'Que la ciega grande se quede con la ciega pequeña sin repartir',
     },
-    explanation: 'El chop permite que la SB y la BB simplemente recuperen sus ciegas cuando todos los demás se retiran, para no pagar rake en un bote diminuto. Sé coherente: o siempre haces chop o nunca, en lugar de hacerlo solo cuando tus cartas son débiles.',
+    explanation: 'Si la sala lo permite, el chop hace que la SB y la BB simplemente recuperen sus ciegas cuando todos los demás se retiran, para no pagar rake en un bote diminuto. Sé coherente: o siempre haces chop o nunca, en lugar de hacerlo solo cuando tus cartas son débiles.',
   },
   'c24-q8': {
     prompt: 'Dos jugadores están all-in en el flop en una partida de cash amistosa y acuerdan “correrla dos veces” (run it twice). ¿Qué pasa?',
@@ -410,7 +410,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Se reparte dos veces el turn y luego un river para los dos boards',
       d: 'Se reparten dos boards y se usa el de mayor margen ganador',
     },
-    explanation: 'Correrla dos veces reparte dos boards independientes, cada uno por la mitad del bote. Mantiene igual la parte promedio del bote de cada jugador y hace que el resultado tenga menos oscilaciones. (En cambio, un “bomb pot” es cuando todos ponen un ante fijo y van directo al flop sin apuestas antes del flop).',
+    explanation: 'Se conserva el flop. Con las cartas restantes se reparten dos turn y dos river, cada pareja por la mitad del bote. Mantiene igual la parte promedio del bote de cada jugador y hace que el resultado tenga menos oscilaciones. (En cambio, un “bomb pot” es cuando todos ponen un ante fijo y van directo al flop sin apuestas antes del flop).',
   },
   'c24-q9': {
     prompt: 'Una mesa anuncia un “bomb pot de doble board” en el que cada jugador pone un ante de 5 fichas y se va directo a dos flops a la vez. ¿Cuál es una estrategia inteligente para un principiante?',
@@ -420,7 +420,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Comprometerte con top pair cuando un flop no esté doblado',
       d: 'Calcular las apuestas según el más pequeño de los dos boards',
     },
-    explanation: 'Con 6 a 9 manos al azar viendo el flop, un solo par rara vez aguanta, y una mano que gana solo un board gana solo la mitad del bote. En los bomb pots de doble board, juega manos fuertes que puedan ganar en los dos boards y tira el par que solo ayuda en un board.',
+    explanation: 'Con 6 a 9 manos al azar viendo el flop, un solo par rara vez aguanta, y una mano que gana solo un board gana solo la mitad del bote. En los bomb pots de doble board, juega manos fuertes que puedan ganar en los dos boards y ten cuidado si tu par solo te ayuda en uno.',
   },
   'c24-q10': {
     prompt: '¿Cómo te prepara concretamente ensayar en el Club Arena de Smarter.Poker para tu primera partida en vivo en un casino o en casa?',
@@ -430,7 +430,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Mides tu tasa de ganancia en vivo solo con créditos de juego',
       d: 'Practicas leer boards, calcular apuestas y actuar en tu turno',
     },
-    explanation: 'El Club Arena reparte muchas más manos por hora que una mesa en vivo, así que puedes practicar seguir la acción, llevar la cuenta del bote y decidir a tiempo, con créditos de juego y sin nada en riesgo.',
+    explanation: 'En las mesas de práctica de Club Arena puedes aprender a seguir la acción, llevar la cuenta del bote y decidir a tiempo con créditos de juego.',
   },
 
   // ─── EXAMEN DE LA FASE 2 ────────────────────────────────────────────────
@@ -453,7 +453,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Subida a 120 porque la ficha cubre una subida',
       d: 'Call de 60 y te devuelven 440 de cambio',
     },
-    explanation: 'El momento importa. Tienes que decir “subo” antes de que la ficha grande caiga o cruce la línea. Una vez que cae sin una palabra, es un call.',
+    explanation: 'El momento importa. Anuncia la subida antes de mover la ficha de mayor valor. Aquí ya te comprometiste a igualar al soltarla en silencio.',
     caption: 'Una sola ficha de 500 toca el paño antes de que hables',
   },
   'ex2-q3': {
@@ -464,7 +464,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'No. Dos viajes se permiten solo en una subida mínima',
       d: 'Sí. Las primeras fichas puestas fijan el total final',
     },
-    explanation: 'Por eso hablar primero te protege. Una vez que dices la cantidad de la subida, la acción queda fijada, y mover las fichas en dos o tres viajes está permitido.',
+    explanation: 'Por eso hablar primero te protege. Una vez que dices la cantidad de la subida, la acción queda fijada, así que el segundo movimiento no añade otra apuesta. Sigue las indicaciones del crupier para colocar las fichas.',
   },
   'ex2-q4': {
     prompt: 'Te sientas en una sala de póker que no conoces y que tiene una línea de apuestas impresa. ¿Cómo debes saber si las fichas que se mueven hacia adelante son una apuesta vinculante?',
@@ -515,10 +515,10 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Sugerir en voz baja un tamaño de apuesta porque ya te retiraste',
       d: 'Decirle al crupier los valores en voz alta mientras sigue la acción',
     },
-    explanation: 'Mantén la cara seria y no digas nada hasta que se entregue el bote. Reaccionar o aconsejar rompe la regla de una mano, un jugador y es injusto con los demás jugadores.',
+    explanation: 'Mantén una expresión neutral. Avisa al crupier de que se mostraron cartas sin decir cuáles eran. Reaccionar o aconsejar rompe la regla de una mano, un jugador y es injusto con los demás jugadores.',
   },
   'ex2-q9': {
-    prompt: 'Después de retirarte en el turn ante una apuesta grande de tu rival, le pides al crupier que voltee la siguiente carta del mazo “solo para ver si habría ligado mi color”. ¿Cómo se llama esto y por qué deberías evitarlo?',
+    prompt: 'Después de retirarte en el turn ante una apuesta grande de tu rival, le pides al crupier que muestre la carta que habría salido en el river “solo para ver si habría ligado mi color”. ¿Cómo se llama esto y por qué deberías evitarlo?',
     options: {
       a: 'Correrla dos veces, que cambia el resultado original',
       b: 'Un nuevo reparto, obligatorio tras retirar un proyecto de color',
@@ -569,7 +569,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
     caption: '6 x 25 (verdes) + 12 x 5 (rojas) + 10 x 1 (blancas) = ?',
   },
   'ex2-q14': {
-    prompt: 'En una partida de cash en vivo donde los jugadores suelen repartir las ciegas cuando todos se retiran hasta la ciega pequeña, te niegas a hacer chop cuando ves que tienes ases en mano, y la siguiente vez pides hacer chop con 7-2 de distinto palo. ¿Qué política deberías seguir en su lugar?',
+    prompt: 'En una partida de cash en vivo donde los jugadores suelen recuperar cada uno su ciega cuando todos se retiran hasta la ciega pequeña, te niegas a hacer chop cuando ves que tienes ases en mano, y la siguiente vez pides hacer chop con 7-2 de distinto palo. ¿Qué política deberías seguir en su lugar?',
     options: {
       a: 'Ofrecer chop solo cuando las dos manos estén bajo el promedio',
       b: 'Esperar hasta el flop para tomar la decisión del chop',
@@ -579,14 +579,14 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
     explanation: 'Elige una regla antes de que se repartan las cartas (“siempre hago chop” o “prefiero jugarla”) y mantenla sean cuales sean tus cartas.',
   },
   'ex2-q15': {
-    prompt: 'Un jugador recreativo acaba de hacer un call disparatado con el par más bajo, le ganó a tu set de reyes con una carta afortunada y lo está celebrando. ¿Cuál es la mejor reacción en la mesa?',
+    prompt: 'Un jugador recreativo igualó con el par más bajo y un proyecto de color, completó el color en el river, superó tu set de reyes y lo está celebrando. ¿Cuál es la mejor reacción en la mesa?',
     options: {
       a: 'Explicar por qué igualar fue malo cuando el ganador recoja el bote',
       b: 'Mantener la cordialidad y pasar a la siguiente mano',
       c: 'Pedirle al crupier que cuente las cartas afortunadas del ganador',
       d: 'Comentar el mal call con otro jugador al alcance del oído',
     },
-    explanation: 'El crupier no controla las cartas, y los jugadores recreativos flojos son los que hacen que valga la pena jugar una partida. Mantener la cortesía te deja la cabeza clara y la partida acogedora.',
+    explanation: 'Basta con decir «buena mano». Así mantienes un ambiente cordial. Guarda el análisis para después.',
   },
 
   // ─── EXAMEN FINAL (PREGUNTAS DE LA FASE 2) ──────────────────────────────
@@ -619,7 +619,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Proteger tus cartas y mostrarlas para reclamar el bote',
       d: 'Tomar el bote antes de que el crupier lea las manos',
     },
-    explanation: 'Muestra tu mano ganadora boca arriba y protege tus cartas hasta que te entreguen el bote. Recuerda: las cartas hablan, y una mano tirada al muck nunca puede ganar un bote.',
+    explanation: 'Las cartas hablan. Muestra ambas cartas boca arriba y mantenlas identificables hasta que se adjudique el bote. La descripción verbal de una mano no determina quién gana.',
   },
   'cap-q9': {
     prompt: 'En una partida de cash te sientas dos asientos a la izquierda de la ciega grande. ¿Qué opción evita poner una ciega extra antes de tu turno normal?',
