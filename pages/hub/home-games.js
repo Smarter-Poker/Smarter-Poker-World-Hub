@@ -1,6 +1,6 @@
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
- *  HOME GAMES — Find Poker Home Games Near You
+ *  HOME GAMES - Find Poker Home Games Near You
  *  Same layout as Poker Near Me but filtered to home games only.
  */
 
@@ -57,11 +57,14 @@ import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import HomeGameMatchmakerCard from '../../src/components/commander/home-games/HomeGameMatchmakerCard';
+import HomeGameHostRsvpShieldPanel from '../../src/components/commander/home-games/HomeGameHostRsvpShieldPanel';
+import { submitHomeGameRsvpDecision } from '@smarter-poker/commander-shared/components/commander/home-games/RSVPManager';
 
 const PAGE_SIZE = 12;
 
 // ═══════════════════════════════════════════════════════════════════
-// HomeGameCard — venue-card density pattern (redesigned 2026-05-12).
+// HomeGameCard - venue-card density pattern (redesigned 2026-05-12).
 // Old design: a flat 16:9 fallback cover dominated the card and the
 // adapter stripped default_game_type/stakes/frequency/typical_day/
 // time/buyin/games_hosted before they reached the card, so the body
@@ -274,7 +277,7 @@ export default function HomeGamesPage() {
     const [favorites, setFavorites] = useState({});
 
     // audit F-12: getVenueFavorites was imported but never called, so this
-    // map stayed empty for the whole session — every heart rendered unfilled
+    // map stayed empty for the whole session - every heart rendered unfilled
     // even for venues the user had already favourited, and tapping one
     // re-added a duplicate instead of toggling it off. Hydrate on sign-in.
     useEffect(() => {
@@ -287,7 +290,7 @@ export default function HomeGamesPage() {
                 const map = {};
                 for (const r of rows || []) {
                     // Key must match toggleFavorite's: 'venue-' + venueId.
-                    // Use venue_id ONLY — r.id is the favourite row's own PK
+                    // Use venue_id ONLY - r.id is the favourite row's own PK
                     // and would build a key that never matches a venue.
                     if (r.venue_id != null) map['venue-' + r.venue_id] = true;
                 }
@@ -370,7 +373,7 @@ export default function HomeGamesPage() {
 
         // audit H-1: this used to request `?limit=100` with NO lat/lng and a
         // `[]` dep array. Without coordinates discover takes its non-GPS
-        // branch — order by member_count, limit 100 — so the page was a
+        // branch - order by member_count, limit 100 - so the page was a
         // NATIONAL TOP-100 LIST that was then filtered client-side. A user in
         // a small market whose local game is not in the national top 100 saw
         // "0 Home Games Found" at any radius, and the State dropdown
@@ -838,6 +841,17 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            <HomeGameMatchmakerCard
+                                defaultState={filters.selectedState !== 'all' ? filters.selectedState : ''}
+                                defaultGameType={filters.gameType}
+                                className="mb-4"
+                            />
+                            {userId && (
+                                <HomeGameHostRsvpShieldPanel
+                                    onDecision={submitHomeGameRsvpDecision}
+                                    className="mb-4"
+                                />
+                            )}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
