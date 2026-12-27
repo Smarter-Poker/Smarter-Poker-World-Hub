@@ -38,3 +38,5 @@ House-funded, conservative, outside the partner share:
 - Day 3: also 50
 - Day 7: also 150
 - Daily component cap: 5 a day, 35 in any seven Chicago days
+
+The SQL is held in `__tests__/fixtures/20261227120000_micro_task_progress_alerts_and_daily_streak.sql` until production records the install. The shared-schema lineage check admits a file under `supabase/migrations/` only after that. The nightly freeze runs until 04:15 America/Chicago.

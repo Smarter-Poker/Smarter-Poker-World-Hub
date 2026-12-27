@@ -123,7 +123,8 @@ test('the daily streak is capped, ledgered, and paid only from verified credits'
   await payStreakBonuses(db, { userId: USER, now });
   assert.equal(calls[0].p_action_key, 'micro_task_streak_day');
   assert.ok(inserts.every((row) => row.kind === 'streak_bonus'));
-  assert.match(read('supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'), /streak_bonus/);
+  assert.match(read('__tests__/fixtures/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'), /streak_bonus/);
+  assert.throws(() => read('supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'));
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /runBigOfferAlerts/);
   assert.match(read('src/lib/offerwall/engine/refresh.mjs'), /runBigOfferAlerts/);
   assert.match(read('src/components/diamond-store/TaskProgress.jsx'), /timeLeftWords/);
