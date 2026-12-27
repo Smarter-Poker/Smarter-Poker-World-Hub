@@ -57,7 +57,7 @@ export const PLAY_LIMITS_PAGES = Object.freeze([
     heading: 'When to Stop',
     paragraphs: Object.freeze([
       'Stop when you reach your stop time, your stop-loss, or the first sign of tilt. Stop if you are tired, upset or rushed. Stop if playing stops being fun.',
-      'If poker ever feels hard to control, you are not alone, and help is free and confidential. In the United States, the National Problem Gambling Helpline is open 24 hours a day: call 1-800-GAMBLER or text 800GAM. Outside the United States, search for the problem gambling helpline in your country.',
+      'If poker ever feels hard to control, you are not alone, and help is free and confidential. In the United States, the National Problem Gambling Helpline is open 24 hours a day: call or text 1-800-MY-RESET. Outside the United States, search for the problem gambling helpline in your country.',
     ]),
   }),
 ]);

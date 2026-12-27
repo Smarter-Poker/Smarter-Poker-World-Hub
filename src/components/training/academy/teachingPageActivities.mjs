@@ -461,7 +461,7 @@ function chipsActivity(base, page, lang) {
 
 // ---------------------------------------------------------------- figures
 
-const LABEL_WORDS = /(?:course|courses|lesson|lessons|phase|phases|day|days|unit|units|hand|step|observation|chapter|level|levels|tier|tiers|page|round|curso|cursos|lecci[oó]n|lecciones|fase|fases|d[ií]a|d[ií]as|unidad|unidades|mano|paso|observaci[oó]n|cap[ií]tulo|nivel|niveles|p[aá]gina|ronda)\s*$/i;
+const LABEL_WORDS = /(?<!\p{L})(?:course|courses|lesson|lessons|phase|phases|day|days|unit|units|hand|step|observation|chapter|level|levels|tier|tiers|page|round|curso|cursos|lecci[oó]n|lecciones|fase|fases|d[ií]a|d[ií]as|unidad|unidades|mano|paso|observaci[oó]n|cap[ií]tulo|nivel|niveles|p[aá]gina|ronda)\s*$/iu;
 
 /**
  * Figures in a passage that an activity may alter: plain quantities, not
@@ -490,7 +490,7 @@ export function alterableFigures(text) {
     if (/^(?:[so](?![\p{L}])|[so]?\+)/u.test(after)) continue;
     // Names such as 3-bet, 6-max, 15-to-1 or 5-high are words, not quantities.
     if (/^[-–](?:bet\w*|to\b|max\b|handed\b|way\b|high\b|low\b|gap\w*|cards?\b|of\b|in\b|on\b)/i.test(after)) continue;
-    if (LABEL_WORDS.test(before.slice(-14))) continue;
+    if (LABEL_WORDS.test(before.slice(-20))) continue;
     // A list number ("4. Button") or a ratio's other side ("15-to-1").
     if (!before.trim() && /^[.)]\s/.test(after)) continue;
     if (/(?:^|[^\p{L}])(?:to|a)[-–]$/iu.test(before)) continue;

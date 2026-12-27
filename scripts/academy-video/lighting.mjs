@@ -5,6 +5,7 @@ import {blocking} from './direction.mjs';
 // Offline stage. The gilt shell splits into individually rotating facets.
 // Keep the entire debris field behind the plane of the lesson cards.
 export function lightStage(shot,beats,duration){
+  shot=shot.forBeats?.(beats.length)??shot;
   const {codes,frame}=blocking(shot,beats,duration);
   return {codes, mount({world,own,camera,hero,background,key,edge,flash,glow,arcs,streaks,
     bokeh,shards,bodies,inserts,rims,marker,cards,lights,symbol,gold,silver}){
@@ -172,7 +173,33 @@ export function lightStage(shot,beats,duration){
         banks.push(chips);
       }
     }
+    let contactPlaque;
+    if(shot.inscription){
+      contactPlaque=new T.Group();
+      const canvas=document.createElement('canvas');
+      canvas.width=1536;canvas.height=512;
+      const c=canvas.getContext('2d');
+      const ink=c.createLinearGradient(0,0,0,512);
+      ink.addColorStop(0,'#1d5285');ink.addColorStop(.47,'#071831');ink.addColorStop(1,'#112d4f');
+      c.fillStyle=ink;c.fillRect(0,0,1536,512);
+      c.textAlign='center';c.textBaseline='middle';
+      shot.inscription.forEach((text,n)=>{
+        c.fillStyle=n?'#aadeff':'#ffffff';
+        c.font=n?'600 114px Arial':'bold 155px Arial';
+        c.fillText(text,768,n?355:164,1450);
+      });
+      const map=own(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;
+      const face=new T.Mesh(own(new T.PlaneGeometry(4.8,1.6)),own(new T.MeshBasicMaterial({map,toneMapped:false})));
+      face.position.z=.111;
+      contactPlaque.add(new T.Mesh(own(new T.BoxGeometry(4.91,1.71,.22)),silver),face);
+      contactPlaque.position.y=.4;world.add(contactPlaque);
+    }
     function playTable(i,p,burst){
+      if(contactPlaque){
+        contactPlaque.scale.setScalar(burst);
+        contactPlaque.rotation.y=.2*Math.sin((i+p)*1.4);
+        contactPlaque.rotation.x=.065*Math.cos(i+p);
+      }
       const labels=shot.table?.(i,p,beats.length);
       rig.visible=!!labels;
       if(labels){
@@ -208,7 +235,7 @@ export function lightStage(shot,beats,duration){
       const body=own(new T.CylinderGeometry(.52,.52,.099,64));
       const ring=own(new T.TorusGeometry(.478,.012,6,48));
       const line=own(new T.MeshStandardMaterial({color:0xe4f1ff,metalness:.54,roughness:.23}));
-      const colors={1:0xe1e5eb,2:0x154cab,5:0xbe1029,10:0x168884,25:0x007a50,100:0x10151e};
+      const colors={0.5:0x358ac6,1:0xe1e5eb,2:0x154cab,5:0xbe1029,10:0x168884,25:0x007a50,100:0x10151e,500:0x147e91,1000:0x2345b8};
       const finishes=new Map();
       for(const [value,color] of Object.entries(colors)){
         finishes.set(+value,own(new T.MeshPhysicalMaterial({color,clearcoat:.5,roughness:.44})));
@@ -265,7 +292,7 @@ export function lightStage(shot,beats,duration){
             canvas.width=512;canvas.height=128;
             const c=canvas.getContext('2d');
             c.font='bold 90px Arial';c.textAlign='center';c.textBaseline='middle';
-            c.fillStyle='#dbf4ff';c.fillText(value,256,64);
+            c.fillStyle='#dbf4ff';c.fillText(value,256,64,492);
             const map=own(new T.CanvasTexture(canvas));
             map.colorSpace=T.SRGBColorSpace;
             const legend=new T.Mesh(own(new T.PlaneGeometry(1.3,.325)),own(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false})));
