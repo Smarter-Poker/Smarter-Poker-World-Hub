@@ -230,6 +230,7 @@ test('owner surfaces stay behind admin auth and never rewrite the ledger', () =>
   assert.match(tables, /CREATE TABLE public\.micro_task_partner_kills/);
   assert.doesNotMatch(tables, /CREATE FUNCTION/);
   assert.doesNotMatch(tables, /ON TABLE/);
+  assert.doesNotMatch(tables.replace(/--[^\n]*/g, ' '), /\btables\b/);
   assert.match(killFn, /CREATE FUNCTION public\.fn_micro_task_set_partner_kill/);
   assert.match(killFn, /already exists/);
   assert.doesNotMatch(killFn, /CREATE OR REPLACE FUNCTION/);

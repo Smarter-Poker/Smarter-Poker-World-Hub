@@ -124,7 +124,7 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.micro_task_partner_kills', 'SELECT')
      OR has_table_privilege('service_role', 'public.micro_task_partner_kill_audit', 'DELETE')
      OR has_table_privilege('service_role', 'public.micro_task_partner_kill_audit', 'UPDATE') THEN
-    RAISE EXCEPTION 'post-apply failed: kill switch tables are not server-only';
+    RAISE EXCEPTION 'post-apply failed: kill switch relations are not server-only';
   END IF;
 END $$;
 

@@ -135,7 +135,7 @@ export default function MicroTaskOwnerOpsPage() {
 
         <section>
           <h2>Partner Kill Switch</h2>
-          <p>A killed partner disappears from Earn Diamonds at once. The Player Survey cannot be killed.</p>
+          <p>A Killed Partner Disappears From Earn Diamonds At Once. The Player Survey Cannot Be Killed.</p>
           <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
             <table>
               <thead>
