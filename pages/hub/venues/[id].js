@@ -3268,8 +3268,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               }}
             >
               <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
-                Own Or Manage {venue.name}? Update Your Live Schedule Free Or Embed A Verified Widget On Your Site.
+                Own Or Manage {venue.name}? Claim Or Update This Room, Then Embed A Free Widget On Your Site.
               </span>
+              <Link
+                href={`/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id || ''))}`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Claim Or Update This Room
+              </Link>
               <Link
                 href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
                 style={{
@@ -3280,7 +3292,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   whiteSpace: 'nowrap',
                 }}
               >
-                Claim Listing &amp; Get Free Embed
+                Get Free Embed
               </Link>
             </div>
 

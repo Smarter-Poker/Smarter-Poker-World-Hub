@@ -6,6 +6,7 @@ import { cityTitleToSlug, citySlugToTitle } from '../../../../../src/lib/home-ga
 import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
@@ -67,7 +68,13 @@ export async function getServerSideProps({ params, req, res, query }) {
       venues: result.venues,
       excludePath: canonicalPath,
     }).catch(() => []);
-    return { props: { ...result, state, city: canonicalCity, searchLinks } };
+    const locationIntro = pokerNearMeLocationIntro({
+      city: canonicalCity,
+      stateName: state.name,
+      stateCode: state.code,
+      venues: result.venues,
+    });
+    return { props: { ...result, state, city: canonicalCity, locationIntro, searchLinks } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
@@ -87,7 +94,9 @@ export default function PokerCityPage({ state, city, ...props }) {
         `Poker Rooms In ${city}, ${state.code}`,
         `Poker Rooms In ${city}`,
       ])}
-      description={`Find Casino Poker Rooms And Cardrooms In ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
+      description={props.locationIntro?.venueCount
+        ? `${props.locationIntro.venueCount} Poker Rooms In ${city}, ${state.code}. ${((props.locationIntro.stakes || []).slice(0, 3).join(', ') || (props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
+        : `Find Casino Poker Rooms And Cardrooms In ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
       canonical={venueLocationCanonical(state.code, city)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>

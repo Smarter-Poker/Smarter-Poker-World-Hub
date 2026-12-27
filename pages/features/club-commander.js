@@ -42,7 +42,7 @@ function ClubCommanderFeaturePage() {
       canonical="/features/club-commander"
       gaps={gaps}
       badgeText="First Month $1"
-      primaryCtaText="Launch Club Commander"
+      primaryCtaText="Add Your Club"
       primaryCtaHref="/hub/commander"
       secondaryCtaText="View Plain Text Spec"
       secondaryCtaHref="/features/club-commander.md"

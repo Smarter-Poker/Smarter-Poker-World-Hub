@@ -49,8 +49,8 @@ function HomePokerGamesPage() {
         canonical="/features/home-poker-games"
         gaps={gaps}
         badgeText="Free For Hosts And Players"
-        primaryCtaText="Explore Home Poker Games"
-        primaryCtaHref="/hub/home-games"
+        primaryCtaText="Host A Game"
+        primaryCtaHref="/hub/home-games/host-guide"
         secondaryCtaText="View Plain Text Spec"
         secondaryCtaHref="/features/home-poker-games.md"
         markdownUrl="https://smarter.poker/features/home-poker-games.md"

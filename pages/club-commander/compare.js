@@ -237,6 +237,19 @@ export default function ClubCommanderComparePage() {
         <CompetitorSources checked={CHECKED} />
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
+          <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Club Commander Vs Spreadsheets And Group Chats</h2>
+          <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            This Comparison Uses Only What Club Commander Does And What A Spreadsheet Or Group Chat Does. It Makes No Claim About Other Software Brands.
+          </p>
+          <ul style={{ color: '#cbd5e1', lineHeight: 1.6 }}>
+            <li>Club Commander Keeps One Live Waitlist Players Can Join From A Phone. A Spreadsheet Or Group Chat Needs Someone To Edit The List.</li>
+            <li>The Floor Can Text A Player When A Seat Opens. A Chat Thread Relies On Someone Seeing The Message In Time.</li>
+            <li>A Browser Clock Can Drive A TV Display. A Spreadsheet Does Not Run Levels Or Breaks.</li>
+            <li>A Spreadsheet And A Group Chat Have No Software Fee. They Also Have No Shared Live List.</li>
+          </ul>
+        </section>
+
+        <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
           <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Operator Comparison FAQ</h2>
           {FAQS.map((f) => (
             <div key={f.q} style={{ marginBottom: 14 }}>

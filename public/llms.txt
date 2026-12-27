@@ -519,6 +519,18 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **All 25 Canonical Hand-Vs-Hand Matchups**: https://smarter.poker/learn/matchups/aa-vs-kk | https://smarter.poker/learn/matchups/aks-vs-qq | https://smarter.poker/learn/matchups/jj-vs-ako | https://smarter.poker/learn/matchups/qq-vs-aks | https://smarter.poker/learn/matchups/aa-vs-aks | https://smarter.poker/learn/matchups/kk-vs-aks | https://smarter.poker/learn/matchups/tt-vs-aqo | https://smarter.poker/learn/matchups/99-vs-aks | https://smarter.poker/learn/matchups/88-vs-ako | https://smarter.poker/learn/matchups/77-vs-aks | https://smarter.poker/learn/matchups/22-vs-ako | https://smarter.poker/learn/matchups/aks-vs-aqo | https://smarter.poker/learn/matchups/ako-vs-aqs | https://smarter.poker/learn/matchups/kk-vs-qq | https://smarter.poker/learn/matchups/qq-vs-jj | https://smarter.poker/learn/matchups/jj-vs-tt | https://smarter.poker/learn/matchups/aks-vs-jts | https://smarter.poker/learn/matchups/aa-vs-72o | https://smarter.poker/learn/matchups/aa-vs-jts | https://smarter.poker/learn/matchups/qq-vs-ako | https://smarter.poker/learn/matchups/tt-vs-aks | https://smarter.poker/learn/matchups/aqs-vs-jj | https://smarter.poker/learn/matchups/kqs-vs-ajo | https://smarter.poker/learn/matchups/66-vs-ako | https://smarter.poker/learn/matchups/55-vs-kts
 - **All 10 Major Tournament Series Strategy Guides**: https://smarter.poker/poker-series/guides/wsop-las-vegas | https://smarter.poker/poker-series/guides/wpt-world-championship | https://smarter.poker/poker-series/guides/wsop-circuit | https://smarter.poker/poker-series/guides/mspt-mid-states-poker-tour | https://smarter.poker/poker-series/guides/rgps-rungood-poker-series | https://smarter.poker/poker-series/guides/seminole-hard-rock-poker-open | https://smarter.poker/poker-series/guides/borgata-poker-open | https://smarter.poker/poker-series/guides/wynn-millions-classic | https://smarter.poker/poker-series/guides/venetian-deepstack-championship | https://smarter.poker/poker-series/guides/texas-card-house-lodge-championship
 
+## Round 2 Discovery Pages
+
+- Poker Near Me Claim Or Update This Room: https://smarter.poker/hub/poker-near-me/claim-venue
+- Host A Game: https://smarter.poker/hub/home-games/host-guide
+- Find Us On Smarter.Poker Widgets: https://smarter.poker/club-commander/badges
+- Public Poker Clubs: https://smarter.poker/features/private-poker-clubs
+- Club Commander Vs Spreadsheets And Group Chats: https://smarter.poker/club-commander/compare
+- Club Commander Pricing FAQ: https://smarter.poker/club-commander/pricing
+- Example State Directory: https://smarter.poker/hub/poker-near-me/in/nv
+- Example City Directory: https://smarter.poker/hub/poker-near-me/in/nv/las-vegas
+- Example Venue Profile: https://smarter.poker/hub/venues/2499
+
 ## Live Poker Near Me & Machine-Readable Feeds
 
 - **US Poker Rooms Directory (500+ Live Rooms, Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in (Raw Markdown: https://smarter.poker/hub/poker-near-me/in?format=md)

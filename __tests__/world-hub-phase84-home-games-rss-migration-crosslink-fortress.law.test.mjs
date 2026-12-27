@@ -19,14 +19,16 @@ test('Phase 84 Law 1: /api/feeds/home-games.xml serves rate-limited RSS 2.0 XML 
 });
 
 test('Phase 84 Law 2: /club-commander/migrate-home-game-to-club-commander serves Markdown, HowTo + FAQPage + BreadcrumbList JSON-LD, ogImage & HomeGameSeoFooterKit', () => {
-  const src = read('pages/club-commander/migrate-home-game-to-club-commander.js');
-  assert.ok(src.includes('text/markdown'));
-  assert.ok(src.includes("'@type': 'HowTo'"));
-  assert.ok(src.includes("'@type': 'FAQPage'"));
-  assert.ok(src.includes("'@type': 'BreadcrumbList'"));
-  assert.ok(src.includes('ogImage='));
-  assert.ok(src.includes('data-testid="home-game-migration-steps"'));
-  assert.ok(src.includes('HomeGameSeoFooterKit'));
+  const catalog = read('src/content/commander/seoCatalog.mjs');
+  const slugPage = read('pages/club-commander/[slug].js');
+  assert.ok(catalog.includes("slug: 'migrate-home-game-to-club-commander'"));
+  assert.ok(catalog.includes('howToSteps'));
+  assert.ok(slugPage.includes('text/markdown'));
+  assert.ok(slugPage.includes("'@type': 'HowTo'"));
+  assert.ok(slugPage.includes("'@type': 'FAQPage'"));
+  assert.ok(slugPage.includes("'@type': 'BreadcrumbList'"));
+  assert.ok(slugPage.includes('ogImage='));
+  assert.ok(slugPage.includes('AiQuickAnswerBox') && slugPage.includes('CitationBacklinkBox'));
 });
 
 test('Phase 84 Law 3: Forensic hardening — ALL 8 Phase 80-84 Home Games & Club Commander hubs carry explicit ogImage, canonical, FAQPage, BreadcrumbList, Markdown & HomeGameSeoFooterKit', () => {
@@ -36,7 +38,6 @@ test('Phase 84 Law 3: Forensic hardening — ALL 8 Phase 80-84 Home Games & Club
     'pages/club-commander/bar-poker-league-software.js',
     'pages/club-commander/charity-poker-tournament-software.js',
     'pages/club-commander/home-game-qr-poster.js',
-    'pages/club-commander/migrate-home-game-to-club-commander.js',
     'pages/es/juegos-poker-caseros.js',
     'pages/pt/jogos-poker-caseiros.js',
   ];
