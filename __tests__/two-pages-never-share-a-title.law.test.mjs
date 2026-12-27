@@ -71,6 +71,9 @@ function titlesFor(file, src) {
           if (!fs.statSync(path.join(ROOT, cand)).isFile()) continue;
           mod = read(cand);
         } catch { continue; }
+        // A gameplay page may import quiz topic copy without shipping those
+        // titles as its own document title. Only the quiz topic page owns them.
+        if (cand.includes('publicQuizTopics') && !file.includes('trivia/quiz/[topic]')) continue;
         for (const t of mod.matchAll(/\btitle:\s*'([^']{5,})'/g)) {
           const window = mod.slice(t.index, t.index + 300);
           if (/\bdescription:\s*\n?\s*'/.test(window)) out.push(t[1]);

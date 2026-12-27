@@ -9,12 +9,12 @@
  * Club Share & Invite codes are 7 characters. These codes are 8, so the two
  * invite systems do not claim each other's links.
  *
- * Chips are play chips. Nothing here states a cash value.
+ * Chips have no cash value. Nothing here states a cash value.
  */
 
 export const REFERRAL_BONUS_CHIPS = 1000;
 export const ARENA_INVITE_STORAGE_KEY = 'sp-arena-friend-invite';
-export const ARENA_INVITE_BANNER = 'Friend Invite: 1,000 Play Chips After Your First Hand';
+export const ARENA_INVITE_BANNER = 'Friend Invite: 1,000 Chips After Your First Hand';
 export const REFERRER_SOURCE = 'arena_referral_referrer';
 export const REFEREE_SOURCE = 'arena_referral_referee';
 

@@ -20,6 +20,7 @@ import {
   readThroughPokerNewsCache,
 } from '../news/pokerNewsCache.mjs';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.js';
+import { publicHubSitemapEntries } from './publicHubRoutes.mjs';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../trivia/tournamentReleaseControl.mjs';
@@ -683,7 +684,9 @@ ${sitemapLastmodLine(s.lastmod)}  </sitemap>`
 }
 
 export function buildStaticCoreUrls(today = new Date().toISOString().slice(0, 10)) {
-  return STATIC_PAGES;
+  const listed = new Set(STATIC_PAGES.map((page) => page.path));
+  const catalogHubPages = publicHubSitemapEntries().filter((page) => !listed.has(page.path));
+  return [...STATIC_PAGES, ...catalogHubPages];
 }
 
 export async function buildWireEditionUrls(wireCampaignRows) {

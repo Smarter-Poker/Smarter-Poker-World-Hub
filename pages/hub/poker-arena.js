@@ -1,15 +1,15 @@
-import Head from 'next/head';
+import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import InviteFriendsCard from '../../src/components/growth/InviteFriendsCard';
 
 export default function PokerArenaInvitesPage() {
     return (
         <>
-            <Head>
-                <title>Invite Friends - Poker Arena | Smarter.Poker</title>
-                <meta name="description" content="Invite friends to Smarter.Poker Club Arena private poker clubs, free daily tournaments, and zero-rake practice tables." />
-                <link rel="canonical" href="https://smarter.poker/hub/poker-arena" />
-            </Head>
+            <SEOHead
+                title="Invite Friends To Poker Arena"
+                description="Invite Friends To Smarter.Poker Poker Arena Private Clubs, Free Daily Tournaments, And Practice Tables. No Buy-In Necessary."
+                canonical="/hub/poker-arena"
+            />
             <UniversalHeader />
             <main style={{
                 minHeight: '100vh',
@@ -20,9 +20,9 @@ export default function PokerArenaInvitesPage() {
             }}
             >
                 <div style={{ width: '100%', maxWidth: 560 }}>
-                    <p style={{ margin: '0 0 8px', color: 'var(--sd-silver-dim, #9fbacc)', fontSize: 13 }}>
-                        Poker Arena
-                    </p>
+                    <h1 style={{ margin: '0 0 8px', color: 'var(--sd-white, #f4f8ff)', fontSize: 28, lineHeight: 1.2 }}>
+                        Invite Friends To Poker Arena
+                    </h1>
                     <InviteFriendsCard />
                     <p style={{ margin: '16px 0 0' }}>
                         <a href="/hub/club-arena" style={{ color: 'var(--sd-ice, #86daff)', fontWeight: 700 }}>

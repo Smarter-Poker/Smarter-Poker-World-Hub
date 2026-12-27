@@ -38,7 +38,7 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
     path: '/hub/home-games',
     name: 'Smarter.Poker Home Games',
     description:
-        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play, No Real-Money Gambling.',
+        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play, No Buy-In Necessary.',
     trail: [['Hub', '/hub'], ['Home Games', '/hub/home-games']],
     faqs: HOME_GAMES_FAQS,
 });
@@ -672,7 +672,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Buy-In Necessary."
                 canonical="/hub/home-games"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}

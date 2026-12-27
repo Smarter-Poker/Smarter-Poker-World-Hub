@@ -78,8 +78,8 @@ test('the public half asks for nothing', () => {
   }
   // JSX wraps the sentence across lines, so compare on collapsed whitespace.
   const flat = src.replace(/\s+/g, ' ');
-  assert.ok(flat.includes('There Is No Real-Money Gambling On Smarter.Poker'),
-    'it repeats what the platform is not');
+  assert.ok(flat.includes('Smarter.Poker Itself') && flat.includes('Free To Play'),
+    'it repeats that Smarter.Poker is free to play');
   assert.ok(flat.includes('No Cash Value'), 'and what the chips are');
 });
 
