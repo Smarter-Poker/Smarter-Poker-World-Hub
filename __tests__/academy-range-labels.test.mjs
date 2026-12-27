@@ -107,7 +107,7 @@ test('lesson-3-1-2: each tier list counts to its printed share and the tiers par
   const seen = new Set();
   let listed = 0;
   for (const tier of [1, 2, 3, 4]) {
-    const text = bullet(lesson, 0, `Tier ${tier} - `);
+    const text = bullet(lesson, 0, `Tier ${tier}, `);
     const [printed] = printedRange(text);
     // The hand list sits between the label's colon and the first full stop.
     const list = text.slice(text.indexOf('):') + 2).split('. ')[0];
@@ -119,7 +119,7 @@ test('lesson-3-1-2: each tier list counts to its printed share and the tiers par
     listed += comboCount(hands);
     assertNear(pctOf(hands), printed, `Tier ${tier}`);
   }
-  const tier5 = bullet(lesson, 0, 'Tier 5 - ');
+  const tier5 = bullet(lesson, 0, 'Tier 5, ');
   const [printed5] = printedRange(tier5);
   assert.match(tier5, /Everything else/);
   assertNear(((TOTAL_COMBOS - listed) / TOTAL_COMBOS) * 100, printed5, 'Tier 5 (everything not listed)');

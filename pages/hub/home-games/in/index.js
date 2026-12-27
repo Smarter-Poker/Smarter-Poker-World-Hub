@@ -38,7 +38,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = serviceRoleKeyOrNull('page:hub/home-games/in/index');
-  const unavailableProps = { states: [], totalGames: 0 };
+  const unavailableProps = { states: [], totalGames: 0, publicGames: [] };
   if (!url || !key) {
     console.warn('[home-games/in] Supabase configuration unavailable');
     return homeGameDirectoryUnavailable(res, unavailableProps);
@@ -58,7 +58,7 @@ export async function getServerSideProps({ req, res, query }) {
   // (b) it's already indexed by page_type.
   const pageResult = await fetchAllHomeGameDirectoryRows((from, to) => supabase
     .from('social_pages')
-    .select('id, location_state, location_city, linked_entity_id')
+    .select('id, slug, name, location_state, location_city, linked_entity_id')
     .eq('page_type', 'home_game')
     .eq('is_public', true)
     .not('location_state', 'is', null)
@@ -87,6 +87,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   const byState = new Map();
   let visibleTotal = 0;
+  const visiblePages = [];
   for (const p of pages || []) {
     const code = String(p.location_state || '').toUpperCase();
     if (!US_STATES_BY_CODE[code]) continue;
@@ -96,7 +97,10 @@ export async function getServerSideProps({ req, res, query }) {
     visibleTotal += 1;
     if (p.location_city) rec.cities.add(p.location_city);
     byState.set(code, rec);
+    visiblePages.push(p);
   }
+  const { publicHomeGameLinks } = await import('../../../../src/lib/home-games/publicHomeGameLinks.mjs');
+  const publicGames = publicHomeGameLinks(visiblePages);
 
   const states = Array.from(byState.values())
     .map(r => ({
@@ -136,12 +140,13 @@ export async function getServerSideProps({ req, res, query }) {
       // Only the games a visitor can actually reach — this is the number the
       // hero copy calls "active poker home games".
       totalGames: visibleTotal,
+      publicGames,
       directoryUnavailable: false,
     },
   };
 }
 
-export default function HomeGamesByStateIndex({ states, totalGames, directoryUnavailable = false }) {
+export default function HomeGamesByStateIndex({ states, totalGames, publicGames = [], directoryUnavailable = false }) {
   // 53 characters here, 69 once SEOHead appends the site name, and a search
   // result cut it at "Find a Home" (AEO phase 3, 2026-09-17).
   const pageTitle = 'Poker Home Games By State And City';
@@ -274,6 +279,19 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
                 <>No Active Home Games Listed Yet. Be The First To Host In Your Area.</>
               )}
             </p>
+            {publicGames.length > 0 && (
+              <nav aria-label="Public Home Games" className="mt-6">
+                <h2 className="text-xl font-semibold mb-3">Public Home Games</h2>
+                <ul>
+                  {publicGames.map((game) => (
+                    <li key={game.slug}>
+                      <Link href={game.href} className="text-[#86DAFF] hover:text-white">{game.name}</Link>
+                      {game.city || game.state ? ` · ${[game.city, game.state].filter(Boolean).join(', ')}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/hub/home-games"

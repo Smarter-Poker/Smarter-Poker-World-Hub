@@ -80,7 +80,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       myth: 'Tengo que usar mis dos cartas privadas.',
       truth: 'Tus mejores cinco pueden incluir cero, una o dos cartas privadas.',
     },
-    beginnerTrap: 'Los corazones y los diamantes son rojos. Lee la figura de la carta, no su color, antes de decir su palo.',
+    beginnerTrap: 'En la baraja de la Academia, los corazones son rojos y los diamantes azules. Reconoce el palo por el símbolo.',
     proTip: 'Di en voz alta las cinco cartas con las que te quedas, empezando por el valor más alto.',
     quickCheck: {
       prompt: 'Tienes A♣ 4♦. Las cinco cartas comunitarias son A♥ K♠ K♦ 7♣ 2♠. ¿Qué cartas forman tu mano?',
@@ -314,7 +314,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         ],
         bullets: [
           'Pasar primero y luego subir cuando alguien apuesta se llama check-raise (pasar y subir). Está permitido en salas, torneos y juegos en línea.',
-          'Di toda tu acción de una vez: "subo a 20". Decir "igualo tus 10 y subo 10" o agregar fichas en dos movimientos separados es una apuesta en cadena (string bet), y el repartidor puede dejarte solo con el igualar.',
+          'Di «subo a 20» antes de mover las fichas. Si dices «igualo» primero, te comprometes a igualar. Si subes sin hablar, coloca todo el importe de una vez. Igualar en silencio y luego añadir más fichas es una apuesta en cadena (string bet).',
         ],
       },
     ],
@@ -422,7 +422,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         ],
         bullets: [
           'Escalera: cinco valores seguidos de palos mezclados. 9♠ 8♦ 7♣ 6♥ 5♠ es una escalera al nueve. Gana la de carta más alta.',
-          'Color: cinco cartas del mismo palo que no van en orden. A♥ J♥ 9♥ 5♥ 2♥ es un color al as. Los corazones y los diamantes son rojos, así que compara la figura de cada carta, no el color. Compara primero la carta más alta, luego la siguiente, hasta la quinta.',
+          'Color: cinco cartas del mismo palo que no van en orden. A♥ J♥ 9♥ 5♥ 2♥ es un color al as. Aquí los corazones son rojos y los diamantes azules. En una baraja tradicional ambos son rojos. Fíjate en el símbolo. Compara primero la carta más alta, luego la siguiente, hasta la quinta.',
           'Full house: tres de un valor más dos de otro. K♠ K♦ K♣ 6♥ 6♠ es full de reyes con seises: di primero el valor del trío y luego el del par. Compara primero la parte del trío.',
           'Póker, también llamado cuatro iguales (quads): las cuatro cartas de un valor más un kicker, como en J♠ J♥ J♦ J♣ A♠. La baraja tiene una jota de cada palo, así que el póker usa todas.',
           'Escalera de color: cinco cartas seguidas, todas del mismo palo, como en 8♦ 7♦ 6♦ 5♦ 4♦. Es escalera y color en las mismas cinco cartas, así que le gana al póker.',
@@ -1245,7 +1245,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Más Jugadores Detrás De Ti Exigen Una Mano Más Fuerte',
         paragraphs: [
           'Antes del flop, los jugadores que actúan después de ti todavía pueden igualar o subir. Dos cosas mejoran a medida que tu asiento se acerca al botón.',
-          'Primero, quedan menos jugadores detrás de ti. Desde el primer asiento de una mesa de seis jugadores, cinco jugadores todavía tienen cartas por mirar, y cualquiera de ellos puede tener una mano fuerte. En el botón, solo quedan las dos ciegas.',
+          'Primero, quedan menos jugadores detrás de ti. Desde el primer asiento de una mesa de seis jugadores, quedan cinco jugadores por actuar y cualquiera de ellos puede tener una mano fuerte. En el botón, solo quedan las dos ciegas.',
           'Segundo, si subes en el botón y la ciega grande iguala, actúas al final en el flop. Si subes en posición temprana y el botón iguala, el botón actúa después de ti.',
         ],
         bullets: [

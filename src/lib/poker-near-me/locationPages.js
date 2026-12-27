@@ -144,8 +144,16 @@ export async function fetchPokerVenueLocation({ state, city }) {
         })
       : [];
 
+    const siblingCities = city
+      ? aggregateVenueCities(
+          allStateVenues.filter((venue) => cityTitleToSlug(venue.city) !== cityTitleToSlug(city)),
+          state,
+        )
+      : [];
+
     return {
       venues,
+      siblingCities,
       nearbyVenues,
       // Set when the page looked for nearby rooms, so it can say "none within
       // N miles" rather than show nothing or a far-away list.
@@ -187,6 +195,7 @@ export async function fetchPokerVenueLocation({ state, city }) {
     console.warn('[poker-near-me] Location directory fallback failed:', error?.message || error);
     return {
       venues: [],
+      siblingCities: [],
       nearbyVenues: [],
       nearbyRadiusMiles: city ? NEARBY_ROOM_MAX_MILES : null,
       degraded: true,

@@ -28,9 +28,9 @@ function studioTexture(draw) {
 
 // The audio clock drives every transform, including the particles. Scrubbing
 // backwards reconstructs the same frame without integrating a physics loop.
-export async function studio(canvas, plan, backdrop, signal) {
+export async function studio(canvas, plan, backdrop, signal, director) {
   const loader = new T.TextureLoader();
-  const codes = [...new Set(plan.beats.flatMap(beat => beat.cards))];
+  const codes = director?.codes ?? [...new Set(plan.beats.flatMap(beat => beat.cards))];
   const images = await Promise.allSettled([backdrop, ...codes.map(face)].map(path => loader.loadAsync(path)));
   const textures = images.map(item => item.value);
   const resources = new Set(textures.filter(Boolean));
@@ -209,7 +209,7 @@ export async function studio(canvas, plan, backdrop, signal) {
       ctx.fillRect(0,i,512,1);
     }
   }));
-  if(plan.seats){
+  if(!director && plan.seats){
     mesh(pad,new T.CylinderGeometry(1.45,1.45,.31,96),enamel).rotation.x=Math.PI/2;
     mesh(pad,new T.CircleGeometry(1.35,96),new T.MeshStandardMaterial({map:felt,roughness:1}),.16);
     mesh(pad,new T.TorusGeometry(1.4,.063,12,96),silver,.17);
@@ -241,7 +241,7 @@ export async function studio(canvas, plan, backdrop, signal) {
   const grid=new T.Group();
   world.add(grid);
   const cells=[];
-  if(plan.matrix){
+  if(!director && plan.matrix){
     const ranks='AKQJT98765432';
     const board=mesh(grid,new RoundedBoxGeometry(3.44,3.44,.12,3,.06),silver,-.1);
     board.rotation.z=0;
@@ -298,6 +298,8 @@ export async function studio(canvas, plan, backdrop, signal) {
       key.material=matches[i]?blue:enamel;
     });
   };
+  const stage=director?.mount({world,own,camera,hero,background,key,edge,flash,glow,arcs,streaks,
+    bokeh,shards,bodies,inserts,rims,marker,cards,lights,symbol,gold,silver});
   const seed = plan.seed % 997 / 997;
   return (time, reduced) => {
     const t = reduced || time === 0 ? 3 : time;
@@ -341,7 +343,7 @@ export async function studio(canvas, plan, backdrop, signal) {
     const rush = reduced ? 0 : Math.exp(-age*3.6);
     const angle = phase+seed*3;
     const stacked = !!beat.count;
-    pad.visible = !!plan.seats && !focus && !stacked;
+    pad.visible = !director && !!plan.seats && !focus && !stacked;
     pad.position.set(-2,.12,.18);
     pad.rotation.set(-.38+.17*Math.cos(phase),.19*Math.cos(angle),.04*Math.sin(angle));
     hero.visible = !stacked && !pad.visible;
@@ -427,7 +429,8 @@ export async function studio(canvas, plan, backdrop, signal) {
         card.position.z+=.32*Math.sin(angle)+.28*rush;
       }
     });
-    if(plan.matrix)placeChart(beat,t,age,reduced);
+    if(!director && plan.matrix)placeChart(beat,t,age,reduced);
+    stage?.(time);
     renderer.render(world,camera);
     return beat;
   };
