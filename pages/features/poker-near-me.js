@@ -3,12 +3,16 @@ import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayo
 import gaps from '../../src/content/seo/pageOneGaps/poker-near-me.mjs';
 import comparison from '../../src/content/compare/tables/poker-near-me.mjs';
 import facts from '../../src/content/product/facts/poker-near-me.mjs';
+import {
+  POKER_NEAR_ME_FAQS,
+  POKER_NEAR_ME_INTRO,
+  POKER_NEAR_ME_RELATED,
+} from '../../src/content/seo/discoveryFeatureCopy.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
-function PokerNearMeFeaturePage() {
-  // This page's room-count read (its venueStats prop, venueStatsContext).
+function PokerNearMeFeaturePage({ locationCoverage = null }) {
   const { label: roomLabel, stateCount } = useVenueStats();
   const features = [
     {
@@ -17,11 +21,11 @@ function PokerNearMeFeaturePage() {
     },
     {
       title: '800+ Weekly Tournaments',
-      description: 'Start Times And Buy-Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
+      description: 'Start Times And Buy Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
     },
     {
       title: 'Tours And Series',
-      description: 'Dates, Events And Buy-Ins For WSOP, WPT, RunGood, MSPT And Other Series.',
+      description: 'Dates, Events And Buy Ins For WSOP, WPT, RunGood, MSPT And Other Series.',
     },
     {
       title: 'Cash Stakes And Waitlists',
@@ -37,13 +41,13 @@ function PokerNearMeFeaturePage() {
   const howItWorks = [
     {
       step: '1',
-      title: 'Search By City or State',
-      description: 'Find Every Legal Cardroom, Casino, And Home Poker Club Operating Within Driving Distance.',
+      title: 'Search By City Or State',
+      description: 'Find Every Legal Cardroom, Casino And Poker Club Operating Within Driving Distance.',
     },
     {
       step: '2',
-      title: 'Inspect Cash Games & Tournaments',
-      description: 'Check The Games, Stakes, Start Times And Buy-Ins A Room Has Published.',
+      title: 'Inspect Cash Games And Tournaments',
+      description: 'Check The Games, Stakes, Start Times And Buy Ins A Room Has Published.',
     },
     {
       step: '3',
@@ -52,38 +56,32 @@ function PokerNearMeFeaturePage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'How Many Poker Rooms Are Listed on Smarter.Poker?',
-      answer: `Smarter.Poker Lists ${roomLabel} Legal Poker Venues Across ${stateCount} US States.`,
-    },
-    {
-      question: 'Are Tournament Schedules Updated in Real Time?',
-      answer: 'Schedules Come From What Venues And Series Publish: 800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
-    },
-    {
-      question: 'Does Smarter.Poker Charge Cardrooms or Players For Listings?',
-      answer: facts.answer,
-    },
-  ];
+  const faqs = POKER_NEAR_ME_FAQS.map((faq) => (
+    faq.question === 'How Many Poker Rooms Are Listed On Smarter.Poker?'
+      ? { ...faq, answer: `Smarter.Poker Lists ${roomLabel} Legal Poker Venues Across ${stateCount} US States.` }
+      : faq
+  ));
 
   return (
     <FeatureLanderLayout
-      title="Live Poker Rooms and Cardroom Directory"
-      metaTitle="Live Poker Rooms and Cardroom Directory | Smarter.Poker"
+      title="Live Poker Rooms And Cardroom Directory"
+      metaTitle="Live Poker Rooms And Cardroom Directory | Smarter.Poker"
       description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments, With Cash Game Stakes, Series Dates, Hours And Phone Numbers.`}
+      intro={POKER_NEAR_ME_INTRO}
       canonical="/features/poker-near-me"
       gaps={gaps}
-      badgeText={`${roomLabel} Venues & 800+ Weekly Tournaments`}
+      badgeText={`${roomLabel} Venues And 800+ Weekly Tournaments`}
       primaryCtaText="Explore Poker Near Me"
       primaryCtaHref="/hub/poker-near-me/lobby"
-      secondaryCtaText="View Plain-Text Spec"
+      secondaryCtaText="View Plain Text Spec"
       secondaryCtaHref="/features/poker-near-me.md"
       markdownUrl="https://smarter.poker/features/poker-near-me.md"
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
+      relatedLinks={POKER_NEAR_ME_RELATED}
+      locationCoverage={locationCoverage}
     />
   );
 }
@@ -98,7 +96,6 @@ export async function getServerSideProps({ req, res, query }) {
   if (isMarkdownRequested) {
     const { renderPokerNearMeMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
     const { renderWithLiveVenueStats } = await import('../../src/lib/server/venueStats.mjs');
-    // The room counts state one live read (snapshot fallback), as /api/ai/facts does.
     const mdContent = await renderWithLiveVenueStats(renderPokerNearMeMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
@@ -108,10 +105,18 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
+  let locationCoverage = { venueCount: 0, states: [], cities: [] };
+  try {
+    const { fetchPokerVenueLocation } = await import('../../src/lib/poker-near-me/locationPages');
+    const { pokerNearMeLocationCoverage } = await import('../../src/lib/seo/pokerNearMeLocationCoverage.mjs');
+    const result = await fetchPokerVenueLocation({});
+    locationCoverage = pokerNearMeLocationCoverage(result.venues || []);
+  } catch (_) {
+    locationCoverage = { venueCount: 0, states: [], cities: [] };
+  }
   return {
-    props: { venueStats: await getVenueStatsProps() },
+    props: { venueStats: await getVenueStatsProps(), locationCoverage },
   };
 }
 
-// The venueStats prop is the room-count read every component on this page states.
 export default withPageVenueStats(PokerNearMeFeaturePage);

@@ -84,6 +84,6 @@ test('the copy obeys the house rules and does not contradict the landing page', 
   for (const claim of ['Free To Play', 'No Cash Value']) {
     assert.ok(src.includes(claim) || landing.includes(claim), `"${claim}" appears in the shared definitions`);
   }
-  assert.match(src, /Free To Play\./, 'the compliance line is present');
+  assert.match(src, /Free To Play\. No Buy-In Necessary\./, 'the compliance line is present');
   assert.doesNotMatch(src, /18\+|Play Chips|No Real-Money|No Real Money/i, 'banned public phrases stay off hub summaries');
 });
