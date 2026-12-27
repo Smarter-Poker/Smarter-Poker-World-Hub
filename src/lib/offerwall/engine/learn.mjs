@@ -11,6 +11,8 @@
  * for any other. Nobody is counted as a failure in the middle of a long game.
  */
 
+import { qualityDecision } from '../offerQuality.mjs';
+
 export const MIN_LEARN_STARTS = 10;
 export const MIN_SUCCESS_RATE = 0.80;
 /** Judged players and still not one payout: 5 keeps it out of Featured, 10 hides it. */
@@ -40,6 +42,7 @@ export function summarizeOfferActivity(rows) {
       provider,
       offerId,
       firstOpened: new Map(),
+      creditedPlayers: new Set(),
       credits: 0,
       screenouts: 0,
       reversals: 0,
@@ -59,6 +62,8 @@ export function summarizeOfferActivity(rows) {
     if (event === 'credit' || event === 'completion' || (event === 'payout' && Number(row?.diamonds) > 0)) {
       current.credits += 1;
       current.diamonds += Math.max(0, Number(row?.diamonds) || 0);
+      const player = String(row?.user_id || row?.userId || '').trim();
+      if (player) current.creditedPlayers.add(player);
     }
     if (event === 'screened_out') current.screenouts += 1;
     if (event === 'reversal') current.reversals += 1;
@@ -78,6 +83,7 @@ export function summarizeOfferActivity(rows) {
     summaries.push({
       ...item,
       starts: item.firstOpened.size,
+      creditedPlayers: item.creditedPlayers.size,
       successRate,
       screenoutRate: attempts > 0 ? item.screenouts / attempts : null,
       medianMinutes,
@@ -95,30 +101,7 @@ export function judgedStarters(offer, summary, now = Date.now()) {
 }
 
 export function learningDecision(offer, summary, { now = Date.now() } = {}) {
-  if (!summary) return { hide: false, demote: false, reasons: [] };
-  const reasons = [];
-  const judged = judgedStarters(offer, summary, now);
-  const unpaid = !(summary.credits > 0);
-  if (summary.reversals > 0) reasons.push('reversal');
-  if (unpaid && judged >= DEMOTE_UNPAID_STARTERS) reasons.push('no_payout');
-  if (judged >= MIN_LEARN_STARTS && summary.successRate !== null && summary.successRate < MIN_SUCCESS_RATE) {
-    reasons.push('success_below_min');
-  }
-  const claimed = Number(offer?.estimatedMinutes ?? offer?.estimated_minutes);
-  if (
-    summary.medianMinutes !== null
-    && Number.isFinite(claimed)
-    && claimed > 0
-    && summary.medianMinutes > claimed * MAX_TIME_RATIO
-  ) {
-    reasons.push('time_over_claimed');
-  }
-  return {
-    hide: reasons.includes('success_below_min') || reasons.includes('reversal') || reasons.includes('time_over_claimed')
-      || (unpaid && judged >= HIDE_UNPAID_STARTERS),
-    demote: reasons.length > 0,
-    reasons,
-  };
+  return qualityDecision(offer, summary, { now });
 }
 
 export function pickFeaturedOffers(offers, summariesByKey, { surveyCompleted = false } = {}) {

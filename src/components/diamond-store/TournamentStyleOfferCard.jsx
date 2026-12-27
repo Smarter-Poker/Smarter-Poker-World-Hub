@@ -25,6 +25,7 @@ export function TaskReward({ offer }) {
           <span className={styles.effort} data-effort={offer.effort}>{EFFORT_LABELS[offer.effort]}</span>
         ) : null}
         <span>{categoryLabel(offer.category)}{time ? ` · ${time}` : ''}</span>
+        {offer.successLabel ? <span className={styles.tag}>{offer.successLabel}</span> : null}
         {offer.payoutBoosted ? <span className={styles.tag}>Payout Boosted</span> : null}
         {offer.endingSoon ? <span className={styles.tag}>Ending Soon</span> : null}
         {offer.previouslyInstalled ? <span className={styles.tag}>Previously Installed</span> : null}
