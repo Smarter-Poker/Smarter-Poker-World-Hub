@@ -48,14 +48,14 @@
       "size-a-legal-raise",
       "defend-the-big-blind"
     ],
-    "seconds": 37,
+    "seconds": 35,
     "transcript": [
       "When It Is Your Turn, Ask: Has Anyone Bet This Round That I Have Not Matched?",
       "In The Big Blind With Two Chips Posted, Both Opponents Call Two. Nobody Has Raised.",
-      "So You Can Check For Free Or Bet. Never Fold When Checking Is Free.",
+      "Check For Free Or Raise To At Least Four Chips In Total.",
       "Replay It: The Button Raises To Six And The Small Blind Folds.",
-      "Facing A Bet, You Can No Longer Check. You Fold, Call Or Raise.",
-      "Your Posted Two Counts Toward The Call, So Calling Six Costs Just Four More.",
+      "Facing This Raise, You Can No Longer Check. You Fold, Call Or Raise.",
+      "Your Two Chips Count Toward The Call, So You Owe Four More.",
       "In A Later Lesson: The Raise Went From Two To Six, A Jump Of Four.",
       "So The Minimum Re-Raise Adds Four More, To Ten In Total."
     ]
@@ -146,13 +146,13 @@
       "play-from-the-button",
       "hands-by-position"
     ],
-    "seconds": 42,
+    "seconds": 41,
     "transcript": [
       "Your Seat Name Comes From The Dealer Button, Not The Number On Your Chair.",
       "Clockwise From The Button Sit The Small Blind, Big Blind, Under The Gun, Hijack And Cutoff.",
       "After Every Hand The Button Moves One Seat Clockwise, And The Seat Names Move With It.",
-      "Before The Flop, Under The Gun Acts First And The Big Blind Acts Last.",
-      "After The Flop, The Small Blind Acts First And The Button Acts Last On Every Street.",
+      "Under The Gun Acts First. A Raise Can Bring The Action Back Around.",
+      "Here The Small Blind And Button Both Saw The Flop. The Small Blind Acts First.",
       "Acting Last Lets You See Whether The Others Check Or Bet Before You Decide.",
       "Under The Gun Still Has Five Players Behind, So Play Only Your Strongest Hands There.",
       "On The Button Only The Blinds Remain, So You Can Play More Hands When Everyone Folds."
@@ -168,7 +168,7 @@
       "describe-the-board",
       "table-talk"
     ],
-    "seconds": 31,
+    "seconds": 30,
     "transcript": [
       "Suited Hands End With A Lowercase “s”, And Offsuit Hands With A Lowercase “o”.",
       "Calling The Blind Is A Limp. Raising First Is An Open. Re-Raising Is A Three-Bet.",
@@ -176,7 +176,7 @@
       "Jack-Ten-Eight With Two Hearts Is Wet, With Many Draws.",
       "Betting As The Preflop Raiser Is A Continuation Bet.",
       "Mucking Means Folding Face-Down Without Showing.",
-      "A Cooler Is Two Monster Hands Colliding, Where Losing Chips Was Unavoidable."
+      "A Cooler Is A Clash Of Strong Hands Where A Loss Is Hard To Avoid."
     ]
   },
   {
@@ -216,13 +216,13 @@
       "stack-and-count-chips",
       "optional-rules"
     ],
-    "seconds": 40,
+    "seconds": 39,
     "transcript": [
       "Wait Until The Action Reaches Your Seat, And Stay Quiet About Hands You Folded.",
       "Never Mention A Folded Card While Other Players Are Still In The Hand.",
       "Keep Your High-Denomination Chips Visible In Front Of Your Stack.",
-      "A Straddle Is An Optional Extra Blind, Usually Two Big Blinds, Posted Before The Deal.",
-      "You Never Have To Straddle. Ask The Dealer How It Works First.",
+      "A Straddle Is An Extra Blind, Usually Two Big Blinds, Posted Before The Deal.",
+      "Here It Is Optional. Ask The Dealer Whether The Game Requires It.",
       "If An Action Is Unclear, Keep Your Hands Off Your Cards And Say: Floor, Please.",
       "Online, Check That Your Seat Is Highlighted And Read The Amount To Call Before You Tap.",
       "If You Need Longer, Use Your Extra Thinking Time, Called A Time Bank."
@@ -237,14 +237,15 @@
       "price-of-a-call",
       "beyond-one-result"
     ],
-    "seconds": 33,
+    "seconds": 35,
     "transcript": [
       "You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts.",
-      "Nine Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.",
-      "With One Card To Come, Twelve Outs Times Two Is About Twenty-Four Percent.",
+      "Count Nine Hearts And Three Other Fours. Assume These Are Your Only Winning Outs.",
+      "Doubling Twelve Gives A Rough Estimate Of Twenty-Four Percent.",
+      "Twelve Out Of Forty-Six Is Closer To Twenty-Six Percent.",
       "Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip Final Pot.",
       "Twenty Divided By Sixty Means The Price Is Thirty-Three Point Three Percent.",
-      "Twenty-Four Percent Is Below That Price, So Folding Saves Chips In The Long Term.",
+      "With No Further Betting, Folding Saves Chips In The Long Run.",
       "Discipline Beats Chasing Bad Prices."
     ]
   },
@@ -316,11 +317,11 @@
     "topics": [
       "stacks-and-the-pot"
     ],
-    "seconds": 26,
+    "seconds": 27,
     "transcript": [
       "Stack-To-Pot Ratio, Or SPR, Divides The Smaller Active Stack By The Flop Pot.",
       "With Forty Chips Behind And A Twenty-Chip Pot, SPR Is Two.",
-      "At SPR Two, Top Pair Is Happily Committed.",
+      "At This Depth, Top Pair May Be Worth Your Stack Against A Wide Range.",
       "Hold The Same Top Pair With Two Hundred Chips Behind And Twenty In The Pot.",
       "At SPR Ten, Slow Down Against Big Raises, Because Deep Stacks Favor Sets And Two Pair."
     ]
@@ -401,15 +402,15 @@
       "who-to-bluff",
       "decide-on-the-river"
     ],
-    "seconds": 41,
+    "seconds": 42,
     "transcript": [
       "Compare The Turn Card With The Flop. The Flop Has Two Clubs And The Turn Brings A Third.",
       "A Flush Is Now Possible, So Recheck Who Could Have It And Slow Down With One Pair.",
       "Betting Queen-Jack Of Hearts On Ten-Four-Two With Two Hearts Can Win Now If They Fold.",
       "If Called, Any Of Nine Hearts Can Still Make Your Flush. That Bet Is Called A Semi-Bluff.",
-      "On A River With Three Spades, Holding The Ace Of Spades Means Nobody Has The Best Flush.",
-      "That Makes It Your Best Bluff Candidate.",
-      "Never Bluff A Calling Station, A Player Who Will Not Fold.",
+      "With Exactly Three Spades On This Board, Your Ace Blocks The Nut Flush.",
+      "That Makes This A Bluff Candidate If Your Opponent Can Fold A Better Hand.",
+      "Bluff Less Against A Calling Station, A Player Who Rarely Folds.",
       "On The River, Check That Their Flop, Turn And River Story Makes Sense Before You Call."
     ]
   },

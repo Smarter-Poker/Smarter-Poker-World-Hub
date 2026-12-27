@@ -22,6 +22,8 @@ export async function releaseDueHolds(supabase, { userId = null } = {}, { report
       .select('user_id')
       .eq('status', 'held')
       .lte('release_at', new Date().toISOString());
+    // Fraud holds stay until an owner releases or rejects them. The database
+    // release function skips the same rows.
     if (userId) query = query.eq('user_id', userId);
     const { data, error } = await query.order('release_at', { ascending: true }).limit(1000);
     if (error) throw error;

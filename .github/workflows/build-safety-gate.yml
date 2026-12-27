@@ -2004,6 +2004,8 @@ jobs:
             __tests__/the-earn-list-is-one-row-of-keys.law.test.mjs \
             __tests__/micro-tasks-money-audit.law.test.mjs \
             __tests__/micro-tasks-store-privacy-consent.law.test.mjs \
+            __tests__/micro-task-fraud-protection.test.mjs \
+            __tests__/micro-task-fraud-cannot-farm-diamonds.law.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
             __tests__/torox-uses-the-same-publication-path.law.test.mjs \

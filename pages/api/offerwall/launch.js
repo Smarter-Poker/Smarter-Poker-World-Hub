@@ -54,6 +54,7 @@ import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwal
 import { rawOfferId } from '../../../src/lib/offerwall/listedTerms.mjs';
 import { reportLedgerUnreadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 import { refuseOfferLaunch } from '../../../src/lib/offerwall/offerLaunchGate.mjs';
+import { evaluateMicroTaskFraud, startBlockedResponse } from '../../../src/lib/offerwall/fraudGate.mjs';
 
 export const CHARGEBACK_REVERSAL_LIMIT = 3;
 
@@ -344,6 +345,17 @@ export default async function handler(req, res) {
 
   const blocked = await refuseOfferLaunch(supabase, req, { userId: auth.userId, provider, offerId });
   if (blocked) return res.status(blocked.status).json(blocked.body);
+
+  const fraud = await evaluateMicroTaskFraud(supabase, {
+    userId: auth.userId,
+    req,
+    stage: 'launch',
+    provider,
+    offerId,
+  });
+  if (fraud.action === 'block_start') {
+    return res.status(403).json(startBlockedResponse(fraud));
+  }
 
   const survey = isSurveyLink({ provider, offerId });
   const inspected = survey ? { mode: 'frame', frameBlocked: true, hops: 0 } : await inspectOfferLaunch({

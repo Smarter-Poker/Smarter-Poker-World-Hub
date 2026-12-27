@@ -3,6 +3,7 @@ import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import { SCREENOUT_DISCLOSURE } from '../../lib/offerwall/screenout.mjs';
 import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
+import { microTaskDeviceHeaders } from '../../lib/offerwall/deviceId.mjs';
 
 const panelStyle = {
   display: 'grid',
@@ -93,6 +94,7 @@ export default function OfferwallEarnPanel() {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          ...microTaskDeviceHeaders(),
         },
         body: JSON.stringify({
           provider: offer?.provider || provider,

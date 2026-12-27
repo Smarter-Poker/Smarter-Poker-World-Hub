@@ -514,6 +514,7 @@ function ledgerVerdicts(ledgerRows, activityRows) {
       diamonds: Math.max(0, Math.floor(Number(row?.diamonds) || 0)),
       at: row?.created_at || '',
       releaseAt: row?.release_at || null,
+      fraudHold: String(row?.raw_payload?.fraudHold || '') === 'true',
     });
     verdicts.set(key, verdict);
   }
@@ -533,6 +534,7 @@ function ledgerVerdicts(ledgerRows, activityRows) {
       last: last ? last.diamonds : 0,
       at: last ? last.at : '',
       releaseAt: held.map((item) => item.releaseAt).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null,
+      fraudHold: held.some((item) => item.fraudHold),
     });
   }
   return { keyed, verdicts };
@@ -798,6 +800,7 @@ export function buildUserOfferHistory({
         status: held || verdict?.status === 'pending' ? verdict.status : '',
         diamonds: held ? verdict.total : item.payoutDiamonds,
         releaseAt: verdict?.releaseAt || null,
+        fraudHold: verdict?.fraudHold === true,
         ageHours,
         claimSubmitted,
         ownSurvey,

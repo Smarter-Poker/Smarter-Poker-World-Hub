@@ -91,6 +91,10 @@ test('feed, launch, start, privacy, export, and deletion stay wired', () => {
   assert.match(read('pages/api/offerwall/feed.js'), /surveyMatchOptIn/);
   assert.match(read('pages/api/offerwall/launch.js'), /refuseOfferLaunch/);
   assert.match(read('pages/api/offerwall/start.js'), /refuseOfferLaunch/);
+  assert.match(read('pages/api/offerwall/activity.js'), /refuseOfferLaunch/);
+  assert.match(read('pages/api/offerwall/launch.js'), /evaluateMicroTaskFraud/);
+  assert.match(read('pages/api/offerwall/start.js'), /evaluateMicroTaskFraud/);
+  assert.match(read('pages/api/offerwall/activity.js'), /evaluateMicroTaskFraud/);
   assert.match(read('src/lib/offerwall/adapters/cpx.mjs'), /applyCpxMatchParams/);
   assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /filterStoreSafeOffers/);
   assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /storeSafe \? 'store' : 'web'/);

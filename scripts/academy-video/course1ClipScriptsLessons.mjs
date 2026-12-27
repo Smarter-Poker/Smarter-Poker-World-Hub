@@ -351,7 +351,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         { type: 'list', done: 2, items: ['Muck: Fold Face-Down, No Show', 'Cooler: Two Monster Hands Collide'] },
       ], [
         'Mucking Means Folding Face-Down Without Showing.',
-        'A Cooler Is Two Monster Hands Colliding, Where Losing Chips Was Unavoidable.',
+        'A Cooler Is A Clash Of Strong Hands Where A Loss Is Hard To Avoid.',
       ]),
     ],
   },
@@ -423,12 +423,13 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         { type: 'tiles', items: [{ label: 'Hearts Left + Fours That Are Not Hearts', value: '9 + 3 = 12 Outs', tone: 'ice' }] },
       ], [
         'You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts.',
-        'Nine Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.',
+        'Count Nine Hearts And Three Other Fours. Assume These Are Your Only Winning Outs.',
       ]),
       frame('Outs To A Percent', [
-        { type: 'formula', lines: ['12 Outs, 1 Card To Come', '12 x 2 = 24%'] },
+        { type: 'formula', lines: ['12 Outs, 1 Card To Come', '12 / 46 ≈ 26.1%'] },
       ], [
-        'With One Card To Come, Twelve Outs Times Two Is About Twenty-Four Percent.',
+        'Doubling Twelve Gives A Rough Estimate Of Twenty-Four Percent.',
+        'Twelve Out Of Forty-Six Is Closer To Twenty-Six Percent.',
       ]),
       frame('The Bet You Face', [
         { type: 'table', pot: 'Pot: 40 Chips', note: 'Facing A Bet Of 20', board: ['Ks', '9h', '3h', '2c'], seats: [
@@ -441,13 +442,13 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Price Against Chance', [
         { type: 'formula', lines: ['Call 20 For A Final Pot Of 60', '20 / 60 = 33.3%'] },
         { type: 'tiles', items: [
-          { label: 'Your Chance', value: '24%', tone: 'red' },
+          { label: 'Your Chance', value: '26.1%', tone: 'red' },
           { label: 'The Price', value: '33.3%', tone: 'cyan' },
         ] },
-        { type: 'list', done: 1, items: ['24% Is Below 33.3%: Fold'] },
+        { type: 'list', done: 1, items: ['26.1% Is Below 33.3%: Fold'] },
       ], [
         'Twenty Divided By Sixty Means The Price Is Thirty-Three Point Three Percent.',
-        'Twenty-Four Percent Is Below That Price, So Folding Saves Chips In The Long Term.',
+        'With No Further Betting, Folding Saves Chips In The Long Run.',
         'Discipline Beats Chasing Bad Prices.',
       ]),
     ],
@@ -608,14 +609,14 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ], [
         'Stack-To-Pot Ratio, Or SPR, Divides The Smaller Active Stack By The Flop Pot.',
       ]),
-      frame('SPR 2: Committed', [
+      frame('SPR 2: A Short Stack', [
         { type: 'table', start: 50, pot: 'Pot: 20 Chips', note: 'SPR: 40 / 20 = 2', board: ['Ah', '8c', '3d'], seats: [
           seat('', 'You', { hero: true, avatar: 'shark', chips: 40, inPot: 10, heroCards: ['As', 'Jd'] }),
           seat('', 'Opponent', { avatar: 'cowboy', chips: 40, inPot: 10 }),
         ] },
       ], [
         'With Forty Chips Behind And A Twenty-Chip Pot, SPR Is Two.',
-        'At SPR Two, Top Pair Is Happily Committed.',
+        'At This Depth, Top Pair May Be Worth Your Stack Against A Wide Range.',
       ]),
       frame('SPR 10: Slow Down', [
         { type: 'table', start: 210, pot: 'Pot: 20 Chips', note: 'SPR: 200 / 20 = 10', board: ['Ah', '8c', '3d'], seats: [

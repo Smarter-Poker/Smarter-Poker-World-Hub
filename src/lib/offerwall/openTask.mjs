@@ -11,6 +11,7 @@ import {
   isOfferwallGgHostedWallUrl,
   taskLink,
 } from './unifiedEarnFeed.mjs';
+import { microTaskDeviceHeaders } from './deviceId.mjs';
 
 export const PLAYER_SURVEY_PATH = '/hub/player-survey';
 export const TASK_ENDED = 'This Task Has Ended. Please Pick Another One.';
@@ -51,7 +52,7 @@ export async function openTask(offer, { token, outboundPath, fetchImpl = fetch }
   });
   const ask = async (path, init = {}) => {
     const response = await fetchImpl(path, {
-      ...init, headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(typeof window !== 'undefined' && window.Capacitor ? { 'X-Smarter-Native-App': '1' } : {}), ...init.headers },
+      ...init, headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(typeof window !== 'undefined' && window.Capacitor ? { 'X-Smarter-Native-App': '1' } : {}), ...microTaskDeviceHeaders(), ...init.headers },
     });
     const body = (await response.json().catch(() => null)) || {};
     if (response.ok) return { body };
