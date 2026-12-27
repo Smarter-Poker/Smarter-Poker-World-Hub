@@ -1334,7 +1334,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Expected Value (+EV): How Winning Players Keep Score',
         paragraphs: [
-          'Expected value (EV) is the average chip profit or loss a decision generates if you repeated that exact spot thousands of times. A decision with positive EV is called +EV; one with negative EV is -EV. A positive EV means an expected gain in chips, even if you lose this hand.',
+          'Expected value (EV) is the average chip profit or loss a decision generates if you repeated that exact spot thousands of times. A decision with positive EV is called +EV; one with negative EV is -EV. A positive EV means a long-run gain in chips on average, even if you lose this hand.',
           `Formula: EV(Call) = (% Win × Chips You Win) − (% Lose × Chips You Risk). Suppose you face a 50-chip all-in bet into a 100-chip pot on the flop (150 chips in the middle to win) holding a clean 9-out flush draw (${FLUSH_BY_RIVER} to hit by the river). Assume the flush wins and every miss loses:`,
         ],
         bullets: [
@@ -1400,8 +1400,8 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Computing SPR In One Second On The Flop',
         paragraphs: [
-          'SPR stands for stack-to-pot ratio. It is the smaller remaining stack (the effective stack from Lesson 1.3.4) divided by the pot when the flop arrives: SPR = Effective Stack ÷ Flop Pot.',
-          'Why does this one number shape every postflop street? Because the lower the SPR, the easier it is to get all the chips in by the river, which lowers the hand strength needed to commit your stack.',
+          'SPR stands for stack-to-pot ratio. Heads-up, divide the smaller remaining stack by the pot at the start of a street. Here we calculate it on the flop. SPR = Effective Stack ÷ Flop Pot.',
+          'Why does this one number shape every postflop street? At low SPR, fewer bets can put your stack at risk. Whether to commit still depends on the board and the hands your opponent could hold.',
         ],
         bullets: [
           `Low SPR (under 4, e.g., 4-bet pots or short-stack 3-bet pots; 76BB into 49.5BB = SPR ${SPR_4BET_100}): top pair with a good kicker and overpairs (QQ, KK, AA) are usually happy to play for stacks. Speculative draws lose implied odds.`,
@@ -1411,19 +1411,19 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['Ah', 'Kd', 'Kc', '8s', '3d'],
         mathBox: {
           formula: 'SPR = Effective Remaining Stack ÷ Flop Pot Size',
-          inputs: 'With 100BB stacks: a single-raised pot (one raise and a call) leaves 97.5 behind with 5.5 in the pot, a 3-bet pot leaves 91 with 19.5, and a 4-bet pot leaves 76 with 49.5',
+          inputs: 'With 100BB stacks and no fees or antes, the big blind calls a raise to 2.5BB. That leaves 97.5 behind and 5.5 in the pot. If both blinds fold and two other players each put in 9BB or 24BB, the pots are 19.5BB and 49.5BB.',
           result: `Single-raised pot SPR ${SPR_SRP_100} (high), 3-bet pot SPR ${SPR_3BET_100} (medium), 4-bet pot SPR ${SPR_4BET_100} (low)`,
         },
       },
       {
         heading: 'Using SPR To Prevent Costly One-Pair Stack-Offs',
         paragraphs: [
-          'See how SPR clarifies confusing spots: you hold A♥ K♦ on a K♣ 8♠ 3♦ flop. In a 4-bet pot (SPR ' + SPR_4BET_100 + '), getting all-in with top pair top kicker is almost always right; folding it there gives up too much.',
-          `In a deep single-raised pot (SPR ${SPR_SRP_100}), if your opponent check-raises the turn and shoves 80BB on the river, your single pair of kings is usually behind a set or two pair. High SPR usually calls for two pair or better to commit your whole stack.`,
+          'See how SPR clarifies confusing spots: you hold A♥ K♦ on a K♣ 8♠ 3♦ flop. In a 4-bet pot (SPR ' + SPR_4BET_100 + '), you need 37.5% equity to call a shove with no fees. Compare top pair, top kicker against the hands your opponent would shove.',
+          `In a deep single-raised pot (SPR ${SPR_SRP_100}), a tight opponent check-raises the turn and shoves 80BB on the river. If they rarely bluff and never bet a weaker pair this way, fold your pair of kings. High SPR usually calls for two pair or better to commit your whole stack.`,
         ],
         bullets: [
           'Plan your SPR preflop: 3-betting QQ+ and AK lowers the SPR to a level where one big pair plays well.',
-          'Suited connectors and small pairs prefer a high SPR (10+), so your well-hidden strong hands can win big pots.',
+          'Suited connectors and small pairs often benefit from a high SPR (over 10), so your well-hidden strong hands can win big pots.',
           'Calculate SPR with the effective (smaller) stack: extra chips above your opponent’s stack cannot be won or lost.',
         ],
       },

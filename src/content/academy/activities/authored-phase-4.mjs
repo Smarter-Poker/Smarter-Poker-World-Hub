@@ -46,13 +46,13 @@ put('what-the-flop-gave-you', 2, {
     p: 'You hold ace-queen and the flop comes Q-7-2. What do you have?',
     o: ['An overpair', 'Top pair, ace kicker', 'Middle pair', 'A gutshot'],
     x: 'Your queen pairs the highest board card, so this is top pair, and your ace is the kicker.',
-    w: { a: 'An overpair is a pocket pair above every board card. You paired a board card instead.', c: 'Middle pair pairs a lower board card. The queen is the highest card here.', d: 'A gutshot is a straight draw needing one middle rank. You already have a pair.' },
+    w: { a: 'An overpair is a pocket pair above every board card. You paired a board card instead.', c: 'Middle pair pairs a lower board card. The queen is the highest card here.', d: 'No single turn card makes a straight here. You can have a pair and a gutshot on other flops.' },
   },
   es: {
     p: 'Tienes as-dama y el flop sale Q-7-2. ¿Qué tienes?',
     o: ['Un par superior', 'Par mayor, kicker as', 'Par medio', 'Un gutshot'],
     x: 'Tu dama empareja la carta más alta del tablero, así que es par mayor, y tu as es el kicker.',
-    w: { a: 'Un par superior es un par de mano más alto que todo el tablero. Tú emparejaste una carta del tablero.', c: 'El par medio empareja una carta más baja del tablero. La dama es aquí la carta más alta.', d: 'Un gutshot es un proyecto de escalera que necesita un valor del medio. Tú ya tienes un par.' },
+    w: { a: 'Un par superior es un par de mano más alto que todo el tablero. Tú emparejaste una carta del tablero.', c: 'El par medio empareja una carta más baja del tablero. La dama es aquí la carta más alta.', d: 'Aquí ninguna carta del turn completa una escalera. En otros flops puedes tener pareja y gutshot a la vez.' },
   },
 });
 
@@ -63,14 +63,14 @@ put('what-the-flop-gave-you', 3, {
   en: {
     p: 'The flop is 9-6-2. Tap every hand that is an overpair.',
     o: ['Jacks', 'Eights', 'Tens', 'Ace-nine', 'Queens'],
-    x: 'An overpair is a pocket pair higher than every board card. Eights sit below the nine, so they are an underpair.',
-    w: { b: 'Eights are below the 9 on the board, which makes them an underpair.', d: 'Ace-nine pairs the top board card. That is top pair, not a pocket pair.' },
+    x: 'An overpair is a pocket pair higher than every board card. Eights rank below the nine.',
+    w: { b: 'Eights are below the 9 on the board.', d: 'Ace-nine pairs the top board card. That is top pair, not a pocket pair.' },
   },
   es: {
     p: 'El flop es 9-6-2. Toca cada mano que sea un par superior.',
     o: ['Jotas', 'Ochos', 'Dieces', 'As-nueve', 'Damas'],
-    x: 'Un par superior es un par de mano más alto que todas las cartas del tablero. Los ochos están por debajo del nueve, así que son un par inferior.',
-    w: { b: 'Los ochos están por debajo del 9 del tablero, lo que los convierte en un par inferior.', d: 'As-nueve empareja la carta más alta del tablero. Eso es par mayor, no un par de mano.' },
+    x: 'Un par superior es un par de mano más alto que todas las cartas del tablero. Los ochos están por debajo del nueve.',
+    w: { b: 'Los ochos están por debajo del 9 del tablero.', d: 'As-nueve empareja la carta más alta del tablero. Eso es par mayor, no un par de mano.' },
   },
 });
 
@@ -92,11 +92,11 @@ put('what-the-flop-gave-you', 5, {
   type: 'truefalse', answer: 't',
   scenario: { heroCards: ['Ks', 'Qd'], board: ['9c', '5h', '2d'] },
   en: {
-    p: 'With K-Q on 9-5-2 you have no pair and no real draw. Players call this air.',
+    p: 'With K♠ Q♦ on 9♣ 5♥ 2♦ you have no pair or immediate straight or flush draw. Players may call this air.',
     x: 'True. King-high with no pair and no draw is nothing, which players call air.',
   },
   es: {
-    p: 'Con K-Q en 9-5-2 no tienes par ni un proyecto real. Los jugadores lo llaman aire.',
+    p: 'Con K♠ Q♦ en 9♣ 5♥ 2♦ no tienes pareja ni proyecto directo de escalera o color. Los jugadores pueden llamarlo aire.',
     x: 'Verdadero. Rey alto sin par ni proyecto es nada, lo que los jugadores llaman aire.',
   },
 });
@@ -138,16 +138,16 @@ put('what-the-flop-gave-you', 9, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['9h', '9c'], board: ['Kd', '7s', '2h'] },
   en: {
-    p: 'Your nines are an underpair on K-7-2. Which plan fits this bucket?',
+    p: 'You hold pocket nines on K-7-2. Which plan fits this bucket?',
     o: ['Build a big pot', 'Fold to any bet now', 'Keep the pot small'],
-    x: 'An underpair is Bucket 3, medium: keep the pot small and try to reach showdown cheaply.',
-    w: { a: 'Building a big pot is for Bucket 1. With a medium hand, only better hands stay in.', b: 'Weak hands with no pair give up to bets. A medium pair can still win at showdown.' },
+    x: 'Nines on this board fit Bucket 3, medium: keep the pot small and try to reach showdown cheaply.',
+    w: { a: 'Building a big pot is for Bucket 1. A big bet can drive out the weaker hands you beat.', b: 'Weak hands with no pair give up to bets. A medium pair can still win at showdown.' },
   },
   es: {
-    p: 'Tus nueves son un par inferior en K-7-2. ¿Qué plan encaja con esta categoría?',
+    p: 'Tienes un par de nueves en K-7-2. ¿Qué plan encaja con esta categoría?',
     o: ['Hacer un bote grande', 'Retirarte ante cualquier apuesta', 'Mantener el bote pequeño'],
-    x: 'Un par inferior es Categoría 3, media: mantén el bote pequeño e intenta llegar al enfrentamiento final gastando poco.',
-    w: { a: 'Hacer un bote grande es para la Categoría 1. Con una mano media solo siguen las manos mejores.', b: 'Las manos débiles sin par abandonan ante una apuesta. Un par medio todavía puede ganar en el enfrentamiento final.' },
+    x: 'Los nueves en este tablero encajan en la Categoría 3, media: mantén el bote pequeño e intenta llegar al enfrentamiento final gastando poco.',
+    w: { a: 'Hacer un bote grande es para la Categoría 1. Una apuesta grande puede hacer que se retiren las manos que vas ganando.', b: 'Las manos débiles sin par abandonan ante una apuesta. Un par medio todavía puede ganar en el enfrentamiento final.' },
   },
 });
 
@@ -156,13 +156,13 @@ put('what-the-flop-gave-you', 11, {
   en: {
     p: 'Tap the two classic bucket mistakes.',
     o: ['Huge pot with a Bucket 3 hand', 'Small pot with middle pair', 'Checking Bucket 1 again and again', 'Betting a set on the flop'],
-    x: 'A huge pot with a medium hand only gets paid by better hands, and checking a very strong hand again and again lets weaker hands never pay you.',
+    x: 'Big bets with a medium hand can fold out worse hands. Checking a strong hand too often can cost you value.',
     w: { b: 'Keeping the pot small with middle pair is exactly the Bucket 3 plan.', d: 'Betting a set builds the pot, which is the right Bucket 1 plan.' },
   },
   es: {
     p: 'Toca los dos errores clásicos de categoría.',
     o: ['Bote enorme con Categoría 3', 'Bote pequeño con par medio', 'Pasar una y otra vez con Categoría 1', 'Apostar un set en el flop'],
-    x: 'Un bote enorme con una mano media solo lo pagan manos mejores, y pasar una y otra vez con una mano muy fuerte hace que las manos más débiles nunca te paguen.',
+    x: 'Apostar fuerte con una mano media puede expulsar a las manos peores. Pasar demasiado con una mano muy fuerte puede costarte fichas.',
     w: { b: 'Mantener el bote pequeño con par medio es justo el plan de la Categoría 3.', d: 'Apostar un set hace crecer el bote, que es el plan correcto de la Categoría 1.' },
   },
 });
@@ -191,13 +191,13 @@ put('read-the-flop', 2, {
   en: {
     p: 'Tap every flop that is dry.',
     o: ['K-7-2', 'A-8-3', 'J-10-8', 'Q-Q-4', '9-8-6'],
-    x: 'Dry flops have different suits, big gaps between ranks, or a pair on the board. J-10-8 and 9-8-6 are close together with two of a suit.',
+    x: 'The dry examples combine three suits with wide gaps or a widely separated pair and side card. J-10-8 and 9-8-6 are close together with two of a suit.',
     w: { c: 'J-10-8 with two hearts is connected and two-tone: a wet flop.', e: '9-8-6 with two clubs has close ranks and a flush draw: a wet flop.' },
   },
   es: {
     p: 'Toca cada flop que sea seco.',
     o: ['K-7-2', 'A-8-3', 'J-10-8', 'Q-Q-4', '9-8-6'],
-    x: 'Los flops secos tienen palos distintos, grandes huecos entre valores o un par en el tablero. J-10-8 y 9-8-6 tienen valores cercanos y dos cartas de un palo.',
+    x: 'Los ejemplos secos combinan tres palos con valores muy separados o con un par y una tercera carta alejada. J-10-8 y 9-8-6 tienen valores cercanos y dos cartas de un palo.',
     w: { c: 'J-10-8 con dos corazones es conectado y de dos palos: un flop húmedo.', e: '9-8-6 con dos tréboles tiene valores cercanos y proyecto de color: un flop húmedo.' },
   },
 });
@@ -238,7 +238,7 @@ put('read-the-flop', 6, {
   en: {
     p: 'Why are medium hands in more danger on wet flops?',
     o: ['More rival hands are draws or better', 'Pairs never win on wet flops', 'Bets must always be tiny'],
-    x: 'On wet flops more of your opponent’s hands are draws, two pairs and straights, so a medium hand is passed or beaten more often.',
+    x: 'On wet flops your opponent can have more draws, two pair or straights, so a medium hand is passed or beaten more often.',
     w: { b: 'Pairs can still win. They are just in more danger.', c: 'Texture changes bet size, but wet flops do not force tiny bets.' },
   },
   es: {
@@ -286,12 +286,12 @@ put('read-the-flop', 9, {
   type: 'truefalse', answer: 't',
   scenario: { board: ['Ks', '7d', '2c'] },
   en: {
-    p: 'On K♠ 7♦ 2♣, nobody can hold a straight draw or a flush draw.',
-    x: 'True. Three suits and big gaps leave no flush or straight draws, unlike J♥ 10♥ 8♠ where many turns change who is ahead.',
+    p: 'On K♠ 7♦ 2♣, no player can make a straight or flush on the turn.',
+    x: 'True. A backdoor draw needs both the turn and river. On J♥ 10♥ 8♠ a single turn card can complete a straight or flush.',
   },
   es: {
-    p: 'En K♠ 7♦ 2♣, nadie puede tener un proyecto de escalera ni un proyecto de color.',
-    x: 'Verdadero. Tres palos y grandes huecos no dejan proyectos de color ni de escalera, a diferencia de J♥ 10♥ 8♠, donde muchos turns cambian quién va por delante.',
+    p: 'En K♠ 7♦ 2♣, nadie puede completar escalera ni color en el turn.',
+    x: 'Verdadero. Un proyecto backdoor necesita tanto el turn como el river. En J♥ 10♥ 8♠ una carta del turn puede completar escalera o color.',
   },
 });
 
@@ -317,16 +317,16 @@ put('paired-and-single-suit-boards', 3, {
   type: 'choice', answer: 'b',
   scenario: { board: ['6c', '6d', '2h'] },
   en: {
-    p: 'Low paired flop: 6-6-2. Whose range does it suit a little more?',
+    p: 'On 6-6-2, who usually has more hands with trips, a tight early raiser or a big blind who calls widely?',
     o: ['The preflop raiser', 'The preflop caller', 'Exactly even'],
-    x: 'Low paired flops suit the player who called before the flop a little more, because callers play more small cards.',
-    w: { a: 'High paired flops like K-K-4 are the dry ones that favor small bets. Low ones lean to the caller.', c: 'Callers play more small cards, so this board tilts toward them.' },
+    x: 'The big blind can call with more hands containing a six. That increases the chance of trips.',
+    w: { a: 'The raiser can have more big pocket pairs and still have fewer sixes.', c: 'Callers play more small cards, so this board tilts toward them.' },
   },
   es: {
-    p: 'Flop emparejado bajo: 6-6-2. ¿Al rango de quién favorece un poco más?',
+    p: 'En 6-6-2, ¿quién suele tener más tríos, quien abre con pocas manos desde posición inicial o la ciega grande que iguala con muchas?',
     o: ['Quien subió antes del flop', 'Quien igualó antes del flop', 'Exactamente igual'],
-    x: 'Los flops emparejados bajos favorecen un poco más a quien igualó antes del flop, porque quienes igualan juegan más cartas pequeñas.',
-    w: { a: 'Los flops emparejados altos como K-K-4 son los secos que favorecen apuestas pequeñas. Los bajos se inclinan hacia quien igualó.', c: 'Quienes igualan juegan más cartas pequeñas, así que este tablero se inclina hacia ellos.' },
+    x: 'La ciega grande puede igualar con más manos que contienen un seis. Eso aumenta la probabilidad de tener trío.',
+    w: { a: 'Quien sube puede tener más pares grandes y aun así tener menos seises.', c: 'Quienes igualan juegan más cartas pequeñas, así que este tablero se inclina hacia ellos.' },
   },
 });
 
@@ -336,13 +336,13 @@ put('paired-and-single-suit-boards', 5, {
   en: {
     p: 'You hold kings with no spade on a three-spade flop. How do you play them?',
     o: ['Carefully: smaller bets, more checks', 'Bet big every street', 'Fold right away'],
-    x: 'You cannot make a flush yourself, and every spade makes your hand weaker, so use smaller bets, more checks and caution if raised.',
+    x: 'One more spade makes a flush for anyone holding a spade. With no spade, you need both remaining cards to be spades to play a flush on the board.',
     w: { b: 'Big bets on all streets build a pot that flushes are happy to win.', c: 'Kings are still a strong pair. They just need careful play.' },
   },
   es: {
     p: 'Tienes reyes sin pica en un flop de tres picas. ¿Cómo los juegas?',
     o: ['Con cuidado: apuestas pequeñas, más pases', 'Apostar fuerte en cada calle', 'Retirarte ya'],
-    x: 'No puedes hacer color tú mismo y cada pica debilita tu mano, así que usa apuestas más pequeñas, más pases y prudencia si te suben.',
+    x: 'Otra pica da color a quien tenga una pica. Sin picas, necesitas dos picas más para jugar el color del tablero.',
     w: { b: 'Apostar fuerte en todas las calles construye un bote que los colores ganarán encantados.', c: 'Los reyes siguen siendo un par fuerte. Solo necesitan jugarse con cuidado.' },
   },
 });
@@ -352,16 +352,16 @@ put('paired-and-single-suit-boards', 6, {
   scenario: { board: ['9s', '6s', '3s'] },
   cards: { a: ['Ks'], b: ['Ah'], c: ['As'], d: ['Qs'] },
   en: {
-    p: 'Which card in your hand means nobody else can hold the best possible flush?',
+    p: 'Which card in your hand prevents opponents from holding any ace-high flush on this flop?',
     o: ['King of spades', 'Ace of hearts', 'Ace of spades', 'Queen of spades'],
     x: 'With the A♠ in your hand, nobody else can make the ace-high spade flush, the best possible flush.',
-    w: { a: 'The K♠ makes a strong flush, but someone holding the A♠ still beats it.', b: 'The A♥ is not a spade, so it does nothing for the flush.', d: 'The Q♠ leaves both the A♠ and the K♠ for other players.' },
+    w: { a: 'An opponent with A♠ and another spade can still have an ace-high flush.', b: 'The A♥ is not a spade, so it does nothing for the flush.', d: 'The Q♠ leaves both the A♠ and the K♠ for other players.' },
   },
   es: {
-    p: '¿Qué carta en tu mano significa que nadie más puede tener el mejor color posible?',
+    p: '¿Qué carta en tu mano impide que un rival tenga color al as en este flop?',
     o: ['Rey de picas', 'As de corazones', 'As de picas', 'Dama de picas'],
     x: 'Con el A♠ en tu mano, nadie más puede hacer el color de picas al as, el mejor color posible.',
-    w: { a: 'El K♠ hace un color fuerte, pero quien tenga el A♠ todavía le gana.', b: 'El A♥ no es una pica, así que no ayuda al color.', d: 'La Q♠ deja el A♠ y el K♠ para otros jugadores.' },
+    w: { a: 'Un rival con el A♠ y otra pica aún puede tener color al as.', b: 'El A♥ no es una pica, así que no ayuda al color.', d: 'La Q♠ deja el A♠ y el K♠ para otros jugadores.' },
   },
 });
 
@@ -369,13 +369,13 @@ put('paired-and-single-suit-boards', 8, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Kc', 'Kh'], board: ['Ad', '8s', '3c'] },
   en: {
-    p: 'Your kings were an overpair before the flop. An ace lands. How should you treat them now?',
+    p: 'You start with pocket kings. An ace lands on the flop. How should you treat them now?',
     o: ['Bucket 1: build a big pot', 'Medium hand: keep the pot small', 'Air: give up'],
     x: 'Any ace now beats your kings, so treat them as a medium hand and keep the pot small rather than betting big three times.',
     w: { a: 'Kings are not two pair or better, and any ace beats them here.', c: 'A pair of kings still beats many hands. It is not air.' },
   },
   es: {
-    p: 'Tus reyes eran un par superior antes del flop. Sale un as. ¿Cómo los tratas ahora?',
+    p: 'Empiezas con un par de reyes. Sale un as en el flop. ¿Cómo los tratas ahora?',
     o: ['Categoría 1: bote grande', 'Mano media: bote pequeño', 'Aire: abandonar'],
     x: 'Cualquier as ahora gana a tus reyes, así que trátalos como una mano media y mantén el bote pequeño en lugar de apostar fuerte tres veces.',
     w: { a: 'Los reyes no son doble par ni mejor, y aquí cualquier as les gana.', c: 'Un par de reyes todavía gana a muchas manos. No es aire.' },
@@ -487,16 +487,16 @@ put('strongest-possible-hand', 8, {
   en: {
     p: 'You called in the big blind with 8-4 suited. Why does the early raiser rarely hold your hand?',
     pos: 'Big blind',
-    o: ['They would re-raise it', 'It is only one pair', 'A tight early raise folds 8-4'],
-    x: 'You have a straight, and a tight early raise folds hands like 8-4, which is why the big blind holds more straights here.',
-    w: { a: 'A tight early raiser does not play 8-4 at all.', b: '8-4 makes an 8-7-6-5-4 straight on this board, not one pair.' },
+    o: ['They would re-raise it', 'It is only one pair', 'A tight early raiser usually folds 8-4'],
+    x: 'You have a straight, and a tight early raiser usually folds hands like 8-4, which is why the big blind holds more straights here.',
+    w: { a: 'A tight early raiser usually folds 8-4 suited.', b: '8-4 makes an 8-7-6-5-4 straight on this board, not one pair.' },
   },
   es: {
     p: 'Igualaste en la ciega grande con 8-4 del mismo palo. ¿Por qué quien subió desde primera posición rara vez tiene tu mano?',
     pos: 'Ciega grande',
-    o: ['La resubiría', 'Es solo un par', 'Una subida cerrada tira 8-4'],
-    x: 'Tienes escalera, y una subida cerrada desde primera posición tira manos como 8-4, por eso la ciega grande tiene más escaleras aquí.',
-    w: { a: 'Un jugador cerrado en primera posición no juega 8-4 en absoluto.', b: '8-4 hace la escalera 8-7-6-5-4 en este tablero, no un solo par.' },
+    o: ['La resubiría', 'Es solo un par', 'Quien abre pocas manos suele tirar 8-4'],
+    x: 'Tienes escalera, y quien abre pocas manos desde posición inicial suele tirar manos como 8-4, por eso la ciega grande tiene más escaleras aquí.',
+    w: { a: 'Un jugador conservador en posición inicial suele tirar 8-4 del mismo palo.', b: '8-4 hace la escalera 8-7-6-5-4 en este tablero, no un solo par.' },
   },
 });
 
@@ -2369,13 +2369,13 @@ put('paired-and-single-suit-boards', 1, {
   type: 'scenario', answer: 'b',
   scenario: { board: ['Qs', 'Qd', '5c'] },
   en: {
-    p: 'Two queens are on this flop. How many queens are left among the unseen cards?',
+    p: 'Two queens are on this flop. How many queens remain outside the board?',
     o: ['None', 'Two', 'Four'],
     x: 'A deck has four queens. Two are on the board, so only two are unseen, which makes three queens hard for anyone to hold.',
     w: { a: 'The deck has four queens and only two are showing.', c: 'Four is the whole deck. Two of them are on the board already.' },
   },
   es: {
-    p: 'Hay dos damas en este flop. ¿Cuántas damas quedan entre las cartas no vistas?',
+    p: 'Hay dos damas en este flop. ¿Cuántas damas quedan fuera del tablero?',
     o: ['Ninguna', 'Dos', 'Cuatro'],
     x: 'Una baraja tiene cuatro damas. Dos están en el tablero, así que solo quedan dos sin ver, y por eso es difícil que alguien tenga tres damas.',
     w: { a: 'La baraja tiene cuatro damas y solo se ven dos.', c: 'Cuatro son todas las de la baraja. Dos ya están en el tablero.' },
@@ -2441,13 +2441,13 @@ put('strongest-possible-hand', 1, {
     p: 'You almost never know an opponent’s exact two cards. What do players call the whole group of hands they could hold?',
     o: ['A range', 'A kicker', 'An out', 'A bucket'],
     x: 'That group is a range. In Phase 3 you saw ranges as starting-hand charts: the hands a player raises or calls with from each seat.',
-    w: { b: 'A kicker is the side card that breaks a tie between equal pairs.', c: 'An out is a card still to come that improves your hand.', d: 'A bucket sorts the strength of your own hand on this board.' },
+    w: { b: 'A kicker is the side card that breaks a tie between equal pairs.', c: 'An out is an unseen card that can improve your hand to a likely winner.', d: 'A bucket sorts the strength of your own hand on this board.' },
   },
   es: {
     p: 'Casi nunca conoces las dos cartas exactas de un rival. ¿Cómo llaman los jugadores al grupo completo de manos que podría tener?',
     o: ['Un rango', 'Un kicker', 'Un out', 'Una categoría'],
     x: 'Ese grupo es un rango. En la Fase 3 viste los rangos como tablas de manos iniciales: las manos con las que un jugador sube o iguala desde cada asiento.',
-    w: { b: 'El kicker es la carta acompañante que desempata entre pares iguales.', c: 'Un out es una carta por salir que mejora tu mano.', d: 'Una categoría clasifica la fuerza de tu propia mano en este tablero.' },
+    w: { b: 'El kicker es la carta acompañante que desempata entre pares iguales.', c: 'Un out es una carta no vista que puede convertir tu mano en una probable ganadora.', d: 'Una categoría clasifica la fuerza de tu propia mano en este tablero.' },
   },
 });
 
@@ -2458,13 +2458,13 @@ put('strongest-possible-hand', 4, {
     p: 'One player holds more of the very strongest hands on this board: sets, two pairs and straights. What is that called?',
     o: ['The range advantage', 'The nut advantage', 'A rainbow flop'],
     x: 'More of the very best hands is the nut advantage. The nuts means the best possible hand on the board.',
-    w: { a: 'Range advantage means more good hands overall. The very best hands are the nut advantage.', c: 'Rainbow only describes three different suits on the flop.' },
+    w: { a: 'Range advantage compares average equity. Nut advantage compares the share of very strong hands.', c: 'Rainbow only describes three different suits on the flop.' },
   },
   es: {
     p: 'Un jugador tiene más de las manos más fuertes de este tablero: sets, dobles pares y escaleras. ¿Cómo se llama eso?',
     o: ['Ventaja de rango', 'Ventaja de manos máximas', 'Un flop arcoíris'],
     x: 'Tener más de las mejores manos es la ventaja de manos máximas. Las nuts son la mejor mano posible en el tablero.',
-    w: { a: 'La ventaja de rango significa más manos buenas en general. Las mejores manos son la ventaja de manos máximas.', c: 'Arcoíris solo describe tres palos distintos en el flop.' },
+    w: { a: 'La ventaja de rango compara la equity media. La ventaja de manos máximas compara la proporción de manos muy fuertes.', c: 'Arcoíris solo describe tres palos distintos en el flop.' },
   },
 });
 

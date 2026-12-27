@@ -80,7 +80,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         bullets: [
           'Top pair: one of your cards pairs the highest board card. Ace-queen on Q-7-2 is top pair with an ace kicker.',
           'Overpair: a pocket pair higher than every board card, like jacks on 9-6-2.',
-          'Middle pair, bottom pair or an underpair: you pair a lower board card, or hold a pocket pair below the highest board card, like nines on K-7-2.',
+          'Middle pair and bottom pair match the middle or lowest card on an unpaired flop. Pocket nines on K-7-2 are below the king but above the seven.',
           'Very strong hands: two pair, a set, a straight, a flush or better.',
           'Draws: four cards to a flush (a flush draw, 9 outs), four cards in a row open at both ends (an open-ended straight draw, 8 outs) or four cards needing one rank in the middle (a gutshot, 4 outs).',
           'Nothing: no pair and no real draw, often just high cards. Players call this air.',
@@ -91,7 +91,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'Sort Your Hand Into One of Four Buckets',
         paragraphs: [
           'Once you can name your hand, sort it into a bucket. Each bucket has a simple job, so the bucket tells you roughly how big you want the pot to get.',
-          'A bucket describes strength on this board, not in general. Top pair with an ace kicker on K♥ 7♦ 2♣ is a strong hand. The same top pair on J♠ 10♠ 9♥, where straights and flush draws are everywhere, is much more fragile.',
+          'A bucket describes strength on this board, not in general. Top pair with an ace kicker on K♥ 7♦ 2♣ is a strong hand. With ace-jack on J♠ 10♠ 9♥, top pair is more fragile because opponents can have straights or strong draws.',
         ],
         bullets: [
           'Bucket 1, very strong (two pair, sets, straights, flushes and better): build the pot over several betting rounds.',
@@ -105,7 +105,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'Sort Again on Every New Card',
         paragraphs: [
           'The bucket can change each time a card arrives. Hold Q♣ Q♦ on J♥ 8♠ 3♥ and you have an overpair, Bucket 2. If the turn is the 10♥, a third heart lets two-heart hands make a flush, and hands like 9-7 now make a straight. Your queens drop to Bucket 3.',
-          'The two classic mistakes are building a huge pot with a Bucket 3 hand, so only better hands stay in, and checking a Bucket 1 hand again and again, so weaker hands never pay you.',
+          'Two common mistakes are building a huge pot with a Bucket 3 hand when worse hands will fold, and repeatedly checking a Bucket 1 hand when weaker hands would call.',
         ],
         cards: { hero: ['Qc', 'Qd'], board: ['Jh', '8s', '3h', 'Th'], caption: 'An overpair on the flop becomes a medium hand after the 10♥.' },
       },
@@ -142,17 +142,17 @@ export const PHASE_4_LESSONS = withTransferExamples({
     summary:
       'Three separated ranks in different suits leave few immediate draws. When ranks connect or suits match, more turn cards can change who leads.',
     workedExample:
-      'Compare K♠ 7♦ 2♣ with J♥ 10♥ 8♠. On the first flop nobody can hold a straight draw or a flush draw. On the second, two hearts allow flush draws, and the close ranks allow straights and straight draws, so many turn cards can change who is ahead.',
+      'Compare K♠ 7♦ 2♣ with J♥ 10♥ 8♠. On the first flop, completing a straight or flush takes both remaining cards. On the second, two hearts allow flush draws, and the close ranks allow straights and straight draws, so many turn cards can change who is ahead.',
     durationMin: 6,
     sections: [
       {
         heading: 'Dry Boards: Few Draws, Few Changes',
         paragraphs: [
-          'Board texture means how the flop cards fit together. Look at K♠ 7♦ 2♣. The three suits are all different, which players call a rainbow flop, so nobody has a flush draw. The ranks are far apart, so nobody has four cards toward a straight either.',
-          'A flop like this is called dry. Whoever is ahead now will usually still be ahead on the river, because few turn and river cards can change the order of hands.',
+          'Board texture means how the flop cards fit together. Look at K♠ 7♦ 2♣. The three suits are all different, which players call a rainbow flop, so a flush needs help on both streets. The ranks are far apart, so no one can make a straight on the turn either.',
+          'A flop like this is called dry. Few turn cards complete a draw, but a weaker pair can still improve.',
         ],
         bullets: [
-          'Signs of a dry flop: three different suits, ranks with big gaps (K-7-2, A-8-3, Q-6-2), or a pair on the board (Q-Q-4).',
+          'Signs of a dry flop: three suits with wide gaps like K-7-2 or A-8-3, or three suits with a pair far from the other card like Q-Q-4.',
           'On dry flops, players mostly have a pair or nothing. There are few draws for a bet to charge.',
         ],
         cards: ['Ks', '7d', '2c'],
@@ -160,12 +160,12 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Wet Boards: Many Draws, Many Changes',
         paragraphs: [
-          'Now look at J♥ 10♥ 8♠. Two cards share a suit, which players call a two-tone flop, so anyone with two hearts has a flush draw. The ranks are close, so a player with Q-9 or 9-7 already has a straight, and hands like K-Q, 9-x or 7-x hold straight draws.',
+          'Now look at J♥ 10♥ 8♠. Two cards share a suit, which players call a two-tone flop, so anyone with two hearts has a flush draw. The ranks are close, so a player with Q-9 or 9-7 already has a straight, and hands like K-Q, A-9 or A-7 have straight draws.',
           'A flop like this is called wet. Any heart, and any queen, nine or seven, can change who is ahead on the turn. That means a hand that leads now can easily be passed later.',
         ],
         bullets: [
           'Signs of a wet flop: two or three cards of one suit, and ranks close together (J-10-8, 10-9-7, 9-8-6).',
-          'On wet flops, more of your opponent’s hands are draws, two pairs and straights, so medium hands are in more danger.',
+          'On wet flops, more of your opponent’s hands can be draws, two pair or straights, so medium hands are in more danger.',
           'Course 4.2 shows how texture changes the size of your bets.',
         ],
         cards: ['Jh', 'Th', '8s'],
@@ -177,7 +177,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Suits: are all three different (rainbow), are two the same (two-tone), or are all three the same (monotone)?',
-          'Ranks: are they spread apart, or do they fit within a five-rank stretch where straights become possible?',
+          'Ranks: are they spread apart, or are there three distinct ranks within a five-rank stretch that could give someone a straight?',
         ],
       },
     ],
@@ -219,12 +219,12 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Paired Flops',
         paragraphs: [
-          'On a flop like Q♠ Q♦ 5♣, only two queens are left among the unseen cards, so it is hard for anyone to hold three queens. Most of the time both players have missed, and the player with a pocket pair or high cards often has the best hand.',
+          'On a flop like Q♠ Q♦ 5♣, two queens remain outside the board. If neither is in your hand, both are unseen. Most of the time both players have missed, and the player with a pocket pair or high cards often has the best hand.',
           'A pair on the board also makes full houses possible. A player holding 5-5 already has fives full of queens. When a player puts in a big raise on a paired board, take three of a kind or a full house seriously.',
         ],
         bullets: [
           'High paired flops (Q-Q-5, K-K-4) are usually dry: few hands improved, and small bets often win the pot.',
-          'Low paired flops (6-6-2, 4-4-2) suit the player who called before the flop a little more, because callers play more small cards.',
+          'On low paired flops like 6-6-2, a big blind who calls widely can have more hands with trips than a tight early raiser. The raiser can still have more big pairs.',
         ],
         cards: ['Qs', 'Qd', '5c'],
       },
@@ -232,8 +232,8 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'Monotone Flops',
         paragraphs: [
           'A monotone flop has three cards of one suit, like J♠ 8♠ 4♠. Anyone holding two spades already has a flush. Anyone holding one spade has a flush draw that needs one more spade.',
-          'If you hold a strong pair with no spade, like K♥ K♦, you have no way to make a flush yourself, and every spade on the turn or river makes your hand weaker. Play these hands more carefully: smaller bets, more checks, and caution if someone raises.',
-          'Holding the ace of the suit matters. With the A♠ in your hand, nobody else can hold the best possible flush.',
+          'With K♥ K♦, a fourth spade gives any opponent holding a spade a flush. If both remaining cards are spades, you can play the flush on the board. Play these hands more carefully: smaller bets, more checks, and caution if someone raises.',
+          'Holding the ace of the suit matters. On this flop, holding A♠ prevents any opponent from having an ace-high flush. You still need another spade in your hand to have a flush now.',
         ],
         cards: { hero: ['Kh', 'Kd'], board: ['Js', '8s', '4s'], caption: 'Kings with no spade on a monotone flop.' },
       },
@@ -241,7 +241,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'Ace-High Flops',
         paragraphs: [
           'On a flop like A♦ 9♣ 4♥, think about who is likely to hold an ace. The player who raised before the flop has many ace hands in their raising chart (A-K, A-Q, A-J, A-A). A player who only called would usually have re-raised their best aces, so fewer strong aces remain in their range.',
-          'An ace on the flop also changes your own hand. K♣ K♥ was an overpair before, but now any ace beats it. Treat it as a medium hand: keep the pot small rather than betting big three times.',
+          'An ace on the flop also changes your own hand. K♣ K♥ was a strong starting pair. On A♦ 9♣ 4♥, any ace beats it. Treat it as a medium hand: keep the pot small rather than betting big three times.',
         ],
         cards: { hero: ['Kc', 'Kh'], board: ['Ad', '9c', '4h'], caption: 'Kings become a medium hand when an ace flops.' },
       },
@@ -278,7 +278,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     summary:
       'Consider the hands each player might have. One player can have stronger hands on average while another can hold more of the very strongest combinations.',
     workedExample:
-      'An early-position player raises and the big blind calls. On A♠ K♦ 5♣, the raiser holds aces, kings and ace-king far more often. On 7♥ 6♣ 5♦, the big blind holds more straights and two pairs, because it calls with hands like 8-4 and 6-5 that a tight early raise folds.',
+      'An early-position player raises and the big blind calls. On A♠ K♦ 5♣, the raiser holds aces, kings and ace-king far more often. On 7♥ 6♣ 5♦, a wide big blind defense can include straights and two pair from hands like suited 8-4 and suited 6-5 that a tight early raiser usually folds.',
     durationMin: 6,
     sections: [
       {
@@ -286,27 +286,27 @@ export const PHASE_4_LESSONS = withTransferExamples({
         paragraphs: [
           'You almost never know an opponent’s exact two cards. Instead, think about the whole group of hands they could hold. Players call this group a range. In Phase 3 you saw ranges as starting-hand charts: the hands a player raises or calls with from each seat.',
           'Suppose a player raises from early position with a tight chart and the big blind calls. The flop is A♠ K♦ 5♣. The raiser’s chart is full of A-A, K-K, A-K and A-Q. The big blind usually re-raises its very best hands before the flop, and calls with many hands like 8-7 suited and Q-9 that missed this flop completely.',
-          'When one player’s range has more good hands on a board, that player has the range advantage. A player with the range advantage can bet small and often, because the opponent’s many weak hands struggle to continue.',
+          'Heads-up, the player whose range has higher average equity has the range advantage. On this dry flop, a small bet can put many weak hands under pressure.',
         ],
         cards: ['As', 'Kd', '5c'],
       },
       {
         heading: 'Who Holds More of the Very Best Hands?',
         paragraphs: [
-          'A second question is who holds more of the very strongest hands, such as sets, two pairs, straights and flushes. That is called the nut advantage. The nuts means the best possible hand on the board.',
+          'Which range has a higher proportion of the strongest hands on this board? That range has the nut advantage. The nuts are the best possible hand given the board.',
           'Change the flop to 7♥ 6♣ 5♦. The early raiser still has big pairs like A-A and K-K, and can have a set with 7-7 or 6-6. But the big blind calls with many more low connected hands: 9-8 and 8-4 make straights, and 7-6, 7-5 and 6-5 make two pair. On this flop the caller has the nut advantage.',
         ],
         bullets: [
           'When you hold more of the best hands, larger bets become possible, because your strongest hands want a big pot.',
           'When your opponent holds more of the best hands, check more often and avoid building a big pot with one pair.',
-          'Rule of thumb: high, spread-out flops (A-K-5, K-Q-4) suit the preflop raiser; low, connected flops (8-7-5, 6-5-4) suit the big blind caller.',
+          'Rule of thumb: two high cards and a low card (A-K-5, K-Q-4) often favor the early raiser. Low connected flops (8-7-5, 6-5-4) can give the big blind more straights.',
         ],
         cards: ['7h', '6c', '5d'],
       },
     ],
     keyTakeaways: [
       'A range is the group of hands a player could hold. Think in ranges, not exact cards.',
-      'Range advantage means more good hands overall. It allows small, frequent bets.',
+      'Range advantage means higher average equity. On a dry board it can support small, frequent bets.',
       'Nut advantage means more of the very best hands. High boards usually suit the raiser; low connected boards usually suit the caller.',
     ],
     mythBuster: {

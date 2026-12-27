@@ -66,9 +66,9 @@ test('every page through small blind calls has distinct direction and valid stag
         if(table)assert.ok(table.lit.every(i=>table.labels[i]),shot.name);
       }
     }
-    if(topic==='beyond-one-result')break;
+    if(topic==='strongest-possible-hand')break;
   }
-  assert.equal(names.size,666);
+  assert.equal(names.size,729);
 });
 
 test('calling 10 matches two 5 chips, raising to 20 requires four',()=>{

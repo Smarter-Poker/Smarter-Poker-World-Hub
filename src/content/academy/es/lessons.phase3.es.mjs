@@ -288,7 +288,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Ejemplos De VPIP Según El Tamaño De La Mesa',
         paragraphs: [
           'VPIP (de la Lección 2.1.5) significa dinero puesto voluntariamente en el bote (también se dice fichas en el bote): el porcentaje de manos en las que eliges igualar o subir antes del flop (poner una ciega o pasar gratis en la ciega grande no cuenta).',
-          'Como ejemplo de un jugador selectivo y agresivo (TAG), usa un VPIP del 22% al 26% en una mesa de seis. En una mesa de nueve, usa del 17% al 21% para comparar. Con un VPIP del 25%, en el 75% restante no inviertes fichas voluntariamente. Eso incluye pasar gratis en la ciega grande.',
+          'Como ejemplo de un jugador selectivo y agresivo (TAG), usa un VPIP del 22% al 26% en una mesa de 6. En una mesa de 9, usa del 17% al 21% para comparar. Con un VPIP del 25%, en el 75% restante no inviertes fichas voluntariamente. Eso incluye pasar gratis en la ciega grande.',
         ],
         bullets: [
           'Jugar el 50% de las manos significa que muchas de tus manos vienen del Nivel 5 y empiezan por detrás antes del flop.',
@@ -757,7 +757,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         bullets: [
           'Tamaño Estándar Del 3-Bet En Posición (IP): 3x el tamaño de la apertura (por ejemplo, frente a una apertura de 2.5BB, 3-bet a 7.5BB-8BB).',
-          'Tamaño Estándar Del 3-Bet Fuera De Posición (OOP): 4x el tamaño de la apertura (por ejemplo, ante una apertura del botón a 2.5BB, resube a 10BB desde cualquiera de las ciegas) para negar calls baratos con posición.',
+          'Tamaño Estándar Del 3-Bet Fuera De Posición (OOP): 4x el tamaño de la apertura (por ejemplo, ante una apertura del botón a 2.5BB, haz un 3-bet a 10BB desde cualquiera de las ciegas) para negar calls baratos con posición.',
           'Cuando haces 3-bet con QQ+, también encareces la entrada a los jugadores detrás de ti, lo que reduce la probabilidad de ver el flop entre cuatro con un par de damas.',
         ],
         mathBox: {
@@ -1286,8 +1286,8 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Calcula El SPR En Un Segundo En El Flop',
         paragraphs: [
-          'SPR significa stack-to-pot ratio, la proporción entre stack y bote. Es el stack restante más pequeño (el stack efectivo de la Lección 1.3.4) dividido entre el bote cuando llega el flop: SPR = Stack efectivo ÷ Bote en el flop.',
-          '¿Por qué este solo número define cada calle postflop? Porque cuanto más bajo es el SPR, más fácil es meter todas las fichas antes del river, lo que reduce la fuerza de mano necesaria para comprometer tu stack.',
+          'SPR significa stack-to-pot ratio, la proporción entre stack y bote. Contra un rival, divide el stack restante más pequeño entre el bote al inicio de una calle. Aquí lo calculamos en el flop. SPR = Stack efectivo ÷ Bote en el flop.',
+          '¿Por qué este solo número define cada calle postflop? Con un SPR bajo, pocas apuestas pueden poner en riesgo todo tu stack. La decisión depende también del tablero y de las posibles manos rivales.',
         ],
         bullets: [
           'SPR Bajo (menos de 4, por ejemplo botes de 4-bet o botes de 3-bet con stacks cortos; 76BB en 49.5BB = SPR 1.5): el par más alto con buen kicker y las overpairs (QQ, KK, AA) normalmente están contentos de jugarse el stack. Los proyectos especulativos pierden probabilidades implícitas.',
@@ -1296,19 +1296,19 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         mathBox: {
           formula: 'SPR = Stack efectivo restante ÷ Tamaño del bote en el flop',
-          inputs: 'Con stacks de 100BB: un bote con una sola subida (una subida y un call) deja 97.5 detrás con 5.5 en el bote, un bote de 3-bet deja 91 con 19.5, y un bote de 4-bet deja 76 con 49.5',
+          inputs: 'Con stacks de 100BB, sin comisión ni antes, la ciega grande iguala una subida a 2.5BB. Quedan 97.5 detrás y 5.5 en el bote. Si ambas ciegas se retiran y otros dos jugadores ponen 9BB o 24BB cada uno, los botes son de 19.5BB y 49.5BB.',
           result: 'Bote con una sola subida SPR 17.7 (alto), bote de 3-bet SPR 4.7 (medio), bote de 4-bet SPR 1.5 (bajo)',
         },
       },
       {
         heading: 'Usa El SPR Para Evitar Jugarte El Stack Con Un Solo Par',
         paragraphs: [
-          'Mira cómo el SPR aclara situaciones confusas: tienes A♥ K♦ en un flop K♣ 8♠ 3♦. En un bote de 4-bet (SPR 1.5), ir all-in con el par más alto y el mejor kicker casi siempre es correcto; retirarte ahí regala demasiado.',
-          'En un bote profundo con una sola subida (SPR 17.7), si tu rival hace check-raise en el turn y empuja 80BB en el river, tu único par de reyes normalmente va por detrás de un set o de un doble par. Un SPR alto normalmente exige doble par o algo mejor para comprometer todo tu stack.',
+          'Mira cómo el SPR aclara situaciones confusas: tienes A♥ K♦ en un flop K♣ 8♠ 3♦. En un bote de 4-bet (SPR 1.5), necesitas un 37.5% de equity para igualar un all-in sin comisión. Compara tu par más alto y mejor kicker con el rango de all-in del rival.',
+          'En un bote profundo con una sola subida (SPR 17.7), un rival conservador hace check-raise en el turn y apuesta sus últimas 80BB en el river. Si casi nunca va de farol y nunca juega así con un par peor, retírate con tu par de reyes. Un SPR alto normalmente exige doble par o algo mejor para comprometer todo tu stack.',
         ],
         bullets: [
           'Planea tu SPR preflop: hacer 3-bet con QQ+ y AK baja el SPR a un nivel en el que un par grande se juega bien.',
-          'Los conectores suited y los pares pequeños prefieren un SPR alto (10+), para que tus manos fuertes bien escondidas puedan ganar botes grandes.',
+          'Los conectores suited y los pares pequeños suelen beneficiarse de un SPR alto (más de 10), para que tus manos fuertes bien escondidas puedan ganar botes grandes.',
           'Calcula el SPR con el stack efectivo (el más pequeño): las fichas por encima del stack de tu rival no se pueden ganar ni perder.',
         ],
       },

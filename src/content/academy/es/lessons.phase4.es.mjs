@@ -28,7 +28,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
   'what-the-flop-gave-you': {
     headline: '¿Qué te dio el flop?',
     summary: 'Compara tus dos cartas con el flop. Identifica qué tienes ahora, qué cartas podrían mejorarlo y qué manos más fuertes son posibles.',
-    workedExample: 'Tienes as-dama. En dama-siete-dos, tienes un par de damas con el as como kicker, lo que se llama par mayor (top pair). En jota-diez-cuatro no tienes par, pero un rey te daría as-rey-dama-jota-diez, una escalera. Ese proyecto que necesita una sola carta concreta se llama proyecto de escalera interna (gutshot).',
+    workedExample: 'Tienes as-dama. En dama-siete-dos, tienes un par de damas con el as como kicker, lo que se llama par mayor (top pair). En jota-diez-cuatro no tienes par, pero un rey te daría as-rey-dama-jota-diez, una escalera. Ese proyecto necesita un valor intermedio, cualquiera de los cuatro reyes. Se llama proyecto de escalera interna (gutshot).',
     sections: [
       {
         heading: 'Nombra lo que tienes ahora mismo',
@@ -39,7 +39,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         bullets: [
           'Par mayor (top pair): una de tus cartas empareja la carta más alta del tablero. Con as-dama en Q-7-2 tienes par mayor con el as como kicker.',
           'Par superior (overpair): un par de mano más alto que todas las cartas del tablero, como un par de jotas en 9-6-2.',
-          'Par medio, par bajo o par inferior (underpair): emparejas una carta más baja del tablero, o tienes un par de mano por debajo de la carta más alta del tablero, como un par de nueves en K-7-2.',
+          'En un flop con tres valores distintos, el par medio empareja la carta intermedia y el par bajo, la menor. Un par de nueves en K-7-2 queda por debajo del rey y por encima del siete.',
           'Manos muy fuertes: doble par, un set, una escalera, un color o algo mejor.',
           'Proyectos: cuatro cartas para un color (un proyecto de color, 9 outs), cuatro cartas seguidas abiertas por ambos extremos (un proyecto de escalera abierta, 8 outs) o cuatro cartas que necesitan un valor en el medio (un gutshot, 4 outs).',
           'Nada: sin par y sin un proyecto real, a menudo solo cartas altas. Los jugadores lo llaman aire.',
@@ -52,7 +52,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Clasifica tu mano en una de cuatro categorías',
         paragraphs: [
           'Cuando ya sabes nombrar tu mano, colócala en una categoría. Cada categoría tiene una tarea sencilla, así que la categoría te dice más o menos hasta qué tamaño quieres que crezca el bote.',
-          'Una categoría describe la fuerza en este tablero, no en general. Par mayor con el as como kicker en K♥ 7♦ 2♣ es una mano fuerte. El mismo par mayor en J♠ 10♠ 9♥, donde hay escaleras y proyectos de color por todas partes, es mucho más frágil.',
+          'Una categoría describe la fuerza en este tablero, no en general. Par mayor con el as como kicker en K♥ 7♦ 2♣ es una mano fuerte. Con as-jota en J♠ 10♠ 9♥, el par mayor es más frágil porque los rivales pueden tener escaleras o proyectos fuertes.',
         ],
         bullets: [
           'Categoría 1, muy fuerte (doble par, sets, escaleras, colores y mejores): haz crecer el bote durante varias rondas de apuestas.',
@@ -65,7 +65,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Vuelve a clasificar con cada carta nueva',
         paragraphs: [
           'La categoría puede cambiar cada vez que llega una carta. Con Q♣ Q♦ en J♥ 8♠ 3♥ tienes un par superior, Categoría 2. Si el turn es el 10♥, un tercer corazón permite que las manos con dos corazones hagan color, y manos como 9-7 ahora hacen escalera. Tus damas bajan a la Categoría 3.',
-          'Los dos errores clásicos son construir un bote enorme con una mano de Categoría 3, de modo que solo siguen las manos mejores, y pasar una y otra vez con una mano de Categoría 1, de modo que las manos más débiles nunca te pagan.',
+          'Dos errores frecuentes son crear un bote enorme con una mano de Categoría 3 cuando las manos peores se retirarán y pasar repetidamente con una de Categoría 1 cuando manos peores pagarían.',
         ],
         cards: {
           caption: 'Un par superior en el flop se convierte en una mano media después del 10♥.',
@@ -105,23 +105,23 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
   'read-the-flop': {
     headline: 'Lee el flop',
     summary: 'Tres valores separados de palos distintos dejan pocos proyectos inmediatos. Cuando los valores se conectan o los palos coinciden, más cartas del turn pueden cambiar quién va por delante.',
-    workedExample: 'Compara K♠ 7♦ 2♣ con J♥ 10♥ 8♠. En el primer flop nadie puede tener un proyecto de escalera ni un proyecto de color. En el segundo, dos corazones permiten proyectos de color, y los valores cercanos permiten escaleras y proyectos de escalera, así que muchas cartas del turn pueden cambiar quién va por delante.',
+    workedExample: 'Compara K♠ 7♦ 2♣ con J♥ 10♥ 8♠. En el primer flop, completar una escalera o un color requiere ayuda en las dos calles restantes. En el segundo, dos corazones permiten proyectos de color, y los valores cercanos permiten escaleras y proyectos de escalera, así que muchas cartas del turn pueden cambiar quién va por delante.',
     sections: [
       {
         heading: 'Tableros secos: pocos proyectos, pocos cambios',
         paragraphs: [
-          'La textura del tablero es la forma en que encajan entre sí las cartas del flop. Mira K♠ 7♦ 2♣. Los tres palos son distintos, lo que los jugadores llaman un flop arcoíris (rainbow), así que nadie tiene un proyecto de color. Los valores están muy separados, así que nadie tiene tampoco cuatro cartas hacia una escalera.',
-          'Un flop así se llama seco. Quien va por delante ahora normalmente seguirá por delante en el river, porque pocas cartas del turn y del river pueden cambiar el orden de las manos.',
+          'La textura del tablero es la forma en que encajan entre sí las cartas del flop. Mira K♠ 7♦ 2♣. Los tres palos son distintos, lo que los jugadores llaman un flop arcoíris (rainbow), así que el color necesita ayuda en ambas calles. Los valores están tan separados que tampoco se puede completar una escalera en el turn.',
+          'Un flop así se llama seco. Pocas cartas del turn completan un proyecto, pero un par peor aún puede mejorar.',
         ],
         bullets: [
-          'Señales de un flop seco: tres palos distintos, valores con grandes huecos (K-7-2, A-8-3, Q-6-2) o un par en el tablero (Q-Q-4).',
+          'Señales de un flop seco: tres palos con valores separados como K-7-2 o A-8-3, o tres palos con un par alejado de la otra carta, como Q-Q-4.',
           'En los flops secos, los jugadores casi siempre tienen un par o nada. Hay pocos proyectos a los que cobrar con una apuesta.',
         ],
       },
       {
         heading: 'Tableros húmedos: muchos proyectos, muchos cambios',
         paragraphs: [
-          'Ahora mira J♥ 10♥ 8♠. Dos cartas comparten palo, lo que los jugadores llaman un flop de dos palos (two-tone), así que cualquiera con dos corazones tiene un proyecto de color. Los valores están cerca, así que un jugador con Q-9 o 9-7 ya tiene escalera, y manos como K-Q, 9-x o 7-x tienen proyectos de escalera.',
+          'Ahora mira J♥ 10♥ 8♠. Dos cartas comparten palo, lo que los jugadores llaman un flop de dos palos (two-tone), así que cualquiera con dos corazones tiene un proyecto de color. Los valores están cerca, así que un jugador con Q-9 o 9-7 ya tiene escalera, y manos como K-Q, A-9 o A-7 tienen proyectos de escalera.',
           'Un flop así se llama húmedo. Cualquier corazón, y cualquier dama, nueve o siete, puede cambiar quién va por delante en el turn. Eso significa que una mano que lidera ahora puede ser superada fácilmente más adelante.',
         ],
         bullets: [
@@ -137,7 +137,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         ],
         bullets: [
           'Palos: ¿son los tres distintos (arcoíris), hay dos iguales (dos palos) o son los tres iguales (monocolor)?',
-          'Valores: ¿están separados, o caben dentro de un tramo de cinco valores donde las escaleras se vuelven posibles?',
+          'Valores: ¿están separados, o hay tres valores distintos dentro de un tramo de cinco que podrían dar una escalera a alguien?',
         ],
       },
     ],
@@ -179,20 +179,20 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'Flops emparejados',
         paragraphs: [
-          'En un flop como Q♠ Q♦ 5♣, solo quedan dos damas entre las cartas no vistas, así que es difícil que alguien tenga tres damas. La mayoría de las veces ambos jugadores han fallado, y el jugador con un par de mano o cartas altas suele tener la mejor mano.',
+          'En un flop como Q♠ Q♦ 5♣, quedan dos damas fuera del tablero. Si no tienes ninguna en la mano, las dos siguen sin verse. La mayoría de las veces ambos jugadores han fallado, y el jugador con un par de mano o cartas altas suele tener la mejor mano.',
           'Un par en el tablero también hace posibles los full house. Un jugador con 5-5 ya tiene full de cincos con damas. Cuando un jugador hace una subida grande en un tablero emparejado, toma en serio la posibilidad de un trío o un full house.',
         ],
         bullets: [
           'Los flops emparejados altos (Q-Q-5, K-K-4) suelen ser secos: pocas manos mejoraron y las apuestas pequeñas a menudo ganan el bote.',
-          'Los flops emparejados bajos (6-6-2, 4-4-2) favorecen un poco más al jugador que igualó antes del flop, porque quienes igualan juegan más cartas pequeñas.',
+          'En flops como 6-6-2, una ciega grande que iguala con muchas manos puede tener más tríos que quien abre con pocas manos desde posición inicial. Quien subió aún puede tener más pares grandes.',
         ],
       },
       {
         heading: 'Flops monocolor',
         paragraphs: [
           'Un flop monocolor tiene tres cartas de un mismo palo, como J♠ 8♠ 4♠. Cualquiera con dos picas ya tiene color. Cualquiera con una pica tiene un proyecto de color que necesita una pica más.',
-          'Si tienes un par fuerte sin pica, como K♥ K♦, no tienes forma de hacer color tú mismo, y cada pica en el turn o el river debilita tu mano. Juega estas manos con más cuidado: apuestas más pequeñas, más pases y prudencia si alguien sube.',
-          'Tener el as del palo importa. Con el A♠ en tu mano, nadie más puede tener el mejor color posible.',
+          'Con K♥ K♦, una cuarta pica da color a cualquier rival que tenga una pica. Si salen dos picas más, puedes jugar el color del tablero. Juega estas manos con más cuidado: apuestas más pequeñas, más pases y prudencia si alguien sube.',
+          'Tener el as del palo importa. En este flop, tener el A♠ impide que otro jugador tenga color al as. Necesitas otra pica en la mano para tener color ahora.',
         ],
         cards: {
           caption: 'Reyes sin pica en un flop monocolor.',
@@ -202,7 +202,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Flops con as',
         paragraphs: [
           'En un flop como A♦ 9♣ 4♥, piensa en quién es más probable que tenga un as. El jugador que subió antes del flop tiene muchas manos con as en su tabla de subidas (A-K, A-Q, A-J, A-A). Un jugador que solo igualó normalmente habría resubido con sus mejores ases, así que le quedan menos ases fuertes en su rango.',
-          'Un as en el flop también cambia tu propia mano. K♣ K♥ era antes un par superior, pero ahora cualquier as lo supera. Trátalo como una mano media: mantén el bote pequeño en lugar de apostar fuerte tres veces.',
+          'Un as en el flop también cambia tu propia mano. K♣ K♥ era un par inicial fuerte. En A♦ 9♣ 4♥, cualquier as lo supera. Trátalo como una mano media: mantén el bote pequeño en lugar de apostar fuerte tres veces.',
         ],
         cards: {
           caption: 'Los reyes pasan a ser una mano media cuando sale un as en el flop.',
@@ -242,32 +242,32 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
   'strongest-possible-hand': {
     headline: '¿Quién puede tener la mano más fuerte?',
     summary: 'Piensa en las manos que podría tener cada jugador. Un jugador puede tener manos más fuertes en promedio mientras otro tiene más de las combinaciones más fuertes de todas.',
-    workedExample: 'Un jugador en primera posición sube y la ciega grande iguala. En A♠ K♦ 5♣, quien subió tiene ases, reyes y as-rey con mucha más frecuencia. En 7♥ 6♣ 5♦, la ciega grande tiene más escaleras y dobles pares, porque iguala con manos como 8-4 y 6-5 que una subida cerrada desde primera posición tira.',
+    workedExample: 'Un jugador en primera posición sube y la ciega grande iguala. En A♠ K♦ 5♣, quien subió tiene ases, reyes y as-rey con mucha más frecuencia. En 7♥ 6♣ 5♦, si la ciega grande defiende un rango amplio, puede tener escalera o doble par con 8-4 o 6-5 del mismo palo. Quien abre pocas manos desde posición inicial suele descartarlas.',
     sections: [
       {
         heading: '¿A las manos de quién les gusta más este tablero?',
         paragraphs: [
           'Casi nunca conoces las dos cartas exactas de un rival. En su lugar, piensa en todo el grupo de manos que podría tener. Los jugadores llaman a este grupo un rango. En la Fase 3 viste los rangos como tablas de manos iniciales: las manos con las que un jugador sube o iguala desde cada asiento.',
           'Supón que un jugador sube desde primera posición con una tabla cerrada y la ciega grande iguala. El flop es A♠ K♦ 5♣. La tabla de quien subió está llena de A-A, K-K, A-K y A-Q. La ciega grande normalmente resube antes del flop con sus mejores manos e iguala con muchas manos como 8-7 del mismo palo y Q-9 que fallaron este flop por completo.',
-          'Cuando el rango de un jugador tiene más manos buenas en un tablero, ese jugador tiene la ventaja de rango. Un jugador con ventaja de rango puede apostar pequeño y a menudo, porque a las muchas manos débiles del rival les cuesta continuar.',
+          'Entre dos jugadores, quien tiene más equity media tiene la ventaja de rango. En este flop seco, una apuesta pequeña puede presionar a muchas manos débiles.',
         ],
       },
       {
         heading: '¿Quién tiene más de las mejores manos?',
         paragraphs: [
-          'Una segunda pregunta es quién tiene más de las manos más fuertes, como sets, dobles pares, escaleras y colores. Eso se llama ventaja de manos máximas (nut advantage). Las nuts son la mejor mano posible en el tablero.',
+          '¿Qué rango contiene una mayor proporción de manos muy fuertes en este tablero? Ese rango tiene ventaja de manos máximas (nut advantage). Las nuts son la mejor mano posible dado el tablero.',
           'Cambia el flop a 7♥ 6♣ 5♦. Quien subió desde primera posición todavía tiene pares altos como A-A y K-K, y puede tener un set con 7-7 o 6-6. Pero la ciega grande iguala con muchas más manos bajas conectadas: 9-8 y 8-4 hacen escalera, y 7-6, 7-5 y 6-5 hacen doble par. En este flop, quien igualó tiene la ventaja de manos máximas.',
         ],
         bullets: [
           'Cuando tienes más de las mejores manos, las apuestas más grandes se vuelven posibles, porque tus manos más fuertes quieren un bote grande.',
           'Cuando tu rival tiene más de las mejores manos, pasa más a menudo y evita construir un bote grande con un solo par.',
-          'Regla práctica: los flops altos y separados (A-K-5, K-Q-4) favorecen a quien subió antes del flop; los flops bajos y conectados (8-7-5, 6-5-4) favorecen a la ciega grande que igualó.',
+          'Regla práctica: dos cartas altas y una baja (A-K-5, K-Q-4) suelen favorecer a quien abre desde posición inicial. En flops bajos conectados (8-7-5, 6-5-4), la ciega grande puede tener más escaleras.',
         ],
       },
     ],
     keyTakeaways: [
       'Un rango es el grupo de manos que un jugador podría tener. Piensa en rangos, no en cartas exactas.',
-      'La ventaja de rango significa más manos buenas en conjunto. Permite apuestas pequeñas y frecuentes.',
+      'La ventaja de rango significa mayor equity media. En un flop seco puede favorecer apuestas pequeñas y frecuentes.',
       'La ventaja de manos máximas significa más de las mejores manos. Los tableros altos suelen favorecer a quien subió; los tableros bajos y conectados suelen favorecer a quien igualó.',
     ],
     mythBuster: {

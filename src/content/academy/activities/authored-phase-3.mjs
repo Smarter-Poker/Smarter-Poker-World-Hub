@@ -1960,14 +1960,14 @@ add('beyond-one-result', 9, 'truefalse', { ans: 'f' },
 // ─── Lesson 3.4.5: Stack-To-Pot Ratio ─────────────────────────────────────
 
 add('stacks-and-the-pot', 1, 'choice', { ans: 'a' },
-  { p: 'When do you measure the stack-to-pot ratio?',
+  { p: 'When do you measure the initial postflop SPR?',
     o: ['When the flop arrives', 'Before the cards are dealt', 'On the river'],
     x: 'SPR divides the smaller remaining stack by the pot when the flop arrives, after the preflop betting is done.',
-    w: { b: 'Before the deal no pot has been built yet.', c: 'By the river most of the betting is done; SPR is measured on the flop to plan every street.' } },
-  { p: '¿Cuándo mides la relación entre stack y bote?',
+    w: { b: 'Blinds and antes can already be in the pot, but preflop betting has yet to finish.', c: 'By the river most of the betting is done; SPR is measured on the flop to plan every street.' } },
+  { p: '¿Cuándo mides el SPR inicial postflop?',
     o: ['Cuando llega el flop', 'Antes de repartir las cartas', 'En el river'],
     x: 'El SPR divide el stack restante más pequeño entre el bote cuando llega el flop, después de las apuestas antes del flop.',
-    w: { b: 'Antes del reparto aún no se ha formado ningún bote.', c: 'En el river ya pasaron casi todas las apuestas; el SPR se mide en el flop para planear cada calle.' } });
+    w: { b: 'Las ciegas y los antes ya pueden estar en el bote, pero faltan las apuestas preflop.', c: 'En el river ya pasaron casi todas las apuestas; el SPR se mide en el flop para planear cada calle.' } });
 
 add('stacks-and-the-pot', 2, 'order', { ans: ['c', 'a', 'b'] },
   { p: 'With 100BB stacks, order these pots from the highest SPR to the lowest.',
@@ -2014,31 +2014,31 @@ add('stacks-and-the-pot', 5, 'truefalse', { ans: 'f' },
     x: 'Un SPR alto, de más de 10, rara vez le sirve a un solo par. Los stacks profundos premian el doble par o algo mejor: sets, escaleras y colores máximos.' });
 
 add('stacks-and-the-pot', 6, 'scenario', { ans: 'a', sc: { heroCards: ['Ah', 'Kd'], board: ['Kc', '8s', '3d'] } },
-  { p: 'In a 4-bet pot (SPR 1.5) you hold A♥ K♦ on K♣ 8♠ 3♦ and your opponent moves all-in. What is your play?',
+  { p: 'In a 4-bet pot (SPR 1.5) you hold A♥ K♦ on K♣ 8♠ 3♦ and face a shove. You estimate 45% equity. With no fees, what is your play?',
     o: ['Call: commit with top pair, top kicker', 'Fold: one pair is not enough'],
-    x: 'At SPR 1.5, getting all-in with top pair top kicker is almost always right; folding gives up too much.',
-    w: { b: 'That rule is for high SPR; with so few chips behind, top pair top kicker is a commit.' } },
-  { p: 'En un bote de 4-bet (SPR 1.5) tienes A♥ K♦ en K♣ 8♠ 3♦ y tu rival va all-in. ¿Qué haces?',
+    x: 'Your 45% equity exceeds the 37.5% needed at SPR 1.5.',
+    w: { b: 'Compare your estimated equity with the price before folding one pair.' } },
+  { p: 'En un bote de 4-bet (SPR 1.5) tienes A♥ K♦ en K♣ 8♠ 3♦ y tu rival va all-in. Estimas un 45% de equity. Sin comisión, ¿qué haces?',
     o: ['Igualar: comprometerte con par alto', 'Retirarte: un par no basta'],
-    x: 'Con SPR 1.5, ir all-in con el par más alto y el mejor kicker casi siempre es correcto; retirarte regala demasiado.',
-    w: { b: 'Esa regla es para SPR alto; con tan pocas fichas detrás, par alto y mejor kicker se compromete.' } });
+    x: 'Tu 45% de equity supera el 37.5% que necesitas con un SPR de 1.5.',
+    w: { b: 'Compara tu equity estimada con el precio antes de retirarte con un par.' } });
 
 add('stacks-and-the-pot', 7, 'scenario', { ans: 'a', sc: { heroCards: ['Ah', 'Kd'], board: ['Kc', '8s', '3d', '5h', '2c'] } },
-  { p: 'Deep single-raised pot (SPR 17.7). Your opponent check-raised the turn and shoves 80BB on the river. What is your play?',
+  { p: 'Deep single-raised pot (SPR 17.7). A tight opponent who rarely bluffs or overplays a pair check-raised the turn and shoves 80BB on the river. What is your play?',
     o: ['Fold: often behind a set or two pair', 'Call: top pair, top kicker'],
-    x: 'With a high SPR, this much aggression usually means a set or two pair. Commit your whole stack with two pair or better.',
+    x: 'Against this opponent, too few bluffs and weaker hands reach the river shove to justify calling.',
     w: { b: 'At SPR 17.7 one pair of kings is usually behind after a turn check-raise and river shove.' } },
-  { p: 'Bote profundo con una sola subida (SPR 17.7). Tu rival hizo check-raise en el turn y empuja 80BB en el river. ¿Qué haces?',
+  { p: 'Bote profundo con una sola subida (SPR 17.7). Un rival que casi nunca va de farol ni sobrevalora un par hizo check-raise en el turn y apuesta sus últimas 80BB en el river. ¿Qué haces?',
     o: ['Retirarte: suele ir detrás de set o doble par', 'Igualar: par alto y mejor kicker'],
-    x: 'Con un SPR alto, tanta agresión normalmente significa un set o doble par. Compromete todo tu stack con doble par o algo mejor.',
+    x: 'Contra este rival, hay muy pocos faroles y manos peores en el all-in del river para justificar el call.',
     w: { b: 'Con SPR 17.7, un solo par de reyes normalmente va por detrás tras un check-raise en el turn y un all-in en el river.' } });
 
 add('stacks-and-the-pot', 8, 'multi', { ans: ['a', 'b', 'c'] },
-  { p: 'Tap every hand that prefers a high SPR (10+).',
+  { p: 'Tap the speculative hands that benefit from a high SPR (over 10).',
     o: ['76s', '44', '98s', 'AKo', 'QQ'],
     x: 'Suited connectors and small pairs want deep stacks so their well-hidden strong hands win big pots. QQ+ and AK prefer to 3-bet and lower the SPR.',
     w: { d: 'AK plays well when a 3-bet lowers the SPR.', e: 'QQ is one of the big pairs that 3-bets to lower the SPR.' } },
-  { p: 'Toca cada mano que prefiere un SPR alto (10+).',
+  { p: 'Toca las manos especulativas que se benefician de un SPR alto (más de 10).',
     o: ['76s', '44', '98s', 'AKo', 'QQ'],
     x: 'Los conectores suited y los pares pequeños quieren stacks profundos para que sus manos fuertes bien escondidas ganen botes grandes. QQ+ y AK prefieren hacer 3-bet y bajar el SPR.',
     w: { d: 'AK se juega bien cuando un 3-bet baja el SPR.', e: 'QQ es uno de los pares grandes que hacen 3-bet para bajar el SPR.' } });
