@@ -75,6 +75,10 @@ test('partner routing needs strict identity and never keeps a rejected listing',
     { provider: 'a', id: 'a:1', title: 'Same Name', appleAppId: '11111' },
     { provider: 'b', id: 'b:1', title: 'Same Name', appleAppId: '22222' },
   ), false);
+  assert.equal(strictlySameCampaign(
+    { provider: 'csp-partner', id: 'csp-partner:ext-img', title: 'JustPlay', clickUrl: 'https://csp.example/?u=1' },
+    { provider: 'csp-partner', id: 'csp-partner:own-img', title: 'Own Art Game', clickUrl: 'https://csp.example/?u=1' },
+  ), false);
   const kept = dedupeOffersByPayAndReliability([
     { id: 'a:1', provider: 'a', title: 'Game', payoutDiamonds: 200, successRate: 0.9, appleAppId: '333333' },
     { id: 'b:1', provider: 'b', title: 'Game', payoutDiamonds: 800, successRate: 0.92, appleAppId: '333333' },
@@ -147,6 +151,7 @@ test('activity records a view without turning it into a start', async () => {
 test('the live paths are wired: feed rank, sync hide, daily health, thumbs, views', () => {
   assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /compareByQuality/);
   assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /dedupeOffersByPayAndReliability/);
+  assert.match(read('src/lib/offerwall/adapters/contract.mjs'), /normalized.appleAppId/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /intelligenceHideDecision/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /shouldAutoHideDislikedOffer/);
   assert.match(read('pages/api/cron/micro-task-sync.js'), /runDailyMicroTaskHealth/);

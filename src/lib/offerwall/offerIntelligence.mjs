@@ -7,7 +7,7 @@
  * chosen. Displayed time and success stay on offerQuality.displayStats.
  */
 
-import { campaignIdentity, reliabilityScore } from './campaignIdentity.mjs';
+import { campaignIdentity, officialStoreDestination, reliabilityScore } from './campaignIdentity.mjs';
 import { listingIdOf } from './campaignIdentity.mjs';
 import { MIN_QUALITY_STARTS, MIN_TIME_SAMPLES, displayStats, realValueScore } from './offerQuality.mjs';
 
@@ -234,9 +234,8 @@ export function strictCampaignKey(offer) {
   if (identity.appleAppId) return `ios:${identity.appleAppId}`;
   if (identity.androidPackage) return `android:${identity.androidPackage}`;
   if (identity.originalCampaignId) return `campaign:${identity.originalCampaignId}`;
-  if (identity.destination && !/offerwall\.gg|admantum\.com|offery\.io|ogads\.com/.test(identity.destination)) {
-    return `dest:${identity.destination}`;
-  }
+  const store = officialStoreDestination(offer?.storeUrl || offer?.store_url || offer?.trackingUrl || offer?.clickUrl || '');
+  if (store) return `store:${store}`;
   return identity.listingId || listingIdOf(offer);
 }
 
@@ -245,11 +244,13 @@ export function strictlySameCampaign(left, right) {
   const b = campaignIdentity(right);
   if (!a || !b) return false;
   if (a.listingId && a.listingId === b.listingId) return true;
-  if (a.originalCampaignId && b.originalCampaignId && a.originalCampaignId === b.originalCampaignId) return true;
+  if (a.originalCampaignId && b.originalCampaignId && a.originalCampaignId === b.originalCampaignId
+    && a.provider && a.provider === b.provider) return true;
   if (a.appleAppId && b.appleAppId && a.appleAppId === b.appleAppId) return true;
   if (a.androidPackage && b.androidPackage && a.androidPackage === b.androidPackage) return true;
-  if (a.destination && b.destination && a.destination === b.destination
-    && !/offerwall\.gg|admantum\.com|offery\.io|ogads\.com/.test(a.destination)) return true;
+  const leftStore = officialStoreDestination(left?.storeUrl || left?.store_url || left?.trackingUrl || left?.clickUrl || '');
+  const rightStore = officialStoreDestination(right?.storeUrl || right?.store_url || right?.trackingUrl || right?.clickUrl || '');
+  if (leftStore && rightStore && leftStore === rightStore) return true;
   return false;
 }
 
