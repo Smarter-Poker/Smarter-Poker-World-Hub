@@ -20,6 +20,57 @@ import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
 import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
+import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
+
+export function normalizeStakingSplitsPayload(sJson) {
+  const root = sJson?.data && typeof sJson.data === 'object' ? sJson.data : sJson;
+  const rawSplits = Array.isArray(root?.splits)
+    ? root.splits
+    : Array.isArray(root?.backers)
+      ? root.backers
+      : Array.isArray(root?.shares)
+        ? root.shares
+        : Array.isArray(root?.staking_splits)
+          ? root.staking_splits
+          : [];
+  if (rawSplits.length === 0) return null;
+
+  const normalized = rawSplits.map((item, idx) => {
+    const resolvedPct = item?.share_pct
+      ?? (Number.isFinite(Number(item?.share_bps)) ? Number(item.share_bps) / 100 : item?.percentage);
+    const resolvedPayout = item?.payout_amount
+      ?? (item?.payout_share_cents != null && Number.isFinite(Number(item.payout_share_cents))
+        ? Number(item.payout_share_cents) / 100
+        : item?.estimated_payout);
+    return {
+      id: item?.id || `split-${idx}`,
+      backer_name: String(item?.backer_name || item?.investor_name || item?.display_name || 'Verified Backer').replace(/[\u2012\u2013\u2014\u2015]/g, '-'),
+      share_pct: Number(resolvedPct ?? 0) || 0,
+      markup: Number(item?.markup ?? 1) || 1,
+      payout_amount: resolvedPayout ?? null,
+      status: String(item?.status || 'verified').toLowerCase(),
+    };
+  });
+
+  const rawSoldPct = root?.total_sold_pct
+    ?? (Number.isFinite(Number(root?.total_sold_bps)) ? Number(root.total_sold_bps) / 100 : root?.sold_pct);
+  const soldPct = Number(rawSoldPct)
+    || normalized.reduce((acc, s) => acc + s.share_pct, 0);
+
+  const rawRetainedPct = root?.player_retained_pct
+    ?? (Number.isFinite(Number(root?.player_retained_bps)) ? Number(root.player_retained_bps) / 100 : root?.retained_pct);
+  const retainedPct = Number.isFinite(Number(rawRetainedPct)) && rawRetainedPct != null
+    ? Number(rawRetainedPct)
+    : Math.max(0, Number((100 - soldPct).toFixed(2)));
+
+  return {
+    splits: normalized,
+    total_sold_pct: Number(soldPct.toFixed(2)),
+    player_retained_pct: Number(retainedPct.toFixed(2)),
+    escrow_verified: root?.escrow_verified !== false,
+  };
+}
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -30,6 +81,7 @@ const parseBlinds = (raw) => {
 export default function MyTournamentStatus() {
     const router = useRouter();
     const { id } = router.query;
+    const { t: tLocale } = usePlayerLocale();
     const { user: authUser, checking: authChecking } = useRequireAuth(`/hub/commander/tournament/${id}/my-status`);
     const authUserId = authUser?.id || null;
     useTrainingBus('tournament-my-status');
@@ -149,38 +201,7 @@ export default function MyTournamentStatus() {
                     }
                     if (stakingRes.ok) {
                         const sJson = await stakingRes.json().catch(() => null);
-                        const root = sJson?.data && typeof sJson.data === 'object' ? sJson.data : sJson;
-                        const rawSplits = Array.isArray(root?.splits)
-                            ? root.splits
-                            : Array.isArray(root?.backers)
-                                ? root.backers
-                                : Array.isArray(root?.shares)
-                                    ? root.shares
-                                    : Array.isArray(root?.staking_splits)
-                                        ? root.staking_splits
-                                        : [];
-                        if (rawSplits.length > 0) {
-                            const normalized = rawSplits.map((item, idx) => ({
-                                id: item?.id || `split-${idx}`,
-                                backer_name: String(item?.backer_name || item?.investor_name || item?.display_name || 'Verified Backer').replace(/\u2014/g, '-'),
-                                share_pct: Number(item?.share_pct ?? item?.percentage ?? 0) || 0,
-                                markup: Number(item?.markup ?? 1) || 1,
-                                payout_amount: item?.payout_amount ?? item?.estimated_payout ?? null,
-                                status: String(item?.status || 'verified').toLowerCase(),
-                            }));
-                            const soldPct = Number(root?.total_sold_pct ?? root?.sold_pct)
-                                || normalized.reduce((acc, s) => acc + s.share_pct, 0);
-                            const retainedPct = Number(root?.player_retained_pct ?? root?.retained_pct)
-                                || Math.max(0, Number((100 - soldPct).toFixed(2)));
-                            setStakingSplits({
-                                splits: normalized,
-                                total_sold_pct: Number(soldPct.toFixed(2)),
-                                player_retained_pct: Number(retainedPct.toFixed(2)),
-                                escrow_verified: root?.escrow_verified !== false,
-                            });
-                        } else {
-                            setStakingSplits(null);
-                        }
+                        setStakingSplits(normalizeStakingSplitsPayload(sJson));
                     } else {
                         setStakingSplits(null);
                     }
@@ -429,6 +450,11 @@ export default function MyTournamentStatus() {
                         </div>
                     </div>
                 </header>
+
+                <div className="mx-4 mt-3 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-[#86DAFF]">{tLocale('kiosk_tournaments')}</span>
+                    <PlayerLocaleSwitcher compact={true} />
+                </div>
 
                 {/* Push Notification Opt-In */}
                 {!pushEnabled && (
