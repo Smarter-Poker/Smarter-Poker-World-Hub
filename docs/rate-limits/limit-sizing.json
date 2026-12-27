@@ -43,6 +43,9 @@
     "pages/api/admin/micro-task-funnel.js": {
       "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time the page opens or the 7 or 30 day view is chosen"
     },
+    "pages/api/admin/signup-attribution.js": {
+      "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time /admin/signup-attribution opens"
+    },
     "pages/api/admin/welcome-flow.js": {
       "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time /admin/signup-health opens"
     },
@@ -575,6 +578,12 @@
     },
     "pages/api/growth/arena-referral.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/growth/attribution.js": {
+      "LIMITS.write": "Sized for one signed-in new player saving first-touch attribution once; generic LIMITS.write 30 a minute; the hub and app root each send one request after sign-in"
+    },
+    "pages/api/growth/home-city.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving a home city by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; the hub sends one read after the first screens"
     },
     "pages/api/growth/reddit-welcome.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
