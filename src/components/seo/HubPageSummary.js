@@ -1786,7 +1786,7 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <p className="sd-hub-summary__terms">
         {page === 'trivia' || String(page).startsWith('trivia-')
           ? 'Entry And Reward Terms Are Shown Before Play. Diamonds And Chips Have No Cash Value.'
-          : 'Free To Play. Diamonds And Chips Have No Cash Value.'}{' '}
+          : 'Free To Play. No Buy-In Necessary. Diamonds And Chips Have No Cash Value.'}{' '}
         <Link href="/terms" className="sd-hub-summary__legal">
           Terms
         </Link>

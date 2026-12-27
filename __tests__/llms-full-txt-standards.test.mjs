@@ -28,7 +28,7 @@ test('public/llms-full.txt exists and opens with authoritative tagline and entit
 test('public/llms-full.txt specifies compliance and legal entity', () => {
   const text = normalise(read('public/llms-full.txt'));
   for (const statement of [
-    'no real-money gambling',
+    'no buy-in necessary',
     'no cash value',
     'smarter software inc',
     'aged 18 and over',

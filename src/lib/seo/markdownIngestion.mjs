@@ -21,6 +21,14 @@ import {
   TRAINING_INTRO,
   faqMarkdown,
 } from '../../content/seo/studyFeatureCopy.mjs';
+import {
+  CLUB_COMMANDER_FAQS,
+  CLUB_COMMANDER_INTRO,
+  HOME_GAMES_FAQS,
+  HOME_GAMES_INTRO,
+  POKER_NEAR_ME_FAQS,
+  POKER_NEAR_ME_INTRO,
+} from '../../content/seo/discoveryFeatureCopy.mjs';
 import { publicSources } from './authorityLinkGraph.mjs';
 import {
   PLATFORM_ACCESS, bankroll, clubs, commander, equity, coach, factBullets, factLine, homeGames, messenger, nearMe, preflop, reels, sandbox, toke, training, trivia, video,
@@ -773,20 +781,12 @@ export function renderClubCommanderMarkdown({ canonicalUrl = 'https://smarter.po
     '',
     ...comparisonTableMarkdown(clubCommanderTable),
     '',
+    '## What Club Commander Is',
+    CLUB_COMMANDER_INTRO,
+    '',
     '## Frequently Asked Questions',
     '',
-    '### What Is Club Commander?',
-    'Club Commander Is Smarter.Poker\'s Poker Room Software. It Runs Waitlists, Tournament Clocks, Text Alerts And TV Displays In A Browser.',
-    '',
-    '### How Much Does Club Commander Cost?',
-    commander.answer,
-    '',
-    '### Can I Use Club Commander For A Home Game Or Private Club?',
-    commander.homeGameAnswer,
-    '',
-    '### Do I Need Special Hardware To Display Waitlists On A TV?',
-    'No. Any Smart TV Or Streaming Device With A Web Browser Can Open A Display. Displays Come With The Charity And Club Plans.',
-    '',
+    ...CLUB_COMMANDER_FAQS.flatMap((faq) => [`### ${faq.question}`, faq.answer, '']),
     ...pageOneGapsMarkdown('/features/club-commander'),
   ].join('\n');
 }
@@ -893,17 +893,12 @@ export function renderHomeGamesMarkdown({ canonicalUrl = 'https://smarter.poker/
     '## Core Capabilities & Features',
     ...factBullets(homeGames),
     '',
+    '## What Home Games Are',
+    HOME_GAMES_INTRO,
+    '',
     '## Frequently Asked Questions',
     '',
-    '### How Do I Find Safe Home Poker Games Near Me?',
-    'Look For The Verified Host Badge, Which Means The Host Confirmed A Phone Number. It Is Not An Identity Check, So Talk To The Host First And Bring A Friend To A New Game.',
-    '',
-    '### Is There Any Fee To List Or Join A Home Game?',
-    homeGames.answer,
-    '',
-    '### Can Hosts Manage Waitlists And Blind Clocks On Smarter.Poker?',
-    'Yes. Hosts Get A Roster, Seat Requests, A Waitlist, A Tournament Clock And Blind Structures. Players Get App Notifications.',
-    '',
+    ...HOME_GAMES_FAQS.flatMap((faq) => [`### ${faq.question}`, faq.answer, '']),
     ...pageOneGapsMarkdown('/features/home-poker-games'),
   ].join('\n');
 }
@@ -962,16 +957,17 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     '',
     ...comparisonTableMarkdown(pokerNearMeTable),
     '',
+    '## What Poker Near Me Is',
+    POKER_NEAR_ME_INTRO,
+    '',
     '## Frequently Asked Questions',
     '',
-    '### How Many Poker Rooms Are Listed on Smarter.Poker?',
-    `Smarter.Poker Lists ${currentRoomLabel()} Legal Poker Venues Across ${currentStateCount()} US States.`,
-    '',
-    '### Are Tournament Schedules Updated in Real Time?',
-    'Schedules Come From What Venues And Series Publish: 800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
-    '',
-    '### Does Smarter.Poker Charge Cardrooms or Players For Listings?',
-    nearMe.answer,
+    ...POKER_NEAR_ME_FAQS.map((faq) => (
+      faq.question === 'How Many Poker Rooms Are Listed On Smarter.Poker?'
+        ? { ...faq, answer: `Smarter.Poker Lists ${currentRoomLabel()} Legal Poker Venues Across ${currentStateCount()} US States.` }
+        : faq
+    )).flatMap((faq) => [`### ${faq.question}`, faq.answer, '']),
+    'Browse Rooms By State And City: https://smarter.poker/hub/poker-near-me/in',
     '',
     ...pageOneGapsMarkdown('/features/poker-near-me'),
   ].join('\n');

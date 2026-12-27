@@ -86,11 +86,11 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
       '@type': 'Article',
       headline: guide.heading,
       description: guide.description,
+      url: pageUrl,
       dateModified: updatedDate,
       author: { '@type': 'Organization', name: 'Smarter.Poker', url: SITE },
       publisher: { '@type': 'Organization', name: 'Smarter.Poker', url: SITE },
       mainEntityOfPage: pageUrl,
-      url: pageUrl,
     },
     {
       '@context': 'https://schema.org',
