@@ -46,11 +46,13 @@ about 90 to 260 seconds. No suite was dropped and no command changed.
 
 | 45 passing runs, replayed | before | after |
 | --- | --- | --- |
-| last browser check to finish, after the build | 459 s | 372 s |
-| last required one | 332 s | 372 s |
+| last browser check to finish, after the build | 459 s | 377 s |
+| last required one | 332 s | 377 s |
 | machine minutes after the build | 71.2 | 68.6 |
 
-Fewer machines were possible (13) and would have made the longest part 388 seconds. Installing only
+The first real run agreed: 13 parts took 163 to 363 seconds, and one 406. A suite was moved out of that one.
+The saving in machines is small. What was won is that one check now ends the wait. Fewer machines were
+possible (13) and would have made the longest part longer still. Installing only
 Chromium where WebKit is not needed would save about 17 seconds in four parts; it needs a second set of
 caches and was left out.
 

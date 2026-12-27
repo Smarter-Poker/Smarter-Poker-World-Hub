@@ -949,7 +949,7 @@ jobs:
           retention-days: 14
 
   browser-menus:
-    name: "Browser: World menu presentation, Video Library owner tools and channels"
+    name: "Browser: World menu presentation and Video Library owner tools"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -1039,8 +1039,7 @@ jobs:
 
       - *stop-server
 
-      # Each Video Library check starts its own server from the build
-      # and runs whether or not the one before it passed (2026-11-27).
+      # Starts its own server from the build.
       - name: Verify Video Library owner tools and watch tracking
         timeout-minutes: 4
         if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
@@ -1049,15 +1048,6 @@ jobs:
           CI: true
           VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
           VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-owner-tools
-
-      - name: Verify Video Library channel browsing and following
-        timeout-minutes: 4
-        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
-        run: node scripts/qualification/videoLibraryChannelsBrowser.mjs
-        env:
-          CI: true
-          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
-          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-channels
 
       - name: Upload results
         timeout-minutes: 3
@@ -1249,7 +1239,7 @@ jobs:
           retention-days: 14
 
   browser-home-games:
-    name: "Browser: Home Games"
+    name: "Browser: Home Games and Video Library channels"
     needs: browser-build
     if: ${{ needs.browser-build.outputs.app == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -1298,6 +1288,16 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - *stop-server
+
+      # Starts its own server from the build.
+      - name: Verify Video Library channel browsing and following
+        timeout-minutes: 4
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/qualification/videoLibraryChannelsBrowser.mjs
+        env:
+          CI: true
+          VIDEO_LIBRARY_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          VIDEO_LIBRARY_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/video-library-channels
 
       - name: Upload results
         timeout-minutes: 3
