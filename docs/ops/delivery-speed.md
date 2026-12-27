@@ -22,12 +22,12 @@ two-commit copy), `required-checks-run-in-the-merge-queue.law.test.mjs`.
 
 **What happened.** "Home Games, Trivia and Marketplace browser gates" and the two Poker Near Me checks
 were not required. They ended last (a median of 459 seconds against 332 for the slowest required part),
-so agents waited for them by hand. #4922 merged while Home Games was red.
+so agents waited for them by hand. #4922 and #4928 merged while Home Games was red.
 
-**Why.** They were kept out when they shared one long job, and nobody came back. Of nine failures in 218
-runs, five were real defects in pages. The other four were the tests: two asked for a page state within
-five seconds on a machine shared by two browsers and the server, and one test put a saved search on the
-phone while the page it had just opened was still reading it.
+**Why.** They were kept out when they shared one long job, and nobody came back. Their failures were
+of two kinds. Some were real defects in pages. The others were the tests: they asked for a page state
+within five seconds on a machine shared by two browsers and the server, and one put a saved search on
+the phone while the page it had just opened was still reading it.
 
 **Fix.** Every browser job is now a part of `Required browser gates`, the long one is split in two, Poker
 Near Me runs in three, and those Home Games tests are repaired. Nothing is left to wait for by hand.
@@ -51,6 +51,7 @@ about 90 to 260 seconds. No suite was dropped and no command changed.
 | machine minutes after the build | 71.2 | 68.6 |
 
 The first real run agreed: 13 parts took 163 to 363 seconds, and one 406. A suite was moved out of that one.
+In the second the longest was 420 seconds, on a machine that was slow at every step, its downloads too.
 The saving in machines is small. What was won is that one check now ends the wait. Fewer machines were
 possible (13) and would have made the longest part longer still. Installing only
 Chromium where WebKit is not needed would save about 17 seconds in four parts; it needs a second set of
@@ -98,3 +99,14 @@ has a limit of about three times its slowest normal run.
 `scripts/push-to-live.mjs` now shows, for each day, the share of changes that passed on their first
 answer, how many pushes failed a required check, and which checks failed most. Of 24 merges on December
 26, 17 passed first time (71%).
+
+## 8. Found on the way, not fixed: the test browser itself sometimes crashes
+
+"Browser: Personal Assistant" failed twice on December 27, on two branches, with "Target crashed" while
+opening Hand Replay in WebKit. Repeating that one test about 140 times against saved builds crashed 3
+times, and the system log named the same place for the two it kept: a null pointer in the drawing thread
+(ThreadedCompositor) of the Linux WebKit that Playwright installs. That thread is not part of Safari on
+an iPhone, so this is no evidence that a player's phone crashes. The two hosted failures are probably
+the same crash; their machines kept no such log. A build from before the Matte Silver
+frames (#4863) did not crash in 36 tries, a later one crashed 3 times in about 61: too few to blame the
+design. If it fails a third time, look at Playwright's WebKit version first.
