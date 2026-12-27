@@ -249,6 +249,8 @@ export default function EventsTab({
               locale={locale}
               isLoading={rsvpLoading || updating}
               onRsvpUpdated={() => { refresh(value => value + 1); fetchData?.(); }}
+              onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
+              onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
               onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}
               onRemove={(rsvpId) => handleRsvpAction(rsvpId, 'removed')}
               onSendMessage={(userId) => startDirectMessage(group.id, userId, router)}
