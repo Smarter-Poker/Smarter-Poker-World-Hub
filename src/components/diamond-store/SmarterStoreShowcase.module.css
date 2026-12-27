@@ -700,7 +700,6 @@
   line-height: 1.1;
   background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) !important;
   border: 1px solid #7491b3 !important;
-  border-radius: 14px !important;
   box-shadow: inset 0 1px 1px #edfaffaa, inset 0 -3px 4px #010917, 0 4px 9px #0008 !important;
 }
 .club-shop.showcase .tabs .tab[aria-current='page'] {
@@ -721,7 +720,6 @@
   .club-shop.showcase .tabs .tab {
     min-height: 94px;
     gap: 4px;
-    border-radius: 11px !important;
   }
   .club-shop.showcase .tabs .tab span {
     display: grid;
