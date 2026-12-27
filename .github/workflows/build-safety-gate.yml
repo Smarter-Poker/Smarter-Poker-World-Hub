@@ -1740,6 +1740,8 @@ jobs:
           # one file at a time: 12 minutes for this step alone (2026-12-22).
           node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
             --test-shard="${{ matrix.shard }}/2" \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/ci/name-the-failing-test.mjs --test-reporter-destination=stdout \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/shared-run/part-2.mjs \
             __tests__/shared-run/part-3.mjs \
