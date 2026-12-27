@@ -1,13 +1,24 @@
 /**
  * Player Notifications Page
- * View announcements and notifications from venues
- * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
+ * Unified Club Commander + Canonical World Hub Notification Feed (P2-32)
+ * UI: Dark industrial sci-fi gaming theme, zero emojis, zero em/en-dashes, Title Case
  */
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { Bell, MapPin, Clock, Users, Gift, Trophy, AlertCircle, Check, Trash2 } from 'lucide-react';
+import {
+  Bell,
+  MapPin,
+  Clock,
+  Users,
+  Gift,
+  Trophy,
+  AlertCircle,
+  Check,
+  Trash2,
+  ExternalLink,
+} from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { supabase } from '../../../../src/lib/supabase';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
@@ -15,6 +26,10 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { normalizePlayerNotificationRow } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
+import {
+  mergeUnifiedCommanderNotifications,
+  resolveNotificationMutationTarget,
+} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
 
 const NOTIFICATION_ICONS = {
   seat_available: Users,
@@ -25,7 +40,7 @@ const NOTIFICATION_ICONS = {
   tournament_starting: Trophy,
   announcement: Bell,
   waitlist: Clock,
-  alert: AlertCircle
+  alert: AlertCircle,
 };
 
 const NOTIFICATION_COLORS = {
@@ -37,18 +52,25 @@ const NOTIFICATION_COLORS = {
   tournament_starting: '#5AA9FF',
   announcement: '#22D3EE',
   waitlist: '#9FB3C8',
-  alert: '#EF4444'
+  alert: '#EF4444',
 };
 
-function NotificationCard({ notification, onMarkRead, onDelete }) {
-  const normalized = normalizePlayerNotificationRow(notification) || notification;
+function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
+  const normalized = notification?.source
+    ? notification
+    : (normalizePlayerNotificationRow(notification) || notification);
   const Icon = NOTIFICATION_ICONS[normalized.type] || Bell;
   const color = NOTIFICATION_COLORS[normalized.type] || '#22D3EE';
   const date = new Date(normalized.created_at);
   const isUnread = !normalized.read_at;
+  const isWorldHub = normalized.source === 'world_hub';
+  const sourceLabel = normalized.source_label || (isWorldHub ? 'World Hub' : 'Club Room');
 
   return (
-    <div className={`cmd-panel p-4 ${isUnread ? 'shadow-[0_0_20px_rgba(34,211,238,0.2)]' : ''}`}>
+    <div
+      data-testid={`notification-card-${normalized.id}`}
+      className={`cmd-panel p-4 ${isUnread ? 'shadow-[0_0_20px_rgba(34,211,238,0.2)]' : ''}`}
+    >
       <div className="flex items-start gap-3">
         <div
           className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 border-2"
@@ -59,7 +81,19 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  data-testid={`notification-source-badge-${normalized.source || 'commander'}`}
+                  className={
+                    isWorldHub
+                      ? 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#0C55C0]/30 border border-[#86DAFF]/50 text-[#86DAFF]'
+                      : 'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]'
+                  }
+                >
+                  {sourceLabel}
+                </span>
+              </div>
               <p className={`font-medium ${isUnread ? 'text-white' : 'text-[#9FB3C8]'}`}>
                 {normalized.title}
               </p>
@@ -79,12 +113,22 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
             <p className="text-sm text-[#9FB3C8] mt-2">{normalized.message}</p>
           )}
 
-          <div className="flex items-center justify-between mt-3">
+          <div className="flex items-center justify-between mt-3 gap-2">
             <span className="text-xs text-[#9FB3C8]">
               {date.toLocaleDateString()} At {date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             </span>
 
             <div className="flex items-center gap-2">
+              {normalized.link && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(normalized)}
+                  className="px-2 py-1 text-xs font-bold text-[#86DAFF] hover:text-white rounded border border-[#2A4560] hover:border-[#86DAFF] transition-colors"
+                  title="Open Linked Item"
+                >
+                  Open
+                </button>
+              )}
               {isUnread && (
                 <button
                   type="button"
@@ -114,7 +158,7 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
 export default function PlayerNotificationsPage() {
   const router = useRouter();
 
-  const [filter, setFilter] = useState('all'); // 'all', 'unread'
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'commander' | 'world_hub'
   const [notifications, setNotifications] = useState([]);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/notifications');
@@ -122,21 +166,39 @@ export default function PlayerNotificationsPage() {
 
   const getToken = () => getAccessToken();
   const { isLoading: loading, mutate: refreshNotifications } = useSWR(
-    authChecking ? null : '/api/commander/notifications/my',
-    async (url) => {
+    authChecking ? null : 'commander:unified-notifications',
+    async () => {
       const token = getToken();
       if (!token) return null;
-      return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-        .then(r => r.json()).then(d => {
-          if (d.success) {
-            setNotifications((d.data?.notifications || []).map(normalizePlayerNotificationRow).filter(Boolean));
-          }
-          return d;
-        });
+      const authHeaders = { Authorization: `Bearer ${token}` };
+
+      const [cmdRes, hubRes] = await Promise.all([
+        fetch('/api/commander/notifications/my', { headers: authHeaders }).catch(() => null),
+        fetch('/api/notifications/feed?limit=50', { headers: authHeaders }).catch(() => null),
+      ]);
+
+      const [cmdJson, hubJson] = await Promise.all([
+        cmdRes?.ok ? cmdRes.json().catch(() => ({})) : Promise.resolve({}),
+        hubRes?.ok ? hubRes.json().catch(() => ({})) : Promise.resolve({}),
+      ]);
+
+      const commanderRows = cmdJson?.success ? (cmdJson.data?.notifications || []) : [];
+      const hubRows = hubJson?.success && Array.isArray(hubJson.notifications)
+        ? hubJson.notifications
+        : [];
+
+      const unified = mergeUnifiedCommanderNotifications({
+        commanderRows,
+        hubRows,
+        normalizeCommanderRow: normalizePlayerNotificationRow,
+      });
+
+      setNotifications(unified);
+      return { notifications: unified };
     }
   );
 
-  // Realtime listener - live updates for notifications/index.js
+  // Realtime listener - live updates for both commander_notifications and World Hub notifications
   useEffect(() => {
     if (!user?.id) return;
     let ch = null;
@@ -164,6 +226,18 @@ export default function PlayerNotificationsPage() {
             refreshNotifications();
           }
         )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${user.id}`,
+          },
+          () => {
+            refreshNotifications();
+          }
+        )
         .subscribe();
     };
     void start();
@@ -174,182 +248,255 @@ export default function PlayerNotificationsPage() {
   }, [user?.id, refreshNotifications]);
 
   async function handleMarkRead(notification) {
-    // Optimistic update
-    setNotifications(prev =>
-      prev.map(n => n.id === notification.id ? { ...n, read_at: new Date().toISOString() } : n)
+    const prevReadAt = notification.read_at || null;
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notification.id ? { ...n, read_at: nowIso } : n))
     );
 
     try {
-      const _authToken = getAccessToken();
-      const token = _authToken;
-
-      // 2026-07-25 audit fix: check res.ok - a 4xx/5xx previously left the
-      // optimistic "read" state in place even though the server rejected it.
-      const res = await fetch(`/api/commander/notifications/${notification.id}`, {
-        method: 'PATCH',
+      const token = getAccessToken();
+      const target = resolveNotificationMutationTarget(notification, 'mark_read');
+      const res = await fetch(target.url, {
+        method: target.method,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ read_at: new Date().toISOString() })
+        body: target.body ? JSON.stringify(target.body) : undefined,
       });
-      if (!res.ok) throw new Error(`Mark read failed (${res.status})`);
+      if (!res.ok) throw new Error(`Mark Read Failed (${res.status})`);
+      const json = await res.json().catch(() => null);
+      if (json && json.success === false) {
+        throw new Error(json.error || 'Mark Read Rejected');
+      }
       busEmit.dataMutated('notifications');
     } catch (err) {
       console.warn('Mark read failed:', err);
-      // Revert on error
-      setNotifications(prev =>
-        prev.map(n => n.id === notification.id ? { ...n, read_at: null } : n)
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notification.id ? { ...n, read_at: prevReadAt } : n))
       );
       refreshNotifications();
     }
   }
 
   async function handleDelete(notification) {
-    // Optimistic update
     const prevNotifications = [...notifications];
-    setNotifications(prev => prev.filter(n => n.id !== notification.id));
+    setNotifications((prev) => prev.filter((n) => n.id !== notification.id));
 
     try {
-      const _authToken = getAccessToken();
-      const token = _authToken;
+      const token = getAccessToken();
+      const target = resolveNotificationMutationTarget(notification, 'delete');
+      const headers = { Authorization: `Bearer ${token}` };
+      if (target.body) headers['Content-Type'] = 'application/json';
 
-      // 2026-07-25 audit fix: check res.ok - a failed DELETE previously left
-      // the notification hidden locally while it still existed server-side.
-      const res = await fetch(`/api/commander/notifications/${notification.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
+      const res = await fetch(target.url, {
+        method: target.method,
+        headers,
+        body: target.body ? JSON.stringify(target.body) : undefined,
       });
-      if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+      if (!res.ok) throw new Error(`Delete Failed (${res.status})`);
+      const json = await res.json().catch(() => null);
+      if (json && json.success === false) {
+        throw new Error(json.error || 'Delete Rejected');
+      }
       busEmit.dataMutated('notifications');
     } catch (err) {
       console.warn('Delete failed:', err);
-      // Revert on error
       setNotifications(prevNotifications);
       refreshNotifications();
     }
   }
 
-  async function handleMarkAllRead(signal) {
-    // Optimistic update
+  async function handleMarkAllRead() {
     const prevNotifications = [...notifications];
-    setNotifications(prev =>
-      prev.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() }))
+    const unreadCommander = notifications.filter((n) => !n.read_at && n.source !== 'world_hub');
+    const unreadHubIds = notifications
+      .filter((n) => !n.read_at && n.source === 'world_hub')
+      .map((n) => n.raw_id)
+      .filter(Boolean);
+
+    if (unreadCommander.length === 0 && unreadHubIds.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => ({ ...n, read_at: n.read_at || nowIso }))
     );
 
     try {
-      const _authToken = getAccessToken();
-      const token = _authToken;
+      const token = getAccessToken();
+      const requests = [];
 
-      // 2026-07-25 audit fix: check res.ok so a rejected mark-all-read reverts.
-      const res = await fetch('/api/commander/notifications/mark-all-read', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`Mark all read failed (${res.status})`);
+      if (unreadCommander.length > 0) {
+        requests.push(
+          fetch('/api/commander/notifications/mark-all-read', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        );
+      }
+
+      if (unreadHubIds.length > 0) {
+        requests.push(
+          fetch('/api/notifications/mark-read', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ ids: unreadHubIds }),
+          })
+        );
+      }
+
+      const responses = await Promise.all(requests);
+      for (const res of responses) {
+        if (!res.ok) throw new Error(`Mark All Read Failed (${res.status})`);
+      }
       busEmit.dataMutated('notifications');
     } catch (err) {
       console.warn('Mark all read failed:', err);
-      // Revert on error
       setNotifications(prevNotifications);
       refreshNotifications();
     }
   }
 
-  const filteredNotifications = notifications.filter(n => {
+  function handleNavigateItem(notification) {
+    if (!notification?.link) return;
+    if (!notification.read_at) {
+      void handleMarkRead(notification);
+    }
+    router.push(notification.link);
+  }
+
+  const filteredNotifications = notifications.filter((n) => {
     if (filter === 'unread') return !n.read_at;
+    if (filter === 'commander') return n.source !== 'world_hub';
+    if (filter === 'world_hub') return n.source === 'world_hub';
     return true;
   });
 
-  const unreadCount = notifications.filter(n => !n.read_at).length;
+  const unreadCount = notifications.filter((n) => !n.read_at).length;
 
   return (
     <CommanderPageShell>
-    <>
-      <SEOHead
-                title="Commander Notifications"
-                description="Smarter.Poker - The Future Of The Game."
-                noindex={true}
-            />
+      <>
+        <SEOHead
+          title="Commander Notifications"
+          description="Smarter.Poker - The Future Of The Game."
+          noindex={true}
+        />
 
-      <div className="cmd-page">
-        {/* Header */}
-        <header className="cmd-header-full sticky top-0 z-40">
-          <div className="max-w-lg mx-auto px-4 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="cmd-icon-box w-12 h-12">
-                  <Bell className="w-6 h-6" />
+        <div className="cmd-page">
+          {/* Header */}
+          <header className="cmd-header-full sticky top-0 z-40">
+            <div className="max-w-lg mx-auto px-4 py-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="cmd-icon-box w-12 h-12">
+                    <Bell className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-extrabold text-white tracking-wider">Notifications</h1>
+                    {unreadCount > 0 && (
+                      <span className="cmd-badge cmd-badge-live text-xs mt-1">
+                        {unreadCount} UNREAD
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h1 className="text-xl font-extrabold text-white tracking-wider">Notifications</h1>
-                  {unreadCount > 0 && (
-                    <span className="cmd-badge cmd-badge-live text-xs mt-1">
-                      {unreadCount} UNREAD
-                    </span>
-                  )}
-                </div>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    className="text-sm font-bold text-[#22D3EE] hover:text-white uppercase tracking-wide transition-colors"
+                  >
+                    Mark All Read
+                  </button>
+                )}
               </div>
-              {unreadCount > 0 && (
+            </div>
+          </header>
+
+          <main className="max-w-lg mx-auto px-4 py-4 space-y-4">
+            {/* Cross-Hub Navigation Link */}
+            <button
+              type="button"
+              data-testid="open-all-world-hub-notifications-btn"
+              onClick={() => router.push('/hub/notifications')}
+              className="w-full cmd-panel px-4 py-3 flex items-center justify-between gap-3 text-left hover:border-[#22D3EE] transition-colors"
+            >
+              <div>
+                <p className="text-sm font-bold text-[#F2F7FF]">
+                  Open All World Hub Notifications
+                </p>
+                <p className="text-xs text-[#9FB3C8]">
+                  View Full Social, Training, Club Arena, And Platform Activity Feed
+                </p>
+              </div>
+              <ExternalLink className="w-4 h-4 text-[#86DAFF] shrink-0" aria-hidden="true" />
+            </button>
+
+            {/* Filter */}
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: `Unread (${unreadCount})` },
+                { value: 'commander', label: 'Club Room' },
+                { value: 'world_hub', label: 'World Hub' },
+              ].map(({ value, label }) => (
                 <button
-                  onClick={handleMarkAllRead}
-                  className="text-sm font-bold text-[#22D3EE] hover:text-white uppercase tracking-wide transition-colors"
-                >
-                  Mark All Read
-                </button>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <main className="max-w-lg mx-auto px-4 py-4 space-y-4">
-          {/* Filter */}
-          <div className="flex gap-2">
-            {[
-              { value: 'all', label: 'All' },
-              { value: 'unread', label: `Unread (${unreadCount})` }
-            ].map(({ value, label }) => (
-              <button
-                key={value}
-                onClick={() => setFilter(value)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors border-2 ${filter === value
-                  ? 'cmd-tab cmd-tab--active'
-                  : 'cmd-tab'
+                  key={value}
+                  type="button"
+                  onClick={() => setFilter(value)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
+                    filter === value ? 'cmd-tab cmd-tab--active' : 'cmd-tab'
                   }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Notifications List */}
-          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="rows" rows={6} /></div>) : filteredNotifications.length === 0 ? (
-            <div className="cmd-panel p-8 text-center">
-              <div className="cmd-icon-box mx-auto mb-3">
-                <Bell className="w-7 h-7" />
-              </div>
-              <p className="text-[#9FB3C8] font-medium">
-                {filter === 'unread' ? 'No Unread Notifications' : 'No Notifications Yet'}
-              </p>
-              <p className="text-sm text-[#9FB3C8] mt-1">
-                Join A Waitlist To Receive Updates
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredNotifications.map((notification) => (
-                <NotificationCard
-                  key={notification.id}
-                  notification={notification}
-                  onMarkRead={handleMarkRead}
-                  onDelete={handleDelete}
-                />
+                >
+                  {label}
+                </button>
               ))}
             </div>
-          )}
-        </main>
-      </div>
-    </>
+
+            {/* Notifications List */}
+            {loading ? (
+              <div style={{ padding: 24 }}><SkeletonLoader variant="rows" rows={6} /></div>
+            ) : filteredNotifications.length === 0 ? (
+              <div className="cmd-panel p-8 text-center space-y-3">
+                <div className="cmd-icon-box mx-auto">
+                  <Bell className="w-7 h-7" />
+                </div>
+                <p className="text-[#9FB3C8] font-medium">
+                  {filter === 'unread' ? 'No Unread Notifications' : 'No Notifications Yet'}
+                </p>
+                <p className="text-sm text-[#9FB3C8]">
+                  Join A Waitlist Or Register For A Tournament To Receive Floor Alerts
+                </p>
+                <button
+                  type="button"
+                  onClick={() => router.push('/hub/notifications')}
+                  className="cmd-btn cmd-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#86DAFF]" aria-hidden="true" />
+                  <span>Open All World Hub Notifications</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredNotifications.map((notification) => (
+                  <NotificationCard
+                    key={notification.id}
+                    notification={notification}
+                    onMarkRead={handleMarkRead}
+                    onDelete={handleDelete}
+                    onNavigate={handleNavigateItem}
+                  />
+                ))}
+              </div>
+            )}
+          </main>
+        </div>
+      </>
     </CommanderPageShell>
   );
 }

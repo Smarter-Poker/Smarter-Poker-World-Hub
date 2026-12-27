@@ -19,30 +19,142 @@ import GameStarterInterestPoolsCard from '../../../../src/components/commander/p
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
 
-function GameRow({ game, onJoinWaitlist }) {
+const VENUE_WAIT_ALIASES = {
+  nlhe: 'nlh',
+  nlh: 'nlh',
+  plo4: 'plo',
+  plo: 'plo',
+  plo5: 'plo5',
+  plo8: 'plo8',
+  mixed: 'mix',
+  mix: 'mix',
+  limit: 'lhe',
+  lhe: 'lhe',
+};
+
+function sanitizeVenueWaitAscii(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+}
+
+function canonicalVenueWaitKey(gameType, stakes) {
+  const rawGame = String(gameType || '').toLowerCase().trim();
+  const normGame = VENUE_WAIT_ALIASES[rawGame] || rawGame || 'nlh';
+  const normStakes = sanitizeVenueWaitAscii(stakes)
+    .toLowerCase()
+    .replace(/\$/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  return `${normGame}|||${normStakes}`;
+}
+
+function normalizeWaitTimePredictions(payload) {
+  const root = payload?.data && typeof payload.data === 'object' ? payload.data : (payload || {});
+  const list = Array.isArray(root.predictions)
+    ? root.predictions
+    : Array.isArray(payload?.predictions)
+      ? payload.predictions
+      : [];
+  const byKey = {};
+  for (const pred of list) {
+    if (!pred || typeof pred !== 'object') continue;
+    const p50Raw = pred.p50_minutes ?? pred.p50 ?? null;
+    const p80Raw = pred.p80_minutes ?? pred.p80 ?? null;
+    const estRaw = pred.estimated_minutes ?? pred.estimated_wait ?? null;
+    let p50 = p50Raw != null && Number.isFinite(Number(p50Raw)) ? Math.max(0, Math.round(Number(p50Raw))) : null;
+    let p80 = p80Raw != null && Number.isFinite(Number(p80Raw)) ? Math.max(0, Math.round(Number(p80Raw))) : null;
+    if ((p50 === null || p80 === null) && estRaw != null && Number.isFinite(Number(estRaw))) {
+      const est = Math.max(0, Math.round(Number(estRaw)));
+      if (est === 0) {
+        p50 = 0;
+        p80 = 0;
+      } else {
+        p50 = Math.max(1, Math.round(est * 0.85));
+        p80 = Math.max(p50 + 5, Math.round(est * 1.35));
+      }
+    }
+    let rangeLabel = '';
+    if (typeof pred.range_label === 'string' && pred.range_label.trim()) {
+      rangeLabel = sanitizeVenueWaitAscii(pred.range_label.trim())
+        .replace(/\bmins?\b/gi, 'Min')
+        .replace(/\s*-\s*/g, '-');
+    } else if (p50 !== null && p80 !== null) {
+      if (p50 === 0 && p80 === 0) {
+        rangeLabel = Number(pred.current_waitlist) > 0 ? '0-5 Min' : 'Immediate Seating';
+      } else if (p50 === p80) {
+        rangeLabel = `${p50}-${p80 + 5} Min`;
+      } else {
+        rangeLabel = `${Math.min(p50, p80)}-${Math.max(p50, p80)} Min`;
+      }
+    }
+    if (!rangeLabel) continue;
+    const score = Number(pred.confidence);
+    const confidenceLabel = typeof pred.confidence_label === 'string' && pred.confidence_label.trim()
+      ? sanitizeVenueWaitAscii(pred.confidence_label.trim()).replace(/\b\w/g, (c) => c.toUpperCase())
+      : (Number.isFinite(score) && score >= 0.75
+        ? 'High Confidence'
+        : Number.isFinite(score) && score >= 0.5
+          ? 'Calibrated'
+          : 'Estimated');
+    byKey[canonicalVenueWaitKey(pred.game_type, pred.stakes)] = {
+      p50_minutes: p50,
+      p80_minutes: p80,
+      range_label: rangeLabel,
+      confidence_label: confidenceLabel,
+    };
+  }
+  return byKey;
+}
+
+function matchWaitTimePrediction(byKey, gameType, stakes) {
+  if (!byKey || typeof byKey !== 'object') return null;
+  return byKey[canonicalVenueWaitKey(gameType, stakes)] || null;
+}
+
+function GameRow({ game, waitPrediction, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
   const waitlistCount = game.waitlist_count || 0;
+  const showCalibratedWait = Boolean(
+    waitPrediction?.range_label
+    && (isFull || waitlistCount > 0 || (waitPrediction.p80_minutes ?? 0) > 0)
+  );
 
   return (
-    <div className="flex items-center justify-between p-4 border-b border-[#445E77] last:border-b-0">
-      <div>
+    <div className="flex items-center justify-between gap-3 p-4 border-b border-[#445E77] last:border-b-0">
+      <div className="space-y-1 min-w-0">
         <p className="font-medium text-white">
           {game.stakes} {game.game_type?.toUpperCase() || 'NLHE'}
         </p>
-        <div className="flex items-center gap-3 text-sm text-[#9FB3C8]">
+        <div className="flex items-center gap-3 flex-wrap text-sm text-[#9FB3C8]">
           <span>Table {game.table_number}</span>
           <span>{game.player_count || 0}/{game.max_players || 9} Players</span>
           {waitlistCount > 0 && (
             <span className="text-[#22D3EE]">{waitlistCount} Waiting</span>
           )}
         </div>
+        {showCalibratedWait && (
+          <div
+            data-testid={`venue-calibrated-wait-${game.id}`}
+            className="flex items-center gap-2 flex-wrap pt-0.5"
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#86DAFF]">
+              <Clock className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+              <span>Est. Wait {waitPrediction.range_label}</span>
+            </span>
+            {waitPrediction.confidence_label && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0A1525] border border-[#22D3EE]/40 text-[#BDD0E2]">
+                {waitPrediction.confidence_label}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <button
+        type="button"
         onClick={() => onJoinWaitlist?.(game)}
         className={
           isFull
-            ? 'bg-[#22D3EE] text-white hover:bg-[#0EA5C6] px-4 py-2 rounded-lg text-sm font-medium transition-colors'
-            : 'cmd-btn cmd-btn-primary px-4 py-2 text-sm transition-colors'
+            ? 'bg-[#22D3EE] text-white hover:bg-[#0EA5C6] px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0'
+            : 'cmd-btn cmd-btn-primary px-4 py-2 text-sm transition-colors shrink-0'
         }
       >
         {isFull ? 'Join Waitlist' : 'Sit Now'}
@@ -140,6 +252,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [venueTournaments, setVenueTournaments] = useState([]); // today's tournaments (from enriched venue payload)
   const [socialPageSlug, setSocialPageSlug] = useState(null); // linked social page slug/id
   const [viewerUserId, setViewerUserId] = useState(null);
+  const [waitPredictions, setWaitPredictions] = useState({});
   const [activeYield, setActiveYield] = useState(null);
 
   useEffect(() => {
@@ -154,12 +267,19 @@ export default function VenueDetailPage({ seoVenue = null }) {
     if (!id) return;
 
     try {
-      const [publicRes, venueRes, promosRes, reviewsRes, yieldRes] = await Promise.all([
+      const [publicRes, venueRes, promosRes, reviewsRes, yieldRes, waitTimeRes] = await Promise.all([
+        // public-api: public venue room snapshot
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
+        // public-api: public Commander venue metadata
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
+        // public-api: public active venue promotions
         fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
+        // public-api: public venue player reviews
         fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false })),
+        // public-api: public active venue off-peak yield status
         fetch(`/api/commander/venues/${encodeURIComponent(id)}/active-yield`, { cache: 'no-store' }).catch(() => ({ ok: false })),
+        // public-api: public calibrated P50-P80 wait-time predictions
+        fetch(`/api/commander/ai/wait-time/${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
       ]);
 
       const publicData = publicRes.ok ? await publicRes.json() : null;
@@ -167,7 +287,10 @@ export default function VenueDetailPage({ seoVenue = null }) {
       const promosData = promosRes.ok ? await promosRes.json() : null;
       const reviewsData = reviewsRes.ok ? await reviewsRes.json() : null;
       const yieldData = yieldRes.ok ? await yieldRes.json().catch(() => null) : null;
+      const waitTimeData = waitTimeRes.ok ? await waitTimeRes.json().catch(() => null) : null;
+
       setActiveYield(yieldData ? normalizeActiveVenueYield(yieldData) : null);
+      setWaitPredictions(waitTimeData ? normalizeWaitTimePredictions(waitTimeData) : {});
 
       if (venueData?.success || venueData?.venue) {
         setVenue(venueData.venue || venueData.data?.venue);
@@ -204,6 +327,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
 
     // Fetch linked social page (best-effort, non-blocking)
     try {
+      // public-api: public linked club social page lookup
       const spRes = await fetch(`/api/social/pages?linked_venue_id=${id}&limit=1`);
       if (spRes.ok) {
         const spJson = await spRes.json();
@@ -486,6 +610,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   <GameRow
                     key={game.id}
                     game={game}
+                    waitPrediction={matchWaitTimePrediction(waitPredictions, game.game_type, game.stakes)}
                     onJoinWaitlist={handleJoinWaitlist}
                   />
                 ))}

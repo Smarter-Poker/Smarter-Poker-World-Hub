@@ -19,6 +19,97 @@ import PlayerLocaleSwitcher from '../../../../src/components/commander/player/Pl
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { resolveWaitlistGameEtaLabel, normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
 
+const WAIT_GAME_ALIASES = {
+  nlhe: 'nlh',
+  nlh: 'nlh',
+  plo4: 'plo',
+  plo: 'plo',
+  plo5: 'plo5',
+  plo8: 'plo8',
+  mixed: 'mix',
+  mix: 'mix',
+  limit: 'lhe',
+  lhe: 'lhe',
+};
+
+function sanitizeWaitHyphens(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+}
+
+function canonicalWaitKey(gameType, stakes) {
+  const rawGame = String(gameType || '').toLowerCase().trim();
+  const normGame = WAIT_GAME_ALIASES[rawGame] || rawGame || 'nlh';
+  const normStakes = sanitizeWaitHyphens(stakes)
+    .toLowerCase()
+    .replace(/\$/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  return `${normGame}|||${normStakes}`;
+}
+
+function normalizeWaitTimePredictions(payload) {
+  const root = payload?.data && typeof payload.data === 'object' ? payload.data : (payload || {});
+  const list = Array.isArray(root.predictions)
+    ? root.predictions
+    : Array.isArray(payload?.predictions)
+      ? payload.predictions
+      : [];
+  const byKey = {};
+  for (const pred of list) {
+    if (!pred || typeof pred !== 'object') continue;
+    const p50Raw = pred.p50_minutes ?? pred.p50 ?? null;
+    const p80Raw = pred.p80_minutes ?? pred.p80 ?? null;
+    const estRaw = pred.estimated_minutes ?? pred.estimated_wait ?? null;
+    let p50 = p50Raw != null && Number.isFinite(Number(p50Raw)) ? Math.max(0, Math.round(Number(p50Raw))) : null;
+    let p80 = p80Raw != null && Number.isFinite(Number(p80Raw)) ? Math.max(0, Math.round(Number(p80Raw))) : null;
+    if ((p50 === null || p80 === null) && estRaw != null && Number.isFinite(Number(estRaw))) {
+      const est = Math.max(0, Math.round(Number(estRaw)));
+      if (est === 0) {
+        p50 = 0;
+        p80 = 0;
+      } else {
+        p50 = Math.max(1, Math.round(est * 0.85));
+        p80 = Math.max(p50 + 5, Math.round(est * 1.35));
+      }
+    }
+    let rangeLabel = '';
+    if (typeof pred.range_label === 'string' && pred.range_label.trim()) {
+      rangeLabel = sanitizeWaitHyphens(pred.range_label.trim())
+        .replace(/\bmins?\b/gi, 'Min')
+        .replace(/\s*-\s*/g, '-');
+    } else if (p50 !== null && p80 !== null) {
+      if (p50 === 0 && p80 === 0) {
+        rangeLabel = Number(pred.current_waitlist) > 0 ? '0-5 Min' : 'Immediate Seating';
+      } else if (p50 === p80) {
+        rangeLabel = `${p50}-${p80 + 5} Min`;
+      } else {
+        rangeLabel = `${Math.min(p50, p80)}-${Math.max(p50, p80)} Min`;
+      }
+    }
+    if (!rangeLabel) continue;
+    const score = Number(pred.confidence);
+    const confidenceLabel = typeof pred.confidence_label === 'string' && pred.confidence_label.trim()
+      ? sanitizeWaitHyphens(pred.confidence_label.trim()).replace(/\b\w/g, (c) => c.toUpperCase())
+      : (Number.isFinite(score) && score >= 0.75
+        ? 'High Confidence'
+        : Number.isFinite(score) && score >= 0.5
+          ? 'Calibrated'
+          : 'Estimated');
+    byKey[canonicalWaitKey(pred.game_type, pred.stakes)] = {
+      p50_minutes: p50,
+      p80_minutes: p80,
+      range_label: rangeLabel,
+      confidence_label: confidenceLabel,
+    };
+  }
+  return byKey;
+}
+
+function matchWaitTimePrediction(byKey, gameType, stakes) {
+  if (!byKey || typeof byKey !== 'object') return null;
+  return byKey[canonicalWaitKey(gameType, stakes)] || null;
+}
+
 function PersonalStatus({ entry }) {
   if (!entry?.id) return null;
   const called = entry.status === 'called';
@@ -57,6 +148,7 @@ export default function PlayerWaitlistPage() {
   const [activeYield, setActiveYield] = useState(null);
   const [liveGamesList, setLiveGamesList] = useState([]);
   const [waitlistColumns, setWaitlistColumns] = useState([]);
+  const [waitPredictions, setWaitPredictions] = useState({});
   const [myEntries, setMyEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState('unavailable');
@@ -91,19 +183,22 @@ export default function PlayerWaitlistPage() {
     const sequence = ++requestId.current;
     try {
       const fetchOpts = { cache: 'no-store', ...(signal instanceof AbortSignal ? { signal } : {}) };
-      const [publicRes, waitlistRes, etaRes, yieldRes] = await Promise.all([
+      const [publicRes, waitlistRes, etaRes, yieldRes, waitTimeRes] = await Promise.all([
         fetch(`/api/public/venue/${venueId}`, fetchOpts).catch(() => null),
         fetch(`/api/commander/waitlist/venue/${venueId}?mobile_access=1`, fetchOpts).catch(() => null),
         fetch(`/api/commander/waitlist/eta?venue_id=${encodeURIComponent(venueId)}`, fetchOpts).catch(() => null),
         fetch(`/api/commander/venues/${encodeURIComponent(venueId)}/active-yield`, fetchOpts).catch(() => null),
+        fetch(`/api/commander/ai/wait-time/${encodeURIComponent(venueId)}`, fetchOpts).catch(() => null),
       ]);
 
       const publicData = publicRes?.ok ? await publicRes.json().catch(() => ({})) : {};
       const waitlistData = waitlistRes?.ok ? await waitlistRes.json().catch(() => ({})) : {};
       const etaData = etaRes?.ok ? await etaRes.json().catch(() => null) : null;
       const yieldData = yieldRes?.ok ? await yieldRes.json().catch(() => null) : null;
+      const waitTimeData = waitTimeRes?.ok ? await waitTimeRes.json().catch(() => null) : null;
 
       if (signal?.aborted || sequence !== requestId.current || activeVenue.current !== venueId) return;
+      setWaitPredictions(waitTimeData ? normalizeWaitTimePredictions(waitTimeData) : {});
       const room = publicData.success ? publicData.data : null;
       const feed = waitlistData.success ? waitlistData.data : null;
       const board = playerBoard(room, feed, venueId);
@@ -166,7 +261,7 @@ export default function PlayerWaitlistPage() {
     if (!router.isReady) return;
 
     if (venueId) {
-      setLoading(true); setResults([]); setWaitlistColumns([]); setMyEntries([]); setVenue(null); setArrived(false);
+      setLoading(true); setResults([]); setWaitlistColumns([]); setWaitPredictions({}); setMyEntries([]); setVenue(null); setArrived(false);
       setEtaPayload(null); setActiveYield(null);
       setGeofenceVerified(false); setGeofenceBusy(false); setCallActionBusy(null);
       setSuccess(null); setError(null); setJoiningAll(false); joiningRef.current = false;
@@ -694,20 +789,31 @@ export default function PlayerWaitlistPage() {
                 </span>
               </div>
               <div style={S.myEntriesList}>
-                {activeEntries.map(entry => (
-                  <div key={entry.id} style={{
-                    ...S.myEntryChip, flexWrap: 'wrap',
-                    ...(entry.status === 'called' ? S.myEntryChipCalled : {})
-                  }}>
-                    <span style={{ fontWeight: 700, color: entry.status === 'called' ? '#86DAFF' : '#F2F7FF' }}>
-                      {GAME_LABELS[entry.game_type] || entry.game_type} {entry.stakes}
-                    </span>
-                    <span style={{ fontSize: 11, color: entry.status === 'called' ? '#86DAFF' : '#9FB3C8' }}>
-                      {entry.status === 'called' ? 'CALLED' : `#${entry.position || '?'}`}
-                    </span>
-                    <PersonalStatus entry={entry} />
-                  </div>
-                ))}
+                {activeEntries.map(entry => {
+                  const entryPred = matchWaitTimePrediction(waitPredictions, entry.game_type, entry.stakes);
+                  return (
+                    <div key={entry.id} style={{
+                      ...S.myEntryChip, flexWrap: 'wrap',
+                      ...(entry.status === 'called' ? S.myEntryChipCalled : {})
+                    }}>
+                      <span style={{ fontWeight: 700, color: entry.status === 'called' ? '#86DAFF' : '#F2F7FF' }}>
+                        {GAME_LABELS[entry.game_type] || entry.game_type} {entry.stakes}
+                      </span>
+                      <span style={{ fontSize: 11, color: entry.status === 'called' ? '#86DAFF' : '#9FB3C8' }}>
+                        {entry.status === 'called' ? 'CALLED' : `#${entry.position || '?'}`}
+                      </span>
+                      {entry.status !== 'called' && entryPred?.range_label && (
+                        <span
+                          data-testid={`my-wait-range-${entry.id}`}
+                          style={{ fontSize: 11, fontWeight: 700, color: '#22D3EE' }}
+                        >
+                          Est. {entryPred.range_label}
+                        </span>
+                      )}
+                      <PersonalStatus entry={entry} />
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Actionable 1-Tap Seat-Call Response Panel */}
@@ -902,6 +1008,7 @@ export default function PlayerWaitlistPage() {
                 const isJoining = joiningAll;
                 const isPreselected = preselectedColumn === col;
                 const colEtaLabel = resolveWaitlistGameEtaLabel(etaPayload, col.gameType, col.stakes, col.count);
+                const colWaitPred = matchWaitTimePrediction(waitPredictions, col.gameType, col.stakes);
 
                 return (
                   <div key={col.label} style={{ ...S.column, ...(isPreselected ? { borderColor: '#86DAFF', boxShadow: '0 0 18px rgba(134, 218, 255, 0.25)' } : {}) }}>
@@ -932,6 +1039,32 @@ export default function PlayerWaitlistPage() {
                         )}
                       </div>
                     </div>
+
+                    {colWaitPred?.range_label && (col.players.length > 0 || (colWaitPred.p80_minutes ?? 0) > 0) && (
+                      <div
+                        data-testid={`column-wait-range-${queueKey(col.gameType, col.stakes)}`}
+                        style={{
+                          padding: '6px 8px',
+                          background: '#071420',
+                          borderBottom: '1px solid #1D3550',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#86DAFF' }}>
+                          <Clock style={{ width: 12, height: 12, color: '#22D3EE' }} />
+                          <span>Est. {colWaitPred.range_label}</span>
+                        </span>
+                        {colWaitPred.confidence_label && (
+                          <span style={{ fontSize: 10, fontWeight: 700, color: '#BDD0E2', padding: '1px 6px', borderRadius: 4, border: '1px solid rgba(34, 211, 238, 0.35)', background: 'rgba(10, 21, 37, 0.9)' }}>
+                            {colWaitPred.confidence_label}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Player names - fills remaining height */}
                     <div style={S.columnBody}>
