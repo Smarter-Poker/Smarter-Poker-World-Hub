@@ -462,6 +462,7 @@ input.search[type='search'] {
   outline-offset: 2px !important;
 }
 .art[data-group='Table Tools'] > img {
+  mix-blend-mode: screen;
   width: auto;
   max-width: 94%;
 }

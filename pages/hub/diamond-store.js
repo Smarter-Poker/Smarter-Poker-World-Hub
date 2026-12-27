@@ -4831,7 +4831,7 @@ export default function DiamondStorePage({
                           ))}
                         </div>
                         {collection === 'All Items' && (
-                          <input type="search" className={collections.search} aria-label="Search All Items"
+                          <input type="search" autoComplete="off" spellCheck={false} className={collections.search} aria-label="Search All Items"
                             placeholder="Search All Items" value={clubShopSearch}
                             onChange={(e) => setClubShopSearch(e.target.value)}
                             onKeyDown={(e) => { if (e.key === 'Escape') setClubShopSearch(''); }} />
