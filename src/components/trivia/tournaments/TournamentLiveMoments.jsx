@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion.js';
 import {
     buildCelebrationModel,
     buildRaceBarModel,
@@ -12,19 +13,6 @@ import {
  * the round-start countdown splash, the champion or payout celebration and the
  * loading skeleton. Everything shown is server data; none of it grades.
  */
-
-function usePrefersReducedMotion() {
-    const [reduced, setReduced] = useState(false);
-    useEffect(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-        const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const update = () => setReduced(Boolean(query.matches));
-        update();
-        query.addEventListener?.('change', update);
-        return () => query.removeEventListener?.('change', update);
-    }, []);
-    return reduced;
-}
 
 /** You against your opponent, by questions answered. Never by correct count. */
 export function TournamentRaceBar({ session, pulse }) {

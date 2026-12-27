@@ -104,7 +104,11 @@ export async function installPersonalAssistantFixtures(page: Page, context: Brow
     const url = new URL(`${match[1]}://${match[2]}`);
     return url.origin === origin || /^\/(rest|auth)\/v1\//.test(url.pathname);
   };
+  // Not an error either: the browser says that a size it measured this frame is answered in the
+  // next one (Resize Observer, "deliver resize loop error"). It fires on a busy machine only.
+  const isLateResizeNotice = (error: Error) => /^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?$/.test(error.message);
   page.on('pageerror', error => {
+    if (isLateResizeNotice(error)) return;
     if (isUnloadFetchLog(error)) unloadFetches.push(error.message);
     else errors.push(error.message);
   });

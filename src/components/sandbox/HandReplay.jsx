@@ -295,7 +295,7 @@ export default function HandReplay({ sessionLog = [], onLoadScenario, onClose })
                             <motion.div
                                 key={`hand-${currentIdx}-${filter}`}
                                 {...dragProps}
-                                initial={reduce ? { opacity: 0 } : { opacity: 0, x: 12 }}
+                                initial={reduce ? false : { opacity: 0, x: 12 }}
                                 animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0 }}
                                 transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 32 }}
                                 style={{
