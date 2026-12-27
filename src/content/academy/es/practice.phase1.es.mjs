@@ -94,7 +94,7 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         prompt: 'El turn agregó una cuarta carta comunitaria. ¿Cuántas cartas comunitarias faltan por salir?',
         options: ['Dos más', 'Ninguna', 'Una más, el river'],
         hint: 'La mesa se detiene en cinco cartas comunitarias.',
-        feedback: 'El river es la quinta y última carta comunitaria. Después de su ronda de apuestas, la mano termina.',
+        feedback: 'El river es la quinta y última carta comunitaria. Si quedan dos o más jugadores tras la última ronda de apuestas, se comparan las manos.',
       },
       {
         prompt: '¿Qué hace el repartidor justo antes de poner boca arriba el flop, el turn y el river?',
@@ -146,7 +146,7 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         prompt: '¿Cuál es el total: cinco fichas de 1, cuatro fichas de 5 y dos fichas de 25?',
         options: ['45 fichas', '75 fichas', '100 fichas'],
         hint: 'Multiplica el valor de cada ficha por su cantidad y luego suma los tres montos.',
-        feedback: 'Cinco más veinte más cincuenta son 75 fichas.',
+        feedback: 'Las once fichas valen 5 + 20 + 50, un total de 75.',
       },
       {
         prompt: 'Tienes 60 fichas. La ciega grande es 3. ¿Cuántas ciegas grandes es tu stack?',
@@ -162,8 +162,8 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
       {
         prompt: 'Un stack tiene veinte fichas, cada una de 5. ¿Cuánto vale el stack?',
         options: ['25 fichas', '100 fichas', '200 fichas'],
-        hint: 'Hay veinte piezas. Cuenta cinco fichas de valor por cada pieza.',
-        feedback: 'Veinte fichas por cinco fichas cada una son 100 fichas.',
+        hint: 'Multiplica la cantidad de fichas por el valor de cada una.',
+        feedback: 'Hay 20 fichas de 5 cada una. El total es 100.',
       },
       {
         prompt: 'Agrega dos fichas de 5 más a ese stack. ¿Cuál es el nuevo total?',

@@ -159,6 +159,7 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         gap: 14,
       }}
     >
+      <p>Assume No More Betting Or Fees. You See The River And Win Exactly When You Hit A Clean Out.</p>
       <div
         style={{
           display: 'flex',
@@ -401,8 +402,8 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         }}
       >
         {isPlusEv
-          ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By +${edgePct.toFixed(1)}%.`
-          : `FOLD (-EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)}% (Needs Implied Odds To Continue).`}
+          ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By ${edgePct.toFixed(1)} Percentage Points.`
+          : `FOLD (Call Is -EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)} Percentage Points.`}
       </div>
     </section></PracticeLanguage>
   );
@@ -411,6 +412,7 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
 /**
  * 3. Interactive Beginner Head-To-Head Matchup Visualizer
  */
+// Count every one of the 1,712,304 boards for the exact suits shown. Split ties equally.
 const CLASSIC_MATCHUPS = [
   {
     id: 'aa-vs-kk',
@@ -427,16 +429,16 @@ const CLASSIC_MATCHUPS = [
     matchup: {
       handA: 'AA',
       handB: 'KK',
-      equityA: 82.18,
-      equityB: 17.82,
-      winA: 81.95,
-      winB: 17.59,
-      tie: 0.46,
+      equityA: 81.94605,
+      equityB: 18.05395,
+      winA: 81.714696,
+      winB: 17.822595,
+      tie: 0.46271,
       category: 'Overpair Vs Underpair',
       game: 'nlhe',
     },
     lessonNote:
-      'Pocket Aces Crush Pocket Kings Better Than 4.5-To-1. Kings Must Spike One Of Two Remaining Kings Or Backdoor A Straight Or Flush.',
+      'Aces Start Ahead. A King Can Give Kings A Set, But The Rest Of The Board Still Matters.',
   },
   {
     id: 'aks-vs-22',
@@ -453,16 +455,16 @@ const CLASSIC_MATCHUPS = [
     matchup: {
       handA: 'AKs',
       handB: '22',
-      equityA: 50.09,
-      equityB: 49.91,
-      winA: 49.77,
-      winB: 49.6,
-      tie: 0.63,
+      equityA: 50.084243,
+      equityB: 49.915757,
+      winA: 49.769609,
+      winB: 49.601122,
+      tie: 0.629269,
       category: 'Classic Coin Flip',
       game: 'nlhe',
     },
     lessonNote:
-      'Six Live Overcards, Flush Equity, And Counterfeit Two-Pair Boards Make AKs A True 50/50 Race Against Pocket Deuces.',
+      'Three Aces And Three Kings Can Pair Your Hand. Flushes, Straights And Shared Pairs Also Affect This Near Coin Flip.',
   },
   {
     id: 'ako-vs-a5o',
@@ -479,16 +481,16 @@ const CLASSIC_MATCHUPS = [
     matchup: {
       handA: 'AKo',
       handB: 'A5o',
-      equityA: 73.53,
-      equityB: 26.47,
-      winA: 71.15,
-      winB: 24.1,
-      tie: 4.75,
+      equityA: 72.236939,
+      equityB: 27.763061,
+      winA: 69.900205,
+      winB: 25.426326,
+      tie: 4.673469,
       category: 'Kicker Domination',
       game: 'nlhe',
     },
     lessonNote:
-      'Why Domination Destroys Weak Aces: When An Ace Hits The Flop, A5o Loses A Big Pot To The Stronger King Kicker And Only Has 3 Clean Five Outs.',
+      'On An Ace-Seven-Two Rainbow Flop, Both Players Pair The Ace. The King Kicker Leads. A Five On The Turn Would Put Ace-Five Ahead.',
   },
   {
     id: 'qq-vs-jts',
@@ -505,16 +507,16 @@ const CLASSIC_MATCHUPS = [
     matchup: {
       handA: 'QQ',
       handB: 'JTs',
-      equityA: 81.14,
-      equityB: 18.86,
-      winA: 80.96,
-      winB: 18.68,
-      tie: 0.36,
+      equityA: 81.114773,
+      equityB: 18.885227,
+      winA: 80.934051,
+      winB: 18.704506,
+      tie: 0.361443,
       category: 'Overpair Vs Suited Connectors',
       game: 'nlhe',
     },
     lessonNote:
-      'Pocket Queens Block Two Straight Cards (Queens) And Dominate Both Jack And Ten Pairs, Holding Over 81% Raw Preflop Equity.',
+      'Queens Start Ahead And Remove Two Queens That Jack-Ten Could Use In A Straight. The Suited Cards Can Still Make A Flush.',
   },
   {
     id: 'kk-vs-ax',
@@ -531,16 +533,16 @@ const CLASSIC_MATCHUPS = [
     matchup: {
       handA: 'KK',
       handB: 'A5s',
-      equityA: 66.49,
-      equityB: 33.51,
-      winA: 66.3,
-      winB: 33.31,
-      tie: 0.39,
+      equityA: 66.380795,
+      equityB: 33.619205,
+      winA: 66.182816,
+      winB: 33.421227,
+      tie: 0.395958,
       category: 'Overpair Vs Overcard',
       game: 'nlhe',
     },
     lessonNote:
-      'Even With An Ace Overcard And Suited Wheel Outs, Pocket Kings Remain A 2-To-1 Favorite Before The Flop.',
+      'Kings Have About Twice The Equity Of Ace-Five Suited. An Ace, A Flush Or A Straight Can Change The Lead.',
   },
 ];
 
@@ -2373,7 +2375,7 @@ const CANONICAL_FLOP_TEXTURES = [
     cbetFreq: '35% - 45% (Careful & Blocker-Driven)',
     sizing: '33% Pot (Small To Control Stack Commitment)',
     multiway:
-      'Never Barrel Air Without The Ace Or King Of Spades Blocker. Check Back Bare Top Pair Without A Spade In Three-Way Pots.',
+      'In A Three-Way Pot, Consider Checking Top Pair Without A Spade. A High Spade Blocks Some Flushes But Does Not Guarantee A Successful Bluff.',
     insight:
       'Made Flushes Already Exist On The Flop. Use Small Sizing To Deny Free Cards Without Bloating The Pot Against Flushed Ranges.',
   },
@@ -3079,7 +3081,7 @@ const SEAT_RANGE_PROFILES = [
     heatBorder: 'rgba(56, 189, 248, 0.48)',
     sampleHands: ['AA - 66', 'AKs - A8s, A5s', 'KQs - KTs', 'QJs - QTs, JTs, T9s', 'AKo - ATo, KQo - KJo'],
     advantageRating: 3,
-    advantageSummary: 'Only 4 Seats Left Behind; Gains Solid Postflop Position Whenever Both Blinds Defend.',
+    advantageSummary: 'Four Players Act Behind You Preflop. If Only The Blinds Call, You Act Last After The Flop.',
     beginnerMistake:
       'Flat-Calling 3-Bets Out Of Position From Cutoff Or Button With Easily Dominated Hands Like KJo Or ATo Instead Of Folding Cleanly.',
   },
@@ -3103,7 +3105,7 @@ const SEAT_RANGE_PROFILES = [
     heatBorder: 'rgba(74, 222, 128, 0.6)',
     sampleHands: ['AA - 22', 'All Suited Aces', 'KQs - K2s, QJs - Q6s', 'Suited Connectors 54s+ & One-Gappers', 'A2o+, K9o+, QTo+, JTo'],
     advantageRating: 5,
-    advantageSummary: 'Maximum Leverage - Guaranteed To Act Last On Flop, Turn, And River With Complete Information.',
+    advantageSummary: 'On The Button You Act Last On Each Postflop Street. You See Earlier Actions But The Other Hole Cards Stay Hidden.',
     beginnerMistake:
       'Playing Far Too Tight When Folded To You On The Button, Passing Up Profitable Blind Steals With Suited Connectors And Small Pairs.',
   },
@@ -3348,7 +3350,7 @@ const LATE_STREET_HAND_CLASSES = [
         river: 'Raise Top Two Pair And Sets For Value; Call Vulnerable Bottom Two Pair When The Board Completes Straight Or Flush Draws.',
       },
       100: {
-        turn: 'Never Fold Two Pair+. Call To Let Polarized Bluffs Fire Again On The River, Or Shove When Effective SPR Drops Below 2.',
+        turn: 'Calling Can Keep Bluffs In. Before Raising, Ask Which Worse Hands Can Call And Which Draws Just Got There.',
         river: 'Call Pure Against Polarized Full-Pot Bets With Medium Two Pair; Raise Only Nutted Sets, Flushes, And Full Houses.',
       },
     },
@@ -3359,11 +3361,11 @@ const LATE_STREET_HAND_CLASSES = [
     tag: 'Showdown Value',
     plans: {
       33: {
-        turn: 'Pure High-Frequency Call. Facing A 33% Pot Bet Requires Defending Most Of Your Range To Meet MDF - Folding Top Pair Here Is A Major Leak.',
-        river: 'Mandatory Bluff-Catch Call. You Only Need To Win Around 1 In 5 Times Against A Small River Bet, Making Top Pair An Easy Call.',
+        turn: 'Top Pair Often Has Enough To Call A Small Bet. Consider The Kicker, The Board And What The Opponent Might Bet Again On The River.',
+        river: 'You Need To Win About One Time In Five. Call If Enough Weaker Hands Or Bluffs Would Bet This Size.',
       },
       66: {
-        turn: 'Call Top Pair With Good Kickers And Backdoor Equity; Fold Weak Kickers When Multiway Or When Draws Complete Cleanly.',
+        turn: 'A Strong Kicker Or A Draw Alongside Top Pair Can Help. Be More Cautious If Several Players Remain Or A Draw Just Completed.',
         river: 'Check Blockers First: Call Top Pair When You Unblock Missed Flush And Straight Draws; Fold If You Hold The Missed-Draw Suits.',
       },
       100: {
@@ -3378,7 +3380,7 @@ const LATE_STREET_HAND_CLASSES = [
     tag: 'Semi-Bluff / Draw',
     plans: {
       33: {
-        turn: 'Profitable Direct Call Or Semi-Bluff Raise. Cheap 33% Pricing Beats Even Single-Street Draw Odds, And Raising Applies Fold Equity.',
+        turn: 'Calling 33 Into A Final Pot Of 166 Needs 19.9%. Nine Clean Outs Give 19.6% And Eight Give 17.4%. Both Need Something Extra, Such As A River Payoff.',
         river: 'If Hit: Raise For Thick Value. If Missed: Fold Almost Always Unless You Hold Nut-Blocker Cards Against A Capped Weak Range.',
       },
       66: {

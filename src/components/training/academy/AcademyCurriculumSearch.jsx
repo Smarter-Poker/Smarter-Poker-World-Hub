@@ -2,7 +2,7 @@
  * AcademyCurriculumSearch.jsx
  * ===========================================================================
  * Zero-latency instant search bar spanning ALL 100 Academy Lessons, ALL 20
- * Courses, and ALL 120 Lingo Terms with quick-filter suggestion chips and
+ * Courses, and all Academy Lingo Terms with quick-filter suggestion chips and
  * 1-tap inline results.
  * ===========================================================================
  */
@@ -118,7 +118,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
         </div>
 
         <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-          100 Lessons · 20 Courses · 120 Lingo Terms
+          100 Lessons · 20 Courses · {ACADEMY_LINGO.length} Lingo Terms
         </span>
       </div>
 
@@ -144,8 +144,8 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
-            aria-label="Search 100 Lessons, 20 Courses And 120 Lingo Terms"
-            placeholder="Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)..."
+            aria-label={`Search 100 Lessons, 20 Courses And ${ACADEMY_LINGO.length} Lingo Terms`}
+            placeholder="Search Lessons, Courses And Terms (Pot Odds, Button, Flush)..."
             style={{
               width: '100%',
               minHeight: 44,

@@ -866,7 +866,7 @@ test('Phase 6 Final Completion & Forensic Hardening: 10/10 lab-run parity, SSR d
   // 2. Remaining 4 labs have Endless / Blitz procedural modes
   assert.match(read('src/components/training/academy/labs/PositionRadarLab.jsx'), /Endless Seat Blitz/);
   assert.match(read('src/components/training/academy/labs/TableFlowSimulatorLab.jsx'), /Endless Action-Order Blitz/);
-  assert.match(read('src/components/training/academy/labs/LingoDecoderLab.jsx'), /Endless 120-Term Blitz/);
+  assert.match(read('src/components/training/academy/labs/LingoDecoderLab.jsx'), /Endless \{ACADEMY_LINGO\.length\}-Term Blitz/);
   assert.match(read('src/components/training/academy/labs/HandMatrixTierLab.jsx'), /Endless 169-Hand Snap Drill/);
 
   // 3. Public Certificate Verification page uses recipientName (not broken graduateName) + crawler-ready SSR

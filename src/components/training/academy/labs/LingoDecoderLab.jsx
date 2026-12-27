@@ -1027,7 +1027,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                     <div>
                         <h3 className="ld-title">Poker Lingo Decoder &amp; Notation Builder</h3>
                         <p className="ld-subtitle">
-                            Translate Real Poker Table Talk, Build Shorthand Notation, And Drill All 120 Terms.
+                            Translate Real Poker Table Talk, Build Shorthand Notation, And Drill All {ACADEMY_LINGO.length} Terms.
                         </p>
                     </div>
                 </div>
@@ -1107,7 +1107,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                     onClick={() => handleModeSwitch('blitz')}
                 >
                     <Zap size={16} />
-                    Endless 120-Term Blitz
+                    Endless {ACADEMY_LINGO.length}-Term Blitz
                 </button>
             </div>
 
@@ -1438,7 +1438,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                         Pick The Exact Table Meaning:
                     </div>
 
-                    <div className="ld-options-col" role="group" aria-label="120-term blitz definitions">
+                    <div className="ld-options-col" role="group" aria-label="Blitz Definitions">
                         {blitzQuestion.options.map((opt) => {
                             let cls = '';
                             if (blitzChoice !== null) {

@@ -693,7 +693,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
   } else if (handBObj.rank < handAObj.rank) {
     whoWinsVerdict = `Hand B (${handBObj.name} #${handBObj.rank}) Beats Hand A (${handAObj.name} #${handAObj.rank}).`;
   } else {
-    whoWinsVerdict = `Same Category (${handAObj.name}): Highest Card / Kicker Breaks The Tie, Otherwise Split Pot (Suits Never Break Ties).`;
+    whoWinsVerdict = `Same Category (${handAObj.name}): Compare The Made Hands First, Then Any Kickers In Order. Split If All Five Ranks Tie. Suits Never Break Ties.`;
   }
 
   const drawerNode = (
@@ -2149,7 +2149,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   <li><strong>Button &amp; Blinds:</strong> Move The Dealer Button Clockwise One Seat After Every Hand. Small Blind Sits Immediately Left Of The Button; Big Blind Sits Left Of Small Blind.</li>
                   <li><strong>Deal One Card At A Time:</strong> Start With The Small Blind And Deal Clockwise Until Every Active Player Holds 2 Face-Down Hole Cards.</li>
                   <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Place The Top Card Face Down Into The Muck (Burn Card) So Nobody Can Mark The Next Community Card.</li>
-                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> When A Short-Stacked Player Goes All-In, Cap The Main Pot At Their Stack Multiplied By Callers, Place Extra Bets Into Side Pot 1, And Return Any Uncalled Chips Returned To The Deepest Stack.</li>
+                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With Three Players All-In, Each Contributes The Shortest Stack To The Main Pot. The Other Two Match Chips Above That Level In A Side Pot. Return Any Unmatched Excess.</li>
                 </ol>
               </div>
 

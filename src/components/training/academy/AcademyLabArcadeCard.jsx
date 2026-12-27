@@ -38,7 +38,7 @@ const BONUS_STORY_LAB = Object.freeze({
   badge: 'Bonus 3-Street Hand-Reading Lab',
   phaseNumber: 4,
   phaseLabel: 'Phase 4 · Course 4.3 Hand-Reading Bonus',
-  title: 'Does Villain Story Make Sense? (3-Street Lab)',
+  title: 'Does The Betting Tell A Consistent Story? (3-Street Lab)',
   description:
     'Step Through Preflop, Flop, Turn, And River With A Live Range Funnel To Catch Busted Draws, Respect Value Stories, And Punish Capped Ranges.',
   href: '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story',
@@ -86,7 +86,7 @@ const ARCADE_LABS = Object.freeze([
     number: 5,
     phaseNumber: 2,
     phaseLabel: 'Phase 2 · Course 2.1',
-    title: '120-Term Lingo Decoder',
+    title: 'Poker Lingo Decoder',
     description: 'Decode Hand Shorthand, Street Actions & Live Table Vocabulary Fast.',
     href: '/hub/training/academy/phase-2/course-2-1?tab=lab',
   },
