@@ -205,6 +205,8 @@ test('discovery guides keep full-tile links, illustrated destinations and always
   assert.match(summary, /data-pnm-guide=\{isDiscovery/);
   assert.match(summary, /<Link href=\{link.href\} className="sd-hub-summary__link"/);
   assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls\.webp/);
+  assert.doesNotMatch(css, /\.sd-conv-cta__marker[^{}]*\{[^}]*font-size:\s*0\b/);
+  assert.match(css, /\.sd-conv-cta__marker\)\[aria-hidden="true"\]\)::before\s*\{[^}]*linear-gradient/);
   const faq = read('src/components/seo/FaqSection.js');
   assert.match(faq, /className="faq-answer">\{item.answer\}/);
   assert.doesNotMatch(faq, /<details/);

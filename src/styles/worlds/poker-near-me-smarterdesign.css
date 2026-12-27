@@ -1079,7 +1079,11 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     color:white!important;font:700 15px/1.28 var(--pnm-type)!important;
   }
   body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(.sd-primary,[data-testid^=unlock-gate-cta]) {--pnm-key:var(--pnm-on)}
-  body.world-poker-near-me :is([class*="unlockCheck"],[class*="unlockRibbonMark"],.sd-conv-cta__marker) {font-size:0!important;width:8px;height:8px;flex:none;margin:6px 4px;border-radius:3px;transform:rotate(45deg);background:linear-gradient(125deg,#fff,#2a93ff 58%,#123971);box-shadow:0 1px 5px #4dabff88}
+  body.world-poker-near-me :is([class*="unlockCheck"],[class*="unlockRibbonMark"],.sd-conv-cta__marker)[aria-hidden="true"] {display:none!important}
+  body.world-poker-near-me :is(li,[data-testid="unlock-gate-welcome-ribbon"]):has(> :is([class*="unlockCheck"],[class*="unlockRibbonMark"],.sd-conv-cta__marker)[aria-hidden="true"])::before {
+    content:"";display:inline-block;width:9px;height:9px;flex:none;margin:6px 4px;border-radius:3px;transform:rotate(45deg);
+    background:linear-gradient(125deg,#fff,#2a93ff 58%,#123971);box-shadow:inset 0 1px 1px #effaff,0 1px 5px #4dabff88;
+  }
   @media(prefers-reduced-motion:no-preference){
     body :is(.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card) {transition:transform .16s ease,filter .16s ease}
     body :is(.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card):active {transform:scale(.985);filter:brightness(1.22)}
