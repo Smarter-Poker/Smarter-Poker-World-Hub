@@ -46,12 +46,13 @@ test('one seat map at a time, including nine-handed and heads-up switches',()=>{
   }
 });
 
-test('every page through Phase 5 has distinct direction and valid stage geometry',async()=>{
+test('every page across both courses has distinct direction and valid stage geometry',async()=>{
   const {ALL_LESSON_CONTENT}=await import('../src/content/academy/lessonsIndex.js');
   const {buildLessonReaderPages}=await import('../src/components/training/academy/lessonReaderPages.mjs');
   const {authoredKeyFor}=await import('../src/content/academy/activities/authoredKey.mjs');
   const names=new Set();
-  for(const lesson of Object.values(ALL_LESSON_CONTENT)){
+  const {COURSE2_LESSON_CONTENT}=await import('../src/content/academy/course2/course2Lessons.mjs');
+  for(const lesson of [...Object.values(ALL_LESSON_CONTENT),...Object.values(COURSE2_LESSON_CONTENT)]){
     const topic=authoredKeyFor(lesson.id);
     for(const index of buildLessonReaderPages(lesson).keys()){
       const shot=direction(topic,index);
@@ -66,9 +67,8 @@ test('every page through Phase 5 has distinct direction and valid stage geometry
         if(table)assert.ok(table.lit.every(i=>table.labels[i]),shot.name);
       }
     }
-    if(topic==='first-real-session')break;
   }
-  assert.equal(names.size,1140);
+  assert.equal(names.size,1357);
 });
 
 test('calling 10 matches two 5 chips, raising to 20 requires four',()=>{
@@ -233,4 +233,12 @@ test('bubble exercise keeps all ten thousand chips and the help screen shows dia
   const shot=direction('five-new-situations',6);
   for(const beat of [0,7,8])assert.equal(shot.rack(beat).reduce((s,[n,v])=>s+n*v,0),10000);
   assert.deepEqual(direction('know-when-to-pause',8).inscription,['1-800-MY-RESET','1-800-697-3738']);
+});
+
+test('Course 2 uses the actual player stats, board and helpline in its films',()=>{
+  assert.deepEqual(direction('lesson-c2-b-4',9).plot,[['VPIP',42,'%'],['PFR',6,'%']]);
+  assert.deepEqual(direction('lesson-c2-c-2',6).plot.map(r=>r[1]),[69.7,51.7]);
+  assert.deepEqual(direction('lesson-c2-d-5',7).inscription,['1-800-MY-RESET','1-800-697-3738']);
+  const wrap=blocking(direction('lesson-c2-c-5',4),beats,20);
+  for(const card of ['Jh','Td','8s','7c','9d','6h','2c'])assert.ok([...wrap.codes].includes(card));
 });

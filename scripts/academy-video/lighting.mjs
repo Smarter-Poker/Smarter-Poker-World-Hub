@@ -173,6 +173,48 @@ export function lightStage(shot,beats,duration){
         banks.push(chips);
       }
     }
+    // Quantitative shots use a single linear scale across all the columns.
+    // Each readout follows its physical column, clear of the subtitle area.
+    let drawPlot;
+    if(shot.plot){
+      const frame=new T.Group();
+      const glass=own(new T.MeshPhysicalMaterial({color:0x0b55bf,clearcoat:1,metalness:.46,roughness:.18}));
+      const base=new T.Mesh(own(new RoundedBoxGeometry(5.2,.13,1,5,.06)),silver);
+      frame.add(base);
+      const peak=Math.max(...shot.plot.map(row=>row[1]));
+      const width=5/shot.plot.length;
+      const pillars=shot.plot.map(([legend,value,unit],j)=>{
+        const column=new T.Group();
+        column.position.x=width*(j-(shot.plot.length-1)/2);
+        const core=new T.Mesh(own(new RoundedBoxGeometry(Math.min(.94,width*.66),1,.58,6,.08)),j%2?gold:glass);
+        const cap=new T.Mesh(own(new RoundedBoxGeometry(Math.min(.98,width*.69),.081,.62,5,.038)),silver);
+        const canvas=document.createElement('canvas');
+        canvas.width=512;canvas.height=212;
+        const c=canvas.getContext('2d');
+        c.fillStyle='#081932';c.fillRect(0,0,512,212);
+        c.strokeStyle='#92caff';c.lineWidth=7;c.strokeRect(0,0,512,212);
+        c.textBaseline='middle';c.textAlign='center';
+        c.fillStyle='#bbe3ff';c.font='bold 69px Arial';c.fillText(legend,256,56,484);
+        c.fillStyle='white';c.font='bold 96px Arial';c.fillText(value+unit,256,146,484);
+        const map=own(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;
+        const readout=new T.Mesh(own(new T.PlaneGeometry(width*.91,width*.37)),own(new T.MeshBasicMaterial({map,toneMapped:false})));
+        column.add(core,cap,readout);frame.add(column);
+        return (t)=>{
+          const progress=Math.min(1,Math.max(0,(t-.48-j*.22)*1.2));
+          const h=.001+1.88*value/peak*(1-(1-progress)**3);
+          core.scale.y=h;core.position.y=.065+h/2;
+          cap.position.y=h+.09;readout.position.set(0,h+.21+width*.19,.26);
+        };
+      });
+      world.add(frame);
+      drawPlot=(t,burst)=>{
+        frame.scale.setScalar(burst);
+        frame.position.y=-.96;
+        frame.rotation.y=.17*Math.sin(t*.55);
+        frame.rotation.x=.13;
+        for(const place of pillars)place(t);
+      };
+    }
     let contactPlaque;
     if(shot.inscription){
       contactPlaque=new T.Group();
@@ -428,6 +470,7 @@ export function lightStage(shot,beats,duration){
       shards.position.z=-3.7;
       for(const g of [bodies,inserts,rims])g.visible=false;
       playTable(i,p,burst);
+      drawPlot?.(time,burst);
       playChart?.(i,p,burst,time);
       for(const column of columns)column(shot.rack(i,p),i,p,time);
       if(shot.burn){
