@@ -13,7 +13,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 const { isUUID } = require('../../../src/lib/club-arena/validate');
 
 const MAX_ACTIVE_SHOP_ITEMS = 500;
-const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
+import { shopPackRefusal } from '../../../src/lib/club-arena/shopPackAccess.mjs';
+const { isDeliverableShopItem, isAllThrowablesOffer, ALL_THROWABLES_DESCRIPTION } = require('../../../src/lib/club-arena/shopItemRules');
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
@@ -279,7 +280,7 @@ export default async function handler(req, res) {
               return null;
             })
           : Promise.resolve(null);
-      const [availabilityRows, packageResult] = await Promise.all([
+      const [availabilityRows, packageResult, refusal] = await Promise.all([
         Promise.all(
           items.map(async (item) => {
             const { data, error } = await getSupabase().rpc('fn_shop_item_availability', {
@@ -305,12 +306,13 @@ export default async function handler(req, res) {
           })
         ),
         packageCatalogPromise,
+        items.some(isDeliverableShopItem) ? shopPackRefusal(getSupabase(), user.id) : null,
       ]);
       const availabilityByItem = new Map(availabilityRows);
       const packageCatalog = packageResult?.catalog || null;
 
       const itemsWithCount = items.map((i) => {
-        const availability = isDeliverableShopItem(i)
+        const quoted = isDeliverableShopItem(i)
           ? availabilityByItem.get(i.id) || {
               ok: false,
               reason: 'verification_unavailable',
@@ -319,6 +321,7 @@ export default async function handler(req, res) {
               ok: false,
               reason: 'fulfillment_unavailable',
             };
+        const availability = quoted.ok === true && refusal ? { ok: false, reason: refusal } : quoted;
         const rpcPrice = Number(availability.price);
         const effectivePrice =
           availability.ok === true && Number.isSafeInteger(rpcPrice) && rpcPrice >= 0
@@ -344,6 +347,7 @@ export default async function handler(req, res) {
         else if (!cardQuote) cardCheckoutReason = 'unsupported_item_price';
         return {
           ...i,
+          description: isAllThrowablesOffer(i) ? ALL_THROWABLES_DESCRIPTION : i.description,
           effective_price: effectivePrice,
           list_price: listPrice,
           on_sale:
