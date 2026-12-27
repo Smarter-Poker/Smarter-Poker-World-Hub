@@ -13,6 +13,7 @@ import { supabase } from '../../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
 import { extractClockMessageText, resolveTournamentVenue } from '../../../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
+import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
 
 const TABS = [
   { id: 'clock', label: 'Clock' },
@@ -429,6 +430,10 @@ export default function TournamentLivePage() {
           {activeTab === 'payouts' && (
             <PayoutsTab payouts={payouts} fallbackPrizePool={prizePool} />
           )}
+        </div>
+
+        <div className="max-w-4xl w-full mx-auto px-4 pb-8">
+          <TournamentLiveMediaCard tournamentId={id} tournamentName={tournament.name} />
         </div>
       </div>
     </>
