@@ -104,6 +104,10 @@ test('comeback words reuse the reminder line and SMS stays behind consent', () =
     /club_members/,
   );
   assert.match(read('src/lib/offerwall/convertChips.mjs'), /deduct_diamonds/);
+  assert.match(read('src/lib/offerwall/convertChips.mjs'), /validateDiamondSpendReceipt/);
+  assert.match(read('src/lib/offerwall/convertChips.mjs'), /\.eq\('promo_balance'/);
+  assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /chip_balance\s*[:=]/);
+  assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /rpc\(\s*['"]fn_purchase_chips/);
 });
 
 test('the feed route publishes the new player fields and the page reads a warm cache', () => {
@@ -114,4 +118,20 @@ test('the feed route publishes the new player fields and the page reads a warm c
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /readFeedCache/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /\/api\/offerwall\/leaderboard/);
   assert.match(read('src/lib/offerwall/postbackInbox.mjs'), /payFeaturedDayBonus/);
+  assert.match(read('pages/api/offerwall/feed.js'), /loadClaimedMilestoneIds/);
+  assert.match(read('pages/api/offerwall/feed.js'), /readLiveChipRate/);
+  assert.match(read('pages/_app.js'), /preloadEarnFeed/);
+  assert.match(read('src/lib/offerwall/preloadEarnFeed.mjs'), /writeFeedCache/);
+  assert.match(read('src/lib/offerwall/payoutHold.mjs'), /payFeaturedDayBonus/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /Hide Me From The Leaderboard/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /Turn Off Comeback Reminders/);
+});
+
+test('the installed player-experience migration is recorded under the version production kept', () => {
+  const history = JSON.parse(read('supabase/history/installed-after-baseline.json'));
+  const found = (history.files || []).find((row) => row.path === 'supabase/migrations/20261227183000_earn_diamonds_player_experience.sql');
+  assert.ok(found, 'the installed migration must be recorded');
+  assert.equal(found.installedVersion, '20261227173739');
+  assert.equal(found.installedName, 'earn_diamonds_player_experience');
+  assert.equal(found.sha256, 'ef5190d2d1aaee29747313ed0083a91c03236989748cc00d4de85fcd713f0329');
 });

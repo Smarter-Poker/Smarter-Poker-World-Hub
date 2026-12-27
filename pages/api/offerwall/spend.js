@@ -1,6 +1,6 @@
 /**
  * POST /api/offerwall/spend { optionId, requestId, itemId? }
- * Chip packs convert through fn_earn_diamonds_convert_chips.
+ * Chip packs convert through convertDiamondsToPromoChips.
  * Perks go through the existing club-shop diamond purchase.
  * Tournament entry is not charged here: the trivia nightly door owns that debit.
  */

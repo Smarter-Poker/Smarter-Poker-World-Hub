@@ -7,8 +7,6 @@
 import { publishableTask } from './campaignScreen.mjs';
 import { isWellRated, publishedPayout } from './bigOfferAlerts.mjs';
 import { chicagoDay } from './streakBonus.mjs';
-import { holdDaysFor } from './holdPolicy.mjs';
-
 export const FEATURED_DAY_BONUS_DIAMONDS = 25;
 export const FEATURED_DAY_MIN_PAYOUT = 500;
 export const FEATURED_BONUS_KEY = 'micro_task_featured_day';
@@ -16,9 +14,6 @@ export const FEATURED_BONUS_KEY = 'micro_task_featured_day';
 export function featuredDayBonusDiamonds(payoutDiamonds) {
   const payout = Math.max(0, Math.floor(Number(payoutDiamonds) || 0));
   if (payout < 1) return 0;
-  if (holdDaysFor(payout + FEATURED_DAY_BONUS_DIAMONDS) > 0 && payout < 5000) {
-    return FEATURED_DAY_BONUS_DIAMONDS;
-  }
   return FEATURED_DAY_BONUS_DIAMONDS;
 }
 
@@ -98,7 +93,7 @@ export async function payFeaturedDayBonus(supabase, { userId, offerKey, now = Da
     if (error) return { paid: false, reason: error.message };
     if (award?.success === false || award?.error) return { paid: false, reason: award?.error || award?.reason || 'not_paid' };
     const diamonds = FEATURED_DAY_BONUS_DIAMONDS;
-    await supabase.from('offerwall_ledger').insert({
+    const { error: ledgerError } = await supabase.from('offerwall_ledger').insert({
       user_id: userId,
       provider: 'smarterpoker',
       transaction_id: reference,
@@ -108,6 +103,9 @@ export async function payFeaturedDayBonus(supabase, { userId, offerKey, now = Da
       payout_usd: 0,
       raw_payload: { offer_key: offerKey, day },
     });
+    if (ledgerError && ledgerError.code !== '23505') {
+      return { paid: true, diamonds, ledgerSaved: false };
+    }
     return { paid: true, diamonds };
   } catch (error) {
     return { paid: false, reason: error?.message || 'featured_bonus_failed' };

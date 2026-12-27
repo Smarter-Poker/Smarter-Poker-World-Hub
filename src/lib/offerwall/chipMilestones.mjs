@@ -48,14 +48,33 @@ export function lifetimeTaskDiamonds(ledgerRows) {
   }, 0);
 }
 
-export function milestoneState({ earned = 0, claimedIds = [] } = {}) {
+export function milestoneState({ earned = 0, claimedIds = [], rate = DOCUMENTED_BRIDGE_RATE } = {}) {
   const claimed = new Set((claimedIds || []).map(String));
   return CHIP_MILESTONES.map((row) => ({
     ...row,
-    chips: chipsForDiamonds(row.diamonds),
+    chips: chipsForDiamonds(row.diamonds, rate),
     unlocked: earned >= row.earned,
     claimed: claimed.has(row.id),
   }));
+}
+
+export async function loadClaimedMilestoneIds(supabase, userId) {
+  if (!userId || typeof supabase?.from !== 'function') return [];
+  const { data } = await supabase
+    .from('micro_task_chip_conversions')
+    .select('option_id')
+    .eq('user_id', userId)
+    .eq('kind', 'milestone')
+    .limit(20);
+  return (data || []).map((row) => row.option_id);
+}
+
+export async function readLiveChipRate(supabase) {
+  try {
+    const { data } = await supabase.rpc('fn_ca_bridge_rate');
+    if (Number(data) > 0) return Number(data);
+  } catch { /* documented rate */ }
+  return DOCUMENTED_BRIDGE_RATE;
 }
 
 export function packById(id) {

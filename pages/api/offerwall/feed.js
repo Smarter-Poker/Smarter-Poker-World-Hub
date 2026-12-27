@@ -45,7 +45,9 @@ import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
 import { ensureFeaturedOfferOfTheDay } from '../../../src/lib/offerwall/featuredOfferOfTheDay.mjs';
 import { loadSpendOptions } from '../../../src/lib/offerwall/diamondSpendOptions.mjs';
-import { lifetimeTaskDiamonds, milestoneState, DOCUMENTED_BRIDGE_RATE } from '../../../src/lib/offerwall/chipMilestones.mjs';
+import {
+  lifetimeTaskDiamonds, milestoneState, loadClaimedMilestoneIds, readLiveChipRate,
+} from '../../../src/lib/offerwall/chipMilestones.mjs';
 import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
 
 async function loadSurveyRow(supabase, userId) {
@@ -229,6 +231,8 @@ export default async function handler(req, res) {
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
     referralProgress, prices, recentPayouts, saved, earnConsent, ticketRows,
     spendOptions,
+    claimedMilestones,
+    chipRate,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -243,7 +247,14 @@ export default async function handler(req, res) {
     loadEarnConsent(supabase, stableId),
     within(GUIDANCE_BUDGET_MS, () => readMissingCreditTickets(supabase, stableId), []),
     within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
+    within(GUIDANCE_BUDGET_MS, () => loadClaimedMilestoneIds(supabase, stableId), []),
+    within(GUIDANCE_BUDGET_MS, () => readLiveChipRate(supabase), 100),
   ]);
+  const pricedSpend = await within(
+    GUIDANCE_BUDGET_MS,
+    () => loadSpendOptions(supabase, { rate: chipRate || 100 }),
+    spendOptions || [],
+  );
   const featuredDay = await within(
     GUIDANCE_BUDGET_MS,
     () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows, now: Date.now() }),
@@ -327,12 +338,13 @@ export default async function handler(req, res) {
       : null,
     leaderboard: [],
     leaderboardWeekStart: '',
-    spendOptions: spendOptions || [],
+    spendOptions: pricedSpend || spendOptions || [],
     chipMilestones: milestoneState({
       earned: lifetimeTaskDiamonds(ledgerRows || []),
-      claimedIds: [],
+      claimedIds: claimedMilestones || [],
+      rate: chipRate || 100,
     }),
-    chipRate: DOCUMENTED_BRIDGE_RATE,
+    chipRate: chipRate || 100,
     comebackNudge: earnConsent?.comebackOptOut === true
       ? null
       : inAppNudgeFromHistory({

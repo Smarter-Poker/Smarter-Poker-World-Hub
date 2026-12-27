@@ -707,24 +707,26 @@ export default function UnifiedEarnFeed() {
         <div className={styles.notice} role="status">
           <p>{feed.comebackNudge.title}</p>
           <p>{feed.comebackNudge.body}</p>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={async () => {
-              const token = await readToken();
-              if (!token) return;
-              await fetch('/api/offerwall/comeback', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ optOut: true }),
-              });
-              setReloadKey((value) => value + 1);
-            }}
-          >
-            Turn Off Comeback Reminders
-          </button>
         </div>
       ) : null}
+      <p className={styles.muted}>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={async () => {
+            const token = await readToken();
+            if (!token) return;
+            await fetch('/api/offerwall/comeback', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ optOut: feed.comebackOptOut !== true }),
+            });
+            setReloadKey((value) => value + 1);
+          }}
+        >
+          {feed.comebackOptOut ? 'Turn Comeback Reminders Back On' : 'Turn Off Comeback Reminders'}
+        </button>
+      </p>
 
       {streak.currentDays > 0 ? (
         <p className={styles.streak}>
@@ -820,37 +822,39 @@ export default function UnifiedEarnFeed() {
             </section>
           ) : null}
 
-          {(feed.leaderboard || []).length > 0 ? (
-            <section className={styles.list} aria-label="This Week Top Earners">
-              <h3 className={styles.subhead}>This Week Top Earners</h3>
+          <section className={styles.list} aria-label="This Week Top Earners">
+            <h3 className={styles.subhead}>This Week Top Earners</h3>
+            {(feed.leaderboard || []).length > 0 ? (
               <ol className={styles.leaderboard} role="list">
                 {feed.leaderboard.map((row) => (
                   <li key={`${row.rank}-${row.username}`}>{row.rank}. {row.username} · {Number(row.diamonds).toLocaleString()} Diamonds</li>
                 ))}
               </ol>
-              <button
-                type="button"
-                className={styles.button}
-                onClick={async () => {
-                  const token = await readToken();
-                  if (!token) return;
-                  await fetch('/api/offerwall/leaderboard-privacy', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({ optOut: feed.leaderboardOptOut !== true }),
-                  });
-                  setReloadKey((value) => value + 1);
-                }}
-              >
-                {feed.leaderboardOptOut ? 'Show Me On The Leaderboard' : 'Hide Me From The Leaderboard'}
-              </button>
-            </section>
-          ) : null}
+            ) : (
+              <p className={styles.muted}>No Credited Task Diamonds This Week Yet. Usernames Only.</p>
+            )}
+            <button
+              type="button"
+              className={styles.button}
+              onClick={async () => {
+                const token = await readToken();
+                if (!token) return;
+                await fetch('/api/offerwall/leaderboard-privacy', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ optOut: feed.leaderboardOptOut !== true }),
+                });
+                setReloadKey((value) => value + 1);
+              }}
+            >
+              {feed.leaderboardOptOut ? 'Show Me On The Leaderboard' : 'Hide Me From The Leaderboard'}
+            </button>
+          </section>
 
           {(feed.spendOptions || []).length > 0 ? (
             <section className={styles.list} aria-label="Spend Diamonds">
               <h3 className={styles.subhead}>Spend Diamonds</h3>
-              <p className={styles.muted}>100 Diamonds Convert To 1 Kings Club Promo Chip At The Live Rate. Diamonds Never Buy VIP.</p>
+              <p className={styles.muted}>{Number(feed.chipRate || 100).toLocaleString()} Diamonds Convert To 1 Kings Club Promo Chip At The Live Rate. Diamonds Never Buy VIP.</p>
               {feed.spendOptions.map((option) => (
                 <button key={option.id} type="button" className={styles.button} onClick={() => handleSpend(option.id)}>
                   {option.label} · {Number(option.diamonds || 0).toLocaleString()} Diamonds
@@ -868,9 +872,10 @@ export default function UnifiedEarnFeed() {
                 </button>
               ))}
               {spendNotice ? <p className={styles.notice} role="status">{spendNotice}</p> : null}
-              {problemNotice ? <p className={styles.notice} role="status">{problemNotice}</p> : null}
             </section>
           ) : null}
+
+          {problemNotice ? <p className={styles.notice} role="status">{problemNotice}</p> : null}
 
           {picks.length > 0 ? (
             <section className={styles.list} aria-label={feed.because.title}>

@@ -9,19 +9,9 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { loadLedgerRows } from '../../../src/lib/offerwall/playerRows.mjs';
 import {
-  lifetimeTaskDiamonds, milestoneById, milestoneState, DOCUMENTED_BRIDGE_RATE,
+  lifetimeTaskDiamonds, milestoneById, milestoneState, loadClaimedMilestoneIds, readLiveChipRate,
 } from '../../../src/lib/offerwall/chipMilestones.mjs';
 import { convertDiamondsToPromoChips } from '../../../src/lib/offerwall/convertChips.mjs';
-
-async function claimedIds(supabase, userId) {
-  const { data } = await supabase
-    .from('micro_task_chip_conversions')
-    .select('option_id')
-    .eq('user_id', userId)
-    .eq('kind', 'milestone')
-    .limit(20);
-  return (data || []).map((row) => row.option_id);
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -41,12 +31,8 @@ export default async function handler(req, res) {
 
   const ledgerRows = await loadLedgerRows(supabase, userId);
   const earned = lifetimeTaskDiamonds(ledgerRows || []);
-  const claimed = await claimedIds(supabase, userId);
-  let rate = DOCUMENTED_BRIDGE_RATE;
-  try {
-    const { data } = await supabase.rpc('fn_ca_bridge_rate');
-    if (Number(data) > 0) rate = Number(data);
-  } catch { /* documented */ }
+  const claimed = await loadClaimedMilestoneIds(supabase, userId);
+  const rate = await readLiveChipRate(supabase);
 
   if (req.method === 'GET') {
     return res.status(200).json({
