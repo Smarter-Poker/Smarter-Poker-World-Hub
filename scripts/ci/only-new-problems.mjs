@@ -30,7 +30,18 @@ if (!args.length) {
     process.exit(2);
 }
 const run = (cwd) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: process.env });
-const lines = ({ stdout, stderr }) => `${stdout}\n${stderr}`.split('\n').map((line) => line.trim()).filter(Boolean);
+// Node prints these on stderr with a process id and an absolute path. The
+// comparison copy of main lives in another directory, so the same warning is
+// never the same line. On 2026-12-27 that made an inherited catalog drift look
+// like a problem the pull request added.
+const nodeNoise = (line) => /^\(node:\d+\)/.test(line)
+    || line.startsWith('Reparsing as ES module')
+    || line.startsWith('To eliminate this warning')
+    || line.startsWith('(Use `node --trace-warnings');
+// The catalog check appends how long ago a row changed. Two runs a minute apart
+// can print "less than an hour ago" and "1 hour ago" for the same row.
+const stableFinding = (line) => line.replace(/ \((?:less than an hour ago|\d+ hours? ago|\d+ days? ago)\)$/, '');
+const lines = ({ stdout, stderr }) => `${stdout}\n${stderr}`.split('\n').map((line) => line.trim()).filter(Boolean).filter((line) => !nodeNoise(line)).map(stableFinding);
 
 const change = run(process.cwd());
 process.stdout.write(change.stdout ?? '');
