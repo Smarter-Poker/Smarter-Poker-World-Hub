@@ -146,8 +146,8 @@ test('what the header promises is what the postback pays, once per streak', asyn
   assert.deepEqual(STREAK_BONUSES.map(({ days, diamonds }) => [days, diamonds]), [[3, 50], [7, 150]]);
   assert.equal(STREAK_DAILY.diamonds, 5);
   assert.equal(STREAK_DAILY.capPerWeek, 35);
-  assert.equal(REWARDS.micro_task_streak_day, undefined);
-  assert.match(read('__tests__/fixtures/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'), /\('micro_task_streak_day', 5, 1, false, false, 'daily', true\)/);
+  assert.equal(REWARDS.micro_task_streak_day.diamonds, 5);
+  assert.match(read('supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'), /\('micro_task_streak_day', 5, 1, false, false, 'daily', true\)/);
   const migration = read('supabase/migrations/20261224163920_micro_task_streak_bonuses_and_payout_boost.sql');
   for (const bonus of STREAK_BONUSES) {
     assert.equal(REWARDS[bonus.actionKey].diamonds, bonus.diamonds);

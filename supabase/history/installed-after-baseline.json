@@ -3277,6 +3277,12 @@
       "sha256": "95cfb82d9f35309194d6f95a425eca6eb4564e60c8743d688305c750ea058544",
       "installedVersion": "20261227014640",
       "installedName": "academy_page_films"
+    },
+    {
+      "path": "supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql",
+      "sha256": "f18e9a12c13c459807d37038275f557d3fb29af8107fdcd08f3cdc075f71cae4",
+      "installedVersion": "20261227104558",
+      "installedName": "micro_task_progress_alerts_and_daily_streak"
     }
   ]
 }
