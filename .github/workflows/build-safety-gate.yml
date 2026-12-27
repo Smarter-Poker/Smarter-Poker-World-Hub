@@ -953,6 +953,15 @@ jobs:
           # Pure static analysis; no DB access.
           node scripts/check-vendor-drift.mjs
 
+      - name: "CHECK 9 source: catalog migrations match diamondRewards.js"
+        run: |
+          # Offline. A missing database secret must not skip this: on
+          # 2026-12-27 production held micro_task_streak_day before main's
+          # config listed it. CHECK 9 still compares the live table below.
+          node scripts/ci/check-reward-catalog-source.mjs
+          node --test __tests__/reward-catalog-source-matches-config.law.test.mjs
+          node --test __tests__/the-training-review-ledger-is-not-parsed-by-webpack.law.test.mjs
+
       - name: "CHECK 9: Reward catalog matches diamondRewards.js"
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -970,8 +979,8 @@ jobs:
             echo "::warning::SUPABASE_SERVICE_ROLE_KEY secret not set — reward catalog drift is NOT enforced."
             exit 0
           fi
-          # Held only for drift this change adds (2026-12-24): a catalog row
-          # installed before its code merged used to stop every pull request.
+          # Held only for drift this change adds (2026-12-24). Findings are
+          # CHECK_FINDINGS_JSON; stderr is never compared.
           node scripts/ci/only-new-problems.mjs scripts/check-reward-catalog-drift.mjs
 
       - name: "CHECK 7: Storage bucket file_size_limit guard (50GB minimum)"
@@ -1979,6 +1988,9 @@ jobs:
             __tests__/rejected-campaign-cannot-return.law.test.mjs \
             __tests__/priority-games-hide-unreachable-milestones.law.test.mjs \
             __tests__/micro-task-progress-alerts-streak.law.test.mjs \
+            __tests__/a-change-is-judged-on-what-it-adds.law.test.mjs \
+            __tests__/reward-catalog-source-matches-config.law.test.mjs \
+            __tests__/the-training-review-ledger-is-not-parsed-by-webpack.law.test.mjs \
             __tests__/cross-account-title-collision.law.test.mjs \
             __tests__/promotions-tasks-stay-honest.law.test.mjs \
             __tests__/missing-credit-ticket-and-hold-screen.test.mjs \

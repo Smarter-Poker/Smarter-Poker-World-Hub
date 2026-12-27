@@ -64,6 +64,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { emitCheckFindings } from './lib/check-findings.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DISPATCHER = path.join(REPO_ROOT, 'scripts', 'openclaw-cron-dispatcher.py');
@@ -208,8 +209,10 @@ async function main() {
         `   A job that fires and never completes does nothing while looking scheduled.\n` +
         `   Fix the handler, unschedule it, or add an allowlist entry saying why it cannot succeed.`
     );
+    emitCheckFindings('cron-liveness', blocking.map((d) => `cron never succeeded ${d.job}`));
     process.exit(1);
   }
+  emitCheckFindings('cron-liveness', []);
   process.exit(0);
 }
 

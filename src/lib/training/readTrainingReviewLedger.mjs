@@ -18,21 +18,22 @@ import { fileURLToPath } from 'node:url';
 
 const SOURCE_DIR = dirname(fileURLToPath(import.meta.url));
 
-function readLedgerJson(fileName) {
-  const besideSource = join(SOURCE_DIR, fileName);
+export function readApprovedQuestionReviewsJson() {
+  const besideSource = join(SOURCE_DIR, 'approvedQuestionReviews.json');
   try {
     return JSON.parse(readFileSync(besideSource, 'utf8'));
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
-  const fromProject = join(process.cwd(), 'src', 'lib', 'training', fileName);
-  return JSON.parse(readFileSync(fromProject, 'utf8'));
-}
-
-export function readApprovedQuestionReviewsJson() {
-  return readLedgerJson('approvedQuestionReviews.json');
+  return JSON.parse(readFileSync(join(process.cwd(), 'src', 'lib', 'training', 'approvedQuestionReviews.json'), 'utf8'));
 }
 
 export function readCatalogExerciseReviewsJson() {
-  return readLedgerJson('catalogExerciseReviews.json');
+  const besideSource = join(SOURCE_DIR, 'catalogExerciseReviews.json');
+  try {
+    return JSON.parse(readFileSync(besideSource, 'utf8'));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  return JSON.parse(readFileSync(join(process.cwd(), 'src', 'lib', 'training', 'catalogExerciseReviews.json'), 'utf8'));
 }

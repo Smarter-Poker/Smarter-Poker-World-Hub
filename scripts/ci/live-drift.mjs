@@ -9,6 +9,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { readCheckFindings } from './lib/check-findings.mjs';
 
 /** Each is wrapped by only-new-problems.mjs on pull requests, so each needs this reader. */
 export const LIVE_CHECKS = [
@@ -24,8 +25,18 @@ const LABEL = 'live-drift';
 const TITLE = 'Production and the code on main disagree';
 
 /** failing: found problems. unknown: no key, a crash, or a timeout. Neither is a pass. */
-export function verdict({ status, output }) {
-    if (/SKIP(PED|S)?\b/.test(output) && /not set|absent|missing/i.test(output)) return 'unknown';
+export function verdict({ status, output, stdout }) {
+    const text = output ?? stdout ?? '';
+    if (/SKIP(PED|S)?\b/.test(text) && /not set|absent|missing/i.test(text)) return 'unknown';
+    try {
+        const findings = readCheckFindings(stdout ?? text);
+        if (findings) {
+            if (status === 0 && findings.length === 0) return 'ok';
+            if (status === 1) return 'failing';
+        }
+    } catch {
+        return 'unknown';
+    }
     return status === 0 ? 'ok' : status === 1 ? 'failing' : 'unknown';
 }
 
@@ -47,7 +58,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         const results = LIVE_CHECKS.map((check) => {
             const { status, stdout, stderr } = spawnSync(process.execPath, [check], { encoding: 'utf8', timeout: 180_000, maxBuffer: 1 << 28 });
             const output = `${stdout ?? ''}\n${stderr ?? ''}`;
-            const result = { check, status, output, verdict: verdict({ status, output }) };
+            const result = { check, status, output, stdout: stdout ?? '', verdict: verdict({ status, output, stdout }) };
             console.log(`${result.verdict}\t${check}`);
             return result;
         });

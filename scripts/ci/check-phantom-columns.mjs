@@ -275,4 +275,9 @@ if (AS_JSON) {
   }
   if (!phantom.length && !staleAllow.length) console.log('OK — no phantom columns.');
 }
+const { emitCheckFindings } = await import('./lib/check-findings.mjs');
+emitCheckFindings('phantom-columns', [
+  ...phantom.map(({ key }) => `phantom column ${key}`),
+  ...staleAllow.map((key) => `stale allowlist column ${key}`),
+]);
 process.exit((phantom.length || staleAllow.length) && !WARN_ONLY ? 1 : 0);

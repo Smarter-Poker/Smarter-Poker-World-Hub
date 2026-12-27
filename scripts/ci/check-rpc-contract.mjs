@@ -30,6 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { load, rpcContractCalls } from './lib/rpc-contract.mjs';
+import { emitCheckFindings } from './lib/check-findings.mjs';
 
 const SCAN_DIRS = ['pages/api', 'src/lib', 'lib'];
 const FATAL = /^(missing_function|closed_door|signature_mismatch|unreadable_call|not_executable_by_)/;
@@ -128,10 +129,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       ...unreadable.map((c) => `  not read: ${c.file}:${c.line}  ${c.fn ?? 'name not a literal'}`),
     ].join('\n');
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
-    if (!lines.length) { console.log(`check-rpc-contract: ${summary}\nOK - the live database accepts every one of them.`); process.exit(0); }
+    if (!lines.length) {
+      console.log(`check-rpc-contract: ${summary}\nOK - the live database accepts every one of them.`);
+      emitCheckFindings('rpc-contract', []);
+      process.exit(0);
+    }
     console.error('check-rpc-contract: THE LIVE DATABASE REFUSES THESE CALLS, EVERY TIME:');
     for (const l of lines) console.error(`  ${l}`);
     console.error('Send the names the function takes, or install the function first. The client gets an `error` object, not a throw, so nothing else will tell you.');
+    emitCheckFindings('rpc-contract', lines);
     process.exit(1);
   } catch (error) {
     console.error(`check-rpc-contract: could not tell: ${error.message}`);

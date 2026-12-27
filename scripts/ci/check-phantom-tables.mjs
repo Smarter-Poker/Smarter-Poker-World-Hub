@@ -237,4 +237,9 @@ if (AS_JSON) {
 }
 
 const failed = phantom.length > 0 || staleAllow.length > 0;
+const { emitCheckFindings } = await import('./lib/check-findings.mjs');
+emitCheckFindings('phantom-tables', [
+  ...phantom.map(({ table }) => `phantom table ${table}`),
+  ...staleAllow.map(({ table }) => `stale allowlist table ${table}`),
+]);
 process.exit(failed && !WARN_ONLY ? 1 : 0);
