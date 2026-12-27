@@ -29,6 +29,7 @@ import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
+import { catalogHideReason } from '../campaignScreen.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
 export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
@@ -459,7 +460,17 @@ export async function runMicroTaskSync({
     // Hidden for claims stays hidden until the partner pays somebody for it.
     const unpaidClaims = (existing?.hidden_reason === UNPAID_CLAIMS_REASON || existingReasons.includes(UNPAID_CLAIMS_REASON)) && !(summary?.credits > 0);
     if (unpaidClaims && !hiddenReasons.includes(UNPAID_CLAIMS_REASON)) hiddenReasons.push(UNPAID_CLAIMS_REASON);
-    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims || launchFailed) && !isSurvey;
+    const screened = isSurvey ? null : catalogHideReason({
+      ...offer,
+      id: key.id,
+      provider: key.provider,
+      offer_id: key.offerId,
+      status: 'live',
+      payout_diamonds: offer.payoutDiamonds,
+      tracking_url: offer.trackingUrl || offer.clickUrl,
+    });
+    if (screened && !hiddenReasons.includes(screened)) hiddenReasons.push(screened);
+    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims || launchFailed || Boolean(screened)) && !isSurvey;
     let status = existing?.status === 'featured' ? 'live' : (existing?.status || 'probation');
     if (!existing) status = 'probation';
     if (shouldHide) status = 'hidden';

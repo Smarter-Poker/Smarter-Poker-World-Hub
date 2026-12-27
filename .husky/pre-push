@@ -37,6 +37,13 @@ node --test "$ROOT/__tests__/business-hub-guide.test.mjs" "$ROOT/__tests__/busin
 
 node --test "$ROOT/__tests__/explicit-table-access.test.mjs" "$ROOT/__tests__/a-replaced-function-pins-its-installed-body.law.test.mjs" "$ROOT/__tests__/public-rpc-names-do-not-trip-orphaned-checks.law.test.mjs" || FAIL=1
 node "$ROOT/scripts/ci/check-explicit-table-access.mjs" || FAIL=1
+
+# Live-schema contract gate: runs whenever pushed commits touch migrations,
+# the schema manifest, or app code under src/ or pages/. Skips gracefully only
+# when node_modules is absent or no relevant paths changed.
+if [ -d "$ROOT/node_modules" ] && git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/world-hub-schema-manifest.json src pages | grep -q .; then
+  node "$ROOT/scripts/ci/test-world-hub-schema-contract.mjs" || FAIL=1
+fi
 if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-explicit-crash-log-access.py | grep -qE 'explicit_service_crash_log_access|test-explicit-crash-log-access'; then
   python3 "$ROOT/scripts/ci/test-explicit-crash-log-access.py" || FAIL=1
 fi

@@ -37,6 +37,7 @@ import { releaseDueHolds } from '../../../src/lib/offerwall/payoutHold.mjs';
 import { loadActivityRows, loadLedgerRows } from '../../../src/lib/offerwall/playerRows.mjs';
 import { settleUnfinishedFor } from '../../../src/lib/offerwall/postbackInbox.mjs';
 import { readSavedTasks } from '../../../src/lib/offerwall/savedTasks.mjs';
+import { publishableTask } from '../../../src/lib/offerwall/campaignScreen.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 
 async function loadSurveyRow(supabase, userId) {
@@ -279,7 +280,10 @@ export default async function handler(req, res) {
     goal: guidance.goal,
     because: guidance.because,
     recentPayouts,
-    saved: saved || [],
+    saved: (saved || []).filter((key) => {
+      const row = catalogRows.find((item) => item.id === key);
+      return !row || publishableTask(row);
+    }),
     // An unread list is not an empty one: a page keeps what it holds.
     savedKnown: saved !== null,
     streak: feed.streak,

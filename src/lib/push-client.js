@@ -232,7 +232,7 @@ function waitForActiveWorker(reg, ms) {
     });
 }
 
-async function getRegistration() {
+export async function getRegistration() {
     // Dan, 2026-08-25: "Working..." for 10-15s, then "Service worker startup
     // timed out after 30s".
     //

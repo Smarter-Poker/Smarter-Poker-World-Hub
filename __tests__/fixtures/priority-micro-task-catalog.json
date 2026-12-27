@@ -1,0 +1,1064 @@
+[
+  {
+    "id": "offerwallgg:11165",
+    "provider": "offerwallgg",
+    "offer_id": "11165",
+    "title": "Vita Mahjong",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Relax and train your brain with this easy-to-use mahjong solitaire game, perfect for seniors!",
+    "requirements": "Relax and train your brain with this easy-to-use mahjong solitaire game, perfect for seniors!",
+    "payout_diamonds": 5460,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "54.6",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/11165?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "wjvtcayr6c9v_0",
+        "title": "Install and open.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "wjvtcayr6c9v_28188",
+        "title": "Complete Level 3.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "wjvtcayr6c9v_28189",
+        "title": "Complete Level 5.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "wjvtcayr6c9v_28190",
+        "title": "Complete Level 11.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "wjvtcayr6c9v_28191",
+        "title": "Complete Level 27.",
+        "payoutDiamonds": 4
+      },
+      {
+        "id": "wjvtcayr6c9v_28192",
+        "title": "Complete Level 50.",
+        "payoutDiamonds": 6
+      },
+      {
+        "id": "wjvtcayr6c9v_28193",
+        "title": "Complete Level 70.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "wjvtcayr6c9v_28196",
+        "title": "Complete Level 240.",
+        "payoutDiamonds": 36
+      },
+      {
+        "id": "wjvtcayr6c9v_28197",
+        "title": "Complete Level 400.",
+        "payoutDiamonds": 51
+      },
+      {
+        "id": "wjvtcayr6c9v_28199",
+        "title": "Complete Level 735.",
+        "payoutDiamonds": 146
+      },
+      {
+        "id": "wjvtcayr6c9v_28200",
+        "title": "Complete Level 872.",
+        "payoutDiamonds": 146
+      },
+      {
+        "id": "wjvtcayr6c9v_28201",
+        "title": "Complete Level 1,000.",
+        "payoutDiamonds": 218
+      },
+      {
+        "id": "wjvtcayr6c9v_28202",
+        "title": "Complete Level 2,000.",
+        "payoutDiamonds": 328
+      },
+      {
+        "id": "wjvtcayr6c9v_28203",
+        "title": "Complete Level 2,500.",
+        "payoutDiamonds": 364
+      },
+      {
+        "id": "wjvtcayr6c9v_28204",
+        "title": "Complete Level 3,000.",
+        "payoutDiamonds": 437
+      },
+      {
+        "id": "wjvtcayr6c9v_38865",
+        "title": "Complete Level 4,000.",
+        "payoutDiamonds": 546
+      },
+      {
+        "id": "wjvtcayr6c9v_38867",
+        "title": "Complete Level 5,000.",
+        "payoutDiamonds": 728
+      },
+      {
+        "id": "wjvtcayr6c9v_38871",
+        "title": "Complete Level 7,000.",
+        "payoutDiamonds": 910
+      },
+      {
+        "id": "wjvtcayr6c9v_38877",
+        "title": "Complete Level 10,000.",
+        "payoutDiamonds": 1092
+      },
+      {
+        "id": "wjvtcayr6c9v_28195",
+        "title": "Complete Level 180.",
+        "payoutDiamonds": 73
+      },
+      {
+        "id": "wjvtcayr6c9v_28198",
+        "title": "Complete Level 540.",
+        "payoutDiamonds": 364
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:122",
+    "provider": "offerwallgg",
+    "offer_id": "122",
+    "title": "Risky Roller",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Test your balance and driving skills in this addictive physics-based game.",
+    "requirements": "Test your balance and driving skills in this addictive physics-based game.",
+    "payout_diamonds": 14286,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "142.86",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/122?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "coins_50",
+        "title": "Collect 50 Coins.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "coins_2500",
+        "title": "Collect 2,500 Coins.",
+        "payoutDiamonds": 291
+      },
+      {
+        "id": "coins_10000",
+        "title": "Collect 10,000 Coins.",
+        "payoutDiamonds": 728
+      },
+      {
+        "id": "coins_75000",
+        "title": "Collect 75,000 Coins.",
+        "payoutDiamonds": 7952
+      },
+      {
+        "id": "coins_500",
+        "title": "Collect 500 Coins.",
+        "payoutDiamonds": 66
+      },
+      {
+        "id": "coins_40000",
+        "title": "Collect 40,000 Coins.",
+        "payoutDiamonds": 3640
+      },
+      {
+        "id": "coins_20000",
+        "title": "Collect 20,000 Coins.",
+        "payoutDiamonds": 1602
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:1431",
+    "provider": "offerwallgg",
+    "offer_id": "1431",
+    "title": "OneShot Pool Elite",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Experience fast-paced 8 ball action, where precision and strategy lead to victory.",
+    "requirements": "Experience fast-paced 8 ball action, where precision and strategy lead to victory.",
+    "payout_diamonds": 12048,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "120.48",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/1431?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "coins_90000",
+        "title": "Collect 90,000 Coins.",
+        "payoutDiamonds": 3494
+      },
+      {
+        "id": "coins_7800",
+        "title": "Collect 7,800 Coins.",
+        "payoutDiamonds": 473
+      },
+      {
+        "id": "coins_55",
+        "title": "Collect 55 Coins.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "coins_2500",
+        "title": "Collect 2,500 Coins.",
+        "payoutDiamonds": 51
+      },
+      {
+        "id": "coins_250",
+        "title": "Collect 250 Coins.",
+        "payoutDiamonds": 15
+      },
+      {
+        "id": "coins_250000",
+        "title": "Collect 250,000 Coins.",
+        "payoutDiamonds": 6261
+      },
+      {
+        "id": "coins_33000",
+        "title": "Collect 33,000 Coins.",
+        "payoutDiamonds": 1747
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:195",
+    "provider": "offerwallgg",
+    "offer_id": "195",
+    "title": "Swap Rush - Match 3",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Experience vibrant match-3 puzzles with endless fun and colorful combos. Relax and enjoy at your own pace!",
+    "requirements": "Experience vibrant match-3 puzzles with endless fun and colorful combos. Relax and enjoy at your own pace!",
+    "payout_diamonds": 8598,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "85.98",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/195?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "gems_550",
+        "title": "Collect 550 Gems.",
+        "payoutDiamonds": 71
+      },
+      {
+        "id": "gems_70000",
+        "title": "Collect 70,000 Gems.",
+        "payoutDiamonds": 5096
+      },
+      {
+        "id": "gems_27000",
+        "title": "Collect 27,000 Gems.",
+        "payoutDiamonds": 2621
+      },
+      {
+        "id": "gems_6600",
+        "title": "Collect 6,600 Gems.",
+        "payoutDiamonds": 528
+      },
+      {
+        "id": "gems_2500",
+        "title": "Collect 2,500 Gems.",
+        "payoutDiamonds": 273
+      },
+      {
+        "id": "gems_40",
+        "title": "Collect 40 Gems.",
+        "payoutDiamonds": 9
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:206",
+    "provider": "offerwallgg",
+    "offer_id": "206",
+    "title": "OneShot Pool",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Experience fast-paced pool action with one-shot gameplay and stunning visuals. Perfect for quick breaks!",
+    "requirements": "Experience fast-paced pool action with one-shot gameplay and stunning visuals. Perfect for quick breaks!",
+    "payout_diamonds": 12048,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "120.48",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/206?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "coins_2500",
+        "title": "Collect 2,500 Coins.",
+        "payoutDiamonds": 51
+      },
+      {
+        "id": "coins_55",
+        "title": "Collect 55 Coins.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "coins_33000",
+        "title": "Collect 33,000 Coins.",
+        "payoutDiamonds": 1747
+      },
+      {
+        "id": "coins_250000",
+        "title": "Collect 250,000 Coins.",
+        "payoutDiamonds": 6261
+      },
+      {
+        "id": "coins_90000",
+        "title": "Collect 90,000 Coins.",
+        "payoutDiamonds": 3494
+      },
+      {
+        "id": "coins_250",
+        "title": "Collect 250 Coins.",
+        "payoutDiamonds": 15
+      },
+      {
+        "id": "coins_7800",
+        "title": "Collect 7,800 Coins.",
+        "payoutDiamonds": 473
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:296429",
+    "provider": "offerwallgg",
+    "offer_id": "296429",
+    "title": "OneShot Pool",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Experience fast-paced pool action with one-shot gameplay and stunning visuals. Perfect for quick breaks!",
+    "requirements": "Experience fast-paced pool action with one-shot gameplay and stunning visuals. Perfect for quick breaks!",
+    "payout_diamonds": 6852,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "68.52",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/296429?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "28551",
+        "title": "Collect 2500 coins",
+        "payoutDiamonds": 29
+      },
+      {
+        "id": "28552",
+        "title": "Collect 250 coins",
+        "payoutDiamonds": 8
+      },
+      {
+        "id": "28554",
+        "title": "Collect 7800 coins",
+        "payoutDiamonds": 269
+      },
+      {
+        "id": "28555",
+        "title": "Collect 33000 coins",
+        "payoutDiamonds": 994
+      },
+      {
+        "id": "28556",
+        "title": "Collect 90000 coins",
+        "payoutDiamonds": 1987
+      },
+      {
+        "id": "28557",
+        "title": "Collect 55 coins",
+        "payoutDiamonds": 4
+      },
+      {
+        "id": "28558",
+        "title": "Collect 250000 coins",
+        "payoutDiamonds": 3561
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:318",
+    "provider": "offerwallgg",
+    "offer_id": "318",
+    "title": "Arrows \u2013 Puzzle Escape",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Engage in minimalist puzzles, testing logic and planning with thousands of handcrafted levels.",
+    "requirements": "Engage in minimalist puzzles, testing logic and planning with thousands of handcrafted levels.",
+    "payout_diamonds": 6203,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "62.03",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/318?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "fd222a94-9fb4-3001-ab7e-ab3916f0a42b",
+        "title": "Install and open.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "f5b1e8c6-c34b-37d9-a25d-42e42e7bc9c5",
+        "title": "Complete Level 14.",
+        "payoutDiamonds": 4
+      },
+      {
+        "id": "f02e04ea-886f-3d51-940e-14a761126ed2",
+        "title": "Complete Level 20.",
+        "payoutDiamonds": 10
+      },
+      {
+        "id": "3f172806-3824-3788-9c4a-24df6820fa84",
+        "title": "Complete Level 39.",
+        "payoutDiamonds": 15
+      },
+      {
+        "id": "c9570819-d1ae-3d37-b071-12fc976e1a15",
+        "title": "Complete Level 80.",
+        "payoutDiamonds": 19
+      },
+      {
+        "id": "99e71352-f2b0-3216-b980-bcfa711a7818",
+        "title": "Complete Level 300.",
+        "payoutDiamonds": 39
+      },
+      {
+        "id": "cbc66e7c-7126-309d-967e-bb4f167a2e4d",
+        "title": "Complete Level 500.",
+        "payoutDiamonds": 76
+      },
+      {
+        "id": "a578d42c-a4bb-3312-9398-b5376d36adb7",
+        "title": "Complete Level 1,000.",
+        "payoutDiamonds": 115
+      },
+      {
+        "id": "c663ab5e-c2b8-3e65-b035-83244e018ff8",
+        "title": "Complete Level 1,600.",
+        "payoutDiamonds": 191
+      },
+      {
+        "id": "be29b29f-e575-33e2-91be-5a3521acffda",
+        "title": "Complete Level 3,389.",
+        "payoutDiamonds": 382
+      },
+      {
+        "id": "e89e6dab-9fdb-3f97-88f8-ead3d88d7526",
+        "title": "Complete Level 5,309.",
+        "payoutDiamonds": 764
+      },
+      {
+        "id": "e1a58950-a1f1-32e9-8dc0-f58911c7b5c9",
+        "title": "Complete Level 9,000.",
+        "payoutDiamonds": 1147
+      },
+      {
+        "id": "78b31865-98ba-3eae-aaba-e5f3448a8c27",
+        "title": "Complete Level 12,000.",
+        "payoutDiamonds": 1529
+      },
+      {
+        "id": "66f92599-642b-360c-8c59-45101a6f7a65",
+        "title": "Complete Level 20,000.",
+        "payoutDiamonds": 1911
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:336",
+    "provider": "offerwallgg",
+    "offer_id": "336",
+    "title": "Frontline Platoon - FPS",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Engage in fast-paced 3D FPS battles with smart AI, immersive environments, and customizable loadouts.",
+    "requirements": "Engage in fast-paced 3D FPS battles with smart AI, immersive environments, and customizable loadouts.",
+    "payout_diamonds": 4004,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "40.04",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/336?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "coins_125000",
+        "title": "Collect 125,000 Coins.",
+        "payoutDiamonds": 2548
+      },
+      {
+        "id": "coins_50000",
+        "title": "Collect 50,000 Coins.",
+        "payoutDiamonds": 1092
+      },
+      {
+        "id": "coins_12500",
+        "title": "Collect 12,500 Coins.",
+        "payoutDiamonds": 255
+      },
+      {
+        "id": "coins_225",
+        "title": "Collect 225 Coins.",
+        "payoutDiamonds": 10
+      },
+      {
+        "id": "coins_3750",
+        "title": "Collect 3,750 Coins.",
+        "payoutDiamonds": 99
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:349",
+    "provider": "offerwallgg",
+    "offer_id": "349",
+    "title": "Dragon Down",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Guide the dragon to slice through blocks by tapping the screen!",
+    "requirements": "Guide the dragon to slice through blocks by tapping the screen!",
+    "payout_diamonds": 7280,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "72.8",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/349?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "gems_100000",
+        "title": "Collect 100,000 Gems.",
+        "payoutDiamonds": 4368
+      },
+      {
+        "id": "gems_4000",
+        "title": "Collect 4,000 Gems.",
+        "payoutDiamonds": 218
+      },
+      {
+        "id": "gems_10000",
+        "title": "Collect 10,000 Gems.",
+        "payoutDiamonds": 437
+      },
+      {
+        "id": "gems_1000",
+        "title": "Collect 1,000 Gems.",
+        "payoutDiamonds": 64
+      },
+      {
+        "id": "gems_40000",
+        "title": "Collect 40,000 Gems.",
+        "payoutDiamonds": 2184
+      },
+      {
+        "id": "gems_150",
+        "title": "Collect 150 Gems.",
+        "payoutDiamonds": 9
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:471386",
+    "provider": "offerwallgg",
+    "offer_id": "471386",
+    "title": "Solitaire Deluxe\u00ae 2: Card Game",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Enjoy over 20 solitaire variations, leaderboards, and exclusive features for endless fun and challenges!",
+    "requirements": "Enjoy over 20 solitaire variations, leaderboards, and exclusive features for endless fun and challenges!",
+    "payout_diamonds": 9288,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "92.88",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/471386?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "3483",
+        "title": "Complete Level 2.",
+        "payoutDiamonds": 2
+      },
+      {
+        "id": "3484",
+        "title": "Complete Level 3.",
+        "payoutDiamonds": 5
+      },
+      {
+        "id": "3486",
+        "title": "Complete Level 5.",
+        "payoutDiamonds": 34
+      },
+      {
+        "id": "3491",
+        "title": "Complete Level 10.",
+        "payoutDiamonds": 157
+      },
+      {
+        "id": "3492",
+        "title": "Complete Level 15.",
+        "payoutDiamonds": 172
+      },
+      {
+        "id": "3494",
+        "title": "Complete Level 25.",
+        "payoutDiamonds": 343
+      },
+      {
+        "id": "3499",
+        "title": "Complete Level 50.",
+        "payoutDiamonds": 735
+      },
+      {
+        "id": "3501",
+        "title": "Complete Level 75.",
+        "payoutDiamonds": 1225
+      },
+      {
+        "id": "3504",
+        "title": "Complete Level 100.",
+        "payoutDiamonds": 1470
+      },
+      {
+        "id": "3505",
+        "title": "Complete Level 150.",
+        "payoutDiamonds": 2205
+      },
+      {
+        "id": "3506",
+        "title": "Complete Level 300.",
+        "payoutDiamonds": 2940
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:513",
+    "provider": "offerwallgg",
+    "offer_id": "513",
+    "title": "Mochi Fall",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Navigate a rotating helix, guiding Mochi through vibrant platforms and obstacles in a cosmic challenge.",
+    "requirements": "Navigate a rotating helix, guiding Mochi through vibrant platforms and obstacles in a cosmic challenge.",
+    "payout_diamonds": 12282,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "122.82",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/513?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "stars_5000",
+        "title": "Collect 5,000 Stars.",
+        "payoutDiamonds": 277
+      },
+      {
+        "id": "stars_900",
+        "title": "Collect 900 Stars.",
+        "payoutDiamonds": 57
+      },
+      {
+        "id": "stars_150",
+        "title": "Collect 150 Stars.",
+        "payoutDiamonds": 9
+      },
+      {
+        "id": "stars_100000",
+        "title": "Collect 100,000 Stars.",
+        "payoutDiamonds": 5460
+      },
+      {
+        "id": "stars_72000",
+        "title": "Collect 72,000 Stars.",
+        "payoutDiamonds": 3931
+      },
+      {
+        "id": "stars_36000",
+        "title": "Collect 36,000 Stars.",
+        "payoutDiamonds": 2038
+      },
+      {
+        "id": "stars_12000",
+        "title": "Collect 12,000 Stars.",
+        "payoutDiamonds": 510
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:579",
+    "provider": "offerwallgg",
+    "offer_id": "579",
+    "title": "Bubble Pop Legends",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Experience colorful bubble-popping fun with exciting levels and classic gameplay.",
+    "requirements": "Experience colorful bubble-popping fun with exciting levels and classic gameplay.",
+    "payout_diamonds": 6440,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "64.4",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/579?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "gems_100000",
+        "title": "Collect 100,000 Gems.",
+        "payoutDiamonds": 4200
+      },
+      {
+        "id": "gems_150",
+        "title": "Collect 150 Gems.",
+        "payoutDiamonds": 8
+      },
+      {
+        "id": "gems_1650",
+        "title": "Collect 1,650 Gems.",
+        "payoutDiamonds": 59
+      },
+      {
+        "id": "gems_12000",
+        "title": "Collect 12,000 Gems.",
+        "payoutDiamonds": 392
+      },
+      {
+        "id": "gems_450",
+        "title": "Collect 450 Gems.",
+        "payoutDiamonds": 17
+      },
+      {
+        "id": "gems_5000",
+        "title": "Collect 5,000 Gems.",
+        "payoutDiamonds": 196
+      },
+      {
+        "id": "gems_35000",
+        "title": "Collect 35,000 Gems.",
+        "payoutDiamonds": 1568
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:658",
+    "provider": "offerwallgg",
+    "offer_id": "658",
+    "title": "Block Puzzle - Gems Adventure",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Train your brain with this addictive block puzzle game. Fill lines, score points, and enjoy the challenge!",
+    "requirements": "Train your brain with this addictive block puzzle game. Fill lines, score points, and enjoy the challenge!",
+    "payout_diamonds": 6742,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "67.42",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/658?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "s2s_journey_level_win_40",
+        "title": "Complete Journey Level 40.",
+        "payoutDiamonds": 280
+      },
+      {
+        "id": "s2s_journey_level_win_5",
+        "title": "Complete Journey Level 5.",
+        "payoutDiamonds": 8
+      },
+      {
+        "id": "s2s_journey_level_win_10",
+        "title": "Complete Journey Level 10.",
+        "payoutDiamonds": 14
+      },
+      {
+        "id": "s2s_journey_level_win_1000",
+        "title": "Complete Journey Level 1,000.",
+        "payoutDiamonds": 4480
+      },
+      {
+        "id": "s2s_journey_level_win_100",
+        "title": "Complete Journey Level 100.",
+        "payoutDiamonds": 840
+      },
+      {
+        "id": "s2s_journey_level_win_250",
+        "title": "Complete Journey Level 250.",
+        "payoutDiamonds": 1120
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:66",
+    "provider": "offerwallgg",
+    "offer_id": "66",
+    "title": "Dragon Down Saga",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Guide the dragon to slice through blocks by tapping the screen!",
+    "requirements": "Guide the dragon to slice through blocks by tapping the screen!",
+    "payout_diamonds": 7280,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "72.8",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/66?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "gems_150",
+        "title": "Collect 150 Gems.",
+        "payoutDiamonds": 9
+      },
+      {
+        "id": "gems_1000",
+        "title": "Collect 1,000 Gems.",
+        "payoutDiamonds": 64
+      },
+      {
+        "id": "gems_10000",
+        "title": "Collect 10,000 Gems.",
+        "payoutDiamonds": 437
+      },
+      {
+        "id": "gems_4000",
+        "title": "Collect 4,000 Gems.",
+        "payoutDiamonds": 218
+      },
+      {
+        "id": "gems_100000",
+        "title": "Collect 100,000 Gems.",
+        "payoutDiamonds": 4368
+      },
+      {
+        "id": "gems_40000",
+        "title": "Collect 40,000 Gems.",
+        "payoutDiamonds": 2184
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:740",
+    "provider": "offerwallgg",
+    "offer_id": "740",
+    "title": "Arrows \u2013 Puzzle Escape",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Solve logic puzzles in a minimalist setting with relaxing, no-pressure gameplay and helpful hints.",
+    "requirements": "Solve logic puzzles in a minimalist setting with relaxing, no-pressure gameplay and helpful hints.",
+    "payout_diamonds": 7825,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "78.25",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/740?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "72789f6b-c61d-3ea4-9426-5fc698e73502",
+        "title": "Install and open.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "4a35494e-e9ad-3e56-8219-c785fe1b6180",
+        "title": "Complete Level 14.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "d40d202e-5d8a-3e55-b070-43207ebe7e57",
+        "title": "Complete Level 20.",
+        "payoutDiamonds": 9
+      },
+      {
+        "id": "1eef2998-9c0d-3970-a7af-28ac556d53f0",
+        "title": "Complete Level 39.",
+        "payoutDiamonds": 16
+      },
+      {
+        "id": "d698f679-4c6b-3274-82b7-66347f08dd37",
+        "title": "Complete Level 80.",
+        "payoutDiamonds": 29
+      },
+      {
+        "id": "db6bd4ec-8de7-3239-9ed1-3545fcf46208",
+        "title": "Complete Level 300.",
+        "payoutDiamonds": 57
+      },
+      {
+        "id": "9cb709a7-a331-3a04-9568-553f4a4d5fc7",
+        "title": "Complete Level 500.",
+        "payoutDiamonds": 92
+      },
+      {
+        "id": "8f244403-983f-34dd-90b5-04d3c390830e",
+        "title": "Complete Level 1,000.",
+        "payoutDiamonds": 160
+      },
+      {
+        "id": "0e03ac2a-9448-3f03-b451-45adc38f6064",
+        "title": "Complete Level 1,600.",
+        "payoutDiamonds": 230
+      },
+      {
+        "id": "d1ff78a1-3fd3-31e7-8d5b-c5f5dabea005",
+        "title": "Complete Level 3,389.",
+        "payoutDiamonds": 459
+      },
+      {
+        "id": "c260ac2c-1e47-37d2-86ba-c3e54c9e05a4",
+        "title": "Complete Level 5,309.",
+        "payoutDiamonds": 917
+      },
+      {
+        "id": "af4c665a-4e2a-3991-aa9b-75d2ad167df3",
+        "title": "Complete Level 9,000.",
+        "payoutDiamonds": 1490
+      },
+      {
+        "id": "f61f2521-7ed0-3774-b4ac-3f0e4dfa552e",
+        "title": "Complete Level 12,000.",
+        "payoutDiamonds": 1835
+      },
+      {
+        "id": "f7fb0f42-1bb5-3512-b3ba-0f1f9e9bfa42",
+        "title": "Complete Level 20,000.",
+        "payoutDiamonds": 2523
+      }
+    ]
+  },
+  {
+    "id": "offerwallgg:97",
+    "provider": "offerwallgg",
+    "offer_id": "97",
+    "title": "Find Hidden Objects - Spot It!",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Relax and find hidden objects in stunning HD images at your own pace with unlimited hints.",
+    "requirements": "Relax and find hidden objects in stunning HD images at your own pace with unlimited hints.",
+    "payout_diamonds": 1896,
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "payout_usd": "18.96",
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/97?userId=a0000000-0000-4000-8000-00000000e001",
+    "milestones": [
+      {
+        "id": "2ffdce89-bbe2-35d5-8c05-b59512214ae1",
+        "title": "Install and open.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "5d738843-ed57-336a-8d77-4356f5cc6b35",
+        "title": "Complete Level 15.",
+        "payoutDiamonds": 4
+      },
+      {
+        "id": "2e6b60fe-945f-3cad-90d8-ad9bdf76910a",
+        "title": "Complete Level 45.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "d5b879a9-a454-35ec-a23c-dc74fdca9bd3",
+        "title": "Complete Level 75.",
+        "payoutDiamonds": 13
+      },
+      {
+        "id": "c4ec0fc2-36c8-3379-b8dc-87cb65286314",
+        "title": "Complete Level 105.",
+        "payoutDiamonds": 41
+      },
+      {
+        "id": "39697409-9f9b-3a45-b26d-219585096738",
+        "title": "Complete Level 175.",
+        "payoutDiamonds": 53
+      },
+      {
+        "id": "b6706408-aefd-3e35-b451-8bbd83d18ef5",
+        "title": "Complete Level 250.",
+        "payoutDiamonds": 69
+      },
+      {
+        "id": "acf7e585-6129-329b-87d3-7f5dc46a3fa9",
+        "title": "Complete Level 400.",
+        "payoutDiamonds": 107
+      },
+      {
+        "id": "b7a75f73-c0a4-3b1b-b017-75a25487f0bd",
+        "title": "Complete Level 750.",
+        "payoutDiamonds": 335
+      },
+      {
+        "id": "7dcf822e-b04a-3217-b6f1-10c53d4d7db9",
+        "title": "Complete Level 1,500.",
+        "payoutDiamonds": 468
+      },
+      {
+        "id": "b84c874e-9026-3dc4-b39e-889c1601ec2f",
+        "title": "Complete Level 2,000.",
+        "payoutDiamonds": 798
+      }
+    ]
+  }
+]

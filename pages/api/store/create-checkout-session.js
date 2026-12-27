@@ -810,6 +810,7 @@ const CLUB_SHOP_AVAILABILITY_ERRORS = Object.freeze({
   ],
   no_longer_available: ['CLUB_ITEM_OFFER_ENDED', 'That Club Shop Offer Has Ended.', 409],
   sold_out: ['CLUB_ITEM_SOLD_OUT', 'That Club Shop Item Is Sold Out.', 409],
+  lifetime_included: ['CLUB_ITEM_INCLUDED', 'Lifetime VIP Already Includes Unlimited Use Of This Item.', 409],
   already_owned: ['CLUB_ITEM_ALREADY_OWNED', 'You Already Own An Unused Copy Of That Item.', 409],
   limit_reached: [
     'CLUB_ITEM_LIMIT_REACHED',
