@@ -186,7 +186,8 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
     const soon = row.start != null && row.start >= now && row.start <= now + 3 * 3600000;
     const recurring = ['daily', 'weekly', 'biweekly', 'monthly'].includes(row.frequency);
     const day = row.next_game_date ? new Date(row.next_game_date + 'T12:00Z').getUTCDay() : -1;
-    if ((prefs.day && Number(prefs.day) !== day)
+    if ((prefs.date && prefs.date !== row.next_game_date)
+      || (prefs.day && Number(prefs.day) !== day)
       || (prefs.start && (!row.next_game_time || row.next_game_time.slice(0, 5) < prefs.start))
       || (prefs.format && prefs.format !== row.format)
       || (prefs.variant && row.variant !== prefs.variant)

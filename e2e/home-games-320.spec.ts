@@ -94,8 +94,10 @@ test('my poker nights and the lineup', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
   await expect(page.getByRole('heading', { name: called('Friday Night Holdem') })).toBeVisible();
   await noSidewaysScroll(page, 'My Poker Nights');
-  await buttons(page.getByRole('main'), ['View Table', 'Get Directions', 'I’m On My Way', 'Refresh Schedule', 'Ticket And Check-In'], 'My Poker Nights');
+  await buttons(page.getByRole('main'), ['View Table', 'Game Planner', 'I’m On My Way', 'Refresh Schedule', 'Ticket And Check-In'], 'My Poker Nights');
 
+  await expect(page.getByRole('link', { name: called('Contact Host') })).toHaveAttribute('href', /messenger\?recipientId=/);
+  await expect(page.getByRole('button', { name: /Directions/i })).toHaveCount(0);
   await page.getByRole('button', { name: called('Ticket And Check-In') }).click();
   await expect(lineup(page).getByRole('group', { name: /^Table 1 Seats/i })).toBeVisible();
   await noSidewaysScroll(page, 'the lineup map');

@@ -706,12 +706,6 @@ export default function HomeGamesPage() {
                         <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
                         <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
                     </nav>
-                    <style jsx global>{`
-                      .hgd-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.5vw,14px);margin:12px auto;max-width:740px}
-                      .hgd-quick a{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 2px 9px;border-radius:13px;border:1px solid #527299;border-top-color:#a8cced;background:radial-gradient(ellipse at top,#17467966,transparent 70%),linear-gradient(#10233b,#030d1d 68%,#091c36);box-shadow:inset 0 1px 6px #71bdff40,0 5px 12px #0009;color:white;font-size:clamp(13px,3.6vw,16px);font-weight:800;text-align:center;text-shadow:0 2px 4px #000}
-                      .hgd-quick img{height:clamp(50px,14vw,80px);max-width:96%;object-fit:contain;filter:drop-shadow(0 3px 4px #0009)}
-                      .hgd-quick a:is(:hover,:focus-visible,:active){border-color:#92dfff;box-shadow:inset 0 -5px 14px #006bdb9c,0 0 10px #318cff77}
-                    `}</style>
                     <header className="pnm-map-directory-header">
                         <div>
                         <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
@@ -857,7 +851,7 @@ export default function HomeGamesPage() {
                                     </div>
                                 </div>
 
-                                                            </div>
+                            </div>
 
                             <HostHomeGameButton className="hgd-host-action" />
                         </aside>                        </details>

@@ -145,6 +145,9 @@ test('the server path matches what a signed-out page would list', () => {
   assert.deepEqual(ids(value({ prefs: { entry: 'instant' } })), []);
   assert.deepEqual(ids(value({ prefs: { day: '5' } })), ['g1', 'g2', 'g3'], '2027-01-08 is a Friday');
   assert.deepEqual(ids(value({ prefs: { day: '6' } })), []);
+  assert.deepEqual(ids(value({ prefs: { date: '2027-01-08' } })), ['g1', 'g2', 'g3']);
+  assert.deepEqual(ids(value({ prefs: { date: '2027-01-15' } })), [], 'another Friday does not match this date');
+  assert.deepEqual(browseGames([directoryRow(group({ next_game_date:null }))], {}, { date:'2027-01-08' }), []);
   // The personal filters cannot be answered without the player's session: they are off, as for a signed-out page.
   assert.deepEqual(ids(value({ prefs: { friends: true, now: true } })), ['g1', 'g2', 'g3']);
   // The same rows the page's own composition produces.

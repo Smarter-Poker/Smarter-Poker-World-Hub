@@ -25,9 +25,7 @@ import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs'
 //  ─────────────
 //    - Only is_active=true AND is_private=false groups come back.
 //    - Private groups are invisible to non-members.
-//    - Lat/lng returned are jittered (Phase 2 jitterCoord). Exact host
-//      address is only revealed to confirmed RSVPs (Phase 11 approval
-//      flow) — not here.
+//    - General area only. Players contact the host directly for the address.
 // ═══════════════════════════════════════════════════════════════════════
 
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
