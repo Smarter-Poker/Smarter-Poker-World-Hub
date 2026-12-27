@@ -1894,6 +1894,9 @@
     "pages/api/trivia/quiz-feed.xml.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/feeds/home-games.xml.js": {
+      "LIMITS.read": "Sized for one person or RSS reader (a verified sign-in is counted by account, anyone else by address) fetching the edge-cached Home Games RSS feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/trivia/render-gto-panel.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "{ key: `gto-panel-image-model:min:${user.id}`, max: 20, windowSeconds: 60 }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 20, windowSeconds: 60 }; no timer, keystroke or per-item caller in this repository (timed-callers-scan). Code says: above is in-memory per instance; this durable per-account cap is what bounds the spend. Generous, so cached reads are unaffected in normal play.",
