@@ -3,13 +3,17 @@ import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayo
 import gaps from '../../src/content/seo/pageOneGaps/poker-training-games.mjs';
 import comparison from '../../src/content/compare/tables/poker-training-games.mjs';
 import facts from '../../src/content/product/facts/poker-training-games.mjs';
+import {
+  TRAINING_FAQS,
+  TRAINING_INTRO,
+  TRAINING_RELATED_LINKS,
+} from '../../src/content/seo/studyFeatureCopy.mjs';
 import SmarterMiniGtoDrill from '../../src/components/seo/SmarterMiniGtoDrill';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerTrainingGamesPage() {
-  // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
   const howItWorks = [
@@ -30,39 +34,26 @@ function PokerTrainingGamesPage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'How Do Smarter.Poker Training Games Grade My Decisions?',
-      answer: 'The Server Grades Every Answer. Solver Drills Use The Solved Strategy For The Hand And Ranges Shown, Math Drills Use The Numbers In The Question, And Mental Game Questions Ask Which Response Fits.',
-    },
-    {
-      question: 'Are Tournament And Cash Scenarios Both Included?',
-      answer: 'Yes. There Are Separate Games For Cash, Tournaments And Spins, Plus Mental Game And Advanced Sets.',
-    },
-    {
-      question: 'Is Smarter.Poker Training Free?',
-      answer: facts.answer,
-    },
-  ];
-
   return (
     <div style={{ background: '#081121' }}>
       <FeatureLanderLayout
-        title="GTO Poker Training Games & Interactive Decision Drills"
-        metaTitle="GTO Poker Training Games & Interactive Decision Drills | Smarter.Poker"
+        title="Poker Training Games And GTO Drills"
+        metaTitle="Poker Training Games And GTO Drills"
         description="107 Poker Training Games Across Cash, Tournaments And Spins, Graded On The Server. The First Three Levels Of Every Game Are Free."
         canonical="/features/poker-training-games"
+        intro={TRAINING_INTRO}
         gaps={gaps}
         badgeText="First Three Levels Free"
         primaryCtaText="Start Training Games"
         primaryCtaHref="/hub/training"
-        secondaryCtaText="View Plain-Text Spec"
+        secondaryCtaText="View Plain Text Spec"
         secondaryCtaHref="/features/poker-training-games.md"
         markdownUrl="https://smarter.poker/features/poker-training-games.md"
         features={features}
         comparison={comparison}
         howItWorks={howItWorks}
-        faqs={faqs}
+        faqs={TRAINING_FAQS}
+        relatedLinks={TRAINING_RELATED_LINKS}
       />
       <section
         aria-label="Playable GTO Poker Training Spot Preview"
