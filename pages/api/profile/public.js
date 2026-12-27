@@ -95,6 +95,24 @@ export function publicProfileSnapshot(row) {
   return Object.fromEntries(PUBLIC_PROFILE_FIELDS.map((field) => [field, row?.[field] ?? null]));
 }
 
+async function readPublicProfile(supabase, normalizedName) {
+  const readExact = (lookupUsername) =>
+    supabase.from('profiles').select(QUERY_FIELDS).eq('username', lookupUsername).maybeSingle();
+
+  const exact = await readExact(normalizedName);
+  if (exact.error || exact.data) return exact;
+
+  // Some accounts preserve display case. Resolve via the lower(username)
+  // index, then read status and public fields from the same authoritative row.
+  const resolved = await supabase.rpc('get_public_profile_by_username', {
+    p_username: normalizedName,
+  });
+  if (resolved.error) return { data: null, error: resolved.error };
+  const canonical = resolved.data?.[0]?.username;
+  if (!canonical || canonical.toLowerCase() !== normalizedName) return exact;
+  return readExact(canonical);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
@@ -127,11 +145,7 @@ export default async function handler(req, res) {
       }
       pending = (async () => {
         try {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select(QUERY_FIELDS)
-            .eq('username', lookupUsername)
-            .maybeSingle();
+          const { data, error } = await readPublicProfile(supabase, lookupUsername);
 
           if (error) {
             return {
