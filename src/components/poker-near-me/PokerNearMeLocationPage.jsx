@@ -492,19 +492,13 @@ export default function PokerNearMeLocationPage({
           {degraded ? `Showing the published directory snapshot${sourceDateLabel ? ` from ${sourceDateLabel}` : ''}. ` : ''}
           {locationIntro?.intro || `${venueTotalDisplay} ${directoryCount === 1 ? 'venue' : 'venues'} Found For ${placeLabel}.`}
         </p>
-        {city ? (
-          <p>
-            <Link href={`/hub/poker-near-me/claim-venue`}>Claim Or Update This Room</Link>
-            {' · '}
-            Every Player Gets 500+ Free Diamonds When They Sign Up.
-          </p>
-        ) : (
-          <p>
-            <Link href="/hub/poker-near-me/claim-venue">Claim Or Update This Room</Link>
-            {' · '}
-            Every Player Gets 500+ Free Diamonds When They Sign Up.
-          </p>
-        )}
+        <p className="pnm-location-listing__claim">
+          <Link href="/hub/poker-near-me/claim-venue" className="pnm-location-listing__claim-link">
+            Claim Or Update This Room
+          </Link>
+          {' · '}
+          Every Player Gets 500+ Free Diamonds When They Sign Up.
+        </p>
 
         {states.length > 0 && (
           <section aria-labelledby="pnm-states-heading">
@@ -633,11 +627,15 @@ export default function PokerNearMeLocationPage({
               <h2 id="pnm-sibling-cities-heading">Other Cities With Poker Rooms In {stateName || stateCode}</h2>
               <p>Each Link Opens A City Page Built From Real Directory Rows.</p>
             </PokerNearMePanelShell>
-            <ul>
-              {siblingCities.slice(0, 16).map((entry) => (
-                <li key={entry.href}><Link href={entry.href}>{entry.name}</Link> ({entry.venueCount})</li>
-              ))}
-            </ul>
+            <DirectoryIndex
+              headingId="pnm-sibling-cities-index-heading"
+              heading={`Every Other City With Poker Rooms In ${stateName || stateCode}`}
+              items={siblingCities.slice(0, 16).map((entry) => ({
+                href: entry.href,
+                name: entry.name,
+                meta: `${entry.venueCount} ${entry.venueCount === 1 ? 'Venue' : 'Venues'}`,
+              }))}
+            />
           </section>
         )}
         {nearbyStates.length > 0 && (
@@ -647,11 +645,15 @@ export default function PokerNearMeLocationPage({
               <h2 id="pnm-nearby-states-heading">Nearby States With Poker Rooms</h2>
               <p>Only Neighboring States That Currently Hold At Least One Listed Room Appear Here.</p>
             </PokerNearMePanelShell>
-            <ul>
-              {nearbyStates.map((entry) => (
-                <li key={entry.href}><Link href={entry.href}>{entry.name}</Link> ({entry.venueCount})</li>
-              ))}
-            </ul>
+            <DirectoryIndex
+              headingId="pnm-nearby-states-index-heading"
+              heading="Nearby States With Listed Poker Rooms"
+              items={nearbyStates.map((entry) => ({
+                href: entry.href,
+                name: entry.name,
+                meta: `${entry.venueCount} ${entry.venueCount === 1 ? 'Venue' : 'Venues'}`,
+              }))}
+            />
           </section>
         )}
 

@@ -7,6 +7,8 @@ import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } fro
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
+import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
+import { findMajorMetro, majorMetroRooms } from '../../../../../src/lib/seo/majorMetroPages.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
@@ -28,8 +30,20 @@ export async function getServerSideProps({ params, req, res, query }) {
 
   try {
     const result = await fetchPokerVenueLocation({ req, state: state.code, city: requestedCity });
+    const metro = findMajorMetro(state.code, requestedCity);
+    let metroPage = false;
+    if (!result.venues.length && !result.degraded && metro) {
+      const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
+      const rooms = majorMetroRooms(metro, national.venues || []);
+      if (rooms.length) {
+        result.venues = rooms;
+        result.nearbyVenues = [];
+        result.nearbyRadiusMiles = metro.radiusMiles;
+        metroPage = true;
+      }
+    }
     if (!result.venues.length && !result.degraded) return { notFound: true };
-    const canonicalCity = result.venues[0]?.city || requestedCity;
+    const canonicalCity = metroPage ? requestedCity : (result.venues[0]?.city || requestedCity);
     const canonicalPath = `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(canonicalCity)}`;
     if (`/hub/poker-near-me/in/${params.state}/${rawCitySlug}` !== canonicalPath) {
       return { redirect: { destination: canonicalPath, permanent: true } };
@@ -43,8 +57,10 @@ export async function getServerSideProps({ params, req, res, query }) {
     if (isMarkdownRequested) {
       const { renderLocationDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
       const mdContent = renderLocationDirectoryMarkdown({
-        title: `Poker Rooms In ${canonicalCity}, ${state.name}`,
-        description: `Find Casino Poker Rooms And Cardrooms In ${canonicalCity}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`,
+        title: `${metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${canonicalCity}, ${state.name}`,
+        description: metroPage
+          ? `Find Casino Poker Rooms And Cardrooms Near ${canonicalCity}, ${state.name}. The Live Directory Lists Nearby Rooms And Invents None.`
+          : `Find Casino Poker Rooms And Cardrooms In ${canonicalCity}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`,
         canonicalUrl: venueLocationCanonical(state.code, canonicalCity),
         stateCode: state.code,
         stateName: state.name,
@@ -73,8 +89,12 @@ export async function getServerSideProps({ params, req, res, query }) {
       stateName: state.name,
       stateCode: state.code,
       venues: result.venues,
+      metro: metroPage,
+      radiusMiles: metroPage ? metro.radiusMiles : null,
     });
-    return { props: { ...result, state, city: canonicalCity, locationIntro, searchLinks } };
+    const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
+    const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
+    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
@@ -90,13 +110,13 @@ export default function PokerCityPage({ state, city, ...props }) {
       stateName={state.name}
       city={city}
       title={firstThatFits([
-        `Poker Rooms In ${city}, ${state.name}`,
-        `Poker Rooms In ${city}, ${state.code}`,
-        `Poker Rooms In ${city}`,
+        `${props.metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${city}, ${state.name}`,
+        `${props.metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${city}, ${state.code}`,
+        `${props.metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${city}`,
       ])}
       description={props.locationIntro?.venueCount
-        ? `${props.locationIntro.venueCount} Poker Rooms In ${city}, ${state.code}. ${((props.locationIntro.stakes || []).slice(0, 3).join(', ') || (props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
-        : `Find Casino Poker Rooms And Cardrooms In ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
+        ? `${props.locationIntro.venueCount} Poker Rooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.code}. ${((props.locationIntro.stakes || []).slice(0, 3).join(', ') || (props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
+        : `Find Casino Poker Rooms And Cardrooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
       canonical={venueLocationCanonical(state.code, city)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>

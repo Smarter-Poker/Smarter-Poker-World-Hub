@@ -79,3 +79,28 @@ export function nearbyRoomsForCity({
     .slice(0, limit)
     .map(({ venue, miles }) => ({ ...venue, distance_mi: Math.max(1, Math.round(miles)) }));
 }
+
+/**
+ * Rooms within `maxMiles` of a metro anchor. Used when the searched city has
+ * no listed room of its own, so the page can still show real nearby rooms.
+ */
+export function nearbyRoomsFromAnchor({
+  anchor = null,
+  venues = [],
+  maxMiles = NEARBY_ROOM_MAX_MILES,
+  limit = 16,
+} = {}) {
+  if (!anchor || !Number.isFinite(anchor.lat) || !Number.isFinite(anchor.lng)) return [];
+  return (Array.isArray(venues) ? venues : [])
+    .map((venue) => {
+      const at = position(venue);
+      return at ? { venue, miles: milesBetween(anchor, at) } : null;
+    })
+    .filter((entry) => entry && entry.miles <= maxMiles)
+    .filter((entry) => String(entry.venue.city || '').trim().toLowerCase() !== 'multiple locations')
+    .sort((a, b) => a.miles - b.miles
+      || Number(Boolean(b.venue.is_featured)) - Number(Boolean(a.venue.is_featured))
+      || String(a.venue.name || '').localeCompare(String(b.venue.name || '')))
+    .slice(0, limit)
+    .map(({ venue, miles }) => ({ ...venue, distance_mi: Math.max(1, Math.round(miles)) }));
+}

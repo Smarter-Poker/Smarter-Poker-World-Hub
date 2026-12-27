@@ -15,13 +15,15 @@ export function pokerNearMeLocationIntro({
   stateName = '',
   stateCode = '',
   venues = [],
+  metro = false,
+  radiusMiles = null,
 } = {}) {
   const rows = Array.isArray(venues) ? venues : [];
   const place = city
     ? `${String(city).trim()}, ${String(stateName || stateCode).trim()}`
     : String(stateName || stateCode || 'The United States').trim();
   const heading = city
-    ? `Poker Rooms In ${String(city).trim()}, ${String(stateCode || stateName).trim()}`
+    ? `${metro ? 'Poker Rooms Near' : 'Poker Rooms In'} ${String(city).trim()}, ${String(stateCode || stateName).trim()}`
     : `Poker Rooms In ${String(stateName || stateCode || 'The United States').trim()}`;
 
   if (!rows.length) {
@@ -42,9 +44,14 @@ export function pokerNearMeLocationIntro({
   const count = rows.length;
   const roomWord = count === 1 ? 'Poker Room' : 'Poker Rooms';
 
-  const parts = [
-    `${heading}. Smarter.Poker Lists ${count} ${roomWord} In ${place} From The Live Directory.`,
-  ];
+  const parts = metro
+    ? [
+      `${heading}. The Live Directory Lists No Poker Room In ${String(city).trim()} Itself.`,
+      `Smarter.Poker Lists ${count} ${roomWord} Within ${radiusMiles || 60} Miles Of ${place} From The Live Directory.`,
+    ]
+    : [
+      `${heading}. Smarter.Poker Lists ${count} ${roomWord} In ${place} From The Live Directory.`,
+    ];
   if (!city && cities.length) {
     parts.push(`${cities.length} ${cities.length === 1 ? 'City Has' : 'Cities Have'} At Least One Listed Room.`);
   }

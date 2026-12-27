@@ -1323,6 +1323,17 @@ body.world-poker-near-me .hgd-page [style*='borderRadius'] { border-radius: 3px 
 body.world-poker-near-me .pnm-location-listing { min-height: 100dvh; background: var(--pnm-void); }
 body.world-poker-near-me .pnm-location-listing__main { width: min(100% - 32px, 1480px); margin: 0 auto; padding-bottom: 64px; }
 body.world-poker-near-me .pnm-location-listing__summary { margin: 0 0 18px; color: var(--pnm-muted); }
+body.world-poker-near-me .pnm-location-listing__claim { margin: 0 0 22px; color: var(--pnm-muted); }
+body.world-poker-near-me .pnm-location-listing__claim-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--pnm-white);
+  font-weight: 800;
+  text-decoration: none;
+  border: 1px solid var(--pnm-blue-line, rgba(56, 189, 248, 0.45));
+}
 body.world-poker-near-me .pnm-location-listing__main > section + section { margin-top: 34px; }
 /* THE SHELL OWNS THIS HEADER'S LAYOUT (2026-10-01) */
 body.world-poker-near-me .pnm-location-listing__section-head { display: flex; flex-direction: column; gap: 0; align-items: stretch; margin: 0 0 14px; padding: 0; border-bottom: 0; }

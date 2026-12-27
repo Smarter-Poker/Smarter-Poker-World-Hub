@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeForChangedFile, readIndexNowKey } from '../scripts/indexnow-submit.mjs';
+import { routeForChangedFile, readIndexNowKey, urlsForRound2 } from '../scripts/indexnow-submit.mjs';
 
 test('static page files map to their public route', () => {
   assert.equal(routeForChangedFile('pages/index.js'), '/');
@@ -40,4 +40,11 @@ test('dynamic, private and framework files have no submittable route', () => {
 test('the IndexNow key file contains exactly its own key', () => {
   const key = readIndexNowKey();
   assert.match(key, /^[a-f0-9]{32}$/);
+});
+
+test('Round 2 IndexNow URLs include the Chicago metro page', () => {
+  const urls = urlsForRound2();
+  assert.ok(urls.includes('https://smarter.poker/hub/poker-near-me/in/il/chicago'));
+  assert.ok(urls.includes('https://smarter.poker/features/private-poker-clubs'));
+  assert.ok(urls.includes('https://smarter.poker/club-commander/badges'));
 });
