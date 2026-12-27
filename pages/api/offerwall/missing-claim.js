@@ -8,7 +8,8 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { requireAuth } from '../../../src/lib/rewards/auth';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { missingCreditClaimLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import {
   MISSING_CLAIM_MIN_AGE_MS,
@@ -41,6 +42,12 @@ export default async function handler(req, res) {
   if (!stableId) {
     return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
   }
+
+  // A claim opens a ticket a person reads. The count lives in the database so a
+  // new server cannot start the same account at zero. A repeat press of the
+  // same task is answered as a duplicate and is still counted here only when
+  // the route is asked; the ticket writer itself opens nothing twice.
+  if (!(await applyDurableRateLimit(supabase, res, missingCreditClaimLimit({ userId: stableId })))) return;
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const result = await submitMissingDiamondsClaim(supabase, {
