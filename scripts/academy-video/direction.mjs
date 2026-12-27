@@ -1341,6 +1341,333 @@ const riverFilm=[
  {...timedRack('quiz-sixty-after',[.23,.18,-.8],[0,[6,10]],[1,[6,10],[2,10]]),stackTotals:true}
 ].map(shot=>({...shot,optics:true}));
 
+const patternFilm=[
+ seats('track-the-cutoff',[.24,.13,-.85],(i,p)=>i<2?[3,4,5,0]:i<5?[5,0,2]:[5],(i,p)=>Math.min(i,3)),
+ matrix('watch-range-shrink',[-.25,.15,.78],[0,'pairs','7d7c'],[1,['AA','KK','QQ','JJ','TT','99','88','77','AKs','AQs','AJs'],'AsJs'],[2,['AA','KK','QQ','AKs'],'AhAd'],[3,['AA','KK'],'KsKc']),
+ seats('voluntary-before-flop',[.22,.16,-.8],i=>i<3?[3,4,5]:i===3?[3]:i===4?[3,4,5,0,1]:i===5?[4,0,1]:[1,2]),
+ {...timedRack('match-or-raise',[-.25,.18,.84],[0,[6,5]],[2,[6,5],[2,5]],[3,[6,5],[2,5],[2,5]],[4,[6,5],[2,5],[6,5]]),stackTotals:true},
+ montage('weak-pair-and-draw',[.24,.17,-.81],[0,'8s7s'],[3,'Kh8c2s/8s7s'],[4,'Kh8c2s/8s7s'],[4.49,'Kh8c2s/As5s'],[5,'Kh8c2s/8d8h']),
+ matrix('rare-entry-rock',[-.22,.14,.86],[0,['AA','KK','QQ','AKs','AKo'],'AdKd'],[2,['AA','KK','QQ'],'QcQs'],[2.53,['AA','KK'],'AcAh']),
+ montage('pressure-with-air',[.23,.15,-.84],[0,'9c4d'],[1,'Ks8h2s/9c4d'],[2,'Ks8h2s6h/9c4d'],[2.5,'Ks8h2s6h2c/9c4d'],[3,'Ts9s']),
+ matrix('selected-broadways',[-.25,.17,.86],[0,['AA','KK','QQ','JJ','TT','AKs','AKo','AQs','AJs','KQs'],'KhQh'],[2,['AKs','AKo'],'AsKc'],[3,['AA','KK','QQ','JJ','TT'],'TcTs']),
+ montage('repeated-limp-small-pair',[.25,.15,-.78],[0,'7c2d'],[2,'Qd9h4c6s2h/4s5s'],[3,'4s5s'],[4,'Qc8d3s/3c5c'],[4.5,'Qc8d3sJdKh/3c5c'],[5,'Qc8d3sJdKh/3c5c','3s3c']),
+ seats('one-orbit-is-a-clue',[-.23,.17,.83],(i,p)=>i<3?[3]:i<5?[Math.floor(p*6)%6]:[5,0],(i,p)=>i<3?0:i<5?Math.floor(p*6):5),
+ seats('read-one-opponent',[.22,.15,-.81],i=>i<3?[0,1,2,3,4,5]:[0,2],i=>i<3?i:2),
+ montage('three-style-studies',[-.21,.18,.81],[0,'Jd8s'],[2,'Ks8c2d/Jd8s'],[2.35,'AdAc'],[2.68,'7h6h']),
+ seats('observe-separated-actions',[.26,.17,-.81],i=>i===0?[0,1,2,3,4,5]:i===1?[2,3,5]:[3],i=>Math.min(i,2)),
+ montage('quiz-three-river-calls',[-.23,.15,.84],[0,'Qd8c6s2d3c/Qs7s'],[1,'KsJs9h4d2c/JcTc'],[2,'Ah9h7d3s2c/9s8c']),
+ seats('quiz-opponent-entry',[.25,.14,-.82],i=>i<1?[3,4,5]:[4,2],i=>i<1?0:1)
+].map(shot=>({...shot,optics:true}));
+
+const callerFilm=[
+ montage('ace-king-weaker-pairs',[.24,.15,-.79],[0,'AhKd'],[1,'Ad7h2c/AhKd'],[3,'AhKd'],[5,'Ad7h2c/AhKd'],[6,'Ad7h2c/AhKdAcQs'],[7,'Ad7h2c/AhKd7c8c']),
+ exhibit('pair-paying-price',[-.23,.14,.82],[0,'AsQd'],[1,'Qh8c4d/AsQd'],[2,'Qh8c4d/AsQd8s9s'],[3,'Qh8c4d/JcTs']),
+ montage('dry-king-three-value-hands',[.25,.16,-.83],[0,'Ks8d3c'],[2,'Ks8d3c/KhQd'],[2.42,'Ks8d3c/AcAd'],[2.71,'Ks8d3c/8s3h'],[3,'Ks8d3c/KhQd8h9h'],[4,'Ks8d3c8c/KhQd8h9h']),
+ {...timedRack('call-rate-two-prices',[-.21,.17,.82],[0,[6,5]],[1,[6,5],[2,5]],[2,[6,5],[2,5],[2,5]],[2.55,[6,5],[4,5],[4,5]],[3,[6,5]]),stackTotals:true},
+ montage('passive-raise-of-kings',[.24,.15,-.84],[0,'KhJd'],[1,'Kc9s5d/KhJd'],[2,'Kc9s5d2h/KhJd'],[2.5,'Kc9s5d2h3c/KhJd'],[3,'Kc9s5d2h3c/KhJd5c5h']),
+ montage('king-kicker-lead',[-.24,.18,.83],[0,'AhKd'],[2,'Ad7h2c/AhKd'],[3,'Ad7h2c/AhKdAsJc'],[3.49,'Ad7h2c/AhKd6d6s'],[4,'AhKd'],[6,'Ad7h2c/AhKd','AdAhKd']),
+ montage('weaker-ace-or-set',[.23,.16,-.79],[0,'Ad7h2c/AhKd'],[2,'Ad7h2c/AhKdAcQs'],[2.35,'Ad7h2c/AhKd7s8s'],[2.7,'Ad7h2c/AhKd5d2d'],[3,'Ad7h2cJs/AhKd7d7c']),
+ seats('isolate-from-the-button',[-.22,.15,.8],i=>i<2?[4]:i===2?[4,0,1,2]:[4,0]),
+ {...timedRack('one-blind-per-limper',[.25,.16,-.82],[0,[3,1]],[1,[3,1],[1,1]],[1.55,[3,1],[1,1],[1,1]],[2,[5,1]]),stackTotals:true},
+ exhibit('weak-call-river-trips',[-.25,.18,.83],[0,'Ad7h2c/AhKd7s8s'],[1,'Ad7h2cJc7d/AhKd7s8s','7h7d7s'],[2,'Ad7h2cJc/AhKd7s8s'],[3,'Ad7h2c/AhKd']),
+ exhibit('queen-and-bottom-pair',[.23,.15,-.8],[0,'AsQc'],[1,'Qd7c3h/AsQc3c4c'],[2,'Qd7c3h/AsQc'],[3,'Qd7c3h3d/AsQc3c4c']),
+ exhibit('quiz-a-weaker-pair',[-.22,.18,.82],[0,'Kh8c4s3d2s/KcQd'],[1,'Kh8c4s3d2s/KcQd8s7s']),
+ exhibit('quiz-small-river-history',[.24,.16,-.81],[0,'Jc9d6h2s3d/AsJh'],[1,'Jc9d6h2s3d/AsJh9h8c'],[2,'Jc9d6h2s3d/AsJh'])
+].map(shot=>({...shot,optics:true}));
+
+const selectiveFilm=[
+ matrix('reopen-selectively',[.21,.16,-.77],[0,['AA','KK','QQ','JJ','TT','AKs','AKo','AQs','KQs'],'KcQc'],[2,['AA','KK','QQ','AKs','AKo'],'AhKd'],[5,['AA','KK','QQ','AKs','AKo'],'QsQh']),
+ seats('both-blinds-together',[-.25,.16,.82],i=>i<3?[1,2]:i<5?[0,1,2]:i<7?[1,2]:[0]),
+ exhibit('check-can-hide-a-set',[.26,.14,-.8],[0,'AcJd'],[1,'7s5h2d/AcJd'],[3,'7s5h2d/AcJd5s5c','5h5s5c']),
+ {...timedRack('first-and-second-reraise',[-.24,.17,.85],[0,[1,1],[2,1]],[1,[1,1],[2,1],[5,1]],[1.49,[1,1],[2,1],[5,1],[8,2]],[2,[1,1],[2,1],[8,2],[8,5]]),stackTotals:true},
+ montage('offsuit-queen-pressure',[.22,.15,-.84],[0,'AdQs'],[1,'AdQsQhQc'],[1.47,'AdQsAcKh'],[2,'AdQsKsKd'],[3,'AdQs']),
+ montage('deuces-two-left',[-.23,.16,.79],[0,'2c2s'],[1,'2c2s2h2d','2h2d'],[1.49,'Kh7c3s/2c2s'],[2,'Kh7c2d/2c2s','2c2s2d']),
+ matrix('strong-range-contrast',[.25,.15,-.83],[0,['AA','KK','QQ','AKs','AKo'],'AsAh'],[1,['AA','KK','QQ','AKs','AKo'],'KdKc'],[2,['AA','KK','QQ','AKs','AKo'],'AcKh']),
+ seats('quiz-no-peek-at-aces',[-.26,.15,.84],i=>i===0?[4,0]:[0]),
+ {...timedRack('quiz-unseen-reraise',[.21,.18,-.78],[0,[1,1],[2,1],[6,1]],[1,[1,1],[2,1],[6,1],[9,2]]),stackTotals:true}
+].map(shot=>({...shot,optics:true}));
+
+const aggressiveFilm=[
+ matrix('pressure-can-be-premium',[.22,.16,-.85],[0,['AA','KK','QQ','JJ','AKs','AJs','76s','65s'],'7c6c'],[1,['AA','KK','QQ','JJ','AKs','AJs','76s','65s'],'AsAh'],[3,['AA','KK','QQ','JJ','AKs','AJs','76s','65s'],'AcJc'],[5,['AA','KK','QQ','JJ','AKs','AJs','76s','65s'],'KdKh6s5s']),
+ montage('hold-king-jack',[-.23,.15,.81],[0,'KdJh'],[2,'Kc8s4d/KdJh'],[3,'Kc8s4d/KdJh6c5c'],[5,'Kc8s4d/KdJh'],[6,'KdJh'],[8,'Kc8s4d/KdJh','KdKc']),
+ montage('made-pair-or-high-cards',[.25,.16,-.79],[0,'AsJd'],[2,'Js8h2c/AsJd'],[2.53,'Ks7h4d/KhQc'],[3,'9d9c'],[4,'8d5s2h/9d9c']),
+ exhibit('invite-half-pot-bluff',[-.21,.18,.87],[0,'AhKc'],[1,'Kd8s3h/AhKc'],[2,'Kd8s3h/AhKcQcJs']),
+ montage('bluff-catch-the-size',[.24,.16,-.78],[0,'QcTh'],[1,'Qh8h5s2d3c/QcTh'],[2,'Qh8h5s2d3c/QcThJh9h'],[3,'Qh8h5s2d3c/QcThAsQd']),
+ montage('swing-on-seven',[-.23,.17,.78],[0,'AsKc7s4s'],[1,'Ac7d2h/AsKc7s4s'],[1.45,'Ac7d2hJc/AsKc7s4s'],[1.74,'Ac7d2hJc7h/AsKc7s4s','7s7d7h'],[3,'7s4s'],[4,'AsKc']),
+ seats('immediate-left-observer',[.22,.14,-.81],(i,p)=>i<2?[4,5]:i===2?p<.48?[4]:[5]:[4,5]),
+ {...timedRack('price-against-pressure',[-.24,.16,.85],[0,[8,5]],[1,[8,5],[4,5]],[3,[8,5],[4,5],[4,5]]),stackTotals:true},
+ {...timedRack('quiz-three-streets',[.23,.17,-.83],[0,[4,5],[2,5],[2,5]],[1,[8,5],[4,5],[4,5]],[2,[8,10],[4,10]]),stackTotals:true},
+ seats('quiz-unseen-aggressor',[-.21,.16,.81],i=>i===0?[5,0,2]:[0,2])
+].map(shot=>({...shot,optics:true}));
+const paceFilm=[
+ seats('compare-clock-speed',[.23,.16,-.86],(i,p)=>i<3?[1,2]:[Math.floor(p*(i<5?6:3))%6],i=>i<5?0:2),
+ montage('omaha-or-holdem',[-.25,.14,.82],[0,'AhKh'],[2,'AhKhJcTc'],[2.59,'AhKh']),
+ seats('preflop-next-to-act',[.24,.17,-.77],(i,p)=>i<2?[1,2]:[(3+Math.floor((i+p-2)*3))%6]),
+ exhibit('bottom-pair-practice',[-.22,.16,.83],[0,'AsQd'],[1,'Qh7d2c/AsQd2s5s'],[2,'Qh7d2c/AsQd'],[3,'Qh7d2c/AsQd7s8s']),
+ seats('left-until-order-changes',[.25,.16,-.83],(i,p)=>i<2?[4,5]:i<4?p<.5?[4]:[5]:[0,1],i=>i<4?0:2),
+ {...timedRack('pot-before-and-after-fee',[-.24,.17,.86],[0,[10,2]],[1,[10,2]],[2,[9,2],[1,1],[1,1]],[3,[9,2],[1,1]]),stackTotals:true},
+ seats('four-see-flop',[.22,.18,-.82],(i,p)=>i<2?[0]:i<4?[5,0]:i<5?[1,2,5,0]:i<6?[1]:i<7?[2]:i<8?[5]:[0],i=>i<2?1:0),
+ seats('compare-practice-tempo',[-.24,.17,.83],(i,p)=>i<2?[1,2]:i===2?[(3+Math.floor(p*6))%6]:[3+Math.floor(p*2)]),
+ {...timedRack('quiz-count-the-call',[.25,.15,-.79],[0,[6,5]],[1,[6,5],[3,5]],[3,[6,5],[3,5],[3,5]]),stackTotals:true},
+ seats('quiz-find-next-actor',[-.22,.16,.85],(i,p)=>i<1?[1,2]:[(3+i-1)%6])
+].map(shot=>({...shot,optics:true}));
+
+const formatFilm=[
+ {...timedRack('same-stack-blinds-double',[.24,.16,-.84],[0,[10,100],[10,100]],[3,[10,100],[10,100],[1,100]],[5,[10,100],[10,100],[2,100]]),stackTotals:true},
+ {...timedRack('rebuy-versus-entry',[-.22,.18,.85],[0,[8,5]],[2,[8,5],[6,5]],[3,[10,100],[10,100]],[4,[1,100]],[5,[10,100],[10,100]]),stackTotals:true},
+ {...timedRack('big-blind-from-two-to-four',[.25,.14,-.8],[0,[20,100],[20,100]],[1,[20,100],[20,100],[2,100]],[2.55,[20,100],[20,100],[4,100]]),stackTotals:true},
+ {...timedRack('big-blind-ante-five-hundred',[-.24,.17,.81],[0,[1,100],[2,100]],[2,[1,100],[2,100],[2,100]],[3,[5,100]]),stackTotals:true},
+ seats('finishers-at-the-table',[.23,.16,-.86],i=>i<4?[0,1,2,3,4,5]:i===4?[5,0,2]:[0]),
+ {...timedRack('two-or-two-and-half',[-.25,.14,.81],[0,[1,1],[2,1]],[2,[1,1],[2,1],[4,1]],[2.5,[1,1],[2,1],[5,1]]),stackTotals:true},
+ seats('cash-seat-departs',[.22,.17,-.82],i=>i<1?[0,1,2,3,4,5]:[1,2,3,4,5]),
+ seats('from-early-to-bubble',[-.22,.18,.83],i=>i<2?[3,4,5,0,1,2]:i===2?[1,2]:[0,1,2,5],i=>i<2?0:1),
+ {...timedRack('two-thousand-new-level',[.24,.15,-.84],[0,[20,100]],[1,[20,100],[1,100]],[1.57,[20,100],[2,100]]),stackTotals:true},
+ {...timedRack('quiz-twelve-hundred',[-.23,.16,.81],[0,[12,100],[6,10]],[1,[12,100],[12,10]]),stackTotals:true},
+ {...timedRack('quiz-twenty-hundreds',[.26,.16,-.78],[0,[10,100],[10,100]],[1,[10,100],[10,100],[1,100]],[1.6,[10,100],[10,100],[2,100]]),stackTotals:true}
+].map(shot=>({...shot,optics:true}));
+
+const depthFilm=[
+ {...timedRack('three-thousand-two-levels',[.24,.16,-.83],[0,[3,1000]],[3,[3,1000],[1,100]],[5,[3,1000],[2,100]]),stackTotals:true},
+ {...timedRack('m-cost-of-one-orbit',[-.24,.15,.81],[0,[10,1000]],[5,[1,500],[1,1000],[1,1000]],[6,[5,500]],[7,[15,1000],[5,500]],[9,[10,1000],[5,500]]),stackTotals:true},
+ montage('deep-straight-or-set',[.22,.14,-.78],[0,'5h5c'],[2,'Ks8h5d/5h5c'],[3,'7s6s'],[3.54,'8d5c4h/7s6s','8d7s6s5c4h']),
+ seats('big-blind-resteal',[-.26,.16,.81],i=>i<3?[0,1,2]:i===3?[0]:[2]),
+ matrix('eleven-blinds-first-in',[.24,.15,-.83],[0,'pairs','9d9h'],[2,['AA','KK','QQ','JJ','AKs','AKo'],'AcKd'],[3,['AA','KK','QQ','JJ','AKs','AKo'],'QhQs']),
+ {...timedRack('danger-eight-blinds',[-.22,.15,.81],[0,[8,1]],[2,[6,1],[2,1]],[3,[8,1]]),stackTotals:true},
+ exhibit('seven-six-straight-potential',[.26,.16,-.78],[0,'7s6s'],[1,'9c8d5h/7s6s','9c8d7s6s5h'],[2,'7s6s'],[3,'Kc8h2d/7s6s']),
+ montage('late-open-dominated',[-.21,.18,.82],[0,'Ah9c'],[1,'Ah9c'],[1.32,'KsJd'],[1.63,'QcTh'],[2,'Ah9cAsKh']),
+ {...timedRack('sixty-plays-twelve',[.25,.14,-.8],[0,[6,10],[12,1]],[2,[6,10],[12,1]],[3,[12,1],[12,1]]),stackTotals:true},
+ {...timedRack('three-of-eleven',[-.25,.17,.84],[0,[11,1]],[1,[8,1],[3,1]],[2,[8,1]]),stackTotals:true},
+ {...timedRack('thirty-falls-to-fifteen',[.22,.15,-.81],[0,[6,500]],[1,[6,500],[1,100]],[2,[6,500],[2,100]]),stackTotals:true},
+ {...timedRack('quiz-twenty-four-hundreds',[-.24,.16,.85],[0,[12,100],[12,100]],[1,[12,100],[12,100],[2,100]]),stackTotals:true},
+ {...timedRack('quiz-three-thousands',[.26,.14,-.79],[0,[3,1000]],[1,[3,1000],[1,100]]),stackTotals:true}
+].map(shot=>({...shot,optics:true}));
+
+// Nine-handed examples, counted by combinations. Offsuit connectors end at jack-ten.
+const shoveCells=(pairs,suited,offsuit)=>{
+ const list=ranksForGrid.slice(0,ranksForGrid.indexOf(pairs)+1).map(r=>r+r);
+ for(const [suffix,minima] of [['s',suited],['o',offsuit]]){
+   for(const [high,low] of minima.split(' ')){
+     for(const kicker of ranksForGrid.slice(ranksForGrid.indexOf(high)+1,ranksForGrid.indexOf(low)+1)){
+       list.push(high+kicker+suffix);
+     }
+   }
+ }
+ return list;
+};
+const shoveUTG=shoveCells('3','A7 KT QT JT','AT KQ');
+const shoveCO=shoveCells('2','A2 K5 Q9 J9 T9','A2 KT QT JT');
+const shoveBTN=shoveCells('2','A2 K2 Q2 J5 T7 97 86 76 65','A2 K2 Q8 J9 T9');
+const shoveSB=shoveCells('2','A2 K2 Q2 J2 T2 92 82 72 62 52 42 32','A2 K2 Q2 JT T9 98 87 76 65 54');
+function timedChart(name,lens,length,...cuts){
+ const shot=matrix(name,lens,...cuts.map(([en,,...rest])=>[en,...rest]));
+ const spanish=matrix(name,lens,...cuts.map(([,es,...rest])=>[es,...rest]));
+ return {...shot,forBeats:n=>n===length?{...spanish,optics:true}:{...shot,optics:true}};
+}
+const shoveFilm=[
+ {...timedRack('three-from-eight',[.22,.17,-.85],[0,[8,1]],[3,[5,1],[3,1]],[5,[5,1]]),stackTotals:true},
+ exhibit('ace-seven-button',[-.23,.16,.79],[0,'Ac7d'],[3,'Ac7d','Ac'],[4,'Ac7d']),
+ {...timedRack('live-blind-dead-ante',[.23,.16,-.82],[0,[12,1]],[2,[12,1],[1,.5],[1,1],[1,1]],[4,[12,1],[5,.5],[11,1]],[6,[5,5],[1,.5]]),stackTotals:true},
+ {...timedRack('eleven-gains-two-half',[-.25,.18,.87],[0,[11,1]],[1,[11,1],[1,.5],[1,1],[1,1]],[2,[11,1],[5,.5]],[3,[13,1],[1,.5]]),stackTotals:true},
+ montage('live-king-nine-spades',[.22,.16,-.81],[0,'Ks9sAdQc'],[1,'7sTd2h/Ks9sAdQc'],[2,'7sTd2h4s/Ks9sAdQc'],[2.5,'7sTd2h4s3s/Ks9sAdQc','Ks9s7s4s3s'],[3,'Ks9sAdQc']),
+ {...timedRack('eleven-to-call',[-.26,.16,.79],[0,[14,1],[1,.5]],[2,[14,1],[1,.5],[11,1]],[3,[5,5],[1,.5]]),stackTotals:true},
+ matrix('four-opening-shoves',[.23,.17,-.84],[0,shoveUTG,'AdAs'],[4,shoveUTG,'3s3d'],[5,shoveCO,'Th9h'],[6,shoveBTN,'Qs8d'],[7,shoveSB,'5d4h']),
+ matrix('pairs-suited-off-plus',[-.25,.16,.78],[0,shoveUTG,'3d3h'],[3,shoveUTG.filter(c=>c.length===2),'3h3sAhAd'],[4,shoveUTG.filter(c=>c[0]==='A'&&c[2]==='s'),'As7sAhKh'],[5,shoveUTG.filter(c=>c[0]==='A'&&c[2]==='o'),'AcThAdKs']),
+ timedChart('early-and-cutoff-ranges',[.22,.16,-.81],7,[0,0,shoveUTG,'3s3d'],[2,3,shoveUTG,'KhQcJdTd'],[3,4,shoveCO,'2c2h'],[4,6,shoveCO,'As9c']),
+ timedChart('button-and-blind-ranges',[-.21,.17,.84],7,[0,0,shoveBTN,'Qs8d'],[3,4,shoveBTN,'7s6s'],[4,5,shoveSB,'5d4h'],[5,6,shoveSB,'3c2c']),
+ seats('shover-stays-in',[.25,.17,-.81],i=>i<2?[0,1,2]:i===2?[0,1]:[0,1,2]),
+ {...timedRack('bubble-two-stacks',[-.23,.16,.78],[0,[8,1],[8,5]],[1,[8,1],[8,5]],[2,[8,5],[8,1]]),stackTotals:true},
+ {...timedRack('decision-before-three',[.21,.17,-.83],[0,[8,1]],[1,[5,1],[3,1]],[2,[5,1],[3,1],[8,1]]),stackTotals:true},
+ seats('quiz-plan-from-cutoff',[-.25,.16,.85],i=>i<1?[5]:[5,0,1,2]),
+ {...timedRack('quiz-eight-starting',[.23,.14,-.8],[0,[8,1]],[1,[8,1]]),stackTotals:true}
+].map(shot=>({...shot,optics:true}));
+
+const bubbleFilm=[
+ seats('six-chasing-five',[.24,.15,-.82],i=>i<4?[0,1,2,3,4,5]:i<5?[0,1,2,3,4]:[0,1,2,3,4,5]),
+ seats('bubble-seat-departs',[-.22,.16,.8],(i,p)=>i<2||p<.56?[0,1,2,3,4,5]:[1,2,3,4,5]),
+ {...timedRack('chip-or-prize-double',[.25,.15,-.81],[0,[3,1000]],[1,[6,1000]],[2,[3,1000],[9,500],[2,1000],[1,500]],[3,[15,500],[2,1000],[1,500]]),stackTotals:true},
+ {...timedRack('icm-four-live-stacks',[-.22,.14,.87],[0,[3,1000],[9,500],[2,1000],[1,500]],[3,[5,10],[3,10],[2,10]],[4,[3,1000],[9,500],[2,1000],[1,500]],[9,[6,1000],[3,500],[2,1000],[1,500]],[11,[5,500],[5,500],[5,500],[5,500]]),stackTotals:true},
+ {...timedRack('three-thousand-to-six',[.24,.16,-.83],[0,[3,1000],[9,500],[2,1000],[1,500]],[2,[3,1000]],[3,[1,500]],[4,[3,1000],[9,500],[2,1000],[1,500]],[5,[6,1000],[3,500],[2,1000],[1,500]]),stackTotals:true},
+ {...timedRack('fourth-earns-nothing',[-.23,.17,.84],[0,[3,1000],[9,500],[2,1000],[1,500]],[2,[15,500],[2,1000],[1,500]],[3,[3,1000],[9,500],[2,1000],[1,500]]),stackTotals:true},
+ {...timedRack('premium-for-being-covered',[.22,.16,-.8],[0,[3,1000],[9,500],[2,1000],[1,500]],[2,[3,1000],[9,500]],[3,[9,500],[2,1000],[1,500]]),stackTotals:true},
+ {...timedRack('medium-and-short-pressure',[-.26,.16,.83],[0,[9,500],[3,1000],[1,500]],[2,[9,500],[3,1000],[2,1000],[1,500]],[3,[1,500]],[5,[1,500],[3,1000]]),stackTotals:true},
+ seats('scan-for-the-shortest',[.24,.15,-.85],(i,p)=>i<2?[0,1,2,3,4,5]:i===2?[2,5]:[Math.floor(p*6)%6]),
+ {...timedRack('quiz-one-blind-left',[-.23,.18,.78],[0,[10,5],[15,1],[8,1],[1,1]],[1,[10,5],[15,1],[8,1],[1,1]]),stackTotals:true},
+ seats('quiz-six-for-five',[.22,.17,-.8],i=>[0,1,2,3,4,5])
+].map(shot=>({...shot,optics:true}));
+
+function shrinkingTable(name,lens,setup){
+  return {name,lens,place:()=>null,table:(i,p)=>{
+    const [size,lit,turn=0]=setup(i,Math.min(.9999,p));
+    const labels=size===2?heads.labels:[...nine.slice(0,3),...nine.slice(12-size)];
+    return {labels,lit,turn};
+  }};
+}
+const finalTableFilm=[
+ shrinkingTable('nine-hands-to-four',[.22,.17,-.85],(i,p)=>i<5?[9,[2],Math.floor(p*9)]:[4,[2],Math.floor(p*4)]),
+ shrinkingTable('one-place-higher',[-.24,.16,.8],i=>i<2?[4,[0,1,2,3]]:i<3?[3,[0,1,2]]:[2,[0,1]]),
+ {...timedRack('leader-and-middle',[.22,.17,-.83],[0,[10,5],[4,5],[3,5],[1,5]],[2,[10,5],[4,5],[3,5]]),stackTotals:true},
+ {...timedRack('recount-after-knockout',[-.24,.14,.8],[0,[9,5],[4,5],[3,5],[1,5]],[3,[10,5],[4,5],[3,5]]),stackTotals:true},
+ shrinkingTable('heads-up-equity',[.26,.15,-.84],i=>[2,[0,1],i<2?0:1]),
+ shrinkingTable('four-first-is-cutoff',[-.23,.17,.81],i=>i<2?[9,[8]]:i<5?[4,[3]]:[4,[(i-5+3)%4]]),
+ shrinkingTable('hijack-to-cutoff',[.23,.14,-.82],(i,p)=>i<4?[5,[i===3?(3+Math.floor(5*p))%5:3]]:[4,[i===5?(3+Math.floor(4*p))%4:3]]),
+ shrinkingTable('button-becomes-small-blind',[-.26,.16,.82],(i,p)=>i<3?[3,[i===2?Math.floor(p*3):0]]:[2,[i===4&&p>.34&&p<.6?1:0]]),
+ shrinkingTable('compare-blind-rotation',[.24,.15,-.79],(i,p)=>i===1&&p>.49?[9,[1,2]]:[4,[1,2]]),
+ shrinkingTable('quiz-three-handed-orbit',[-.22,.16,.81],i=>[3,[2],i%3]),
+ shrinkingTable('quiz-four-handed-orbit',[.24,.16,-.84],i=>[4,[2],i%4])
+].map(shot=>({...shot,optics:true}));
+
+const budgetFilm=[
+ {...timedRack('reserve-forty',[.22,.17,-.81],[0,[8,5]],[3,[4,5],[4,5]],[4,[4,5]],[5,[0,5]]),stackTotals:true},
+ seats('check-before-sitting',[-.24,.15,.86],i=>i<2?[0,1,2,3,4,5]:[]),
+ {...timedRack('separate-play-credits',[.21,.17,-.8],[0,[8,10],[4,5]],[2,[8,10],[4,5]],[3,[4,5]]),stackTotals:true},
+ {...timedRack('model-twenty-versus-thirty',[-.23,.16,.82],[0,[1,100]],[1,[10,100],[10,100]],[2,[10,100]],[4,[1,100]],[5,[10,100],[10,100]],[6,[10,100],[10,100],[10,100]]),stackTotals:true},
+ {...timedRack('two-hundred-times-twenty',[.24,.14,-.81],[0,[1,1],[2,1]],[1,[2,100]],[2,[4,1000]],[3,[4,1000],[6,1000]]),stackTotals:true},
+ {...timedRack('fifty-or-hundred-entries',[-.24,.17,.84],[0,[1,10]],[1,[5,100]],[2,[5,100],[10,100]]),stackTotals:true},
+ {...timedRack('down-or-stop',[.22,.16,-.8],[0,[8,5]],[1,[4,5]],[2,[4,1]],[3,[0,1]]),stackTotals:true},
+ {...timedRack('fixed-stakes-sample',[-.23,.15,.83],[0,[10,100],[10,100]],[1,[10,100],[7,100]],[2,[8,100]],[3,[0,100]]),stackTotals:true},
+ seats('leave-when-uncomfortable',[.23,.17,-.82],i=>i<3?[0]:[]),
+ {...timedRack('separate-session-stack',[-.25,.17,.84],[0,[10,5]],[1,[5,5],[5,5]],[2,[5,5]]),stackTotals:true},
+ {...timedRack('quiz-forty-limit',[.24,.14,-.83],[0,[8,5]],[1,[0,5]]),stackTotals:true},
+ seats('quiz-session-limit',[-.21,.17,.86],i=>i===0?[0]:[])
+].map(shot=>({...shot,optics:true}));
+
+const swingFilm=[
+ montage('eight-of-spades-upset',[.23,.15,-.82],[0,'AsAc8d8h'],[1,'8sQc5d/AsAc8d8h'],[2,'8sQc5d3c2s/AsAc8d8h'],[3,'AsAc'],[5,'8sQc5d3c2s/AsAc'],[7,'8sQc5d3c2s/AsAc8d8h','8s8d8h']),
+ {...timedRack('ten-trials',[-.23,.17,.84],[0,[10,1]],[1,[5,1],[5,1]],[2,[4,1],[6,1]],[3,[3,1],[7,1]]),stackTotals:true},
+ montage('kings-and-nine-outs',[.25,.15,-.82],[0,'AsAhKcKd'],[2,'Kh8c2s/AsAhKcKd'],[3,'Qs8s4c/AsJs'],[4,'Qs8s4c7d3s/AsJs','AsJsQs8s3s']),
+ montage('same-pairs-different-rivers',[-.24,.16,.83],[0,'Kc8h3s6c/AsAh9h9d'],[1,'Kc8h3s6c9s/AsAh9h9d'],[1.51,'Kc8h3s6c2s/AsAh9h9d']),
+ {...timedRack('blocks-of-one-hundred',[.25,.16,-.81],[0,[6,100]],[1,[6,5]],[2,[1,5]],[4,[8,10]],[6,[10,1000]]),stackTotals:true},
+ {...timedRack('sample-mean-five-hundred',[-.23,.15,.82],[0,[10,1000]],[2,[5,100]],[3,[1,500]],[4,[10,1000]]),stackTotals:true},
+ exhibit('beginner-river-reversal',[.23,.15,-.84],[0,'AdAs4c4s'],[1,'Kc8h3d/AdAs4c4s'],[2,'Kc8h3d9c4d/AdAs4c4s','4d4c4s'],[3,'Kc8h3d9c/AdAs4c4s']),
+ exhibit('rewind-to-the-choice',[-.24,.17,.8],[0,'Kh8d2c6s8h/AcAd8s7s'],[1,'Kh8d2c6s/AcAd8s7s'],[2,'Kh8d2c/AcAd']),
+ montage('nine-on-the-river',[.25,.16,-.79],[0,'AdAc9s9h'],[1,'2c7dKs/AdAc9s9h'],[1.5,'2c7dKs4h/AdAc9s9h'],[2,'2c7dKs4h9d/AdAc9s9h','9d9s9h']),
+ exhibit('quiz-queens-and-sevens',[-.21,.18,.84],[0,'QdQh7s7c'],[1,'Ac8d4s2h/QdQh7s7c']),
+ exhibit('quiz-aces-versus-fives',[.23,.17,-.79],[0,'AhAd5h5s'],[1,'Kc6h8s2c5d/AhAd5h5s'])
+].map(shot=>({...shot,optics:true}));
+
+const verdictFilm=[
+ montage('hide-the-six',[.23,.15,-.8],[0,'Ks8s3d4h/AsJs'],[4,'Ks8s3d4h6c/AsJs'],[5,'Ks8s3d4h/AsJs']),
+ montage('separate-outcome',[-.24,.17,.8],[0,'QhQs9d9c'],[1,'QhQs9d9c'],[1.35,'Ks3d7c5h9s/QhQs9d9c'],[1.65,'QhQs9d9c']),
+ montage('alternate-king-river',[.25,.14,-.81],[0,'AsAdKcKh'],[1,'3d8cJs2h7c/AsAdKcKh','AsAd'],[2,'3d8cJs2h/AsAdKcKh'],[2.48,'3d8cJs2hKd/AsAdKcKh','KcKhKd']),
+ {...timedRack('ten-percent-vs-a-third',[-.23,.15,.84],[0,[10,1]],[1,[10,1],[10,1]],[1.4,[10,1],[10,1],[10,1]],[1.78,[1,10],[1,10],[1,10]]),stackTotals:true},
+ montage('one-of-four-sevens',[.24,.15,-.82],[0,'9d6s2hKc/8h5c'],[1.38,'9d6s2hKc7h/8h5c','9d8h7h6s5c'],[1.77,'9d6s2hKc/8h5c']),
+ exhibit('grade-before-showdown',[-.22,.16,.8],[0,'Js8h2d6s5c/AsQs'],[1,'Js8h2d6s/AsQs'],[2,'AsQs'],[3,'Js8h2d6s/AsQs']),
+ {...timedRack('compare-two-prices',[.24,.16,-.82],[0,[8,5]],[1,[8,5],[2,5]],[2,[8,5],[6,5]]),stackTotals:true},
+ montage('rewind-a-missed-flush',[-.24,.16,.83],[0,'Ac7c5d9s/KcQc'],[1.28,'Ac7c5d9s3h/KcQc'],[1.53,'Ac7c5d9s/KcQc','Ac7cKcQc']),
+ {...timedRack('quiz-twenty-into-thirty',[.23,.14,-.8],[0,[2,5],[4,5]],[1,[2,5],[4,5],[4,5]]),stackTotals:true},
+ exhibit('quiz-missed-open-ender',[-.23,.15,.83],[0,'Qh9s4c3d/JhTh'],[1,'Qh9s4c3d2c/JhTh'])
+].map(shot=>({...shot,optics:true}));
+
+const pauseFilm=[
+ seats('leave-the-button',[.21,.15,-.84],i=>i<4?[0]:[],(i,p)=>i<4?0:i===4?ease(p):1),
+ montage('angry-after-river',[-.23,.16,.8],[0,'KdKsJsJd'],[1,'7h2c4d9s/KdKsJsJd'],[2,'7h2c4d9sJc/KdKsJsJd','JcJsJd']),
+ montage('replaying-a-loose-call',[.22,.16,-.84],[0,'7h3s'],[1,'Kc8h2s/7h3s'],[1.7,'7h3s'],[2,'Kc8h2s9d4c/7h3sAhQs']),
+ {...timedRack('winnings-have-value',[-.25,.17,.81],[0,[6,25]],[1,[6,25],[4,25]],[1.7,[10,25]]),stackTotals:true},
+ {...timedRack('stop-at-two-buy-ins',[.23,.16,-.8],[0,[2,100]],[1,[1,100],[1,100]],[2,[1,100],[1,100]]),stackTotals:true},
+ seats('step-away-reset',[-.22,.14,.8],(i,p)=>i+p<1.33?[4]:[],(i,p)=>ease((i+p-1.33)*1.6)),
+ montage('unplanned-call-warning',[.25,.15,-.8],[0,'Qs2c'],[1,'8c3d'],[1.6,'7d2h']),
+ {...timedRack('limit-before-the-session',[-.22,.16,.82],[0,[8,1]],[1,[5,1],[3,1]],[1.55,[3,1]]),stackTotals:true},
+ {name:'us-helpline-dial',lens:[.17,.12,-.54],place:()=>null,inscription:['1-800-MY-RESET','1-800-697-3738']},
+ seats('request-exclusion',[-.21,.15,.85],i=>i<2?[2]:[],(i,p)=>i<2?0:ease(p)),
+ seats('an-empty-rail',[.23,.14,-.84],()=>[],(i,p)=>ease((i+p)*.44)),
+ seats('sit-out-before-raising',[-.24,.16,.83],(i,p)=>i+p<1.48?[5]:[],(i,p)=>ease((i+p-1.48)*2)),
+ exhibit('quiz-after-loss',[.22,.15,-.82],[0,'QhQs8s8d'],[1,'3h5cKd9s8h/QhQs8s8d']),
+ seats('quiz-next-action',[-.21,.16,.81],()=>[3])
+].map(shot=>({...shot,optics:true}));
+
+const prepFilm=[
+ montage('one-hand-to-repeat',[.21,.14,-.8],[0,'AhJh'],[2,'AhJh'],[4,'Kh9h2s6d/AhJh'],[5,'Kh9h2s/AhJh']),
+ {name:'five-minute-check',lens:[-.17,.14,.54],place:()=>null,inscription:['05:00','→ 00:00']},
+ {...timedRack('warm-up-counting-pot',[.24,.15,-.81],[0,[4,5]],[1,[4,5],[2,5]],[2,[4,5],[2,5],[2,5]]),stackTotals:true},
+ {...timedRack('record-the-stop-loss',[-.24,.17,.84],[0,[5,10]],[1,[2,25]]),stackTotals:true},
+ {name:'session-review-times',lens:[.17,.14,-.6],place:()=>null,inscription:['30 min','→ 10 min']},
+ montage('save-two-decisions',[-.22,.15,.81],[0,'KcQc'],[1,'JcTd3h/KcQc'],[1.46,'Ad7c2d/KdQd'],[2,'KdQd'],[3,'KcQcKdQd']),
+ {...timedRack('practice-call-size',[.23,.14,-.79],[0,[4,10]],[1,[4,10],[1,10]],[1.72,[4,10],[1,10],[1,10]]),stackTotals:true},
+ exhibit('quiz-record-eight-outs',[-.21,.18,.84],[0,'9s8d2c3h/JhTc'],[1,'JhTc']),
+ exhibit('quiz-note-the-action',[.22,.17,-.79],[0,'9c4c2s/AcJc'],[1,'9c4c2sKh/AcJc'])
+].map(shot=>({...shot,optics:true}));
+
+const checkFilm=[
+ exhibit('repeat-on-the-two',[.23,.17,-.81],[0,'Qh8h5h/AcQs'],[3,'Qh8h5h/AcQs','QhQs'],[5,'Qh8h5h2c/AcQs']),
+ matrix('start-with-selection',[-.23,.15,.84],[0,['AA','AKs','AKo','KK'],'AsKh'],[2,['AA','KK','QQ','JJ'],'JdJc']),
+ seats('action-before-the-cutoff',[.23,.14,-.79],i=>i<3?[3]:i===3?[5,0]:[3,4,5]),
+ exhibit('offsuit-king-eight',[-.22,.16,.81],[0,'Kc8d'],[3,'Kc8dKsQh'],[4,'Kc8d']),
+ montage('monotone-queen-high',[.24,.17,-.81],[0,'AcQs'],[1,'Qh8h5h/AcQs'],[2,'Qh8h5h2c/AcQs'],[3,'Qh8h5h2c/AcQs','Qh8h5h']),
+ {...timedRack('call-against-six',[-.21,.15,.83],[0,[6,1]],[2,[6,1],[2,1],[2,1]],[3,[6,1],[3,1],[3,1]],[3.4,[6,1],[4,1],[4,1]],[3.75,[6,1],[6,1],[6,1]]),stackTotals:true},
+ montage('river-value-target',[.22,.16,-.8],[0,'Ks9d6c4h2c/KhQd'],[2,'Ks9d6c4h2c/KhQdKcJs'],[2.54,'Ks9d6c4h2c/8d7dAsJh']),
+ montage('select-then-value',[-.21,.16,.83],[0,'AhKs'],[2,'AhKs'],[3,'Ad7c3h/AhKs'],[4,'Ad7c3h6s2c/AhKsAcTs']),
+ exhibit('jacks-face-raise',[.25,.14,-.81],[0,'AsJs'],[1,'Jd7c4h/AsJs'],[2,'Jd7c4h9s/AsJs']),
+ exhibit('private-flop-review',[-.22,.16,.79],[0,'Kh8c2d/QhJh'],[2,'Kh8c2dTh/QhJh']),
+ exhibit('quiz-paired-eight',[.24,.16,-.84],[0,'Qc8s5c'],[1,'Qc8s5c8d']),
+ exhibit('quiz-completing-draw',[-.24,.16,.83],[0,'JsTs2d'],[1,'JsTs2d9s'])
+].map(shot=>({...shot,optics:true}));
+
+const recordFilm=[
+ seats('button-opens-blind-calls',[.24,.15,-.82],i=>i<3?[0,2]:i===3?[0]:i===4?[2]:[0,2]),
+ exhibit('note-ace-kicker',[-.24,.16,.81],[0,'AhQd'],[3,'AhQd'],[5,'Qs9s4d/AhQd','QsQdAh']),
+ {...timedRack('note-cutoff-twelve',[.22,.15,-.8],[0,[1,1],[3,1]],[2,[3,100],[3,100]],[3,[6,2],[1,1],[3,1]],[5,[6,2],[1,1],[6,2]]),stackTotals:true},
+ {...timedRack('note-flop-sixty-one',[-.24,.14,.82],[0,[1,25]],[4,[1,25],[9,2]],[4.6,[1,25],[9,2],[9,2]]),stackTotals:true},
+ montage('note-deuce-of-clubs',[.21,.17,-.84],[0,'Qs9s4d/AhQd'],[1,'Qs9s4d2c/AhQd','2c'],[2,'Qs9s4d2c/AhQd']),
+ {...timedRack('note-raise-to-one-thirty-five',[-.22,.15,.83],[0,[9,5]],[1,[9,5],[9,10]],[2,[9,5],[9,10],[9,5]]),stackTotals:true},
+ montage('note-before-result',[.23,.17,-.8],[0,'AhQd'],[1,'Qs9s4d/AhQd'],[1.52,'Qs9s4d2c/AhQd']),
+ {...timedRack('note-each-six',[-.21,.15,.8],[0,[6,1]],[1.47,[6,1],[6,1]]),stackTotals:true},
+ exhibit('quiz-river-kq',[.22,.16,-.8],[0,'KdQs'],[1,'Kc9h6d3c2s/KdQs']),
+ seats('quiz-remember-stacks',[-.21,.16,.83],i=>i<3?[]:[0,2])
+].map(shot=>({...shot,optics:true}));
+
+const fiveFilm=[
+ exhibit('five-decision-opener',[.24,.16,-.82],[0,'Ah5h'],[3,'Kh9d4h2c/Ah5h'],[5,'Kh9d4h2c/Ah5h','AhKh9d5h4h']),
+ montage('ace-five-turn-price',[-.23,.16,.81],[0,'Ah5h'],[2,'Kh9d4h2c/Ah5h'],[5,'Ah5h'],[7,'Kh9d4h2c/Ah5h']),
+ montage('three-of-hearts-once',[.24,.16,-.82],[0,'Kh9d4h2c/Ah5h'],[2,'2h3h6h7h8h/9hThJhQh'],[3,'3c3s3d'],[5,'Kh9d4h2c3h/Ah5h','Ah5hKh4h3h'],[7,'Kh9d4h2c3c/Ah5h','Ah2c3c4h5h'],[9,'Kh9d4h2c/Ah5h']),
+ exhibit('rainbow-king-high',[-.24,.17,.83],[0,'AsJd'],[4,'Kd7c2s/AsJd'],[6,'AsJd'],[8,'Kd7c2s/AsJd']),
+ montage('ace-high-showdown-option',[.23,.15,-.81],[0,'Kd7c2s/AsJd'],[2,'Kd7c2s/AsJdQsTh'],[3,'Kd7c2s/AsJd'],[4,'Kd7c2s8h4c/AsJdQsTh','AsKdJd8h7c']),
+ exhibit('button-flops-bottom-set',[-.24,.16,.82],[0,'8h8c'],[3,'Js9s8d/8h8c'],[5,'8h8c'],[7,'Js9s8d/8h8c']),
+ montage('jacks-draws-straights',[.23,.16,-.8],[0,'Js9s8d/8h8c'],[2,'Js9s8d/8h8cJdTh'],[3,'Js9s8d/8h8cAsKs'],[4,'Js9s8d/8h8cQcTd'],[4.49,'Js9s8d/8h8cTs7d'],[5,'Js9s8d/8h8cJdJh']),
+ exhibit('queen-ten-checkback',[-.23,.14,.83],[0,'QsTs'],[4,'Qd8c3s/QsTs'],[6,'Qd8c3s4h/QsTs'],[8,'QsTs'],[10,'Qd8c3s4h/QsTs']),
+ montage('deuce-opens-wheel',[.24,.16,-.8],[0,'Qd8c3s4h/QsTs'],[3,'Qd8c3s4h2d/QsTs'],[4,'Qd8c3s4h2d/QsTsAh5s'],[4.48,'Qd8c3s4h2d/QsTs6h5h'],[5,'Qd8c3s4h2d/QsTsQc9h'],[6,'Qd8c3s4h2d/QsTs']),
+ exhibit('name-the-best-five',[-.21,.16,.82],[0,'Js9s8d/8h8c'],[1,'Js9s8d/8h8c','8h8c8dJs9s']),
+ exhibit('quiz-set-of-fours',[.24,.15,-.79],[0,'Th9h4c/4h4s']),
+ exhibit('quiz-under-jack-nine',[-.22,.16,.82],[0,'8h8c'],[1,'Js9s8d/8h8c'])
+].map(shot=>({...shot,optics:true}));
+
+const situationsFilm=[
+ seats('compare-two-opponents',[.21,.16,-.8],i=>i<3?[2,5]:i<5?[2]:[5]),
+ exhibit('ace-king-no-pair',[-.23,.16,.83],[0,'AcKs'],[5,'Td8h6d/AcKs']),
+ montage('ace-king-four-way',[.25,.14,-.81],[0,'AcKs'],[5,'Td8h6d/AcKs'],[7,'Td8h6d/AcKs','AcKs']),
+ montage('river-calls-with-one-pair',[-.23,.14,.81],[0,'AdJc'],[3,'As9c4d/AdJc'],[3.56,'As9c4d6h/AdJc'],[4,'As9c4d6h2s/AdJc'],[6,'As9c4d6h2s/AdJcAhTd']),
+ montage('kings-against-a-set',[.23,.16,-.8],[0,'KsKh'],[3,'Qd8c5s3h/KsKh'],[4,'Qd8c5s3h/KsKh8d8s'],[7,'KcKd']),
+ matrix('ten-blind-suited-king',[-.22,.16,.83],[0,['K8s'],'Kh8h']),
+ {...timedRack('bubble-ace-jack',[.23,.15,-.81],[0,[9,500],[6,500],[4,500],[1,500]],[7,[3,500],[12,500],[4,500],[1,500]],[8,[9,500],[6,500],[4,500],[1,500]]),stackTotals:true},
+ seats('a-call-and-a-raise',[-.23,.16,.82],i=>i<2?[2]:[5]),
+ seats('quiz-three-fold-one-left',[.25,.14,-.8],i=>i<1?[0,1,2,4,5]:[0,2]),
+ exhibit('quiz-four-way-overcards',[-.22,.15,.82],[0,'AcKs'],[1,'Td8h6d/AcKs'])
+].map(shot=>({...shot,optics:true}));
+
+const capFilm=[
+ seats('session-map',[.21,.16,-.81],i=>i<4?[]:[3],(i,p)=>i===5?ease(p):i>5?1:0),
+ montage('return-to-the-first-card',[-.22,.16,.82],[0,'Qh'],[1,'Qh'],[2,'QhJd'],[3,'Qs8s4d/QhJd']),
+ seats('speak-in-turn',[.23,.17,-.8],i=>i<2?[1,2]:[3],(i,p)=>i===4?ease(p):0),
+ montage('preflop-to-river',[-.23,.14,.82],[0,'JdJs'],[3,'Qd8c2s/JdJs'],[4,'Qd8c2sJc/JdJs'],[4.58,'Qd8c2sJc7d/JdJs']),
+ {...timedRack('review-tournament-depth',[.21,.16,-.8],[0,[5,100],[8,100],[2,100]],[2,[5,100],[8,100],[2,100],[9,100]]),stackTotals:true},
+ {...timedRack('one-budget-envelope',[-.24,.16,.83],[0,[10,1]],[2,[8,1],[2,1]],[3,[2,1]]),stackTotals:true},
+ {name:'time-before-stakes',lens:[.17,.12,-.55],place:()=>null,inscription:['90 min','4 h = 240 min']},
+ matrix('one-early-focus',[-.24,.14,.8],[0,['AKo','AQo','AA','KK'],'AsKd']),
+ seats('readiness-at-the-door',[.22,.14,-.84],i=>i<4?[]:[0],(i,p)=>ease((i+p)*.18)),
+ seats('watch-one-orbit',[-.23,.16,.82],(i,p)=>[Math.floor(i+p+3)%6]),
+ montage('button-king-ten',[.24,.15,-.81],[0,'KdTd'],[1,'KdTd'],[2,'Kh8c3d/KdTdKs9d']),
+ {...timedRack('reprice-facing-raise',[-.23,.15,.81],[0,[4,5]],[1,[4,5],[2,5]],[2,[4,5],[2,5],[8,5]]),stackTotals:true},
+ {...timedRack('clean-single-stack',[.23,.16,-.82],[0,[4,5]],[1,[4,5],[3,5]]),stackTotals:true},
+ seats('stop-before-tilt',[-.22,.14,.83],(i,p)=>i+p<1.7?[1]:[],(i,p)=>ease((i+p-1.7)*1.6)),
+ montage('session-variance-return',[.24,.17,-.8],[0,'AcAs7d7h'],[1,'Tc8s2c5h7s/AcAs7d7h'],[2,'AcAs7d7h'],[3,'AcAs']),
+ montage('two-hands-in-the-log',[-.24,.15,.82],[0,'QcJc'],[2,'Th9d2s/QcJc'],[2.5,'Ac7h4s/AsKh'],[3,'AsKh']),
+ exhibit('next-session-focus',[.23,.16,-.81],[0,'Ts9s'],[1,'8h7c3s/Ts9s']),
+ seats('practice-with-credits',[-.22,.16,.82],i=>[i%6],(i,p)=>ease((i+p)/4)),
+ {...timedRack('stakes-step-down',[.21,.16,-.8],[0,[6,10]],[2,[6,5]],[3,[6,1]]),stackTotals:true},
+ montage('two-hands-at-the-bell',[-.24,.16,.81],[0,'7c2s'],[2,'Kh8d'],[3,'AcQs'],[3.58,'Qh9d4h/AcQs']),
+ {name:'quiz-two-hour-plan',lens:[.16,.13,-.55],place:()=>null,inscription:['02:00','120 min']},
+ seats('quiz-last-orbit',[-.22,.16,.8],i=>[i%6])
+].map(shot=>({...shot,optics:true}));
+
 export function direction(topic,index){
   if(topic==='meet-the-cards')return opening[index];
   if(topic==='choose-a-game-format')return format[index];
@@ -1409,6 +1736,26 @@ export function direction(topic,index){
   if(topic==='bluff-candidate')return bluffFilm[index];
   if(topic==='who-to-bluff')return whoFilm[index];
   if(topic==='decide-on-the-river')return riverFilm[index];
+  if(topic==='playing-patterns')return patternFilm[index];
+  if(topic==='frequent-callers')return callerFilm[index];
+  if(topic==='selective-opponents')return selectiveFilm[index];
+  if(topic==='frequent-raisers')return aggressiveFilm[index];
+  if(topic==='comfortable-table')return paceFilm[index];
+  if(topic==='cash-games-and-tournaments')return formatFilm[index];
+  if(topic==='tournament-stack')return depthFilm[index];
+  if(topic==='short-stack')return shoveFilm[index];
+  if(topic==='money-bubble')return bubbleFilm[index];
+  if(topic==='final-table')return finalTableFilm[index];
+  if(topic==='play-budget')return budgetFilm[index];
+  if(topic==='ups-and-downs')return swingFilm[index];
+  if(topic==='review-the-decision')return verdictFilm[index];
+  if(topic==='know-when-to-pause')return pauseFilm[index];
+  if(topic==='prepare-and-reflect')return prepFilm[index];
+  if(topic==='hand-checklist')return checkFilm[index];
+  if(topic==='record-a-hand')return recordFilm[index];
+  if(topic==='five-common-decisions')return fiveFilm[index];
+  if(topic==='five-new-situations')return situationsFilm[index];
+  if(topic==='first-real-session')return capFilm[index];
   if(topic==='count-your-chips')return counts[index];
   if(topic==='read-a-stack')return stacks[index];
   if(topic==='size-a-legal-raise')return raises[index];

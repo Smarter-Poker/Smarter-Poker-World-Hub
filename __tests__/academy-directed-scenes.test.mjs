@@ -46,7 +46,7 @@ test('one seat map at a time, including nine-handed and heads-up switches',()=>{
   }
 });
 
-test('every page through Phase 4 has distinct direction and valid stage geometry',async()=>{
+test('every page through Phase 5 has distinct direction and valid stage geometry',async()=>{
   const {ALL_LESSON_CONTENT}=await import('../src/content/academy/lessonsIndex.js');
   const {buildLessonReaderPages}=await import('../src/components/training/academy/lessonReaderPages.mjs');
   const {authoredKeyFor}=await import('../src/content/academy/activities/authoredKey.mjs');
@@ -66,9 +66,9 @@ test('every page through Phase 4 has distinct direction and valid stage geometry
         if(table)assert.ok(table.lit.every(i=>table.labels[i]),shot.name);
       }
     }
-    if(topic==='decide-on-the-river')break;
+    if(topic==='first-real-session')break;
   }
-  assert.equal(names.size,900);
+  assert.equal(names.size,1140);
 });
 
 test('calling 10 matches two 5 chips, raising to 20 requires four',()=>{
@@ -214,4 +214,23 @@ test('the royal flush plays for both hands and the river price includes the call
   const price=direction('decide-on-the-river',0);
   const total=i=>price.rack(i,0).reduce((s,[n,v])=>s+n*v,0);
   assert.deepEqual([total(3),total(5)],[60,80]);
+});
+
+test('ten blind chart combinations and language-specific cuts stay aligned',()=>{
+  const shot=direction('short-stack',6);
+  const combos=zone=>zone.reduce((n,c)=>n+(c.length===2?6:c.endsWith('s')?4:12),0);
+  assert.deepEqual([4,5,6,7].map(i=>combos(shot.chart(i,0))),[184,398,630,870]);
+  const last=direction('short-stack',9);
+  for(const [length,transition] of [[6,4],[7,5]]){
+    const adapted=last.forBeats(length);
+    assert.equal(combos(adapted.chart(transition-1,.9)),630);
+    assert.equal(combos(adapted.chart(transition,0)),870);
+  }
+});
+
+test('bubble exercise keeps all ten thousand chips and the help screen shows dialable digits',async()=>{
+  await import('../scripts/academy-video/lighting.mjs');
+  const shot=direction('five-new-situations',6);
+  for(const beat of [0,7,8])assert.equal(shot.rack(beat).reduce((s,[n,v])=>s+n*v,0),10000);
+  assert.deepEqual(direction('know-when-to-pause',8).inscription,['1-800-MY-RESET','1-800-697-3738']);
 });
