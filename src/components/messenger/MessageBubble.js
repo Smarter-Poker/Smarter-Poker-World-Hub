@@ -809,6 +809,7 @@ export function MessageBubble({
     earlierOccurrences = null,
     onOfficialStatusChange,
     onResolveBugReport,
+    onTriageIncident,
     isHighlighted = false,
     theme: C = defaultTheme 
 }) {
@@ -816,16 +817,19 @@ export function MessageBubble({
     const isOfficialPlatformSender = typeof message?.sender_id === 'string'
         && message.sender_id.toLowerCase() === RELIABILITY_PLATFORM_SENDER_ID;
     const [hydrated, setHydrated] = useState(false);
-    const [incidentBadge, setIncidentBadge] = useState(null);
+    const [incidentBadge, setIncidentBadge] = useState(() => reliabilityIncidentBadge(null, message?.media_metadata));
     const [expandedIncident, setExpandedIncident] = useState(false);
     const [showEarlierUpdates, setShowEarlierUpdates] = useState(false);
+    const [showEarlierBugBurst, setShowEarlierBugBurst] = useState(false);
     const [expandedBugBody, setExpandedBugBody] = useState(false);
     const [bugResolvedLocal, setBugResolvedLocal] = useState(() => Boolean(message?.media_metadata?.resolved));
     const [resolvingBug, setResolvingBug] = useState(false);
     useEffect(() => { setHydrated(true); }, []);
     useEffect(() => {
         if (message?.media_metadata?.resolved) setBugResolvedLocal(true);
-    }, [message?.media_metadata?.resolved]);
+        const metaBadge = reliabilityIncidentBadge(null, message?.media_metadata);
+        if (metaBadge) setIncidentBadge(prev => (metaBadge.state === 'resolved' || !prev ? metaBadge : prev));
+    }, [message?.media_metadata]);
     const isInvoice = message?.message_type === 'invoice';
     const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
@@ -1442,8 +1446,28 @@ export function MessageBubble({
                                     statusBadge={incidentBadge} occurrenceCount={occurrenceCount} theme={C} />
                                 <ReliabilityIncidentControls incidentId={incidentControls.incidentId} href={incidentControls.href}
                                     content={message.content || message.text || ''}
+                                    conversationId={message.conversation_id}
+                                    messageId={message.id}
+                                    triageState={incidentBadge?.state || null}
+                                    onTriageIncident={typeof onTriageIncident === 'function'
+                                        ? async ({ incidentId: targetIncidentId, triageState }) => {
+                                            const ok = await onTriageIncident({
+                                                messageId: message.id,
+                                                incidentId: targetIncidentId,
+                                                triageState,
+                                            });
+                                            if (ok) {
+                                                const nextBadge = triageState === 'resolved'
+                                                    ? { state: 'resolved', label: 'Resolved', resolvedAt: new Date().toISOString() }
+                                                    : { state: 'claimed', label: 'Claimed', resolvedAt: null };
+                                                setIncidentBadge(nextBadge);
+                                                onOfficialStatusChange?.(message.id, nextBadge.state);
+                                            }
+                                            return ok;
+                                        }
+                                        : null}
                                     onIncidentLoaded={(res) => {
-                                        const badge = reliabilityIncidentBadge(res);
+                                        const badge = reliabilityIncidentBadge(res, message.media_metadata);
                                         setIncidentBadge(badge);
                                         if (badge) onOfficialStatusChange?.(message.id, badge.state);
                                     }}
@@ -1535,35 +1559,66 @@ export function MessageBubble({
                                         </a>
                                     )}
                                     {typeof onResolveBugReport === 'function' && parsedBug?.sourceTable && parsedBug?.sourceId && !isResolvedBug && (
-                                        <button type="button" data-testid="resolve-bug-ticket"
-                                            disabled={resolvingBug}
-                                            onClick={async (e) => {
-                                                e.stopPropagation();
-                                                if (resolvingBug) return;
-                                                setResolvingBug(true);
-                                                try {
-                                                    const ok = await onResolveBugReport({
-                                                        messageId: message.id,
-                                                        sourceTable: parsedBug.sourceTable,
-                                                        sourceId: parsedBug.sourceId,
-                                                    });
-                                                    if (ok) {
-                                                        setBugResolvedLocal(true);
-                                                        onOfficialStatusChange?.(message.id, 'resolved');
+                                        <>
+                                            <button type="button" data-testid="resolve-bug-ticket"
+                                                disabled={resolvingBug}
+                                                onClick={async (e) => {
+                                                    e.stopPropagation();
+                                                    if (resolvingBug) return;
+                                                    setResolvingBug(true);
+                                                    try {
+                                                        const ok = await onResolveBugReport({
+                                                            messageId: message.id,
+                                                            sourceTable: parsedBug.sourceTable,
+                                                            sourceId: parsedBug.sourceId,
+                                                            notifyReporter: false,
+                                                        });
+                                                        if (ok) {
+                                                            setBugResolvedLocal(true);
+                                                            onOfficialStatusChange?.(message.id, 'resolved');
+                                                        }
+                                                    } finally {
+                                                        setResolvingBug(false);
                                                     }
-                                                } finally {
-                                                    setResolvingBug(false);
-                                                }
-                                            }}
-                                            style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
-                                            {resolvingBug ? 'Resolving...' : 'Resolve Ticket'}
-                                        </button>
+                                                }}
+                                                style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                {resolvingBug ? 'Resolving...' : 'Resolve Ticket'}
+                                            </button>
+                                            {parsedBug.reporterUserId && parsedBug.reporterUserId !== currentUserId && (
+                                                <button type="button" data-testid="resolve-notify-bug-ticket"
+                                                    disabled={resolvingBug}
+                                                    onClick={async (e) => {
+                                                        e.stopPropagation();
+                                                        if (resolvingBug) return;
+                                                        setResolvingBug(true);
+                                                        try {
+                                                            const ok = await onResolveBugReport({
+                                                                messageId: message.id,
+                                                                sourceTable: parsedBug.sourceTable,
+                                                                sourceId: parsedBug.sourceId,
+                                                                notifyReporter: true,
+                                                            });
+                                                            if (ok) {
+                                                                setBugResolvedLocal(true);
+                                                                onOfficialStatusChange?.(message.id, 'resolved');
+                                                            }
+                                                        } finally {
+                                                            setResolvingBug(false);
+                                                        }
+                                                    }}
+                                                    style={{ ...actionControlStyle, color: '#10b981', opacity: resolvingBug ? 0.65 : 1 }}>
+                                                    {resolvingBug ? 'Resolving...' : 'Resolve & Notify'}
+                                                </button>
+                                            )}
+                                        </>
                                     )}
                                 </>
                             );
+                            const earlierBugs = Array.isArray(earlierOccurrences) ? earlierOccurrences : [];
                             return <div key="official-bug-report-message" data-testid="official-bug-report-message" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>
                                 <ReliabilityMessageHeader label={parts.label} sentAt={message.created_at || message.timestamp}
                                     statusBadge={isResolvedBug ? { state: 'resolved', label: 'Resolved' } : { state: 'open', label: 'Open' }}
+                                    occurrenceCount={occurrenceCount}
                                     theme={C} />
                                 {parsedBug && (
                                     <div data-testid="official-bug-structured-summary" style={{ marginBottom: 10 }}>
@@ -1624,7 +1679,7 @@ export function MessageBubble({
                                 {parsedBug?.screenshotUrl && (
                                     <BugReportScreenshot url={parsedBug.screenshotUrl} borderColor={C.border} />
                                 )}
-                                {parsedBug && (parsedBug.sourceTable || parsedBug.viewport || parsedBug.buildSha || parsedBug.profileUrl) && (
+                                {parsedBug && (parsedBug.sourceTable || parsedBug.viewport || parsedBug.buildSha || parsedBug.breadcrumbs || parsedBug.profileUrl) && (
                                     <details data-testid="official-bug-technical-details" style={{ marginTop: 10, fontSize: 12, color: C.textSec }}>
                                         <summary style={{ cursor: 'pointer', fontWeight: 700, padding: '4px 0', userSelect: 'none' }}>
                                             Technical Details
@@ -1636,6 +1691,7 @@ export function MessageBubble({
                                             {parsedBug.reportedLabel && <div>{`Reported: ${parsedBug.reportedLabel}`}</div>}
                                             {parsedBug.buildSha && <div>{`Build: ${parsedBug.buildSha}`}</div>}
                                             {parsedBug.viewport && <div>{`Viewport: ${parsedBug.viewport}`}</div>}
+                                            {parsedBug.breadcrumbs && <div>{`Breadcrumbs: ${parsedBug.breadcrumbs}`}</div>}
                                             {parsedBug.profileUrl && (
                                                 <div>
                                                     <a href={parsedBug.profileUrl} onClick={(e) => e.stopPropagation()} style={{ color: C.blue, fontWeight: 600 }}>
@@ -1645,6 +1701,43 @@ export function MessageBubble({
                                             )}
                                         </div>
                                     </details>
+                                )}
+                                {earlierBugs.length > 0 && (
+                                    <div data-testid="bug-burst-group" style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${C.border}` }}>
+                                        <button type="button" data-testid="toggle-earlier-bug-burst"
+                                            onClick={(e) => { e.stopPropagation(); setShowEarlierBugBurst(prev => !prev); }}
+                                            style={{
+                                                minHeight: 38, padding: '6px 10px', borderRadius: 8,
+                                                border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                                fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                                            }}>
+                                            {showEarlierBugBurst
+                                                ? `Hide ${earlierBugs.length} Earlier ${earlierBugs.length === 1 ? 'Report' : 'Reports'} On This Page`
+                                                : `${earlierBugs.length} Earlier ${earlierBugs.length === 1 ? 'Report' : 'Reports'} On This Page`}
+                                        </button>
+                                        {showEarlierBugBurst && (
+                                            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                {earlierBugs.map((oldMsg) => {
+                                                    const oldParsed = parseOfficialBugReport(oldMsg);
+                                                    return (
+                                                        <div key={oldMsg.id} style={{
+                                                            padding: '8px 10px', borderRadius: 8, border: `1px solid ${C.border}`,
+                                                            background: C.card, fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+                                                        }}>
+                                                            <div style={{ fontWeight: 700, color: C.text, marginBottom: 2 }}>
+                                                                {oldParsed?.subject || 'Bug Report'}
+                                                                {oldParsed?.reference ? ` · ${oldParsed.reference}` : ''}
+                                                            </div>
+                                                            <div style={{ fontSize: 11, color: C.textSec, marginBottom: 4 }}>
+                                                                {new Date(oldMsg.created_at).toLocaleString()}
+                                                            </div>
+                                                            <div>{(oldParsed?.description || oldMsg.content || '').slice(0, 360)}</div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
                                 )}
                                 <ReliabilityMessageDelete
                                     key="official-bug-report-delete"

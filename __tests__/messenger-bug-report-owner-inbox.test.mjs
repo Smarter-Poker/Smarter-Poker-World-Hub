@@ -41,11 +41,12 @@ function fixtureTables({ read = [] } = {}) {
             { id: 'f0000000-0000-4000-8000-00000000000f', source_table: 'live_help_tickets', source_id: null, reference: null, status: 'failed', recipient_user_id: null, conversation_id: null, message_id: null, delivered_at: null },
         ],
         live_help_tickets: [
-            { id: MESSAGE_A, status: 'open', updated_at: null, resolved_at: null },
+            { id: MESSAGE_A, user_id: PLAYER, status: 'open', updated_at: null, resolved_at: null },
         ],
         user_feedback: [
-            { id: MESSAGE_B, status: 'new' },
+            { id: MESSAGE_B, user_id: PLAYER, status: 'new', screenshot_url: null },
         ],
+        notifications: [],
         social_messages: [
             message(MESSAGE_A, '2026-11-09T10:00:00Z', 'Older Report'),
             message(MESSAGE_B, '2026-11-09T11:00:00Z', 'Newer Report'),
@@ -86,6 +87,15 @@ function fakeDb(tables, { errors = {} } = {}) {
                     assert.ok(['live_help_tickets', 'user_feedback', 'social_messages'].includes(table), `unexpected update on ${table}`);
                     pendingPatch = patch;
                     return builder;
+                },
+                insert(values) {
+                    assert.equal(table, 'notifications', 'only notifications are inserted by owner loop-closure');
+                    if (errors[table]) return Promise.resolve({ error: errors[table] });
+                    const items = Array.isArray(values) ? values : [values];
+                    for (const item of items) {
+                        tables[table].push(item);
+                    }
+                    return Promise.resolve({ data: items, error: null });
                 },
                 upsert(values, options) {
                     assert.equal(table, 'social_message_reads', 'the only table this route writes');
@@ -348,4 +358,79 @@ test('owner resolve action updates source ticket, stamps social_messages resolve
     assert.equal(tables.user_feedback[0].status, 'resolved');
     assert.equal(tables.social_messages[1].media_metadata.resolved, true);
     assert.equal(resFeedback.body.unreadCount, 0);
+});
+
+test('Phase 3: two-way /admin ticket status sync, notifyReporter loop-closure notification, and owner triage_incident actions', async () => {
+    const tables = fixtureTables();
+    // Simulate ticket MESSAGE_A resolved directly in /admin without touching social_messages.media_metadata.
+    tables.live_help_tickets[0].status = 'resolved';
+    const syncedInbox = await getBugReportInbox(fakeDb(tables), OWNER);
+    assert.equal(syncedInbox.reports.find(r => r.id === REPORT_A).resolved, true,
+        'ticket closed in /admin must automatically surface as resolved in Messenger inbox');
+    assert.equal(syncedInbox.reports.find(r => r.id === REPORT_B).resolved, false);
+
+    // Batch ticket_statuses action returns owner:false without reading ticket tables for non-owners.
+    const nonOwnerStatusDb = fakeDb(tables);
+    const statusNonOwner = await call(handlerFor(nonOwnerStatusDb, PLAYER), {
+        body: { action: 'ticket_statuses', targets: [{ sourceTable: 'live_help_tickets', sourceId: MESSAGE_A }] },
+    });
+    assert.equal(statusNonOwner.status, 200);
+    assert.deepEqual(statusNonOwner.body, { success: true, owner: false });
+    assert.deepEqual(nonOwnerStatusDb.touched, ['bug_report_routing']);
+
+    const statusOwner = await call(handlerFor(fakeDb(tables), OWNER), {
+        body: {
+            action: 'ticket_statuses',
+            targets: [
+                { sourceTable: 'live_help_tickets', sourceId: MESSAGE_A },
+                { sourceTable: 'user_feedback', sourceId: MESSAGE_B },
+            ],
+        },
+    });
+    assert.equal(statusOwner.status, 200);
+    assert.equal(statusOwner.body.statuses[`live_help_tickets:${MESSAGE_A}`].resolved, true);
+    assert.equal(statusOwner.body.statuses[`user_feedback:${MESSAGE_B}`].resolved, false);
+
+    // Resolve & Notify Reporter inserts a resolution confirmation notice for PLAYER.
+    const notifyDb = fakeDb(tables);
+    const resolvedWithNotify = await call(handlerFor(notifyDb, OWNER), {
+        body: { action: 'resolve', reportId: REPORT_B, notifyReporter: true },
+    });
+    assert.equal(resolvedWithNotify.status, 200);
+    assert.equal(resolvedWithNotify.body.resolved.notifiedReporter, true);
+    assert.equal(tables.notifications.length, 1);
+    assert.equal(tables.notifications[0].user_id, PLAYER);
+    assert.equal(tables.notifications[0].title, 'Your Bug Report Was Resolved');
+
+    // Incident triage stamps owner_triage_status on reliability_incident messages and marks them read.
+    const incidentId = '99999999-0000-4000-8000-000000000099';
+    const incidentMsgId = '88888888-0000-4000-8000-000000000088';
+    tables.social_messages.push({
+        id: incidentMsgId,
+        conversation_id: CONVERSATION,
+        sender_id: SENDER,
+        created_at: '2026-12-27T02:00:00Z',
+        is_deleted: false,
+        content: 'AI AGENT NEEDED\nSeverity: critical\nTitle: Hetzner Backup Lag',
+        media_metadata: { kind: 'reliability_incident', incident_id: incidentId },
+    });
+
+    assert.equal((await call(handlerFor(fakeDb(tables), PLAYER), {
+        body: { action: 'triage_incident', incidentId, triageState: 'claimed' },
+    })).status, 403);
+    assert.equal((await call(handlerFor(fakeDb(tables), OWNER), {
+        body: { action: 'triage_incident', incidentId: 'bad-id', triageState: 'claimed' },
+    })).status, 400);
+    assert.equal((await call(handlerFor(fakeDb(tables), OWNER), {
+        body: { action: 'triage_incident', incidentId, triageState: 'open' },
+    })).status, 400);
+
+    const claimed = await call(handlerFor(fakeDb(tables), OWNER), {
+        body: { action: 'triage_incident', incidentId, triageState: 'claimed', messageId: incidentMsgId },
+    });
+    assert.equal(claimed.status, 200);
+    assert.equal(claimed.body.triaged.triageState, 'claimed');
+    const updatedIncidentMsg = tables.social_messages.find(m => m.id === incidentMsgId);
+    assert.equal(updatedIncidentMsg.media_metadata.owner_triage_status, 'claimed');
+    assert.ok(tables.social_message_reads.some(r => r.message_id === incidentMsgId && r.user_id === OWNER));
 });

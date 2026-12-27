@@ -16,6 +16,7 @@ import {
     isOfficialBroadcastAccount,
     officialConversationPreview,
     restoreDock,
+    shouldElevateOfficialConversation,
     updateDock,
     updateDockPreviews,
 } from './dockState.mjs';
@@ -441,7 +442,17 @@ export default function MessengerDock({ services }) {
                     {loading && !conversations.length && <p key="dock-inbox-loading" role="status"><span>Loading Messages...</span></p>}
                     {(error || inboxError) && <div key="dock-inbox-error" role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
                     {!loading && !error && !inboxError && !conversations.length && <p key="dock-inbox-empty"><span>No Conversations Yet</span></p>}
-                    {conversations.map(conversation => {
+                    {[...conversations].sort((left, right) => {
+                        const leftUnread = Number(left?.unreadCount || 0) > 0;
+                        const rightUnread = Number(right?.unreadCount || 0) > 0;
+                        if (leftUnread !== rightUnread) return leftUnread ? -1 : 1;
+                        if (leftUnread && rightUnread) {
+                            const leftUrgent = shouldElevateOfficialConversation(left);
+                            const rightUrgent = shouldElevateOfficialConversation(right);
+                            if (leftUrgent !== rightUrgent) return leftUrgent ? -1 : 1;
+                        }
+                        return 0;
+                    }).map(conversation => {
                         const defaultDockPreview = messengerPreviewText(conversation.last_message_preview, 60);
                         const officialDockPreview = isOfficialBroadcastAccount(conversation)
                             ? officialConversationPreview(conversation.last_message_preview || '', defaultDockPreview)

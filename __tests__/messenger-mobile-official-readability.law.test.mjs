@@ -418,6 +418,215 @@ test('required CI gates execute this law test and the root-cause ledger records 
     assert.match(pkg, /"prebuild":[^\n]*__tests__\/messenger-mobile-official-readability\.law\.test\.mjs/);
     assert.match(ledger, /2026-12-25: Mobile Smarter\.Poker Official readability, stacked header, cashier bar, and scroll\/copy hardening/);
     assert.match(ledger, /2026-12-26: Phase 2 Smarter\.Poker Official mobile triage, read-only broadcaster, structured cards, telemetry, and pixel-budget hardening/);
+    assert.match(ledger, /2026-12-27: Phase 3 Smarter\.Poker Official one-tap incident triage, full dock\/drawer parity, loop-closure notifications, sanitized breadcrumbs, N->1 hydration, exact push deep-linking, offline queues, and swarm handoffs/);
+});
+
+test('Phase 3: shouldElevateOfficialConversation elevates unread CRITICAL/BUG threads only, N->1 incident batching coalesces non-owner probes, and triage overrides update badges live', async () => {
+    const { shouldElevateOfficialConversation } = await import('../src/components/messenger/dock/dockState.mjs');
+    const { compareConversations } = await import('../src/lib/messengerOrganization.mjs');
+
+    const criticalUnreadOfficial = {
+        id: 'conv-official',
+        otherUser: { id: SMARTER_POKER_OFFICIAL_ID, username: 'smarterpoker' },
+        unreadCount: 2,
+        lastMessage: 'AI AGENT NEEDED\nSeverity: critical\nTitle: Hetzner Engine Drain Warning',
+        lastMessageTime: '2026-12-27T01:00:00Z',
+    };
+    const readOfficial = {
+        ...criticalUnreadOfficial,
+        unreadCount: 0,
+    };
+    const ticketUnreadOfficial = {
+        ...criticalUnreadOfficial,
+        lastMessage: 'Help Ticket [LOW]\nSubject: General Account Question',
+    };
+    const newerPlayerUnread = {
+        id: 'conv-player',
+        otherUser: { id: PLAYER_ID, username: 'rivershark' },
+        unreadCount: 1,
+        lastMessage: 'Hey are you at the table?',
+        lastMessageTime: '2026-12-27T02:00:00Z',
+    };
+
+    assert.equal(shouldElevateOfficialConversation(criticalUnreadOfficial), true);
+    assert.equal(shouldElevateOfficialConversation(readOfficial), false, 'read threads never hijack inbox order');
+    assert.equal(shouldElevateOfficialConversation(ticketUnreadOfficial), false, 'low-priority help tickets do not hijack critical elevation');
+    assert.equal(shouldElevateOfficialConversation(newerPlayerUnread), false);
+    assert.ok(compareConversations(criticalUnreadOfficial, newerPlayerUnread, new Set()) < 0,
+        'unread CRITICAL official thread sorts ahead of newer regular unread thread');
+    assert.ok(compareConversations(readOfficial, { ...newerPlayerUnread, unreadCount: 0 }, new Set(['conv-player'])) > 0,
+        'when read, user-pinned player conversation stays ahead of Smarter.Poker Official');
+
+    // N -> 1 microtask-coalesced incident probe: 6 concurrent reads against a non-owner session fire ONLY 1 RPC probe!
+    reliability.clearReliabilityIncidentClientCache();
+    let rpcCalls = 0;
+    const nonOwnerClient = {
+        rpc: async (_fn, args) => {
+            rpcCalls += 1;
+            return { data: null, error: { code: '42501', message: `not_authorized for ${args.p_incident_id}` } };
+        },
+    };
+    const sixIds = Array.from({ length: 6 }, (_, i) => `33333333-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+    const outcomes = await Promise.all(sixIds.map((incId) => reliability.readReliabilityIncidentOnce(nonOwnerClient, incId)));
+    assert.equal(rpcCalls, 1, 'non-owner microtask batch must short-circuit after 1 probe RPC instead of N RPCs');
+    assert.ok(outcomes.every((o) => o.state === 'not_authorized'));
+
+    // Owner triage publish overrides badge state live across subscribers.
+    const triagedId = '44444444-0000-4000-8000-000000000044';
+    const heard = [];
+    const unsubscribe = reliability.subscribeReliabilityIncidentUpdates((evt) => {
+        heard.push([evt.incidentId, evt.triageState]);
+    });
+    reliability.publishReliabilityIncidentTriage(triagedId, 'claimed');
+    unsubscribe();
+    assert.deepEqual(heard, [[triagedId, 'claimed']]);
+    assert.deepEqual(
+        reliability.reliabilityIncidentBadge(
+            { state: 'ready', incident: { id: triagedId, status: 'open' } },
+            null
+        ),
+        { state: 'claimed', label: 'Claimed', resolvedAt: null }
+    );
+    assert.deepEqual(
+        reliability.reliabilityIncidentBadge(
+            { state: 'not_authorized', incident: null },
+            { owner_triage_status: 'resolved', owner_triaged_at: '2026-12-27T02:30:00Z' }
+        ),
+        { state: 'resolved', label: 'Resolved', resolvedAt: '2026-12-27T02:30:00Z' }
+    );
+    reliability.clearReliabilityIncidentClientCache();
+});
+
+test('Phase 3: bug-burst grouping folds same-page reports, route-to-code mapping populates AI handoffs, and batch swarm handoff summarizes multiple open issues', () => {
+    assert.equal(
+        reliability.normalizeOfficialBugBurstPage('https://smarter.poker/hub/club-arena/table/a656c500-b763-49d4-bcca-55638b339bf8?tab=chat'),
+        '/hub/club-arena/table/:id'
+    );
+    assert.equal(
+        reliability.normalizeOfficialBugBurstPage('/hub/club-arena/table/9912'),
+        '/hub/club-arena/table/:id'
+    );
+
+    const makeTableBug = (n, tableNum, subject) => ({
+        id: `55555555-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        sender_id: ALERT_SENDER_ID,
+        content: [
+            'Bug Report [HIGH]',
+            `Subject: ${subject}`,
+            `Reference: CA-0000000${n}`,
+            'Priority: High',
+            `Page: /hub/club-arena/table/${tableNum}`,
+            '',
+            `Player report #${n} on table ${tableNum}.`,
+            '',
+            `Route: /hub/club-arena/table/${tableNum}`,
+            'Build: b77b0ae69465',
+            'Viewport: 390x844 @3x',
+            'Breadcrumbs: 02:10:00 WS_RECONNECTING | 02:10:02 ERROR TablePage Action Timeout',
+            '',
+            `Record: user_feedback 66666666-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        ].join('\n'),
+    });
+
+    const bug1 = makeTableBug(1, 101, 'First Action Bar Freeze');
+    const bug2 = makeTableBug(2, 202, 'Second Action Bar Freeze');
+    const bug3 = {
+        ...makeTableBug(3, 303, 'Messenger Header Question'),
+        content: makeTableBug(3, 303, 'Messenger Header Question').content.replace(/\/hub\/club-arena\/table\/303/g, '/hub/messenger'),
+    };
+
+    const grouped = reliability.groupOfficialAlertStorms([bug1, bug2, bug3]);
+    assert.equal(grouped.length, 2, 'two consecutive /hub/club-arena/table/:id bug reports fold into one burst');
+    assert.equal(grouped[0].groupKind, 'bug_burst');
+    assert.equal(grouped[0].latest.id, bug2.id);
+    assert.deepEqual(grouped[0].earlier.map((m) => m.id), [bug1.id]);
+    assert.equal(grouped[1].latest.id, bug3.id);
+
+    const parsed = reliability.parseOfficialBugReport(bug2);
+    assert.equal(parsed.breadcrumbs, '02:10:00 WS_RECONNECTING | 02:10:02 ERROR TablePage Action Timeout');
+
+    const handoff = reliability.formatBugReportHandoff(bug2);
+    assert.match(handoff, /Client Breadcrumbs: 02:10:00 WS_RECONNECTING/);
+    assert.match(handoff, /Likely Source Files: src\/pages\/TablePage\.tsx/);
+    assert.match(handoff, /Suggested Verification Suites:/);
+    assert.doesNotMatch(handoff, /\u2014|\/api\//);
+
+    const messengerTargets = reliability.resolveBugReportCodeTargets('/hub/messenger', false);
+    assert.ok(messengerTargets.files.includes('pages/hub/messenger.js'));
+    assert.ok(messengerTargets.tests.includes('__tests__/messenger-mobile-official-readability.law.test.mjs'));
+
+    const batchHandoff = reliability.formatBatchOfficialHandoff([
+        bug2,
+        {
+            id: '77777777-0000-4000-8000-000000000001',
+            sender_id: ALERT_SENDER_ID,
+            content: 'AI AGENT NEEDED\nSeverity: critical\nTitle: Backup Soak Lagging',
+            media_metadata: { kind: 'reliability_incident', incident_id: TICKET_ID },
+        },
+    ]);
+    assert.match(batchHandoff, /^SMARTER\.POKER MULTI-ISSUE AI SWARM BRIEF\nOpen Items: 2/m);
+    assert.match(batchHandoff, /Second Action Bar Freeze/);
+    assert.match(batchHandoff, /Backup Soak Lagging/);
+    assert.doesNotMatch(batchHandoff, /\u2014/);
+});
+
+test('Phase 3: code-split modals, visualViewport clearance, incident Claim/Resolve, drawer parity, offline bug queue, global search anchoring, and dock triage parity are wired', () => {
+    const page = read('pages/hub/messenger.js');
+    const bubble = read('src/components/messenger/MessageBubble.js');
+    const controls = read('src/components/messenger/ReliabilityIncidentControls.jsx');
+    const inboxWidget = read('src/components/messenger/BugReportInboxWidget.jsx');
+    const reportBugWidget = read('src/components/ui/ReportBugWidget.jsx');
+    const reportBugApi = read('pages/api/live-help/report-bug.js');
+    const incidentPage = read('pages/hub/reliability/incidents/[id].js');
+    const incidentView = read('src/components/reliability/ReliabilityIncidentView.jsx');
+    const incidentTriageClient = read('src/lib/messenger/incidentTriageClient.js');
+    const dockChat = read('src/components/messenger/dock/MessengerChat.jsx');
+    const dockRoot = read('src/components/messenger/dock/MessengerDock.jsx');
+
+    // Dynamic code-splitting of secondary Messenger panels + visualViewport + Copy All Open + Scan Older History + ticket_statuses + global search anchoring
+    assert.match(page, /const NoticeBoard = dynamic\(/);
+    assert.match(page, /const InvoicesFolder = dynamic\(/);
+    assert.match(page, /const StatementsPanel = dynamic\(/);
+    assert.match(page, /visualViewport/);
+    assert.match(page, /keyboardOffsetPx/);
+    assert.match(page, /data-testid="copy-all-open-official"/);
+    assert.match(page, /data-testid="scan-older-official-history"/);
+    assert.match(page, /action:\s*'ticket_statuses'/);
+    assert.match(page, /action:\s*'triage_incident'/);
+    assert.match(page, /explicitAnchorRef\.current = \{ conversationId: conv\.id, messageId: hit\.id \}/);
+    assert.match(page, /resolveConversationRef\.current\(hit\.conversation_id, '', \{ messageId: hit\.id \}\)/);
+
+    // Incident Claim/Resolve + Resolve & Notify + Bug-Burst accordion
+    assert.match(controls, /data-testid="claim-reliability-incident"/);
+    assert.match(controls, /data-testid="resolve-reliability-incident"/);
+    assert.match(bubble, /data-testid="resolve-notify-bug-ticket"/);
+    assert.match(bubble, /data-testid="bug-burst-group"/);
+    assert.match(bubble, /On This Page/);
+
+    // BugReportInboxWidget full triage parity + offline ReportBugWidget queue & idempotency
+    assert.match(inboxWidget, /Copy AI Handoff/);
+    assert.match(inboxWidget, /Resolve &amp; Notify|Resolve & Notify/);
+    assert.match(inboxWidget, /Message Reporter/);
+    assert.match(inboxWidget, /InboxReportScreenshot/);
+    assert.match(inboxWidget, /event:\s*'\*'/);
+    assert.match(reportBugWidget, /export function enqueuePendingBugReport/);
+    assert.match(reportBugWidget, /export async function flushPendingBugReports/);
+    assert.match(reportBugApi, /client_request_id/);
+
+    // /hub/reliability/incidents/[id] mobile Back To Alert + Claim/Resolve without polluting reachable client bundle with /api/ in reliabilityIncident.mjs
+    assert.match(incidentPage, /submitOwnerIncidentTriage/);
+    assert.match(incidentPage, /Back To Alert/);
+    assert.match(incidentView, /data-testid="incident-back-link"/);
+    assert.match(incidentView, /Claim Incident/);
+    assert.match(incidentView, /Resolve Incident/);
+    assert.match(incidentTriageClient, /action:\s*'triage_incident'/);
+
+    // World Hub floating dock triage parity + Realtime UPDATE reconciliation + auto-elevate inbox sorting
+    assert.match(dockChat, /data-testid="dock-official-triage-bar"/);
+    assert.match(dockChat, /Resolve &amp; Notify|Resolve & Notify/);
+    assert.match(dockChat, /Copy Open/);
+    assert.match(dockChat, /reconcileMessengerMessage/);
+    assert.match(dockRoot, /shouldElevateOfficialConversation/);
 });
 
 test('Phase 2: isOfficialBroadcastAccount separates one-way Smarter.Poker Official from interactive Support and formats smart inbox previews', () => {

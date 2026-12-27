@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 963,
-  "liveVerifiedTableCount": 963,
+  "tableCount": 964,
+  "liveVerifiedTableCount": 964,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -15348,6 +15348,18 @@
         "last_active",
         "platform",
         "push_token",
+        "user_id"
+      ]
+    },
+    "user_feedback": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "category",
+        "created_at",
+        "description",
+        "id",
+        "screenshot_url",
+        "status",
         "user_id"
       ]
     },

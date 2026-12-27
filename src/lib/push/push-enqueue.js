@@ -37,6 +37,8 @@ const SAFE_PUSH_DATA_KEYS = Object.freeze([
     'club_id',
     'union_id',
     'hand_id',
+    'conversation_id',
+    'message_id',
 ]);
 
 function extractSafePushData(rawData) {
@@ -122,7 +124,15 @@ export async function enqueuePush(supabase, args = {}) {
 
     const title = String(formattedTitle || 'Smarter Poker').slice(0, TITLE_MAX);
     const body = String(formattedBody || '').slice(0, BODY_MAX);
-    const url = args.url || '/hub';
+    const rawUrl = args.url || '/hub';
+    const url = (
+        /^\/hub\/messenger\?/.test(rawUrl)
+        && !/[?&]message=/.test(rawUrl)
+        && typeof safeData.message_id === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeData.message_id)
+    )
+        ? `${rawUrl}&message=${encodeURIComponent(safeData.message_id)}`
+        : rawUrl;
     const event = args.event || null;
 
     // A self-test is one explicit request for this device. The account

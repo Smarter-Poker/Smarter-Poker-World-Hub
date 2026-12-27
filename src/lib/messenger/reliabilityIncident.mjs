@@ -33,8 +33,10 @@ const BUG_FOOTER_FIELDS = {
     'Reporter Profile': 'profileUrl',
 };
 const BUG_DIAGNOSTIC_FIELDS = {
+    Route: 'page',
     Viewport: 'viewport',
     Build: 'buildSha',
+    Breadcrumbs: 'breadcrumbs',
     Screenshot: 'screenshotUrl',
 };
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -152,30 +154,129 @@ export async function readReliabilityIncident(client, incidentId) {
     return incident ? { state: 'ready', incident } : { state: 'error', incident: null };
 }
 
-// One read per incident per page session, shared by every message that names
-// it. A refusal or a missing function is the same answer for every incident,
-// so it is asked once. A transient failure is not kept.
+// Microtask-coalesced session cache + live triage overlay.
+// Mounting N incident cards in one frame queues them into a single microtask
+// wave: non-owner sessions run ONE probe RPC and short-circuit the remaining
+// N-1 cards immediately (`N -> 1`), while owner sessions share one cached read
+// per incidentId with bounded concurrency (max 4 in flight) and live listener
+// fan-out when an incident is claimed or resolved.
 const handoffReads = new Map();
+const triageOverrides = new Map();
+const incidentListeners = new Set();
 let settledRefusal = null;
+let batchQueue = [];
+let batchScheduled = false;
+let activeBatchWorkers = 0;
+const MAX_CONCURRENT_INCIDENT_RPCS = 4;
+
+function drainIncidentBatch() {
+    batchScheduled = false;
+    while (activeBatchWorkers < MAX_CONCURRENT_INCIDENT_RPCS && batchQueue.length > 0) {
+        const item = batchQueue.shift();
+        if (settledRefusal) {
+            handoffReads.delete(item.key);
+            item.resolve({ state: settledRefusal, incident: null });
+            continue;
+        }
+        // Probe the very first unknown caller authorization before fanning out
+        // remaining queued cards so unauthorized sessions perform 1 RPC total.
+        const shouldGateUntilFirstSettles = activeBatchWorkers === 0 && handoffReads.size > 1 && batchQueue.length > 0 && !item.probed;
+        activeBatchWorkers += 1;
+        readReliabilityIncident(item.client, item.key).then((result) => {
+            activeBatchWorkers = Math.max(0, activeBatchWorkers - 1);
+            if (result.state === 'not_authorized' || result.state === 'function_missing') {
+                settledRefusal = result.state;
+                while (batchQueue.length > 0) {
+                    const waiter = batchQueue.shift();
+                    handoffReads.delete(waiter.key);
+                    waiter.resolve({ state: settledRefusal, incident: null });
+                }
+            }
+            if (result.state !== 'ready' && result.state !== 'not_found') {
+                handoffReads.delete(item.key);
+            }
+            item.resolve(applyTriageOverlay(item.key, result));
+            if (batchQueue.length > 0) drainIncidentBatch();
+        });
+        if (shouldGateUntilFirstSettles) break;
+    }
+}
+
+function applyTriageOverlay(key, result) {
+    const override = triageOverrides.get(key);
+    if (!override || !isObject(result) || result.state !== 'ready' || !isObject(result.incident)) {
+        return result;
+    }
+    return {
+        ...result,
+        incident: {
+            ...result.incident,
+            status: override.triageState,
+            resolutionState: override.triageState === 'resolved' ? 'resolved' : result.incident.resolutionState,
+            lastResolvedAt: override.triageState === 'resolved'
+                ? (override.triagedAt || result.incident.lastResolvedAt)
+                : result.incident.lastResolvedAt,
+        },
+    };
+}
 
 export function readReliabilityIncidentOnce(client, incidentId) {
     if (!isReliabilityIncidentId(incidentId)) return Promise.resolve({ state: 'invalid_id', incident: null });
     if (settledRefusal) return Promise.resolve({ state: settledRefusal, incident: null });
     const key = incidentId.toLowerCase();
     if (!handoffReads.has(key)) {
-        handoffReads.set(key, readReliabilityIncident(client, key).then((result) => {
-            if (result.state === 'not_authorized' || result.state === 'function_missing') settledRefusal = result.state;
-            if (result.state !== 'ready' && result.state !== 'not_found') handoffReads.delete(key);
-            return result;
-        }));
+        const promise = new Promise((resolve) => {
+            batchQueue.push({ client, key, resolve, probed: handoffReads.size > 0 && activeBatchWorkers > 0 });
+            if (!batchScheduled) {
+                batchScheduled = true;
+                queueMicrotask(drainIncidentBatch);
+            }
+        });
+        handoffReads.set(key, promise);
     }
-    return handoffReads.get(key);
+    return handoffReads.get(key).then((res) => applyTriageOverlay(key, res));
+}
+
+export async function readReliabilityIncidentsBatch(client, incidentIds) {
+    const unique = [...new Set((Array.isArray(incidentIds) ? incidentIds : [])
+        .filter(isReliabilityIncidentId)
+        .map((id) => id.toLowerCase()))];
+    const entries = await Promise.all(unique.map(async (id) => [id, await readReliabilityIncidentOnce(client, id)]));
+    return Object.fromEntries(entries);
+}
+
+export function subscribeReliabilityIncidentUpdates(listener) {
+    if (typeof listener !== 'function') return () => {};
+    incidentListeners.add(listener);
+    return () => { incidentListeners.delete(listener); };
+}
+
+export function publishReliabilityIncidentTriage(incidentId, triageState, triagedAt = null) {
+    if (!isReliabilityIncidentId(incidentId)) return;
+    if (triageState !== 'claimed' && triageState !== 'resolved' && triageState !== 'open') return;
+    const key = incidentId.toLowerCase();
+    const stamp = triagedAt || new Date().toISOString();
+    triageOverrides.set(key, { triageState, triagedAt: stamp });
+    for (const listener of incidentListeners) {
+        try { listener({ incidentId: key, triageState, triagedAt: stamp }); } catch { /* isolated listener */ }
+    }
+}
+
+export function getReliabilityIncidentTriageOverride(incidentId) {
+    if (!isReliabilityIncidentId(incidentId)) return null;
+    return triageOverrides.get(incidentId.toLowerCase()) || null;
 }
 
 export function resetReliabilityIncidentReads() {
     handoffReads.clear();
+    triageOverrides.clear();
+    batchQueue = [];
+    batchScheduled = false;
+    activeBatchWorkers = 0;
     settledRefusal = null;
 }
+
+export const clearReliabilityIncidentClientCache = resetReliabilityIncidentReads;
 
 /** The handoff from the authorized read when there is one, else the message. */
 export function reliabilityHandoffText(result, messageContent) {
@@ -214,18 +315,46 @@ export function reliabilityMessageParts(content) {
 }
 
 /**
- * Maps a resolved readReliabilityIncidentOnce result into an Open, Claimed, or
- * Resolved status badge. Returns null while loading or when unauthorized so SSR
- * and non-owner readers render unchanged.
+ * Maps a resolved readReliabilityIncidentOnce result (plus optional owner
+ * triage metadata stamped on social_messages.media_metadata) into an Open,
+ * Claimed, or Resolved status badge. Returns null while loading or when
+ * unauthorized unless verified platform message metadata already carries an
+ * owner triage state.
  */
-export function reliabilityIncidentBadge(result) {
-    if (!isObject(result) || result.state !== 'ready' || !isObject(result.incident)) return null;
+export function reliabilityIncidentBadge(result, messageMeta = null) {
+    const meta = isObject(messageMeta) ? messageMeta : null;
+    const metaTriage = typeof meta?.owner_triage_status === 'string'
+        ? meta.owner_triage_status.trim().toLowerCase()
+        : (meta?.resolved === true ? 'resolved' : '');
+    const candidateIncidentId = isReliabilityIncidentId(meta?.incident_id)
+        ? meta.incident_id
+        : (isReliabilityIncidentId(result?.incident?.id) ? result.incident.id : null);
+    const override = candidateIncidentId
+        ? triageOverrides.get(candidateIncidentId.toLowerCase())
+        : null;
+    const effectiveTriage = override?.triageState || metaTriage;
+
+    const hasReadyIncident = isObject(result) && result.state === 'ready' && isObject(result.incident);
+    if (!hasReadyIncident) {
+        if (effectiveTriage === 'resolved') {
+            return { state: 'resolved', label: 'Resolved', resolvedAt: override?.triagedAt || meta?.owner_triaged_at || meta?.resolved_at || null };
+        }
+        if (effectiveTriage === 'claimed') {
+            return { state: 'claimed', label: 'Claimed', resolvedAt: null };
+        }
+        return null;
+    }
+
     const status = String(result.incident.status || '').trim().toLowerCase();
     const resolution = String(result.incident.resolutionState || '').trim().toLowerCase();
-    if (status === 'resolved' || status === 'closed' || resolution === 'resolved') {
-        return { state: 'resolved', label: 'Resolved', resolvedAt: result.incident.lastResolvedAt || null };
+    if (effectiveTriage === 'resolved' || status === 'resolved' || status === 'closed' || resolution === 'resolved') {
+        return {
+            state: 'resolved',
+            label: 'Resolved',
+            resolvedAt: result.incident.lastResolvedAt || override?.triagedAt || meta?.owner_triaged_at || meta?.resolved_at || null,
+        };
     }
-    if (['claimed', 'acknowledged', 'in_progress', 'mitigating'].includes(status)) {
+    if (effectiveTriage === 'claimed' || ['claimed', 'acknowledged', 'in_progress', 'mitigating'].includes(status)) {
         return { state: 'claimed', label: 'Claimed', resolvedAt: null };
     }
     return { state: 'open', label: 'Open', resolvedAt: null };
@@ -268,6 +397,7 @@ export function parseOfficialBugReport(message) {
         reporterUserId: isReliabilityIncidentId(meta.reporter_user_id) ? meta.reporter_user_id.toLowerCase() : null,
         viewport: text(meta.viewport) || '',
         buildSha: text(meta.build_sha) || '',
+        breadcrumbs: text(meta.breadcrumbs) || '',
         screenshotUrl: text(meta.screenshot_url) || '',
         resolved: meta.resolved === true,
     };
@@ -299,7 +429,7 @@ export function parseOfficialBugReport(message) {
         }
         end -= 1;
     }
-    // Extract optional trailing diagnostic lines (Viewport / Build / Screenshot)
+    // Extract optional trailing diagnostic lines (Route / Viewport / Build / Breadcrumbs / Screenshot)
     // appended at the bottom of the description block without losing user prose.
     while (end > index) {
         const line = lines[end - 1];
@@ -310,7 +440,7 @@ export function parseOfficialBugReport(message) {
         if (diagKey === 'screenshotUrl') {
             if (/^(?:https:\/\/|messenger_media\/[0-9a-f-]{36}\/)/i.test(pair[1])) parsed.screenshotUrl = pair[1];
             else break;
-        } else {
+        } else if (!parsed[diagKey]) {
             parsed[diagKey] = pair[1];
         }
         end -= 1;
@@ -330,6 +460,112 @@ export function parseOfficialBugReport(message) {
     return parsed;
 }
 
+export function normalizeOfficialBugBurstPage(rawPage) {
+    if (typeof rawPage !== 'string') return '';
+    const trimmed = rawPage.trim();
+    if (!trimmed || trimmed === 'Not Provided' || trimmed === 'unknown') return '';
+    const withoutOrigin = trimmed.replace(/^https?:\/\/(?:www\.)?smarter\.poker(?=\/)/i, '');
+    const pathOnly = withoutOrigin.split(/[?#]/)[0].trim().replace(/\/+$/, '');
+    if (!pathOnly) return '/';
+    const prefixed = pathOnly.startsWith('/') ? pathOnly.toLowerCase() : `/${pathOnly.toLowerCase()}`;
+    return prefixed.replace(
+        /\/(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d+)(?=\/|$)/gi,
+        '/:id'
+    );
+}
+
+/**
+ * Maps a reported route path to likely owning repository source files and
+ * automated test suites so AI coding agents can jump straight to the owner.
+ */
+export function resolveBugReportCodeTargets(rawPage, isClubArena = false) {
+    const route = normalizeOfficialBugBurstPage(rawPage);
+    if (isClubArena || route.startsWith('/hub/club-arena')) {
+        const sub = route.replace(/^\/hub\/club-arena/, '') || '/';
+        if (sub.startsWith('/table')) {
+            return {
+                files: ['src/pages/TablePage.tsx', 'src/components/table/'],
+                tests: ['tests/unit/messengerDock.test.ts'],
+            };
+        }
+        if (sub.startsWith('/tournaments')) {
+            return {
+                files: ['src/pages/TournamentDetailsPage.tsx', 'src/services/TournamentService.ts'],
+                tests: ['tests/unit/'],
+            };
+        }
+        if (/^\/(?:cashier|wallet)|\/(?:cashier|financials|agent-dashboard|settlement)/.test(sub)) {
+            return {
+                files: ['src/pages/CashierPage.tsx', 'src/services/WalletService.ts'],
+                tests: ['tests/unit/messengerChips.test.tsx'],
+            };
+        }
+        if (sub.startsWith('/messages') || sub.includes('messenger')) {
+            return {
+                files: ['src/components/messenger/dock/MessengerChat.jsx', 'src/components/messenger/dock/MessengerDock.jsx'],
+                tests: ['tests/unit/messengerDock.test.ts'],
+            };
+        }
+        return {
+            files: ['src/App.tsx', 'src/components/support/FeedbackForm.tsx'],
+            tests: ['tests/unit/supportTrustWorkspace.test.tsx', 'tests/unit/messengerDock.test.ts'],
+        };
+    }
+
+    if (route.startsWith('/hub/messenger')) {
+        return {
+            files: ['pages/hub/messenger.js', 'src/components/messenger/MessageBubble.js', 'src/lib/bugReportInbox.mjs'],
+            tests: ['__tests__/messenger-mobile-official-readability.law.test.mjs', '__tests__/messenger-bug-report-owner-inbox.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/reliability/incidents')) {
+        return {
+            files: ['pages/hub/reliability/incidents/[id].js', 'src/components/reliability/ReliabilityIncidentView.jsx'],
+            tests: ['__tests__/messenger-reliability-incident-controls.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/poker-near-me') || route.startsWith('/hub/venues')) {
+        return {
+            files: ['pages/hub/poker-near-me/index.js', 'src/components/poker-near-me/'],
+            tests: ['__tests__/wh-phase5-notifications-and-routing.law.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/training') || route.startsWith('/hub/academy')) {
+        return {
+            files: ['pages/hub/training/index.js', 'src/components/training/'],
+            tests: ['__tests__/academy-bundle-budget.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/notifications')) {
+        return {
+            files: ['src/components/notifications/HubNotificationsFeed.jsx', 'src/lib/notificationRoute.js'],
+            tests: ['__tests__/wh-phase5-notifications-and-routing.law.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/social-media') || route.startsWith('/hub/reels') || route.startsWith('/hub/lives')) {
+        return {
+            files: ['pages/hub/social-media/index.js', 'src/components/social/'],
+            tests: ['__tests__/wh-phase5-notifications-and-routing.law.test.mjs'],
+        };
+    }
+    if (route.startsWith('/hub/diamond-store')) {
+        return {
+            files: ['pages/hub/diamond-store.js', 'src/components/store/'],
+            tests: ['__tests__/messenger-mobile-official-readability.law.test.mjs'],
+        };
+    }
+    if (route.startsWith('/admin')) {
+        return {
+            files: ['pages/admin.js', 'src/lib/bugReportInbox.mjs'],
+            tests: ['__tests__/messenger-bug-report-owner-inbox.test.mjs'],
+        };
+    }
+    return {
+        files: ['src/components/ui/ReportBugWidget.jsx', 'src/lib/bugReportInbox.mjs'],
+        tests: ['__tests__/messenger-bug-report-owner-inbox.test.mjs'],
+    };
+}
+
 /**
  * Formats a paste-ready autonomous AI engineering brief from a verified routed
  * Smarter.Poker Official bug report. Contains zero em dashes.
@@ -343,8 +579,9 @@ export function formatBugReportHandoff(message) {
         || /^CA-/i.test(parsed.reference || '')
         || /club[- ]arena/i.test(parsed.page || '');
     const owningRepo = isClubArena
-        ? 'Smarter-Poker-Club-Arena (check Smarter-Poker-World-Hub if /hub/club-arena shell or API)'
+        ? 'Smarter-Poker-Club-Arena (check Smarter-Poker-World-Hub if /hub/club-arena shell)'
         : 'Smarter-Poker-World-Hub';
+    const targets = resolveBugReportCodeTargets(parsed.page, isClubArena);
     const out = [
         'SMARTER.POKER BUG REPORT AI HANDOFF',
         `Kind: ${parsed.kind}`,
@@ -354,8 +591,11 @@ export function formatBugReportHandoff(message) {
         `Owning Repository: ${owningRepo}`,
         `Page Route: ${parsed.page || 'Not Provided'}`,
     ];
+    if (targets.files.length > 0) out.push(`Likely Source Files: ${targets.files.join(', ')}`);
+    if (targets.tests.length > 0) out.push(`Suggested Verification Suites: ${targets.tests.join(', ')}`);
     if (parsed.buildSha) out.push(`Client Build: ${parsed.buildSha}`);
     if (parsed.viewport) out.push(`Client Viewport: ${parsed.viewport}`);
+    if (parsed.breadcrumbs) out.push(`Client Breadcrumbs: ${parsed.breadcrumbs}`);
     if (parsed.reporter) out.push(`Reporter: ${parsed.reporter}`);
     if (parsed.reporterUserId) out.push(`Reporter User ID: ${parsed.reporterUserId}`);
     if (parsed.reportedLabel) out.push(`Reported At: ${parsed.reportedLabel}`);
@@ -373,6 +613,87 @@ export function formatBugReportHandoff(message) {
         '3. Deploy and verify live in production before marking resolved.',
     );
     return out.join('\n');
+}
+
+/**
+ * Compiles multiple open official incidents and bug reports into a single
+ * deduplicated multi-issue swarm brief for parallel agent execution.
+ * Contains zero em dashes.
+ */
+export function formatBatchOfficialHandoff(messages, incidentResultsById = {}) {
+    const list = Array.isArray(messages) ? messages.filter(Boolean) : [];
+    if (list.length === 0) return '';
+    const seenKeys = new Set();
+    const sections = [];
+
+    for (const msg of list) {
+        const inc = reliabilityIncidentControls(msg);
+        if (inc) {
+            const dedupeKey = inc.incidentId ? `incident:${inc.incidentId}` : `msg:${msg.id}`;
+            if (seenKeys.has(dedupeKey)) continue;
+            seenKeys.add(dedupeKey);
+            const result = inc.incidentId && isObject(incidentResultsById) ? incidentResultsById[inc.incidentId] : null;
+            const parts = reliabilityMessageParts(msg.content || msg.text || '');
+            const title = result?.incident?.title || result?.incident?.alertName || parts.label;
+            const severity = (result?.incident?.severity || 'critical').toUpperCase();
+            const handoffBody = reliabilityHandoffText(result, msg.content || msg.text || '');
+            sections.push([
+                `### Issue ${sections.length + 1}: [INCIDENT / ${severity}] ${title}`,
+                ...(inc.incidentId ? [`Incident ID: ${inc.incidentId}`] : []),
+                handoffBody.trim(),
+            ].join('\n'));
+            continue;
+        }
+        const bug = parseOfficialBugReport(msg);
+        if (bug) {
+            const dedupeKey = bug.sourceTable && bug.sourceId
+                ? `bug:${bug.sourceTable}:${bug.sourceId}`
+                : `msg:${msg.id}`;
+            if (seenKeys.has(dedupeKey)) continue;
+            seenKeys.add(dedupeKey);
+            const isClubArena = bug.sourceTable === 'user_feedback'
+                || /^CA-/i.test(bug.reference || '')
+                || /club[- ]arena/i.test(bug.page || '');
+            const targets = resolveBugReportCodeTargets(bug.page, isClubArena);
+            sections.push([
+                `### Issue ${sections.length + 1}: [${bug.kind.toUpperCase()} / ${(bug.priority || 'MEDIUM').toUpperCase()}] ${bug.subject}`,
+                `Reference: ${bug.reference || 'Unassigned'}`,
+                `Owning Repository: ${isClubArena ? 'Smarter-Poker-Club-Arena' : 'Smarter-Poker-World-Hub'}`,
+                `Page Route: ${bug.page || 'Not Provided'}`,
+                ...(targets.files.length ? [`Likely Source Files: ${targets.files.join(', ')}`] : []),
+                ...(targets.tests.length ? [`Suggested Verification Suites: ${targets.tests.join(', ')}`] : []),
+                ...(bug.sourceTable && bug.sourceId ? [`Database Record: ${bug.sourceTable} ${bug.sourceId}`] : []),
+                ...(bug.buildSha ? [`Client Build: ${bug.buildSha}`] : []),
+                ...(bug.viewport ? [`Client Viewport: ${bug.viewport}`] : []),
+                ...(bug.breadcrumbs ? [`Client Breadcrumbs: ${bug.breadcrumbs}`] : []),
+                `Player Report: ${bug.description || 'No Description Provided'}`,
+            ].join('\n'));
+            continue;
+        }
+        const raw = typeof msg.content === 'string' ? msg.content.trim() : '';
+        if (raw) {
+            const dedupeKey = `raw:${msg.id || sections.length}`;
+            if (seenKeys.has(dedupeKey)) continue;
+            seenKeys.add(dedupeKey);
+            sections.push([
+                `### Issue ${sections.length + 1}: [SYSTEM ALERT]`,
+                raw,
+            ].join('\n'));
+        }
+    }
+
+    if (sections.length === 0) return '';
+    return [
+        'SMARTER.POKER MULTI-ISSUE AI SWARM BRIEF',
+        `Open Items: ${sections.length}`,
+        '',
+        sections.join('\n\n'),
+        '',
+        'Execution Requirements:',
+        '1. Partition independent World Hub and Club Arena fixes cleanly without overlapping file edits.',
+        '2. Hard-code permanent root-cause fixes with required CI regression tests (no hot fixes or runtime band-aids).',
+        '3. Push, pass all required checks, complete protected squash merges, and verify live in production.',
+    ].join('\n');
 }
 
 /**
@@ -395,9 +716,9 @@ export function classifyOfficialThreadMessage(message) {
 }
 
 /**
- * Groups consecutive reliability_incident messages that share the exact same
- * incident_id into { latest, earlier, incidentId } so alert storms collapse
- * older duplicates cleanly behind the latest occurrence.
+ * Groups consecutive reliability_incident messages sharing the same incident_id
+ * AND consecutive routed bug reports sharing the same normalized page route so
+ * both alert storms and bug bursts collapse cleanly behind the newest entry.
  */
 export function groupOfficialAlertStorms(messages) {
     const list = Array.isArray(messages) ? messages : [];
@@ -406,12 +727,23 @@ export function groupOfficialAlertStorms(messages) {
         if (!msg) continue;
         const controls = reliabilityIncidentControls(msg);
         const incidentId = controls?.incidentId || null;
+        const parsedBug = !controls ? parseOfficialBugReport(msg) : null;
+        const bugBurstPage = parsedBug ? normalizeOfficialBugBurstPage(parsedBug.page) : '';
         const prev = groups.length > 0 ? groups[groups.length - 1] : null;
         if (incidentId && prev && prev.incidentId === incidentId) {
             prev.earlier.push(prev.latest);
             prev.latest = msg;
+        } else if (!incidentId && bugBurstPage && prev && !prev.incidentId && prev.bugBurstPage === bugBurstPage) {
+            prev.earlier.push(prev.latest);
+            prev.latest = msg;
         } else {
-            groups.push({ latest: msg, earlier: [], incidentId });
+            groups.push({
+                latest: msg,
+                earlier: [],
+                incidentId,
+                bugBurstPage: bugBurstPage || null,
+                groupKind: incidentId ? 'incident' : (bugBurstPage ? 'bug_burst' : 'single'),
+            });
         }
     }
     return groups;

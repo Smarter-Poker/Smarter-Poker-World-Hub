@@ -57,6 +57,9 @@ export default async function handler(req, res) {
         const userAgent = text(body.userAgent, 300);
         const viewport = text(body.viewport, 64).replace(/[\r\n]+/g, ' ');
         const buildSha = text(body.buildSha, 40).replace(/[^a-fA-F0-9._-]/g, '');
+        const requestId = typeof body.requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestId.trim())
+            ? body.requestId.trim().toLowerCase()
+            : null;
         const rawScreenshot = typeof body.screenshotDataUrl === 'string' && body.screenshotDataUrl.length <= 350000
             ? body.screenshotDataUrl.trim()
             : '';
@@ -103,6 +106,31 @@ export default async function handler(req, res) {
             callerKey: userId ? null : durableCallerKey(req),
         })))) return;
 
+        // ── Idempotency guard for offline retry queue replays ──
+        if (requestId) {
+            try {
+                const existingQuery = getSupabase()
+                    .from('social_messages')
+                    .select('id, media_metadata');
+                if (typeof existingQuery?.contains === 'function') {
+                    const { data: existingMsg } = await existingQuery
+                        .contains('media_metadata', { client_request_id: requestId })
+                        .limit(1)
+                        .maybeSingle();
+                    if (existingMsg?.id) {
+                        const existingTicketId = existingMsg.media_metadata?.source_id || null;
+                        return res.status(200).json({
+                            success: true,
+                            ticketId: existingTicketId,
+                            message: 'Bug report submitted successfully',
+                        });
+                    }
+                }
+            } catch {
+                // Non-fatal: fall through to normal atomic submission.
+            }
+        }
+
         // ── Store in database (atomic RPC + real-time DM injection) ──
         let ticketId = null;
         const telemetryTrailer = [
@@ -126,7 +154,7 @@ export default async function handler(req, res) {
             if (result?.success) {
                 ticketId = result.ticket_id;
                 console.debug(`[ReportBug] Atomic bug report successful: Ticket ${ticketId}, MSG: ${result.message_id}`);
-                if (ticketId && (screenshotMatch || viewport || buildSha)) {
+                if (ticketId && (screenshotMatch || viewport || buildSha || requestId)) {
                     try {
                         const db = getSupabase();
                         const { data: deliveryRow } = await db
@@ -150,7 +178,7 @@ export default async function handler(req, res) {
                                     if (!uploadErr) storedScreenshotPath = `${MESSENGER_MEDIA_BUCKET}/${objectPath}`;
                                 }
                             }
-                            if (storedScreenshotPath || viewport || buildSha) {
+                            if (storedScreenshotPath || viewport || buildSha || requestId) {
                                 const { data: msgRow } = await db
                                     .from('social_messages')
                                     .select('media_metadata')
@@ -160,6 +188,7 @@ export default async function handler(req, res) {
                                     ...(msgRow?.media_metadata && typeof msgRow.media_metadata === 'object' ? msgRow.media_metadata : {}),
                                     ...(viewport ? { viewport } : {}),
                                     ...(buildSha ? { build_sha: buildSha } : {}),
+                                    ...(requestId ? { client_request_id: requestId } : {}),
                                     ...(storedScreenshotPath ? { screenshot_url: storedScreenshotPath } : {}),
                                 };
                                 await db

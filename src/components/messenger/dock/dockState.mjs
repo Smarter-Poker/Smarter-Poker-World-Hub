@@ -73,6 +73,16 @@ export function officialConversationPreview(rawText, fallbackText = '') {
   }
   return { badge: null, tone: null, text: fallback };
 }
+// Elevates Smarter.Poker Official above ordinary unread chat noise only while
+// it holds an unread CRITICAL incident or HIGH/CRITICAL bug report; leaves user
+// pin order and recency untouched when read or informational.
+export function shouldElevateOfficialConversation(conversation) {
+  if (!isOfficialBroadcastAccount(conversation)) return false;
+  if (!(Number(conversation?.unreadCount || 0) > 0)) return false;
+  const rawPreview = conversation.lastMessage || conversation.last_message_preview || conversation.last_message || '';
+  const preview = officialConversationPreview(rawPreview);
+  return preview.tone === 'critical';
+}
 export const dockName = conversation => conversation?.title || conversation?.otherUser?.display_name || conversation?.otherUser?.full_name || conversation?.otherUser?.username || 'Conversation';
 // Only the verified viewer may render the staff field. Keep the public
 // dockName for notifications, call controls and message previews.
