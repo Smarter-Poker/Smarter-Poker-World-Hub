@@ -22,8 +22,10 @@ webpack worker compiled ~4 MB of Training review object literals under a
 
 ## Repair
 
-Runtime JSON ledgers, tracing includes, law test, heap-OOM diagnosis in
-the parity memory sampler.
+Runtime JSON ledgers with literal paths, tracing includes, law test,
+heap-OOM diagnosis in the parity memory sampler. The first reader used
+`process.cwd()` plus a dynamic file name; that made nft glob the repo
+and fail `__tests__/api-routes-never-trace-static-pages.law.test.mjs`.
 
 Local cold `npm run build:vercel` after the repair (Node 24.12.0, 4 CPUs):
 exit 0, compile peak 5,323 MB PSS / 5,397 MB RSS, largest webpack worker

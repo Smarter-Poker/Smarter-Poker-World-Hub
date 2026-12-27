@@ -46,12 +46,17 @@ test('the review ledger loaders stay tiny and read JSON at runtime', () => {
   }
   const approved = read('src/lib/training/approvedQuestionReviews.mjs');
   const catalog = read('src/lib/training/catalogExerciseReviews.mjs');
-  assert.match(approved, /readTrainingReviewLedger\('approvedQuestionReviews\.json'\)/);
-  assert.match(catalog, /readTrainingReviewLedger\('catalogExerciseReviews\.json'\)/);
+  assert.match(approved, /readApprovedQuestionReviewsJson\(\)/);
+  assert.match(catalog, /readCatalogExerciseReviewsJson\(\)/);
   assert.doesNotMatch(approved, /from '\.\/catalogExerciseReviews\.mjs'/);
   const reader = read('src/lib/training/readTrainingReviewLedger.mjs');
+  assert.match(reader, /import\.meta\.url/, 'nft traces the source sibling JSON from import.meta.url');
+  assert.match(reader, /approvedQuestionReviews\.json/);
+  assert.match(reader, /catalogExerciseReviews\.json/);
   assert.match(reader, /process\.cwd\(\)/, 'bundled import.meta.url would miss the JSON next to the source');
   assert.match(reader, /readFileSync/);
+  assert.doesNotMatch(reader, /readTrainingReviewLedger\(fileName\)/,
+    'a dynamic file name plus process.cwd() made nft glob the repo and OOM the static-page trace law');
   assert.doesNotMatch(reader, /from ['"]\.\/.*\.json['"]/);
 });
 

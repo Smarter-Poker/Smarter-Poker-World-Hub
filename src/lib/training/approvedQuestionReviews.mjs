@@ -8,9 +8,9 @@
 // The combined ledger lives in approvedQuestionReviews.json (catalog exercise
 // reviews already merged). Webpack used to parse this file as 1.3 MB of object
 // literals plus the 2.8 MB catalog module on every Training API compile.
-import { readTrainingReviewLedger } from './readTrainingReviewLedger.mjs';
+import { readApprovedQuestionReviewsJson } from './readTrainingReviewLedger.mjs';
 
-const ledger = readTrainingReviewLedger('approvedQuestionReviews.json');
+const ledger = readApprovedQuestionReviewsJson();
 export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
   contractVersion: ledger.contractVersion,
   reviews: Object.freeze(ledger.reviews),

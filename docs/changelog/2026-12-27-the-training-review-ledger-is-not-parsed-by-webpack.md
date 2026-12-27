@@ -40,8 +40,13 @@ collection until the container kills the build.
 
 The ledgers now live in `approvedQuestionReviews.json` and
 `catalogExerciseReviews.json`. The `.mjs` files are thin runtime readers.
-Webpack never walks the review AST. `pages/api/training/**` traces the JSON
-into each Training function, because nft cannot see a `process.cwd()` read.
+Webpack never walks the review AST. The reader uses literal JSON names:
+`import.meta.url` for the source tree, then `process.cwd()` plus the same
+literal after webpack bundles the module. A first draft joined
+`process.cwd()` to a dynamic file name; `@vercel/nft` treated that as a
+repo-wide glob, traced non-API pages, and the required static-page trace
+law OOMed. `pages/api/training/**` still traces the two JSON files into
+each Training function.
 
 ## Hardening
 
