@@ -6,8 +6,10 @@
 -- matching needs a separate opt-in. Neither belongs on the Player Survey row:
 -- taking the survey must not share answers with partners.
 -- HOW: One row per player. RLS lets a player read only their own row. Writes
--- go through the service role. Account close deletes the row in the Hub API
--- because Auth is soft-deleted and CASCADE does not run.
+-- and account-close deletes go through the service role. Every API role,
+-- including service_role, is revoked first; then only the operations a caller
+-- uses are granted. Auth is soft-deleted on account close, so CASCADE does
+-- not run and the Hub API deletes the row.
 BEGIN;
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '8s';
@@ -31,14 +33,29 @@ CREATE POLICY earn_diamonds_consent_owner_read
   TO authenticated
   USING (user_id = auth.uid());
 
-REVOKE ALL ON public.earn_diamonds_consent FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.earn_diamonds_consent FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON public.earn_diamonds_consent TO authenticated;
-GRANT ALL ON public.earn_diamonds_consent TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.earn_diamonds_consent TO service_role;
 
 DO $$
 BEGIN
   IF to_regclass('public.earn_diamonds_consent') IS NULL THEN
     RAISE EXCEPTION 'earn_diamonds_consent was not created';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.earn_diamonds_consent'::regclass) THEN
+    RAISE EXCEPTION 'post-apply failed: earn_diamonds_consent row level security is off';
+  END IF;
+  IF NOT has_table_privilege('authenticated', 'public.earn_diamonds_consent', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.earn_diamonds_consent', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.earn_diamonds_consent', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.earn_diamonds_consent', 'DELETE')
+     OR has_table_privilege('anon', 'public.earn_diamonds_consent', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.earn_diamonds_consent', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.earn_diamonds_consent', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.earn_diamonds_consent', 'UPDATE')
+     OR NOT has_table_privilege('service_role', 'public.earn_diamonds_consent', 'DELETE')
+     OR has_table_privilege('service_role', 'public.earn_diamonds_consent', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'post-apply failed: earn_diamonds_consent grants are not the declared boundary';
   END IF;
 END $$;
 

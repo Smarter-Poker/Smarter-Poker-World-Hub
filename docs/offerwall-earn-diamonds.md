@@ -34,6 +34,8 @@ The optional Suggested For You profile is stored in `offerwall_player_profile`. 
 
 Survey matching is a separate opt-in on `earn_diamonds_consent.survey_match_opt_in`. Without it, partner adapters receive no Player Survey attributes. CPX may receive gender (`m`/`f` only), country, and zip. BitLabs may receive gender and zip when `BITLABS_S2S_TOKEN` is set. Birth-year ranges are never turned into a birthday. AdMantum, including Ipsos iSay install offers, documents no demographic pre-qualification fields.
 
+`earn_diamonds_consent` revokes PUBLIC, anon, authenticated, and service_role, then grants authenticated SELECT and service_role SELECT, INSERT, UPDATE, DELETE. Account close deletes the row through the service role. The first draft granted ALL to service_role and left service_role out of the revoke, which the explicit table-access check refuses. The law test pins the revoke and the four service-role operations.
+
 Diamonds terms (`/diamonds-terms`) must be accepted before the first partner offer. The Player Survey reward stays 1,000 Diamonds.
 
 ## Ratings and times
