@@ -1387,7 +1387,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 redirectPath="/hub/poker-series"
                             />
                         </div>
-                        <FaqSection faqs={POKER_SERIES_FAQS} disclosure />
+                        <FaqSection faqs={POKER_SERIES_FAQS} />
                         <HubPageSummary page="poker-series" />
                 </main>
 

@@ -927,7 +927,7 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     font-family:var(--pnm-type);
     font-variant-numeric:tabular-nums;
   }
-  body :is(.pnm-section__title,.pnm-subsection__title,.pnm-cmp-heading,.pnm-cmp-room-name,.house-series-title,.pnm-location-listing__section-head h2,.faq-section:has(.pnm-question) .faq-title) {
+  body :is(.pnm-section__title,.pnm-subsection__title,.pnm-cmp-heading,.pnm-cmp-room-name,.house-series-title,.pnm-location-listing__section-head h2) {
     font:800 clamp(19px,4.9vw,26px)/1.17 var(--pnm-type)!important;
     color:#f8fbff!important;
     letter-spacing:-.025em!important;
@@ -1047,22 +1047,24 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
 }
 
 @media screen {
-  body .faq-section:has(.pnm-question) {
+  body:is(.world-poker-near-me,:has(.pnm-explore)) .faq-section {
     width:min(100%,1060px);box-sizing:border-box;margin:24px auto!important;padding:0 12px!important;
     background:none!important;box-shadow:none!important;border:0!important;outline:none!important;
   }
-  body .faq-section:has(.pnm-question) .faq-title {padding-block:8px;margin:0 0 8px}
-  body details.pnm-question {padding:0!important;list-style:none;outline:none}
-  body details.pnm-question > summary {cursor:pointer;display:flex;align-items:center;gap:14px;min-height:54px;padding:12px 16px;list-style:none;box-sizing:border-box}
-  body .pnm-question > summary::-webkit-details-marker {display:none}
-  body .pnm-question summary h3 {margin:0!important;flex:1;color:#f1f7ff!important;font:700 16px/1.32 var(--pnm-type)!important;letter-spacing:-.01em}
-  body .pnm-question summary::after {
-    content:"";width:10px;height:10px;border:solid #bfe5ff;border-width:0 3px 3px 0;transform:rotate(45deg);
-    margin:0 3px 4px;filter:drop-shadow(0 2px 2px #3987e1);
+  body:is(.world-poker-near-me,:has(.pnm-explore)) .faq-section .faq-title {padding-block:8px;margin:0 0 8px;font:750 21px/1.25 var(--pnm-type)!important;color:#f4f9ff!important}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) .faq-section .faq-item {
+    padding:16px!important;
+    border:1px solid transparent!important;border-image:none!important;border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
   }
-  body .pnm-question[open] summary::after {transform:rotate(225deg);margin-top:7px}
-  body .pnm-question[open] {--pnm-face:linear-gradient(155deg,#154883,#0c2445 36%,#07152d);--pnm-rim:linear-gradient(150deg,#94cfff,#2865a6)}
-  body details.pnm-question p {margin:0 16px!important;padding:12px 0 16px;border-top:1px solid #72baff55}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) .faq-section .faq-question {
+    margin:0 0 8px!important;color:#f1f7ff!important;font:700 17px/1.32 var(--pnm-type)!important;letter-spacing:-.01em;
+  }
+  body:is(.world-poker-near-me,:has(.pnm-explore)) .faq-section .faq-answer {
+    margin:0!important;padding-top:10px;border-top:1px solid #72baff55;
+    color:var(--pnm-silver)!important;font:500 15px/1.55 var(--pnm-type)!important;
+  }
 
   body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta,[data-smarter-conversion-cta]) {
     --pnm-face:linear-gradient(115deg,#0b203bfa 18%,#071731ef 62%,#07172cb5),url('/images/smarterdesign/headers/pnm-roadtrip-scene.webp') right center/cover;
@@ -1079,8 +1081,8 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(.sd-primary,[data-testid^=unlock-gate-cta]) {--pnm-key:var(--pnm-on)}
   body.world-poker-near-me :is([class*="unlockCheck"],[class*="unlockRibbonMark"],.sd-conv-cta__marker) {font-size:0!important;width:8px;height:8px;flex:none;margin:6px 4px;border-radius:3px;transform:rotate(45deg);background:linear-gradient(125deg,#fff,#2a93ff 58%,#123971);box-shadow:0 1px 5px #4dabff88}
   @media(prefers-reduced-motion:no-preference){
-    body :is(.pnm-question,.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card) {transition:transform .16s ease,filter .16s ease}
-    body :is(.pnm-question,.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card):active {transform:scale(.985);filter:brightness(1.22)}
+    body :is(.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card) {transition:transform .16s ease,filter .16s ease}
+    body :is(.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card):active {transform:scale(.985);filter:brightness(1.22)}
   }
 }
 

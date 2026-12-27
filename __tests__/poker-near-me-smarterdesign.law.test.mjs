@@ -199,15 +199,18 @@ test('every Poker Near Me popup carries a labeled 44px Close control', () => {
   assert.match(css, /\.pnm-console-dialog__close \{[^}]*min-height: 44px;/);
 });
 
-test('discovery guides keep full-tile links, illustrated destinations and keyboard accessible answers', () => {
+test('discovery guides keep full-tile links, illustrated destinations and always visible answers', () => {
   const css = read(LAYER);
   const summary = read('src/components/seo/HubPageSummary.js');
   assert.match(summary, /data-pnm-guide=\{isDiscovery/);
   assert.match(summary, /<Link href=\{link.href\} className="sd-hub-summary__link"/);
   assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls\.webp/);
-  assert.match(read('src/components/seo/FaqSection.js'), /<details[^>]*pnm-question[^>]*>\s*<summary>[\s\S]*?item.answer/);
+  const faq = read('src/components/seo/FaqSection.js');
+  assert.match(faq, /className="faq-answer">\{item.answer\}/);
+  assert.doesNotMatch(faq, /<details/);
+  assert.match(css, /\.faq-section \.faq-item\s*\{[^}]*var\(--pnm-rim\)/);
   for (const route of ['daily-tournaments','events-calendar','poker-tours','poker-series']) {
-    assert.match(read('pages/hub/' + route + '.js'), /<FaqSection faqs=\{[^}]+\} disclosure/);
+    assert.match(read('pages/hub/' + route + '.js'), /<FaqSection faqs=\{[^}]+\} \/>/);
   }
   assert.match(css, /tour-card-premium \.tour-card-actions\s*\{[^}]*repeat\(auto-fit/);
   assert.match(css, /tour-card-premium \.tour-card-actions \.tour-action-btn\s*\{[^}]*min-width:0/);

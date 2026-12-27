@@ -1269,7 +1269,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 redirectPath="/hub/poker-tours"
                             />
                         </div>
-                        <FaqSection faqs={POKER_TOURS_FAQS} disclosure />
+                        <FaqSection faqs={POKER_TOURS_FAQS} />
                         <HubPageSummary page="poker-tours" />
                     </main>
                 </div>
