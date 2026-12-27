@@ -1,4 +1,4 @@
-// Usage from repo root: node scripts/academy-video/renderPageFilm.mjs lesson-1-1-1 4 en /external/output.mp4
+// Usage from repo root: node scripts/academy-video/renderPageFilm.mjs <lesson-id> 4 en /external/output.mp4
 // Deterministic 1080p master. The same geometry, recording and page data as
 // the interactive reader, sampled offline so no frame is dropped on slow GPUs.
 import fs from 'node:fs/promises';

@@ -101,7 +101,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     phaseNumber: 1,
     headline: 'Find the Button and Blinds',
     summary:
-      'The dealer button marks the dealer position. The first card goes to the first player clockwise from the button. At a table with three or more players, the next two seats clockwise put in the small and big blinds before cards arrive.',
+      'The dealer button marks the dealer seat. The first card goes to the first player clockwise from the button. At a table with three or more players, the next two seats clockwise put in the small and big blinds before cards arrive.',
     workedExample:
       'At a six-player table, look one seat clockwise from the button for the small blind. The next seat posts the big blind. Both bets count toward the first round.',
     durationMin: 5,
@@ -113,7 +113,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'A round disc called the dealer button (BTN) shows which seat is the dealer for this hand, even when the cardroom has a paid dealer. When the same players stay seated, the button moves one seat clockwise after each hand, to the current button player’s left. That way everyone takes turns paying the blinds.',
         ],
         bullets: [
-          'Dealer button (BTN): marks the dealer position. With two players, the button posts the small blind and the opponent posts the big blind.',
+          'Dealer button (BTN): marks the dealer seat. With two players, the button posts the small blind and the opponent posts the big blind.',
           'Small blind (SB): with three or more players, the first seat clockwise from the button. Usually half the big blind.',
           'Big blind (BB): with three or more players, the second seat clockwise from the button. Posts the full big blind.',
           'Stakes are written as small blind / big blind. In a 1/2 game, the small blind posts 1 chip and the big blind posts 2.',

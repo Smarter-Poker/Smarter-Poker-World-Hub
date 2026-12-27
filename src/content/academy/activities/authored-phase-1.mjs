@@ -103,7 +103,7 @@ add('find-button-and-blinds', 0, {
   prompt: ['At a six-handed table, put these seats in clockwise order starting at the button.', 'En una mesa de seis jugadores, ordena estos asientos en sentido horario desde el botón.'],
   options: [['a', 'Big blind', 'Ciega grande'], ['b', 'Dealer button', 'Botón del repartidor'], ['c', 'Small blind', 'Ciega pequeña']],
   answer: ['b', 'c', 'a'],
-  explain: ['The button marks the dealer position. The first card goes to the first player clockwise from the button. The next seat clockwise posts the small blind and the seat after it posts the big blind.', 'El botón indica la posición del repartidor. La primera carta va al primer jugador en sentido horario a partir del botón. El siguiente asiento en sentido horario pone la ciega pequeña y el siguiente pone la ciega grande.'],
+  explain: ['The button marks the dealer seat. The first card goes to the first player clockwise from the button. The next seat clockwise posts the small blind and the seat after it posts the big blind.', 'El botón indica la posición del repartidor. La primera carta va al primer jugador en sentido horario a partir del botón. El siguiente asiento en sentido horario pone la ciega pequeña y el siguiente pone la ciega grande.'],
 });
 
 add('find-button-and-blinds', 2, {
