@@ -1,6 +1,7 @@
 import { US_STATES_BY_CODE, cityTitleToSlug } from '../home-games/locationUtils.js';
 import { gameIntentInventory, roomsForGame, intentGameBySlug } from './intentPages.mjs';
 import { roomHasDetails } from './roomFacts.mjs';
+import { MAJOR_METRO_PAGES, majorMetroRooms } from '../seo/majorMetroPages.mjs';
 
 const EXCLUDED_VENUE_TYPES = new Set(['series', 'tour', 'home_game']);
 
@@ -121,6 +122,20 @@ export function buildPokerVenueSitemapUrls(venues = []) {
   // (PokerNearMeLocationPage), so it is not offered here either.
   for (const [cityKey, entry] of cities) {
     if (!detailedCities.has(cityKey)) urls.splice(urls.indexOf(entry), 1);
+  }
+
+  // Major metros with no city proper room still have a page when nearby
+  // directory rooms exist. Chicago is the home market example.
+  for (const metro of MAJOR_METRO_PAGES) {
+    const rooms = majorMetroRooms(metro, venues);
+    if (!rooms.length || !rooms.some(roomHasDetails)) continue;
+    const cityKey = `${metro.stateCode.toLowerCase()}/${metro.slug}`;
+    if (cities.has(cityKey)) continue;
+    urls.push({
+      path: `/hub/poker-near-me/in/${cityKey}`,
+      priority: '0.6',
+      changefreq: 'daily',
+    });
   }
 
   // "<Game> Games In <State>" pages (intentPages.mjs): only the pairs with

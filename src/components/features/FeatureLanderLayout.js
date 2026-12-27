@@ -318,6 +318,7 @@ export default function FeatureLanderLayout({
   intro = null,
   relatedLinks = [],
   locationCoverage = null,
+  afterContent = null,
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -616,6 +617,8 @@ export default function FeatureLanderLayout({
               </div>
             </section>
           )}
+
+          {afterContent}
 
           {relatedLinks.length > 0 && (
             <section style={styles.section}>

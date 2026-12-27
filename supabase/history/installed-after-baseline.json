@@ -3279,6 +3279,12 @@
       "installedName": "academy_page_films"
     },
     {
+      "path": "supabase/migrations/20261227070000_offerwall_partner_statements.sql",
+      "sha256": "223ddde386e7a4b42b57c72041f45020ed84efc6bb58e389eb4ed57a71d7a3b1",
+      "installedVersion": "20261227101946",
+      "installedName": "offerwall_partner_statements"
+    },
+    {
       "path": "supabase/migrations/20261227064820_micro_task_fraud_holds_need_owner_review.sql",
       "sha256": "805c95c2512e1e44fc0edd9779a462eb92af5669e4860b6e38343454d37559db",
       "installedVersion": "20261227102745",
