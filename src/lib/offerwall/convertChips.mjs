@@ -12,8 +12,8 @@ import { chipsForDiamonds, KINGS_CLUB_ID } from './chipMilestones.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CREDIT_TRIES = 5;
 
-async function readReceipt(supabase, userId, requestId) {
-  const { data } = await supabase
+async function readReceipt(db, userId, requestId) {
+  const { data } = await db
     .from('micro_task_chip_conversions')
     .select('diamonds, chips, rate')
     .eq('user_id', userId)
@@ -22,9 +22,9 @@ async function readReceipt(supabase, userId, requestId) {
   return data || null;
 }
 
-async function creditPromoChips(supabase, { userId, chips }) {
+async function creditPromoChips(db, { userId, chips }) {
   for (let attempt = 0; attempt < CREDIT_TRIES; attempt += 1) {
-    const { data: member, error: readError } = await supabase
+    const { data: member, error: readError } = await db
       .from('club_members')
       .select('promo_balance, promo_received_total, status')
       .eq('club_id', KINGS_CLUB_ID)
@@ -37,7 +37,7 @@ async function creditPromoChips(supabase, { userId, chips }) {
     }
     const before = Number(member.promo_balance || 0);
     const received = Number(member.promo_received_total || 0);
-    const { data: updated, error: creditError } = await supabase
+    const { data: updated, error: creditError } = await db
       .from('club_members')
       .update({
         promo_balance: before + chips,
@@ -53,7 +53,7 @@ async function creditPromoChips(supabase, { userId, chips }) {
   return { ok: false, error: 'Chips Could Not Be Credited. Diamonds Were Returned.' };
 }
 
-export async function convertDiamondsToPromoChips(supabase, {
+export async function convertDiamondsToPromoChips(db, {
   userId, diamonds, optionId, requestId,
 }) {
   const amount = Math.floor(Number(diamonds) || 0);
@@ -62,12 +62,12 @@ export async function convertDiamondsToPromoChips(supabase, {
     return { success: false, error: 'A Player, A Request And A Whole Diamond Amount Are Required' };
   }
 
-  const prior = await readReceipt(supabase, userId, request);
+  const prior = await readReceipt(db, userId, request);
   if (prior) return { success: true, replayed: true, ...prior };
 
   const kind = String(optionId).startsWith('milestone_') ? 'milestone' : 'pack';
   if (kind === 'milestone') {
-    const { data: used } = await supabase
+    const { data: used } = await db
       .from('micro_task_chip_conversions')
       .select('id')
       .eq('user_id', userId)
@@ -77,7 +77,7 @@ export async function convertDiamondsToPromoChips(supabase, {
     if (used) return { success: false, error: 'That Conversion Was Already Used' };
   }
 
-  const { data: member } = await supabase
+  const { data: member } = await db
     .from('club_members')
     .select('user_id, status')
     .eq('club_id', KINGS_CLUB_ID)
@@ -90,7 +90,7 @@ export async function convertDiamondsToPromoChips(supabase, {
 
   let rate = 100;
   try {
-    const { data } = await supabase.rpc('fn_ca_bridge_rate');
+    const { data } = await db.rpc('fn_ca_bridge_rate');
     if (Number(data) > 0) rate = Number(data);
   } catch { /* documented rate */ }
   const chips = chipsForDiamonds(amount, rate);
@@ -98,7 +98,7 @@ export async function convertDiamondsToPromoChips(supabase, {
     return { success: false, error: `Diamonds Must Convert At ${rate} Diamonds Per Chip` };
   }
 
-  const { data: deduct, error: deductError } = await supabase.rpc('deduct_diamonds', {
+  const { data: deduct, error: deductError } = await db.rpc('deduct_diamonds', {
     p_user_id: userId,
     p_amount: amount,
     p_description: 'Earn Diamonds Chip Conversion',
@@ -117,7 +117,7 @@ export async function convertDiamondsToPromoChips(supabase, {
     return { success: false, error: deduct?.error || deductError?.message || 'That Diamond Deduction Did Not Go Through' };
   }
   if (!receipt.ok) {
-    await supabase.rpc('add_diamonds_to_balance', {
+    await db.rpc('add_diamonds_to_balance', {
       p_user_id: userId,
       p_amount: amount,
       p_type: 'chip_conversion_refund',
@@ -128,9 +128,9 @@ export async function convertDiamondsToPromoChips(supabase, {
     return { success: false, error: 'That Diamond Deduction Did Not Go Through' };
   }
 
-  const credited = await creditPromoChips(supabase, { userId, chips });
+  const credited = await creditPromoChips(db, { userId, chips });
   if (!credited.ok) {
-    await supabase.rpc('add_diamonds_to_balance', {
+    await db.rpc('add_diamonds_to_balance', {
       p_user_id: userId,
       p_amount: amount,
       p_type: 'chip_conversion_refund',
@@ -141,7 +141,7 @@ export async function convertDiamondsToPromoChips(supabase, {
     return { success: false, error: credited.error };
   }
 
-  const { error: receiptError } = await supabase.from('micro_task_chip_conversions').insert({
+  const { error: receiptError } = await db.from('micro_task_chip_conversions').insert({
     user_id: userId,
     request_id: request,
     kind,
@@ -151,7 +151,7 @@ export async function convertDiamondsToPromoChips(supabase, {
     rate,
   });
   if (receiptError && receiptError.code !== '23505') {
-    const saved = await readReceipt(supabase, userId, request);
+    const saved = await readReceipt(db, userId, request);
     if (!saved) return { success: true, replayed: false, diamonds: amount, chips, rate, receiptSaved: false };
   }
   return { success: true, replayed: false, diamonds: amount, chips, rate };

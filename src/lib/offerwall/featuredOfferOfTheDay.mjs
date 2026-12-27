@@ -39,11 +39,11 @@ export function pickFeaturedOfferOfTheDay(rows, { ratings = new Map(), now = Dat
   };
 }
 
-export async function readFeaturedDay(supabase, now = Date.now()) {
-  if (typeof supabase?.from !== 'function') return null;
+export async function readFeaturedDay(db, now = Date.now()) {
+  if (typeof db?.from !== 'function') return null;
   const day = chicagoDay(now);
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('micro_task_featured_days')
       .select('day, offer_key, bonus_diamonds, picked_at')
       .eq('day', day)
@@ -55,19 +55,19 @@ export async function readFeaturedDay(supabase, now = Date.now()) {
   }
 }
 
-export async function ensureFeaturedOfferOfTheDay(supabase, { catalogRows = [], ratings = new Map(), now = Date.now() } = {}) {
-  const existing = await readFeaturedDay(supabase, now);
+export async function ensureFeaturedOfferOfTheDay(db, { catalogRows = [], ratings = new Map(), now = Date.now() } = {}) {
+  const existing = await readFeaturedDay(db, now);
   if (existing?.offer_key) return existing;
   const pick = pickFeaturedOfferOfTheDay(catalogRows, { ratings, now });
-  if (!pick || typeof supabase?.from !== 'function') return pick;
+  if (!pick || typeof db?.from !== 'function') return pick;
   try {
-    const { error } = await supabase.from('micro_task_featured_days').upsert({
+    const { error } = await db.from('micro_task_featured_days').upsert({
       day: pick.day,
       offer_key: pick.offerKey,
       bonus_diamonds: pick.bonusDiamonds,
     }, { onConflict: 'day' });
     if (error && error.code !== '23505') return pick;
-    return (await readFeaturedDay(supabase, now)) || {
+    return (await readFeaturedDay(db, now)) || {
       day: pick.day, offer_key: pick.offerKey, bonus_diamonds: pick.bonusDiamonds,
     };
   } catch {
@@ -75,14 +75,14 @@ export async function ensureFeaturedOfferOfTheDay(supabase, { catalogRows = [], 
   }
 }
 
-export async function payFeaturedDayBonus(supabase, { userId, offerKey, now = Date.now() } = {}) {
-  if (!userId || !offerKey || typeof supabase?.from !== 'function') return { paid: false };
-  const featured = await readFeaturedDay(supabase, now);
+export async function payFeaturedDayBonus(db, { userId, offerKey, now = Date.now() } = {}) {
+  if (!userId || !offerKey || typeof db?.from !== 'function') return { paid: false };
+  const featured = await readFeaturedDay(db, now);
   if (!featured || String(featured.offer_key) !== String(offerKey)) return { paid: false, reason: 'not_featured' };
   const day = chicagoDay(now);
   const reference = `${FEATURED_BONUS_KEY}:${userId}:${day}`;
   try {
-    const { data: award, error } = await supabase.rpc('add_diamonds_to_balance', {
+    const { data: award, error } = await db.rpc('add_diamonds_to_balance', {
       p_user_id: userId,
       p_amount: FEATURED_DAY_BONUS_DIAMONDS,
       p_type: 'featured_bonus',
@@ -93,7 +93,7 @@ export async function payFeaturedDayBonus(supabase, { userId, offerKey, now = Da
     if (error) return { paid: false, reason: error.message };
     if (award?.success === false || award?.error) return { paid: false, reason: award?.error || award?.reason || 'not_paid' };
     const diamonds = FEATURED_DAY_BONUS_DIAMONDS;
-    const { error: ledgerError } = await supabase.from('offerwall_ledger').insert({
+    const { error: ledgerError } = await db.from('offerwall_ledger').insert({
       user_id: userId,
       provider: 'smarterpoker',
       transaction_id: reference,

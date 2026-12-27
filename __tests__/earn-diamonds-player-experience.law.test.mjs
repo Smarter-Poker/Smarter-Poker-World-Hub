@@ -108,6 +108,12 @@ test('comeback words reuse the reminder line and SMS stays behind consent', () =
   assert.match(read('src/lib/offerwall/convertChips.mjs'), /\.eq\('promo_balance'/);
   assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /chip_balance\s*[:=]/);
   assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /rpc\(\s*['"]fn_purchase_chips/);
+  const passLaw = read('__tests__/a-pass-is-bought-on-the-server.law.test.mjs');
+  assert.match(passLaw, /src\/lib\/offerwall\/convertChips\.mjs/);
+  assert.match(passLaw, /src\/lib\/offerwall\/featuredOfferOfTheDay\.mjs/);
+  for (const rel of ['src/lib/offerwall/convertChips.mjs', 'src/lib/offerwall/featuredOfferOfTheDay.mjs']) {
+    assert.doesNotMatch(read(rel), /supabaseClient|createBrowserClient|from ['"][^'"]*\/supabase['"]/);
+  }
 });
 
 test('the feed route publishes the new player fields and the page reads a warm cache', () => {
