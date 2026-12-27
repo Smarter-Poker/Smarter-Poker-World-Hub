@@ -1,0 +1,357 @@
+[
+  {
+    "id": "admantum:100129",
+    "provider": "admantum",
+    "offer_id": "100129",
+    "title": "Fusion Blocks - Android - CPE - US",
+    "category": "games",
+    "description": "Complete Level 10 to unlock this content.",
+    "requirements": "Install & follow instructions",
+    "payout_diamonds": 130,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=100129&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "admantum:100615",
+    "provider": "admantum",
+    "offer_id": "100615",
+    "title": "Skincare Time - Android - CPE - US",
+    "category": "games",
+    "description": "Continue play the game and complete the 10th level to unlock this content.",
+    "requirements": "Install & follow instructions",
+    "payout_diamonds": 52,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=100615&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "expired",
+    "hidden_reason": "partner_ended",
+    "devices": [],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "admantum:101483",
+    "provider": "admantum",
+    "offer_id": "101483",
+    "title": "Woodoku Blast - iPhone - CPI - US",
+    "category": "games",
+    "description": "New users only: install and complete 20 Journey levels to unlock this content.",
+    "requirements": "Install & follow instructions",
+    "payout_diamonds": 81,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=101483&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "admantum:19670967",
+    "provider": "admantum",
+    "offer_id": "19670967",
+    "title": "Ipsos iSay",
+    "category": "surveys",
+    "description": "Open the app, complete the registration process and complete 2 surveys successfully.",
+    "requirements": "Open the app, complete the registration process and complete 2 surveys successfully.",
+    "payout_diamonds": 90,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=19670967&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "admantum:19670968",
+    "provider": "admantum",
+    "offer_id": "19670968",
+    "title": "Ipsos iSay",
+    "category": "surveys",
+    "description": "Open the app, complete the registration process and complete 2 surveys successfully.",
+    "requirements": "Open the app, complete the registration process and complete 2 surveys successfully.",
+    "payout_diamonds": 90,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=19670968&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "admantum:99940",
+    "provider": "admantum",
+    "offer_id": "99940",
+    "title": "Goods Puzzle: Sort Challenge\u2122 - iPhone - CPE - US",
+    "category": "games",
+    "description": "Download and install this app then complete level 15 to unlock this content.",
+    "requirements": "Install & follow instructions",
+    "payout_diamonds": 189,
+    "milestones": null,
+    "tracking_url": "https://www.admantum.com/click/redirect?offer=99940&m=1&app=53700&user=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "offerwallgg:1706",
+    "provider": "offerwallgg",
+    "offer_id": "1706",
+    "title": "Unscrew Frenzy 3D",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Solve intricate 3D puzzles and enjoy stress-free gameplay with satisfying ASMR sounds.",
+    "requirements": "Solve intricate 3D puzzles and enjoy stress-free gameplay with satisfying ASMR sounds.",
+    "payout_diamonds": 3751,
+    "milestones": [
+      {
+        "id": "7672259",
+        "title": "Complete Level 10.",
+        "payoutDiamonds": 10
+      },
+      {
+        "id": "7672260",
+        "title": "Complete Level 120.",
+        "payoutDiamonds": 88
+      },
+      {
+        "id": "7672261",
+        "title": "Complete Level 150.",
+        "payoutDiamonds": 103
+      },
+      {
+        "id": "7672262",
+        "title": "Complete Level 200.",
+        "payoutDiamonds": 157
+      },
+      {
+        "id": "7672263",
+        "title": "Complete Level 25.",
+        "payoutDiamonds": 22
+      },
+      {
+        "id": "7672253",
+        "title": "Complete Level 250.",
+        "payoutDiamonds": 196
+      },
+      {
+        "id": "7672254",
+        "title": "Complete Level 350.",
+        "payoutDiamonds": 284
+      },
+      {
+        "id": "7672264",
+        "title": "Complete Level 40.",
+        "payoutDiamonds": 34
+      },
+      {
+        "id": "7672255",
+        "title": "Complete Level 500.",
+        "payoutDiamonds": 431
+      },
+      {
+        "id": "7672265",
+        "title": "Complete Level 60.",
+        "payoutDiamonds": 49
+      },
+      {
+        "id": "7672256",
+        "title": "Complete Level 650.",
+        "payoutDiamonds": 588
+      },
+      {
+        "id": "7672257",
+        "title": "Complete Level 750.",
+        "payoutDiamonds": 735
+      },
+      {
+        "id": "7672258",
+        "title": "Complete Level 850.",
+        "payoutDiamonds": 980
+      },
+      {
+        "id": "7672266",
+        "title": "Complete Level 90.",
+        "payoutDiamonds": 74
+      }
+    ],
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/1706?userId=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "offerwallgg:471386",
+    "provider": "offerwallgg",
+    "offer_id": "471386",
+    "title": "Solitaire Deluxe\u00ae 2: Card Game",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Enjoy over 20 solitaire variations, leaderboards, and exclusive features for endless fun and challenges!",
+    "requirements": "Enjoy over 20 solitaire variations, leaderboards, and exclusive features for endless fun and challenges!",
+    "payout_diamonds": 9288,
+    "milestones": [
+      {
+        "id": "3483",
+        "title": "Complete Level 2.",
+        "payoutDiamonds": 2
+      },
+      {
+        "id": "3484",
+        "title": "Complete Level 3.",
+        "payoutDiamonds": 5
+      },
+      {
+        "id": "3486",
+        "title": "Complete Level 5.",
+        "payoutDiamonds": 34
+      },
+      {
+        "id": "3491",
+        "title": "Complete Level 10.",
+        "payoutDiamonds": 157
+      },
+      {
+        "id": "3492",
+        "title": "Complete Level 15.",
+        "payoutDiamonds": 172
+      },
+      {
+        "id": "3494",
+        "title": "Complete Level 25.",
+        "payoutDiamonds": 343
+      },
+      {
+        "id": "3499",
+        "title": "Complete Level 50.",
+        "payoutDiamonds": 735
+      },
+      {
+        "id": "3501",
+        "title": "Complete Level 75.",
+        "payoutDiamonds": 1225
+      },
+      {
+        "id": "3504",
+        "title": "Complete Level 100.",
+        "payoutDiamonds": 1470
+      },
+      {
+        "id": "3505",
+        "title": "Complete Level 150.",
+        "payoutDiamonds": 2205
+      },
+      {
+        "id": "3506",
+        "title": "Complete Level 300.",
+        "payoutDiamonds": 2940
+      }
+    ],
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/471386?userId=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ]
+  },
+  {
+    "id": "offerwallgg:97",
+    "provider": "offerwallgg",
+    "offer_id": "97",
+    "title": "Find Hidden Objects - Spot It!",
+    "category": "games",
+    "description": "Complete all steps listed. Earn rewards along the way. Relax and find hidden objects in stunning HD images at your own pace with unlimited hints.",
+    "requirements": "Relax and find hidden objects in stunning HD images at your own pace with unlimited hints.",
+    "payout_diamonds": 1896,
+    "milestones": [
+      {
+        "id": "2ffdce89-bbe2-35d5-8c05-b59512214ae1",
+        "title": "Install and open.",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "5d738843-ed57-336a-8d77-4356f5cc6b35",
+        "title": "Complete Level 15.",
+        "payoutDiamonds": 4
+      },
+      {
+        "id": "2e6b60fe-945f-3cad-90d8-ad9bdf76910a",
+        "title": "Complete Level 45.",
+        "payoutDiamonds": 7
+      },
+      {
+        "id": "d5b879a9-a454-35ec-a23c-dc74fdca9bd3",
+        "title": "Complete Level 75.",
+        "payoutDiamonds": 13
+      },
+      {
+        "id": "c4ec0fc2-36c8-3379-b8dc-87cb65286314",
+        "title": "Complete Level 105.",
+        "payoutDiamonds": 41
+      },
+      {
+        "id": "39697409-9f9b-3a45-b26d-219585096738",
+        "title": "Complete Level 175.",
+        "payoutDiamonds": 53
+      },
+      {
+        "id": "b6706408-aefd-3e35-b451-8bbd83d18ef5",
+        "title": "Complete Level 250.",
+        "payoutDiamonds": 69
+      },
+      {
+        "id": "acf7e585-6129-329b-87d3-7f5dc46a3fa9",
+        "title": "Complete Level 400.",
+        "payoutDiamonds": 107
+      },
+      {
+        "id": "b7a75f73-c0a4-3b1b-b017-75a25487f0bd",
+        "title": "Complete Level 750.",
+        "payoutDiamonds": 335
+      },
+      {
+        "id": "7dcf822e-b04a-3217-b6f1-10c53d4d7db9",
+        "title": "Complete Level 1,500.",
+        "payoutDiamonds": 468
+      },
+      {
+        "id": "b84c874e-9026-3dc4-b39e-889c1601ec2f",
+        "title": "Complete Level 2,000.",
+        "payoutDiamonds": 798
+      }
+    ],
+    "tracking_url": "https://offerwall.gg/wall/633cc59f0599e3f1eaf034861a72aa40/click/97?userId=a0000000-0000-4000-8000-00000000e001",
+    "status": "live",
+    "hidden_reason": null,
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ]
+  }
+]
