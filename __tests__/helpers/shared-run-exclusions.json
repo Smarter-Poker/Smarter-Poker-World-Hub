@@ -161,6 +161,7 @@
     "club-agent-data-authorization.test.mjs": "run by its own step in build-safety-gate.yml",
     "club-arena-static-skips-middleware.test.mjs": "run by its own step in build-safety-gate.yml",
     "club-commander-and-poker-arena-are-discoverable.law.test.mjs": "run by its own step in build-safety-gate.yml",
+    "home-games-commander-pnm-seo-cannot-regress.law.test.mjs": "run by its own step in build-safety-gate.yml",
     "club-join-card.test.mjs": "run by its own step in build-safety-gate.yml",
     "club-join-channels-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "club-join-channels.test.mjs": "run by its own step in build-safety-gate.yml",

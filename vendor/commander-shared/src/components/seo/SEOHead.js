@@ -245,7 +245,7 @@ export const schemas = {
         // not drift; src/components/landing/LandingProductSummary.js is the
         // copy of record.
         description:
-            'Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling.',
+            'Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play. No Buy-In Necessary.',
         publisher: { '@id': 'https://smarter.poker/#organization' },
         offers: {
             '@type': 'Offer',
