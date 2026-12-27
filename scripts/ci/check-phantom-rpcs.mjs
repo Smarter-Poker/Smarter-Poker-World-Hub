@@ -209,6 +209,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   emitCheckFindings('phantom-rpcs', [
     ...phantom.map(({ name }) => `phantom rpc ${name}`),
     ...staleAllow.map((name) => `stale allowlist rpc ${name}`),
-  ]);
+  ], { jsonMode: AS_JSON });
   process.exit((phantom.length || staleAllow.length) && !WARN_ONLY ? 1 : 0);
 }

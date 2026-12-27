@@ -72,6 +72,7 @@ test('real CHECK13 CLI accepts casts but still rejects absent base columns', { t
     'scripts/ci/lib/phantom-column-write-parser.mjs',
     'scripts/ci/lib/from-calls.mjs',
     'scripts/ci/lib/resilient-fetch.mjs',
+    'scripts/ci/lib/check-findings.mjs',
   ]) {
     await copyFile(new URL(`../${relative}`, import.meta.url), path.join(root, relative));
   }

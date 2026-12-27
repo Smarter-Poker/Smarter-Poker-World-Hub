@@ -105,6 +105,16 @@ process.exit(1);`);
     }
 });
 
+test('--json stdout stays parseable JSON', () => {
+    const columns = readFileSync('scripts/ci/check-phantom-columns.mjs', 'utf8');
+    const tables = readFileSync('scripts/ci/check-phantom-tables.mjs', 'utf8');
+    const rpcs = readFileSync('scripts/ci/check-phantom-rpcs.mjs', 'utf8');
+    const cron = readFileSync('scripts/ci/check-cron-liveness.mjs', 'utf8');
+    for (const source of [columns, tables, rpcs, cron]) {
+        assert.match(source, /jsonMode: AS_JSON/);
+    }
+});
+
 test('a failing check that names no structured findings is not excused', () => {
     const dir = mkdtempSync(join(tmpdir(), 'judge-unstructured-'));
     const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });

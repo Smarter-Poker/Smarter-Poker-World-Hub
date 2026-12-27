@@ -241,5 +241,5 @@ const { emitCheckFindings } = await import('./lib/check-findings.mjs');
 emitCheckFindings('phantom-tables', [
   ...phantom.map(({ table }) => `phantom table ${table}`),
   ...staleAllow.map(({ table }) => `stale allowlist table ${table}`),
-]);
+], { jsonMode: AS_JSON });
 process.exit(failed && !WARN_ONLY ? 1 : 0);

@@ -13,7 +13,10 @@
  */
 export const FINDINGS_PREFIX = 'CHECK_FINDINGS_JSON:';
 
-export function emitCheckFindings(check, findings) {
+export function emitCheckFindings(check, findings, { jsonMode = false } = {}) {
+    // --json callers parse the whole of stdout. The wrapper never passes
+    // --json, so the findings line is written only for the comparison path.
+    if (jsonMode) return;
     const list = (findings ?? []).map((item) => String(item));
     process.stdout.write(`${FINDINGS_PREFIX}${JSON.stringify({ check, findings: list })}\n`);
 }

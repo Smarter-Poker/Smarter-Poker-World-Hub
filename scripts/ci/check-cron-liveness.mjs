@@ -209,10 +209,10 @@ async function main() {
         `   A job that fires and never completes does nothing while looking scheduled.\n` +
         `   Fix the handler, unschedule it, or add an allowlist entry saying why it cannot succeed.`
     );
-    emitCheckFindings('cron-liveness', blocking.map((d) => `cron never succeeded ${d.job}`));
+    emitCheckFindings('cron-liveness', blocking.map((d) => `cron never succeeded ${d.job}`), { jsonMode: AS_JSON });
     process.exit(1);
   }
-  emitCheckFindings('cron-liveness', []);
+  emitCheckFindings('cron-liveness', [], { jsonMode: AS_JSON });
   process.exit(0);
 }
 

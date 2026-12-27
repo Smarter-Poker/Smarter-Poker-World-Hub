@@ -35,7 +35,9 @@ and other open pull requests failed CHECK 9 for a catalog drift they did not
 cause. The "added" lines were the warning, not the catalog finding.
 
 Each wrapped live check now writes `CHECK_FINDINGS_JSON` on stdout. The
-wrapper compares those findings. stderr is never a finding.
+wrapper compares those findings. stderr is never a finding. `--json` callers
+still get parseable JSON: the findings line is omitted in that mode, because
+the wrapper never passes `--json`.
 
 ## Webpack heap OOM
 
