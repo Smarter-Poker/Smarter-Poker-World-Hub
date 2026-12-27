@@ -442,6 +442,7 @@ jobs:
           __tests__/world-hub-phase81-home-games-templates-and-tools.law.test.mjs
           __tests__/world-hub-phase82-bar-league-and-ai-home-games.law.test.mjs
           __tests__/world-hub-phase83-charity-qr-intl-home-games.law.test.mjs
+          __tests__/world-hub-phase84-home-games-rss-migration-crosslink-fortress.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
