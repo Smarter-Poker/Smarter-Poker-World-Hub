@@ -24,6 +24,7 @@ import { busEmit } from '../../../src/engine/EventBus';
 
 // God-Mode Stack
 
+import FollowRequests from '../home-games/manage/FollowRequests';
 import toast from '../../../src/stores/toastStore';
 import { getAccessToken } from '../../../src/lib/authUtils';
 
@@ -262,7 +263,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
     }, 1000);
     return () => clearInterval(t);
   }, []);
-  const [pendingFollowers, setPendingFollowers] = useState([]);
+
 
   // Cover photo state
   const [coverPhoto, setCoverPhoto] = useState(
@@ -497,32 +498,17 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
         }
         setLoadingGames(false);
       };
-      const fetchPending = async () => {
-        try {
-          // Identity is the bearer token, never a query id (the API ignores requester_id).
-          const token = getAccessToken();
-          const res = await fetch(`/api/social/pages/follow?page_id=${page.id}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
-          if (!res.ok) throw new Error(`Request failed (${res.status})`);
-          const json = await res.json();
-          if (json.success)
-            setPendingFollowers((json.data || []).filter((f) => f.status === 'pending'));
-        } catch (e) {
-          console.warn('Pending fetch error:', e);
-        }
-      };
       let dirtyWhileHidden = false;
       let hiddenAt = 0;
       fetchGames();
-      fetchPending();
+
       const interval = setInterval(() => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           dirtyWhileHidden = true;
           return;
         }
         fetchGames();
-        fetchPending();
+
       }, 15000);
       const onVisibilityChange = () => {
         if (typeof document === 'undefined') return;
@@ -535,7 +521,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
         if (dirtyWhileHidden || wasAway) {
           dirtyWhileHidden = false;
           fetchGames();
-          fetchPending();
+
         }
       };
       const onPageShow = (e) => {
@@ -543,7 +529,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
           dirtyWhileHidden = false;
           hiddenAt = 0;
           fetchGames();
-          fetchPending();
+
         }
       };
       if (typeof document !== 'undefined') {
@@ -564,26 +550,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
     }
   }, [activeTab, page.id]);
 
-  const handleApproveFollower = (followerId, action) => {
-    // EAGER STATE SYNCHRONIZATION: Remove from pending list immediately (BFCache-safe)
-    const prevPending = pendingFollowers;
-    setPendingFollowers((prev) => prev.filter((f) => f.user_id !== followerId));
 
-    // Fire-and-forget API call with rollback on failure
-    const token = getAccessToken();
-    fetch('/api/social/pages/follow', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ page_id: page.id, user_id: userId, action, follower_id: followerId }),
-    }).catch((e) => {
-      console.warn('Approve/reject error:', e);
-      // Rollback on failure
-      setPendingFollowers(prevPending);
-    });
-  };
 
   // Save metadata helper
   const saveMetadata = async (newMeta, label) => {
@@ -2466,113 +2433,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
         </div>
       )}
 
-      {/* Pending Follow Requests — visible above all tabs */}
-      {pendingFollowers.length > 0 && (
-        <div style={{ ...cardSt, marginBottom: 8 }}>
-          <div
-            style={{
-              marginBottom: 0,
-              borderRadius: 10,
-              border: '2px solid #f59e0b',
-              background: '#fffbeb',
-              padding: 12,
-            }}
-          >
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#92400e', marginBottom: 8 }}>
-              Pending Follow Requests ({pendingFollowers.length})
-            </div>
-            {pendingFollowers.map((f) => (
-              <div
-                key={f.user_id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '6px 0',
-                  borderBottom: '1px solid #fde68a',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: '50%',
-                      background: '#fed7aa',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                    }}
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#92400e"
-                      strokeWidth="2"
-                    >
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text }}>
-                      {f.profile?.display_name || f.profile?.username || 'Unknown'}
-                    </div>
-                    <div style={{ fontSize: 11, color: C.textSec }}>
-                      {f.profile?.username
-                        ? `@${f.profile.username}`
-                        : `Requested ${new Date(f.created_at).toLocaleDateString()}`}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    onClick={() => handleApproveFollower(f.user_id, 'approve')}
-                    style={{
-                      padding: '6px 16px',
-                      borderRadius: 20,
-                      border: 'none',
-                      background: '#22c55e',
-                      color: '#fff',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                      minWidth: 80,
-                      textAlign: 'center',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => handleApproveFollower(f.user_id, 'reject')}
-                    style={{
-                      padding: '6px 16px',
-                      borderRadius: 20,
-                      border: 'none',
-                      background: '#ef4444',
-                      color: '#fff',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                      minWidth: 70,
-                      textAlign: 'center',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <FollowRequests key={page.id} pageId={page.id} />
 
       {/* Live Games Tab — Read-Only Commander Status */}
       {activeTab === 'live_games' && (

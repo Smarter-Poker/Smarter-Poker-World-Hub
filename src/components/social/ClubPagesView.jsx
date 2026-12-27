@@ -407,6 +407,8 @@ function ClubPagesView({
 
         {/* Category Tabs */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => router.push('/hub/home-games')}
+            style={{background:'linear-gradient(#164478,#071629)',border:'1px solid #98b8d7',borderRadius:12,padding:'10px 16px',color:'white',fontWeight:700}}>Home Games</button>
           {cats.map((c) => (
             <button
               type="button"

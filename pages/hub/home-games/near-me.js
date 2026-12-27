@@ -1,3 +1,4 @@
+import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
 // ═══════════════════════════════════════════════════════════════════════
@@ -24,9 +25,7 @@
 //  ─────────────
 //    - Only is_active=true AND is_private=false groups come back.
 //    - Private groups are invisible to non-members.
-//    - Lat/lng returned are jittered (Phase 2 jitterCoord). Exact host
-//      address is only revealed to confirmed RSVPs (Phase 11 approval
-//      flow) — not here.
+//    - General area only. Players contact the host directly for the address.
 // ═══════════════════════════════════════════════════════════════════════
 
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
@@ -244,6 +243,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       const token = await Promise.resolve(getAccessToken()).catch(() => null);
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
+      const found = await discoverPages(async offset => {
+      params.set('offset', String(offset));
       const res = await fetch(`/api/public/home-games/discover?${params.toString()}`, {
         signal: ac.signal,
         headers,
@@ -260,8 +261,10 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       if (!isJson) throw new Error('Home Games Could Not Be Loaded Right Now. Please Try Again.');
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Discover Failed');
+      return json;
+      });
       if (seq !== searchSeqRef.current) return; // superseded by a newer search
-      setGroups((json.groups || []).map(row => ({ ...row, ...listingFields(row),
+      setGroups(found.map(row => ({ ...row, ...listingFields(row),
         default_game_type: row.next_game_type || row.default_game_type, default_stakes: row.next_game_stakes || row.default_stakes })));
       setStatus('ready');
     } catch (e) {
@@ -700,7 +703,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                             color: '#38BDF8',
                           }}
                         >
-                          Address Access Set By Host
+                          General Location · Contact The Host Directly For The Address
                         </span>
                         <Link
                           href={`/hub/commander/home-games/${encodeURIComponent(String(g.id))}`}

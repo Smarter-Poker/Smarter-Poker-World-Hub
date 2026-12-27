@@ -19,7 +19,7 @@
  *      buy_in, starting_stack, structure,
  *      scheduled_date, start_time, scheduled_at_iso,
  *      entries_cap, rsvp_yes, status (host mode only),
- *      address, neighborhood (public mode if visibility allows)
+ *      neighborhood only (the host handles address requests)
  *    }
  *
  *  Or the public-API shape from `upcoming_games` where each row has
@@ -54,7 +54,6 @@ function normalizeTournament(t) {
     entries_cap: t.entries_cap ?? t.max_players ?? null,
     rsvp_yes: typeof t.rsvp_seats === 'number' ? t.rsvp_seats : typeof t.rsvp_yes === 'number' ? t.rsvp_yes : 0,
     status: t.status || 'scheduled',
-    address: t.address || null,
     neighborhood: t.neighborhood || null,
   };
 }

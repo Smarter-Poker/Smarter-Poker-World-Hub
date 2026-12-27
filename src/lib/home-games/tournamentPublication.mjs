@@ -2,10 +2,14 @@
 // persisted schedule before adding any unconfirmed occurrence again.
 export async function submitHomeGameOccurrence(fetchImpl, payload, token, operationId) {
   try {
+    const event = { ...payload };
+    delete event.location_notes;
+    delete event.notes_for_attendees;
     const response = await fetchImpl('/api/commander/home-games/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Idempotency-Key': operationId },
-      body: JSON.stringify(payload),
+      // A saved draft from an older client may still have a residential address.
+      body: JSON.stringify({ ...event, address: null }),
     });
     const body = await response.json();
     if (response.ok && typeof body?.event?.id === 'string'

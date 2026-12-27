@@ -8,9 +8,8 @@ export default function PlayerSchedule({events,groups,userId,dashboard=false,foc
   const [planner,plan]=useState(null);
   useEffect(()=>{
     if (!focus) return;
-    const map=focus.action==='map';
-    plan(map?focus.id:null);
-    select(map?null:focus.id);
+    plan(null);
+    select(focus.id);
     document.getElementById('night-'+focus.id)?.scrollIntoView({block:'start'});
   },[focus]);
   const items = dashboard ? events : playerSchedule(events);
@@ -38,7 +37,7 @@ export default function PlayerSchedule({events,groups,userId,dashboard=false,foc
         <div className="mt-2 flex flex-wrap gap-2" data-schedule-actions>
           {userId && <button type="button" className="cmd-btn cmd-btn-primary" aria-expanded={selected===e.id} onClick={()=>select(selected===e.id?null:e.id)}>{selected===e.id?'Hide Seats':dashboard && e.spot?'Ticket And Check-In':dashboard && e.queue?'Review Waiting List':'RSVP And Pick A Seat'}</button>}
           {dashboard && <button type="button" className="cmd-btn" aria-expanded={planner===e.id}
-            onClick={()=>plan(planner===e.id?null:e.id)}>{planner===e.id?'Hide Directions':'Arrival And Directions'}</button>}
+            onClick={()=>plan(planner===e.id?null:e.id)}>{planner===e.id?'Hide Planner':'Game Planner'}</button>}
           {dashboard && e.host_id && e.host_id!==userId && <a className="cmd-btn" href={'/hub/messenger?recipientId='+encodeURIComponent(e.host_id)+'&recipientName=Host'}>Message Host</a>}
           <a className="cmd-btn" href={url}>{group?.club_code ? 'View Lineup' : 'View Game'}</a>
           {file && <a className="cmd-btn" href={'data:text/calendar;charset=utf-8,'+encodeURIComponent(file)} download="home-game.ics">Add To Calendar</a>}

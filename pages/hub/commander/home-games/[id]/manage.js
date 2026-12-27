@@ -73,6 +73,7 @@ export default function ManageHomeGamePage() {
   const [tournamentModal, setTournamentModal] = useState({ open: false, mode: 'create', target: null });
   const [eventRsvps, setEventRsvps] = useState([]);
   const [rsvpLoading, setRsvpLoading] = useState(false);
+  const [socialPageId, setSocialPageId] = useState(null);
   const [pageSlug, setPageSlug] = useState(null);
   const [actionDialog, setActionDialog] = useState(null);
   const [actionDialogBusy, setActionDialogBusy] = useState(false);
@@ -168,17 +169,19 @@ export default function ManageHomeGamePage() {
       const [page, trn, savers] = await Promise.all([
         asked(supabase
           .from('social_pages')
-          .select('slug')
+          .select('id, slug, is_public')
           .eq('linked_entity_type', 'home_group')
           .eq('linked_entity_id', g.id)
           .eq('page_type', 'home_game')
-          .eq('is_public', true)
           .maybeSingle()),
         asked(supabase.rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true })),
         asked(supabase.rpc('hg_group_savers', { p_group: id })),
       ]);
       if (retired()) return;
-      if (!page.error) setPageSlug(page.data?.slug || null);
+      if (!page.error) {
+        setPageSlug(page.data?.is_public ? page.data.slug : null);
+        setSocialPageId(page.data?.id || null);
+      }
       const read = {
         tournaments: !trn.error && Array.isArray(trn.data),
         audience: !savers.error && Array.isArray(savers.data?.savers),
@@ -433,7 +436,7 @@ export default function ManageHomeGamePage() {
               currentUserId={currentUserId} isGroupStaff={isGroupStaff} router={router}
               fetchData={fetchData} requestAction={requestAction} />
           )}
-          {activeTab === 'saves' && <AudienceTab audience={audience} unread={unread.audience} fetchData={fetchData} />}
+          {activeTab === 'saves' && <AudienceTab socialPageId={socialPageId} audience={audience} unread={unread.audience} fetchData={fetchData} />}
           {activeTab === 'settings' && (
             <SettingsTab id={id} group={group} setGroup={setGroup} savedGroup={savedGroup} members={members} isGroupOwner={isGroupOwner}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}

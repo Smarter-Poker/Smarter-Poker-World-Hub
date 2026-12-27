@@ -339,7 +339,7 @@ async function dispatchFollowNotification(supabase, { page, follower_user_id, pe
         const followerName = profile?.display_name || profile?.username || 'Someone';
 
         const gameName = groupRow?.name || page.name || 'Your Home Game';
-        const manageUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(page.slug)}`;
+        const manageUrl = `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(page.linked_entity_id)}/manage?tab=saves`;
         const titleText = pending
             ? `${followerName} Wants To Follow ${gameName}`
             : `${followerName} Is Now Following ${gameName}`;

@@ -88,11 +88,11 @@ function Schedule({userId}) {
       <p>{next.name} · {next.scheduled_date} · {next.start_time?.slice(0,5)} {next.zone}</p>
       <p>{next.game_type?.toUpperCase()} {next.stakes} · {next.coming} Coming · {next.friends} {next.friends===1?'Friend':'Friends'} At The Tables</p>
       {next.spot && <p>Table {next.spot.table} · Seat {next.spot.seat}</p>}
+      {next.host_id!==userId && <p>Contact The Host Directly For The Address.</p>}
       <div className={styles.groups}>
         <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'table'});}}>View Table</button>
-        <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'map'});}}>Get Directions</button>
         {next.spot?.status==='reserved' && !next.arrived && <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'eta'});}}>I’m On My Way</button>}
-        {next.host_id && next.host_id!==userId && <a href={'/hub/messenger?recipientId='+encodeURIComponent(next.host_id)+'&recipientName=Host'}>Message Host</a>}
+        {next.host_id && next.host_id!==userId && <a href={'/hub/messenger?recipientId='+encodeURIComponent(next.host_id)+'&recipientName=Host'}>Contact Host</a>}
       </div>
     </article>}
     <Invitations list={invitations} refresh={refresh}/>

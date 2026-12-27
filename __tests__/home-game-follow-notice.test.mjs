@@ -10,7 +10,7 @@ import { loadRoute, routeSource } from './helpers/route-harness.mjs';
 const pages = { friday: { id: 'page-1', slug: 'friday', name: 'Friday', page_type: 'home_game', is_public: true, linked_entity_id: 'g1', follower_count: 0 },
   sunday: { id: 'page-2', slug: 'sunday', name: 'Sunday', page_type: 'home_game', is_public: true, linked_entity_id: 'g2', follower_count: 0 } };
 
-function database() {
+function database(queue = false) {
   const notices = [];
   const from = table => {
     const where = [];
@@ -23,6 +23,7 @@ function database() {
       }));
       if (table === 'social_pages') return pick(Object.values(pages));
       if (table === 'commander_home_groups') return pick([{ id: 'g1', owner_id: 'host', name: 'Friday' }, { id: 'g2', owner_id: 'host', name: 'Sunday' }]);
+      if (queue && table === 'social_page_followers') return pick([{id:'r1',page_id:'page-1',status:'pending',user_id:'ana'}, {id:'r2',page_id:'page-1',status:'approved',user_id:'lee'}]);
       if (table === 'profiles') return [{ display_name: 'Ana Rivers' }];
       if (table === 'notifications') return pick(notices);
       return [];
@@ -60,10 +61,31 @@ test('following a second page of the same host is its own news, and a repeat is 
   await follow('friday');
   await follow('friday');
   await follow('sunday');
+  assert.equal(notices[0].link, 'https://smarter.poker/hub/commander/home-games/g1/manage?tab=saves');
   assert.deepEqual(notices.map(notice => notice.data.page_id), ['page-1', 'page-2']);
 });
 
 test('the notice names its type once', async () => {
   const source = await routeSource('pages/api/public/home-games/[slug]/follow.js');
   assert.equal(source.match(/type: 'home_game_new_follower'/g).filter(Boolean).length, 2, 'one bell row and one push payload');
+});
+
+test('only verified staff see pending requests and public lists still contain approved rows only', async () => {
+  const { client } = database(true);
+  const { default: handler } = await loadRoute('pages/api/social/pages/follow.js', {
+    imports: {
+      supabaseServerClient: { createClient: () => client },
+      'auth-middleware': { optionalAuth: async req => ({id:req.viewer}), requireAuth: async () => null },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: {read:1} },
+      apiErrorHandler: { reportApiError: () => {} },
+      socialFollowPrivacy: { homeGameFollowContext: async (_db,_page,user) => ({ homeGame:true,staff:user==='host',public:true }), publicHomeGameFollowPage:p=>p },
+    },
+    globals: {process:{env:{SUPABASE_SERVICE_ROLE_KEY:'fixture',NEXT_PUBLIC_SUPABASE_URL:'https://fixture.invalid'}}},
+  });
+  for (const [viewer,queue,status,ids] of [['ana','pending',403,[]],['host','pending',200,['r1']],['ana','',200,['r2']]]) {
+    const res = {setHeader(){},status(n){this.code=n;return this;},json(body){this.body=body;}};
+    await handler({method:'GET',headers:{},viewer,query:{page_id:'page-1',queue}},res);
+    assert.equal(res.code,status);
+    assert.deepEqual(Array.from(res.body.data || [],row=>row.id),ids);
+  }
 });

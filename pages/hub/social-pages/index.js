@@ -319,7 +319,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
     const [trendingPages, setTrendingPages] = useState([]);
     // #2: Category filter
     const [categoryFilter, setCategoryFilter] = useState(() => {
-        if (typeof window !== 'undefined') return localStorage.getItem('sp_cat_filter') || 'all';
+        if (typeof window !== 'undefined') return localStorage.getItem('sp_cat_filter') === 'home game' ? 'all' : localStorage.getItem('sp_cat_filter') || 'all';
         return 'all';
     });
 
@@ -744,11 +744,11 @@ export default function SocialPagesHub({ initialPages = [] }) {
                         display: 'flex', gap: 6, overflowX: 'auto', WebkitOverflowScrolling: 'touch',
                     }}>
                         {CATEGORIES.map(cat => (
-                            <button key={cat.key} onClick={() => setCategoryFilter(cat.key)} aria-label={`Category: ${cat.label}`} style={{
+                            <button key={cat.key} onClick={() => cat.key === 'home game' ? router.push('/hub/home-games') : setCategoryFilter(cat.key)} aria-label={`Category: ${cat.label}`} style={{
                                 padding: '4px 12px', borderRadius: 14, fontSize: 12, fontWeight: 500,
                                 cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
                                 border: categoryFilter === cat.key ? 'none' : `1px solid ${C.border}`,
-                                background: categoryFilter === cat.key ? 'linear-gradient(135deg, #667eea, #764ba2)' : 'transparent',
+                                background: categoryFilter === cat.key ? 'linear-gradient(180deg, #195699, #071d39)' : 'transparent',
                                 color: categoryFilter === cat.key ? '#fff' : C.textSec,
                                 transition: 'all 0.2s',
                             }}>

@@ -115,7 +115,7 @@ export default function CityWeekendTournamentsPage({ state, city, tournaments, r
         {
           name: `Commander Home Games In ${state.name}`,
           href: `/hub/home-games/in/${state.code.toLowerCase()}`,
-          meta: 'Address Revealed After Host Approval',
+          meta: 'General Location · Contact The Host Directly For The Address',
         },
       ]}
     />

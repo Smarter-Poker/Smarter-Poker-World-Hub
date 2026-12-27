@@ -798,7 +798,7 @@ export default function HomeGameDetailPage() {
           const seatsTxt = nextEv?.max_players
             ? ` Next Game: ${nextEv.rsvp_seats ?? nextEv.rsvp_yes ?? 0}/${nextEv.max_players} Seats.`
             : '';
-          return `${group?.name || 'Poker Home Game'}${place ? ` In ${place}` : ''}.${gameType}${stakes}.${seatsTxt} Exact Address Revealed After Host Approval.`.slice(0, 300);
+          return `${group?.name || 'Poker Home Game'}${place ? ` In ${place}` : ''}.${gameType}${stakes}.${seatsTxt} Contact The Host Directly For The Address.`.slice(0, 300);
         })()}
         ogImage={group?.cover_photo_url || group?.profile_photo_url || undefined}
         canonical={id ? `/hub/commander/home-games/${encodeURIComponent(String(id))}` : undefined}

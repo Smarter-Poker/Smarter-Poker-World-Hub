@@ -1,0 +1,16 @@
+.queue {
+  color: #f4f9ff;
+  border: 1px solid #7596b9;
+  background: linear-gradient(165deg,#163457,#071a33 42%,#030d1c);
+  box-shadow: inset 0 1px #d1eaff66,0 6px 16px #0007;
+  border-radius: 16px;
+  padding: 12px;
+  margin-block: 12px;
+}
+.queue header,.queue div {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.queue div {border-top:1px solid #507395;padding-block:8px}
+.queue span,.queue strong {flex:1 1 100px;overflow-wrap:anywhere}
+.queue button {min-height:44px;padding-inline:12px;color:#fff;border:1px solid #96b3ce;background:linear-gradient(#254769,#071425);border-radius:10px;font-weight:700}
+.queue div button:first-of-type {background:linear-gradient(#175fc1,#06336b)}
+.queue button:disabled {opacity:.65}
+.queue button:focus-visible {outline:3px solid #9edfff}
