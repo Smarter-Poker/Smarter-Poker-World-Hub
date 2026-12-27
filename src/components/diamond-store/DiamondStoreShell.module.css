@@ -970,12 +970,12 @@
 
 /* Feather inside each atlas cell so the painted sprite dividers never enter the product. */
 .clubProductAtlas {
+  composes: cutout from './ClubProductArt.module.css';
   position: absolute;
   inset: 0 auto auto 50%;
   height: 100%;
   aspect-ratio: 1;
   transform: translateX(-50%) scale(1.08);
-  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 99%);
   background-image: url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp');
   background-image: image-set(
     url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') type('image/webp'),
@@ -1368,7 +1368,7 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
 }
 
 .dialogProductAtlas {
-  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 99%);
+  composes: cutout from './ClubProductArt.module.css';
   background: url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') no-repeat;
   background-image: image-set(
     url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') type('image/webp'),
@@ -1701,14 +1701,8 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.clubWallet .storeIntroBalance > span::before {
-  content: '';
-  width: 26px;
-  height: 24px;
-  background: url('/images/smarterdesign/store-sections/diamonds.webp') center / contain no-repeat;
-}
 .root .clubItemGrid .clubItemCard {
-  background: linear-gradient(150deg,#102942,#071526 59%,#040e1c) !important;
+  background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%) !important;
   border: 1px solid #587696 !important;
   border-radius: 16px !important;
   box-shadow: inset 0 1px 1px #f4ffff88, inset 0 -2px 3px #030d1b, 0 5px 14px #0009 !important;
@@ -1716,8 +1710,7 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
 .root .clubItemCard .clubProductMedia {
   aspect-ratio:1.45;
   max-height:230px;
-  background:radial-gradient(ellipse at 50% 78%,#184a7b 0%,transparent 55%),
-    linear-gradient(180deg,#11294066,#020c18 78%,#061827) !important;
+  background:linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) !important;
   border:none;
 }
 .root .clubItemCard .clubItemCategory {

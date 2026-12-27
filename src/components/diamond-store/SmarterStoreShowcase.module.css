@@ -698,16 +698,14 @@
   gap: 6px;
   font-size: clamp(15px, 1.7vw, 18px);
   line-height: 1.1;
-  background: radial-gradient(ellipse at 50% 70%, #245280 0%, transparent 62%),
-    linear-gradient(172deg,#163354,#081b31 47%,#030d1d 82%,#102a4a) !important;
+  background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) !important;
   border: 1px solid #7491b3 !important;
   border-radius: 14px !important;
   box-shadow: inset 0 1px 1px #edfaffaa, inset 0 -3px 4px #010917, 0 4px 9px #0008 !important;
 }
 .club-shop.showcase .tabs .tab[aria-current='page'] {
   border-color: #99dbff !important;
-  background: radial-gradient(ellipse at 50% 69%,#1e98ff 0%,transparent 63%),
-    linear-gradient(170deg,#0956b3,#042d69 45%,#021935 82%,#0d5bad) !important;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) !important;
   box-shadow: inset 0 1px 1px white, inset 0 -3px 7px #168bff, 0 4px 10px #007cff44 !important;
 }
 .club-shop.showcase .tabs .sectionArt {

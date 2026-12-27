@@ -4768,6 +4768,7 @@ export default function DiamondStorePage({
                   <div className={shellStyles.clubWallet}>
                     <p className={shellStyles.storeIntroBalance}>
                       <span>
+                        <img src="/images/smarterdesign/store-sections/diamonds.webp" width="26" height="24" alt="" />
                         {storeBalance !== null
                           ? `${storeBalance.toLocaleString()} Diamonds`
                           : clubShopAuthPending || clubShopLoading

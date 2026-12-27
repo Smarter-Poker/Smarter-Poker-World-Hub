@@ -1029,8 +1029,12 @@ test('Store and account changes restore the complete Club Shop with one shared s
 test('Club products exclude the painted atlas dividers across list, review and detail', () => {
   const shell = read('src/components/diamond-store/DiamondStoreShell.module.css');
   for (const selector of ['clubProductAtlas', 'dialogProductAtlas']) {
-    assert.match(shell, new RegExp('\\.' + selector + '\\s*\\{[^}]*mask-image: radial-gradient'));
+    assert.match(shell, new RegExp('\\.' + selector + '\\s*\\{[^}]*composes: cutout from'));
   }
+  const mask = read('src/components/diamond-store/ClubProductArt.module.css');
+  assert.match(mask, /mask-image: radial-gradient\(ellipse closest-side, black 70%, transparent 99%\)/);
+  assert.doesNotMatch(mask, /background|border|outline/);
+  assert.match(read('src/components/store/MarketplaceDetailExperience.module.css'), /clubCrop\s*\{[^}]*composes: cutout from/);
   const detail = read('src/components/store/MarketplaceDetailExperience.jsx');
   assert.match(detail, /header\?\.art === 'store-club-shop' \? styles.clubCrop/);
   assert.equal(detail.match(/\$\{clubCrop\}/g)?.length, 3);

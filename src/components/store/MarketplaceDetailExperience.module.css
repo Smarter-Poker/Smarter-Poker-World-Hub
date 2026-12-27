@@ -564,5 +564,5 @@
 
 /* Exclude the painted dividers from every Club Shop atlas view. */
 .clubCrop {
-  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 99%);
+  composes: cutout from '../diamond-store/ClubProductArt.module.css';
 }
