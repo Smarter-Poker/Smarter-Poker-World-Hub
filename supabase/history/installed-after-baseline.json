@@ -3331,6 +3331,12 @@
       "sha256": "0145a0eee238d2676b996d8a906b469c48a77689f7b729eb93c7693e4fcee4e9",
       "installedVersion": "20261227180357",
       "installedName": "micro_task_set_partner_kill"
+    },
+    {
+      "path": "supabase/migrations/20261227192500_weekly_games_digest.sql",
+      "sha256": "faccbae398e71906a365a704a82e35d3167082c579ac075a10706cb3ec671ea8",
+      "installedVersion": "20261227192111",
+      "installedName": "weekly_games_digest"
     }
   ]
 }

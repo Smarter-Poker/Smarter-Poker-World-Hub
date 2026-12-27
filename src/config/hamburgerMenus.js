@@ -350,6 +350,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Reels', '/hub/reels?category=for-you', MenuIcons.video),
             createMenuItem.navigation('News', '/hub/news'),
             createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby'),
+            createMenuItem.navigation('Weekly Games', '/hub/weekly-games'),
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Session History', '/hub/session-history'),
             createMenuItem.navigation('Odds Calculator', '/hub/poker-tools'),
@@ -1142,6 +1143,7 @@ export const MENU_CONFIGS = {
             createMenuItem.divider(),
             createMenuItem.section('Quick Links'),
             createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby'),
+            createMenuItem.navigation('Weekly Games', '/hub/weekly-games'),
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Promotions', '/hub/promotions')
         ],

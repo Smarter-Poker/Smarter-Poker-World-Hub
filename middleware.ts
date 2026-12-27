@@ -96,6 +96,10 @@ const AUTH_ALWAYS_ALLOW = [
   // CAN-SPAM 15 U.S.C. § 7704(a)(3) requires opt-out & preference routes to remain reachable from every jurisdiction including restricted US states
   '/api/news/subscribe',
   '/api/retention/unsubscribe',
+  '/api/retention/weekly-games-unsubscribe',
+  '/api/retention/weekly-games-confirm',
+  '/api/retention/weekly-games-subscribe',
+  '/hub/weekly-games',
   '/api/news/email-image',
   '/api/news/wire-rss',
   '/api/news/calendar-ics',
