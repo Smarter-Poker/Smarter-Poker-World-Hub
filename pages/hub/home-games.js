@@ -75,6 +75,7 @@ import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 
 const PAGE_SIZE = 12;
 
@@ -1103,6 +1104,12 @@ export default function HomeGamesPage() {
                     context="hub-home-games"
                     title="Request Seats, Save Local Home Games & Host Your Own Poker Night Free"
                     redirectPath="/hub/home-games"
+                />
+                <HomeGameSeoFooterKit
+                    canonicalPath="/hub/home-games"
+                    title="Poker Home Games Directory & Club Commander Software"
+                    slug="hub-home-games"
+                    includeUnlockGate={false}
                 />
             </div>
             <FaqSection faqs={HOME_GAMES_FAQS} />
