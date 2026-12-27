@@ -28,7 +28,7 @@ export default function HomeGameHostGuide() {
   return <>
     <SEOHead title={HOST_GUIDE_TITLE + ' | Smarter.Poker'} description={HOST_GUIDE_DESCRIPTION} canonical={'https://smarter.poker' + HOST_GUIDE_PATH} />
     <Head>
-      <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Games Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
+      <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Host Guide RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(howTo).replace(/</g, '\\u003c') }} />
     </Head>

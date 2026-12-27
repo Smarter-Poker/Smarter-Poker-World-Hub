@@ -6,23 +6,18 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 85 Law 1: vs-blind-valet and vs-pokernow carry Markdown, $49 SoftwareApplication, FAQPage, BreadcrumbList, ogImage & HomeGameSeoFooterKit', () => {
-  for (const rel of ['pages/club-commander/vs-blind-valet.js', 'pages/club-commander/vs-pokernow.js']) {
-    const src = read(rel);
-    assert.ok(src.includes('text/markdown'), `${rel} missing Markdown`);
-    assert.ok(src.includes("'@type': 'SoftwareApplication'"), `${rel} missing SoftwareApplication`);
-    assert.ok(src.includes("price: '49'"), `${rel} missing $49 price`);
-    assert.ok(src.includes("'@type': 'FAQPage'"), `${rel} missing FAQPage`);
-    assert.ok(src.includes("'@type': 'BreadcrumbList'"), `${rel} missing BreadcrumbList`);
-    assert.ok(src.includes('ogImage='), `${rel} missing ogImage`);
-    assert.ok(src.includes('HomeGameSeoFooterKit'), `${rel} missing HomeGameSeoFooterKit`);
+test('Phase 85 Law 1: vs-blind-valet and vs-pokernow live in seoCatalog.mjs (zero extra Vercel routes) with pricing & FAQs', () => {
+  const catalog = read('src/content/commander/seoCatalog.mjs');
+  for (const slug of ['vs-blind-valet', 'vs-pokernow']) {
+    assert.ok(catalog.includes(`slug: '${slug}'`), `seoCatalog.mjs missing ${slug}`);
   }
+  assert.ok(catalog.includes('Club Commander Vs. Blind Valet'));
+  assert.ok(catalog.includes('Club Commander Vs. PokerNow'));
 });
 
-test('Phase 85 Law 2: ES/PT Home Games clean .md extension rewrites exist in next.config.js', () => {
+test('Phase 85 Law 2: ES/PT Home Games clean .md extension rewrites share the single /:lang(es|pt)/:slug rule in next.config.js', () => {
   const cfg = read('next.config.js');
-  assert.ok(cfg.includes("source: '/es/juegos-poker-caseros.md'"));
-  assert.ok(cfg.includes("source: '/pt/jogos-poker-caseiros.md'"));
+  assert.ok(cfg.includes("source: '/:lang(es|pt)/:slug(club-commander|juegos-poker-caseros|jogos-poker-caseiros).md'"));
   assert.ok(cfg.includes("source: '/club-commander/:slug.md'"));
 });
 

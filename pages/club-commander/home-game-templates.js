@@ -236,7 +236,7 @@ export default function HomeGameTemplatesPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=TEMPLATES&statValue=5+FREE+SHEETS`}
       />
       <Head>
-        <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Games Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
+        <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Templates RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
