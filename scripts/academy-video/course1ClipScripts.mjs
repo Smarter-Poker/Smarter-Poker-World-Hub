@@ -465,9 +465,9 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         'Afterwards, Write Down One Hand Where That Habit Mattered.',
       ]),
       frame('Help Is Always Available', [
-        { type: 'tiles', items: [{ label: 'Free, Confidential Help', value: '1-800-GAMBLER', tone: 'cyan' }] },
+        { type: 'tiles', items: [{ label: 'Free, Confidential Help', value: '1-800-MY-RESET', tone: 'cyan' }] },
       ], [
-        'Keep Poker Fun, And Remember 1-800-GAMBLER Is Always There If You Need Help.',
+        'In The U.S., Call Or Text One Eight Hundred, Six Nine Seven, Three Seven Three Eight.',
       ]),
     ],
   },

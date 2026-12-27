@@ -331,6 +331,8 @@ const EXISTING_TERM_LABELS = Object.freeze({
     'pages/hub/settings.js': ["' · Free VIP Month'"],
     'pages/hub/vip-membership/manage.js': ["return 'Free VIP Month'", 'Your free VIP month ends on its own'],
     'pages/hub/diamond-store.js': ['Your Free VIP Runs Until'],
+    // The $1 card, shown once to a member whose own free month is over (Dan, 2026-12-26).
+    'src/lib/store/vipWeekOffer.mjs': ["title = 'Your Free VIP Month Has Ended'"],
 });
 const COPY_FILES = [
     ...APP_FILES,

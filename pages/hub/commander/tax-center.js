@@ -26,6 +26,8 @@ import {
 import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 
 const SENSITIVE_TIN_KEYS = [
   'tin',
@@ -146,7 +148,7 @@ function formatUsd(amount, signed = false) {
   return `$${absFormatted}`;
 }
 
-function normalizeTaxStatement(raw, fallbackYear) {
+export function normalizeTaxStatement(raw, fallbackYear) {
   const root = raw?.data && typeof raw.data === 'object' ? raw.data : (raw || {});
   const summary = (root.summary && typeof root.summary === 'object')
     ? root.summary
@@ -257,8 +259,16 @@ function normalizeTaxStatement(raw, fallbackYear) {
       })
     : [];
 
+  const resolvedNetCents = (summary.net_cents != null && Number.isFinite(Number(summary.net_cents)))
+    ? Math.round(Number(summary.net_cents))
+    : (root.totals?.net_cents != null && Number.isFinite(Number(root.totals.net_cents)))
+      ? Math.round(Number(root.totals.net_cents))
+      : Math.round(netWinLoss * 100);
+  const resolvedPlayerId = root.player_id || summary.player_id || null;
+
   return {
     year: Number(root.year ?? fallbackYear) || fallbackYear,
+    player_id: resolvedPlayerId,
     player_name: root.player_name || root.display_name || null,
     generated_at: root.generated_at || null,
     verification_code:
@@ -267,7 +277,13 @@ function normalizeTaxStatement(raw, fallbackYear) {
       || root.cpa_verification_code
       || root.hmac_code
       || null,
+    verification_query: root.verification_query || null,
     signature_digest: root.signature_hmac || root.digest || root.statement_hash || null,
+    net_cents: resolvedNetCents,
+    totals: {
+      ...(root.totals && typeof root.totals === 'object' ? root.totals : {}),
+      net_cents: resolvedNetCents,
+    },
     cash_buyins: cashBuyins,
     cash_cashouts: cashCashouts,
     cash_net: cashNet,
@@ -283,8 +299,25 @@ function normalizeTaxStatement(raw, fallbackYear) {
   };
 }
 
+export function buildTaxVerifySearchParams({ year, code, statement }) {
+  const params = new URLSearchParams({
+    year: String(year),
+    verify_code: String(code),
+    verification_code: String(code),
+  });
+  if (statement?.player_id) {
+    params.set('player_id', String(statement.player_id));
+  }
+  const netCentsVal = statement?.totals?.net_cents ?? statement?.net_cents;
+  if (netCentsVal != null && Number.isFinite(Number(netCentsVal))) {
+    params.set('net_cents', String(Math.round(Number(netCentsVal))));
+  }
+  return params;
+}
+
 export default function PlayerTaxCenterPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [csvBusy, setCsvBusy] = useState(false);
   const [banner, setBanner] = useState(null);
@@ -409,11 +442,18 @@ export default function PlayerTaxCenterPage() {
     try {
       const token = await resolveBearerToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const currentStmt = statement || normalizeTaxStatement({}, selectedYear);
+      const verifyParams = buildTaxVerifySearchParams({
+        year: selectedYear,
+        code: cleaned,
+        statement: currentStmt,
+      });
       let res = await fetch(
-        `/api/commander/player/tax-statement?year=${encodeURIComponent(selectedYear)}&verify_code=${encodeURIComponent(cleaned)}&verification_code=${encodeURIComponent(cleaned)}`,
+        `/api/commander/player/tax-statement?${verifyParams.toString()}`,
         { headers, cache: 'no-store' }
       );
       if (res.status === 405) {
+        const netCentsBody = currentStmt?.totals?.net_cents ?? currentStmt?.net_cents;
         res = await fetch('/api/commander/player/tax-statement', {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
@@ -422,14 +462,22 @@ export default function PlayerTaxCenterPage() {
             year: selectedYear,
             verify_code: cleaned,
             verification_code: cleaned,
+            ...(currentStmt?.player_id ? { player_id: currentStmt.player_id } : {}),
+            ...(netCentsBody != null && Number.isFinite(Number(netCentsBody))
+              ? { net_cents: Math.round(Number(netCentsBody)) }
+              : {}),
           }),
         });
       }
       const json = await res.json().catch(() => ({}));
       const payload = json?.data || json || {};
 
-      if (typeof payload.verified === 'boolean' || typeof payload.valid === 'boolean') {
-        const isValid = Boolean(payload.verified ?? payload.valid);
+      if (
+        typeof payload.authentic === 'boolean'
+        || typeof payload.verified === 'boolean'
+        || typeof payload.valid === 'boolean'
+      ) {
+        const isValid = Boolean(payload.authentic ?? payload.verified ?? payload.valid);
         setLookupResult({
           valid: isValid,
           code: cleaned,
@@ -502,12 +550,16 @@ export default function PlayerTaxCenterPage() {
                 <FileText className="w-6 h-6 text-[#86DAFF]" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold">Certified Tax &amp; Voucher Center</h1>
+                <h1 className="text-xl sm:text-2xl font-bold">{t('tax_center_title')}</h1>
               </div>
             </div>
           </header>
 
           <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+            <div className="flex justify-end print:hidden">
+              <PlayerLocaleSwitcher />
+            </div>
+
             {/* Year Selector + Export Actions */}
             <section className="cmd-panel p-4 space-y-4 print:hidden" aria-label="Tax Year And Export Controls">
               <div className="flex items-center justify-between gap-3 flex-wrap">

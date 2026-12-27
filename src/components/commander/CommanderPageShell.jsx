@@ -63,12 +63,14 @@ const SCENES = [
   ['/hub/commander/squads/[id]', 'training-multiway-preflop'],
   ['/hub/commander/tax-center', 'tax'],
   ['/hub/commander/tournament', 'training-tournaments'],
+  ['/hub/commander/tournament-hub', 'tool-mtt-grind-planner'],
   ['/hub/commander/tournament/[id]/clock', 'tournament-calendar'],
   ['/hub/commander/tournament/[id]/register', 'preflop-tutorial'],
   ['/hub/commander/tournaments', 'poker_mtt'],
   ['/hub/commander/venue', 'pnm-venues'],
   ['/hub/commander/venues', 'pnm-map'],
   ['/hub/commander/venues/[id]', 'pnm-venues'],
+  ['/hub/commander/vip-rsvp', 'vip'],
   ['/hub/commander/waitlist', 'pnm-live'],
 ];
 

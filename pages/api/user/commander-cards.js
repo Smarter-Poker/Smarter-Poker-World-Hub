@@ -3,7 +3,7 @@
  *
  * Returns the signed-in player's linked Club Commander memberships (`commander_members`
  * where `user_id = auth.uid()`) along with their authoritative `CMD-...` `qr_code`
- * (or `member_number` fallback — never `member.id` UUID and never client-fabricated
+ * (or `member_number` fallback - never `member.id` UUID and never client-fabricated
  * base64 JSON) so `/hub/commander/player-card` renders a real scannable QR code
  * accepted by front-desk, kiosk, cage, and dealer scanners.
  */

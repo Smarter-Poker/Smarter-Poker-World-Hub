@@ -36,7 +36,7 @@ The optional Suggested For You profile is stored in `offerwall_player_profile`. 
 
 A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.
 
-`estimatedMinutes` is the partner's number, or the measured median, or `null`. Screens show no time for `null`, and it sorts last by time.
+`estimatedMinutes` is the measured median once five completions have a time, otherwise the partner's number, or `null`. A partner figure is labeled `Partner:`. Screens show no time for `null`, and it sorts last by time. Success rate follows the same rule: measured after ten starts, otherwise the partner figure labeled `Partner:`. The default list order is earnings per start from our data, or payout times likelihood when that sample is missing. Highest Pay still sorts by advertised Diamonds.
 
 ## Progress, alerts and streak
 
@@ -124,7 +124,7 @@ Offerwall.GG accepts GET and POST. The placement URL uses `user`, `tx`, `amount`
 - GemiAd: `GEMIAD_API_KEY`, `GEMIAD_SECRET_KEY`, `GEMIAD_PLACEMENT_ID_API`, `GEMIAD_ENABLED`. Feed `GET https://api.gemiwall.com/api/offers/static?placementId=&apiKey=`. Postback `/api/offerwall/gemiad`.
 - MyLead stays off while `MYLEAD_ENABLED=0`.
 - CPX Research stays off until `CPX_ENABLED=1`.
-- Torox stays off until `TOROX_ENABLED=1`. Campaigns API plus signed click redirect.
+- Torox stays off until `TOROX_ENABLED=1`. Campaigns API plus signed click redirect. When it is on, Torox offers stock `micro_task_offers` and `micro_task_providers`, then pass the same screening, cross-account matching and publication rules as every other catalog partner. An unreviewed Torox offer stays unpublished.
 - Prime Surveys stays off until `PRIMESURVEYS_ENABLED=1`. Needs `PRIME_SURVEYS_APP_KEY`. `PRIME_SURVEYS_API_TOKEN` is optional.
 - RevBoost / Bradium stays off until `BRADIUM_ENABLED=1`. Wall only: `BRADIUM_WALL_ID`, `BRADIUM_WHSEC`, `BRADIUM_PUBLISHER_ID`. Postback `/api/offerwall/bradium`.
 - RevBoost ClickGo postback stays off until `REVBOOST_ENABLED=1`. Postback `/api/offerwall/revboost`.

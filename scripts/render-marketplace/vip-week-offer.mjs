@@ -15,6 +15,7 @@ const OFFERS = [
   { name: 'ended', offer: { moment: 'ended', price: 'intro', endsAt: at(-5), recap } },
   { name: 'ended-nothing-used', offer: { moment: 'ended', price: 'intro', endsAt: at(-5), recap: { rabbitHunts: 0, timeBanks: 0, throwables: 0 } } },
   { name: 'day-14', offer: { moment: 'day_14', price: 'intro', endsAt: at(-150), recap } },
+  { name: 'month-ended', offer: { moment: 'month_ended', price: 'intro', endsAt: at(-5), recap: { rabbitHunts: 0, timeBanks: 0, throwables: 0 } } },
   { name: 'dollar-already-used', offer: { moment: 'ended', price: 'regular', endsAt: at(-5), recap } },
 ];
 

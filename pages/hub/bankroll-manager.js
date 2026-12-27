@@ -1612,7 +1612,7 @@ export default function BankrollManagerPage() {
     <PageTransition>
       
       <SEOHead
-        title="Bankroll Manager - Track Your Poker Profits"
+        title="Poker Bankroll Manager Session Log"
         description="Professional Bankroll Tracking For Poker Players. Monitor Sessions, Analyze Leaks, Track ROI, And Visualize Trends With Detailed Analytics And Variance Analysis."
         canonical="/hub/bankroll-manager"
         jsonLd={BANKROLL_SCHEMA}

@@ -416,7 +416,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'The reason is fairness. If you could push some chips forward, watch your opponent react and then reach back for more, you could fish for information. So a raise must be announced out loud first, or made in one motion.',
         ],
         bullets: [
-          'String bet (not allowed): pushing some chips forward, then going back to your stack for more without having said “raise.”',
+          'String bet (not allowed): pushing some chips forward, then going back to your stack for more without first declaring the full amount.',
           'Movie line, ruled a call: “I call your 10 and raise 20.” Once you say “call,” that is your action.',
           'Safest method: say “raise to 30” first. After that you may take a few trips to count out the chips.',
           'Silent method: count all 30 chips behind your cards first, then push them forward together in one smooth motion.',
@@ -610,7 +610,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         cards: {
           hero: ['7s', '6s'],
           board: ['9d', '8c', '5h', 'Kd', '2s'],
-          caption: 'Whoever shows first, the dealer reads the tabled cards. Say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, and the nine-high straight still wins you the pot.',
+          caption: 'Whoever shows first, the dealer reads the tabled cards. Say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, and the dealer still reads a nine-high straight. Another player with 7-6 would tie you.',
         },
       },
       {
@@ -679,7 +679,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Never mention cards you folded while the hand is still being played.',
           'Do not groan, slap the table or point at the board when it would have helped your folded hand.',
           'Never give advice to a friend during a hand, and never ask anyone for advice.',
-          'Even when players are all in, say nothing about the hands until the cards are turned over.',
+          'Even if the remaining players are all in and their cards are face up, keep your folded cards private until the hand ends.',
         ],
       },
       {
@@ -806,7 +806,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'House fees in private games, and calling the floor',
         paragraphs: [
-          'Before you sit in any private game, ask how the house fee works. Licensed cardrooms post their rake and cap it, for example 10% of each pot up to a maximum of 5 or 6 in a 1/2 game, or they post a fixed charge per half hour. Some private games take a percentage with no cap. Taking 10% of every big pot removes so many chips that even a skilled player can end up losing over time.',
+          'Before you sit in any private game, ask how the house fee works. Many cardrooms post a capped rake, for example 10% of each pot up to a maximum of 5 or 6 in a 1/2 game, or they post a fixed charge per half hour. Some private games take a percentage with no cap. Taking 10% of every big pot removes so many chips that even a skilled player can end up losing over time.',
           'If a dispute or a possible angle shoot happens at a cardroom table, do not argue with the other player or the dealer. Protect your cards, stay calm and ask: “Could we call the floor, please?” The floor supervisor is there to give a neutral ruling.',
         ],
         bullets: [
@@ -930,7 +930,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Many online tables let you choose an action before your turn, such as “Check/Fold.” Using it on a hand you would fold anyway keeps the game moving. Avoid “Call Any,” though: it can commit your entire stack if the amount to call equals or exceeds what you have left.',
         ],
         bullets: [
-          'Safe shortcut: choose “Fold” or “Check/Fold” in advance with hands you will not play.',
+          'If you plan to fold to any bet, “Check/Fold” keeps a free check available. Choose “Fold” only if you already face a bet and want to fold.',
           'Risky shortcut: avoid “Call Any” and “Raise Any.” Read the actual bet when your turn comes.',
           'Look for display settings that help, such as a deck with a different color for each suit, if the site offers one.',
         ],
@@ -1149,7 +1149,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Keep track of the pot',
         paragraphs: [
           'Online, the screen shows the pot. At a live table you keep track yourself. Do not try to count the pile in the middle. Add up each betting round as it closes.',
-          'Example at 1/2: the cutoff raises to 10, the button and the big blind call, and the small blind folds. The pot is 10 from each of those three players plus the small blind’s 1 chip: 31. On the flop the big blind checks, the cutoff bets 15, the button calls and the big blind folds, adding 30. That makes 61 going to the turn. At the table, being close is enough.',
+          'Example at 1/2: the cutoff raises to 10, the button calls, the small blind folds and the big blind calls. The pot is 10 from each of those three players plus the small blind’s 1 chip: 31. On the flop the big blind checks, the cutoff bets 15, the button calls and the big blind folds, adding 30. That makes 61 going to the turn. At the table, being close is enough.',
         ],
         bullets: [
           'Track the pot by adding each round: before the flop, then flop bets, then turn bets.',

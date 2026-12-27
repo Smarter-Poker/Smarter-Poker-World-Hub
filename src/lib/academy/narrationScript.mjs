@@ -302,6 +302,7 @@ const RESPELL = {
   en: [
     [/\bHold[’']em\b/gi, 'hold em'], [/\bSmarter\.Poker\b/g, 'Smarter Poker'],
     [/\bncpgambling\.org\/chat\b/gi, 'N C P gambling dot org slash chat'], [/\bpokerMath\.js\s*/g, ''],
+    [/\b1-800-MY-RESET\b/g, 'one eight hundred, six nine seven, three seven three eight'],
     [/\b1-800-GAMBLER\b/g, 'one eight hundred gambler'], [/\b800GAM\b/g, 'eight hundred G A M'],
     [/\be\.g\.,?/gi, 'for example,'], [/\bi\.e\.,?/gi, 'that is,'], [/\bvs\.?(?=\s)/gi, 'versus'], [/\betc\./gi, 'and so on.'],
     [/\b[Cc]-[Bb]et/g, 'C bet'], [/\bEV\(([^)]+)\)/g, 'E V of $1'],
@@ -309,6 +310,7 @@ const RESPELL = {
   es: [
     [/\bHold[’']em\b/gi, 'hold em'], [/\bSmarter\.Poker\b/g, 'Smarter Poker'],
     [/\bncpgambling\.org\/chat\b/gi, 'ene ce pe gambling punto org barra chat'], [/\bpokerMath\.js\s*/g, ''],
+    [/\b1-800-MY-RESET\b/g, 'uno ochocientos, seis nueve siete, tres siete tres ocho'],
     [/\b1-800-GAMBLER\b/g, 'uno ochocientos gambler'], [/\b800GAM\b/g, 'ochocientos ge a eme'],
     [/\be\.g\.,?/gi, 'por ejemplo,'], [/\bp\. ?ej\.,?/gi, 'por ejemplo,'], [/\bvs\.?(?=\s)/gi, 'contra'], [/\betc\./gi, 'etcétera.'],
     [/\b[Cc]-[Bb]et/g, 'ci bet'], [/\bEV\(([^)]+)\)/g, 'e uve de $1'],
@@ -535,7 +537,7 @@ export function speakable(raw, lang = 'en', { loanwords = true } = {}) {
     .replace(/\s*÷\s*/g, ' ' + p.dividedBy + ' ').replace(/\s*±\s*/g, ' ' + p.plusMinus + ' ')
     .replace(/√\s*/g, p.sqrt + ' ').replace(/²/g, ' ' + p.squared).replace(/\bln\(/g, p.ln + ' (')
     .replace(/\s+=\s+|\s*=\s*/g, ' ' + p.equals + ' ')
-    .replace(/\s+\/\s+(?=[\d(])|(?<=[\d)])\s+\/\s+/g, ' ' + p.dividedBy + ' ')
+    .replace(/(?<=\))\s*\/\s*(?=[\d(])|\s+\/\s+(?=[\d(])|(?<=[\d)])\s+\/\s+/g, ' ' + p.dividedBy + ' ')
     .replace(/\s+\/\s+/g, ' ' + p.over + ' ')
     .replace(/\s+→\s+/g, ', ' + p.so + ' ').replace(/→/g, ' ' + p.to + ' ')
     .replace(/\s+&\s+|&/g, ' ' + p.and + ' ').replace(/\s*\|\s*/g, '. ');

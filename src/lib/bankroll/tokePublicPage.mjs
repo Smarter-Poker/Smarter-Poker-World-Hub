@@ -16,10 +16,10 @@ export const TOKE_PUBLIC_TITLE =
 export const TOKE_PUBLIC_H1 = 'Poker Dealer Toke Tracker';
 
 export const TOKE_PUBLIC_DESCRIPTION =
-  'Track Poker Dealer Downs, Shifts And Tip Income With The Smarter.Poker Toke Tracker. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.';
+  'Track Poker Dealer Downs, Shifts And Tip Income With The Smarter.Poker Toke Tracker. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up.';
 
 export const TOKE_PRICING_SENTENCE =
-  'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.';
+  'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up.';
 
 export const TOKE_PUBLIC_FAQS = [
   {
@@ -61,7 +61,7 @@ export function tokePublicSchema() {
       name: 'How To Track Dealer Downs And Tip Income',
       description: TOKE_PUBLIC_DESCRIPTION,
       steps: [
-        { name: 'Sign In', text: 'Create A Free Account. Every Player Gets 500 Free Diamonds When They Sign Up.' },
+        { name: 'Sign In', text: 'Create A Free Account. Every Player Gets 500+ Free Diamonds When They Sign Up.' },
         { name: 'Start A Shift', text: 'Open Shift Tracker, Name The Venue, And Clock In.' },
         { name: 'Log Each Down', text: 'Record Cash Downs, Tournament Downs, Breaks And Brush Downs With The Tokes From That Rotation.' },
         { name: 'Review The Record', text: 'Open Analytics For Hourly Rate And Dollars Per Down, Dealer Vault For Tax Documents, And Venue Intel To Compare Rooms.' },

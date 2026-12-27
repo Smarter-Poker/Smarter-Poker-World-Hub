@@ -5,12 +5,8 @@ export default Object.freeze({
   route: '/features/private-poker-clubs',
   items: [
     {
-      question: 'Are Club Chips Worth Real Money?',
-      answer: 'No. On Smarter.Poker, Club Chips Are Play Credits With No Cash Value.',
-    },
-    {
       question: 'What Should I Ask Before I Join A Club Run By An Agent?',
-      answer: 'Ask Who Runs The Club, How Disputes Are Handled, And What The App Itself Is Responsible For. ClubGG, For Example, Is A Play-Money Platform, And Any Money Arrangement There Is Private, Between The Player And The Agent. If Something Goes Wrong, The App May Not Be Able To Help.',
+      answer: 'Ask Who Runs The Club, How Disputes Are Handled, And What The App Itself Is Responsible For. ClubGG, For Example, Uses Play Credits, And Any Money Arrangement There Is Private, Between The Player And The Agent. If Something Goes Wrong, The App May Not Be Able To Help.',
       sources: [{ label: 'Club App Review: ClubGG', href: 'https://worldpokerdeals.com/rakeback-deals/clubgg-review' }],
     },
     {

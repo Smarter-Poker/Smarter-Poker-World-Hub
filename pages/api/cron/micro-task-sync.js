@@ -18,6 +18,7 @@ import { recordCanaryAlerts, recordProviderSyncAlerts, recordSyncStoppedAlert } 
 import { enabledProviders } from '../../../src/lib/offerwall/providers.mjs';
 import { runLivePostbackCanary } from '../../../src/lib/offerwall/postbackCanary.mjs';
 import { checkLedgerReadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
+import { runPostbackHealthCheck } from '../../../src/lib/offerwall/runPostbackHealthCheck.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -55,7 +56,13 @@ async function handler(req, res) {
 
   if (light) {
     try {
-      return res.status(200).json({ success: true, kind: 'light', ...(await runLightRefresh({ supabase, env: process.env })) });
+      const refreshed = await runLightRefresh({ supabase, env: process.env });
+      try {
+        await runPostbackHealthCheck(supabase);
+      } catch (error) {
+        console.error('[micro-task-sync] postback health was not checked:', error?.message || error);
+      }
+      return res.status(200).json({ success: true, kind: 'light', ...refreshed });
     } catch (error) {
       // Every task keeps what it had. The daily sync is the one that alerts.
       return res.status(500).json({ success: false, kind: 'light', error: error?.message || 'light_refresh_failed' });
@@ -85,6 +92,12 @@ async function handler(req, res) {
       // Offers were kept, so the sync still succeeded; the lost alert is said.
       alertsRecorded = false;
       console.error('[micro-task-sync] provider alerts were not recorded:', error?.message || error);
+    }
+    try {
+      await runPostbackHealthCheck(supabase);
+    } catch (error) {
+      alertsRecorded = false;
+      console.error('[micro-task-sync] postback health was not checked:', error?.message || error);
     }
     return res.status(200).json({ success: true, ...result, alertsRecorded });
   } catch (error) {

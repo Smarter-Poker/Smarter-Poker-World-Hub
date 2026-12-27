@@ -38,6 +38,7 @@ export default function HomeGameHostGuide() {
         </section>
         <div className="hg-guide-actions">
           <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Host A Game</Link>
+          <p>Every Player Gets 500+ Free Diamonds When They Sign Up. No Buy-In Necessary.</p>
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
           <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>
@@ -53,7 +54,7 @@ export default function HomeGameHostGuide() {
       .hg-guide { min-height: 100vh; background: radial-gradient(circle at 50% -10%, #1d3550 0%, #08111d 55%, #050a12 100%); color: #eaf3ff; }
       .hg-guide-main { width: min(100% - 24px, 920px); margin: 0 auto; padding: 16px 0 48px; display: grid; gap: 14px; }
       .hg-guide-toc { display: flex; flex-wrap: wrap; gap: 8px; }
-      .hg-guide-toc a, .hg-guide-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-weight: 700; color: #f2f7ff; text-decoration: none;
+      .hg-guide-toc a, .hg-guide-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: 10px 16px; font-weight: 700; color: #f2f7ff; text-decoration: none;
         border: 3px solid transparent; border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch); border-radius: var(--sd-body-radius); outline: var(--sd-body-outline); outline-offset: var(--sd-body-offset);
         background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box; }
       .hg-guide-primary { background: linear-gradient(180deg, #2f7fd6, #124a8c 45%, #0a2f5c 80%, #1a5aa3) padding-box; box-shadow: 0 0 14px #2f8cff66; }

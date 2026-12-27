@@ -7,7 +7,8 @@
  *     sig = HMAC-SHA256(token, source_id|campaign_id|uid|ts)
  *   Postback stays on /api/offerwall/torox. Reversals are negative amount/payout.
  *
- * TOROX_ENABLED must be on. Credentials are not issued yet, so the feed stays off.
+ * TOROX_ENABLED must be on. The same screen, registry and publication path as
+ * every other catalog partner decide which Torox offers a player may see.
  */
 
 import { hideCompletedOneTimeOffers } from '../activity.mjs';

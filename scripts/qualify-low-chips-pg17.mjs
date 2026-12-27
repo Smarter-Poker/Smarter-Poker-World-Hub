@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -16,7 +17,12 @@ import { funnelHealthEvents, withLowChipsHealth } from '../src/lib/acquisition/f
 const bin = [process.env.PG17_BIN, '/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].filter(Boolean).find((d) => fs.existsSync(path.join(d, 'initdb')));
 assert.ok(bin, 'PostgreSQL 17 binaries required');
 const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'lowchips-'));
-const port = String(55000 + (process.pid % 5000));
+// Ask the system for a free port, as every other PostgreSQL suite does. One guessed from the process number
+// can already belong to a suite running beside this one, and then the server never starts.
+const probe = net.createServer();
+await new Promise((ready, reject) => { probe.once('error', reject); probe.listen(0, '127.0.0.1', ready); });
+const port = String(probe.address().port);
+await new Promise((closed) => probe.close(closed));
 const args = ['-h', '127.0.0.1', '-p', port, '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-XqAt', '-c'];
 // macOS refuses to start the server without a locale.
 const env = { ...process.env, LC_ALL: 'C', PGOPTIONS: '-c client_min_messages=warning' };

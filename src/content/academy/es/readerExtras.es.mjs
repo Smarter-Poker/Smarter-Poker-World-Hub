@@ -119,7 +119,7 @@ export const READER_EXTRAS_ES = Object.freeze({
   'play-budget': { situation: [['Antes De La Sesión', 'Fija Un Límite De Créditos De Juego'], ['Al Llegar Al Límite', 'Termina La Sesión']] },
   'record-a-hand': { situation: [['¿Quién Actuó?', 'El Botón Subió · La Ciega Grande Igualó'], ['¿Cuánto?', 'Ambos Pusieron 6']] },
   'five-common-decisions': { situation: [['Primero', 'Nombra Tu Mejor Mano De Cinco Cartas'], ['Después', 'Lee El Precio Para Continuar']] },
-  'five-new-situations': { situation: [['Un Jugador Que Iguala Mucho Apuesta', 'Compáralo Con Sus Acciones Anteriores'], ['Un Jugador Selectivo Sube', 'Revalúa Sus Manos Posibles']] },
+  'five-new-situations': { situation: [['Un Rival Que Suele Pagar Pasa', 'Compáralo Con Sus Acciones Anteriores'], ['Un Jugador Selectivo Sube', 'Revalúa Sus Manos Posibles']] },
   'first-real-session': { situation: [['Antes De Sentarte', 'Presupuesto · Hora De Parar · Límite De Pérdida · Un Enfoque'], ['En La Mesa', 'Repasa Tu Lista En Cada Mano']] },
 
   'find-your-seat': { introTableHighlight: { label: 'Posiciones En Una Mesa De 6', note: 'Encuentra El Botón Del Repartidor. El Cutoff Es El Asiento Justo Antes De Él En Sentido Horario.' } },

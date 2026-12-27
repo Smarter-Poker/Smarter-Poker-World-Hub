@@ -14,6 +14,7 @@ import LocationEnableModal from '../../../../src/components/ui/LocationEnableMod
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import {
   MapPin,
   Search,
@@ -153,6 +154,7 @@ function venuesJsonLd(initialVenues) {
 
 export default function VenueDiscoveryPage({ initialVenues = [] }) {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [loading, setLoading] = useState(initialVenues.length === 0);
   const [venues, setVenues] = useState(initialVenues);
@@ -240,7 +242,7 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
               <div className="cmd-icon-box cmd-icon-box-glow">
                 <MapPin className="w-8 h-8" />
               </div>
-              <h1 className="text-2xl font-bold">Find Poker Rooms</h1>
+              <h1 className="text-2xl font-bold">{t('venues_directory_title')}</h1>
             </div>
 
             {/* Search */}

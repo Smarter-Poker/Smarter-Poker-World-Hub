@@ -5,6 +5,8 @@ import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterL
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
+import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../../../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../../../../src/lib/server/venueStats.mjs';
@@ -28,6 +30,13 @@ export async function getServerSideProps({ params, req, res, query }) {
     const result = await fetchPokerVenueLocation({ req, state: state.code });
     if (!result.venues.length && !result.degraded) return { notFound: true };
     const cities = aggregateVenueCities(result.venues, state.code);
+    const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
+    const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
+    const locationIntro = pokerNearMeLocationIntro({
+      stateName: state.name,
+      stateCode: state.code,
+      venues: result.venues,
+    });
     const acceptHeader = String(req?.headers?.accept || '');
     const isMarkdownRequested =
       acceptHeader.includes('text/markdown') ||
@@ -61,11 +70,11 @@ export async function getServerSideProps({ params, req, res, query }) {
       venues: result.venues,
       excludePath: `/hub/poker-near-me/in/${state.slug}`,
     }).catch(() => []);
-    return { props: { ...result, state, cities, searchLinks, venueStats: await getVenueStatsProps() } };
+    return { props: { ...result, state, cities, nearbyStates, locationIntro, searchLinks, venueStats: await getVenueStatsProps() } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
-    return { props: { venueStats: await getVenueStatsProps(), venues: [], state, cities: [], degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
+    return { props: { venueStats: await getVenueStatsProps(), venues: [], state, cities: [], nearbyStates: [], locationIntro: null, degraded: true, dataSource: 'unavailable', dataRevision: null, snapshot: null, fetchedAt: null } };
   }
 }
 function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
@@ -81,7 +90,9 @@ function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
         `Poker Rooms In ${state.name}`,
         `Poker Rooms In ${state.code}`,
       ])}
-      description={`Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
+      description={props.locationIntro?.venueCount
+        ? `${props.locationIntro.venueCount} Poker Rooms In ${state.name}. ${((props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
+        : `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
       canonical={venueLocationCanonical(state.code)}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>

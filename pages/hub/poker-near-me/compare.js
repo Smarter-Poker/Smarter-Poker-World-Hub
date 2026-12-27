@@ -68,6 +68,7 @@ function pickCompactVenue(v) {
   return {
     id: v.id,
     slug: v.slug || null,
+    logo_url: getVenueLogoUrl(v),
     name: v.name || '',
     city: v.city || null,
     state: v.state || null,

@@ -76,7 +76,12 @@ export default function EsHomeGamesPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#050b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <SEOHead title={PAGE_TITLE} description={PAGE_DESC} canonical={PAGE_URL} />
+      <SEOHead
+        title={PAGE_TITLE}
+        description={PAGE_DESC}
+        canonical={PAGE_URL}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=ESPANOL&statValue=HOME+GAMES`}
+      />
       <Head>
         <link rel="alternate" hrefLang="es" href={PAGE_URL} />
         <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/jogos-poker-caseiros" />

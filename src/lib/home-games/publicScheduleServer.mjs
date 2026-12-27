@@ -20,7 +20,12 @@ export async function addPublicHomeGameSeatCounts(supabase, games) {
     const seats = 1 + (Number.isFinite(guests) ? Math.max(0, Math.trunc(guests)) : 0);
     seatsByGame.set(rsvp.game_id, (seatsByGame.get(rsvp.game_id) || 0) + seats);
   }
-  return games.map((game) => ({ ...game, rsvp_seats: seatsByGame.get(game.id) || 0 }));
+  const now = Date.now();
+  return games.map((game) => ({
+    ...game,
+    rsvp_closed: game.rsvps_closed === true || (!!game.rsvp_closes_at && Date.parse(game.rsvp_closes_at) <= now),
+    rsvp_seats: seatsByGame.get(game.id) || 0,
+  }));
 }
 
 /**

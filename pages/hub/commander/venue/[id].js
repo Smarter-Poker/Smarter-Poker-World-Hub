@@ -167,8 +167,8 @@ export default function VenueDetail() {
         setMessage({
           type: 'success',
           text: data.data?.position != null
-            ? `Joined waitlist! position: ${data.data.position}, Est. wait: ${data.data.estimated_wait} minutes`
-            : 'Joined waitlist!'
+            ? `Joined Waitlist! Position: ${data.data.position}, Est. Wait: ${data.data.estimated_wait} Minutes`
+            : 'Joined Waitlist!'
         });
         fetchData();
       } else {

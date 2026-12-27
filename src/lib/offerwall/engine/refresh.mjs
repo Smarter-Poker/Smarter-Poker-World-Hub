@@ -22,6 +22,7 @@ import {
   offerTerms,
   pullPartners,
   readStoredOffers,
+  recordProviderReports,
   recheckHiddenLinks,
   rowsToExpire,
 } from './sync.mjs';
@@ -96,6 +97,9 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
   await bringBack(supabase, returned, { answersAgain, nowIso });
   const expiring = rowsToExpire({ stored, keptIds, providerReports, now });
   await expireRows(supabase, expiring, { partnerIds: new Set(pulled.map((offer) => offerKey(offer).id)), nowIso });
+  // The daily sync used to be the only writer of this table, so a partner
+  // switched on between two daily syncs stocked offers and stayed invisible.
+  await recordProviderReports(supabase, providerReports, { upserts: [...known, ...added], nowIso });
   clearSharedFeedCaches();
 
   return {

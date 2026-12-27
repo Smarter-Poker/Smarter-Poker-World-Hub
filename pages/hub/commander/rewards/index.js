@@ -16,6 +16,7 @@ import { useRequireAuth, getAccessToken, getAuthUser } from '../../../../src/lib
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import FreerollQualificationCard from '../../../../src/components/commander/player/FreerollQualificationCard';
 
 const REWARD_CATEGORIES = [
   { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#22D3EE' },
@@ -240,10 +241,13 @@ function Rewards({ playerId }) {
               icon={Clock}
               label="Hours Played"
               value={hoursPlayed}
-              subtext="all time"
+              subtext="All Time"
               color="#5AA9FF"
             />
           </div>
+
+          {/* Live Freeroll Qualification Progress Tracker */}
+          <FreerollQualificationCard />
 
           {/* Redeem Options */}
           <div>
