@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   allowedInStoreSafeMode,
   filterStoreSafeOffers,
@@ -21,7 +22,7 @@ import { publicEarnConsent, DIAMONDS_TERMS_VERSION } from '../src/lib/offerwall/
 import { DIAMONDS_TERMS_SECTIONS } from '../src/lib/offerwall/diamondsTerms.mjs';
 import { EARN_PRIVACY_TABLES } from '../src/lib/account/earnPrivacyRows.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 test('native signals turn store-safe mode on, and a query cannot turn it off', () => {
