@@ -29,6 +29,8 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import BragCardModal from '../../../../src/components/commander/BragCardModal';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 import {
   buildBankrollSessionImportPayload,
   extractSyncedCommanderSessionIds,
@@ -438,6 +440,12 @@ export default function PlayerHistoryPage() {
           </header>
 
           <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
+            <div className="flex justify-end">
+              <PlayerLocaleSwitcher />
+            </div>
+
+            <PostSessionGtoFlywheelCard session={sessions[0] || null} />
+
             {/* Certified Win/Loss & W-2G Tax Center Link */}
             <button
               type="button"

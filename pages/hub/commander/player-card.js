@@ -31,6 +31,7 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../sr
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { isSignedPlayerCardQr } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 
 const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while open
 
@@ -53,6 +54,7 @@ export default function PlayerCard() {
   const [qrError, setQrError] = useState(null);
   const [walletBusy, setWalletBusy] = useState(null);
   const [walletBanner, setWalletBanner] = useState(null);
+  const [walletProbe, setWalletProbe] = useState(null);
   const qrSeqRef = useRef(0);
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/player-card');
@@ -237,6 +239,56 @@ export default function PlayerCard() {
     : null;
   const recentVenueId = activeMembership?.venue_id || recentSessionWithVenue?.venue_id || balanceVenueId || favoriteVenueId || null;
   const recentTableNumber = recentSessionWithVenue?.table_number || null;
+
+  useEffect(() => {
+    if (authChecking) return undefined;
+    let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    (async () => {
+      try {
+        const token = await resolveBearerToken();
+        const params = new URLSearchParams({ probe: '1' });
+        if (recentVenueId) params.set('venue_id', String(recentVenueId));
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`/api/commander/public/member-pass-wallet?${params.toString()}`, {
+          headers,
+          cache: 'no-store',
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (!active) return;
+        if (!res.ok) {
+          setWalletProbe({ liveUpdatesSupported: false, geofenceEnabled: false, radiusMeters: null });
+          return;
+        }
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        const probe = json?.data?.probe || json?.probe || json?.data || json || {};
+        const liveUpdatesSupported = Boolean(
+          probe.live_updates_supported
+          || probe.apns_auto_update
+          || probe.passkit_push_enabled
+          || probe.apple?.live_updates_supported
+          || probe.google?.live_updates_supported
+        );
+        const geofenceEnabled = Boolean(
+          probe.geofence_enabled
+          || probe.lock_screen_geofence
+          || probe.relevant_locations_configured
+          || Number(probe.geofence_radius_meters) > 0
+        );
+        const radiusMeters = Number(probe.geofence_radius_meters ?? probe.radius_meters ?? 0) || null;
+        setWalletProbe({ liveUpdatesSupported, geofenceEnabled, radiusMeters });
+      } catch (err) {
+        if (active && err?.name !== 'AbortError') {
+          setWalletProbe({ liveUpdatesSupported: false, geofenceEnabled: false, radiusMeters: null });
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      if (controller) controller.abort();
+    };
+  }, [authChecking, recentVenueId, resolveBearerToken]);
 
   const handleWalletPass = useCallback(async (provider) => {
     setWalletBusy(provider);
@@ -439,6 +491,10 @@ export default function PlayerCard() {
         </header>
 
         <div style={{ padding: '0 16px 24px', maxWidth: 420, margin: '0 auto' }}>
+          <div className="flex justify-end pt-3 mb-3">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Club Switcher when linked to multiple poker rooms */}
           {memberships.length > 1 && (
             <div className="cmd-panel p-3 mb-4">
@@ -578,7 +634,48 @@ export default function PlayerCard() {
 
           {/* Native Apple Wallet & Google Wallet Pass Actions */}
           <section className="mb-4" aria-labelledby="player-card-wallet-passes">
-            <h2 id="player-card-wallet-passes" className="text-[13px] font-bold text-[#BDD0E2] mb-2">Mobile Wallet Passes</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+              <h2 id="player-card-wallet-passes" className="text-[13px] font-bold text-[#BDD0E2]">Mobile Wallet Passes</h2>
+              {walletProbe && !walletProbe.liveUpdatesSupported && !walletProbe.geofenceEnabled && (
+                <span
+                  data-testid="wallet-readiness-fallback-pill"
+                  className="text-[11px] font-semibold text-[#9FB3C8]"
+                >
+                  Standard Signed QR Ready
+                </span>
+              )}
+            </div>
+
+            {walletProbe && (walletProbe.liveUpdatesSupported || walletProbe.geofenceEnabled) && (
+              <div
+                data-testid="wallet-live-readiness-bar"
+                className="mb-2.5 flex flex-wrap gap-1.5"
+              >
+                {walletProbe.liveUpdatesSupported && (
+                  <span
+                    data-testid="wallet-live-updates-pill"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-bold"
+                  >
+                    <CheckCircle size={12} aria-hidden="true" />
+                    <span>PassKit APNs Auto-Update Active</span>
+                  </span>
+                )}
+                {walletProbe.geofenceEnabled && (
+                  <span
+                    data-testid="wallet-geofence-readiness-pill"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF]/60 text-[#86DAFF] text-[11px] font-bold"
+                  >
+                    <MapPin size={12} aria-hidden="true" />
+                    <span>
+                      {walletProbe.radiusMeters
+                        ? `Parking-Lot Lock-Screen Geofence (${walletProbe.radiusMeters}m)`
+                        : 'Parking-Lot Lock-Screen Geofence Ready'}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"

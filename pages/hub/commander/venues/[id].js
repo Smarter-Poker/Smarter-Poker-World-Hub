@@ -16,10 +16,99 @@ import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueAc
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
-import {
-  normalizeWaitTimePredictions,
-  matchWaitTimePrediction,
-} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
+
+const VENUE_WAIT_ALIASES = {
+  nlhe: 'nlh',
+  nlh: 'nlh',
+  plo4: 'plo',
+  plo: 'plo',
+  plo5: 'plo5',
+  plo8: 'plo8',
+  mixed: 'mix',
+  mix: 'mix',
+  limit: 'lhe',
+  lhe: 'lhe',
+};
+
+function sanitizeVenueWaitAscii(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+}
+
+function canonicalVenueWaitKey(gameType, stakes) {
+  const rawGame = String(gameType || '').toLowerCase().trim();
+  const normGame = VENUE_WAIT_ALIASES[rawGame] || rawGame || 'nlh';
+  const normStakes = sanitizeVenueWaitAscii(stakes)
+    .toLowerCase()
+    .replace(/\$/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  return `${normGame}|||${normStakes}`;
+}
+
+function normalizeWaitTimePredictions(payload) {
+  const root = payload?.data && typeof payload.data === 'object' ? payload.data : (payload || {});
+  const list = Array.isArray(root.predictions)
+    ? root.predictions
+    : Array.isArray(payload?.predictions)
+      ? payload.predictions
+      : [];
+  const byKey = {};
+  for (const pred of list) {
+    if (!pred || typeof pred !== 'object') continue;
+    const p50Raw = pred.p50_minutes ?? pred.p50 ?? null;
+    const p80Raw = pred.p80_minutes ?? pred.p80 ?? null;
+    const estRaw = pred.estimated_minutes ?? pred.estimated_wait ?? null;
+    let p50 = p50Raw != null && Number.isFinite(Number(p50Raw)) ? Math.max(0, Math.round(Number(p50Raw))) : null;
+    let p80 = p80Raw != null && Number.isFinite(Number(p80Raw)) ? Math.max(0, Math.round(Number(p80Raw))) : null;
+    if ((p50 === null || p80 === null) && estRaw != null && Number.isFinite(Number(estRaw))) {
+      const est = Math.max(0, Math.round(Number(estRaw)));
+      if (est === 0) {
+        p50 = 0;
+        p80 = 0;
+      } else {
+        p50 = Math.max(1, Math.round(est * 0.85));
+        p80 = Math.max(p50 + 5, Math.round(est * 1.35));
+      }
+    }
+    let rangeLabel = '';
+    if (typeof pred.range_label === 'string' && pred.range_label.trim()) {
+      rangeLabel = sanitizeVenueWaitAscii(pred.range_label.trim())
+        .replace(/\bmins?\b/gi, 'Min')
+        .replace(/\s*-\s*/g, '-');
+    } else if (p50 !== null && p80 !== null) {
+      if (p50 === 0 && p80 === 0) {
+        rangeLabel = Number(pred.current_waitlist) > 0 ? '0-5 Min' : 'Immediate Seating';
+      } else if (p50 === p80) {
+        rangeLabel = `${p50}-${p80 + 5} Min`;
+      } else {
+        rangeLabel = `${Math.min(p50, p80)}-${Math.max(p50, p80)} Min`;
+      }
+    }
+    if (!rangeLabel) continue;
+    const score = Number(pred.confidence);
+    const confidenceLabel = typeof pred.confidence_label === 'string' && pred.confidence_label.trim()
+      ? sanitizeVenueWaitAscii(pred.confidence_label.trim()).replace(/\b\w/g, (c) => c.toUpperCase())
+      : (Number.isFinite(score) && score >= 0.75
+        ? 'High Confidence'
+        : Number.isFinite(score) && score >= 0.5
+          ? 'Calibrated'
+          : 'Estimated');
+    byKey[canonicalVenueWaitKey(pred.game_type, pred.stakes)] = {
+      p50_minutes: p50,
+      p80_minutes: p80,
+      range_label: rangeLabel,
+      confidence_label: confidenceLabel,
+    };
+  }
+  return byKey;
+}
+
+function matchWaitTimePrediction(byKey, gameType, stakes) {
+  if (!byKey || typeof byKey !== 'object') return null;
+  return byKey[canonicalVenueWaitKey(gameType, stakes)] || null;
+}
 
 function GameRow({ game, waitPrediction, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -164,6 +253,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [socialPageSlug, setSocialPageSlug] = useState(null); // linked social page slug/id
   const [viewerUserId, setViewerUserId] = useState(null);
   const [waitPredictions, setWaitPredictions] = useState({});
+  const [activeYield, setActiveYield] = useState(null);
 
   useEffect(() => {
     const authUser = getAuthUser();
@@ -177,7 +267,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
     if (!id) return;
 
     try {
-      const [publicRes, venueRes, promosRes, reviewsRes, waitTimeRes] = await Promise.all([
+      const [publicRes, venueRes, promosRes, reviewsRes, yieldRes, waitTimeRes] = await Promise.all([
         // public-api: public venue room snapshot
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         // public-api: public Commander venue metadata
@@ -186,6 +276,8 @@ export default function VenueDetailPage({ seoVenue = null }) {
         fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
         // public-api: public venue player reviews
         fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false })),
+        // public-api: public active venue off-peak yield status
+        fetch(`/api/commander/venues/${encodeURIComponent(id)}/active-yield`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         // public-api: public calibrated P50-P80 wait-time predictions
         fetch(`/api/commander/ai/wait-time/${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
       ]);
@@ -194,8 +286,10 @@ export default function VenueDetailPage({ seoVenue = null }) {
       const venueData = venueRes.ok ? await venueRes.json() : null;
       const promosData = promosRes.ok ? await promosRes.json() : null;
       const reviewsData = reviewsRes.ok ? await reviewsRes.json() : null;
+      const yieldData = yieldRes.ok ? await yieldRes.json().catch(() => null) : null;
       const waitTimeData = waitTimeRes.ok ? await waitTimeRes.json().catch(() => null) : null;
 
+      setActiveYield(yieldData ? normalizeActiveVenueYield(yieldData) : null);
       setWaitPredictions(waitTimeData ? normalizeWaitTimePredictions(waitTimeData) : {});
 
       if (venueData?.success || venueData?.venue) {
@@ -332,6 +426,56 @@ export default function VenueDetailPage({ seoVenue = null }) {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
+          {activeYield && (
+            <section
+              role="status"
+              data-testid="venue-active-yield-banner"
+              className="cmd-panel p-4 border border-[#22D3EE]"
+              style={{
+                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.25), rgba(16, 185, 129, 0.16))',
+              }}
+            >
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[#040D18] border border-[#22D3EE]/50 flex items-center justify-center shrink-0">
+                    <Zap className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-[#F2F7FF]">
+                      {activeYield.badge_label}
+                    </p>
+                    <p className="text-xs text-[#BDD0E2] mt-0.5">
+                      {activeYield.description || 'Live Off-Peak Yield Incentive Active At This Club'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {activeYield.comp_multiplier > 1 && (
+                    <span
+                      data-testid="venue-yield-comp-multiplier-pill"
+                      className="px-2.5 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981] text-[#10B981] text-xs font-extrabold"
+                    >
+                      {`${activeYield.comp_multiplier}x Comps`}
+                    </span>
+                  )}
+                  {activeYield.seat_fee_discount_pct > 0 && (
+                    <span
+                      data-testid="venue-yield-seat-discount-pill"
+                      className="px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF] text-[#86DAFF] text-xs font-extrabold"
+                    >
+                      {`${activeYield.seat_fee_discount_pct}% Seat Fee Off`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Check-In Button */}
           <button
             onClick={handleCheckIn}
