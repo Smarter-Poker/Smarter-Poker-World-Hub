@@ -59,6 +59,7 @@ const AUTH_ALWAYS_ALLOW = [
   // Referral entry and profile completion are part of account creation.
   '/i/',
   '/r/',
+  '/join/',
   '/club-invite',
   '/club-invite/',
   '/api/commander-invite/',

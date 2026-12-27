@@ -1,5 +1,7 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
+import { cityWelcomeDue, cityWelcomeSkipKey } from '../../src/lib/growth/cityWelcome.mjs';
+import { persistSignupAttribution } from '../../src/lib/growth/persistSignupAttribution.mjs';
 import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
@@ -195,6 +197,38 @@ export default function HubPage() {
             window.removeEventListener('phone-verified', checkPhoneWelcome);
         };
     }, [router, user?.id]);
+
+    // First-visit city welcome: skippable, and only after the opening and
+    // welcome cards have already had their turn. Never blocks the Hub.
+    useEffect(() => {
+        const authUser = getAuthUser();
+        if (!authUser?.id || redirectingToWelcome || sentToFirstScreen.current) return undefined;
+        let cancelled = false;
+        (async () => {
+            try {
+                persistSignupAttribution().catch(() => {});
+                let skipped = false;
+                try { skipped = localStorage.getItem(cityWelcomeSkipKey(authUser.id)) === '1'; } catch { /* optional */ }
+                const token = getAccessToken();
+                const res = await fetch('/api/growth/home-city', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                });
+                const body = await res.json().catch(() => ({}));
+                if (cancelled) return;
+                if (cityWelcomeDue({
+                    user: authUser,
+                    city: body?.city,
+                    skipped: skipped || Boolean(body?.skipped),
+                    firstScreenPending: redirectingToWelcome,
+                })) {
+                    router.replace('/hub/near-you');
+                }
+            } catch {
+                /* never block the hub on city welcome */
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [router, user?.id, redirectingToWelcome]);
 
     // Special unlocked card IDs for this user (for the customizer panel)
     const [unlockedSpecialIds, setUnlockedSpecialIds] = useState([]);

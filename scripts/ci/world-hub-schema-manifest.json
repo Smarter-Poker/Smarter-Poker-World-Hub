@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 975,
-  "liveVerifiedTableCount": 975,
+  "tableCount": 979,
+  "liveVerifiedTableCount": 979,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -6173,6 +6173,23 @@
         "user_id"
       ]
     },
+    "growth_city_welcome": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "saved_at",
+        "skipped_at",
+        "user_id"
+      ]
+    },
+    "growth_referral_holds": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "held_at",
+        "reason",
+        "referee_id",
+        "referrer_id"
+      ]
+    },
     "hand_audit_decisions": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -6457,6 +6474,28 @@
         "kind",
         "user_id",
         "version"
+      ]
+    },
+    "home_game_groups": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "club_code",
+        "created_at",
+        "default_game_type",
+        "default_stakes",
+        "id",
+        "invite_code",
+        "is_21_plus",
+        "is_active",
+        "is_private",
+        "member_count",
+        "name",
+        "owner_id",
+        "profile_photo_url",
+        "slug",
+        "state",
+        "tagline"
       ]
     },
     "home_game_members": {
@@ -7886,6 +7925,39 @@
         "welcome_email_sent_at"
       ]
     },
+    "micro_task_chip_conversions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "chips",
+        "created_at",
+        "diamonds",
+        "id",
+        "kind",
+        "option_id",
+        "rate",
+        "request_id",
+        "user_id"
+      ]
+    },
+    "micro_task_comeback_nudges": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "channel",
+        "created_at",
+        "day",
+        "offer_key",
+        "user_id"
+      ]
+    },
+    "micro_task_featured_days": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "bonus_diamonds",
+        "day",
+        "offer_key",
+        "picked_at"
+      ]
+    },
     "micro_task_offers": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -7923,39 +7995,6 @@
         "title",
         "tracking_url",
         "updated_at"
-      ]
-    },
-    "micro_task_chip_conversions": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "chips",
-        "created_at",
-        "diamonds",
-        "id",
-        "kind",
-        "option_id",
-        "rate",
-        "request_id",
-        "user_id"
-      ]
-    },
-    "micro_task_comeback_nudges": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "channel",
-        "created_at",
-        "day",
-        "offer_key",
-        "user_id"
-      ]
-    },
-    "micro_task_featured_days": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "bonus_diamonds",
-        "day",
-        "offer_key",
-        "picked_at"
       ]
     },
     "micro_task_partner_kill_audit": {
@@ -10346,6 +10385,25 @@
         "probe_ok_15m",
         "probe_runs_15m",
         "probe_runs_1h"
+      ]
+    },
+    "signup_page_attributions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "captured_at",
+        "fbclid",
+        "gclid",
+        "landing_path",
+        "rdt_cid",
+        "recorded_at",
+        "ref_code",
+        "referrer_host",
+        "user_id",
+        "utm_campaign",
+        "utm_content",
+        "utm_medium",
+        "utm_source",
+        "utm_term"
       ]
     },
     "slug_history": {

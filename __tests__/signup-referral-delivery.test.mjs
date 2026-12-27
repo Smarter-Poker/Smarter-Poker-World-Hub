@@ -82,6 +82,7 @@ test('a referred Google/Facebook registration resumes with the original signed o
         '/signupReferralBinding':{readSignupReferralBinding:()=>receipt,clearSignupReferralBinding:()=>{receipt=null;}},
         '/signupReferralAccount.mjs':account,'/signupProfileDetails.mjs':profile,'/signupAlias.mjs':alias,'/growthServer.mjs':{},
         '/clubInvite':{isSafeRelativePath,claimInvite:async(token,invite)=>{assert.equal(token,'test');actions.push({name:'claim',code:invite.code});return {success:true,status:'signed_up'};}},
+        '/settleReferralWithFraud.mjs':{settleReferralWithFraud:async(db,refereeId)=>{const {data}=await db.rpc('fn_settle_signup_referral',{p_referee:refereeId});return data;}},
     });
     async function submit(fields) {const res=response();await handler({method:'POST',headers:{authorization:'Bearer test'},body:{accountId:user.id,...fields}},res);return res;}
     const start={action:'begin',next:'/hub/verify-phone?welcome=1',referralExpected:club.code};
@@ -128,6 +129,7 @@ test('social enrollment distinguishes an acknowledged referral, an ineligible in
             '/signupReferralAccount.mjs': account, '/signupProfileDetails.mjs': profile, '/signupAlias.mjs': alias,
             '/growthServer.mjs': { bindArenaInvite: async () => ({ ok: true, result: outcome }) },
             '/clubInvite': { isSafeRelativePath, claimInvite: async () => outcome },
+            '/settleReferralWithFraud.mjs': { settleReferralWithFraud: async (db, refereeId) => { const { data } = await db.rpc('fn_settle_signup_referral', { p_referee: refereeId }); return data; } },
         });
         const req = { method: 'POST', headers: { authorization: 'Bearer local' }, body: {
             accountId: user.id, pokerAlias: 'RiverTiger18', city: 'Austin', state: 'TX', outsideUs: false, birthYear: '1990', birthMonth: '03', ageConfirmed: true,
@@ -209,6 +211,7 @@ test('OAuth submit translates a concurrent handle claim into a recoverable field
         '/supabaseAdmin': { getSupabaseAdmin: () => db }, '/apiRateLimit': rateLimit, '/serverAuth': { getServerUserWithFallback: async () => ({ user }) },
         '/signupReferralBinding': { readSignupReferralBinding: () => null }, '/signupReferralAccount.mjs': account, '/signupProfileDetails.mjs': profile,
         '/signupAlias.mjs': alias, '/growthServer.mjs': {}, '/clubInvite': { isSafeRelativePath },
+        '/settleReferralWithFraud.mjs': { settleReferralWithFraud: async (db, refereeId) => { const { data } = await db.rpc('fn_settle_signup_referral', { p_referee: refereeId }); return data; } },
     });
     const body = { accountId: user.id, pokerAlias: 'RiverTiger', city: 'Austin', state: 'TX', outsideUs: false, birthYear: '1990', birthMonth: '03', ageConfirmed: true };
     const res = response();
@@ -267,6 +270,7 @@ test('a social signup records its referral at the begin step, and a database ref
             '/signupReferralBinding': { readSignupReferralBinding: () => referral, clearSignupReferralBinding: () => {} },
             '/signupReferralAccount.mjs': account, '/signupProfileDetails.mjs': profile, '/signupAlias.mjs': alias, '/growthServer.mjs': {},
             '/clubInvite': { isSafeRelativePath, claimInvite: async () => assert.fail('begin must not claim') },
+            '/settleReferralWithFraud.mjs': { settleReferralWithFraud: async (db, refereeId) => { const result = await db.rpc('fn_settle_signup_referral', { p_referee: refereeId }); if (result?.error) throw result.error; return result?.data; } },
         }, { console: { warn() {} } });
         const res = response();
         await handler({ method: 'POST', headers: { authorization: 'Bearer test' }, body: { accountId: user.id, action: 'begin', next: '/hub' } }, res);

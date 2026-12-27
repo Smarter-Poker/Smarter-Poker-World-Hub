@@ -222,6 +222,7 @@ async function runSocialSignup({ referral, source } = {}) {
             clubInvite: { isSafeRelativePath: clubInvite.isSafeRelativePath, claimInvite: clubInvite.claimInvite },
             signupProfileDetails: profileDetails,
             signupAlias: { signupAliasAvailable: async () => true },
+            settleReferralWithFraud: { settleReferralWithFraud: async (client, refereeId) => { const { data } = await client.rpc('fn_settle_signup_referral', { p_referee: refereeId }); return data; } },
         },
     });
     const network = recordingFetch({

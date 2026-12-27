@@ -81,7 +81,7 @@ export default function InviteFriendsModal({
 
     const shareTitle = customTitle || SHARE_TITLE;
     const referralUrl = customUrl || (playerNumber
-        ? `https://smarter.poker/auth/signup?ref=${playerNumber}`
+        ? `https://smarter.poker/join/${playerNumber}`
         : 'https://smarter.poker');
     const shareMsg = customMessage || SHARE_MESSAGE;
     const fullMessage = `${shareMsg}\n\n${referralUrl}`;

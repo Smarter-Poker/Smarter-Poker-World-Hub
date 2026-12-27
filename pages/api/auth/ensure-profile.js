@@ -312,7 +312,8 @@ export default async function handler(req, res) {
                       if (healCode && !isPlaceholderPlayerUsername(existingProfile.username)) {
                           const firstSeenMs = Date.parse(authUser?.user_metadata?.club_invite_first_seen || '') || createdTime || now;
                           await claimInvite(token, { code: healCode, firstSeen: firstSeenMs });
-                          await getSupabase().rpc('fn_settle_signup_referral', { p_referee: user_id });
+                          const { settleReferralWithFraud } = await import('../../../src/lib/growth/settleReferralWithFraud.mjs');
+                          await settleReferralWithFraud(getSupabase(), user_id);
                       }
                   } catch {
                       /* non-blocking idempotent self-heal */

@@ -1207,6 +1207,9 @@ export default function App({ Component, pageProps }) {
     import('../src/lib/acquisition/firstTouch.mjs')
       .then((m) => m.recordFirstTouch())
       .catch(() => {});
+    import('../src/lib/growth/persistSignupAttribution.mjs')
+      .then((m) => m.persistSignupAttribution())
+      .catch(() => {});
   }, []);
 
   // Meta Pixel PageView. The dataset id defaults on; NEXT_PUBLIC_META_PIXEL_ID=off

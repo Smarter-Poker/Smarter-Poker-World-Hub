@@ -56,7 +56,7 @@ export const copyReferralLink = async (user) => {
             await notify('error', 'Could not find your player number. Please try again.');
             return;
         }
-        const link = `https://smarter.poker/auth/signup?ref=${data.player_number}`;
+        const link = `https://smarter.poker/join/${data.player_number}`;
         // Safari revokes the user-gesture clipboard grant across an await, so
         // prefer the native share sheet on mobile.
         if (typeof navigator !== 'undefined' && navigator.share) {

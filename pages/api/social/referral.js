@@ -23,6 +23,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { REFERRAL } from '../../../src/config/diamondRewards';
+import { playerInviteUrl } from '../../../src/lib/growth/playerInviteLink.mjs';
 
 // Lazy-init Supabase client (RAT-AUTH-NUCLEAR compliant)
 let _supabase = null;
@@ -50,7 +51,7 @@ function generateCode(username) {
 /** The link a player shares. The sign-up page reads ref= and records it on the new account. */
 function shareUrlFor(playerNumber, referralCode) {
     const ref = playerNumber || referralCode;
-    return ref ? `https://smarter.poker/auth/signup?ref=${encodeURIComponent(ref)}` : 'https://smarter.poker/auth/signup';
+    return playerInviteUrl(ref);
 }
 
 export default async function handler(req, res) {
@@ -207,9 +208,10 @@ export default async function handler(req, res) {
                     }
                 }
 
-                const { data: settled, error: settleErr } = await supabase.rpc('fn_settle_signup_referral', {
-                    p_referee: user.id,
-                });
+                const { settleReferralWithFraud } = await import('../../../src/lib/growth/settleReferralWithFraud.mjs');
+                let settled = null;
+                let settleErr = null;
+                try { settled = await settleReferralWithFraud(supabase, user.id); } catch (err) { settleErr = err; }
                 if (settleErr) {
                     console.warn('[Referral] Settlement RPC failed:', settleErr.message || settleErr);
                     return res.status(500).json({ error: 'Referral recorded; the bonus could not be paid yet - please retry' });

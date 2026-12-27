@@ -72,7 +72,9 @@ export default async function handler(req, res) {
             }
         }
 
-        const { data, error } = await supabase.rpc('fn_settle_signup_referral', { p_referee: refereeId });
+        const { settleReferralWithFraud } = await import('../../../src/lib/growth/settleReferralWithFraud.mjs');
+        const data = await settleReferralWithFraud(supabase, refereeId);
+        const error = null;
         try {
             const { settleSurveyReferralChips } = await import('../../../src/lib/playerSurvey/referralChips.mjs');
             await settleSurveyReferralChips(supabase, refereeId);
