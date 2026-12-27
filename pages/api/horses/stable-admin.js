@@ -14,6 +14,7 @@
  *   { action: 'set_post_mode', mode, enabled }
  *   { action: 'pipeline_runs' }           (read)
  *   { action: 'set_ticket_status', id, status }
+ *   { action: 'ticket_proof', id }        (a five minute link to a ticket's picture)
  *   { action: 'audit_log', ...filters }   (read)
  *
  * PHASE 1 NOTE (2026-09-02). Rebuilt onto src/lib/horses/operatorRoute.js. The
@@ -69,6 +70,7 @@ import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { mapDbError } from '../../../src/lib/horses/dbErrors.js';
 import { chunk, readByIds, IN_CHUNK } from '../../../src/lib/horses/listShape.js';
 import { uuid, uuidList, int, enumOf, isoDate, text, pick } from '../../../src/lib/horses/validate.js';
+import { proofLink } from '../../../src/lib/offerwall/proof.mjs';
 
 /** Columns a caller may set. Anything else in the payload is dropped, so a
  *  future column cannot be written from the browser just by naming it. */
@@ -185,6 +187,7 @@ const ACTIONS = [
   'delete_horse',
   'bulk_delete',
   'set_ticket_status',
+  'ticket_proof',
   'save_settings',
   'read_settings',
   'read_post_modes',
@@ -563,6 +566,16 @@ async function setTicketStatus(db, op, req, body) {
     },
   });
   return { ticket: data };
+}
+
+/** A five minute link to the picture a player added to a Micro Task ticket. */
+async function ticketProof(db, op, req, body) {
+  const id = uuid(body.id);
+  if (!id) throw badRequest('A Valid Ticket Id Is Required');
+  const url = await proofLink(db, id);
+  if (!url) throw notFound('This Ticket Has No Picture. It Is Deleted 30 Days After A Ticket Is Closed.');
+  await auditOperatorAction(op, req, { action: 'ticket.proof_opened', targetType: 'live_help_ticket', targetId: id });
+  return { url };
 }
 
 // -- SETTINGS ----------------------------------------------------------------
@@ -1020,6 +1033,7 @@ const ACTION_PERMISSIONS = Object.freeze({
   set_post_mode: PERMISSIONS.CONTENT_WRITE,
   pipeline_runs: PERMISSIONS.CONSOLE_READ,
   set_ticket_status: PERMISSIONS.SUPPORT_WRITE,
+  ticket_proof: PERMISSIONS.SUPPORT_WRITE,
   audit_log: PERMISSIONS.AUDIT_READ,
 });
 
@@ -1052,6 +1066,7 @@ export async function handle({ req, op, db, body = {}, query = {} }) {
   if (action === 'set_post_mode') return setPostMode(db, op, req, body);
   if (action === 'pipeline_runs') return readPipelineRuns(db);
   if (action === 'set_ticket_status') return setTicketStatus(db, op, req, body);
+  if (action === 'ticket_proof') return ticketProof(db, op, req, body);
 
   if (action === 'create_horse') return createHorse(db, op, req, body);
   if (action === 'update_horse') return updateHorse(db, op, req, body);

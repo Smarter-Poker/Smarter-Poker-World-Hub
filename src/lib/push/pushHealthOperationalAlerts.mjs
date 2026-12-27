@@ -238,7 +238,13 @@ export function pushHealthNotices({ notify, notifyAdmins }) {
   });
 }
 
-const errorText = (error) => String(error?.message || error || 'unknown error').slice(0, 300);
+// A failed HEAD count has no body, so its error is { message: '' }: say what is
+// there, or that nothing is, never "[object Object]" (alerts 283044, 288761).
+export const errorText = (error) => {
+  if (!error || typeof error !== 'object') return String(error || 'unknown error').slice(0, 300);
+  const parts = [error.message, error.code, error.details, error.hint, error.status, error.statusText].filter(Boolean);
+  return (parts.length ? parts.join(' ') : 'an error with no message (empty response body)').slice(0, 300);
+};
 const READ_ONLY = 'push-health problems are reported through pushHealthObservations(), '
   + 'which records each one for the Production Alerts store';
 

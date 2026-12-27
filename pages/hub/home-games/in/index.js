@@ -19,6 +19,7 @@ import { stateCodeToName, stateCodeToSlug, US_STATES_BY_CODE,
 } from '../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import PokerNearMeFamilyNav from '../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import HomeGameSeoFooterKit from '../../../../src/components/home-games/HomeGameSeoFooterKit';
 import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
@@ -203,6 +204,41 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
             }).replace(/</g, '\\u003c'),
           }}
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: [
+                {
+                  '@type': 'Question',
+                  name: 'How Do I Find Poker Home Games In My State?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Select Your State Above On Smarter.Poker To Browse Active Public Home Games, View Stakes And Schedules, And Send A Seat Request Directly To The Host.',
+                  },
+                },
+                {
+                  '@type': 'Question',
+                  name: 'Is Listing Or Joining A Poker Home Game On Smarter.Poker Free?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Yes. Listing A Home Game In The Smarter.Poker Directory And Requesting A Seat Are Free For Hosts And Players. Smarter.Poker Takes No Rake And Handles No Money.',
+                  },
+                },
+                {
+                  '@type': 'Question',
+                  name: 'What Software Can Home Game Hosts And Poker Leagues Use?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Hosts Can Use Smarter.Poker Free Browser Tools (Blind Clock, Chip Calculator, Side Pot Calculator) Or Upgrade Recurring Leagues To Club Commander Home Game Software Starting At $49 A Month After A $1 First Month.',
+                  },
+                },
+              ],
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
       </Head>
 
       <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />
@@ -337,6 +373,13 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
             </p>
           </section>
+
+          <HomeGameSeoFooterKit
+            canonicalPath="/hub/home-games/in"
+            title={pageTitle}
+            slug="by-state"
+            summary="Browse Active US Poker Home Games By State And City On Smarter.Poker Free For Hosts And Players With Zero Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings."
+          />
         </div>
       </main>
     </>

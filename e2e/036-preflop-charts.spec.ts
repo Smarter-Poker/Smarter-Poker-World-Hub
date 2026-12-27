@@ -99,6 +99,10 @@ async function install(context: BrowserContext, baseURL: string, mode: Mode) {
         return route.fulfill({ json: { success: true, profile: { id: UID, username: 'FixturePlayer', diamonds: 1250, is_vip: mode.vip !== false, xp: 4200, level: 12 } } });
       }
       if (path.includes('/api/vip/check-status')) return route.fulfill({ json: { isVip: mode.vip !== false } });
+      if (path.includes('/api/gates/feature-access')) {
+        const vip = mode.vip !== false;
+        return route.fulfill({ json: { status: vip ? 'granted' : 'denied', hasAccess: vip, isVip: vip, reason: vip ? 'vip' : 'not-entitled', expiresAt: null, diamonds: 1250 } });
+      }
       if (path.includes('/api/gto/get-weak-spots')) {
         return route.fulfill({ json: { success: true, weakSpots: [{ area: 'BTN Opens', errorCount: 6 }, { area: 'BB Defense', errorCount: 4 }] } });
       }

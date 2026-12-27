@@ -122,6 +122,7 @@ export default function HomePlanner({groupId,initialGame}) {
   const [busy,setBusy]=useState(false);
   const [invite,show]=useState('');
   const [notice,tell]=useState('');
+  const [confirmState,setConfirmState]=useState(null);
   const generation=useRef(0);
   const locked=useRef(false);
   // The last verified read of this game stays mounted: the message or arrival
@@ -167,10 +168,14 @@ export default function HomePlanner({groupId,initialGame}) {
     const timer=setInterval(()=>{if(!document.hidden && navigator.onLine && !locked.current) read();},30000);
     return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
   },[read,groupId]);
-  async function save(action,data,form) {
+  async function save(action,data,form,confirmed=false) {
     if (locked.current || !row) return;
     if (!navigator.onLine) {tell('You Are Offline. Nothing Was Saved. Your Text Is Still Here.');return;}
-    if (['delete','revoke','forget_venue'].includes(action)&&!window.confirm('Confirm This Removal?')) return;
+    if (['delete','revoke','forget_venue'].includes(action) && !confirmed) {
+      setConfirmState({ message: 'Confirm This Removal?', action, data, form });
+      return;
+    }
+    setConfirmState(null);
     locked.current=true;setBusy(true);tell('');generation.current++;
     try {
       const result=await planner(groupId,game,action,data);
@@ -184,6 +189,13 @@ export default function HomePlanner({groupId,initialGame}) {
   return <section className={styles.night} aria-label="Game Planner">
     <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>
     {notice&&<p role="status">{notice}</p>}
+    {confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Planner Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+      <p>{confirmState.message}</p>
+      <div style={{display:'flex',gap:8,marginTop:8}}>
+        <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
+        <button type="button" disabled={busy} onClick={()=>save(confirmState.action,confirmState.data,confirmState.form,true)}>Confirm Removal</button>
+      </div>
+    </div>}
     {stale&&<p role="status">{stale}</p>}
     {row && <fieldset disabled={busy} hidden={away}>
       {row.welcome && <p>{row.welcome}</p>}

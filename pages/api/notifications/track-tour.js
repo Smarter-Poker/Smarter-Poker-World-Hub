@@ -40,10 +40,13 @@ export default async function handler(req, res) {
             return res.status(401).json({ success: false, error: 'Invalid or expired session token' });
         }
 
-        const { tour } = req.body;
-        if (!tour) {
-            return res.status(400).json({ success: false, error: 'tour parameter is required' });
+        const rawTour = req.body && typeof req.body === 'object' ? req.body.tour : undefined;
+        const VALID_TOUR_RE = /^[A-Za-z0-9_ .-]{1,64}$/;
+        const MAX_TRACKED_TOURS = 100;
+        if (typeof rawTour !== 'string' || !VALID_TOUR_RE.test(rawTour.trim())) {
+            return res.status(400).json({ success: false, error: 'Invalid tour parameter' });
         }
+        const tour = rawTour.trim();
 
         // 1. Fetch existing tracked_tours
         const { data: prefs, error: fetchErr } = await supabase
@@ -56,13 +59,18 @@ export default async function handler(req, res) {
             throw fetchErr;
         }
 
-        let currentTours = prefs?.tracked_tours || [];
+        let currentTours = Array.isArray(prefs?.tracked_tours)
+            ? prefs.tracked_tours.filter((t) => typeof t === 'string' && VALID_TOUR_RE.test(t.trim())).map((t) => t.trim())
+            : [];
         let isNowTracking = false;
 
         // Toggle logic
         if (currentTours.includes(tour)) {
             currentTours = currentTours.filter(t => t !== tour);
         } else {
+            if (currentTours.length >= MAX_TRACKED_TOURS) {
+                return res.status(400).json({ success: false, error: 'Maximum tracked tours limit (100) reached' });
+            }
             currentTours.push(tour);
             isNowTracking = true;
         }

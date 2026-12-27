@@ -49,8 +49,6 @@ const NOW = Date.parse('2026-12-17T22:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const intro = { eligible: true, reason: null };
 const notIntro = (reason = 'already_subscribed') => ({ eligible: false, reason });
-const comeback = { eligible: true, reason: null };
-const noComeback = { eligible: false, reason: 'not_lapsed' };
 
 test('the drawer renders the VIP row once, ahead of Notifications and every other row', () => {
   assert.equal(menu.match(/<VipSignupMenuRow\b/g)?.length, 1, 'rendered once');
@@ -64,7 +62,7 @@ test('the drawer renders the VIP row once, ahead of Notifications and every othe
 });
 
 test('the server decides the state in a fixed order from the records Checkout charges from', () => {
-  const base = { introDecision: intro, comebackDecision: noComeback, now: NOW };
+  const base = { introDecision: intro, now: NOW };
   assert.equal(resolveVipMenuOffer({ ...base, isLifetime: true }).state, 'member');
   assert.equal(resolveVipMenuOffer({ ...base, activeCardStatus: 'active' }).state, 'member');
   assert.equal(resolveVipMenuOffer({ ...base, activeCardStatus: 'trialing' }).state, 'member');
@@ -81,8 +79,13 @@ test('the server decides the state in a fixed order from the records Checkout ch
   assert.equal(resolveVipMenuOffer({ ...base, otherCardStatus: undefined }).state, 'intro');
   assert.equal(resolveVipMenuOffer(base).state, 'intro');
   assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro('verify_contact') }).state, 'verify');
-  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro(), comebackDecision: comeback }).state, 'comeback');
-  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro(), comebackDecision: noComeback }).state, 'regular');
+  // No $10 price (Dan, 2026-12-25): a used $1 month means the regular price,
+  // whatever else a caller passes.
+  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro() }).state, 'regular');
+  assert.equal(
+    resolveVipMenuOffer({ ...base, introDecision: notIntro(), comebackDecision: { eligible: true, reason: null } }).state,
+    'regular',
+  );
   assert.equal(resolveVipMenuOffer({ ...base, introDecision: { eligible: null } }).state, 'unknown');
 });
 
@@ -90,7 +93,7 @@ test('VIP access is not a VIP signup: a free month keeps the $1 row, only Card o
   const ending = new Date(NOW + 3 * DAY).toISOString();
   const later = new Date(NOW + 20 * DAY).toISOString();
   const freeMonth = (introDecision, endsAt = later) =>
-    resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: endsAt, introDecision, comebackDecision: noComeback, now: NOW });
+    resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: endsAt, introDecision, now: NOW });
   assert.equal(freeMonth(intro).state, 'intro', 'a free-month member who never signed up keeps the $1 row');
   assert.equal(freeMonth(intro, ending).state, 'intro', 'even in the last week: the signup is still theirs');
   assert.equal(freeMonth(notIntro('verify_contact')).state, 'verify');
@@ -106,7 +109,7 @@ test('a paid term checkout refuses shows Keep Your VIP only in its last week, pr
   const later = new Date(NOW + (VIP_TERM_ENDING_NOTICE_DAYS + 1) * DAY).toISOString();
   const running = notIntro('vip_term_running');
   const offer = resolveVipMenuOffer({
-    entitlementActive: true, entitlementEndsAt: ending, introDecision: running, comebackDecision: noComeback, now: NOW,
+    entitlementActive: true, entitlementEndsAt: ending, introDecision: running, now: NOW,
   });
   assert.equal(offer.state, 'term_ending');
   assert.equal(offer.afterTermState, 'regular');
@@ -118,18 +121,23 @@ test('a paid term checkout refuses shows Keep Your VIP only in its last week, pr
     resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: ending, subscriptionsUnread: true, introDecision: running, now: NOW }).state,
     'unknown',
   );
+  // An ending term is followed by the regular price, never a $10 one.
   assert.equal(
-    resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: ending, introDecision: running, comebackDecision: comeback, now: NOW }).afterTermState,
-    'comeback',
+    resolveVipMenuOffer({
+      entitlementActive: true, entitlementEndsAt: ending, introDecision: running,
+      comebackDecision: { eligible: true, reason: null }, now: NOW,
+    }).afterTermState,
+    'regular',
   );
 });
 
 test('the reader refuses any answer it does not fully understand', () => {
   const ok = (menuOffer) => parseVipMenuOffer(true, { success: true, menuOffer });
-  const good = resolveVipMenuOffer({ introDecision: intro, comebackDecision: noComeback, now: NOW });
+  const good = resolveVipMenuOffer({ introDecision: intro, now: NOW });
   assert.equal(ok(good).state, 'intro');
   assert.equal(ok({ ...good, version: 2 }), null);
   assert.equal(ok({ ...good, state: 'free' }), null);
+  assert.equal(ok({ ...good, state: 'comeback' }), null, 'the removed $10 state is not an answer');
   assert.equal(ok({ ...good, regularCents: 1500 }), null);
   assert.equal(ok({ ...good, state: 'term_ending', termEndsAt: null }), null);
   assert.equal(parseVipMenuOffer(false, { success: true, menuOffer: good }), null);
@@ -139,7 +147,7 @@ test('who sees it: nobody while loading, never a member, a paying member hidden 
   assert.equal(vipMenuRowVisible(null, false), false);
   assert.equal(vipMenuRowVisible({ state: 'member' }, false), false);
   assert.equal(vipMenuRowVisible({ state: 'intro' }, false), true);
-  for (const state of ['regular', 'comeback', 'unknown', 'update_card']) {
+  for (const state of ['regular', 'unknown', 'update_card']) {
     assert.equal(vipMenuRowVisible({ state }, true), false, `${state}: a payment that just landed hides it`);
   }
   assert.equal(vipMenuRowVisible({ state: 'update_card' }, false), true);
@@ -158,13 +166,13 @@ test('the words, exactly, with every price read from the offer terms', () => {
   // account whose email is not verified yet is still sold the $1 first month.
   assert.deepEqual(words({ state: 'verify' }),
     { label: 'Sign Up For VIP', line: 'Verify Your Email To Unlock It', pill: '$1 First Month', tone: 'chrome' });
-  for (const state of ['intro', 'verify', 'comeback', 'regular', 'update_card', 'unknown']) {
+  for (const state of ['intro', 'verify', 'regular', 'update_card', 'unknown']) {
     for (const variant of ['a', 'b']) {
       const all = Object.values(words({ state }, { variant })).join(' ');
       assert.doesNotMatch(all, /phone|free month|free vip/i, `${state}/${variant}`);
     }
   }
-  assert.equal(words({ state: 'comeback' }).pill, '$10 First Month');
+  assert.equal(words({ state: 'comeback' }).pill, null, 'no words exist for a $10 first month');
   assert.equal(words({ state: 'regular' }).line, '20 Promo Chips And 500 Diamonds Every Month');
   assert.equal(words({ state: 'regular' }).pill, '$20/Month');
   assert.deepEqual(words({ state: 'update_card' }), {
@@ -186,7 +194,7 @@ test('the words, exactly, with every price read from the offer terms', () => {
   // An app store prices the membership inside the native app: no price at all.
   assert.equal(words({ state: 'intro' }, { native: true }).pill, null);
   assert.doesNotMatch(words({ state: 'intro' }, { native: true }).line, /\$/);
-  for (const state of ['intro', 'verify', 'comeback', 'regular', 'update_card', 'unknown']) {
+  for (const state of ['intro', 'verify', 'regular', 'update_card', 'unknown']) {
     const c = words({ state });
     assert.doesNotMatch(`${c.label} ${c.line} ${c.pill || ''}`, /\u2014/, `${state}: no em dash`);
   }
@@ -205,7 +213,7 @@ test('every state leads to the one page that can act on it; the row starts nothi
   // Never straight to Stripe: the $20 renewal terms are shown first.
   assert.equal(vipSignupRowHref({ state: 'intro' }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?entry=wh_menu');
   assert.equal(vipSignupRowHref({ state: 'update_card' }, { entry: 'wh_menu' }), '/hub/vip-membership/manage?entry=wh_menu');
-  for (const state of ['intro', 'verify', 'comeback', 'regular', 'term_ending', 'unknown']) {
+  for (const state of ['intro', 'verify', 'regular', 'term_ending', 'unknown']) {
     assert.equal(vipSignupRowHref({ state }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?entry=wh_menu', state);
   }
   assert.equal(readVipSignupEntry('ca_menu'), 'ca_menu');

@@ -326,5 +326,6 @@ test('triviaEngine metadata and triviaModeRegistry copy match live server rules 
     assert.doesNotMatch(endlessMode.description, /Answer Until You Miss!/i);
 
     const pvpMode = getTriviaMode('pvp');
-    assert.match(pvpMode.description, /AI Opponents/);
+    assert.match(pvpMode.description, /Head-To-Head For Diamonds/i);
+    assert.doesNotMatch(pvpMode.description, /AI Opponents|\bHorses?\b/i);
 });

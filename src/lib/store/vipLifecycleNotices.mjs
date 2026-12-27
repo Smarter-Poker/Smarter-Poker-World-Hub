@@ -21,8 +21,9 @@
  * settles the membership.
  */
 import { createHash } from 'node:crypto';
-import { isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
+import { isFullPriceVipCharge, isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
+import { VIP_PAYMENT_FAILED_COPY } from './vipPaymentFailedCopy.mjs';
 
 export const VIP_NOTICE_TYPES = Object.freeze({
     introConfirmation: 'vip_intro_confirmation',
@@ -268,15 +269,17 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
         || !invoiceId
         || status !== 'active'
         || objectId(invoice?.subscription) !== subscriptionId
-        || invoice?.billing_reason !== 'subscription_cycle'
+        || !isFullPriceVipCharge(subscription, invoice, tier)
         || invoice?.paid !== true
         || !amount) {
         return null;
     }
     const nextDate = formatNoticeDate(subscription?.current_period_end);
+    const first = invoice.billing_reason === 'subscription_create';
+    const event = first ? 'VIP Started' : 'VIP Renewed';
     const title = award.amount === 20
-        ? 'VIP Renewed: +20 Promo Chips & +500 Diamonds'
-        : 'VIP Renewed: +500 Diamonds';
+        ? `${event}: +20 Promo Chips & +500 Diamonds`
+        : `${event}: +500 Diamonds`;
     const receipt = award.amount === 20
         ? '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
         : '500 Diamonds Posted. Promo Chips Were Not Added. Contact VIP Support For Help.';
@@ -289,10 +292,10 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
         type: VIP_NOTICE_TYPES.renewalReward,
         dedupeKey: `${VIP_NOTICE_TYPES.renewalReward}:${invoiceId}`,
         title,
-        message: `Your ${amount} VIP Renewal Went Through. ${receipt}`,
+        message: `Your ${amount} VIP ${first ? 'Payment' : 'Renewal'} Went Through. ${receipt}`,
         headline: title,
         lines: [
-            `Your ${amount} Smarter.Poker VIP Renewal Payment Went Through.`,
+            `Your ${amount} Smarter.Poker VIP ${first ? 'Payment' : 'Renewal Payment'} Went Through.`,
             receipt,
             nextLine,
         ],
@@ -339,14 +342,14 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
         type: VIP_NOTICE_TYPES.paymentFailed,
         dedupeKey: `${VIP_NOTICE_TYPES.paymentFailed}:${invoiceId}`,
         title: 'VIP Payment Failed',
-        message: `Your ${amount} VIP Renewal Did Not Go Through. Update Your Card To Restore VIP And Unlock This Month's 20 Promo Chips And 500 Diamonds.`,
+        message: `Your ${amount} VIP Renewal Did Not Go Through. ${VIP_PAYMENT_FAILED_COPY.accessOff} Update Your Card To Get VIP Back, With This Month's 20 Promo Chips And 500 Diamonds.`,
         headline: `Your ${amount} VIP Renewal Did Not Go Through`,
         lines: [
-            `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal, So The VIP Access From This Subscription Is Off Until The Payment Succeeds.`,
+            `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal. ${VIP_PAYMENT_FAILED_COPY.accessOff}`,
             retryLine,
-            "Choose Update Payment Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
+            "Choose Update Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
         ],
-        ctaLabel: 'Update Payment Card',
+        ctaLabel: VIP_PAYMENT_FAILED_COPY.cta,
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',

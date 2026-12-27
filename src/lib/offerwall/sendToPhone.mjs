@@ -1,0 +1,70 @@
+/**
+ * "Send To My Phone" for one Micro Task: a push to the player's own devices that
+ * opens the task there. No text message is ever sent.
+ *
+ * `sent: false` with the link means no phone of theirs gets pushes (or they have
+ * switched pushes off), and the page shows the link as a QR code instead.
+ */
+import { cleanMicroTaskTitle } from './ratings.mjs';
+import { savedOfferKey } from './savedTasks.mjs';
+
+export const TO_PHONE_TYPE = 'micro_task_to_phone';
+export const TO_PHONE_PER_HOUR = 10;
+const PHONE_BROWSER_RE = /iphone|ipad|ipod|android/i;
+
+/** Opens one task on the Club Arena Promotions page. */
+export function microTaskLink(offerKey) {
+  return `/hub/club-arena/promotions?view=micro&task=${encodeURIComponent(offerKey)}`;
+}
+
+/** What a player reads as the task's name, without partner dashes. */
+export function taskWords(title) {
+  return cleanMicroTaskTitle(title).replace(/\s*[\u2013\u2014]\s*/g, ' - ').slice(0, 80);
+}
+
+async function platformNotify(supabase, args) {
+  const { notify } = await import('../notify.js');
+  return notify(supabase, args);
+}
+
+async function hasPhone(supabase, userId) {
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('transport, platform, user_agent')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return (data || []).some((row) => row.transport === 'fcm' || ['ios', 'android'].includes(row.platform) || PHONE_BROWSER_RE.test(row.user_agent || ''));
+}
+
+/**
+ * @param {{ maySend?: () => Promise<boolean> }} options asked just before a push;
+ *   when it answers false it has already answered the request
+ * @returns {Promise<{ statusCode: number, body: object } | null>} null after maySend said no
+ */
+export async function sendTaskToPhone(supabase, { userId, offerId }, { maySend = async () => true, notify = platformNotify } = {}) {
+  const key = savedOfferKey(offerId);
+  if (!userId || !key) return { statusCode: 400, body: { ok: false, sent: false, error: 'Choose A Task To Send.' } };
+  const link = microTaskLink(key);
+  const answer = (sent) => ({ statusCode: 200, body: { ok: true, sent, link } });
+  try {
+    if (!(await hasPhone(supabase, userId))) return answer(false);
+    if (!(await maySend())) return null;
+    // The words come from our own list, never from the request.
+    const { data } = await supabase.from('micro_task_offers').select('title').eq('id', key).maybeSingle();
+    const result = await notify(supabase, {
+      userId,
+      type: TO_PHONE_TYPE,
+      title: 'Your Micro Task Is Ready',
+      body: data?.title ? `Tap To Open ${taskWords(data.title)}.` : 'Tap To Open It On This Phone.',
+      url: link,
+      tag: `micro-task:${key}`.slice(0, 200),
+      data: { source: 'micro_tasks', kind: 'to_phone', offer_key: key },
+    });
+    return answer(result?.push?.sent === true);
+  } catch (error) {
+    console.error('[offerwall/send-to-phone] not sent', error?.message || error);
+    return answer(false);
+  }
+}

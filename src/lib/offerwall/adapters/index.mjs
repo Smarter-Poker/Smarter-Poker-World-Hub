@@ -1,17 +1,17 @@
 /**
  * Offer-feed registry.
  *
- * Adapter PRs add one file each under this folder and do not edit this
- * module. ensureOfferwallAdaptersLoaded() registers every adapter file that
- * is present. A missing file is skipped. Nothing here invents offers.
+ * Every adapter is a static import listed in BUNDLED_ADAPTERS, so the bundler
+ * ships it. Files are never looked up on disk at runtime: in production the
+ * source folder is not importable, so every lookup failed there while passing
+ * in tests. A new partner is one adapter file plus one import line here.
  *
  * Existing wall postbacks stay in ../providers.mjs. Do not invent a second
  * offerwall home.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { getMicroTaskProvider } from '../engine/registry.mjs';
+import { playerSurveys } from '../playerSurveys.mjs';
 import {
   adapterEnabled,
   dropUnpaidOffers,
@@ -19,42 +19,42 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from './contract.mjs';
+import offerwallGgAdapter from './offerwallgg.mjs';
+import rewardtymAdapter from './rewardtym.mjs';
+import admantumAdapter from './admantum.mjs';
+import ogadsAdapter from './ogads.mjs';
+import rapidoreachAdapter from './rapidoreach.mjs';
+import offeryAdapter from './offery.mjs';
+import smarterpokerAdapter from './smarterpoker.mjs';
+import gemiadAdapter from './gemiad.mjs';
+import myleadAdapter from './mylead.mjs';
+import cpxAdapter from './cpx.mjs';
+import bitlabsAdapter from './bitlabs.mjs';
+import toroxAdapter from './torox.mjs';
+import primeSurveysAdapter from './primesurveys.mjs';
+import bradiumAdapter from './bradium.mjs';
+import perkoxAdapter from './perkox.mjs';
 
-const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
-const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
-const ADAPTER_MODULE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mjs$/;
-
-/**
- * Named load paths for partner adapters. A path is imported only when that
- * file exists. Adapter PRs land the file; this list is the registration door.
- */
-export const ADAPTER_LOAD_PATHS = Object.freeze([
-  'offerwallgg.mjs',
-  'rewardtym.mjs',
-  'admantum.mjs',
-  'ogads.mjs',
-  'rapidoreach.mjs',
-  'offery.mjs',
-  'bitlabs.mjs',
-  'ayet.mjs',
-  'cpx.mjs',
-  'theoremreach.mjs',
-  'adgem.mjs',
-  'lootably.mjs',
-  'torox.mjs',
-  'adgate.mjs',
-  'revu.mjs',
-  'monlix.mjs',
-  'inbrain.mjs',
-  'timewall.mjs',
-  'primesurveys.mjs',
-  'tapresearch.mjs',
+export const BUNDLED_ADAPTERS = Object.freeze([
+  offerwallGgAdapter,
+  rewardtymAdapter,
+  admantumAdapter,
+  ogadsAdapter,
+  rapidoreachAdapter,
+  offeryAdapter,
+  smarterpokerAdapter,
+  gemiadAdapter,
+  myleadAdapter,
+  cpxAdapter,
+  bitlabsAdapter,
+  toroxAdapter,
+  primeSurveysAdapter,
+  bradiumAdapter,
+  perkoxAdapter,
 ]);
 
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */
 export const OFFERWALL_ADAPTERS = [];
-
-let loadPromise = null;
 
 /**
  * Register an adapter if it implements the contract and is not already listed.
@@ -70,79 +70,10 @@ export function registerOfferwallAdapter(adapter) {
   return true;
 }
 
-function adapterFromModule(mod) {
-  if (!mod || typeof mod !== 'object') return null;
-  if (isOfferwallAdapter(mod.default)) return mod.default;
-  if (isOfferwallAdapter(mod.adapter)) return mod.adapter;
-  if (isOfferwallAdapter(mod.offerwallAdapter)) return mod.offerwallAdapter;
-  if (isOfferwallAdapter(mod)) return mod;
-  return null;
-}
-
-/** True only for adapter module filenames. README.md and other files stay out. */
-export function isAdapterModuleFile(fileName) {
-  const name = String(fileName || '');
-  if (!ADAPTER_MODULE_FILE.test(name) || SKIP_FILES.has(name)) return false;
-  return true;
-}
-
-function discoveredAdapterFiles() {
-  const names = new Set(ADAPTER_LOAD_PATHS.filter((file) => isAdapterModuleFile(file)));
-  try {
-    for (const file of readdirSync(ADAPTER_DIR)) {
-      if (!isAdapterModuleFile(file)) continue;
-      names.add(file);
-    }
-  } catch {
-    // Directory listing can fail in a bundled runtime. Named paths still load.
-  }
-  return [...names];
-}
-
-async function importAdapterFile(fileName) {
-  if (!isAdapterModuleFile(fileName)) return null;
-  const abs = join(ADAPTER_DIR, fileName);
-  if (!existsSync(abs)) return null;
-  try {
-    return await import(pathToFileURL(abs).href);
-  } catch (first) {
-    try {
-      // Restrict webpack's directory context to adapter modules. A bare
-      // `./${fileName}` import matches every file, including README.md.
-      return await import(
-        /* webpackInclude: /\.mjs$/ */
-        /* webpackExclude: /(?:^|[\\/])(?:index|contract|shared)\.mjs$/ */
-        `./${fileName}`
-      );
-    } catch (second) {
-      console.warn('[offerwall] adapter file failed to load', fileName, second?.message || first?.message);
-      return null;
-    }
-  }
-}
-
-async function loadAdapterFiles() {
-  for (const fileName of discoveredAdapterFiles()) {
-    if (!isAdapterModuleFile(fileName)) continue;
-    const mod = await importAdapterFile(fileName);
-    const adapter = adapterFromModule(mod);
-    if (adapter) registerOfferwallAdapter(adapter);
-  }
-  return OFFERWALL_ADAPTERS;
-}
-
-/**
- * Load adapter files that exist on disk and register each valid adapter.
- * Safe to call more than once. Missing files are skipped.
- */
+/** Register every bundled adapter. Safe to call more than once. */
 export async function ensureOfferwallAdaptersLoaded() {
-  if (!loadPromise) loadPromise = loadAdapterFiles();
-  return loadPromise;
-}
-
-/** Test helper: forget the load cache so a newly written adapter file can register. */
-export function resetOfferwallAdapterLoadForTests() {
-  loadPromise = null;
+  for (const adapter of BUNDLED_ADAPTERS) registerOfferwallAdapter(adapter);
+  return OFFERWALL_ADAPTERS;
 }
 
 /**
@@ -166,27 +97,48 @@ export function getOfferwallAdapter(id) {
  * API offers only.
  *
  * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
- * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[] }>}
+ * `pending` is true while a survey partner has not answered yet. `madeAt` is when
+ * the oldest survey answer in the list arrived, or null.
+ *
+ * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[], pending: boolean, madeAt: number|null }>}
  */
 export async function loadRegisteredOffers(ctx) {
   await ensureOfferwallAdaptersLoaded();
   const env = ctx?.env || process.env;
-  const adapters = enabledOfferwallAdapters(env);
+  const skipSet = ctx?.skipProviders instanceof Set
+    ? ctx.skipProviders
+    : new Set(Array.isArray(ctx?.skipProviders) ? ctx.skipProviders : []);
+  const adapters = enabledOfferwallAdapters(env).filter((adapter) => !skipSet.has(adapter.id));
   const failures = [];
   const offers = [];
+  let pending = false;
+  let madeAt = null;
 
   const results = await Promise.all(adapters.map((adapter) => isolateProvider(adapter.id, async () => {
-    const fetched = await adapter.fetchOffers({ ...ctx, env });
+    let fetched;
+    if (getMicroTaskProvider(adapter.id)?.perPlayer) {
+      const answer = await playerSurveys(adapter, { ...ctx, env });
+      if (answer.pending) pending = true;
+      else if (answer.offers.length) madeAt = Math.min(madeAt ?? answer.at, answer.at);
+      fetched = answer.offers;
+    } else {
+      fetched = await adapter.fetchOffers({ ...ctx, env });
+    }
     const rows = Array.isArray(fetched) ? fetched : [];
     const normalized = [];
     for (const row of rows) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    // Offerwall.GG, GemiAd, and MyLead have per-offer APIs. Never substitute a hosted wall.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'gemiad'
+      && adapter.id !== 'mylead'
+      && adapter.id !== 'torox'
+      && adapter.id !== 'primesurveys'
+      && adapter.id !== 'perkox'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
@@ -204,5 +156,5 @@ export async function loadRegisteredOffers(ctx) {
     offers.push(...(result.value || []));
   }
 
-  return { offers, failures };
+  return { offers, failures, pending, madeAt };
 }

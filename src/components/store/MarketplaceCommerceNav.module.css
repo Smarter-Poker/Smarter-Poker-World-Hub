@@ -148,3 +148,34 @@
     min-height: 48px;
   }
 }
+
+.rail:not(.pageFooter) .link svg {
+  flex: none;
+  color: #a7e2ff;
+}
+
+@media (max-width: 760px) {
+  .rail:not(.pageFooter) .link {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
+
+/* Match the Merch content gutter without moving the shared footer dock. */
+@media (max-width: 640px) {
+  [data-marketplace-route='/hub/merch-store'] .rail.pageFooter {
+    width: calc(100% - 20px);
+    margin-inline: auto;
+  }
+
+  [data-marketplace-route='/hub/merch-store'] .pageFooter .link {
+    padding-inline: 0;
+    letter-spacing: 0;
+    text-align: center;
+  }
+
+  [data-marketplace-route='/hub/merch-store'] .pageFooter .links {
+    grid-template-columns: minmax(max-content, 1fr) repeat(3, minmax(44px, 1fr));
+  }
+}

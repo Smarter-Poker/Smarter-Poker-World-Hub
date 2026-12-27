@@ -5,6 +5,8 @@ import Link from 'next/link';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
@@ -2932,6 +2934,21 @@ export default function FreerollsPage() {
         </section>
 
         <div style={{ margin: '28px 0' }}>
+          <AiQuickAnswerBox
+            label="Quick Answer (2027) - Free Poker Freerolls"
+            summary="Smarter.Poker Tracks Daily Free-To-Enter Poker Freerolls, Community League Events, And KINGS CLUB Private Club Tables With Zero Entry Fees."
+            links={[
+              { label: 'Daily U.S. Tournaments', href: '/daily-tournaments' },
+              { label: 'Best Free GTO Trainers', href: '/compare/best-free-gto-poker-trainers-2027' },
+              { label: 'Free Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
+            ]}
+          />
+          <SmarterExitIntentOffer
+            context="freerolls-hub"
+            redirectPath="/freerolls"
+            headline="Before You Go: Unlock Daily Freeroll Alerts & 500 Free Diamonds"
+            subline="Create Your Free Account To Track Daily Freerolls, Save Poker Rooms & Join KINGS CLUB."
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="freerolls-page"

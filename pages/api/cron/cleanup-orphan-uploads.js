@@ -30,6 +30,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { deleteOldProofs } from '../../../src/lib/offerwall/proof.mjs';
 
 export const config = {
     // 2026-08-15: was 60 — the run has timed out daily since 2026-06-18
@@ -105,6 +106,16 @@ async function handler(req, res) {
         auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    // Help ticket pictures are kept for 30 days after the ticket is closed. This
+    // is a retention rule of its own: the post media below never waits for it.
+    let helpPictures;
+    try {
+        helpPictures = await deleteOldProofs(supa, { dryRun });
+    } catch (e) {
+        helpPictures = { error: e?.message || String(e) };
+        console.error('[cleanup-orphan-uploads]', helpPictures.error);
+    }
+
     try {
         // 1. Build the reference set — every storage path mentioned in any
         //    social_posts row (media_urls + thumbnail_url + original_media_url)
@@ -165,6 +176,7 @@ async function handler(req, res) {
                 skipped: true,
                 reason: 'social_page_posts query failed; refusing to delete to avoid data loss',
                 error: ppErr.message,
+                help_pictures: helpPictures,
             });
         }
 
@@ -250,6 +262,7 @@ async function handler(req, res) {
             errors: errors.length > 0 ? errors : undefined,
             sample_orphans: orphans.slice(0, 10).map(o => ({ path: o.path, size: o.size, age_hours: Math.round((Date.now() - new Date(o.created_at).getTime()) / (60 * 60 * 1000)) })),
             hit_cap: orphans.length === HARD_CAP_DELETES,
+            help_pictures: helpPictures,
         });
     } catch (err) {
         console.warn('[cleanup-orphan-uploads] error:', err?.message || err);

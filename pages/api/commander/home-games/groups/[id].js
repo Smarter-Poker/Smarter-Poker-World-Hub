@@ -1,7 +1,10 @@
 /**
- * Canonical Commander group forwarding. The former contact-only filesystem
- * handler shadowed the rewrite and broke group details and host PUT/DELETE.
- * Canonical Commander owns membership/privacy and the editable-field list.
+ * Canonical Commander group forwarding (`next dev` & route-harness twin).
+ * NOTE (H-24): In Vercel production, `vercel.json` rewrites `/api/commander/:path*`
+ * directly to `https://commander.smarter.poker/api/:path*` before local dynamic
+ * routes under `pages/api/commander/**`. Canonical Commander owns membership,
+ * privacy, and the editable-field list in production; this local proxy mirrors
+ * that contract (stripping cookies and staff headers) for local dev and law tests.
  */
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 

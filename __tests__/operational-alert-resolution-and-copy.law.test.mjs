@@ -43,6 +43,7 @@ import { createJoinRefresh } from '../src/lib/notifications/feedSync.mjs';
 import {
     enforceNotificationTitleCase,
     formatNotificationDisplayText,
+    isOperationalTelemetryNotification,
 } from '../src/lib/notifications/operationalCopy.mjs';
 import { OWNER_OPERATIONAL_ID } from '../src/lib/notifications/ownerOperationalClassifier.mjs';
 import { notificationMessageText } from '../src/lib/notificationMessageText.mjs';
@@ -76,7 +77,7 @@ function makeResolutionDb(tables, { failed = null } = {}) {
         calls,
         db: {
             from(table) {
-                const call = { table, filters: [], limit: null, orderBy: null };
+                const call = { table, filters: [], limit: null, orders: [] };
                 calls.push(call);
                 const q = {
                     select() { return q; },
@@ -119,8 +120,33 @@ function makeResolutionDb(tables, { failed = null } = {}) {
                         call.filters.push((row) => values.includes(row[key]));
                         return q;
                     },
-                    order(key, { ascending = true } = {}) {
-                        call.orderBy = { key, ascending };
+                    or(expr) {
+                        const clauses = String(expr).split(',').map((c) => c.trim()).filter(Boolean);
+                        const matchClause = (row, clause) => {
+                            let m;
+                            if ((m = clause.match(/^([\w>-]+)\.gte\.(.+)$/))) {
+                                const [, k, val] = m;
+                                const path = k.split(/->>?/);
+                                const cell = path.reduce((v, seg) => v?.[seg], row);
+                                if (cell == null) return false;
+                                const tCell = Date.parse(cell);
+                                const tVal = Date.parse(val);
+                                if (Number.isFinite(tCell) && Number.isFinite(tVal)) return tCell >= tVal;
+                                return String(cell) >= String(val);
+                            }
+                            if ((m = clause.match(/^([\w>-]+)\.eq\.(.+)$/))) {
+                                const [, k, val] = m;
+                                const path = k.split(/->>?/);
+                                const cell = path.reduce((v, seg) => v?.[seg], row);
+                                return cell != null && (k.includes('->>') ? String(cell) : cell) === val;
+                            }
+                            throw new Error(`Unsupported .or() clause in makeResolutionDb: ${clause}`);
+                        };
+                        call.filters.push((row) => clauses.some((c) => matchClause(row, c)));
+                        return q;
+                    },
+                    order(key, { ascending = true, nullsFirst = false } = {}) {
+                        call.orders.push({ key, ascending, nullsFirst });
                         return q;
                     },
                     limit(value) { call.limit = value; return q; },
@@ -129,11 +155,18 @@ function makeResolutionDb(tables, { failed = null } = {}) {
                             return Promise.resolve({ data: null, error: new Error(`Refused ${table}`) }).then(onFulfilled, onRejected);
                         }
                         let rows = (tables[table] || []).filter((row) => call.filters.every((fn) => fn(row)));
-                        if (call.orderBy) {
-                            const { key, ascending } = call.orderBy;
+                        if (call.orders.length > 0) {
                             rows = [...rows].sort((a, b) => {
-                                if (a[key] === b[key]) return 0;
-                                return (a[key] > b[key] ? 1 : -1) * (ascending ? 1 : -1);
+                                for (const { key, ascending, nullsFirst } of call.orders) {
+                                    const av = a[key];
+                                    const bv = b[key];
+                                    if (av == null && bv == null) continue;
+                                    if (av == null) return nullsFirst ? -1 : 1;
+                                    if (bv == null) return nullsFirst ? 1 : -1;
+                                    if (av === bv) continue;
+                                    return (av > bv ? 1 : -1) * (ascending ? 1 : -1);
+                                }
+                                return 0;
                             });
                         }
                         rows = rows.slice(0, call.limit ?? undefined);
@@ -416,8 +449,8 @@ test('WH-RC2: operational snake_case tokens humanise cleanly and identifiers/acr
     assert.ok(!clientFormatted.includes('All_In_Showdown'), `snake_case leaked: ${clientFormatted}`);
     assert.ok(!clientFormatted.includes('all_in_showdown'), `raw snake_case leaked: ${clientFormatted}`);
     assert.ok(clientFormatted.includes('Tournament All-In Showdown Hands'), `expected All-In Showdown: ${clientFormatted}`);
-    assert.ok(clientFormatted.includes('(p95 +1330 Ms Over The 250 Ms Budget)'), `p95 digit token mangled: ${clientFormatted}`);
-    assert.ok(clientFormatted.includes('Latest 5 Min p95 +1128 Ms'), `inline p95 digit token mangled: ${clientFormatted}`);
+    assert.ok(clientFormatted.includes('(p95 +1330 ms Over The 250 ms Budget)'), `p95/ms token mangled: ${clientFormatted}`);
+    assert.ok(clientFormatted.includes('Latest 5 Min p95 +1128 ms'), `inline p95/ms token mangled: ${clientFormatted}`);
 
     // Digit-containing identifiers (git SHAs, versions) and `(s)` plural suffixes survive enforceTitleCase:
     assert.equal(
@@ -873,7 +906,7 @@ test('WH-P4-4a: Alertmanager Prometheus-restart recovery rows (183 live stranded
                     },
                 },
             },
-            // Whitespace-only fingerprint fails closed to 'unknown'
+            // Whitespace-only fingerprint while actively firing stays 'open' (WH-P5-6), never false 'unknown'
             {
                 id: 459700,
                 source: 'alertmanager',
@@ -881,6 +914,15 @@ test('WH-P4-4a: Alertmanager Prometheus-restart recovery rows (183 live stranded
                 status: 'firing',
                 received_at: '2026-12-20T06:00:00.000Z',
                 payload: { alert: { fingerprint: '   ', startsAt: '2026-12-20T06:00:00.000Z' } },
+            },
+            // Non-firing non-resolved status with missing fingerprint fails closed to 'unknown'
+            {
+                id: 459701,
+                source: 'alertmanager',
+                alertname: 'MalformedSuppressedAlert',
+                status: 'suppressed',
+                received_at: '2026-12-20T06:05:00.000Z',
+                payload: { alert: { fingerprint: '   ' } },
             },
         ],
     });
@@ -890,6 +932,7 @@ test('WH-P4-4a: Alertmanager Prometheus-restart recovery rows (183 live stranded
         [459500, 'ClubArenaHighHandGap'],
         [459600, 'EngineScrapeLatency'],
         [459700, 'MalformedAlert'],
+        [459701, 'MalformedSuppressedAlert'],
     ].map(([inboxId, alert], i) => ({
         id: uuid(1100 + i),
         user_id: OWNER_OPERATIONAL_ID,
@@ -906,7 +949,8 @@ test('WH-P4-4a: Alertmanager Prometheus-restart recovery rows (183 live stranded
     assert.equal(out[0].title, 'Alert 458100 (Resolved)');
     assert.deepEqual(out[1].operationalResolution, { status: 'open' });
     assert.deepEqual(out[2].operationalResolution, { status: 'resolved', resolvedAt: '2026-12-20T05:00:00.200Z' });
-    assert.deepEqual(out[3].operationalResolution, { status: 'unknown' });
+    assert.deepEqual(out[3].operationalResolution, { status: 'open' });
+    assert.deepEqual(out[4].operationalResolution, { status: 'unknown' });
 });
 
 test('WH-P4-4b: engine-alerts nil-UUID rejection, >256KB stripped-original_event fallback, active ca_drift_incidents precedence, guarantee_bank_recovered matching, and case-insensitive user_id', async () => {
@@ -1176,4 +1220,304 @@ test('WH-P4-5 & WH-P4-6: operationalCopy edge cases (key=value RHS, emails, sche
     assert.match(mintChipsSrc, /await\s+notifyClubAdmins\(/);
     assert.match(leaveClubSrc, /await\s+fetch\(`\$\{baseUrl\}\/api\/notifications\/send`/);
     assert.match(velocitySrc, /await\s+notifyUser\(/);
+});
+
+test('WH-P5-4, WH-P5-5, WH-P5-6, WH-P5-7: owner-attention resolution + message rewrite, engine-alerts fingerprint twin, repeat-episode last_received_at, missing startsAt, and changed alertname PK match', async () => {
+    const finOpenId = uuid(5101);
+    const finResolvedId = uuid(5102);
+    const finResolvedAt = '2026-12-22T20:15:00.000Z';
+    const stripeResolvedAt = '2026-12-22T21:00:00.000Z';
+    const repeatGuaranteeResolvedAt = '2026-12-22T22:30:00.000Z';
+    const engineFpResolvedAt = '2026-12-22T23:10:00.000Z';
+    const amNoStartsResolvedAt = '2026-12-22T23:45:00.000Z';
+
+    const { db } = makeResolutionDb({
+        financial_alerts: [
+            { id: finOpenId, resolved: false, resolved_at: null },
+            { id: finResolvedId, resolved: true, resolved_at: finResolvedAt },
+        ],
+        operational_alert_events: [
+            // owner-attention -> operational_alert_events stateful webhook source ('worldhub.stripe-webhook')
+            {
+                id: 9101,
+                source: 'worldhub.stripe-webhook',
+                alertname: 'StripeCheckoutFulfillmentFailed',
+                status: 'resolved',
+                received_at: '2026-12-22T19:00:00.000Z',
+                last_received_at: stripeResolvedAt,
+                payload: { resolved_at: stripeResolvedAt },
+            },
+            {
+                id: 9102,
+                source: 'worldhub.revenuecat-webhook',
+                alertname: 'RevenueCatEntitlementDelay',
+                status: 'firing',
+                received_at: '2026-12-22T19:05:00.000Z',
+                last_received_at: '2026-12-22T19:05:00.000Z',
+                payload: {},
+            },
+            {
+                id: 9103,
+                source: 'kings-club-ad-offers',
+                alertname: 'KingsClubOfferGrantLag',
+                status: 'resolved',
+                received_at: '2026-12-22T19:10:00.000Z',
+                last_received_at: '2026-12-22T19:20:00.000Z',
+                payload: {},
+            },
+            // WH-P5-5: repeat-episode recovery twin where original `received_at` is OLDER than firing event,
+            // while `last_received_at` was updated on `ON CONFLICT (source, event_key) DO UPDATE`!
+            {
+                id: 9201,
+                source: 'owner-operational-notifications',
+                alertname: `guarantee_bank_short:${uuid(9200)}`,
+                status: 'firing',
+                event_key: `guarantee_bank_short:${uuid(9200)}:ep2`,
+                received_at: '2026-12-22T22:00:00.000Z',
+                last_received_at: '2026-12-22T22:00:00.000Z',
+                payload: {
+                    original_notification: {
+                        user_id: OWNER_OPERATIONAL_ID,
+                        data: { club_id: uuid(9200) },
+                    },
+                },
+            },
+            {
+                id: 9202,
+                source: 'owner-operational-notifications',
+                alertname: `guarantee_bank_recovered:${uuid(9200)}`,
+                status: 'resolved',
+                event_key: `guarantee_bank_recovered:${uuid(9200)}`,
+                received_at: '2026-12-15T10:00:00.000Z', // old first episode!
+                last_received_at: repeatGuaranteeResolvedAt, // updated on second episode recovery!
+                payload: {
+                    original_notification: {
+                        user_id: OWNER_OPERATIONAL_ID,
+                        data: { club_id: uuid(9200) },
+                    },
+                },
+            },
+            // WH-P5-4b: legacy/fingerprint-keyed engine-alerts firing row resolved via fingerprint twin
+            {
+                id: 9301,
+                source: 'engine-alerts-backfill',
+                alertname: 'ClubArenaEngineKillStorm',
+                status: 'firing',
+                received_at: '2026-12-22T23:00:00.000Z',
+                last_received_at: '2026-12-22T23:00:00.000Z',
+                payload: { original_event: { fingerprint: 'fp-kill-storm-01' } },
+            },
+            {
+                id: 9302,
+                source: 'engine-alerts-updates',
+                alertname: 'ClubArenaEngineKillStorm',
+                status: 'resolved',
+                received_at: '2026-12-20T01:00:00.000Z',
+                last_received_at: engineFpResolvedAt,
+                payload: { original_event: { fingerprint: 'fp-kill-storm-01', ends_at: engineFpResolvedAt } },
+            },
+            // WH-P5-6: Alertmanager firing row with fingerprint but NO startsAt (resolved via twin & open when no twin)
+            {
+                id: 9401,
+                source: 'alertmanager',
+                alertname: 'MissingStartsAtResolved',
+                status: 'firing',
+                received_at: '2026-12-22T23:30:00.000Z',
+                payload: { alert: { fingerprint: 'fp-no-starts-1' } },
+            },
+            {
+                id: 9402,
+                source: 'alertmanager',
+                alertname: 'MissingStartsAtResolved',
+                status: 'resolved',
+                received_at: '2026-12-18T00:00:00.000Z',
+                last_received_at: amNoStartsResolvedAt,
+                payload: { alert: { fingerprint: 'fp-no-starts-1', endsAt: amNoStartsResolvedAt } },
+            },
+            {
+                id: 9403,
+                source: 'alertmanager',
+                alertname: 'MissingStartsAtStillOpen',
+                status: 'firing',
+                received_at: '2026-12-22T23:35:00.000Z',
+                payload: { alert: { fingerprint: 'fp-no-starts-open' } },
+            },
+            // WH-P5-7: PK-matched row whose `alertname` changed on `firing -> resolved` upsert
+            {
+                id: 9501,
+                source: 'hetzner-network-watch',
+                alertname: 'HetznerNetworkRecovered',
+                status: 'resolved',
+                received_at: '2026-12-22T18:00:00.000Z',
+                last_received_at: '2026-12-22T18:30:00.000Z',
+                payload: { resolved_at: '2026-12-22T18:30:00.000Z' },
+            },
+        ],
+    });
+
+    const inputRows = [
+        // 0: owner-attention financial_alerts open
+        {
+            id: uuid(6001),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Paying Player Left Unpaid',
+            message: 'Checkout $49.99 Was Not Credited. It Is Still Open And Waiting For Your Review.',
+            data: { source: 'owner-attention', alert_store: 'financial_alerts', alert_key: finOpenId },
+        },
+        // 1: owner-attention financial_alerts resolved -> rewrites trailing open claim to "Resolved."
+        {
+            id: uuid(6002),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Paying Player Left Unpaid',
+            message: 'Checkout $49.99 Was Not Credited. It is still open and waiting for your review.',
+            data: { source: 'owner-attention', alert_store: 'financial_alerts', alert_key: finResolvedId },
+        },
+        // 2: owner-attention operational_alert_events (worldhub.stripe-webhook) resolved
+        {
+            id: uuid(6003),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Stripe Webhook Failure',
+            message: 'Fulfillment Delayed. It Is Still Open And Waiting For Your Review.',
+            data: { source: 'owner-attention', alert_store: 'operational_alert_events', alert_key: '9101' },
+        },
+        // 3: owner-attention operational_alert_events (worldhub.revenuecat-webhook) open
+        {
+            id: uuid(6004),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'RevenueCat Entitlement Delay',
+            message: 'Entitlement Still Pending.',
+            data: { source: 'owner-attention', alert_store: 'operational_alert_events', alert_key: 9102 },
+        },
+        // 4: owner-attention digest route -> leaves operationalResolution unset (never "Status Unavailable")
+        {
+            id: uuid(6005),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: '3 Paying Players Need Attention',
+            message: 'Digest Summary.',
+            data: { source: 'owner-attention', route: 'digest' },
+        },
+        // 5: WH-P5-5 repeat-episode guarantee_bank_short resolved via updated last_received_at
+        {
+            id: uuid(6006),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Guarantee Bank Short',
+            message: 'Club Guarantee Bank Short.',
+            data: { source: 'owner-real-alert', inbox_id: 9201, alert: `guarantee_bank_short:${uuid(9200)}` },
+        },
+        // 6: WH-P5-4b engine-alerts fingerprint twin resolved
+        {
+            id: uuid(6007),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Club Arena Engine Kill Storm',
+            message: 'Kill Storm Detected.',
+            data: { source: 'owner-real-alert', inbox_id: 9301, alert: 'ClubArenaEngineKillStorm' },
+        },
+        // 7: WH-P5-6 Alertmanager missing startsAt resolved via fingerprint + timestamp
+        {
+            id: uuid(6008),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Missing StartsAt Resolved',
+            message: 'Firing.',
+            data: { source: 'owner-real-alert', inbox_id: 9401, alert: 'MissingStartsAtResolved' },
+        },
+        // 8: WH-P5-6 Alertmanager missing startsAt with no twin stays 'open'
+        {
+            id: uuid(6009),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Missing StartsAt Still Open',
+            message: 'Firing.',
+            data: { source: 'owner-real-alert', inbox_id: 9403, alert: 'MissingStartsAtStillOpen' },
+        },
+        // 9: WH-P5-7 PK-matched operational_alert_events row whose alertname changed during resolution
+        {
+            id: uuid(6010),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Hetzner Storage High',
+            message: 'Disk 92%.',
+            data: {
+                source: 'owner-real-alert',
+                inbox_id: 9501,
+                inbox_source: 'hetzner-network-watch',
+                alert: 'HetznerNetworkPacketLoss', // original firing alertname differed from resolved 'HetznerNetworkRecovered'
+            },
+        },
+    ];
+
+    const enriched = await enrichOperationalResolution(db, inputRows, OWNER_OPERATIONAL_ID);
+
+    assert.deepEqual(enriched[0].operationalResolution, { status: 'open' });
+    assert.ok(enriched[0].message.includes('Waiting For Your Review.'));
+
+    assert.deepEqual(enriched[1].operationalResolution, { status: 'resolved', resolvedAt: finResolvedAt });
+    assert.equal(enriched[1].title, 'Paying Player Left Unpaid (Resolved)');
+    assert.equal(enriched[1].message, 'Checkout $49.99 Was Not Credited. Resolved.');
+
+    assert.deepEqual(enriched[2].operationalResolution, { status: 'resolved', resolvedAt: stripeResolvedAt });
+    assert.equal(enriched[2].title, 'Stripe Webhook Failure (Resolved)');
+    assert.equal(enriched[2].message, 'Fulfillment Delayed. Resolved.');
+
+    assert.deepEqual(enriched[3].operationalResolution, { status: 'open' });
+    assert.equal(enriched[4].operationalResolution, undefined, 'digest rows must omit single-row operationalResolution');
+
+    assert.deepEqual(enriched[5].operationalResolution, { status: 'resolved', resolvedAt: repeatGuaranteeResolvedAt });
+    assert.deepEqual(enriched[6].operationalResolution, { status: 'resolved', resolvedAt: engineFpResolvedAt });
+    assert.deepEqual(enriched[7].operationalResolution, { status: 'resolved', resolvedAt: amNoStartsResolvedAt });
+    assert.deepEqual(enriched[8].operationalResolution, { status: 'open' });
+    assert.deepEqual(enriched[9].operationalResolution, { status: 'resolved', resolvedAt: '2026-12-22T18:30:00.000Z' });
+    assert.equal(enriched[9].title, 'Hetzner Storage High (Resolved)');
+});
+
+test('WH-P5-9: operationalCopy preserves compound alphanumeric casing, lowercase metric units, slash telemetry, and non-SQL dot prefixes', () => {
+    assert.equal(
+        isOperationalTelemetryNotification('system', { source: 'owner-attention' }),
+        true,
+        'owner-attention must be recognized as operational telemetry copy'
+    );
+
+    // 1. Compound alphanumeric tokens and uppercase hex/acronyms survive Title Case unmangled:
+    assert.equal(
+        enforceNotificationTitleCase('PLO5-max table on iOS18 with NLH/PLO6-max id=8872BB9D code=ABC123DEF'),
+        'PLO5-Max Table On iOS18 With NLH/PLO6-Max Id=8872BB9D Code=ABC123DEF'
+    );
+
+    // 2. Space-separated lowercase metric units stay lowercase after numbers while standalone words still Title-Case:
+    assert.equal(
+        enforceNotificationTitleCase('p95 +420 ms over 250 ms budget (128 mb ram, 500 kbps at 60 hz)'),
+        'p95 +420 ms Over 250 ms Budget (128 mb Ram, 500 kbps At 60 hz)'
+    );
+    assert.equal(
+        enforceNotificationTitleCase('ms smith won the main event'),
+        'Ms Smith Won The Main Event'
+    );
+
+    // 3. Slash-joined snake_case telemetry humanizes cleanly without touching URLs or /paths:
+    assert.equal(
+        enforceNotificationTitleCase(
+            formatNotificationDisplayText(
+                'shape cash_bust/all_in_showdown at /hub/club-arena/hand_history or https://smarter.poker/api/hand_gap',
+                'system',
+                { source: 'owner-real-alert' }
+            )
+        ),
+        'Shape Cash Bust/All-In Showdown At /hub/club-arena/hand_history Or https://smarter.poker/api/hand_gap'
+    );
+
+    // 4. Non-SQL dot prefixes keep the class/domain prefix instead of stripping it like a Postgres schema:
+    const nonSqlDot = formatNotificationDisplayText(
+        'Tournament.final_table_count_unavailable and auth.uid_missing',
+        'system',
+        { source: 'owner-real-alert' }
+    );
+    assert.ok(nonSqlDot.includes('Tournament: Final Table Count Unavailable'), `non-SQL prefix stripped: ${nonSqlDot}`);
+    assert.ok(nonSqlDot.includes('Uid Missing') && !nonSqlDot.includes('Auth'), `SQL auth schema not stripped: ${nonSqlDot}`);
 });

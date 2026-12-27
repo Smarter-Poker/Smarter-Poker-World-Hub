@@ -1,7 +1,9 @@
 /**
  * POST /api/offerwall/activity
- * Records a click or start for the signed-in player. Credits still arrive
- * through /api/offerwall/<provider>. This route never reads partner pages.
+ * Records a click or start for the signed-in player with unified category,
+ * claimed_minutes, listed_diamonds, title, and repeatable metadata.
+ * Credits still arrive through /api/offerwall/<provider>.
+ * This route never reads partner pages.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -9,6 +11,7 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { recordOfferwallClickOrStart } from '../../../src/lib/offerwall/activity.mjs';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
+import { listedTermsFor } from '../../../src/lib/offerwall/listedTerms.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,13 +33,25 @@ export default async function handler(req, res) {
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const recorded = await recordOfferwallClickOrStart(supabase, {
+  // The listed amount is never read from the request: see listedTerms.mjs.
+  const terms = await listedTermsFor(supabase, {
     userId: stableId,
     provider: body.provider,
     offerId: body.offerId || body.offer_id,
+    proof: body.listingProof,
+  });
+
+  const recorded = await recordOfferwallClickOrStart(supabase, {
+    userId: stableId,
+    provider: terms.provider,
+    offerId: terms.offerId,
     event: body.event,
-    title: body.title || body.name || '',
-    repeatable: Boolean(body.repeatable),
+    title: terms.title || body.title || body.name || '',
+    category: terms.category || body.category || '',
+    claimedMinutes: terms.claimedMinutes,
+    listedDiamonds: terms.listedDiamonds,
+    diamonds: terms.listedDiamonds ?? 0,
+    repeatable: terms.repeatable,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');

@@ -1,0 +1,53 @@
+/* The failed payment banner on the VIP kit: the chrome rim, a red-lit well. */
+.banner {
+  display: grid;
+  grid-template:
+    'crest title action' auto
+    'crest body action' auto / auto minmax(0, 1fr) minmax(180px, 240px);
+  align-items: center;
+  gap: 6px 16px;
+  margin: 16px 0;
+  padding: 16px 14px;
+  box-shadow: 0 18px 34px rgb(0 0 0 / 72%), inset 0 0 60px rgb(240 40 73 / 20%) !important;
+}
+.crest {
+  grid-area: crest;
+}
+.banner h2 {
+  grid-area: title;
+  margin: 0;
+  color: #ffd9de;
+  font: 800 23px/1.1 var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  text-shadow: 0 2px 0 #4a1420, 0 4px 8px #01060c;
+  text-wrap: balance;
+}
+.body {
+  grid-area: body;
+  display: grid;
+  gap: 5px;
+}
+.body p {
+  margin: 0;
+  color: #d2e0ee;
+  font: 500 14.5px/1.4 var(--font-inter), Arial, sans-serif;
+}
+.body strong {
+  color: #fff;
+  font-weight: 700;
+}
+.body .problem {
+  color: #ff8a8a;
+}
+.action {
+  grid-area: action;
+}
+@media (max-width: 699px) {
+  .banner {
+    grid-template:
+      'crest title' auto
+      'body body' auto
+      'action action' auto / auto minmax(0, 1fr);
+    gap: 9px 12px;
+    padding: 12px;
+  }
+}

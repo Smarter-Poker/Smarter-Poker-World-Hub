@@ -129,7 +129,7 @@ export default async function handler(req, res) {
                   return res.status(400).json({ success: false, error: 'id required' });
               }
 
-              // geeves_missed_questions.id is a BIGINT. The /horses UI
+              // geeves_missed_questions.id is a BIGINT. The /admin UI
               // optimistically appends live rows carrying a synthetic string
               // id such as "live-1756...", and .eq('id', 'live-1756...') made
               // Postgres raise 22P02 (invalid input syntax for type bigint),

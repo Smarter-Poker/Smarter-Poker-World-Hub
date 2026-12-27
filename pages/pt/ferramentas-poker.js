@@ -15,7 +15,10 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 
 const PAGE_PATH = '/pt/ferramentas-poker';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -204,6 +207,16 @@ export default function PtFerramentasPokerPage() {
           redirectPath="/pt/ferramentas-poker"
         />
 
+        <AiQuickAnswerBox
+          label="Resposta Rapida: Calculadoras De Poker Em Portugues (2027)"
+          summary="A Smarter.Poker Oferece Calculadoras No Navegador Para Equity NLH, PLO4, PLO5 E PLO6, ICM De Torneios, Bounties PKO, Pot Odds E Tabelas Preflop GTO Sem Downloads E Sem Dinheiro Real."
+          links={[
+            { href: '/tools/poker-odds-calculator', label: 'Calculadora De Equity' },
+            { href: '/tools/icm-calculator', label: 'Calculadora ICM' },
+            { href: '/pt/poker-academy', label: 'Academia Em Portugues' },
+          ]}
+        />
+
         <section aria-labelledby="pt-tools-grid" style={{ marginBottom: 28 }}>
           <h2 id="pt-tools-grid" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
             Calculadoras Principais E Solvers Gratuitos
@@ -258,7 +271,21 @@ export default function PtFerramentasPokerPage() {
           </ul>
         </section>
 
+        <SmarterShareableResultCard
+          path={PAGE_PATH}
+          campaignSlug="pt-ferramentas-poker"
+          title="Compartilhe Estas Calculadoras De Poker Com Seu Grupo De Estudo"
+          shareText="Calculadoras De Equity NLH/PLO, ICM E PKO Em Portugues Na Smarter.Poker"
+          ctaLabel="Crie Sua Conta Gratis E Ganhe 500 Diamantes"
+        />
+
         <SmarterAccountUnlockGate variant="calculator-pro" context="pt-ferramentas-poker" redirectPath={PAGE_PATH} />
+        <SmarterExitIntentOffer
+          context="pt-ferramentas-poker"
+          redirectPath={PAGE_PATH}
+          headline="Antes De Sair: Ganhe 500 Diamantes Gratis E Salve Suas Calculadoras"
+          subline="Crie Sua Conta Gratis Na Smarter.Poker Para Salvar Ranges, Alertas De Torneios E Entrar No KINGS CLUB."
+        />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher
             title="Calculadoras De Poker Gratis E Treinador GTO Em Portugues"

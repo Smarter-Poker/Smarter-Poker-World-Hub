@@ -66,7 +66,6 @@ export default function PreflopVipUpsell({
   );
 
   // Handle VIP upgrade - initiate Stripe checkout for VIP subscription
-  const returnOffer = vipIntro.menuOffer?.state === 'comeback';
   const requiresBankrollChallengeConfirm =
     vipIntro.eligible === true &&
     vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true;
@@ -76,10 +75,6 @@ export default function PreflopVipUpsell({
       return;
     }
     if (!requireOnline()) return;
-    if (returnOffer) {
-      router.push('/hub/vip-membership');
-      return;
-    }
     if (requiresBankrollChallengeConfirm) {
       router.push('/hub/vip-membership/monthly');
       return;
@@ -194,7 +189,7 @@ export default function PreflopVipUpsell({
         return;
       }
       if (!requestController.signal.aborted && [
-        'VIP_INTRO_CHANGE_PAYMENT', 'VIP_COMEBACK_OFFER_AVAILABLE',
+        'VIP_INTRO_CHANGE_PAYMENT',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
       ].includes(error?.code)) {
         router.push('/hub/vip-membership');
@@ -213,7 +208,7 @@ export default function PreflopVipUpsell({
         setVipCheckoutPending(false);
       }
     }
-  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible, returnOffer, requiresBankrollChallengeConfirm]);
+  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible, requiresBankrollChallengeConfirm]);
 
   return (
     <VipPhoneOfferGate accountId={userId || null} className="preflop-vip-upgrade">
@@ -237,13 +232,13 @@ export default function PreflopVipUpsell({
             server confirmed it (vipIntro.display); checkout decides again. */}
         <VipPricePlate
           compact
-          {...(returnOffer ? { amount: '$10', unit: 'First Month' } : vipIntroPlateProps(
+          {...vipIntroPlateProps(
             vipIntro.display
               ? 'intro'
               : vipIntro.reason === VIP_INTRO_VERIFY_REASON
                 ? 'verify'
                 : 'regular'
-          ))}
+          )}
         />
         <VipCta
           onClick={() => {
@@ -251,13 +246,13 @@ export default function PreflopVipUpsell({
             handleVipUpgrade();
           }}
           disabled={vipCheckoutPending}
-          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : returnOffer ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
+          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : 'Cancel Anytime.'}
         >
           {vipCheckoutPending
             ? 'Opening Checkout...'
             : vipIntro.display
               ? 'Go VIP - $1 First Month'
-              : returnOffer ? 'Review Your Welcome Back Offer' : 'Go VIP - $20/Month'}
+              : 'Go VIP - $20/Month'}
         </VipCta>
         {gameNotice?.context === 'checkout' && (
           <div className="preflop-vip-notice" role="status">

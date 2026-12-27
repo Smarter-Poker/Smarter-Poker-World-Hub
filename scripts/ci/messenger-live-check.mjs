@@ -155,8 +155,9 @@ async function run() {
       direct.includes(row) && row.staffName.viewerId === session.user.id)), 'Unexpected private name');
     const managesKings = dock.clubs.some(club =>
       club.id === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4' && club.canManage === true);
+    const { isOfficialMessengerAccount } = await import('../../src/components/messenger/dock/dockState.mjs');
     assert.ok(dock.conversations.every(row => {
-      if (!managesKings || !direct.includes(row) || !row.pokerAlias) return !row.kingsManager;
+      if (!managesKings || !direct.includes(row) || !row.pokerAlias || isOfficialMessengerAccount(row)) return !row.kingsManager;
       return row.kingsManager?.viewerId === session.user.id &&
         row.kingsManager.playerId === row.otherUser.id;
     }), 'Unexpected player management destination');
@@ -252,7 +253,7 @@ async function run() {
       assert.equal(refreshed.conversation?.unreadCount, 0, 'Persisted conversation unread count did not clear');
       const target = refreshed.conversation;
       if (managesKings && target?.pokerAlias && target.otherUser?.id && !target.is_group &&
-          !target.isAccounting && !target.otherUser.is_club_identity) {
+          !target.isAccounting && !target.otherUser.is_club_identity && !isOfficialMessengerAccount(target)) {
         const path = '/hub/club-arena/clubs/kings-club/members/' + target.otherUser.id;
         const linked = await page.locator('.messenger-page main a[title="Manage Player In A New Tab"]')
           .evaluateAll((links, expected) => links.some(link => link.getAttribute('href') === expected), path);

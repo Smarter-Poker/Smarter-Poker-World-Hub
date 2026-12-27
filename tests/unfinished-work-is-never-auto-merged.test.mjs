@@ -8,14 +8,15 @@
  * Autopilot armed protected squash auto-merge, which landed unapproved UI in
  * production at 20:20:47Z.
  *
- * Both halves now call `.github/scripts/unfinished-work-guard.sh`. This runs
- * the real script, so it tests what the script DOES, and reads the real
- * workflows, so neither half can stop calling it.
+ * Since 2026-12-24 only the first two exist: autopilot is deleted, so nothing
+ * merges by itself. The proposal half still calls
+ * `.github/scripts/unfinished-work-guard.sh`. This runs the real script, so it
+ * tests what the script DOES, and reads the real workflows.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -140,23 +141,21 @@ test('Agent Open PR refuses held prefixes and runs the guard before gh pr create
   assert.match(openPr.slice(guardIdx, createIdx), /"\$HOLD_RC" = "10"[\s\S]*?exit 0/);
 });
 
-test('Agent Autopilot arms auto-merge only after the guard says the PR is not held', () => {
-  const autopilot = read('.github/workflows/agent-autopilot.yml');
-  assert.match(autopilot, /types:\s*\[[^\]]*converted_to_draft[^\]]*\]/, 'a PR turned back to draft must be disarmed');
-  for (const t of ['labeled', 'unlabeled']) {
-    assert.match(autopilot, new RegExp(`types:\\s*\\[[^\\]]*\\b${t}\\b[^\\]]*\\]`), `labelling must re-run the guard (${t})`);
+test('no workflow merges a pull request or arms auto-merge', () => {
+  // The owner retired autopilot on 2026-09-17: the agent that owns a pull
+  // request merges it. Nothing here may bring a second merger back.
+  for (const name of readdirSync(join(ROOT, '.github', 'workflows'))) {
+    const code = read(`.github/workflows/${name}`).split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
+    assert.doesNotMatch(code, /gh pr merge|enablePullRequestAutoMerge|pulls\/[^\s"']+\/merge\b|queue-pr\.sh/, `${name} merges pull requests`);
   }
-  assert.match(autopilot, /bash \.github\/scripts\/unfinished-work-guard\.sh "\$BRANCH" "\$SUBJECT" "\$DRAFT" "\$LABELS"/);
-  const classifyJob = autopilot.slice(autopilot.indexOf('\n  classify:'), autopilot.indexOf('\n  queue-pr:'));
-  assert.match(classifyJob, /LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, ','\) \}\}/);
+});
 
-  const queueJob = autopilot.slice(autopilot.indexOf('\n  queue-pr:'), autopilot.indexOf('\n  hold-unfinished-work:'));
-  assert.match(queueJob, /needs:\s*classify/);
-  assert.match(queueJob, /needs\.classify\.outputs\.hold == 'false'/);
-  assert.match(queueJob, /github\.event\.pull_request\.draft == false/);
-
-  const holdJob = autopilot.slice(autopilot.indexOf('\n  hold-unfinished-work:'));
-  assert.match(holdJob, /needs\.classify\.outputs\.hold == 'true'/);
-  assert.match(holdJob, /--disable-auto/);
-  assert.doesNotMatch(holdJob, /--squash/, 'the hold job never merges anything');
+test('no workflow waits for an event GitHub refuses to deliver here', () => {
+  // GitHub blocks pull_request_target in public repositories by default since
+  // 2026-12-02. Agent Autopilot used it and failed to start on every pull
+  // request for three weeks: no job, no log, nothing red that anyone reads.
+  // Use pull_request, or workflow_run after an unprivileged signal.
+  const offenders = readdirSync(join(ROOT, '.github', 'workflows')).filter((name) =>
+    read(`.github/workflows/${name}`).split('\n').some((line) => !/^\s*#/.test(line) && /^\s+pull_request_target\b|^on:.*\bpull_request_target\b/.test(line)));
+  assert.deepEqual(offenders, [], 'these workflows would never start');
 });

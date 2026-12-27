@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/payout-structures';
 const PAGE_TITLE = 'Printable Poker Payout Structures';
@@ -220,6 +221,13 @@ export default function ClubCommanderPayoutStructuresPage() {
             Powered By Club Commander By Smarter.Poker
           </p>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/payout-structures"
+          title="Poker Tournament Payout Structures & Calculator"
+          summary="Standard Casino And Cardroom Poker Tournament Payout Structures For 10 To 1,000+ Entrants With Printable Payout Sheets And Automatic Prize Pool Calculations Powered By Club Commander."
+          slug="payout-structures"
+        />
       </main>
     </div>
   );

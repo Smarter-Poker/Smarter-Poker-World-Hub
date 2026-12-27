@@ -12,17 +12,15 @@
  *   • Service-role client — diamond_transactions is service-role-only.
  *   • Every window (day AND month) is anchored to America/Chicago, exactly like
  *     award_diamonds_v2 does with `AT TIME ZONE 'America/Chicago'`.
- *   • Caps and the cap-exempt action list are READ FROM src/config/diamondRewards.
- *     Nothing here is hardcoded.
+ *   • Limits and use come from the database (fn_ca_daily_bonus_caps), the same row and
+ *     count that award_diamonds_v2 pays against. The catalog copy is shown only when
+ *     that read fails, with `partial: true`.
  *   • NEVER 500s on a data problem. This panel must not be able to break the
  *     page, so a failed query degrades to zeros + `partial: true`.
  *
- * NOTE ON `earned*`: award_diamonds_v2 charges the ceiling only for actions whose
- * catalog row has counts_toward_daily_cap = true (it INNER JOINs the catalog).
- * We mirror that by summing ONLY the catalog actions with
- * countsTowardDailyCap === true — which also excludes referral_*, vip_stipend,
- * easter_egg and the lifetime one-time profile actions, and excludes ledger rows
- * that are not rewards at all (diamond purchases, transfers, admin grants).
+ * NOTE ON `earned*`: activity only (check-in, missions, Challenges, trivia, social,
+ * repeatable training, easter eggs). One-time grants, referrals, purchases, PvP and
+ * transfers are outside the cap. earnedThisMonth and monthlyCap are 30 rolling days.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -32,7 +30,6 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import {
-    REWARDS,
     DAILY_CAP,
     MONTHLY_CAP,
     CATALOG_VERSION,
@@ -54,17 +51,6 @@ function getSupabase() {
 const TZ = REWARD_TIMEZONE || 'America/Chicago';
 const LOGIN_ACTION = 'daily_login';
 
-// ── Cap accounting sets, derived from the catalog (never hardcoded) ──────────
-const catalogRows = Object.values(REWARDS || {}).filter((r) => r && r.key);
-/** Actions that DO consume the daily/monthly ceiling. */
-const CAP_COUNTED_ACTIONS = catalogRows
-    .filter((r) => r.countsTowardDailyCap === true)
-    .map((r) => r.key);
-/** Actions explicitly exempted from the ceiling (referral_*, vip_stipend, lifetime…). */
-const CAP_EXEMPT_ACTIONS = catalogRows
-    .filter((r) => r.countsTowardDailyCap === false)
-    .map((r) => r.key);
-
 /* ─────────────────────────── Chicago time helpers ─────────────────────────── */
 
 /** YYYY-MM-DD in America/Chicago — the anchor timezone for every diamond day. */
@@ -72,51 +58,6 @@ function chicagoDate(d = new Date()) {
     return new Intl.DateTimeFormat('en-CA', {
         timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(d);
-}
-
-/** Milliseconds to add to a UTC instant to get the Chicago wall clock. */
-function wallOffsetMs(date) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: TZ, hour12: false,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit'
-    }).formatToParts(date);
-    const p = {};
-    for (const part of parts) if (part.type !== 'literal') p[part.type] = part.value;
-    const asUtc = Date.UTC(
-        Number(p.year), Number(p.month) - 1, Number(p.day),
-        Number(p.hour) % 24, Number(p.minute), Number(p.second)
-    );
-    return asUtc - date.getTime();
-}
-
-/**
- * The exact UTC instant at which the given Chicago calendar day begins.
- * Two passes so DST transition days resolve to the real local midnight.
- */
-function chicagoDayStart(ymd) {
-    const [y, m, d] = String(ymd).split('-').map(Number);
-    const naive = Date.UTC(y, (m || 1) - 1, d || 1, 0, 0, 0);
-    let ts = naive - wallOffsetMs(new Date(naive));
-    ts = naive - wallOffsetMs(new Date(ts));
-    return new Date(ts);
-}
-
-/** First day of the calendar month AFTER the one containing ymd. */
-function firstOfNextMonth(ymd) {
-    const [y, m] = String(ymd).split('-').map(Number);
-    const ny = m >= 12 ? y + 1 : y;
-    const nm = m >= 12 ? 1 : m + 1;
-    return `${ny}-${String(nm).padStart(2, '0')}-01`;
-}
-
-/** Shift a YYYY-MM-DD calendar date by whole days (pure calendar math, DST-safe). */
-function shiftDay(ymd, delta) {
-    const [y, m, d] = String(ymd).split('-').map(Number);
-    const t = new Date(Date.UTC(y, (m || 1) - 1, d || 1) + delta * 86400000);
-    const mm = String(t.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(t.getUTCDate()).padStart(2, '0');
-    return `${t.getUTCFullYear()}-${mm}-${dd}`;
 }
 
 /* ──────────────────────────────── VIP + caps ──────────────────────────────── */
@@ -135,49 +76,6 @@ function resolveIsVip(profile, now = new Date()) {
 }
 
 /* ──────────────────────────────── Ledger reads ────────────────────────────── */
-
-const PAGE_SIZE = 1000;
-const MAX_PAGES = 6;   // 6k rows covers any month at the 4,500 💎 VIP ceiling
-
-/**
- * Every cap-counting, positive-amount ledger row inside the current Chicago
- * month. The day window is a subset of the month window, so one read serves both.
- * Returns null on failure (caller degrades).
- */
-async function loadCapCountingRows(supabase, userId, monthStart, monthEnd) {
-    const rows = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-        let q = supabase
-            .from('diamond_transactions')
-            .select('amount, transaction_type, created_at')
-            .eq('user_id', userId)
-            .gt('amount', 0)
-            .gte('created_at', monthStart.toISOString())
-            .lt('created_at', monthEnd.toISOString())
-            .order('created_at', { ascending: false })
-            .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
-
-        // Prefer the inclusion set (mirrors the SQL INNER JOIN on the catalog).
-        // Fall back to an exclusion filter only if the catalog somehow has no
-        // cap-counting entries, so a config regression can't zero the panel out.
-        if (CAP_COUNTED_ACTIONS.length > 0) {
-            q = q.in('transaction_type', CAP_COUNTED_ACTIONS);
-        } else if (CAP_EXEMPT_ACTIONS.length > 0) {
-            // in-list: bounded by the reward catalog constant (CAP_EXEMPT_ACTIONS)
-            q = q.not('transaction_type', 'in', `(${CAP_EXEMPT_ACTIONS.join(',')})`);
-        }
-
-        const { data, error } = await q;
-        if (error) {
-            console.warn('[RewardsProgress] Ledger read failed:', error.message || error);
-            return null;
-        }
-        const batch = data || [];
-        rows.push(...batch);
-        if (batch.length < PAGE_SIZE) break;
-    }
-    return rows;
-}
 
 /**
  * TRUE consecutive-day run of daily_login awards, anchored America/Chicago.
@@ -234,13 +132,6 @@ export default async function handler(req, res) {
 
     const now = new Date();
     const today = chicagoDate(now);
-    const firstOfMonth = `${today.substring(0, 7)}-01`;
-
-    const dayStart = chicagoDayStart(today);
-    const dayEnd = chicagoDayStart(shiftDay(today, 1));
-    const monthStart = chicagoDayStart(firstOfMonth);
-    const monthEnd = chicagoDayStart(firstOfNextMonth(today));
-
     let partial = false;
 
     // ── Profile: VIP resolution + multiplier ──
@@ -263,35 +154,30 @@ export default async function handler(req, res) {
     }
 
     const isVip = resolveIsVip(profile, now);
-    const dailyCap = Number((isVip ? DAILY_CAP?.vip : DAILY_CAP?.free) || 0);
-    const monthlyCap = Number((isVip ? MONTHLY_CAP?.vip : MONTHLY_CAP?.free) || 0);
-
     let multiplier = Number(profile?.diamond_multiplier);
     if (!Number.isFinite(multiplier) || multiplier <= 0) multiplier = 1.0;
 
-    // ── Ledger: earned today / earned this month ──
+    // ── The combined activity cap: limits and use, from the row that enforces them ──
+    // fn_ca_daily_bonus_caps reads smarter_private.diamond_activity_terms and the count the
+    // journal trigger keeps, so this panel cannot disagree with what an award pays. Its
+    // monthly keys carry the rolling 30-day window.
+    let dailyCap = Number((isVip ? DAILY_CAP?.vip : DAILY_CAP?.free) || 0);
+    let monthlyCap = Number((isVip ? MONTHLY_CAP?.vip : MONTHLY_CAP?.free) || 0);
     let earnedToday = 0;
     let earnedThisMonth = 0;
     try {
-        const rows = await loadCapCountingRows(supabase, userId, monthStart, monthEnd);
-        if (rows === null) {
+        const { data: caps, error } = await supabase
+            .rpc('fn_ca_daily_bonus_caps', { p_user_id: userId, p_is_vip: isVip });
+        const read = [caps?.daily_cap, caps?.daily_used, caps?.monthly_cap, caps?.monthly_used];
+        if (error || !read.every((n) => Number.isFinite(n))) {
+            console.warn('[RewardsProgress] Cap read failed:', error?.message || 'unreadable answer');
             partial = true;
         } else {
-            const dayStartMs = dayStart.getTime();
-            const dayEndMs = dayEnd.getTime();
-            for (const row of rows) {
-                const amount = Number(row?.amount);
-                if (!Number.isFinite(amount) || amount <= 0) continue;
-                earnedThisMonth += amount;
-                const ts = row?.created_at ? new Date(row.created_at).getTime() : NaN;
-                if (Number.isFinite(ts) && ts >= dayStartMs && ts < dayEndMs) earnedToday += amount;
-            }
+            [dailyCap, earnedToday, monthlyCap, earnedThisMonth] = read;
         }
-    } catch (ledgerErr) {
-        console.warn('[RewardsProgress] Ledger aggregation threw:', ledgerErr?.message || ledgerErr);
+    } catch (capErr) {
+        console.warn('[RewardsProgress] Cap read threw:', capErr?.message || capErr);
         partial = true;
-        earnedToday = 0;
-        earnedThisMonth = 0;
     }
 
     // ── Login streak ──
@@ -309,10 +195,6 @@ export default async function handler(req, res) {
         console.warn('[RewardsProgress] Streak threw:', streakErr?.message || streakErr);
         partial = true;
     }
-
-    earnedToday = Math.max(0, Math.round(earnedToday));
-    earnedThisMonth = Math.max(0, Math.round(earnedThisMonth));
-
 
     return res.status(200).json({
         success: true,

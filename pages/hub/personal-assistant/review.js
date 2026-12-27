@@ -1179,6 +1179,7 @@ export default function PersonalAssistantReviewPage() {
 
   const [hands, setHands] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
+  const [olderHandsLocked, setOlderHandsLocked] = useState(0);
   const [totalCount, setTotalCount] = useState(null);
   const [unreviewedCount, setUnreviewedCount] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -1573,6 +1574,7 @@ export default function PersonalAssistantReviewPage() {
 
       setHands(loadedHands);
       setNextCursor(listRes.body.nextCursor || null);
+      setOlderHandsLocked(listRes.body.olderHandsLocked === true ? listRes.body.freeHands : 0);
       setTotalCount(
         listRes.body.countsComplete !== false && Number.isFinite(listRes.body.totalCount)
           ? listRes.body.totalCount
@@ -3704,6 +3706,11 @@ export default function PersonalAssistantReviewPage() {
                       >
                         {loadingMore ? 'Loading More…' : 'Load More'}
                       </button>
+                    )}
+                    {!nextCursor && olderHandsLocked > 0 && (
+                      <p role="status" data-testid="older-hands-locked">
+                        Showing Your Newest {olderHandsLocked} Hands. Your Older Hands Are Saved And Open With VIP.
+                      </p>
                     )}
                   </aside>
 

@@ -372,7 +372,7 @@ test('WAVE 10 LAW 4: GuestConversionBar mounts One Tap on /auth/signup & /auth/l
     if (name === 'next/link') return () => null;
     if (name === 'next/router') return { useRouter: () => ({ asPath: '/', pathname: '/', query: {} }) };
     if (name.endsWith('/quickSignup')) return { openQuickSignup: () => {} };
-    if (name.endsWith('/venueCount.mjs')) return { VENUE_COUNT_LABEL: '473' };
+    if (name.endsWith('/guestOffers.mjs')) return {};
     if (name.endsWith('/seoExperiment')) return { getAiWelcomeContext: () => null };
     throw new Error(`Unexpected GuestConversionBar import: ${name}`);
   });
@@ -390,6 +390,7 @@ test('WAVE 10 LAW 4: GuestConversionBar mounts One Tap on /auth/signup & /auth/l
     if (name.endsWith('/supabase')) return { supabase: { auth: {} } };
     if (name.endsWith('/seoFunnelTelemetry')) return { trackSeoFunnelEvent: () => {} };
     if (name.endsWith('/seoExperiment')) return { getSeoOfferExperiment: () => 'control-gto', getAiWelcomeContext: () => null };
+    if (name.endsWith('/guestOffers.mjs')) return { dismissGuestOffers: () => {} };
     if (name.endsWith('/firstTouch.mjs')) return { recordFirstTouch: () => null, recordUnlockIntent: () => null, firstTouchMetadata: () => ({}) };
     if (name.endsWith('/SmarterUnlockedWelcomeBanner')) return { recordPendingSeoUnlock: () => {}, promotePendingSeoUnlock: () => {} };
     throw new Error(`Unexpected SmarterGoogleOneTap import: ${name}`);

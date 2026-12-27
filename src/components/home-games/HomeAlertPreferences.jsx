@@ -170,7 +170,7 @@ export function AlertDialog({ groupId, mode, onClose }) {
           {enrolled && <DeviceTest/>}
           <small>Device Enrollment Applies To Your Account. Group And Account Preferences Both Apply.</small>
           <label>Push Frequency
-            <select value={value.frequency} onChange={e => setValue({...value,frequency:e.target.value})}>
+            <select value={value.frequency} onChange={e => setValue(old => ({...old,frequency:e.target.value}))}>
               <option value="all">All Selected Alerts</option>
               <option value="essential">Essential Only</option>
               <option value="off">In App Only</option>
@@ -178,19 +178,19 @@ export function AlertDialog({ groupId, mode, onClose }) {
           </label>
           {value.frequency==='essential' && <small>Includes Cancellations, Schedule Changes, Reservations, Offers, Late Arrivals And Two-Hour Reminders.</small>}
           <AlertSwitch label="Quiet Hours" enabled={quiet}
-            onChange={enabled => setValue({...value,start:enabled?'22:00':null,end:enabled?'07:00':null})} />
+            onChange={enabled => setValue(old => ({...old,start:enabled?'22:00':null,end:enabled?'07:00':null}))} />
           {quiet && <>
             <small>In App Only During Quiet Hours · {value.zone}</small>
-            {value.zone!==localZone && <button type="button" onClick={() => setValue({...value,zone:localZone})}>Use {localZone}</button>}
-            <label>Start<input type="time" value={value.start || ''} onChange={e => setValue({...value,start:e.target.value})} /></label>
-            <label>End<input type="time" value={value.end || ''} onChange={e => setValue({...value,end:e.target.value})} /></label>
+            {value.zone!==localZone && <button type="button" onClick={() => setValue(old => ({...old,zone:localZone}))}>Use {localZone}</button>}
+            <label>Start<input type="time" value={value.start || ''} onChange={e => setValue(old => ({...old,start:e.target.value}))} /></label>
+            <label>End<input type="time" value={value.end || ''} onChange={e => setValue(old => ({...old,end:e.target.value}))} /></label>
             {invalid && <p role="alert">Choose Different Start And End Times.</p>}
           </>}
           <small>Turn Off An Alert To Stop It In This Group, Including In Your Inbox.</small>
         </> : <small>Choose Automatic Updates For This Group. Players Can Mute Any Update. Room Streams Require Player Opt-In.</small>}
         {Object.entries(labels).filter(([k]) => player || k!=='announcement').map(([k,label]) =>
           <AlertSwitch key={k} label={label} enabled={!value.muted.includes(k)} onChange={enabled =>
-            setValue({...value,muted:enabled ? value.muted.filter(v => v!==k) : [...value.muted,k]})} />)}
+            setValue(old => ({...old,muted:enabled ? old.muted.filter(v => v!==k) : [...old.muted,k]}))} />)}
       </>}
       {error && <p role="alert">{error}</p>}
     </fieldset>
@@ -260,16 +260,16 @@ function MyAvailability({groupId}) {
           autoComplete="off" placeholder="Paste Your Private Link"/></label>
         {input && <button type="button" onClick={()=>update('claim')}>Request History Link</button>}
         <small>Share Your Availability With The Hosts · {value.zone}. Changes Here Do Not Reserve A Seat.</small>
-        <AlertSwitch label="Available Tonight" enabled={value.today} onChange={today=>setValue({...value,today})}/>
+        <AlertSwitch label="Available Tonight" enabled={value.today} onChange={today=>setValue(old => ({...old,today}))}/>
         <strong>Weekly Availability</strong>
         <div className={styles.week}>
           {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,i)=>
             <button type="button" key={day} aria-pressed={value.days.includes(i)} onClick={()=>{
-              setValue({...value,days:value.days.includes(i) ? value.days.filter(n=>n!==i) : [...value.days,i]});
+              setValue(old => ({...old,days:old.days.includes(i) ? old.days.filter(n=>n!==i) : [...old.days,i]}));
             }}>{day}</button>)}
         </div>
         <MatchingPreferences value={value} setValue={setValue}/>
-        <AlertSwitch label="Standby Alerts" enabled={value.standby} onChange={standby=>setValue({...value,standby})}/>
+        <AlertSwitch label="Standby Alerts" enabled={value.standby} onChange={standby=>setValue(old => ({...old,standby}))}/>
         <small>Get Open Seat Alerts For Selected Dates When The Waitlist Clears. Your Game Alert Preferences Apply.</small>
         {value.standby && !(value.today || value.days.length || (value.preferences.invites && value.preferences.vote)) && <small>Choose Tonight Or A Weekday To Receive Alerts.</small>}
         <button type="button" onClick={()=>update('availability')}>Save Availability</button>

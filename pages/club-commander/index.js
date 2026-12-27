@@ -1,8 +1,14 @@
 import React from 'react';
 import Head from 'next/head';
+import CustomerReviews from '../../src/components/reviews/CustomerReviews';
 import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
@@ -483,7 +489,7 @@ export default function ClubCommanderSeoHubPage() {
 
         <section aria-labelledby="commander-comparisons" style={{ marginBottom: 28 }}>
           <h2 id="commander-comparisons" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
-            Compare Club Commander Against Legacy Poker Room Systems
+            Compare Club Commander With Other Poker Room Systems
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
             {comparePages.map((p) => (
@@ -629,6 +635,51 @@ export default function ClubCommanderSeoHubPage() {
             </div>
           ))}
         </section>
+
+        <CustomerReviews product="club-commander" />
+
+        <div style={{ marginTop: 24 }}>
+          <AiQuickAnswerBox
+            label="Quick Answer: Club Commander Cardroom Software (2027)"
+            summary="Club Commander By Smarter.Poker Is Cloud-Based Poker Room Management Software With Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, High-Hand Jackpots, And Embeddable Room Widgets Starting At $49/Month After A $1 First Month."
+            links={[
+              { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room' },
+              { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
+              { href: '/club-commander/best-poker-room-management-software', label: 'Compare Cardroom Software' },
+            ]}
+          />
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context="club-commander-hub"
+            redirectPath="/club-commander"
+          />
+          <div style={{ marginTop: 20 }}>
+            <AiPromptLauncher
+              title={COMMANDER_HUB.heading}
+              canonicalUrl={COMMANDER_SITE_URL}
+              markdownUrl={`${COMMANDER_SITE_URL}?format=md`}
+            />
+          </div>
+          <div style={{ marginTop: 20 }}>
+            <CitationBacklinkBox
+              title={COMMANDER_HUB.heading}
+              canonicalUrl={COMMANDER_SITE_URL}
+              badgeType="research"
+              badgeLabel="Club Commander B2B"
+              badgeValue="Smarter.Poker Cardroom Suite"
+              summary={COMMANDER_HUB.lead}
+              publishedYear="2026"
+              slug="club-commander-hub"
+            />
+          </div>
+        </div>
+
+        <SmarterExitIntentOffer
+          context="club-commander-hub"
+          redirectPath="/hub/poker-near-me/claim-venue"
+          headline="Before You Go: Claim Your Poker Room On Club Commander"
+          subline="Create Your Free Smarter.Poker Account To Launch Live Waitlists, Smart TV Tournament Clocks, And Room Embeds."
+        />
       </main>
     </div>
   );

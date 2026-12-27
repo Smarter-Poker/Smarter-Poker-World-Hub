@@ -1,8 +1,6 @@
 /**
- * Club invite figures name their scope (Dan 2026-11-17).
- *
- * The preview text, preview image and landing page share the database wording,
- * including the separately disclosed Kings Club totals and measured union line.
+ * Club invite figures name their scope cleanly without horse disclosures or
+ * technical "(+X Configured)" / "Display Total" clutter (Dan 2026-12-23).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,22 +10,38 @@ import { inviteDescription, inviteFigureLines, inviteHeadline } from '../src/lib
 const page = readFileSync(new URL('../pages/i/[code].js', import.meta.url), 'utf8');
 const og = readFileSync(new URL('../pages/api/og/club-invite.js', import.meta.url), 'utf8');
 
-test('Kings Club totals carry their disclosures ahead of measured union activity', () => {
+test('Kings Club totals simplify legacy Display Total, (+0 Configured), and Includes Horses lines cleanly', () => {
     const members = '1,652 KINGS CLUB Member Display Total (+1,500 Configured)';
-    const active = '146 KINGS CLUB Active Display Total (+145 Configured)';
+    const zeroActive = '314 KINGS CLUB Active Display Total (+0 Configured)';
     const union = '314 Players Across Midway Union Now · Includes Horses';
     const lines = inviteFigureLines({
         member_count: 152,
         players_playing: 314,
         members_line: members,
-        club_active_display_line: active,
+        club_active_display_line: zeroActive,
         activity_line: union,
     });
-    assert.deepEqual(lines, [members, active, union]);
+    assert.deepEqual(lines, [
+        '1,652 Members In KINGS CLUB',
+        '314 Players Across Midway Union Now',
+    ]);
     assert.equal(
         inviteDescription(lines),
-        `${members}. ${active}. ${union}. Create Your Free Smarter.Poker Account And Join The Club.`
+        '1,652 Members In KINGS CLUB. 314 Players Across Midway Union Now. Create Your Free Smarter.Poker Account And Join The Club.'
     );
+});
+
+test('non-zero club active display simplifies without Configured suffix', () => {
+    const lines = inviteFigureLines({
+        members_line: '1,652 Members In KINGS CLUB',
+        club_active_display_line: '146 KINGS CLUB Active Display Total (+145 Configured)',
+        activity_line: '314 Players Across Midway Union Now',
+    });
+    assert.deepEqual(lines, [
+        '1,652 Members In KINGS CLUB',
+        '146 Active In KINGS CLUB',
+        '314 Players Across Midway Union Now',
+    ]);
 });
 
 test('the preview opens with the copied message headline and the Club ID', () => {
@@ -75,7 +89,7 @@ test('preview text, preview image and landing page all print the same lines', ()
     assert.match(page, /club\.figureLines\.map\(/);
 });
 
-test('the preview image prints each figure line whole, so the Horse disclosure is never cut off', () => {
+test('the preview image prints each figure line whole without truncation', () => {
     assert.doesNotMatch(og, /line\.slice\(/);
     assert.match(og, /\{line\}/);
 });

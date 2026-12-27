@@ -101,6 +101,7 @@ test('postback helpers read offer id and settle status', () => {
   assert.equal(offerIdFromPostback('admantum', { of_id: '88' }, {}), '88');
   assert.equal(offerIdFromPostback('ogads', {}, {}, 'tx-9'), 'tx-9');
   assert.equal(activityEventFromSettle({ kind: 'credit' }, { status: 'credited' }), 'credit');
+  assert.equal(activityEventFromSettle({ kind: 'credit' }, { status: 'held' }), 'credit', 'the player finished it');
   assert.equal(activityEventFromSettle({ kind: 'reversal' }, { status: 'reversed' }), 'reversal');
   assert.equal(activityEventFromSettle({ kind: 'screenout' }, { status: 'screened_out' }), 'screened_out');
   assert.equal(activityEventFromSettle({ kind: 'credit', test: true }, { status: 'test' }), '');
@@ -108,7 +109,7 @@ test('postback helpers read offer id and settle status', () => {
 
 test('activity helper stays off adapters, the feed registry, and the earn panel', () => {
   const helper = readFileSync(join(root, 'src/lib/offerwall/activity.mjs'), 'utf8');
-  const postback = readFileSync(join(root, 'pages/api/offerwall/[provider].js'), 'utf8');
+  const postback = readFileSync(join(root, 'src/lib/offerwall/postbackInbox.mjs'), 'utf8');
   const start = readFileSync(join(root, 'pages/api/offerwall/activity.js'), 'utf8');
   assert.equal(helper.includes('adapters/'), false);
   assert.equal(postback.includes('recordOfferwallActivity'), true);

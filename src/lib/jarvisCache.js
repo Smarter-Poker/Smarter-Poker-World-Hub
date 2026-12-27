@@ -29,7 +29,7 @@ export async function getCachedResponse(endpoint, params) {
 
         const { data, error } = await supabase
             .from('jarvis_response_cache')
-            .select('response_data, id')
+            .select('response_data, id, hit_count')
             .eq('cache_key', cacheKey)
             .gt('expires_at', new Date().toISOString())
             .maybeSingle();
@@ -42,7 +42,7 @@ export async function getCachedResponse(endpoint, params) {
         supabase
             .from('jarvis_response_cache')
             .update({
-                hit_count: data.hit_count + 1,
+                hit_count: (Number(data.hit_count) || 0) + 1,
                 last_accessed_at: new Date().toISOString()
             })
             .eq('id', data.id)

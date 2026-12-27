@@ -13,6 +13,7 @@
  *   - Gated behind verified admin session (`admin` / `superadmin` / `god` or `is_admin = true`) or `CRON_SECRET`
  *   - Lists subscriptions and updates `status`, `requested_copies`, or `notes` with UUID validation + `updated_at`.
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
@@ -160,10 +161,6 @@ async function checkRoomsRateLimit(req, res, mode = 'write') {
         }
         return true;
     }
-}
-
-function escapeIlikeExact(value) {
-    return String(value || '').replace(/([\\%_])/g, '\\$1');
 }
 
 function escapeHtml(value) {
@@ -517,7 +514,7 @@ async function findExistingActiveRoomSubscription(sb, contactEmail, roomName) {
     try {
         let query = sb.from('magazine_room_subscriptions').select('*');
         if (typeof query.ilike === 'function') {
-            query = query.ilike('contact_email', escapeIlikeExact(contactEmail));
+            query = query.ilike('contact_email', exactEmailPattern(contactEmail));
         } else if (typeof query.eq === 'function') {
             query = query.eq('contact_email', contactEmail);
         }

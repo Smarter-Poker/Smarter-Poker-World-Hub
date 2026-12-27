@@ -78,7 +78,8 @@ test('a sign-in returning to Club Arena passes through the welcome offer first',
   const login = read('pages/auth/login.js');
   assert.match(login, /navigateWithFreshAuth\(await withPhoneWelcome\(getRedirectUrl\(\), data\?\.user\), router\)/);
   assert.match(login, /phone_prompt_dismissed_at\) return destination;/);
-  assert.match(login, /\/hub\/verify-phone\?welcome=1&next=\$\{encodeURIComponent\(club\)\}/);
+  // The World Hub's own rule answers; __tests__/every-door-asks-one-rule.law.test.mjs runs it.
+  assert.match(login, /return askFirstScreen\(club\);/);
   assert.match(login, /shouldOfferPhoneWelcome\(profile\)/);
 });
 

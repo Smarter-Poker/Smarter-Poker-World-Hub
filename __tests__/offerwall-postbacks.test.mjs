@@ -469,6 +469,7 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
   assert.equal(wrongIp.verified, false);
 
   assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': '75.119.139.250' } }), '75.119.139.250');
+  assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': ['75.119.139.250'] } }), '75.119.139.250');
   assert.equal(clientIp({ headers: { 'x-real-ip': '161.97.78.55', 'x-forwarded-for': '192.0.2.8, 161.97.78.55' } }), '161.97.78.55');
   assert.equal(clientIp({ headers: { 'x-forwarded-for': '192.0.2.8, 173.212.227.149' } }), '173.212.227.149');
 
@@ -748,6 +749,7 @@ test('OGAds signs aff_sub4, lists every offer, and credits payout once', async (
       ts: '1797970000',
     },
     env,
+    ip: '50.18.215.132',
   });
   assert.equal(credit.verified, true);
   assert.equal(credit.userId, USER);
@@ -763,18 +765,21 @@ test('OGAds signs aff_sub4, lists every offer, and credits payout once', async (
       ts: '1797970000',
     },
     env,
+    ip: '50.18.215.132',
   });
   assert.equal(tsFallback.transactionId, `44:${USER}:1797970000`);
 
   const badMac = provider.parse({
     query: { user_id: `${USER}.0000000000000000`, payout: '1.25', offer_id: '44', aff_id: '50752', ran: 'ran-9' },
     env,
+    ip: '50.18.215.132',
   });
   assert.equal(badMac.verified, false);
 
   const badAff = provider.parse({
     query: { user_id: affSub4, payout: '1.25', offer_id: '44', aff_id: '1', ran: 'ran-9' },
     env,
+    ip: '50.18.215.132',
   });
   assert.equal(badAff.verified, false);
 

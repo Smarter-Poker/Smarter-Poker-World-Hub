@@ -1,10 +1,10 @@
 /**
- * Modal - the one dialog shell for the /horses console.
+ * Modal - the one dialog shell for the /admin console.
  *
- * Ported from the implementation in pages/horses/hg-moderation.js, which was
+ * Ported from the implementation in pages/admin/hg-moderation.js, which was
  * the only correct one in the surface: role/aria-modal/accessible name, focus
  * moved in on open and restored to the opener on close, Tab cycled inside the
- * dialog, Escape to close. The three dialogs in pages/horses/index.js each had
+ * dialog, Escape to close. The three dialogs in pages/admin/index.js each had
  * some subset of that - the Mint confirmation, the screen that creates money,
  * had none of it - so they all use this now.
  *

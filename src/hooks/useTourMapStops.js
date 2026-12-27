@@ -1,6 +1,9 @@
+import { hostPoint, milesFrom } from '../lib/poker-near-me/localDiscovery.mjs';
 import { useMemo } from 'react';
-import { resolveCityCoordsArray as resolveCityCoords } from '../data/city-coordinates';
-export default function useTourMapStops({ tours, allVenuesForMap, userLocation, selectedCity, filters, globalSearchModeRef, hasSearched, centerLat, centerLng, effRad, consumedVenueNames, consumedVenueStems, charityBestIds, tourPins, filteredVenues }) {
+
+import { venueMatchesGameType, venueMatchesStakes } from '../components/poker-near-me/discoveryController.js';
+
+export default function useTourMapStops({ tours, allVenuesForMap, userLocation, selectedCity, filters }) {
     return useMemo(() => { try {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -30,76 +33,15 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
         }
 
         // ─── Resolve stop coordinates + host venue info by matching against real venue database ───
-        // Cross-validates venue DB matches against TOUR_CITY_COORDS to catch bad data
-        // Returns { lat, lng, hostLogo?, hostName? } so tour pins can render a double-icon
         function findStopCoords(stop) {
-            const venueName = (stop.venue || stop.name || '').toLowerCase();
-            const location = (stop.location || '').toLowerCase();
-            const locationCity = location.split(',')[0]?.trim() || '';
-            const locationState = location.split(',')[1]?.trim() || '';
-
-            // Get trusted city coords for cross-validation
-            const trustedCity = resolveCityCoords(stop.location || '');
-
-            // Distance check helper — reject if >15 miles from expected city
-            function isTooFar(lat, lng) {
-                if (!trustedCity) return false; // no city coords = can't validate, allow it
-                const dlat = (lat - trustedCity[0]) * 69;
-                const dlng = (lng - trustedCity[1]) * 69 * Math.cos(trustedCity[0] * Math.PI / 180);
-                return Math.sqrt(dlat * dlat + dlng * dlng) > 15;
-            }
-
-            // Helper: extract host venue metadata from a matched venue
-            function withHostInfo(match) {
-                return {
-                    lat: match.latitude, lng: match.longitude,
-                    hostLogo: match.logo_url || match.profile_photo_url || match.cover_photo_url || match.image_url || '',
-                    hostName: match.name || '',
-                };
-            }
-
-            // 1. Exact venue name match against real venue DB
-            if (venueName.length > 2 && allVenuesForMap.length > 0) {
-                let match = allVenuesForMap.find(v => v.name && v.name.toLowerCase() === venueName && v.latitude);
-                if (match && !isTooFar(match.latitude, match.longitude)) {
-                    return withHostInfo(match);
-                }
-
-                // 2. Partial venue name match (contains)
-                if (venueName.length > 5) {
-                    match = allVenuesForMap.find(v => {
-                        if (!v.name || !v.latitude) return false;
-                        const n = v.name.toLowerCase();
-                        return n.includes(venueName) || venueName.includes(n);
-                    });
-                    if (match && !isTooFar(match.latitude, match.longitude)) {
-                        return withHostInfo(match);
-                    }
-                }
-
-                // 3. City + state match (first venue in that city)
-                if (locationCity && locationState) {
-                    match = allVenuesForMap.find(v =>
-                        v.latitude &&
-                        (v.city || '').toLowerCase() === locationCity &&
-                        (v.state || '').toLowerCase() === locationState
-                    );
-                    if (match && !isTooFar(match.latitude, match.longitude)) {
-                        return withHostInfo(match);
-                    }
-                }
-            }
-
-            // 4. Fallback to TOUR_CITY_COORDS hardcoded map (trusted source)
-            if (trustedCity) return { lat: trustedCity[0], lng: trustedCity[1] };
-
-            return null;
+            const room = hostPoint(stop, allVenuesForMap);
+            return room && {lat: room.latitude, lng: room.longitude,
+                hostLogo: room.logo_url || '', hostName: room.name || ''};
         }
 
         const tourPins = [];
         const seen = new Set();
-
-        const effRad = String(filters.radius).toLowerCase() === 'any' ? 5000 : Number(filters.radius || 50);
+        const effRad = String(filters.radius).toLowerCase() === 'any' ? Infinity : Number(filters.radius || 50);
         let centerLat = null, centerLng = null;
         if (userLocation) {
             centerLat = userLocation.lat; centerLng = userLocation.lng;
@@ -152,13 +94,8 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 }
             }
 
-            // ─── Resolve coordinates using venue DB, then city map, then tour lat/lng ───
+            // ─── Resolve the host or documented stop coordinates ───
             let resolved = findStopCoords(activeStop);
-
-            // Ultimate fallback: use lat/lng stored directly on the tour object
-            if (!resolved && tour.latitude && tour.longitude) {
-                resolved = { lat: tour.latitude, lng: tour.longitude };
-            }
 
             if (!resolved) return; // Cannot resolve coordinates — skip
 
@@ -168,10 +105,8 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
             // DISTANCE FILTER — respect radius
             let distanceMi = null;
             if (centerLat !== null && centerLng !== null) {
-                const dlat = (lat - centerLat) * 69;
-                const dlng = (lng - centerLng) * 69 * Math.cos(centerLat * Math.PI / 180);
-                distanceMi = Math.sqrt(dlat * dlat + dlng * dlng);
-                if (distanceMi > effRad) return;
+                distanceMi = milesFrom({lat:centerLat, lng:centerLng}, {lat,lng});
+                if (!(distanceMi <= effRad)) return;
             }
 
             // Dedupe by tour code (ONE pin per tour)
@@ -195,7 +130,7 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 venue_type: 'tour_stop',
                 tour_code: tour.tour_code,
                 tour_name: tour.tour_name || tour.tour_code,
-                logo_url: tour.logo_url,
+                logo_url: resolved.hostLogo || null,
                 // Host venue metadata for double-icon rendering
                 host_venue_logo_url: resolved.hostLogo || '',
                 host_venue_name: resolved.hostName || activeStop.venue || '',
@@ -333,21 +268,9 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
 
             let distanceMi = v.distance_mi;
 
-            // Radius filter + distance computation
-            // Only enforce the radius when the user has a REAL location (GPS or city).
-            // Skip enforcement when no real location is known or during global text searches.
-            const hasRealLoc = !!(userLocation || selectedCity);
-            if (centerLat !== null && centerLng !== null) {
-                if (v.latitude && v.longitude) {
-                    const vDlat = (v.latitude - centerLat) * 69;
-                    const vDlng = (v.longitude - centerLng) * 69 * Math.cos(centerLat * Math.PI / 180);
-                    const vDist = Math.sqrt(vDlat * vDlat + vDlng * vDlng);
-                    distanceMi = vDist;
-                    if (hasRealLoc && !globalSearchModeRef.current && vDist > effRad) return;
-                } else if (hasRealLoc && !globalSearchModeRef.current) {
-                    // No coordinates — can't verify distance, exclude from location-based results
-                    return;
-                }
+            if (userLocation || selectedCity) {
+                distanceMi = milesFrom({lat:centerLat, lng:centerLng}, v);
+                if (!Number.isFinite(distanceMi) || !(distanceMi <= effRad)) return;
             }
 
             filteredVenues.push({ ...v, hideOnMap, distance_mi: distanceMi });
@@ -356,9 +279,6 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
 
         // Apply UI filters to BOTH arrays here so BOTH map feeds and list feeds are correctly filtered
         return combined.filter(v => {
-            // Only bypass dropdown filters during a global text search, NOT during GPS/city searches
-            if (globalSearchModeRef.current && hasSearched) return true;
-
             const isTour = v.venue_type === 'tour_stop' || v.venue_type === 'series';
 
             // Venue Type filter (symmetric card_room <-> poker_club equivalence)
@@ -373,30 +293,12 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 }
             }
 
-            // Game Type filter
-            if (filters.gameType === 'cash') {
-                if (isTour || !(v.games_offered && v.games_offered.length > 0)) return false;
-            } else if (filters.gameType === 'mtt') {
-                if (!isTour && !v.has_tournaments) return false;
-            } else if (filters.gameType === 'mixed') {
-                if (isTour || !(v.games_offered && v.games_offered.some(g => /mixed|horse|8-game/i.test(g)))) return false;
-            }
-
-            // Stakes filter (exclude tour stops, they don't have stakes_cash)
-            if (filters.stakes === '$1/2') {
-                if (isTour || !(v.stakes_cash && v.stakes_cash.some(s => s.includes('1/2') || s.includes('1/3')))) return false;
-            } else if (filters.stakes === '$2/5') {
-                if (isTour || !(v.stakes_cash && v.stakes_cash.some(s => s.includes('2/5')))) return false;
-            } else if (filters.stakes === '$5/10+') {
-                if (isTour || !(v.stakes_cash && v.stakes_cash.some(s => s.includes('5/10') || s.includes('10/20') || s.includes('25/50')))) return false;
-            }
-
-            return true;
+            return venueMatchesGameType(v, filters.gameType) && venueMatchesStakes(v, filters.stakes);
         });
     } catch (err) {
         console.warn('[PNM] allVenuesWithTours crash - returning safe empty array:', err);
-        return Array.isArray(allVenuesForMap) ? allVenuesForMap : [];
+        return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allVenuesForMap, tours, filters.radius, userLocation, selectedCity, filters.venueType, filters.gameType, filters.stakes, hasSearched]);
+    }, [allVenuesForMap, tours, filters.radius, userLocation, selectedCity, filters.venueType, filters.gameType, filters.stakes]);
 }

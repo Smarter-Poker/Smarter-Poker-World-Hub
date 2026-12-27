@@ -5,6 +5,9 @@ import { sendPushNotification } from '../../../src/lib/onesignal-server';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 // NOTE: onesignal-server is now a VAPID-backed compatibility shim. See that file.
 
+const IN_BATCH_SIZE = 100;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
@@ -36,6 +39,7 @@ async function handler(req, res) {
                 user_id,
                 venue_id,
                 threshold,
+                last_triggered_at,
                 users:user_id ( id )
             `)
             .eq('alert_type', 'table_size')
@@ -47,20 +51,25 @@ async function handler(req, res) {
         }
 
         // Gather all distinct venue IDs
-        const venueIds = [...new Set(alerts.map(a => a.venue_id).filter(id => id))];
+        const venueIds = [...new Set(alerts.map(a => a.venue_id).filter(id => id !== null && id !== undefined && id !== ''))];
         
-        // 2. Poll live game data
+        // 2. Poll live game data (batched <= 100 IDs per PostgREST .in() call)
         // 2026-08-15 CHECK 13: poker_venues has no active_tables column (the
         // old select 42703'd on every run — no threshold alert ever fired).
         // Live table counts come from venue_live_tables (see live-cash-games
         // policy): non-simulated rows, latest scrape batch per venue+source,
         // Bravo real-time data preferred over PokerAtlas estimates.
-        const { data: venues, error: vErr } = await supabase
-            .from('poker_venues')
-            .select('id, name')
-            .in('id', venueIds);
-
-        if (vErr) throw vErr;
+        const venues = [];
+        for (let start = 0; start < venueIds.length; start += IN_BATCH_SIZE) {
+            const batch = venueIds.slice(start, start + IN_BATCH_SIZE);
+            const { data: venueBatch, error: vErr } = await supabase
+                .from('poker_venues')
+                .select('id, name, slug')
+                // in-list: bounded by IN_BATCH_SIZE (100)
+                .in('id', batch);
+            if (vErr) throw vErr;
+            if (Array.isArray(venueBatch)) venues.push(...venueBatch);
+        }
 
         const { data: liveRows, error: liveErr } = await supabase
             .from('venue_live_tables')
@@ -93,13 +102,17 @@ async function handler(req, res) {
         };
 
         // 3. Process thresholds and batch by venue to avoid Vercel timeouts and push-service rate limits
+        const venueById = new Map(venues.map(v => [v.id, v]));
         const alertsByVenue = {};
         for (const alert of alerts) {
-            const venue = venues?.find(v => v.id === alert.venue_id);
-        // PUSH MIGRATION 2026-08-19: OneSignal removed. Targeting is now by
-        // Supabase user id (externalIds), which maps directly onto
-        // push_subscriptions.user_id. onesignal_player_id is a dead column.
-        const targetUserId = alert.user_id || alert.users?.id;
+            const venue = venueById.get(alert.venue_id);
+            // PUSH MIGRATION 2026-08-19: OneSignal removed. Targeting is now by
+            // Supabase user id (externalIds), which maps directly onto
+            // push_subscriptions.user_id. onesignal_player_id is a dead column.
+            const rawTargetUserId = alert.user_id || alert.users?.id;
+            const targetUserId = typeof rawTargetUserId === 'string' && UUID_RE.test(rawTargetUserId.trim())
+                ? rawTargetUserId.trim()
+                : null;
 
             if (!venue || !targetUserId) continue;
 
@@ -129,10 +142,11 @@ async function handler(req, res) {
         // Use sequential execution over `Promise.allSettled` network stampeding to prevent 429 Too Many Requests
         for (const { venue, liveTablesCount, targets } of Object.values(alertsByVenue || {})) {
             const chunkSize = 2000;
+            const venueRouteSegment = encodeURIComponent(String(venue.slug || venue.id));
             for (let i = 0; i < targets.length; i += chunkSize) {
                 const chunkTargets = targets.slice(i, i + chunkSize);
                 const chunkUserIds = chunkTargets.map(t => t.userId);
-                const chunkAlertIds = chunkTargets.map(t => t.alertId);
+                const chunkAlertIds = chunkTargets.map(t => t.alertId).filter(Boolean);
                 
                 const pushResult = await sendPushNotification({
                     externalIds: chunkUserIds,
@@ -140,14 +154,25 @@ async function handler(req, res) {
                     notifyType: 'venue_alert',
                     heading: 'Game Size Alert',
                     content: `${venue.name} just hit your threshold with ${liveTablesCount} active tables.`,
-                    url: `https://smarter.poker/hub/venues/${encodeURIComponent(venue.name)}`
+                    url: `/hub/venues/${venueRouteSegment}`
                 });
 
                 if (pushResult.success) {
-                    const { error: err_user_pwa_alerts_dej24 } = await supabase.from('user_pwa_alerts').update({ last_triggered_at: new Date().toISOString() })
-                        .in('id', chunkAlertIds);
-                    if (err_user_pwa_alerts_dej24) console.warn('[Supabase] Silent mutation failed in user_pwa_alerts:', err_user_pwa_alerts_dej24.message);
-                    processedCount += chunkUserIds.length;
+                    const nowIso = new Date().toISOString();
+                    for (let b = 0; b < chunkAlertIds.length; b += IN_BATCH_SIZE) {
+                        const alertIdBatch = chunkAlertIds.slice(b, b + IN_BATCH_SIZE);
+                        const { error: updateErr } = await supabase
+                            .from('user_pwa_alerts')
+                            .update({ last_triggered_at: nowIso })
+                            // in-list: bounded by IN_BATCH_SIZE (100)
+                            .in('id', alertIdBatch);
+                        if (updateErr) {
+                            console.error('[game-threshold-cron] Failed to update user_pwa_alerts batch:', updateErr.message || updateErr);
+                            errorsCount += alertIdBatch.length;
+                        } else {
+                            processedCount += alertIdBatch.length;
+                        }
+                    }
                 } else {
                     errorsCount += chunkUserIds.length;
                 }

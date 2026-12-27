@@ -265,7 +265,7 @@ export function FeedbackCard({
                 if (hb.blockers?.blocksNutStraight) blockerNotes.push('Nut straight blocker');
                 if (hb.blockers?.blocksTopSet) blockerNotes.push('Top set blocker');
                 if (blockerNotes.length > 0 || hb.blockers?.bluffValue > 0) {
-                    deepDive.equityAnalysis = `${deepDive.equityAnalysis ? `${deepDive.equityAnalysis} ` : ''}Horse Brain Blockers: ${blockerNotes.length > 0 ? blockerNotes.join(', ') : 'Overcard blockers'} (Blocker Score: ${hb.blockers.bluffValue}).`;
+                    deepDive.equityAnalysis = `${deepDive.equityAnalysis ? `${deepDive.equityAnalysis} ` : ''}GTO Blockers: ${blockerNotes.length > 0 ? blockerNotes.join(', ') : 'Overcard blockers'} (Blocker Score: ${hb.blockers.bluffValue}).`;
                 }
                 if (hb.potGeometry && Number.isFinite(hb.potGeometry.spr)) {
                     const geoPct = Math.round(hb.potGeometry.geometricSize * 100);

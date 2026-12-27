@@ -14,7 +14,7 @@
 export const SCORING_VERSION = 'arena-points-v1.1';
 export const ELIGIBILITY_VERSION = 'e1.1';
 export const STAFF_USERNAMES = ['kingfish', 'danimal', 'smarterpoker'];
-export const HORSE_DISCLOSURE = 'Boards include Smarter.Poker horses, our AI players.';
+export const RESULTS_DISCLOSURE = 'Official Arena Tournament Results. Times Are Central.';
 export const CHIP_DISCLOSURE = 'Chips are play credits with no cash value. 18+.';
 
 export function scoringCutoff(F) { return Math.floor((15 * F + 99) / 100); }
@@ -218,7 +218,7 @@ export function buildDailyBoard(source, { periodYmd, periodLabel, cap = 5, famil
         entries: qualifying.reduce((s, e) => s + (e.field || 0), 0),
         biggest_field: qualifying.reduce((b, e) => (!b || e.field > b.field ? { id: e.id, event: eventTitle(e), field: e.field } : b), null),
       },
-      disclosures: [HORSE_DISCLOSURE, CHIP_DISCLOSURE],
+      disclosures: [RESULTS_DISCLOSURE, CHIP_DISCLOSURE],
     },
   };
 }

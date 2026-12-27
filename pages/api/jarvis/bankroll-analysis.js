@@ -1,9 +1,21 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { resolveAnonKey } from '../../../src/lib/supabaseKeys';
+import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { analysisWindow, INSIGHT_WINDOWS, readSessionInsights } from '../../../src/lib/bankroll/sessionInsights.mjs';
+
+let entitlementClient = null;
+function getEntitlementClient() {
+  if (!entitlementClient) {
+    entitlementClient = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('jarvis/bankroll-analysis'), {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return entitlementClient;
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -29,11 +41,11 @@ export default async function handler(req, res) {
     if (authError || !user) return res.status(status === 503 ? 503 : 401).json({
       success: false, error: status === 503 ? 'Account verification is unavailable.' : 'Sign in to review your ledger.',
     });
-    const { data: profile, error } = await db.from('profiles').select('is_vip,vip_tier,vip_expires_at').eq('id', user.id).maybeSingle();
-    if (error) throw new Error('Membership lookup unavailable');
     const now = new Date();
-    const activeVip = profile?.is_vip === true && (profile.vip_tier === 'lifetime' || Date.parse(profile.vip_expires_at) > now.getTime());
-    if (!activeVip) return res.status(403).json({ success: false, error: 'A current VIP membership is required for Jarvis Insights.' });
+    // Entitlement is the server's to read; the ledger below stays on the player's own client.
+    const access = await checkServerFeatureAccess(getEntitlementClient(), user.id, 'bankroll_pro');
+    if (sendGateUnavailable(res, access)) return;
+    if (!access.hasAccess) return res.status(403).json({ success: false, error: 'A current VIP membership is required for Jarvis Insights.' });
     const report = await readSessionInsights(db, user.id, analysisWindow(days, now, req.body?.today));
     return res.status(200).json({ success: true, insights: report, metrics: report.metrics });
   } catch (error) {

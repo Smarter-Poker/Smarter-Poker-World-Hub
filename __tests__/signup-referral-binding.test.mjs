@@ -8,6 +8,7 @@ import * as arena from '../src/lib/growth/arenaReferral.mjs';
 import * as pending from '../src/lib/pendingSignupCodes.mjs';
 import * as prefill from '../src/lib/signupPrefill.mjs';
 import * as firstTouch from '../src/lib/acquisition/firstTouch.mjs';
+import { runKingsClubInviteOffers } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -168,4 +169,46 @@ test('direct signup promotes a fresh legacy club cookie only after resolving its
   const expired = response();
   await handler({ method:'POST', headers:{cookie:club.CLUB_INVITE_COOKIE+'='+club.inviteCookieValue('ZG9YGMZ',Date.now()-club.CLUB_INVITE_TTL_MS-1)},body:{mode:'read'} },expired);
   assert.equal(expired.body.referral,null);
+});
+
+// 2026-12-23: 29 chip offers went to people who already had an account, and the
+// link sent a signed-out reader to Create Account.
+test('the chip offer a member receives opens Sign In with the club kept, not Create Account', async () => {
+    const offer={id:'o1',user_id:'u1',invite_code:invite.code,amount:25,note:'',email_sent_at:null,email_error:null,sms_sent_at:null,sms_error:null};
+    const answers={club_invite_chip_offers:[offer],profiles:[{id:'u1',username:'member',email:'member@gmail.com',phone:'+15125550100'}]};
+    const sb={ rpc:async()=>({data:{claimed_count:0},error:null}), from:table=>{
+        const q=new Proxy({},{get:(_,key)=>key==='then'?(ok,no)=>Promise.resolve({data:answers[table]||[],error:null}).then(ok,no):()=>q});
+        return q;
+    } };
+    const sent=[];
+    await runKingsClubInviteOffers(sb,{ autoSeedIndependent:false, sendEmail:async m=>{sent.push(m.text);return {ok:true};},
+        sendSms:async(...a)=>{sent.push(JSON.stringify(a));return {ok:true};} });
+    assert.equal(sent.length,2);
+    const links=sent.map(text=>new URL(text.match(/https:\/\/smarter\.poker\/i\/[^\s"\\]+/)[0]));
+    const { lookup, server } = harness();
+    const navigations=[], labels=[];
+    const page=load('../pages/i/[code].js',{
+        'react':{ useEffect:fn=>fn(),useState:()=>[null,()=>{}] }, 'next/head':{default:()=>null},
+        '../../src/lib/clubInvite':{...club,resolveInviteServer:lookup,rememberInvite:()=>{}},
+        '../../src/lib/signupReferralBinding':server,
+        '../../src/lib/authUtils':{getSessionToken:()=>null},
+        '../../styles/ClubInvite.module.css':{default:{}},
+        '../../src/components/landing/BridgeAuthShell':{BridgeInviteHandoff:()=>null},
+        '../../src/lib/signupPrefill.mjs':prefill,
+        '../../src/lib/acquisition/firstTouch.mjs':firstTouch,
+    },{window:{location:{replace:path=>navigations.push(path)}}});
+    const open=async query=>{
+        const {props}=await page.getServerSideProps({params:{code:invite.code},query,req:{headers:{'user-agent':'Safari',cookie:''}},res:response()});
+        labels.push(JSON.stringify(page.default(props)).includes('Continue To Sign In'));
+        return new URL(navigations.at(-1),'https://smarter.poker');
+    };
+    for (const link of links) {
+        const to=await open(Object.fromEntries(link.searchParams));
+        assert.equal(to.pathname,'/auth/login');
+        assert.equal(to.searchParams.get('invite'),invite.code);
+        assert.equal(to.searchParams.get('redirect'),invite.join_path);
+    }
+    // An ordinary share still offers a new account.
+    assert.equal((await open({})).pathname,'/auth/signup');
+    assert.deepEqual(labels,[true,true,false]);
 });

@@ -30,6 +30,11 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { isOwnerOperationalPush } from '../../../src/lib/push/operational-push-routing.mjs';
 import { formatNotificationDisplayText } from '../../../src/lib/notifications/operationalCopy.mjs';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+const IN_BATCH_SIZE = 100;
+const PUSH_ENQUEUE_CONCURRENCY = 20;
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) _supabase = createClient();
@@ -50,6 +55,8 @@ export default async function handler(req, res) {
           return res.status(503).json({ success: false, error: 'Push is not configured (VAPID keys missing)' });
       }
 
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+
       // ── Auth: verify JWT identity OR admin secret (internal server-to-server) ──
       const hasAdminAuth = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
@@ -59,7 +66,10 @@ export default async function handler(req, res) {
           if (!user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
           // A JWT caller may not broadcast.
-          const { segments, playerIds, externalUserIds, tags } = req.body;
+          const { segments, playerIds, externalUserIds, tags } = body;
+          if (externalUserIds !== undefined && !Array.isArray(externalUserIds)) {
+              return res.status(400).json({ success: false, error: 'externalUserIds must be an array of UUIDs' });
+          }
           if (segments || tags || (playerIds && playerIds.length > 5) || (externalUserIds && externalUserIds.length > 5)) {
               return res.status(403).json({ success: false, error: 'Broadcast notifications require admin access' });
           }
@@ -67,19 +77,26 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Must specify target user(s) for notification' });
           }
 
+          if (Array.isArray(externalUserIds) && externalUserIds.length > 0) {
+              const hasAnyValidUuid = externalUserIds.some(
+                  (id) => typeof id === 'string' && UUID_RE.test(id.trim()) && id.trim() !== NIL_UUID
+              );
+              if (!hasAnyValidUuid) {
+                  return res.status(400).json({ success: false, error: 'externalUserIds must contain valid UUID(s)' });
+              }
+          }
+
           // [2026-07-25] AUTH GAP FIX: previously a JWT caller could push an
           // arbitrary title/message/url to up to 5 ARBITRARY user IDs (spam /
           // phishing vector). A non-admin may now only target THEMSELVES by
           // external_id. Call notifications (isCall) legitimately target another
           // user, so they remain allowed but are constrained to one recipient.
-          const isSelfOnly =
-              Array.isArray(externalUserIds) &&
-              externalUserIds.length === 1 &&
-              externalUserIds[0] === user.id;
-          const isSingleCall =
-              req.body?.isCall === true &&
-              Array.isArray(externalUserIds) &&
-              externalUserIds.length === 1;
+          const singleTargetId =
+              Array.isArray(externalUserIds) && externalUserIds.length === 1 && typeof externalUserIds[0] === 'string'
+                  ? externalUserIds[0].trim()
+                  : null;
+          const isSelfOnly = Boolean(singleTargetId && singleTargetId === user.id);
+          const isSingleCall = Boolean(body.isCall === true && singleTargetId && UUID_RE.test(singleTargetId));
           if (!isSelfOnly && !isSingleCall) {
               return res.status(403).json({
                   success: false,
@@ -95,7 +112,7 @@ export default async function handler(req, res) {
                   .from('pending_calls')
                   .select('id')
                   .eq('caller_id', user.id)
-                  .eq('callee_id', externalUserIds[0])
+                  .eq('callee_id', singleTargetId)
                   .gt('expires_at', new Date().toISOString())
                   .limit(1);
               if (!ringing?.length) {
@@ -121,13 +138,17 @@ export default async function handler(req, res) {
               callerId,
               category,        // user_notification_preferences column to honour
               event,           // optional PushTypeKey override for the gate
-          } = req.body;
+          } = body;
 
           if (!message) {
               return res.status(400).json({ success: false, error: 'Message is required' });
           }
 
-          if ((!externalUserIds || externalUserIds.length === 0)) {
+          if (externalUserIds !== undefined && externalUserIds !== null && !Array.isArray(externalUserIds)) {
+              return res.status(400).json({ success: false, error: 'externalUserIds must be an array of UUIDs' });
+          }
+
+          if (!externalUserIds || externalUserIds.length === 0) {
               if (playerIds?.length) {
                   return res.status(400).json({
                       success: false,
@@ -141,6 +162,20 @@ export default async function handler(req, res) {
                   });
               }
               return res.status(400).json({ success: false, error: 'externalUserIds is required' });
+          }
+
+          let finalUserIds = Array.from(
+              new Set(
+                  externalUserIds
+                      .map((id) => (typeof id === 'string' ? id.trim() : ''))
+                      .filter((id) => UUID_RE.test(id) && id !== NIL_UUID)
+              )
+          );
+          if (finalUserIds.length === 0) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'externalUserIds must contain at least one valid UUID',
+              });
           }
 
           const supabase = getSupabase();
@@ -157,7 +192,6 @@ export default async function handler(req, res) {
           //      triggered by nothing more than a typo in the caller.
           //   2. Interpolating unvalidated input into a select list is a
           //      column-injection primitive. Allowlisting removes it entirely.
-          let finalUserIds = Array.from(new Set(externalUserIds.filter(Boolean)));
           if (category && finalUserIds.length > 0) {
               if (!LEGACY_PREF_COLUMNS.includes(category)) {
                   return res.status(400).json({
@@ -166,24 +200,32 @@ export default async function handler(req, res) {
                   });
               }
 
-              const { data: prefs, error: prefsErr } = await supabase
-                  .from('user_notification_preferences')
-                  .select(`user_id, ${category}`)
-                  .in('user_id', finalUserIds);
+              const prefs = [];
+              for (let start = 0; start < finalUserIds.length; start += IN_BATCH_SIZE) {
+                  const batch = finalUserIds.slice(start, start + IN_BATCH_SIZE);
+                  const { data: prefsBatch, error: prefsErr } = await supabase
+                      .from('user_notification_preferences')
+                      .select(`user_id, ${category}`)
+                      // in-list: bounded by IN_BATCH_SIZE (100)
+                      .in('user_id', batch);
 
-              // Fail CLOSED on a read failure. Sending to everyone because we
-              // could not read their preferences is the wrong default when the
-              // question is "did this person ask us not to contact them".
-              if (prefsErr) {
-                  console.warn('[notifications/send] preference read failed:', prefsErr.message);
-                  return res.status(503).json({
-                      success: false,
-                      error: 'Could not verify notification preferences; nothing was sent.',
-                  });
+                  // Fail CLOSED on a read failure. Sending to everyone because we
+                  // could not read their preferences is the wrong default when the
+                  // question is "did this person ask us not to contact them".
+                  if (prefsErr) {
+                      console.warn('[notifications/send] preference read failed:', prefsErr.message);
+                      return res.status(503).json({
+                          success: false,
+                          error: 'Could not verify notification preferences; nothing was sent.',
+                      });
+                  }
+                  if (Array.isArray(prefsBatch)) prefs.push(...prefsBatch);
               }
 
               const optedOut = new Set(
-                  (prefs || []).filter((p) => p[category] === false).map((p) => p.user_id)
+                  prefs
+                      .filter((p) => p[category] === false || p.preferences?.[category] === false)
+                      .map((p) => p.user_id)
               );
               finalUserIds = finalUserIds.filter((id) => !optedOut.has(id));
               if (finalUserIds.length === 0) {
@@ -212,28 +254,36 @@ export default async function handler(req, res) {
 
           const resolvedEvent = event || data?.type || (isCall ? 'incoming_call' : (category || null));
           const rawTitle = title || 'Smarter Poker';
-          const results = await Promise.all(
-              finalUserIds.map((userId) => {
-                  const keepRawForOwnerRouting = isOwnerOperationalPush(userId, {
-                      event: resolvedEvent,
-                      title: rawTitle,
-                      data,
-                  });
-                  return enqueuePush(supabase, {
-                      userId,
-                      title: keepRawForOwnerRouting
-                          ? rawTitle
-                          : formatNotificationDisplayText(rawTitle, resolvedEvent, data),
-                      body: keepRawForOwnerRouting
-                          ? message
-                          : formatNotificationDisplayText(message, resolvedEvent, data),
-                      url: url || '/hub',
-                      event: resolvedEvent,
-                      data,
-                      icon: image || undefined,
-                      relatedEntityId: null,
-                      ...callPayload,
-                  });
+          const results = new Array(finalUserIds.length);
+          let nextRecipientIdx = 0;
+          const workerCount = Math.min(PUSH_ENQUEUE_CONCURRENCY, finalUserIds.length);
+          await Promise.all(
+              Array.from({ length: workerCount }, async () => {
+                  while (true) {
+                      const idx = nextRecipientIdx++;
+                      if (idx >= finalUserIds.length) break;
+                      const userId = finalUserIds[idx];
+                      const keepRawForOwnerRouting = isOwnerOperationalPush(userId, {
+                          event: resolvedEvent,
+                          title: rawTitle,
+                          data,
+                      });
+                      results[idx] = await enqueuePush(supabase, {
+                          userId,
+                          title: keepRawForOwnerRouting
+                              ? rawTitle
+                              : formatNotificationDisplayText(rawTitle, resolvedEvent, data),
+                          body: keepRawForOwnerRouting
+                              ? message
+                              : formatNotificationDisplayText(message, resolvedEvent, data),
+                          url: url || '/hub',
+                          event: resolvedEvent,
+                          data,
+                          icon: image || undefined,
+                          relatedEntityId: null,
+                          ...callPayload,
+                      });
+                  }
               })
           );
 

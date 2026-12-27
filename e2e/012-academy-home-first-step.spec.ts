@@ -120,9 +120,33 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   await page.getByRole('link', { name: 'Start My First Lesson' }).click();
   const next = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next' });
+  const map = page.locator('details').filter({ has: page.getByText('Lesson Map', { exact: true }) }).last();
+  await map.locator('summary').click();
+  await expect(map.locator('button').nth(1)).toBeDisabled();
+  await map.locator('summary').click();
+  await page.getByText('Watch Lesson Preview', { exact: true }).click();
+  const preview = page.locator('[data-reader-screen] video');
+  await expect(preview).toHaveAttribute('src', /openers\/meet-the-cards\.mp4$/);
+  await preview.evaluate(async (v: HTMLVideoElement) => { v.muted = true; await v.play(); });
+  await page.getByText('Review Step By Step', { exact: true }).click();
+  const steps = page.locator('details[open]').filter({ has: page.getByText('Review Step By Step', { exact: true }) }).last();
+  await preview.evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 0; });
+  await steps.locator('button').nth(3).click();
+  await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6);
+  await page.getByText('Close Preview', { exact: true }).click();
   for (let step = 2; step <= foundationPages.length + 1; step++) {
     await advanceGuestCheckpoint(next);
     await expect(page).toHaveURL(new RegExp('step=' + step + '$'));
+    if (step === 4) {
+      const deal = page.getByText('Replay The Deal', { exact: true });
+      await deal.click();
+      const replay = deal.locator('..');
+      for (const [street, count] of [['Flop', 3], ['Turn', 4], ['River', 5], ['Flop', 3]] as const) {
+        await replay.getByRole('button', { name: street, exact: true }).click();
+        await expect(replay.locator('[role="img"]')).toHaveCount(count);
+      }
+      await deal.click();
+    }
   }
   await page.locator('[data-reader-screen="practice"]').getByRole('button', { name: /^the two queens$/i }).click();
   await advanceGuestCheckpoint(next);

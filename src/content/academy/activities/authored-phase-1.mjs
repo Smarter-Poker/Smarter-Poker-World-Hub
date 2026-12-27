@@ -50,7 +50,7 @@ add('how-a-hand-is-won', 2, {
   scenario: { heroCards: ['Qh', '7c'], villainCards: ['Kd', '4s'], board: ['2s', 'Qd', '9c', '5h', 'Jd'], note: ['Your queen found a match on the board.', 'Tu reina encontró pareja en la mesa.'] },
   options: [['a', 'You: pair of queens', 'Tú: par de reinas'], ['b', 'Opponent: king high', 'Rival: carta alta de rey'], ['c', 'Split pot', 'Bote repartido']],
   answer: 'a',
-  explain: ['Your Q♥ pairs the Q♦ on the board. Any pair beats a hand with no pair, so your queens win.', 'Tu Q♥ forma pareja con la Q♦ de la mesa. Cualquier par le gana a una mano sin par, así que tus reinas ganan.'],
+  explain: ['Your Q♥ pairs the Q♦ on the board. Any pair beats a high-card hand, so your queens win.', 'Tu Q♥ forma pareja con la Q♦ de la mesa. Cualquier par le gana a una mano de carta alta, así que tus reinas ganan.'],
   wrong: {
     b: ['The king is the highest single card, but your opponent has no pair. A pair beats high card.', 'El rey es la carta suelta más alta, pero tu rival no tiene par. Un par le gana a carta alta.'],
     c: ['The pot is split only when both best hands are equal. A pair is stronger than king high.', 'El bote se reparte solo cuando las dos mejores manos son iguales. Un par es más fuerte que carta alta de rey.'],
@@ -100,15 +100,15 @@ add('how-a-hand-is-won', 5, {
 
 add('find-button-and-blinds', 0, {
   type: 'order',
-  prompt: ['Put these seats in clockwise order, starting at the dealer button.', 'Ordena estos asientos en sentido horario, empezando por el botón del repartidor.'],
+  prompt: ['At a six-handed table, put these seats in clockwise order starting at the button.', 'En una mesa de seis jugadores, ordena estos asientos en sentido horario desde el botón.'],
   options: [['a', 'Big blind', 'Ciega grande'], ['b', 'Dealer button', 'Botón del repartidor'], ['c', 'Small blind', 'Ciega pequeña']],
   answer: ['b', 'c', 'a'],
-  explain: ['The button marks where the deal starts. The next seat clockwise posts the small blind and the seat after it posts the big blind.', 'El botón marca dónde empieza el reparto. El siguiente asiento en sentido horario pone la ciega pequeña y el siguiente pone la ciega grande.'],
+  explain: ['The button marks the dealer seat. The first card goes to the first player clockwise from the button. The next seat clockwise posts the small blind and the seat after it posts the big blind.', 'El botón indica la posición del repartidor. La primera carta va al primer jugador en sentido horario a partir del botón. El siguiente asiento en sentido horario pone la ciega pequeña y el siguiente pone la ciega grande.'],
 });
 
 add('find-button-and-blinds', 2, {
   type: 'choice',
-  prompt: ['This hand just ended. Where does the dealer button go now?', 'Esta mano acaba de terminar. ¿A dónde va ahora el botón del repartidor?'],
+  prompt: ['All six players stay for the next hand. Where does the button go?', 'Los seis jugadores siguen en la mesa. ¿A dónde pasa el botón?'],
   options: [
     ['a', 'One seat clockwise (left)', 'Un asiento en sentido horario (izquierda)'],
     ['b', 'One seat counterclockwise', 'Un asiento en sentido antihorario'],
@@ -119,14 +119,14 @@ add('find-button-and-blinds', 2, {
   explain: ['The button moves one seat clockwise, to the left, after every hand. That way everyone takes turns paying the blinds.', 'El botón se mueve un asiento en sentido horario, hacia la izquierda, después de cada mano. Así todos se turnan para pagar las ciegas.'],
   wrong: {
     b: ['Clockwise means to the left. The button never moves backward.', 'Sentido horario significa hacia la izquierda. El botón nunca retrocede.'],
-    c: ['Winning a pot does not move the button. It always moves one seat clockwise.', 'Ganar un bote no mueve el botón. Siempre avanza un asiento en sentido horario.'],
+    c: ['Winning a pot does not move the button. Here it moves one seat clockwise.', 'Ganar un bote no mueve el botón. Aquí avanza un asiento en sentido horario.'],
     d: ['If it stayed, the same players would pay the blinds every hand.', 'Si se quedara, los mismos jugadores pagarían las ciegas en cada mano.'],
   },
 });
 
 add('find-button-and-blinds', 3, {
   type: 'scenario',
-  prompt: ['You sit one seat clockwise from the button in a 1/2 game. How many chips do you post before the cards?', 'Estás un asiento en sentido horario desde el botón en una partida 1/2. ¿Cuántas fichas pones antes de las cartas?'],
+  prompt: ['You sit one seat clockwise from the button in a six-handed 1/2 game. How many chips do you post before the cards?', 'Estás un asiento en sentido horario desde el botón en una partida 1/2 de seis jugadores. ¿Cuántas fichas pones antes de las cartas?'],
   scenario: { position: 'SB', note: ['Stakes 1/2.', 'Niveles 1/2.'] },
   options: [['a', '1 chip', '1 ficha'], ['b', '2 chips', '2 fichas'], ['c', 'Nothing', 'Nada']],
   answer: 'a',
@@ -239,12 +239,12 @@ add('follow-the-deal', 4, {
   type: 'choice',
   prompt: ['Why does the dealer burn a card before each new street?', '¿Por qué el repartidor quema una carta antes de cada calle nueva?'],
   options: [
-    ['a', 'A glimpsed top card becomes useless', 'Una carta vista de reojo deja de servir'],
+    ['a', 'A marked top card stays off the board', 'Una carta superior marcada no sale en la mesa'],
     ['b', 'To give the button an extra card', 'Para darle una carta extra al botón'],
     ['c', 'It becomes a shared card later', 'Se vuelve carta comunitaria después'],
   ],
   answer: 'a',
-  explain: ['If anyone glimpsed or marked the top card during the betting, burning it makes that knowledge useless. Burn cards are never used by any player.', 'Si alguien vio o marcó la carta de arriba durante las apuestas, quemarla hace inútil ese conocimiento. Las cartas quemadas nunca las usa ningún jugador.'],
+  explain: ['Burning the top card keeps it off the board. A mark on that card cannot identify the next community card.', 'La carta quemada no sale en la mesa. Una marca en esa carta no identifica la siguiente carta comunitaria.'],
   wrong: {
     b: ['Nobody gets the burn card. It goes face down to one side.', 'Nadie recibe la carta quemada. Va boca abajo a un lado.'],
     c: ['Burn cards are never used by any player.', 'Las cartas quemadas nunca las usa ningún jugador.'],
@@ -332,12 +332,12 @@ add('the-five-actions', 1, {
 
 add('the-five-actions', 2, {
   type: 'choice',
-  prompt: ['1/2 game, on the flop, nobody has bet. What is the smallest bet you can make?', 'Partida 1/2, en el flop, nadie ha apostado. ¿Cuál es la apuesta más pequeña que puedes hacer?'],
+  prompt: ['You have 20 chips in a 1/2 no-limit game. Nobody has bet on the flop. What is the smallest bet you can make?', 'Tienes 20 fichas en una partida 1/2 sin límite. Nadie ha apostado en el flop. ¿Cuál es la apuesta más pequeña que puedes hacer?'],
   options: [['a', '2 chips', '2 fichas'], ['b', '1 chip', '1 ficha'], ['c', '4 chips', '4 fichas']],
   answer: 'a',
-  explain: ['A bet must be at least one big blind, which is 2 chips in a 1/2 game.', 'Una apuesta debe ser de al menos una ciega grande, que son 2 fichas en una partida 1/2.'],
+  explain: ['With 20 chips behind, your minimum bet is one big blind, or 2 chips.', 'Con 20 fichas disponibles, la apuesta mínima es una ciega grande, o sea, 2 fichas.'],
   wrong: {
-    b: ['1 chip is the small blind. A bet must be at least one big blind.', '1 ficha es la ciega pequeña. Una apuesta debe ser de al menos una ciega grande.'],
+    b: ['You could open for 1 chip only if it were your last chip.', 'Solo podrías abrir por 1 ficha si fuera la última que te queda.'],
     c: ['You may bet 4, but the smallest legal bet is one big blind: 2 chips.', 'Puedes apostar 4, pero la apuesta legal más pequeña es una ciega grande: 2 fichas.'],
   },
 });
@@ -397,7 +397,7 @@ add('the-five-actions', 7, {
   prompt: ['Checking first and then raising after someone bets (a check-raise) is allowed in cardrooms, tournaments and online games.', 'Pasar primero y luego subir cuando alguien apuesta (check-raise) está permitido en salas, torneos y juegos en línea.'],
   options: TF,
   answer: 't',
-  explain: ['A check-raise is a legal play everywhere you will play: you check, someone bets, and you raise when the action returns.', 'El check-raise es una jugada legal en todos lados: pasas, alguien apuesta y subes cuando la acción vuelve a ti.'],
+  explain: ['Standard no-limit Hold’em allows a check-raise: you check, someone bets, and you raise when the action returns.', 'El Hold’em sin límite estándar permite el check-raise: pasas, alguien apuesta y subes cuando la acción vuelve a ti.'],
   wrong: { f: ['It is allowed. Checking does not stop you from raising later in the same round.', 'Está permitido. Pasar no te impide subir más tarde en la misma ronda.'] },
 });
 
@@ -1679,7 +1679,7 @@ add('meet-the-cards', 5, {
   prompt: ['Which five-card hand is higher on the ladder?', '¿Qué mano de cinco cartas está más arriba en la escala?'],
   options: [['a', '4♠ 4♦ J♣ 7♥ 2♠', '4♠ 4♦ J♣ 7♥ 2♠', ['4s', '4d', 'Jc', '7h', '2s']], ['b', 'A♠ K♦ Q♣ 9♥ 6♦', 'A♠ K♦ Q♣ 9♥ 6♦', ['As', 'Kd', 'Qc', '9h', '6d']]],
   answer: 'a',
-  explain: ['The two fours make a pair, and any pair beats a hand with no pair, even one holding an ace and a king.', 'Los dos cuatros forman un par, y cualquier par le gana a una mano sin par, aunque tenga un as y un rey.'],
+  explain: ['The two fours make a pair, and any pair beats a high-card hand, even one holding an ace and a king.', 'Los dos cuatros forman un par, y cualquier par le gana a una mano de carta alta, aunque tenga un as y un rey.'],
   wrong: {
     b: ['The ace is the highest card here, but this hand has no pair. A pair is the first step up the ladder.', 'El as es la carta más alta aquí, pero esta mano no tiene par. Un par es el primer escalón de la escala.'],
   },
@@ -1745,7 +1745,7 @@ add('spot-a-pair', 1, {
   prompt: ['A hand one step higher on the ladder always beats a hand below it, whatever the single cards are.', 'Una mano un escalón más arriba en la escala siempre le gana a una mano de abajo, sin importar las cartas sueltas.'],
   options: TF,
   answer: 't',
-  explain: ['The hand category comes first. A pair beats every hand with no pair, even ace-king high, and each step up the ladder beats every step below it.', 'Primero cuenta la categoría de la mano. Un par le gana a toda mano sin par, incluso a carta alta de as y rey, y cada escalón de la escala le gana a todos los de abajo.'],
+  explain: ['The hand category comes first. A pair beats every high-card hand, even ace-king high, and each step up the ladder beats every step below it.', 'Primero cuenta la categoría de la mano. Un par le gana a toda mano de carta alta, incluso a carta alta de as y rey, y cada escalón de la escala le gana a todos los de abajo.'],
   wrong: { f: ['High single cards only matter between two hands on the same step. The category always comes first.', 'Las cartas sueltas altas solo importan entre dos manos del mismo escalón. La categoría siempre va primero.'] },
 });
 

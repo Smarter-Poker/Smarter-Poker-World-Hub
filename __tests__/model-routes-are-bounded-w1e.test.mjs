@@ -74,6 +74,8 @@ async function stubbedImports(routePath, overrides, touched) {
 function durableLimiter(refuse) {
   const keys = [];
   const rpc = async (name, args) => {
+    // Every caller here is a Lifetime VIP: these tests are about the caps.
+    if (name === 'fn_vip_entitlement_report') return { data: { state: 'lifetime', ends_at: null }, error: null };
     if (name === 'check_rate_limit_strict') { keys.push(args.p_key); return { data: !refuse, error: null }; }
     return { data: null, error: null };
   };
@@ -169,17 +171,20 @@ test('legitimate: a signed-in caller under the cap reaches the image call, count
 
 // ── 2. AI hand reader ────────────────────────────────────────────────────────
 
-const VIP = { profiles: [{ id: A, is_vip: true, vip_tier: 'lifetime' }] };
+const VIP = { profiles: [{ id: A }] };
+// The real gate, answered by the database double: it needs no import of its own.
+const serverFeatureGate = await import(`data:text/javascript,${encodeURIComponent(
+  await readFile(new URL('../src/lib/gates/serverFeatureGate.js', import.meta.url), 'utf8'))}`);
 
 test('restricted: the VIP hand reader stops at the durable per-account cap before the vision call (FAILS before the fix)', async () => {
-  const { res, modelCalls, keys } = await runRoute('pages/api/poker/ai-hand-reader.js', { body: { imageBase64: 'AAAA' }, tables: VIP, refuse: true });
+  const { res, modelCalls, keys } = await runRoute('pages/api/poker/ai-hand-reader.js', { body: { imageBase64: 'AAAA' }, extraImports: { serverFeatureGate }, tables: VIP, refuse: true });
   assert.equal(res.statusCode, 429, JSON.stringify(res.body));
   assert.deepEqual(modelCalls, []);
   assert.equal(keys[0], `hand-reader-vision:min:${A}`);
 });
 
 test('legitimate: a VIP under the cap reaches the vision call', async () => {
-  const { modelCalls, keys } = await runRoute('pages/api/poker/ai-hand-reader.js', { body: { imageBase64: 'AAAA' }, tables: VIP });
+  const { modelCalls, keys } = await runRoute('pages/api/poker/ai-hand-reader.js', { body: { imageBase64: 'AAAA' }, extraImports: { serverFeatureGate }, tables: VIP });
   assert.deepEqual(modelCalls, ['grok']);
   assert.deepEqual(keys, [`hand-reader-vision:min:${A}`, `hand-reader-vision:day:${A}`]);
 });

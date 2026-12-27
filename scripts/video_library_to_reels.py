@@ -75,7 +75,12 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-_HOME_STATE = Path.home() / '.smarter-poker'
+# Only the running job writes the host's real state. An import (the tests) gets
+# a private directory, so simulated failures never reach the owner's logs.
+_HOME_STATE = (
+    Path.home() / '.smarter-poker' if __name__ == '__main__'
+    else Path(tempfile.mkdtemp(prefix='video-library-import-'))
+)
 POKER_VIDEO_TYPES = {'cash', 'tournament'}
 VIDEO_LIBRARY_REEL_TYPES = POKER_VIDEO_TYPES | {'slots'}
 OPS07_LIFECYCLE_STAGES = (

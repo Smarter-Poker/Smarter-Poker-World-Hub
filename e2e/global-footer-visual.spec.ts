@@ -461,6 +461,26 @@ test('Training header stays above scrolling content and keeps the mobile portrai
   })).toBe(true);
 });
 
+/**
+ * Gives a page room to scroll with real content, never with a minimum height
+ * alone (2026-12-26). A page's header can collapse while the reader scrolls;
+ * the browser then shifts the scroll to keep its place, and the footer ignores
+ * that shift because the document changed height by the same amount. A minimum
+ * height taller than the content holds the document height still, which hides
+ * that evidence: the shift reads as the reader travelling up and the footer
+ * returns. With CI's short catalog that failed this file three times in a row.
+ */
+async function makePageTall(page: Page) {
+  await page.evaluate(() => {
+    document.documentElement.style.minHeight = '400vh';
+    document.body.style.minHeight = '400vh';
+    const spacer = document.createElement('div');
+    spacer.dataset.footerTestSpacer = 'true';
+    spacer.style.cssText = 'height:400vh;flex:none;pointer-events:none';
+    document.body.appendChild(spacer);
+  });
+}
+
 test.describe('dynamic World Hub footer route and visual contract', () => {
   test('a verified video watch sample server-renders the Video Library footer', async ({ request }) => {
     const route = await watchFooterSample(request);
@@ -836,9 +856,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
         // world happened to hydrate slowest. Wait for the fact, not the clock.
         await expect(nav).toHaveAttribute('data-footer-scroll-armed', 'true');
 
+        await makePageTall(page);
         await page.evaluate(() => {
-          document.documentElement.style.minHeight = '400vh';
-          document.body.style.minHeight = '400vh';
           // overflow-x: clip computes overflow-y to auto. WebKit then scrolls
           // that shell and window.scrollTo never moves, so the footer stays
           // shown. This contract forces the page tall in order to measure
@@ -921,10 +940,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
 
     const nav = page.locator('[data-global-bottom-nav="true"]');
     await expect(nav).toHaveAttribute('data-footer-scroll-armed', 'true');
-    await page.evaluate(() => {
-      document.body.style.minHeight = '400vh';
-      window.scrollTo(0, 200);
-    });
+    await makePageTall(page);
+    await page.evaluate(() => window.scrollTo(0, 200));
     await page.waitForTimeout(50);
     await page.evaluate(() => window.scrollTo(0, 600));
     await expect(nav).toHaveAttribute('data-footer-hidden', 'true');

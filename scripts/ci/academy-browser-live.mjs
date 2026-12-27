@@ -213,6 +213,8 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
     assert.deepEqual(report.browserFailures, [], 'Browser errors or missing resources during the Academy audit');
     report.status = 'passed';
     console.log('Signed-in Academy home, card deal and practice table passed at both widths.');
+    // The nightly check reads its verdict from here. Without it every pass read as a defect.
+    return report;
   } finally {
     await browser.close().catch(() => {});
     // Never let a failed receipt replace the reason the walk stopped.

@@ -1186,7 +1186,7 @@
           {
             "name": "slug",
             "in": "query",
-            "description": "Comparison slug (e.g. best-poker-club-apps, best-gto-poker-trainers, best-poker-bankroll-trackers, best-poker-room-management-software).",
+            "description": "Comparison slug (e.g. best-poker-club-apps, best-poker-rooms-in-texas, smarter-poker-vs-gto-wizard, poker-arena-vs-clubgg).",
             "required": false,
             "schema": {
               "type": "string"

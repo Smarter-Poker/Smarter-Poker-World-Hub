@@ -18,6 +18,8 @@ import {
   computeValidatedSolvedSpot,
   buildSolvedSpotOgImageUrl,
 } from '../../../src/lib/seo/solvedSpotEngine';
+import { buildOddsShareCard } from '../../../src/lib/poker/oddsShareSpot.mjs';
+import { TRIVIA_RECORD_KEYS, buildTriviaShareCard, triviaRecordFromQuery } from '../../../src/lib/trivia/triviaShare.mjs';
 export { buildSolvedSpotOgImageUrl };
 
 export const config = { runtime: 'edge' };
@@ -136,6 +138,14 @@ export function buildToolCardModel(searchParams) {
     .toLowerCase();
   const preset = TOOL_OG_PRESETS[rawTool] || null;
   const tool = preset ? preset.tool : rawTool;
+
+  if (tool === 'poker-odds-calculator') {
+    const query = searchParams && typeof searchParams.entries === 'function'
+      ? Object.fromEntries(searchParams.entries())
+      : searchParams;
+    const card = buildOddsShareCard(query || {});
+    if (card) return card;
+  }
 
   const isLeakFinder =
     tool === 'leak-finder' ||
@@ -456,10 +466,23 @@ export function buildToolCardModel(searchParams) {
   };
 }
 
+/** A trivia result is read from its settled record, never from the link. */
+async function triviaResultModel(searchParams, origin) {
+  const record = triviaRecordFromQuery(Object.fromEntries(searchParams.entries()));
+  if (!record) return null;
+  const params = new URLSearchParams({ format: 'json' });
+  for (const [key, id] of Object.entries(record)) params.set(TRIVIA_RECORD_KEYS[key], id);
+  const reply = await fetch(`${origin}/api/trivia/og-result-card?${params}`).catch(() => null);
+  if (!reply?.ok) return null;
+  return buildTriviaShareCard(await reply.json());
+}
+
 export default async function handler(req) {
   try {
-    const { searchParams } = new URL(req.url);
-    const model = buildToolCardModel(searchParams);
+    const { searchParams, origin } = new URL(req.url);
+    const isTriviaResult = searchParams.get('tool') === 'trivia-result';
+    const result = isTriviaResult ? await triviaResultModel(searchParams, origin) : null;
+    const model = result || buildToolCardModel(isTriviaResult ? { tool: 'trivia' } : searchParams);
 
     return new ImageResponse(
       (
@@ -676,6 +699,8 @@ export default async function handler(req) {
         height: 630,
         headers: {
           'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+          // A result that could not be read must not be cached as the answer.
+          ...(isTriviaResult && !result ? { 'Cache-Control': 'no-store' } : {}),
         },
       }
     );

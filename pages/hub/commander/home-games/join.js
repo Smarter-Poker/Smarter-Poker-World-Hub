@@ -149,7 +149,7 @@ export default function JoinHomeGame() {
     setState('joining');
     try {
       const attempt = await joinOperation.current.run(codeToUse, async (idempotencyKey) => {
-      const res = await fetch(`/api/commander/home-games/join/${encodeURIComponent(codeToUse)}`, {
+      const res = await fetch(`/api/commander-home-join/${encodeURIComponent(codeToUse)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Idempotency-Key': idempotencyKey },
       });

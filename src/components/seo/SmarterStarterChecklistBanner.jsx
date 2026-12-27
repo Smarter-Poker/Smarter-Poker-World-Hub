@@ -7,6 +7,9 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 const STORAGE_KEY = 'sp_starter_checklist_v1';
 const DISMISS_KEY = 'sp_starter_checklist_dismissed_v1';
 const EXCLUDED_PREFIXES = ['/auth', '/admin'];
+/* The VIP pages ask for one thing, and this box sat on the button that does it.
+   The other floating prompt (SmarterEngagedConversionPrompt) stays off them too. */
+const HIDDEN_PREFIXES = ['/hub/vip-membership'];
 
 const STARTER_STEPS = [
   {
@@ -115,7 +118,8 @@ export default function SmarterStarterChecklistBanner() {
     };
   }, [pathname, isExcluded]);
 
-  if (isExcluded || !ready || dismissed) return null;
+  const isHidden = HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (isExcluded || isHidden || !ready || dismissed) return null;
   if (completedIds.length >= STARTER_STEPS.length) return null;
 
   const handleDismiss = () => {

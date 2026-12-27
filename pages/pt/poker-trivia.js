@@ -11,6 +11,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -223,6 +226,16 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                     redirectPath="/pt/poker-trivia"
                 />
 
+                <AiQuickAnswerBox
+                    label="Resposta Rapida: Trivia De Poker Em Portugues (2027)"
+                    summary="A Smarter.Poker Oferece 32 Quizzes Interativos De Poker No Navegador Para Treinar Pot Odds, Bolha ICM, Ranges Preflop GTO E Regras Oficiais De Torneio Sem Dinheiro Real."
+                    links={[
+                        { href: '/hub/trivia/quiz', label: 'Explorar 32 Quizzes' },
+                        { href: '/pt/poker-academy', label: 'Academia Em Portugues' },
+                        { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker' },
+                    ]}
+                />
+
                 {/* Interactive 3-Question Portuguese Mini-Quiz */}
                 <section
                     aria-labelledby="pt-mini-quiz-title"
@@ -397,6 +410,20 @@ export default function PtPokerTriviaPage({ topics = [] }) {
                         <li><Link href="/hub/trivia/embeds" style={{ color: '#38bdf8' }}>Construtor De Embeds E Overlays OBS</Link></li>
                     </ul>
                 </section>
+                <div style={{ marginTop: 24 }}>
+                    <SmarterAccountUnlockGate
+                        variant="study-deck"
+                        context="pt-poker-trivia"
+                        redirectPath="/pt/poker-trivia"
+                    />
+                </div>
+
+                <SmarterExitIntentOffer
+                    context="pt-poker-trivia"
+                    redirectPath="/pt/poker-trivia"
+                    headline="Antes De Sair: Salve Sua Sequencia De Trivia E Ganhe 500 Diamantes"
+                    subline="Crie Sua Conta Gratis Na Smarter.Poker Para Salvar Seu Progresso Em 32 Quizzes De Poker E Entrar No KINGS CLUB."
+                />
             </main>
         </div>
     );

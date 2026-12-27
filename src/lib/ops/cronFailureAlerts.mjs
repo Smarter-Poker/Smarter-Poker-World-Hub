@@ -16,10 +16,14 @@
  * is tried again on the next failing run; the event key is the episode's, so a
  * repeat never opens a second row.
  */
+import { PLAYER_CHECK_ALERT } from '../playerCheck.mjs';
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 
 export const CRON_FAILURE_SOURCE = 'worldhub.cron-health';
 export const CRON_FAILURE_ALERT = 'ScheduledJobFailing';
+/** Jobs whose failure is a player problem, not a job problem. */
+export const NAMED_ALERTS = Object.freeze({ 'table-socket-probe': PLAYER_CHECK_ALERT });
+export const alertnameFor = (cronName) => NAMED_ALERTS[cronName]?.alertname || CRON_FAILURE_ALERT;
 export const INFREQUENT_RUN_MS = 6 * 60 * 60 * 1000;
 
 const object = (v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -41,15 +45,16 @@ export function nextFailureEpisode({ previous, failed, errorMessage = null, nowM
 }
 
 export function cronFailureEvent(cronName, episode) {
+  const named = NAMED_ALERTS[cronName];
   return {
     source: CRON_FAILURE_SOURCE,
     event_key: alertEventKey({ cron: cronName, since: episode.since }),
-    alertname: CRON_FAILURE_ALERT,
+    alertname: alertnameFor(cronName),
     status: 'firing',
-    severity: 'warning',
+    severity: named?.severity || 'warning',
     payload: {
       cron: cronName, failing_since: episode.since, failures_in_a_row: episode.count, last_error: episode.last_error,
-      summary: `Scheduled job ${cronName} is failing (${episode.last_error || 'no error text'})`,
+      summary: `${named?.subject || `Scheduled job ${cronName}`} is failing (${episode.last_error || 'no error text'})`,
     },
   };
 }
@@ -65,12 +70,13 @@ export async function settleFailureEpisode(cronName, next, {
     return { ...next.episode, alerted: true };
   }
   if (next.action === 'resolve') {
-    const ids = await findOpen({ source: CRON_FAILURE_SOURCE, alertname: CRON_FAILURE_ALERT, field: 'cron', value: cronName });
+    const alertname = alertnameFor(cronName);
+    const ids = await findOpen({ source: CRON_FAILURE_SOURCE, alertname, field: 'cron', value: cronName });
     if (ids.length) {
       await record([{
         source: CRON_FAILURE_SOURCE,
-        event_key: `${CRON_FAILURE_ALERT}:resolved:${ids.join(',')}`,
-        alertname: CRON_FAILURE_ALERT, status: 'resolved', severity: 'info',
+        event_key: `${alertname}:resolved:${ids.join(',')}`,
+        alertname, status: 'resolved', severity: 'info',
         payload: { cron: cronName, resolves_event_ids: ids, resolved_at: new Date(nowMs).toISOString(),
           summary: `Scheduled job ${cronName} completed again` },
       }], once);

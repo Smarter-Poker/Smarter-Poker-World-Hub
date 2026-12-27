@@ -7,7 +7,7 @@
 
 import { useState, useEffect } from 'react';
 import useVIPGate from '../../hooks/useVIPGate';
-import VIPGateModal from '../ui/VIPGateModal';
+import FeatureGatePopup from '../gates/FeatureGatePopup';
 
 const T = {
     text: '#E4E6EB',
@@ -29,7 +29,7 @@ function intensityColor(intensity) {
 // venue page can list it in its "Not Yet Available" group. A gated reader is
 // never reported: the read did not run, so availability is not known.
 export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
-    const { allowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal, featureConfig } = useVIPGate('poker-near-me');
+    const { allowed, showUpgradeModal, upgradePopup } = useVIPGate('poker-near-me');
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -93,12 +93,7 @@ export default function PeakHoursHeatmap({ venueId, onAvailabilityChange }) {
                     >
                         Unlock Feature
                     </button>
-                    <VIPGateModal 
-                        visible={upgradeModalVisible}
-                        onClose={hideUpgradeModal}
-                        featureName="Historical Trends & Peak Hours"
-                        featureConfig={featureConfig}
-                    />
+                    {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
                 </div>
             </div>
         );

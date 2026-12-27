@@ -1,0 +1,153 @@
+/**
+ * DECKS, THE COVER AND THE FEATURE SLOTS (Dan, 2026-12-25).
+ *
+ * The December 2026 automatic draft printed stock decks that described nothing
+ * on their pages ("December 2026 Verified World Poker News Digest"), led with
+ * a $1.75 million bracelet while Alex Foxen's $8 million Super Main sat in the
+ * photo spread, and gave its second feature to a payment dispute between two
+ * named players.
+ *
+ *   DC 1  a deck names only what the page's own headlines name, or there is none
+ *   DC 2  no stock deck is left in the compiler; a compiled page's deck comes from its stories
+ *   DC 3  among the top-rated stories the biggest money figure leads; a pin overrides
+ *   DC 4  a personal dispute never fills a feature slot, and still prints as news
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+    COVER_TIER_POINTS,
+    buildMagazineManifestFromVault,
+    headlineSubject,
+    isPersonalDisputeStory,
+    rankFeatureLeads,
+    storiesDeck,
+    storyPrizeSize,
+} from '../src/lib/magazine/magazineCompiler.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('DC 1: a deck names only what the page\'s own headlines name, or there is none', () => {
+    const cases = [
+        ['Alex Foxen Captures $8M Super Main Event And POY Crown', 'Alex Foxen'],
+        ['WPT World Championship Wraps Up In Las Vegas, Chenxiang Miao Wins The Title', 'WPT World Championship'],
+        ['The WPT Brings Back The LA Poker Classic With $10M Guaranteed', 'WPT'],
+        ['BetRivers Still Has No Date For New Jersey Online Poker', 'BetRivers'],
+        ['Brazilians Take Four Of The Top Five', 'Brazilians'],
+        ['Stake Named Official Partner For WSOP Paradise', 'Stake'],
+        ["'Every Day Will Be An Adventure' - Jamie Gold On WSOP Super Circuit", 'Jamie Gold'],
+        ['Top Stories Of 2026; #10: Big Beautiful Bill Gambling Tax Changes Come Into Force', ''],
+        ['WSOP Overlay Controversy: Tournament Director Justin Hammer Delivers His Verdict', ''],
+    ];
+    for (const [headline, want] of cases) assert.equal(headlineSubject(headline), want, headline);
+
+    const items = [
+        { headline: 'Alex Foxen Captures $8M Super Main Event' },
+        { headline: 'Chenxiang Miao Wins A Flip For The WPT World Championship' },
+        { headline: 'KPC Poker Returns To Jeju With KRW 3.6 Billion Guaranteed' },
+    ];
+    const deck = storiesDeck(items);
+    assert.equal(deck, 'Alex Foxen, Chenxiang Miao And KPC Poker');
+    for (const subject of deck.replace(' And ', ', ').split(', ')) {
+        assert.ok(items.some((it) => it.headline.includes(subject)), `"${subject}" is named by a headline on the page`);
+    }
+    assert.equal(storiesDeck([{ headline: 'Alex Foxen Captures $8M Super Main Event' }]), '', 'One subject is no deck');
+    assert.equal(storiesDeck([]), '');
+});
+
+const web = (id) => `https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/2026-12/dc-${id}.jpg`;
+const long = (lead) => `${lead} The result changes the shape of the season, and the numbers from the final day tell the rest of the story in plain terms for every reader.`;
+const item = (id, section, headline, body, score, extra = {}) => ({
+    id,
+    issue_period: '2026-12',
+    section,
+    source_type: 'poker_news',
+    headline,
+    body_text: body,
+    summary: '',
+    vaulted_image_url: web(id),
+    vaulted_master_url: web(`${id}-m`),
+    editorial_score: score,
+    ...extra,
+});
+
+function decemberLikeVault(fillers = 20) {
+    return [
+        item('deng', 'cover_candidate', 'Clemen Deng Wins First WSOP Bracelet In Paradise', long('Clemen Deng took Event 3 at WSOP Paradise and a top prize of $1,751,050.'), 95),
+        item('dispute', 'cover_candidate', 'Martin Kabrhel Says Mercier Still Owes Him $60,000', long('Martin Kabrhel told reporters a coaching fee of $75,000 was never paid in full.'), 95),
+        item('foxen', 'photo_essay', 'Alex Foxen Captures $8M Super Main Event And POY Crown', long('Alex Foxen outlasted 2,033 entries and banked $8,000,000.'), 93),
+        item('miao', 'cover_candidate', 'Chenxiang Miao Takes The WPT World Championship', long('Chenxiang Miao won the WPT World Championship and $2,018,000.'), 92),
+        item('preview', 'news_brief', 'KPC Poker Returns To Jeju With A Record Guarantee', long('KPC Poker heads back to Jeju with a guarantee worth $50,000,000.'), 70),
+        ...Array.from({ length: fillers }, (_, i) =>
+            item(`u${i}`, 'news_brief', `Regional Series Number ${i + 1} Posts A Record Field`, long(`Series ${i + 1} drew a record field.`), 85 - i)
+        ),
+    ];
+}
+
+test('DC 2: no stock deck is left, and a compiled page\'s deck comes from its own stories', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
+    for (const stock of [
+        'Verified World Poker News Digest',
+        'Live Tournament Recap',
+        'Photographic Highlights From Across',
+        'High-Stakes Tension Where Every River',
+        'Data-Driven Insights From',
+        'Composure under final-table lights',
+    ]) {
+        assert.ok(!src.includes(stock), `The compiler no longer prints "${stock}"`);
+    }
+    const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2026-12', vaultItems: decemberLikeVault() });
+    for (const page of manifest.pages.filter((p) => p.kind === 'news_rail' || p.kind === 'final_table_live')) {
+        const deck = String(page.subheadline || '');
+        if (!deck) continue;
+        for (const subject of deck.replace(/ And /, ', ').split(', ')) {
+            assert.ok((page.items || []).some((it) => String(it.headline || '').includes(subject)), `Page ${page.pageNumber}: "${subject}" comes from its own stories`);
+        }
+    }
+    for (const n of [10, 11]) assert.equal(manifest.pages.find((p) => p.pageNumber === n).subheadline, '', `Page ${n} prints no stock deck`);
+    assert.equal(manifest.pages.find((p) => p.pageNumber === 10).pullQuote, '', 'Page 10 prints no invented pull quote');
+});
+
+test('DC 3: among the top-rated stories the biggest money figure leads, and a pin overrides', () => {
+    assert.equal(storyPrizeSize({ headline: 'Alex Foxen Captures $8M Super Main' }), 8_000_000);
+    assert.equal(storyPrizeSize({ body_text: 'a $7.1 million prize pool and a top prize of $1,751,050' }), 7_100_000);
+    assert.equal(storyPrizeSize({ body_text: 'no money here' }), 0);
+
+    const vault = decemberLikeVault();
+    const byId = (id) => vault.find((v) => v.id === id);
+    const ranked = rankFeatureLeads(vault, { hasPhoto: () => true });
+    assert.equal(ranked[0].id, 'foxen', 'The $8 million result leads the cover');
+    assert.ok(ranked.indexOf(byId('preview')) > ranked.indexOf(byId('miao')), `A story more than ${COVER_TIER_POINTS} points down never jumps the tier on size`);
+    const pinned = rankFeatureLeads(vault, { isPinned: (it) => it.id === 'miao', hasPhoto: () => true });
+    assert.equal(pinned[0].id, 'miao', 'An editor\'s pin always leads');
+    const noPhoto = rankFeatureLeads(vault, { hasPhoto: (it) => it.id !== 'foxen' });
+    assert.notEqual(noPhoto[0].id, 'foxen', 'A story without a real photo never leads the cover');
+
+    const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2026-12', vaultItems: vault });
+    assert.equal(manifest.pages.find((p) => p.pageNumber === 12).headline, 'Alex Foxen Captures $8M Super Main Event And POY Crown');
+    const capture = [10, 11].map((n) => manifest.pages.find((p) => p.pageNumber === n).headline);
+    assert.ok(!capture.includes('Alex Foxen Captures $8M Super Main Event And POY Crown'), 'The cover story is not also the photo spread');
+});
+
+test('DC 4: a personal dispute never fills a feature slot, and still prints as news', () => {
+    assert.equal(isPersonalDisputeStory({ headline: 'Martin Kabrhel Says Mercier Still Owes Him $60,000' }), true);
+    assert.equal(isPersonalDisputeStory({ headline: "Kabrhel Accuses Negreanu Of Trying To Get Him Banned" }), true);
+    assert.equal(isPersonalDisputeStory({ headline: 'Clemen Deng Wins First WSOP Bracelet In Paradise' }), false);
+
+    const vault = decemberLikeVault();
+    assert.ok(!rankFeatureLeads(vault).some((it) => it.id === 'dispute'), 'A dispute is not a feature lead');
+    assert.equal(rankFeatureLeads(vault, { isPinned: (it) => it.id === 'dispute' })[0].id, 'dispute', 'Unless an editor pins it');
+
+    // A thin month, so The Rail has room: the dispute is a brief, not dropped.
+    const manifest = buildMagazineManifestFromVault({ issueNumber: 2, volumeNumber: 1, issuePeriod: '2026-12', vaultItems: decemberLikeVault(6) });
+    const featureHeads = manifest.pages.filter((p) => p.kind === 'cover_feature' || p.kind === 'secondary_feature').map((p) => p.headline);
+    assert.ok(!featureHeads.some((h) => /Owes Him/.test(h)), 'No feature page carries the dispute');
+    const railHeads = manifest.pages.filter((p) => p.kind === 'news_rail').flatMap((p) => p.items || []).map((it) => it.headline);
+    assert.ok(railHeads.some((h) => /Owes Him/.test(h)), 'The dispute still prints as a news brief');
+
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
+    assert.match(src, /!item\.weakHeadline && !isPersonalDisputeStory\(item\)/, 'A dispute never fills a feature page either');
+});

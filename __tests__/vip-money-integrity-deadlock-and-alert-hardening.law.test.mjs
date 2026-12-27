@@ -1315,4 +1315,14 @@ test('class hardening law: VIP settlement/award functions enforce canonical prof
     /isVipInvoiceAlreadySettled\(getSupabase\(\),\s*invoiceId\)/,
     'alertPaidVipFailure must verify isVipInvoiceAlreadySettled before firing StripeVipPaymentUnconfirmed'
   );
+  assert.match(
+    stripeWebhookSrc,
+    /isVipInvoiceAlreadyCompensated\(stripe,\s*invoiceId\)/,
+    'alertPaidVipFailure must verify isVipInvoiceAlreadyCompensated before firing StripeVipPaymentUnconfirmed'
+  );
+  assert.doesNotMatch(
+    stripeWebhookSrc,
+    /Verify the membership and both reward receipts before taking action/i,
+    'Stripe webhook operational alerts must never ask the owner to manually verify VIP membership and reward receipts'
+  );
 });

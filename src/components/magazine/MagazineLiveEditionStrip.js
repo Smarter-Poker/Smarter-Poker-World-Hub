@@ -44,10 +44,15 @@ export default function MagazineLiveEditionStrip({ board }) {
         >
             <div className={styles.stripTop}>
                 <div className={styles.brand}>
-                    <span className={styles.seal}>
-                        <img src="/images/magazine/brain-mark.webp" alt="" width="48" height="48" />
-                    </span>
                     <div>
+                        <img
+                            className={styles.stripWordmark}
+                            src="/images/magazine/smarter-poker-wordmark.webp"
+                            alt="Smarter.Poker"
+                            width="1179"
+                            height="177"
+                            decoding="async"
+                        />
                         <p className={styles.kicker} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span className={styles.dot} aria-hidden="true" />
                             The Live Edition &bull; Updated Daily

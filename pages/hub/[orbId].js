@@ -61,7 +61,7 @@ const ORB_METADATA = {
     description: 'Your AI-powered Poker Coach and Strategic Advisor',
     emoji: '🤖',
     color: '#0088ff',
-    features: ['AI Coach', 'Hand Review', 'Strategy Tips', 'Real-time Advice', 'Leak Analysis'],
+    features: ['AI Coach', 'Hand Review', 'Strategy Tips', 'Finished Hand Replays', 'Leak Analysis'],
   },
 
   'bankroll-manager': {

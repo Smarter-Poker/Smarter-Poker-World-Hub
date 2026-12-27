@@ -1,5 +1,5 @@
 /**
- * Shared inline-style tokens for the /horses admin surface.
+ * Shared inline-style tokens for the /admin admin surface.
  *
  * The real palette lives in horses.module.css, declared as CSS custom
  * properties on .dashboard (and the other top-level containers of that
@@ -13,7 +13,7 @@
  * .dashboard, so each imports horses.module.css and puts `.tokenScope` on
  * every root it can return. A new root without that class renders uncoloured.
  *
- * NO RAW HEX BELONGS IN pages/horses/*.js. If a colour is missing here, add
+ * NO RAW HEX BELONGS IN pages/admin/*.js. If a colour is missing here, add
  * the token to horses.module.css first and then name it here - do not reach
  * for a literal. Dan 2026-08-26: smarter.poker schema only, no purples, no
  * greens. Cyan is the accent AND the success/active colour.

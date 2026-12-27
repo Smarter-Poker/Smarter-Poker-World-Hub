@@ -16,7 +16,7 @@ const live = { channelId: CHANNEL, channelName: NAME, videoId: 'phase5v0000', ti
 const livePayload = (data: unknown[] = []) => ({ success: true, data, checkedAt: new Date().toISOString(), unavailableChannels: 0 });
 async function geometry(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   const footer = page.getByRole('navigation', { name: /Video Library Footer/i });
   await expect(footer).toHaveCount(1);
   await expect.poll(() => footer.evaluate(element => Math.abs(element.getBoundingClientRect().bottom - innerHeight))).toBeLessThanOrEqual(1);
@@ -144,6 +144,9 @@ test.describe('Phase 5 Video Library Channels', () => {
     await page.reload({ waitUntil: 'commit' });
     await expect(page.getByRole('button', { name: 'Unfollow Channel', exact: true })).toBeEnabled();
     await expect(bell).toBeChecked();
+    // reload() above returns at 'commit'. A click sent while Chromium is still
+    // loading the document hung for the whole 30 seconds or was dropped.
+    await page.waitForLoadState('load');
     await expect(bell).toBeChecked();
     await bell.click();
     await expect(bell).toBeEnabled();

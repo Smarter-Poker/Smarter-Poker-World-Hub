@@ -49,7 +49,7 @@ test.describe('Phase 6 Video Library Social Share Preparation', () => {
     await expect(input).toHaveValue('I am reviewing this video before sharing.');
     expect(writes).toEqual([]);
     expect(externalPreviews).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
   test('an unavailable handoff preserves the draft and cannot fabricate a preview or publish', async ({ page }) => {
     await page.route('**/api/video-library/catalog**', route => route.fulfill({ contentType: 'application/json', body: '{"success":true,"data":[]}' }));

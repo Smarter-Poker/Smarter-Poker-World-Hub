@@ -186,14 +186,14 @@ Note: Some games are friends-only or require an invite code for privacy.`,
       },
       {
         question: 'How do I join a private home game?',
-        answer: `For private games, you need an invite code:
-1. Get the code from the host
-2. Go to Home Games > Join with Code
-3. Enter the code
-4. Submit your RSVP request
-5. Wait for host approval
+        answer: `For private games, you need an invite code or club code from the host:
+1. Get the code or invite link from the host
+2. Go to Home Games > Join By Code
+3. Enter the code and confirm you meet the adult age requirement
+4. Submit your membership request
+5. Wait for host approval (if approval is required)
 
-Once approved, you'll see the full address and game details.`,
+Once approved, you can RSVP to upcoming games and view private arrival instructions.`,
       },
       {
         question: 'Is my address visible to everyone?',
@@ -233,12 +233,12 @@ Your current balance is shown in the app under Rewards.`,
       {
         question: 'How do I redeem my comps?',
         answer: `To redeem:
-1. Go to Rewards > Redeem
-2. Browse available options (food, merchandise, etc.)
-3. Select what you want
-4. Show the redemption code at the appropriate location
+1. Go to My Rewards (/hub/commander/rewards)
+2. Select a reward category (Food & Beverage, Merchandise, Free Play, or Tournament Entry)
+3. Choose the venue where you hold a comp balance and enter your redemption amount
+4. Submit your redemption and confirm with the poker room staff
 
-Redemption options vary by venue.`,
+Redemption options and earn rates are set by each participating venue.`,
       },
       {
         question: 'Do comps expire?',
@@ -274,16 +274,15 @@ These limits help you stay in control of your play.`,
       },
       {
         question: 'How does self-exclusion work?',
-        answer: `Self-exclusion prevents you from playing:
-1. Go to Profile > Responsible Gaming > Self-Exclude
-2. Choose duration (temporary or permanent)
-3. Choose scope (single venue or all venues)
-4. Confirm your decision
+        answer: `Self-exclusion prevents you from playing across Club Commander venues:
+1. Go to Responsible Gaming (/hub/commander/responsible-gaming)
+2. Choose a cool-off or exclusion duration (24-Hour, 7-Day, 30-Day, 90-Day, or Permanent Self-Exclusion)
+3. Review the terms and confirm your decision
 
 Once active, you cannot:
 - Join waitlists
 - Register for tournaments
-- Check in at participating venues
+- Check in at participating Club Commander venues
 
 This cannot be undone early - take it seriously.`,
       },
@@ -326,13 +325,12 @@ If you don't receive the email, check your spam folder.`,
       },
       {
         question: 'How do I update my profile picture?',
-        answer: `To change your photo:
-1. Go to Profile > Edit Profile
-2. Tap on your current photo
-3. Choose to take a new photo or select from gallery
-4. Crop and confirm
+        answer: `Your Club Commander avatar is synced directly from your main Smarter.Poker World Hub profile:
+1. Open your main Smarter.Poker Profile (/hub/profile)
+2. Update or upload your profile photo there
+3. Save your changes
 
-Your photo appears to poker room staff and other players (if you choose to display it).`,
+Your updated photo automatically appears across your Digital Player Card, Squads, and participating Club Commander venues. To edit your display name, contact info, or bio, visit Commander Profile > Edit Profile.`,
       },
       {
         question: 'How do I delete my account?',

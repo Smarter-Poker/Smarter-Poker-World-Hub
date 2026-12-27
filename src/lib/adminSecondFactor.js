@@ -346,7 +346,7 @@ export async function verifyAuthenticatorSecondFactor(req, userId, deps) {
   return { ok: true, userId, trustedDevice: false, issuedAt: proof.verifiedAt, method: 'authenticator' };
 }
 
-/** The one switch that makes the /horses console strict. Exactly 'true'. */
+/** The one switch that makes the /admin console strict. Exactly 'true'. */
 export const HORSES_STRICT_SWITCH = 'HORSES_OPERATOR_REQUIRE_SECOND_FACTOR';
 
 /** The policy row that governs platform god/admin accounts on World Hub routes. */

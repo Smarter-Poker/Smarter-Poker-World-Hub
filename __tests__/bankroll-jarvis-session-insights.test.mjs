@@ -65,9 +65,6 @@ function fixture(records, options = {}) {
   const calls = [];
   const db = { from(table) {
     calls.push(table);
-    if (table === 'profiles') return { select() { return this; }, eq(field,id) {
-      assert.equal(field,'id');assert.equal(id,'owner');return this;
-    }, async maybeSingle() {return options.profileError ? { error: true } : { data: options.profile ?? { is_vip: true, vip_tier: 'lifetime' } };} };
     assert.equal(table, 'bankroll_ledger');
     let filtered = records.slice();
     let countRequested = false;
@@ -102,11 +99,16 @@ const compiled = transformSync(apiSource, { babelrc:false, configFile:false, fil
 async function request(options = {}) {
   const f = fixture(options.records || [], options), m={exports:{}};
   const imports={
-    '../../../src/lib/supabaseServerClient':{createClient(_url,_key,settings){assert.equal(settings.global.headers.Authorization,'Bearer test');return f.db;}},
+    '../../../src/lib/supabaseServerClient':{createClient(_url,key,settings){if(key==='service-fixture')return 'service client';assert.equal(settings.global.headers.Authorization,'Bearer test');return f.db;}},
     '../../../src/lib/serverAuth':{getServerUserWithFallback:async()=>options.auth??{ user:{id:'owner'} }},
     '../../../src/lib/supabaseKeys':{resolveAnonKey:()=>({key:'local-fixture'})},
     '../../../src/lib/apiRateLimit':{applyRateLimit:()=>true,LIMITS:{write:1}}, '../../../src/lib/apiErrorHandler':{reportApiError(){}},
     '../../../src/lib/bankroll/sessionInsights.mjs':engine,
+    '../../../src/lib/server/serviceRoleKey':{requireServiceRoleKey:()=>'service-fixture'},
+    '../../../src/lib/gates/serverFeatureGate':{
+      async checkServerFeatureAccess(db,userId,key){assert.deepEqual([db,userId,key],['service client','owner','bankroll_pro']);return { hasAccess: options.access !== false && !options.gateDown };},
+      sendGateUnavailable(res){if(!options.gateDown)return false;res.status(503).json({success:false});return true;},
+    },
   };
   vm.runInThisContext('(function(require,module,exports){'+compiled+'\n})')(name=>imports[name]??require(name),m,m.exports);
   const result = {headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};
@@ -115,13 +117,13 @@ async function request(options = {}) {
 }
 
 test('actual route preserves membership, ownership, no-store and an honest unavailable response', async () => {
-  const denied=await request({profile:{is_vip:true,vip_tier:'monthly',vip_expires_at:'2020-01-01'}});
-  assert.equal(denied.code,403);assert.deepEqual(denied.calls,['profiles']);
+  const denied=await request({access:false});
+  assert.equal(denied.code,403);assert.deepEqual(denied.calls,[]);
   assert.equal((await request({headers:{}})).code,401);
   assert.equal((await request({auth:{user:null,error:'SESSION_CHECK_UNAVAILABLE',status:503}})).code,503);
   assert.equal((await request({body:{days:8}})).code,400);
   assert.equal((await request({method:'GET'})).code,405);
-  assert.equal((await request({profileError:true})).code,503);
+  assert.equal((await request({gateDown:true})).code,503);
   assert.equal((await request({readError:true})).code,503);
   const today=new Date().toISOString().slice(0,10);
   const own=await request({records:[row(1,today,36),row(2,today,800,{user_id:'other'})]});

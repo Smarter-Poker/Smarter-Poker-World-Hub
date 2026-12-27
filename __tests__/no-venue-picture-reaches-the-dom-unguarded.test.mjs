@@ -105,8 +105,9 @@ test('a field named logo_url cannot carry an unmirrored URL off the tournaments 
     const src = read('pages/api/poker/daily-tournaments.js');
     assert.ok(!/logoMap\.set\(v\.id, v\.logo_url \|\| v\.profile_photo_url/.test(src),
         'the API must not launder profile_photo_url into the logo_url key');
-    assert.match(src, /safeImageUrl\(v\.logo_url\) \|\| safeImageUrl\(v\.profile_photo_url\)/,
-        'both candidates must be guarded before they are named logo_url');
+    assert.equal((src.match(/safeImageUrl\(v\.logo_url\) \|\| null/g) || []).length, 2,
+        'both enrichment paths guard the venue logo');
+    assert.doesNotMatch(src, /safeImageUrl\(v\.profile_photo_url\)|logo_url:\s*v\.profile_photo_url/);
 });
 
 test('the guard actually refuses a casino host and keeps the mirror', async () => {

@@ -49,6 +49,12 @@ permissions:
   # exactly what happened to PR #1621. Every earlier patch through this
   # bridge touched only scripts/ and src/, so nothing had exercised it.
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   apply:
     runs-on: ubuntu-latest

@@ -447,9 +447,9 @@ test('VIP management closes synchronous duplicate plan and cancellation requests
   // it sat red on main instead of stopping the rename.
   assert.match(vipManage, /setPendingPlan\(['"]monthly['"]\)/);
   assert.match(vipManage, /setPendingPlan\(['"]yearly['"]\)/);
-  // An old client may still POST 'annual'; purchase-vip-with-diamonds maps it
-  // rather than refusing it, and that mapping is a money path, so pin it here.
-  assert.match(read('pages/api/store/purchase-vip-with-diamonds.js'), /planKey === ['"]annual['"]/);
+  // purchase-vip-with-diamonds is retired (VIP is bought with money only, Dan
+  // 2026-12-22): it answers 410 to every plan, 'annual' included.
+  assert.match(read('pages/api/store/purchase-vip-with-diamonds.js'), /status: 410/);
   assert.match(vipManage, /Confirm Plan Switch/);
   assert.match(vipManage, /switchPlan\(pendingPlan\)/);
 });

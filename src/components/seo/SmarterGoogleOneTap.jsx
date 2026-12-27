@@ -20,6 +20,7 @@ import {
   recordUnlockIntent,
   firstTouchMetadata,
 } from '../../lib/acquisition/firstTouch.mjs';
+import { dismissGuestOffers } from '../../lib/seo/guestOffers.mjs';
 import {
   recordPendingSeoUnlock,
   promotePendingSeoUnlock,
@@ -300,6 +301,12 @@ export default function SmarterGoogleOneTap({
         });
         if (typeof gsi.prompt === 'function') {
           gsi.prompt((notification) => {
+            try {
+              // The visitor closed it: every other signup offer stays closed too.
+              if (['user_cancel', 'tap_outside'].includes(notification?.getSkippedReason?.())) dismissGuestOffers();
+            } catch (_) {
+              /* FedCM browsers do not report a reason */
+            }
             try {
               if (notification?.isDismissedMoment?.() || notification?.isSkippedMoment?.()) {
                 window.sessionStorage?.setItem(ONE_TAP_DISMISSED_KEY, '1');

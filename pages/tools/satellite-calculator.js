@@ -473,7 +473,7 @@ export default function SatelliteCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Satellite Bubble Spots & Drill Milestone ICM Free"
-              description="Bookmark Seat-Bubble Survival Thresholds And Practice Satellite Fold Decisions In 107 Free GTO Games."
+              description="Bookmark Seat-Bubble Survival Thresholds And Practice Satellite Fold Decisions In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/satellite-calculator&src=satellite-calc"
               secondaryLabel="Sign In"

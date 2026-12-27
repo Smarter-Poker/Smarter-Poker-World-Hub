@@ -7,6 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import frameHosts from '../src/lib/security/frameHosts.js';
+
+const { FRAME_SOURCES } = frameHosts;
 
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -66,9 +69,6 @@ test('no source file loads a script or stylesheet from a host the CSP does not a
 test('the self-hosted replacements stay self-hosted', () => {
     assert.doesNotMatch(read('src/components/bankroll/LocationMapPicker.jsx'), /unpkg\.com/);
     assert.match(read('src/components/bankroll/LocationMapPicker.jsx'), /\/vendor\/leaflet\/leaflet\.css/);
-    const ocr = read('src/lib/poker-brain/ocr.js');
-    assert.doesNotMatch(ocr, /jsdelivr|unpkg/);
-    assert.match(ocr, /TESSERACT_ASSETS\.workerPath/);
     assert.doesNotMatch(read('pages/hub/settings.js'), /fonts\.googleapis\.com/);
     for (const gone of ['src/components/maps/GoogleMapPicker.js', 'src/lib/stripeClient.js', 'src/components/poker-series/PokerSeriesCard.css']) {
         assert.equal(fs.existsSync(path.join(ROOT, gone)), false, `${gone} had no importer and stays removed`);
@@ -87,6 +87,7 @@ test('Google One Tap is allowed in every directive its client needs, scoped to /
     const google = (name) => directive(name).filter((t) => t.startsWith('https://accounts.google.com'));
     assert.deepEqual(google('script-src'), ['https://accounts.google.com']);
     assert.deepEqual(google('connect-src'), ['https://accounts.google.com/gsi/']);
-    assert.deepEqual(google('frame-src'), ['https://accounts.google.com/gsi/']);
+    // frame-src has its own list, which the Micro Tasks launch reads too.
+    assert.deepEqual(FRAME_SOURCES.filter((t) => t.startsWith('https://accounts.google.com')), ['https://accounts.google.com/gsi/']);
     assert.deepEqual(google('style-src'), ['https://accounts.google.com/gsi/style']);
 });

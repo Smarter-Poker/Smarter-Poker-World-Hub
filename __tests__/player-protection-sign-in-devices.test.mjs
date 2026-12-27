@@ -252,7 +252,7 @@ test('every sign-in point reports the device, fire-and-forget', () => {
     assert.ok(callback.indexOf('reportSignInDevice(session.access_token)') > callback.indexOf("goLogin('No active session found."), 'callback: once a session exists');
     assert.ok(callback.indexOf('reportSignInDevice(rec?.session?.access_token)') > 0, 'callback: recovery links too');
     assert.match(src('pages/auth/signup.js'), /reportSignInDevice\(data\?\.session\?\.access_token\)/);
-    assert.match(src('pages/horses/index.js'), /reportSignInDevice\(data\?\.session\?\.access_token\)/);
+    assert.match(src('pages/admin/index.js'), /reportSignInDevice\(data\?\.session\?\.access_token\)/);
     assert.match(src('pages/api/auth/commander-sso.js'), /recordSignInDevice\(admin, \{[\s\S]*mint: false/);
     const client = src('src/lib/security/reportSignInDevice.js');
     assert.match(client, /keepalive: true/);

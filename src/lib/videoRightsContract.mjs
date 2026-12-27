@@ -1,9 +1,15 @@
-export const VIDEO_RIGHTS_ACTIONS = Object.freeze({
+/** What a creator may ask for, and the function each one calls. */
+export const VIDEO_CREATOR_ACTIONS = Object.freeze({
   submit_claim: 'fn_submit_video_creator_claim',
   submit_submission: 'fn_submit_video_creator_submission',
   request_attribution_update: 'fn_request_video_attribution_update',
   review_clip: 'fn_submit_video_creator_clip_review',
   request_takedown: 'fn_request_video_takedown',
+});
+
+/** The creator's actions and the moderator's. */
+export const VIDEO_RIGHTS_ACTIONS = Object.freeze({
+  ...VIDEO_CREATOR_ACTIONS,
   review_claim: 'fn_review_video_creator_claim',
   review_submission: 'fn_review_video_creator_submission',
   resolve_report: 'fn_review_video_moderation_case',

@@ -4,6 +4,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import { HOST_GUIDE_DESCRIPTION, HOST_GUIDE_FAQ, HOST_GUIDE_PATH, HOST_GUIDE_SECTIONS, HOST_GUIDE_TITLE } from '../../../src/lib/home-games/hostGuide.mjs';
 
 // The public host guide. Static content, no data reads, safe to cache.
@@ -38,7 +39,14 @@ export default function HomeGameHostGuide() {
         <div className="hg-guide-actions">
           <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Host A Game</Link>
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
+          <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>
+        <HomeGameSeoFooterKit
+          canonicalPath={HOST_GUIDE_PATH}
+          title={HOST_GUIDE_TITLE}
+          slug="host-guide"
+          summary="Complete Guide To Hosting A Poker Home Game On Smarter.Poker Free For Hosts And Players. Upgrade Recurring Home Games And Leagues To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Mobile Waitlists, And Season Standings."
+        />
       </main>
     </div>
     <style jsx>{`
@@ -46,10 +54,10 @@ export default function HomeGameHostGuide() {
       .hg-guide-main { width: min(100% - 24px, 920px); margin: 0 auto; padding: 16px 0 48px; display: grid; gap: 14px; }
       .hg-guide-toc { display: flex; flex-wrap: wrap; gap: 8px; }
       .hg-guide-toc a, .hg-guide-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-weight: 700; color: #f2f7ff; text-decoration: none;
-        border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+        border: 3px solid transparent; border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch); border-radius: var(--sd-body-radius); outline: var(--sd-body-outline); outline-offset: var(--sd-body-offset);
         background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box; }
       .hg-guide-primary { background: linear-gradient(180deg, #2f7fd6, #124a8c 45%, #0a2f5c 80%, #1a5aa3) padding-box; box-shadow: 0 0 14px #2f8cff66; }
-      .hg-guide-card { padding: 18px 20px; border-radius: 4px; border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+      .hg-guide-card { padding: 18px 20px; border-radius: var(--sd-body-radius, 4px); border: 3px solid transparent; border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch); outline: var(--sd-body-outline); outline-offset: var(--sd-body-offset);
         background: linear-gradient(170deg, #22364d 0%, #0f1c2c 55%, #16263a 100%) padding-box; box-shadow: inset 0 1px #d6ecff33; }
       .hg-guide-card h2 { margin: 0 0 8px; font-size: 1.25rem; color: #ffffff; text-shadow: 0 1px 0 #000a, 0 0 10px #4fb3ff55; }
       .hg-guide-card ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; color: #d7e7f8; }

@@ -744,9 +744,9 @@ export default function SmarterHandPasteTeaser({
       redirectPath,
       eyebrow: 'Free Multi-Street GTO Breakdown',
       title: 'Unlock Full Multi-Street GTO Breakdown Free',
-      subtitle: `Save ${heroSummary}${boardSummary} To Your Free Smarter.Poker Account And Unlock Complete Preflop Matrices, Turn & River Lines, And 107 Free GTO Training Games.`,
+      subtitle: `Save ${heroSummary}${boardSummary} To Your Free Smarter.Poker Account And Unlock Complete Preflop Matrices, Turn & River Lines, And 107 GTO Training Games.`,
       benefits: [
-        '100% Free Forever - Zero Credit Card Required',
+        'Free Account, No Card Needed',
         'Save Hand Reviews & Inspect Full 13x13 GTO Solver Matrices',
         'Drill Exact Spots Across 107 Interactive GTO Training Games',
       ],

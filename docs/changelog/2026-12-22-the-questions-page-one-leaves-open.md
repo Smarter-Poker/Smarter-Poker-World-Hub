@@ -23,3 +23,7 @@ The toke tracker page, its plain-text twin and the decision matrix sold an "IRS 
 - **Buyer guides.** Seven called themselves independent while ranking our product first. They now say who wrote them.
 
 Pinned by `__tests__/feature-pages-claim-what-exists.law.test.mjs`; logged in `/corrections` (FC1).
+
+## Follow-up (2026-12-23)
+
+The store's section shipped inside the content shell, which is `display: none` on the default Diamonds tab: it was in the HTML and no visitor saw it. The live check caught it. It now sits after the shell and the store footer, on every tab, and the law test pins the position.

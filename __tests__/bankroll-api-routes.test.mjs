@@ -166,7 +166,7 @@ function loadRoute(path, { db, access = true, user = USER, extra = {} }) {
     '../../../src/lib/apiSupabase': { getServiceSupabase: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {}, read: {}, ai: {} } },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
-    '../../../src/lib/gates/serverFeatureGate': { checkServerFeatureAccess: async () => ({ hasAccess: access }) },
+    '../../../src/lib/gates/serverFeatureGate': { checkServerFeatureAccess: async () => ({ hasAccess: access }), sendGateUnavailable: () => false },
     '../../../src/lib/bankroll/apiGuard.mjs': apiGuard,
     '../../../src/lib/bankroll/ledgerReport.mjs': ledgerReport,
     '../../../src/lib/bankroll/taxMath.mjs': taxMath,

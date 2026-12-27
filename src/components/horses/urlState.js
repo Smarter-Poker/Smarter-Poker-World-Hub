@@ -1,5 +1,5 @@
 /**
- * URL state for the /horses console - the pure half.
+ * URL state for the /admin console - the pure half.
  *
  * The tab and the Club Arena section are mirrored into ?tab= and ?section= so
  * the Ledger can be bookmarked and Back undoes a "Needs Attention" jump. The
@@ -51,8 +51,8 @@ export function resolveInitialSection(query = {}) {
 /**
  * Does the URL already say what state says?
  *
- * Compared through the resolvers, never as raw strings: `/horses` with no
- * query and `/horses?tab=stable` are the same view, and a write for that
+ * Compared through the resolvers, never as raw strings: `/admin` with no
+ * query and `/admin?tab=stable` are the same view, and a write for that
  * difference alone would fight the read effect on every render.
  */
 export function urlMatchesState(state = {}, query = {}) {
@@ -89,14 +89,14 @@ function rawQueryValue(value) {
  * Does the address bar need rewriting even though it RESOLVES to the view?
  *
  * `urlMatchesState` compares through the resolvers on purpose, so
- * `/horses?tab=bogus` and Social Horses agree - the read effect mapped the
+ * `/admin?tab=bogus` and Social Horses agree - the read effect mapped the
  * unknown tab to the default. But agreement is not the same as the URL being
  * right: that bookmark stays broken for as long as it says `bogus`, and the
  * write effect used to leave it alone because `tab` was defined. This is the
  * second question the write effect asks in the agreement branch: is what the
  * URL literally says the canonical spelling of the view it resolved to?
  *
- * Answers true for a bare /horses (no tab at all), for a tab the registry
+ * Answers true for a bare /admin (no tab at all), for a tab the registry
  * does not know, and for a section that resolved to something other than
  * what it says or that hangs off a tab that does not read it. Answers FALSE
  * whenever the URL does not resolve to the state at all, because that is a

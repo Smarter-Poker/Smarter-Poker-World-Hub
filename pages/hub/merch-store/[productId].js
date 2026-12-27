@@ -2,7 +2,6 @@ import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import Link from 'next/link';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
-import detailStyles from '../../../src/components/store/MarketplaceDetailExperience.module.css';
 import MerchStore from '../../../src/components/store/MerchStore';
 import { MERCHANDISE } from '../../../src/data/diamondStoreData';
 import { useAuthUser } from '../../../src/lib/authUtils';
@@ -307,8 +306,8 @@ export default function MerchProductDetail({ product }) {
         { label: 'Merch Store', href: '/hub/merch-store' },
         { label: product.name, href: canonical },
       ]}
-      price={product.price}
-      securityCopy="Card Checkout Is Handled By Stripe With Server-Verified Pricing And Stock."
+      price={product.catalogVerified ? product.price : null}
+      securityCopy="Pay By Card With Stripe. Shipping To The United States And Canada."
       status={inventoryStatus}
       presentation="product"
       header={{
@@ -324,54 +323,12 @@ export default function MerchProductDetail({ product }) {
       actions={
         <>
           <Link href="#purchase-console">Choose Purchase Options</Link>
-          <Link href="/hub/diamond-store/cart">View Shared Cart</Link>
+          <Link href="/hub/diamond-store/cart">View Cart</Link>
         </>
       }
-      structuredData={[productSchema, breadcrumbSchema]}
+      structuredData={product.catalogVerified ? [productSchema, breadcrumbSchema] : [breadcrumbSchema]}
       openGraphType="product"
     >
-      <div className={detailStyles.detailGrid}>
-        <section className={detailStyles.detailCard}>
-          <h2>Casino-Grade Detail</h2>
-          <p>
-            Built Around The Blackened-Steel, Cold-Blue-Light Visual System Used Across
-            Smarter.Poker. This Item Is Presented With The Same Hard-Edged Frames And Verified
-            Marketplace Controls As The Rest Of The Collection.
-          </p>
-          <ul>
-            <li>Official Smarter.Poker Neural Steel Design</li>
-            <li>Live Fulfillment Readiness And Stock Are Revalidated Before Checkout</li>
-            <li>Card Pricing And Stock Stay Visible Before Checkout</li>
-          </ul>
-        </section>
-        <section className={detailStyles.detailCard}>
-          <h2>Purchase Protocol</h2>
-          <p>
-            Add This Item To The Shared Marketplace Cart, Then Settle The Order With Secure Stripe
-            Card Checkout. Variant And Shipping Selections Are Confirmed Before The Order Is
-            Finalized.
-          </p>
-          <p>
-            Diamonds Are Play-Money Virtual Currency And Cannot Buy Physical Merchandise.
-          </p>
-        </section>
-      </div>
-      <div className={detailStyles.assuranceGrid}>
-        <div>
-          <strong>Secure Checkout</strong>
-          <span>Stripe-Hosted Card Settlement With Server-Verified Catalog Pricing.</span>
-        </div>
-        <div>
-          <strong>Order Telemetry</strong>
-          <span>Track Order State From The Marketplace Orders Page.</span>
-        </div>
-        <div>
-          <strong>Same-Surface Flow</strong>
-          <span>
-            Details, Cart, Checkout Return, And Account Records Remain Inside Smarter.Poker.
-          </span>
-        </div>
-      </div>
       <section aria-label="Purchase Options">
         <MerchStore
           user={user}

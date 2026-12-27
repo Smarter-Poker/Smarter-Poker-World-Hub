@@ -15,6 +15,9 @@ button,input { font: inherit; } a { color:#9fe9ff; text-underline-offset:.15em; 
 button,a,input { -webkit-tap-highlight-color:transparent; }
 button { cursor:pointer; } button:disabled { cursor:wait; opacity:.7; }
 [hidden] { display:none!important; }
+/* Nothing shows before the opening. Lifts by itself if the script never runs. */
+body.opening::before { content:""; position:fixed; inset:0; z-index:2147482999; background:#020306; animation:uncover 0s 9s forwards; }
+@keyframes uncover { to { visibility:hidden; } }
 :focus-visible { outline:3px solid #9cecff; outline-offset:3px; }
 
 .masthead {

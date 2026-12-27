@@ -3,6 +3,10 @@
  * Sends reminder notifications for scheduled lives starting in the next 15 minutes.
  * Runs every 5 minutes via Open Claw dispatcher.
  *
+ * `?mode=micro-tasks` is the evening Micro Task reminder run instead, on its own
+ * two Open Claw times (src/lib/offerwall/taskReminders.mjs). It is a mode here
+ * because CLAUDE.md section 11 allows no new cron route. `&dry=1` only counts.
+ *
  * Flow:
  *  1. Query scheduled_lives WHERE scheduled_at is between NOW and NOW + 15 min
  *  2. For each, get broadcaster's followers
@@ -12,6 +16,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { notify } from '../../../src/lib/notify';
+import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
+
+export const config = { maxDuration: 60 };
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -166,7 +174,24 @@ async function handler(req, res) {
   }
 }
 
+async function microTaskHandler(req, res) {
+  // Header only, constant time; an unset CRON_SECRET refuses everyone.
+  if (!authorizedAlert(req, process.env.CRON_SECRET)) return res.status(401).json({ error: 'Unauthorized' });
+  try {
+    const summary = await runTaskReminders(supabase, { notify, dryRun: req.query?.dry === '1', deadline: Date.now() + 50_000 });
+    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+  } catch (err) {
+    console.error('[micro-task-reminders]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
-export default withCronHealth('live-reminders', handler);
+const liveReminders = withCronHealth('live-reminders', handler);
+const microTaskReminders = withCronHealth('micro-task-reminders', microTaskHandler);
+
+export default function reminders(req, res) {
+  return (req.query?.mode === 'micro-tasks' ? microTaskReminders : liveReminders)(req, res);
+}

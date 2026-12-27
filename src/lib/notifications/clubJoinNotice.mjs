@@ -21,6 +21,7 @@
  * already answered shows "Approved" or "No Longer Pending" instead of buttons.
  */
 
+import { CURRENT_MEMBER } from '../clubMembership.mjs';
 import { canReadJoinBenefits, readJoinBenefits } from './clubJoinBenefits.mjs';
 import { KINGS_CLUB_UUID } from '../acquisition/hostInviteTicketAlert.mjs';
 
@@ -156,7 +157,7 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
     const memberOf = new Map(members.map((r) => [`${String(r.club_id).toLowerCase()}|${String(r.user_id).toLowerCase()}`, r]));
     const clubName = new Map(clubs.map((r) => [String(r.id).toLowerCase(), r.name]));
     const reviewer = new Set(viewer
-        .filter((r) => REVIEWER_ROLES.has(r.role) && r.status === 'active' && membershipState(r) === 'active')
+        .filter((r) => REVIEWER_ROLES.has(r.role) && CURRENT_MEMBER.includes(r.status) && membershipState(r) === 'active')
         .map((r) => String(r.club_id).toLowerCase()));
     const stateOf = (n, notice) => n.data?.join_closed === true
         ? 'none' : membershipState(memberOf.get(`${notice.clubId}|${notice.playerId}`));

@@ -125,8 +125,8 @@ export function readVipIntroOfferSwitch(env = process.env) {
 }
 
 /**
- * The same off-switch rule for any offer's own `<NAME>_DISABLED` variable
- * (the comeback price uses it too). 'on' | 'off' | 'unknown'. Never throws.
+ * The off-switch rule for an offer's own `<NAME>_DISABLED` variable.
+ * 'on' | 'off' | 'unknown'. Never throws.
  */
 export function readOfferDisabledSwitch(name, env = process.env) {
   let raw;
@@ -203,8 +203,8 @@ export function vipIntroPlanSwitchDecision(subscription, paidInvoices) {
 }
 
 /**
- * The invoice rule alone, for any subscription whose first month was sold at
- * a one-time reduction (the $1 first month or the comeback price): 'open' once
+ * The invoice rule alone, for a subscription whose first month was sold at
+ * the one-time reduction (the $1 first month): 'open' once
  * Stripe shows one paid invoice at the full monthly price, 'locked' before
  * that, 'unknown' when the list cannot prove either.
  */

@@ -14,7 +14,7 @@
  *      idempotent `organic_day3_sent_at`) AND Phase D (saved series event reminders for ANY
  *      non-synthetic user inside `[nowMs, nowMs + reminderLeadHours * 3_600_000]`, stamping
  *      `reminded_at` onto that exact spot without clobbering sibling spots or metadata) in
- *      the SAME single bounded `listUsers({ page: 1, perPage: 100 })` pass while preserving
+ *      the SAME single bounded `listUsers({ page: 1, perPage: 1000 })` pass while preserving
  *      100% of Phase A and Phase B behavior.
  *   4. `pages/api/cron/signup-welcome-back.js` wiring with ZERO net-new cron routes.
  */
@@ -302,7 +302,7 @@ test('OTC TIER 6 LAW 3 — runOrganicWelcomeDrip Phase C (Day-3 VIP urgency) enf
   });
 
   assert.equal(listCalls.length, 1, 'must execute in ONE bounded listUsers call');
-  assert.deepEqual(listCalls[0], { page: 1, perPage: 100 });
+  assert.deepEqual(listCalls[0], { page: 1, perPage: 1000 });
   assert.equal(run1.sent, 0);
   assert.equal(run1.day1Sent, 0);
   assert.equal(run1.day3Sent, 2);
@@ -564,7 +564,7 @@ test('OTC TIER 6 LAW 4 — runOrganicWelcomeDrip Phase D dispatches upcoming sav
   });
 
   assert.equal(listCalls.length, 1, 'Phases A, B, C, and D MUST share ONE single bounded listUsers call');
-  assert.deepEqual(listCalls[0], { page: 1, perPage: 100 });
+  assert.deepEqual(listCalls[0], { page: 1, perPage: 1000 });
   assert.equal(run1.sent, 1, 'Phase A Day-0 still runs for combo user');
   assert.equal(run1.day1Sent, 0);
   assert.equal(run1.day3Sent, 0);

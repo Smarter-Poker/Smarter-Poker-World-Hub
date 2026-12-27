@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {localRows, locationQuery, milesFrom} from '../src/lib/poker-near-me/localDiscovery.mjs';
+
+test('Oak Lawn radius excludes unknown, far and marginally outside points before rounding', () => {
+  const center = locationQuery({lat:'41.71',lng:'-87.75',radius:'25'});
+  const inside = {latitude:41.72, longitude:-87.75};
+  const boundary = {lat:41.71 + 25.01 / 3958.7613 * 180 / Math.PI, lng:-87.75};
+  const rows = [inside, boundary, {lat:33,lng:-112}, {lat:null,lng:null}, {lat:0,lng:0}];
+  assert.equal(milesFrom(center, boundary).toFixed(1),'25.0');
+  assert.deepEqual(localRows(rows, center, 25), [inside]);
+  assert.deepEqual(localRows(rows, center, milesFrom(center, boundary)), [inside,boundary]);
+  assert.deepEqual(localRows(rows, center, 'broken'), []);
+  assert.deepEqual(localRows(rows,null,25), []);
+  assert.equal(localRows(rows,null,undefined), rows);
+  assert.equal(localRows(rows,null,'any'), rows);
+  assert.deepEqual(localTours([{stops:rows}],null,25,[]), []);
+});
+test('incomplete or malformed GPS requests do not silently become national', () => {
+  for (const query of [{lat:41}, {lat:0,lng:0}, {lat:1,lng:2,radius:0}, {lat:[1],lng:2}, {lat:1,lng:2,radius:'25x'}]) {
+    assert.equal(locationQuery(query),false);
+  }
+  assert.equal(locationQuery({}), null);
+});
+
+import { hostPoint, localTours, savedDiscovery } from '../src/lib/poker-near-me/localDiscovery.mjs';
+test('only a resolved stop can qualify a tour, without copying unrelated stops or art', () => {
+  const rooms = [{id:1,name:'Central',city:'Oak Lawn',state:'IL',latitude:41.71,longitude:-87.75,logo_url:'local.png'},
+    {id:2,name:'Central',city:'Other',state:'NV',latitude:36,longitude:-115,logo_url:'other.png'}];
+  const nearby = {venue:'Central',location:'Oak Lawn, IL'};
+  const far = {venue_id:2};
+  assert.equal(hostPoint({venue:'Central'},rooms), null);
+  assert.equal(hostPoint({city:'Oak Lawn'},rooms), null);
+  assert.equal(hostPoint(nearby, rooms).logo_url,'local.png');
+  const tours = [{stops_2026:[nearby,far],series_2026:[far]}, {stops:[far]}];
+  assert.deepEqual(localTours(tours,{lat:41.71,lng:-87.75},25,rooms), [{stops_2026:[nearby],series_2026:[]}]);
+  assert.equal(tours[0].stops_2026.length,2);
+});
+test('saved location and radius travel together and expire', () => {
+  let time = Date.now();
+  globalThis.localStorage = {getItem: key => JSON.stringify(key === 'sp-user-gps' ? {time,lat:41.71,lng:-87.75} : {radius:25})};
+  try {
+    assert.deepEqual(savedDiscovery(),{lat:41.71,lng:-87.75,radius:25});
+    time -= 86400001;
+    assert.equal(savedDiscovery(),null);
+  } finally {delete globalThis.localStorage}
+});
+
+import { matchesBlinds } from '../src/lib/poker-near-me/localDiscovery.mjs';
+test('exact blinds are distinct from a minimum stake and a buy-in', () => {
+  assert.equal(matchesBlinds('NLH $1/$2','$1/2'),true);
+  assert.equal(matchesBlinds('NLH $1/$3','$1/2'),false);
+  assert.equal(matchesBlinds('PLO $10/$20','$5/10+'),true);
+  assert.equal(matchesBlinds('11/20','$1/2'),false);
+  assert.equal(matchesBlinds('$100-$200','$1/2'),false);
+});
+
+import {createPokerVenueIcon, createPokerTourIcon, handlePokerMapImageError} from '../src/components/poker-near-me/mapPresentation.js';
+
+test('map pins use the actual room art, never photos, initials or platform badges', () => {
+  const leaflet = {divIcon: options => options};
+  const room = {name:'River & Valley', profile_photo_url:'/photo.png', avatar_url:'/profile.png'};
+  const absent = createPokerVenueIcon(leaflet, room);
+  assert.doesNotMatch(absent.html, /<img|crest|profile.png|photo.png/);
+  assert.match(absent.html,/River &amp; Valley/);
+  assert.deepEqual(absent.iconSize,[44,44]);
+  const pin = createPokerVenueIcon(leaflet, {...room,logo_url:'/images/venues/2803.png'});
+  assert.match(pin.html, /src="\/images\/venues\/2803.png"/);
+  const tour = createPokerTourIcon(leaflet, {...room, tour_code:'TEST', logo_url:'/tour.png',host_venue_logo_url:'/host.png'});
+  assert.match(tour.html, /src="\/host.png"/);
+  assert.doesNotMatch(tour.html, /tour.png/);
+  let removed = false, mode = 'logo';
+  const target = {getAttribute:()=>mode,removeAttribute:()=>{mode=null},remove:()=>{removed=true}};
+  assert.equal(handlePokerMapImageError({target}), true);
+  assert.equal(removed,true);
+  assert.equal(handlePokerMapImageError({target}),false);
+});
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import useTourMapStops from '../src/hooks/useTourMapStops.js';
+
+test('map keeps the precise radius and stake during a text search', () => {
+  const center = {lat:41.71,lng:-87.75};
+  const room = {id:1,name:'Room',latitude:41.72,longitude:-87.75,stakes_cash:['$1/$2'],games_offered:['NLH']};
+  const rooms = [room, {...room,id:2,latitude:41.71 + 25.01/3958.7613*180/Math.PI},
+    {...room,id:3,stakes_cash:['$1/$3']}, {...room,id:4,latitude:null},
+    {...room,id:5,games_offered:[]}];
+  function MapResults() {
+    const rows = useTourMapStops({allVenuesForMap:rooms, tours:[], userLocation:center,
+      filters:{radius:25,stakes:'$1/2',gameType:'nlh'},globalSearchModeRef:{current:true},hasSearched:true});
+    return rows.map(row => row.id).join(',');
+  }
+  assert.equal(renderToStaticMarkup(createElement(MapResults)), '1');
+});
+
+test('a tour badge cannot stand in for a missing host venue logo', () => {
+  const leaflet = {divIcon: options => options};
+  const badgeOnly = createPokerTourIcon(leaflet, {tour_code:'TOUR',logo_url:'/tour.png'});
+  assert.doesNotMatch(badgeOnly.html, /<img|tour.png/);
+});
+
+import { attachPokerPopupViewportGuard } from '../src/components/poker-near-me/mapPresentation.js';
+test('phone venue sheet stays centered within the bottom of the map', () => {
+  const savedWindow = globalThis.window;
+  const events = {}, classes = new Set();
+  const map = {
+    on(name, handler) { events[name] = handler; }, off(name) { delete events[name]; },
+    getContainer: () => ({getBoundingClientRect: () => ({top:100,bottom:700,left:0,right:390,width:390,height:600})}),
+  };
+  const el = {dataset:{},style:{}, classList:{remove: key => classes.delete(key),toggle: (key,active) => active ? classes.add(key) : classes.delete(key)},
+    getBoundingClientRect: () => ({top:40,left:-30,width:300,height:200})};
+  globalThis.window = {matchMedia: () => ({matches:true}),requestAnimationFrame(fn){fn();return 1}, cancelAnimationFrame(){}};
+  try {
+    const detach = attachPokerPopupViewportGuard(map);
+    events.popupopen({popup:{getElement:()=>el,isOpen:()=>true}});
+    assert.ok(classes.has('pnm-docked'));
+    assert.equal(40-parseFloat(el.style.marginBottom)+200,694);
+    assert.equal(-30+parseFloat(el.style.marginLeft),45);
+    detach();
+    assert.deepEqual(events,{});
+  } finally { if (savedWindow === undefined) delete globalThis.window; else globalThis.window = savedWindow; }
+});

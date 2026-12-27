@@ -133,7 +133,7 @@ export default async function handler(req, res) {
           const updates = {};
           if (title !== undefined) updates.title = sanitizeNote(title, 200);
           if (content !== undefined) updates.content = sanitizeNote(content, 5000);
-          if (pinned !== undefined) updates.pinned = pinned;
+          if (pinned !== undefined) updates.is_pinned = pinned;
 
           const { error } = await getSupabase()
             .from('club_announcements')

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CommanderRoiCalculator from '../../../src/components/commander/CommanderRoiCalculator';
+import ClubCommanderSeoFooterKit from '../../../src/components/commander/ClubCommanderSeoFooterKit';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import {
   COMMANDER_CITY_MARKETS,
@@ -85,6 +86,21 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
   const pageUrl = `https://smarter.poker/club-commander/cities/${market.slug}`;
   const ogImage = `https://smarter.poker/api/og/club-commander?title=${encodeURIComponent(market.title)}&category=${encodeURIComponent(`${market.city}, ${market.stateCode} Poker Software`)}`;
 
+  const cityFaqs = [
+    {
+      q: `How Much Does Club Commander Cost For Poker Rooms In ${market.city}, ${market.stateCode}?`,
+      a: `Club Commander Plans Start At $49 A Month After A $1 First Month With Zero Proprietary Server Purchases Or Per-Table Hardware Fees.`,
+    },
+    {
+      q: `Does Club Commander Require Proprietary Casino Servers In ${market.city}?`,
+      a: `No. Club Commander Runs 100% In The Cloud On Standard iPads, Android Tablets, And Browser-Capable Smart TVs Already In Your ${market.city} Cardroom.`,
+    },
+    {
+      q: `Can ${market.city} Players Join Cash-Game Waitlists Remotely?`,
+      a: `Yes. Players In ${market.city}, ${market.stateCode} Can View Live Open Tables, Join Remote Waitlists From Mobile, And Receive Automated SMS Seat Alerts.`,
+    },
+  ];
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -95,7 +111,16 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
       url: pageUrl,
       description: market.description,
       featureList: market.highlights,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      offers: { '@type': 'Offer', price: '49', priceCurrency: 'USD' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: cityFaqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
     },
     {
       '@context': 'https://schema.org',
@@ -231,6 +256,26 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
             ))}
           </div>
         </section>
+
+        <section aria-labelledby="city-faq-heading" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22, marginTop: 24 }}>
+          <h2 id="city-faq-heading" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+            {market.city}, {market.stateCode} Poker Room Software FAQ
+          </h2>
+          {cityFaqs.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath={`/club-commander/cities/${market.slug}`}
+          title={`Club Commander Poker Room Software In ${market.city}, ${market.stateCode}`}
+          summary={`Cloud-Based Poker Room Management Software For ${market.city}, ${market.stateCode} Cardrooms: Live Mobile Waitlists, Smart TV Tournament Clocks, Hourly Comps, And High-Hand Jackpots Starting At $49 A Month After A $1 First Month.`}
+          slug={`city-${market.slug}`}
+          quickAnswerLabel={`Quick Answer: Poker Room Software In ${market.city}, ${market.stateCode} (2027)`}
+        />
       </main>
     </div>
   );

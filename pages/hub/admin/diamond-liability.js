@@ -50,7 +50,7 @@ export default function DiamondLiabilityDashboard() {
     <main className={`${consoleStyles.surface} smarterdesign`}>
       <div className={styles.content}>
         <nav className={styles.toolbar} aria-label="Financial Tools">
-          <Link href="/horses"><OperatorGlyph kind="back" />Back To Owner Console</Link>
+          <Link href="/admin"><OperatorGlyph kind="back" />Back To Owner Console</Link>
           <Link href="/hub/diamond-store">Marketplace And My Wallet</Link>
         </nav>
         <header className={`sd-masthead ${styles.header}`}>

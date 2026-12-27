@@ -194,6 +194,7 @@ const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/Smart
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
 import { forMembers } from '../src/components/ui/MembersOnDemand';
 const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
+const VipWeekOffer = forMembers(() => import('../src/components/vip/VipWeekOffer'));
 const KingsClubAdOfferBanner = forMembers(() => import('../src/components/acquisition/KingsClubAdOfferBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
@@ -299,7 +300,7 @@ const NewsletterCaptureBar = dynamic(
   { ssr: false, loading: () => null }
 );
 
-// Operator chrome is substantial and belongs only to /horses and admin routes.
+// Operator chrome is substantial and belongs only to admin routes.
 // Keep its custom vector and machined-frame stylesheet out of the public shell.
 const OperatorConsoleShell = dynamic(() => import('../src/components/admin/OperatorConsoleShell'));
 
@@ -352,6 +353,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/admin/pnm-search-gaps',
   '/hub/admin/home-game-operations',
   '/hub/admin/diamond-liability',
+  '/hub/admin/player-survey',
   '/hub/email-preferences',
   '/hub/godmode',
   '/hub/gto-trainer',
@@ -365,6 +367,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/lives',
   '/hub/magazine',
   '/hub/magazine/[issue]',
+  '/hub/magazine/[issue]/[story]',
   '/hub/magazine/live',
   '/hub/magazine/permission',
   '/hub/magazine/poker-rooms',
@@ -373,7 +376,6 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/marketplace',
   '/hub/messenger/document-designs',
   '/hub/my-tournaments',
-  '/hub/poker-brain',
   '/hub/poker-near-me',
   '/hub/poker-tools',
   '/hub/poker/table/[tableId]',
@@ -385,9 +387,11 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/settings/notifications',
   '/hub/social-media/[slug]',
   '/hub/social-media/compose',
+  '/hub/take-a-seat',
   '/hub/tournaments',
   '/hub/trivia/survival',
   '/hub/verify-phone',
+  '/hub/welcome',
   '/hub/wire',
   '/hub/wire/[edition]',
 ]);
@@ -1068,7 +1072,7 @@ export default function App({ Component, pageProps }) {
 
   // Determine if this route requires global capitalization per User specification
   const path = router.asPath.split(/[?#]/, 1)[0];
-  const automaticPlayerWrites = path !== '/horses' && !path.startsWith('/horses/');
+  const automaticPlayerWrites = path !== '/admin' && !path.startsWith('/admin/');
   const isTrainingRoute = path === '/hub/poker-academy' || path === '/hub/training' || path.startsWith('/hub/training/');
   const trainingPathLeaf = path.split('/').filter(Boolean).at(-1);
   const candidateTrainingArtId =
@@ -1125,7 +1129,7 @@ export default function App({ Component, pageProps }) {
   // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
   // Other routes are rebuilt by a real navigation to another URL and kept through
   // a shallow one: usePageInstanceKey, which is why no new page belongs in this list.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/admin' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   const pageInstanceKey = usePageInstanceKey(pageErrorBoundaryKey, router.asPath);
@@ -1238,12 +1242,15 @@ export default function App({ Component, pageProps }) {
     (router?.pathname && router.pathname.startsWith('/embed/')) ||
     resolvedPath.startsWith('/embed/')
   );
-  const hideGlobalChrome = isEmbedded || isEmbedRoute;
+  // /hub/welcome is a new player's first screens. No header, dock, banner or
+  // prompt may draw over or before them (CLAUDE.md 10.73).
+  const isFirstRunScreen = router.pathname === '/hub/welcome' || router.pathname === '/hub/take-a-seat';
+  const hideGlobalChrome = isEmbedded || isEmbedRoute || isFirstRunScreen;
   const isAcademyLessonReader =
     (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
     (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isEmbedRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && hideGlobalChrome)
+    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isEmbedRoute && !isFirstRunScreen && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && hideGlobalChrome)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
@@ -1479,7 +1486,7 @@ export default function App({ Component, pageProps }) {
                                   </OperatorConsoleShell>
                                 ) : (
                                   <>
-                                    {hubPageNeedsHeader && <UniversalHeader />}
+                                    {!isFirstRunScreen && hubPageNeedsHeader && <UniversalHeader />}
                                     {renderWithPageLayout(<Component {...pageProps} />)}
                                   </>
                                 )}
@@ -1548,7 +1555,7 @@ export default function App({ Component, pageProps }) {
                                 </>
                               )}
                               <ToastProvider>
-                                {!isTvDisplayRoute && !isPrintProofRoute && !isEmbedRoute && (
+                                {!isFirstRunScreen && !isTvDisplayRoute && !isPrintProofRoute && !isEmbedRoute && (
                                   <HubErrorBoundary name="Notification Prompt" fallback={<></>}>
                                     {automaticPlayerWrites && <GlobalNotificationPrompt />}
                                   </HubErrorBoundary>
@@ -1557,12 +1564,12 @@ export default function App({ Component, pageProps }) {
                                   <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
                                     <ServiceWorkerUpdater />
                                     {!isTvDisplayRoute && !isPrintProofRoute && <PwaUpdatePill />}
-                                    {!isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
+                                    {!isFirstRunScreen && !isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
                                       <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
                                     )}
                                   </HubErrorBoundary>
                                 )}
-                                {!isEmbedRoute && !isTvDisplayRoute && (
+                                {!isEmbedRoute && !isTvDisplayRoute && !isFirstRunScreen && (
                                   <HubErrorBoundary name="Proactive Help" fallback={<></>}>
                                     <ProactiveHelp
                                       onAccept={() => {
@@ -1605,6 +1612,7 @@ export default function App({ Component, pageProps }) {
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !hideGlobalChrome && <PresenceHeartbeat />}
                                   {!isTvDisplayRoute && automaticPlayerWrites && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
+                                  {!isTvDisplayRoute && automaticPlayerWrites && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <VipWeekOffer />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

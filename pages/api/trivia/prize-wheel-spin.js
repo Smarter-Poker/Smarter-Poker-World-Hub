@@ -52,6 +52,7 @@ export default async function handler(req, res) {
             const status = code === 'spin_window_expired' ? 410
                 : code === 'not_a_perfect_game' || code === 'score_not_server_verified' ? 409
                 : code === 'score_not_found' ? 404
+                : code === 'activity_limit' ? 429
                 : 400;
             return res.status(status).json({ success: false, error: code });
         }

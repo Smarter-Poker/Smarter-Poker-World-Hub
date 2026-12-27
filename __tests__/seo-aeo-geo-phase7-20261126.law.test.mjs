@@ -5,8 +5,8 @@
  * 1. Vercel Edge CDN Cache-Control (s-maxage + stale-while-revalidate + Vary: Accept)
  *    across all public Markdown-negotiated SEO getServerSideProps routes.
  * 2. Traffic recovery for removed high-impression GSC watch URLs (gy5wNpDc_f4 ->
- *    /learn/best-poker-players, gW_J_uIbE20 -> /hub/video-library) and the evergreen
- *    /learn/best-poker-players authority hub.
+ *    /learn/best-poker-players-of-all-time, gW_J_uIbE20 -> /hub/video-library) and the evergreen
+ *    /learn/best-poker-players-of-all-time authority hub.
  * 3. Remaining schema, Markdown, and CWV completeness: EventSeries image,
  *    SportsOrganization description + image, /poker-rooms alternate markdown link,
  *    DeepRouteSignalDeck explicit width/height, and home-games/in/[state] CollectionPage.
@@ -58,24 +58,24 @@ test('1. setPublicSeoHtmlCache sets public s-maxage + Vary: Accept and is wired 
     'pages/about.js',
     'pages/facts.js',
     'pages/freerolls.js',
-    'pages/learn/best-poker-players.js',
   ]) {
     assert.match(read(rel), /setPublicSeoHtmlCache\(/, `${rel} must call setPublicSeoHtmlCache on HTML responses`);
   }
 });
 
-test('2. Dead high-impression GSC watch URLs redirect permanently and /learn/best-poker-players ships full authority schema', () => {
+test('2. Dead high-impression GSC watch URLs redirect permanently and /learn/best-poker-players-of-all-time ships full authority schema', () => {
   const nextCfg = read('next.config.js');
-  assert.match(nextCfg, /source:\s*'\/hub\/video-library\/watch\/gy5wNpDc_f4\/who-is-the-best-poker-player-of-all-time'[\s\S]{0,120}destination:\s*'\/learn\/best-poker-players'/);
+  assert.match(nextCfg, /source:\s*'\/hub\/video-library\/watch\/gy5wNpDc_f4\/who-is-the-best-poker-player-of-all-time'[\s\S]{0,120}destination:\s*'\/learn\/best-poker-players-of-all-time'/);
   assert.match(nextCfg, /source:\s*'\/hub\/video-library\/watch\/gW_J_uIbE20\/corey-eyring-getting-steamrolled'[\s\S]{0,120}destination:\s*'\/hub\/video-library'/);
 
-  const playersSrc = read('pages/learn/best-poker-players.js');
+  const playersSrc = read('pages/learn/best-poker-players-of-all-time.js');
   assert.match(playersSrc, /'@type':\s*'Article'/);
   assert.match(playersSrc, /'@type':\s*'ItemList'/);
   assert.match(playersSrc, /'@type':\s*'FAQPage'/);
-  assert.match(playersSrc, /<FaqSection/);
+  // The merged page is static and prints its own FAQ from the shared guide data.
+  assert.match(playersSrc, /FAQ_ENTRIES\.map\(\(item\) => \(\s*<div/);
   assert.match(playersSrc, /SpeakableSpecification/);
-  assert.ok(LEARN_PAGES.some((p) => p.path === '/learn/best-poker-players'), 'sitemap-learn must include /learn/best-poker-players');
+  assert.ok(LEARN_PAGES.some((p) => p.path === '/learn/best-poker-players-of-all-time'), 'sitemap-learn must include /learn/best-poker-players-of-all-time');
 });
 
 test('3. EventSeries image, SportsOrganization description+image, /poker-rooms.md link, DeepRouteSignalDeck dims, and Home Games CollectionPage', () => {

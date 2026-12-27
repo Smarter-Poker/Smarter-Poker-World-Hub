@@ -133,7 +133,7 @@ export default function SmarterQuickSignupSheet() {
       setMagicLinkSent(false);
       setMagicLinkError('');
       const nextPayload = {
-        unlockKey: detail.unlockKey || 'free-account',
+        unlockKey: detail.unlockKey || detail.context || 'free-account',
         eyebrow: detail.eyebrow || 'Free Smarter.Poker Account',
         title: detail.title || 'Unlock Full Poker Tools & Live Room Intel Free',
         subtitle:
@@ -142,7 +142,7 @@ export default function SmarterQuickSignupSheet() {
         benefits: Array.isArray(detail.benefits) && detail.benefits.length > 0
           ? detail.benefits.slice(0, 4)
           : [
-              '100% Free Forever - Zero Credit Card Required',
+              'Free Account, No Card Needed',
               '107 Interactive GTO Training Games & Saved Ranges',
               'Live Poker Room Waitlists, Peak Hours & Bankroll Tracker',
             ],
@@ -722,7 +722,7 @@ export default function SmarterQuickSignupSheet() {
         </div>
 
         <div className={styles.sheetTrustStrip} aria-label="Account Guarantees">
-          <span>100% Free Forever</span>
+          <span>Free Account</span>
           <span>No Credit Card</span>
           <span>10-Second Setup</span>
         </div>

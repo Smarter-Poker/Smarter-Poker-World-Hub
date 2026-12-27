@@ -37,7 +37,7 @@
  */
 
 /** The snapshot's own date, printed by the smoke so a stale pin is visible. */
-export const SNAPSHOT_TAKEN = '2026-09-29';
+export const SNAPSHOT_TAKEN = '2026-12-26';
 
 /** public.diamond_transactions, in ordinal order. What `select('*')` returns. */
 export const STORED_COLUMNS = [
@@ -78,6 +78,8 @@ export const WALLET_SUMMARY_KEYS = [
   'on_hand',
   'collateral',
   'sendable',
+  // Production 2026-12-26: issued satellite tickets, separate from sendable.
+  'ticket_value',
   'in_arena',
   'arena_seats',
   'arena_entries',

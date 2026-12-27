@@ -88,14 +88,15 @@ export default function CreateSocialPage() {
         if (!user?.id) return;
         (async () => {
             try {
-                // Check if user owns any clubs OR is admin/owner in club_members
+                // Owns a club, or helps run one. club_members has no id column and no
+                // 'admin' role: its officers are owner and co_owner.
                 const { data: ownedClubs } = await supabase
                     .from('clubs').select('id').eq('owner_id', user.id).limit(1);
                 if (ownedClubs && ownedClubs.length > 0) { setIsCommander(true); return; }
 
                 const { data: memberRoles } = await supabase
-                    .from('club_members').select('id').eq('user_id', user.id)
-                    .in('role', ['owner', 'admin']).limit(1);
+                    .from('club_members').select('club_id').eq('user_id', user.id)
+                    .in('role', ['owner', 'co_owner']).limit(1);
                 setIsCommander(memberRoles && memberRoles.length > 0);
             } catch { setIsCommander(false); }
         })();

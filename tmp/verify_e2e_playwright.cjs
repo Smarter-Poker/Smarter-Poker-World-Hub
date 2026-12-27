@@ -26,7 +26,7 @@ require('dotenv').config({ path: '.agent/skills/credentials/.env' });
   
   try {
     console.log('Navigating to smarter.poker/login...');
-    await page.goto('https://smarter.poker/horses'); // Login redirects here
+    await page.goto('https://smarter.poker/admin'); // Login redirects here
     
     // Login
     console.log('Signing in...');

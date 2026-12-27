@@ -258,7 +258,7 @@ export default function PlayerHomeGamesHub() {
       }
       const code = joinCode.trim();
       const data = await joinOperation.current.run(code, async key => {
-        const res = await fetch('/api/commander/home-games/join/'+encodeURIComponent(code), {
+        const res = await fetch('/api/commander-home-join/'+encodeURIComponent(code), {
           method:'POST', headers:{Authorization:'Bearer '+token,'X-Idempotency-Key':key}
         });
         const payload = await res.json();

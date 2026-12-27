@@ -96,7 +96,7 @@ export default function DailyRewardCollection() {
         <p>Chapter {Math.ceil(day / 28).toLocaleString('en-US')} · {current.unit}</p>
         {track === 'arena' && catalog.arena[(day-1)%28].ids.length > 1 && <p>Choose One Available Arena Benefit.</p>}
         {track === 'hub' && day % 7 === 0 && <p>One Passport Stamp Plus A Choice Of One Available Cosmetic. Members With A Full Collection Can Choose A Display.</p>}
-        {track === 'missions' && <p>Complete Two Distinct Objectives For A Seal. Eligible Missions Can Award 4 Diamonds Within The Rolling Allowance.</p>}
+        {track === 'missions' && <p>Complete Two Distinct Objectives For A Seal. Eligible Missions Also Pay Diamonds. Your Amount And Limits Are Shown On Daily Missions.</p>}
         <div className={styles.grid}>{daily.map(tile)}</div>
       </section>
       <section className={styles.surface}>

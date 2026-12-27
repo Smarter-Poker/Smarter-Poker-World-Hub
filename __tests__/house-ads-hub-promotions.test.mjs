@@ -35,6 +35,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createElement, loadJsx, renderToStaticMarkup } from './helpers/render-jsx.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -666,4 +667,35 @@ test('the catalog carries a poster, and the API reads and writes it by the same 
     assert.match(route, /poster_url: posterUrl,/);
     assert.match(route, /if \(b\.poster_url !== undefined\) \{/);
     assert.match(route, /patch\.poster_url = poster;/);
+});
+
+test('every word on a promotion card can be read, and a failed refresh keeps the list', async () => {
+  const swr = { data: undefined, error: undefined, isLoading: false, mutate() {} };
+  let tab = 'all';
+  const pass = { default: ({ children }) => children || null };
+  const { default: Page } = await loadJsx(join(ROOT, PROMOS_PAGE), {
+    swr: { default: () => swr },
+    SEOHead: pass, UniversalHeader: pass, HamburgerMenu: pass, PageTransition: pass, HubPromoRail: pass, HubPageSummary: pass,
+    hamburgerMenus: { getMenuConfig: () => ({}) },
+    useHasMounted: { default: () => true },
+    usePersistedState: { usePersistedState: () => [tab, () => {}] },
+  });
+  const show = (next) => renderToStaticMarkup(createElement(Page, Object.assign(swr, { data: undefined, error: undefined }, next) && {})).split('<style')[0];
+  const promo = (promotion_type) => ({ id: promotion_type, page_type: 'venue', page_id: 1, title: 'Royal Flush', content: 'Words', promotion_type, prize_value: 500 });
+  const cards = show({ data: [promo('jackpot'), promo('high_hand')] });
+  assert.match(cards, /Royal Flush/);
+  const inks = [...cards.matchAll(/(?<![-\w])color:#([0-9a-f]{6})/gi)].map(([, hex]) => hex);
+  assert.ok(inks.length >= 6);
+  const level = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const hex of inks) assert.ok(1.05 / (level(hex) + 0.05) >= 3.5, `#${hex} on the white card`);
+
+  const kept = show({ data: [promo('jackpot')], error: new Error('offline') });
+  assert.match(kept, /Royal Flush/);
+  assert.doesNotMatch(kept, /Unable To Load/);
+  assert.match(show({ error: new Error('offline') }), /Unable To Load Promotions.*Try Again<\/button>/s);
+  tab = 'series';
+  const none = show({ data: [promo('jackpot')] });
+  assert.match(none, /No Promotions Match/);
+  assert.doesNotMatch(none, /No Active Promotions/);
 });

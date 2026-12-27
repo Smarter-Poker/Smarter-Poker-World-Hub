@@ -136,7 +136,7 @@ export async function diagnoseNightly(env = process.env, runtime = {}) {
   try {
     const walk = await (runtime.runNightly || runNightly)({ ...env, SERVING_SHA: result.serving.sha, DEPLOYMENT_URL: result.serving.url }, runtime.walkRuntime || {});
     result.walk = { outcome: walk?.status === 'passed' ? 'passed' : 'failed', status: walk?.status || 'unknown' };
-    if (result.walk.outcome !== 'passed') result.walk.detail = `the walk finished with status ${result.walk.status}`;
+    if (result.walk.outcome !== 'passed') result.walk.detail = walk?.status ? `the walk finished with status ${walk.status}` : 'the walk returned no result, which is a fault in this check and not in the Academy';
   } catch (error) {
     result.walk = { outcome: 'failed', detail: String(error?.message || error).slice(0, 600) };
   }

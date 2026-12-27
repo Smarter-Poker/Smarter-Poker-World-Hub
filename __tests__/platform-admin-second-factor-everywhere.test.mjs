@@ -3,7 +3,7 @@
  * is what lets them act (2026-12-10, security lane W3-B).
  *
  * Before: /api/admin/** required the proof, but
- *   - the /horses operator console let an UNENROLLED god/admin write (mint,
+ *   - the /admin operator console let an UNENROLLED god/admin write (mint,
  *     economy, floor, fleet, players) on the bearer token alone, and
  *   - six Club Arena routes let a platform admin move money or decide for a
  *     club or union they do not belong to with no second factor at all:
@@ -125,12 +125,12 @@ test('every platform-authority write route outside the admin wrapper asks for th
 });
 
 test('the enrolment path is not a dead end', () => {
-  assert.equal(twoFactorEnrollmentUrl('/horses?tab=economy'), '/hub/settings?section=account&enroll=2fa&next=%2Fhorses%3Ftab%3Deconomy');
+  assert.equal(twoFactorEnrollmentUrl('/admin?tab=economy'), '/hub/settings?section=account&enroll=2fa&next=%2Fadmin%3Ftab%3Deconomy');
   assert.equal(twoFactorEnrollmentUrl('//evil.example'), '/hub/settings?section=account&enroll=2fa', 'an off-site next is dropped');
   assert.equal(twoFactorEnrollmentUrl('https://evil.example/'), '/hub/settings?section=account&enroll=2fa');
   assert.equal(isEnrollmentRequest('?section=account&enroll=2fa'), true);
   assert.equal(isEnrollmentRequest('?section=account'), false);
-  assert.equal(enrollmentReturnUrl('?section=account&enroll=2fa&next=%2Fhorses'), '/auth/mfa?next=%2Fhorses');
+  assert.equal(enrollmentReturnUrl('?section=account&enroll=2fa&next=%2Fadmin'), '/auth/mfa?next=%2Fadmin');
   assert.equal(enrollmentReturnUrl('?enroll=2fa&next=%2F%2Fevil.example'), '/auth/mfa');
   assert.equal(enrollmentReturnUrl('?section=account'), null);
 

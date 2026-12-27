@@ -1,6 +1,10 @@
+import { isOfficialMessengerAccount } from '../components/messenger/dock/dockState.mjs';
+
 // Only enrich peers from an already-authorized private conversation projection.
+// Platform service identities (Smarter.Poker Official / Support) never display
+// club member/owner relationship tags.
 export async function enrichMessengerClubRelationships(db, actorId, conversations) {
-    const peers = [...new Set(conversations.filter(row => !row.is_group && row.otherUser?.id && !row.otherUser.is_club_identity).map(row => row.otherUser.id))];
+    const peers = [...new Set(conversations.filter(row => !row.is_group && row.otherUser?.id && !row.otherUser.is_club_identity && !isOfficialMessengerAccount(row)).map(row => row.otherUser.id))];
     const tags = new Map();
     for (let start = 0; start < peers.length; start += 100) {
         const batch = peers.slice(start, start + 100);

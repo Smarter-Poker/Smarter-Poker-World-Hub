@@ -17,6 +17,7 @@ import { useState } from 'react';
 import {
     CATEGORIES,
     DAILY_CAP,
+    EASTER_EGG_MAX_SINGLE,
     EASTER_EGG_MONTHLY_CAP,
     EGG_CATEGORIES,
     MONTHLY_CAP,
@@ -135,7 +136,7 @@ function formatNote(r: CatalogReward): string {
                         ? `Up to ${r.maxPerDay} per day`
                         : '1 per day';
     const budget = r.category === 'secret'
-        ? `separate ${fmt(EASTER_EGG_MONTHLY_CAP)} 💎/month egg budget`
+        ? `up to ${fmt(EASTER_EGG_MONTHLY_CAP)} 💎/month, inside the daily cap`
         : r.countsTowardDailyCap
             ? 'counts toward your daily cap'
             : 'separate budget with its own limit';
@@ -338,7 +339,7 @@ export function DiamondRewardTracker({
                         <div style={styles.rulesSummary}>
                             <div style={styles.rule}>
                                 📊 Daily Cap: <strong>{DAILY_CAP.free} 💎 Free / {DAILY_CAP.vip} 💎 VIP</strong>{' '}
-                                ({fmt(MONTHLY_CAP.free)} / {fmt(MONTHLY_CAP.vip)} Per Month)
+                                ({fmt(MONTHLY_CAP.free)} / {fmt(MONTHLY_CAP.vip)} Per 30 Days)
                             </div>
                             <div style={styles.rule}>
                                 🔥 Share Streak:{' '}
@@ -356,12 +357,12 @@ export function DiamondRewardTracker({
                                 Paid Once They Verify Phone And Email And Join The KINGS CLUB.
                             </div>
                             <div style={styles.rule}>
-                                🥚 Hidden Achievements: <strong>Up To {fmt(EASTER_EGG_MONTHLY_CAP)} 💎/Month</strong> On
-                                Top Of The Daily Cap. Nothing Pays More Than {fmt(EASTER_EGG_MONTHLY_CAP)} 💎.
+                                🥚 Hidden Achievements: <strong>Up To {fmt(EASTER_EGG_MONTHLY_CAP)} 💎/Month</strong>,
+                                Inside The Daily Cap. Nothing Pays More Than {fmt(EASTER_EGG_MAX_SINGLE)} 💎.
                             </div>
                             <div style={styles.rule}>
-                                💵 1 💎 = $0.01. A Dedicated Free Player Earns About {fmt(MONTHLY_CAP.free)} 💎 A Month
-                                (${(MONTHLY_CAP.free / 100).toFixed(0)}) - A VIP Card With Diamonds Left Over.
+                                💵 1 💎 = $0.01. A Dedicated Free Player Can Earn {fmt(MONTHLY_CAP.free)} 💎 In 30 Days
+                                (${(MONTHLY_CAP.free / 100).toFixed(0)}).
                             </div>
                         </div>
                     </div>

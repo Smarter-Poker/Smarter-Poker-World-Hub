@@ -8,6 +8,7 @@
  * Auth: Svix HMAC-SHA256 signature verification against RESEND_WEBHOOK_SECRET.
  * Fails closed so unauthenticated callers can never suppress real player emails.
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { verifySvixSignature } from '../../../src/lib/email/svixSignature.mjs';
 import { claimWebhookEventId } from '../../../src/lib/security/webhookReplay.mjs';
@@ -113,7 +114,7 @@ export async function stampSubscriberEngagement(sb, recipientEmail, { now = new 
         const { data: rows } = await sb
             .from('newsletter_subscribers')
             .select('id, source, is_active')
-            .ilike('email', email)
+            .ilike('email', exactEmailPattern(email))
             .limit(20);
         for (const row of Array.isArray(rows) ? rows : []) {
             if (!row?.id || row.is_active === false) continue;
@@ -271,7 +272,7 @@ export default async function handler(req, res) {
             const { data: existingRows } = await sb
                 .from('newsletter_subscribers')
                 .select('id')
-                .ilike('email', email)
+                .ilike('email', exactEmailPattern(email))
                 .limit(20);
 
             if (Array.isArray(existingRows) && existingRows.length > 0) {
@@ -299,7 +300,7 @@ export default async function handler(req, res) {
             const { data: matchedProfiles } = await sb
                 .from('profiles')
                 .select('id')
-                .ilike('email', email)
+                .ilike('email', exactEmailPattern(email))
                 .limit(20);
             for (const profile of matchedProfiles || []) {
                 if (!profile?.id) continue;

@@ -112,8 +112,9 @@ test('an allowlisted name is excused, and the allowlist can only shrink', () => 
 
 test('every allowlist entry carries a reason, not an empty string', () => {
   const j = JSON.parse(read('scripts/ci/supabase-invariants.allowlist.json'));
-  const entries = Object.entries(j.phantom_rpcs || {});
-  assert.ok(entries.length > 0, 'the phantom_rpcs section must exist');
+  // The section stays, and may be empty: the last entry left on 2026-12-25 with its fallback.
+  assert.equal(typeof j.phantom_rpcs, 'object', 'the phantom_rpcs section must exist');
+  const entries = Object.entries(j.phantom_rpcs);
   for (const [name, reason] of entries) {
     assert.equal(typeof reason, 'string');
     assert.ok(reason.trim().length > 80, `${name} needs a real reason, not a placeholder`);

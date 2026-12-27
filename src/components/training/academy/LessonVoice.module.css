@@ -100,3 +100,10 @@
 @media (prefers-reduced-motion: reduce) {
   .fill { transition: none; }
 }
+.segments { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bar .segments button {
+  font: 650 .91rem/1.25 Inter, system-ui, sans-serif; min-height: 44px; padding: 6px 10px;
+  color: var(--sd-ice); background: #0c213a; border: 1px solid #517791; border-radius: 5px; cursor: pointer;
+}
+.segments span { color: var(--sd-silver); font-size: .9rem; }
+.segments button:focus-visible { outline: 2px solid var(--sd-ice); outline-offset: 2px; }

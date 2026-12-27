@@ -110,7 +110,7 @@ function linkCheckouts(sessions, paid) {
 }
 
 // Report paid periods independently of the current subscription row. That row
-// can be reused on a comeback and a profile can have a pre-existing VIP term.
+// can be reused when a member resubscribes and a profile can have a pre-existing VIP term.
 export function vipReport({ invoices, sessions, subscriptions, profiles, signup, renewal, grants,
   reused = new Set(), support = null, partial = {}, query = '', now = Date.now() }) {
   const orders = by(subscriptions, 'stripe_subscription_id');

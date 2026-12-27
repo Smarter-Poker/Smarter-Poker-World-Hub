@@ -430,7 +430,7 @@ test('the Node.js toolchain step fails closed on any checksum disagreement befor
   }
 });
 
-test('all scripts under scripts/yt-transcode-worker forbid retired/compromised IPs and StrictHostKeyChecking=no, and refresh-cookies-local.sh pins canonical CX23 host', () => {
+test('all scripts under scripts/yt-transcode-worker forbid retired/compromised IPs and StrictHostKeyChecking=no, and the Mac cookie job stays retired', () => {
   const workerDir = fileURLToPath(new URL('../scripts/yt-transcode-worker', import.meta.url));
   const entries = readdirSync(workerDir, { withFileTypes: true });
   assert.ok(entries.length > 0, 'scripts/yt-transcode-worker must not be empty');
@@ -464,44 +464,17 @@ test('all scripts under scripts/yt-transcode-worker forbid retired/compromised I
     }
   }
 
-  const refreshScriptPath = join(workerDir, 'refresh-cookies-local.sh');
-  const refreshScript = readFileSync(refreshScriptPath, 'utf8');
-  assert.match(refreshScript, /CANONICAL_YT_WORKER_HOST="178\.105\.121\.227"/);
-  assert.match(
-    refreshScript,
-    /EXPECTED_ED25519_FINGERPRINT="SHA256:ENs0GSKuiK9YPDxzGaHR8G3UzrDeXJDcWrFQT3pYIQk"/,
-  );
-  assert.match(refreshScript, /YT_WORKER_HOST="\$\{YT_WORKER_HOST-\$CANONICAL_YT_WORKER_HOST\}"/);
-  assert.match(refreshScript, /StrictHostKeyChecking=yes/);
-  assert.match(refreshScript, /UserKnownHostsFile="\$KNOWN_HOSTS_FILE"/);
-  assert.match(refreshScript, /ssh-keyscan -T 10 -t ed25519 -H "\$YT_WORKER_HOST"/);
-
-  const syntax = spawnSync('bash', ['-n', refreshScriptPath], { encoding: 'utf8', timeout: 5000 });
-  assert.equal(syntax.status, 0, `refresh-cookies-local.sh must pass bash -n: ${syntax.stderr}`);
-
-  const dir = mkdtempSync(join(tmpdir(), 'yt-cookie-refresh-'));
-  try {
-    const logPath = join(dir, 'refresh.log');
-    for (const [label, hostValue] of [
-      ['empty YT_WORKER_HOST', ''],
-      ['compromised host 5.161.49.206', '5.161.49.206'],
-      ['retired host 5.161.232.126', '5.161.232.126'],
-      ['arbitrary non-canonical host', '192.0.2.10'],
-    ]) {
-      const res = spawnSync('bash', [refreshScriptPath], {
-        encoding: 'utf8',
-        timeout: 5000,
-        env: {
-          PATH: '/usr/bin:/bin',
-          HOME: dir,
-          YT_WORKER_HOST: hostValue,
-          YT_COOKIE_REFRESH_LOG: logPath,
-        },
-      });
-      assert.notEqual(res.status, 0, `${label} must fail closed`);
-      assert.match(res.stdout + res.stderr, /ERROR:/, `${label} must log an explicit refusal error`);
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+  // The Mac job signed in to Google every 3 hours and copied the session to a
+  // worker host. The rights-gated worker ignores cookies, and the job kept
+  // targeting the compromised host long after it was replaced, so it is gone.
+  for (const name of [
+    'refresh-cookies-local.sh',
+    'install-cookie-refresh-launchd.sh',
+    'com.smarter-poker.yt-cookie-refresh.plist',
+  ]) {
+    assert.equal(existsSync(join(workerDir, name)), false, `${name} must stay retired`);
+  }
+  for (const entry of entries) {
+    assert.doesNotMatch(entry.name, /\.plist$|launchd/i, `${entry.name}: no Mac job may be installed from the worker folder`);
   }
 });

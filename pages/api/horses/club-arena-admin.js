@@ -20,7 +20,7 @@
  * client reads. The single mutation writes one audit row through
  * auditOperatorAction with a real before/after snapshot.
  *
- * WHY THIS ROUTE EXISTS (added 2026-08-26 during the /horses deep audit).
+ * WHY THIS ROUTE EXISTS (added 2026-08-26 during the /admin deep audit).
  *
  * The Club Arena Admin tab used to run all of these queries DIRECTLY FROM THE
  * BROWSER with the operator's own JWT. That was broken in two separate ways at

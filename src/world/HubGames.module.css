@@ -2,7 +2,8 @@
 .strip {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: max-content;
+    /* A long name in the second box never takes the first one's half. */
+    grid-auto-columns: fit-content(50%);
     grid-template-columns: minmax(0, 1fr);
     max-width: min(480px, calc(100vw - 24px));
     height: 56px;
@@ -39,8 +40,11 @@
 }
 
 /* Phones: '14 Tables · 38 Open' reads whole; a clipped word does not. */
-.strip i { font-style: normal; }
-@media (max-width: 430px) { .strip i { display: none; } }
+.strip .brief { display: none; }
+@media (max-width: 430px) {
+    .strip .full { display: none; }
+    .strip .brief { display: block; }
+}
 
 /* The rail hides its reserved slot on short landscape screens. */
 @media (max-height: 440px) { .strip:not(.inGrid) { display: none; } }

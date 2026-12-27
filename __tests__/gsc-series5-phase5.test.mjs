@@ -48,7 +48,7 @@ test('parseCardListFromParam and buildCardListParam round-trip card tokens and p
   assert.match(src, /buildCardListParam/);
   assert.match(src, /shareHandPermalink/);
   assert.match(src, /Share Hand/);
-  assert.match(src, /ogImage="\/api\/og\/tool-card\?tool=odds/);
+  assert.match(src, /ogImage=.*"\/api\/og\/tool-card\?tool=odds/);
 });
 
 test('src/components/seo/PreflopRangeMatrixHub.jsx includes Print / Save PDF Chart button, @media print rules, and dynamic OG tool-card', () => {

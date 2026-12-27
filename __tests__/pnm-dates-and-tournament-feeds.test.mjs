@@ -24,6 +24,7 @@ import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import * as localDiscovery from '../src/lib/poker-near-me/localDiscovery.mjs';
 import * as commanderTournamentBridge from '../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
@@ -184,6 +185,7 @@ function dailyDeps(db) {
     '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs': publicVenuePrivacy,
     '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/localDiscovery.mjs': localDiscovery,
     '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   };
 }
@@ -427,4 +429,27 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
   assert.ok(ids.length > 0);
   assert.ok(!ids.includes('closed-mon'), 'a retired room never triggers an alert');
   assert.ok(!ids.includes('strip-sat-past') && !ids.includes('shore-sun-now'), 'no date that is over');
+});
+
+test('daily API changes location before pagination and never reuses a national result for GPS', async () => {
+  const rooms = VENUES.map(room => room.id === 10 ? {...room, latitude:36.12, longitude:-115.17}
+    : room.id === 20 ? {...room, latitude:39.36, longitude:-74.43} : room);
+  const db = fakeDb({ poker_venues:rooms, venue_daily_tournaments:SCHEDULE, commander_home_games:[], social_pages:[] });
+  const api = await compiled('pages/api/poker/daily-tournaments.js', dailyDeps(db));
+  async function read(query) {
+    const res = fakeRes();
+    await withClock(SUNDAY_NIGHT, () => api.default({method:'GET',query:{day:'Sunday', ...query},headers:{}},res));
+    return res;
+  }
+  const national = await read({});
+  assert.ok(national.body.tournaments.some(t => t.venue_id === 10));
+  assert.ok(national.body.tournaments.some(t => t.venue_id === 20));
+  for (const [lat,lng,id] of [['36.12','-115.17',10],['39.36','-74.43',20]]) {
+    const local = await read({lat,lng,radius:'25',limit:'1'});
+    assert.equal(local.statusCode,200);
+    assert.deepEqual(local.body.tournaments.map(t => t.venue_id),[id]);
+  }
+  const empty = await read({lat:'41.71',lng:'-87.75',radius:'25'});
+  assert.deepEqual(empty.body.tournaments,[]);
+  assert.equal((await read({lat:'41.71',radius:'25'})).statusCode,400);
 });

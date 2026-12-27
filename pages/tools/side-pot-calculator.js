@@ -459,7 +459,7 @@ export default function SidePotCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Multiway Side Pot Splits & Host Faster Free"
-          description="Bookmark All-In Payout Splits, Run Cleaner Live Games, And Unlock 107 Free GTO Training Games."
+          description="Bookmark All-In Payout Splits, Run Cleaner Live Games, And Try 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/side-pot-calculator&src=side-pot"
           secondaryLabel="Sign In"

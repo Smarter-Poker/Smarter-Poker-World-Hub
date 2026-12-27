@@ -1,18 +1,7 @@
 import Link from 'next/link';
+import { isDecemberSignup } from '../../lib/decemberSignupChips.mjs';
+import { COUNTRY_CODES } from '../../lib/phoneVerification.mjs';
 import styles from './VerificationConsole.module.css';
-
-const DEFAULT_COUNTRY_CODES = [
-    { code: '+1', label: 'US / Canada (+1)', short: '+1' },
-    { code: '+44', label: 'United Kingdom (+44)', short: '+44' },
-    { code: '+61', label: 'Australia (+61)', short: '+61' },
-    { code: '+49', label: 'Germany (+49)', short: '+49' },
-    { code: '+33', label: 'France (+33)', short: '+33' },
-    { code: '+55', label: 'Brazil (+55)', short: '+55' },
-    { code: '+52', label: 'Mexico (+52)', short: '+52' },
-    { code: '+91', label: 'India (+91)', short: '+91' },
-    { code: '+63', label: 'Philippines (+63)', short: '+63' },
-    { code: 'other', label: 'Other (+)', short: 'Other' },
-];
 
 const CHANNEL_LABELS = {
     sms: 'SMS Text',
@@ -26,10 +15,10 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
     sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, welcomeDiamonds,
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
-    countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
+    countryCode = '+1', countryCodes = COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
-    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false,
-    canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa }) {
+    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false, toFirstStop = false,
+    canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa, signedUpAt = null }) {
     if (checking) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
             <h1>Loading Your Account...</h1>
@@ -64,6 +53,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             </> : <>
                 <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
                     : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
+                    : toFirstStop ? 'Next: Choose Your First Stop'
+                    : continueLabel === 'Continue' ? 'Taking You There...'
                     : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
                 <p style={{ marginTop: 12 }}>
                     <a
@@ -77,7 +68,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                             }
                         }}
                     >
-                        {promoChips > 0 ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
+                        {promoChips > 0 && !toFirstStop ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
                     </a>
                 </p>
                 {(canInstallPwa || isIosSafari) && (
@@ -103,6 +94,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // A player who arrived on a club invite continues to that club, not the Hub.
     const doneLabel = continueLabel || 'Enter The Hub';
     const doneShort = continueLabel || 'Go To The Hub';
+    // A refusal the player cannot see reads as a dead button.
+    const showError = (node) => node?.scrollIntoView?.({ block: 'nearest' });
     const complete = alreadyVerified || stage === 'done';
     const isCode = stage === 'code' && !complete;
     const isPhoneReady = typeof phoneValid === 'boolean' ? phoneValid : digits.length === 10;
@@ -127,9 +120,11 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
     // the console owns the subtitle and both reward labels in every visible state.
     const isVipPick = choice === 'vip';
+    // An account made Dec 23 to 31, 2026 also earns 25 free chips with the phone alone.
+    const decemberChips = isDecemberSignup(signedUpAt);
     const headline = isCode
-        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 500 Free Diamonds')
-        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : 'Verify Your Phone Number To Get 500 Free Diamonds');
+        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : decemberChips ? 'Enter The Code To Claim 25 Free Chips And 500 Diamonds' : 'Enter The Code To Claim 500 Free Diamonds')
+        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : decemberChips ? 'Verify Your Phone Number To Get 25 Free Chips And 500 Diamonds' : 'Verify Your Phone Number To Get 500 Free Diamonds');
     return <main className={styles.page}>
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
@@ -141,7 +136,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             </p>
             <p className={styles.diamondPlate} data-diamond-plate="">
                 <strong>{complete ? 'Phone Verified' : '500 Diamonds'}</strong>
-                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : 'Free With Verification'}</span>
+                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : decemberChips ? '+ 25 Free Chips' : 'Free With Verification'}</span>
             </p>
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
@@ -153,7 +148,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 </>}
             </div>}
             <form onSubmit={(event) => { event.preventDefault(); if (!checking && !busy && (complete || (isCode ? isCodeReady : isPhoneReady && cooldown === 0))) action(); }}>
-                <label className={isCode || complete || checking ? styles.liveLabel : styles.srOnly} htmlFor={isCode ? 'vp-code' : 'vp-phone'}>
+                {/* Always live: the artwork prints "US Mobile Number" here, and we text other countries too. */}
+                <label className={styles.liveLabel} htmlFor={isCode ? 'vp-code' : 'vp-phone'}>
                     {checking ? 'Loading Your Account...' : complete ? 'Your Phone Is Verified' : isCode ? 'Verification Code' : 'Mobile Phone Number'}
                 </label>
                 {isCode && <span className={styles.codePrefix}>Code</span>}
@@ -203,12 +199,19 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <Link href="/hub" className={`${styles.hitbox} ${styles.hub}`} onClick={(event) => { event.preventDefault(); if (!busy && !checking) (complete ? goHub : skip)(); }} aria-label="Hub" />
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
+        {/* Directly under the console: at the end of the page it was 400px below the button that caused it. */}
+        {error && <>
+            <p id="verification-error" role="alert" ref={showError} className={styles.error}>{error}</p>
+            <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
+        </>}
         {!complete && !checking && typeof onChangeChoice === 'function' && (
             <section className={styles.choiceBar} aria-label="Your Welcome Pick" data-welcome-pick={choice}>
                 <p className={styles.choiceBarLine}>
                     {isVipPick
                         ? 'Your Pick: Join VIP For $1. Verify Your Phone, Then Pay $1 At Checkout.'
-                        : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
+                        : decemberChips
+                            ? 'Your Pick: Verify Phone Only. 25 Free Chips And 500 Diamonds, No Card Needed.'
+                            : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
                 </p>
                 <div className={styles.choiceBarActions}>
                     {isVipPick && checkoutHref && (
@@ -224,7 +227,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p className={styles.channelTitle}>
                     {isCode
                         ? 'Did Not Receive The Code? Try Another Delivery Method:'
-                        : 'Outside The US? Pick Your Country Code Above And Delivery Method:'}
+                        : countryCode === 'other'
+                            ? 'If Your Country Is Not In The Menu, We Cannot Send A Code There Yet. You Can Still Close This And Keep Going.'
+                            : 'Outside The US? Pick Your Country Code Above And Delivery Method:'}
                 </p>
                 <div className={styles.channelGrid} role="group" aria-label="Verification Delivery Method">
                     {['sms', 'call', 'whatsapp'].map((ch) => {
@@ -246,7 +251,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                                 }}
                             >
                                 <span>{label}</span>
-                                {ch === 'call' && <small>Worldwide Voice</small>}
+                                {ch === 'call' && <small>Spoken Code</small>}
                                 {ch === 'sms' && <small>Text Message</small>}
                                 {ch === 'whatsapp' && (
                                     <small>{whatsappEnabled ? 'Instant App' : 'Requires Setup'}</small>
@@ -257,9 +262,5 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 </div>
             </section>
         )}
-        {error && <>
-            <p id="verification-error" role="alert" className={styles.error}>{error}</p>
-            <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
-        </>}
     </main>;
 }

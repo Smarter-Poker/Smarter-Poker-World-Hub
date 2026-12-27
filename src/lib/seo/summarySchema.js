@@ -131,11 +131,17 @@ export function summarySchema(page, entry) {
 
   if (page === 'help') {
     // Help displays support resources, not an image-license acquisition flow.
-    // Keep its share image without inheriting unsupported licensing claims.
+    // Keep its plain share image (url + caption) and strip licensable Image Metadata
+    // fields (contentUrl/license/acquireLicensePage/creditText/copyrightNotice/creator)
+    // so Google Search Console does not flag Missing field "license" / "acquireLicensePage".
     const image = nodes.find((node) => node['@type'] === 'ImageObject');
     if (image) {
+      delete image.contentUrl;
       delete image.license;
       delete image.acquireLicensePage;
+      delete image.creditText;
+      delete image.copyrightNotice;
+      delete image.creator;
     }
   }
 
@@ -222,7 +228,7 @@ export function summarySchema(page, entry) {
           name: 'Is The Nightly Poker Trivia Bracket Always Full?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Smarter.Poker may seat AI opponents to fill the bracket. The Event Ledger shows the total number of players.',
+            text: 'Top seeds receive bracket byes whenever the entrant count is not an exact power of two, and the Event Ledger shows the total number of players.',
           },
         },
       ],

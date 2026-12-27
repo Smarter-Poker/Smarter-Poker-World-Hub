@@ -43,6 +43,8 @@ const PRIVATE = new Set([...OWNER_ONLY_PROFILE_COLUMNS, ...SENSITIVE_PROFILE_COL
 
 // Reviewed 2026-10-06. Each entry says why the read never reaches a stranger.
 const REVIEWED = {
+  'pages/api/sms/send-otp.js': 'SELF: the signed-in caller\'s own country; only its dial code is returned, to them (the phone page starts on it)',
+  'pages/api/internal/kings-club-lead-feed.js': 'STAFF: x-lead-key header verified via service_role fn_service_lead_key_ok before reading any profile field; owner Mac lead-watcher only',
   'src/lib/server/messengerAccounts.mjs': 'STAFF: caller-token fn_is_platform_admin must return true before reading real names of authorized direct conversation peers',
   'pages/api/admin/check-auth-uuid.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-notification-actors.js': 'STAFF: 404 in production before any read',
@@ -65,6 +67,7 @@ const REVIEWED = {
   'pages/api/club-arena/marketplace-items.js': "SELF: the caller's own Diamond balance",
   'pages/api/club-arena/marketplace-purchase.js': "SELF: the caller's own new balance",
   'pages/api/diamonds/spend.js': "SELF: the caller's own balance",
+  'pages/api/gates/feature-access.js': "SELF: the caller's own balance, no-store",
   'pages/api/geeves/start-conversation.js': "SELF: greets the caller in their own conversation",
   'pages/api/health/header.js': 'reads a fixed test account; returns only whether the read worked',
   'pages/api/horses/anti-abuse.js': 'STAFF: withOperatorRoute players.read',
@@ -75,13 +78,13 @@ const REVIEWED = {
   'pages/api/live-help/start-conversation.js': 'SELF: greets the caller in their own support thread',
   'pages/api/meta/complete-registration.js': "SELF: verified JWT caller's own row (.eq('id', caller.userId)); phone is only SHA-256 hashed server-side for Meta CAPI EMQ and never returned in response",
   'pages/api/news/digest.js': "STAFF: CRON_SECRET or verified admin role; sends each recipient's own Diamond balance only in their own email",
-  'pages/api/poker/ai-hand-reader.js': "SELF: the caller's own balance gates VIP, never returned",
   'pages/api/poker/player-preferences.js': "SELF: verified contributionSession JWT selects only session.user.id; private no-store response goes only to that caller",
   'pages/api/profile/signup-details.js': "SELF: verified caller ID must match the submitted account; only that caller receives their saved location, birth year and alias on a conflicting retry; no-store",
   'pages/api/public/home-games/[slug].js': 'not profiles: city/state there are the group\'s own columns',
   'pages/api/rewards/progress.js': "SELF: the caller's own multiplier",
   'pages/api/store/checkout-status.js': "SELF: the caller's own wallet after the session is proved theirs",
   'pages/api/store/create-checkout-session.js': "SELF: the caller's own Stripe customer",
+  'pages/api/store/diamond-shop.js': "SELF: GET selects diamonds only by the verified session user.id and returns the private response to that buyer",
   'pages/api/store/diamond-transactions.js': "SELF: the caller's own balance",
   'pages/api/trivia/streak-freeze.js': "SELF: the caller's own Diamond balance for streak freeze vault, private no-store",
   'pages/api/user/get-header-stats.js': "SELF: the caller's own header, no-store",
@@ -261,4 +264,11 @@ test("the club leaderboard asks the club-staff rule before it reads any member's
   assert.ok(gate > 0, "the leaderboard must ask is_club_admin(club, caller) - the rule behind the club_members row policy");
   assert.ok(refuse > gate, 'anything but a true answer from the staff check must be refused');
   assert.ok(balance > refuse && flows > refuse, 'the staff check must run before any balance or chip flow is read');
+});
+
+test('Club Shop quotes and the wallet read use the same verified session', () => {
+  const route = readFileSync(join(ROOT, 'pages/api/store/diamond-shop.js'), 'utf8');
+  assert.match(route, /getServerUserWithFallback\(req, service\)[\s\S]*if \(error \|\| !user\?\.id\) return res\.status\(401\)/);
+  assert.match(route, /p_account: user.id[\s\S]*select\('diamonds'\)\.eq\('id', user.id\)/);
+  assert.match(route, /setPrivateCommerceResponse\(res\)/);
 });

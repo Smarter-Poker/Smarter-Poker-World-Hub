@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { T, num, when } from '../../lib/horsesAdminTokens';
 import DataTable from './DataTable';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import panelStyles from './legacyPanels.module.css';
 
 const styles = { ...pageStyles, ...panelStyles };

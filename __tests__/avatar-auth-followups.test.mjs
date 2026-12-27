@@ -48,6 +48,7 @@ function harness(automaticPlayerWrites = true) {
     async reply(index, data, ok = true) { await act(async () => requests[index].resolve({ ok, json: async () => data })); },
     async headers(index, json) { await act(async () => requests[index].resolve({ ok: true, json })); },
     async deadline() { await act(async () => { for (const [id, row] of [...timers]) if (row.delay === 5000) { timers.delete(id); row.fn(); } }); },
+    async vipRetry() { await act(async () => { for (const [id, row] of [...timers]) if (row.delay === 2000) { timers.delete(id); row.fn(); } }); },
     async vip(vip, sourceId = value.user?.id) { await act(async () => realtime.onVipUpdate(vip, sourceId)); },
     async refreshReply(user) { await act(async () => refreshResolve({ data: { user } })); },
     close() { if (!disposed) act(() => view.unmount()); },
@@ -70,10 +71,22 @@ test('VIP and profile deadlines remain active after headers and abort stalled bo
     for (let i = 0; i < 2; i++) await h.headers(i, () => new Promise(() => {}));
     await h.deadline();
     assert.ok(h.requests.every(r => r.options.signal.aborted));
-    assert.equal(h.value.vipResolved, true);
+    // 2026-12-22: a VIP request that timed out is UNKNOWN. It used to settle as
+    // "resolved, not VIP" (or as VIP when a proof sat in localStorage), which
+    // showed a paying member the paywall on a slow connection. The question
+    // stays open, is reported as a failed check, and is asked again.
+    assert.equal(h.value.vipResolved, false);
+    assert.equal(h.value.vipCheckFailed, true);
     assert.equal(h.value.isVip, false);
     assert.equal(h.value.showWelcomeModal, false);
     assert.equal(h.warnings.filter(args => args[0] === 'Error fetching VIP status:').length, 0);
+    const before = h.requests.length;
+    await h.vipRetry();
+    assert.equal(h.requests.length, before + 1, 'the VIP question is asked again');
+    await h.reply(index(h, 'check-status', before), { isVip: true });
+    assert.equal(h.value.vipResolved, true);
+    assert.equal(h.value.vipCheckFailed, false);
+    assert.equal(h.value.isVip, true);
   } finally { h.close(); }
 });
 test('sign-out rejects late VIP and welcome responses', async () => {

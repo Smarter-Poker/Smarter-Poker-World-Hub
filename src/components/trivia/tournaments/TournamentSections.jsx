@@ -369,7 +369,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                 <summary>How The Bracket Decides</summary>
                 <p>More Correct Answers, Then Lower Total Answer Time, Then Earlier Completion, Then Better Seed.</p>
                 <p>No-Shows Score Zero With Maximum Time. A Double No-Show Advances The Better Seed.</p>
-                <p>Byes Go To The Top Seeds. All Players Count Toward The Field. AI Opponents May Participate.</p>
+                <p>Byes Go To The Top Seeds. All Players Count Toward The Field.</p>
             </details>
         </section>
     );

@@ -17,8 +17,6 @@ import {
   readVipRunningTermBlocksCard,
   readVipRunningTermIsComplimentary,
 } from '../../../src/lib/store/vipIntroEligibility';
-import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
-import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
 import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 import { readVipMemberHistory } from '../../../src/lib/store/vipMemberHistory.mjs';
@@ -174,18 +172,6 @@ export default async function handler(req, res) {
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);
-    /* The comeback price for a lapsed Card member, from the same decision
-       Checkout charges from (resolveVipComebackOffer). Never alongside the $1
-       month: it is only decided once that offer is ruled out, exactly as
-       Checkout decides it. `eligible` null is unknown (show the regular
-       price). Additive field; no existing display reads it. */
-    const comebackDecision = isLifetime
-      ? { eligible: false, reason: 'lifetime' }
-      : introDecision.eligible === true
-        ? { eligible: false, reason: 'first_month_offer' }
-        : introDecision.eligible === null
-          ? { eligible: null, reason: 'eligibility_unknown' }
-          : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt = termBlocksCard === true ? profile.vip_expires_at : null;
     const activeChallenge = !challengeResult?.error && challengeResult?.data?.status === 'active'
       ? challengeResult.data
@@ -216,7 +202,7 @@ export default async function handler(req, res) {
     }
 
     /* What the Sign Up For VIP row says (2026-12-17): one decision from the
-       same records and the same intro/comeback answers Checkout charges
+       same records and the same $1 first month answer Checkout charges
        from, read by both menus. See src/lib/store/vipMenuOffer.mjs. */
     const settlingRow = settlingResult.error ? null : settlingResult.data || null;
     const settlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
@@ -234,7 +220,6 @@ export default async function handler(req, res) {
           entitlementActive: !isLifetime && !isCardSubscription && entitlementIsActive(profile),
           entitlementEndsAt: profile?.vip_expires_at || null,
           introDecision,
-          comebackDecision,
         });
 
     if (history && billingRow) {
@@ -251,12 +236,6 @@ export default async function handler(req, res) {
         reason: introDecision.reason,
         checkoutOpensAt,
         bankrollChallenge,
-      },
-      comebackOffer: {
-        eligible: comebackDecision.eligible,
-        firstPeriodCents: VIP_COMEBACK_OFFER.firstPeriodCents,
-        regularCents: VIP_COMEBACK_OFFER.regularCents,
-        reason: comebackDecision.reason,
       },
       membership: {
         isVip: entitlementIsActive(profile),

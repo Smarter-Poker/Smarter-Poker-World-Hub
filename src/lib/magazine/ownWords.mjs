@@ -17,7 +17,7 @@
  * copied from an outlet story (copiedRunFrom), whichever path built it.
  */
 import { stripMagazineDashes } from './magazineSchema.mjs';
-import { callWriter, FEATURE_WIRE_MODEL } from './featureWire.mjs';
+import { callWriter, FEATURE_WIRE_MODEL, hasWriterKey } from './featureWire.mjs';
 
 export const OWN_WORDS_MODEL = FEATURE_WIRE_MODEL;
 /** Vault sources whose words belong to another outlet. */
@@ -69,45 +69,214 @@ function hasForbiddenMarks(t) {
     return /[\u2012-\u2015\u2212]/.test(t) || /\s-\s/.test(t) || /--/.test(t) || /https?:\/\//i.test(t) || /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(t);
 }
 
+const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
+const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+/** A figure written out: "one hundred five", "two point four million", "twenty eight". */
+const SPELLED_FIGURE = new RegExp(`\\b(?:(?:${SMALL.join('|')}|${TENS})[\\s-]+(?:hundred|thousand|million|billion|point)|(?:${TENS})[\\s-]+(?:${SMALL.slice(1, 10).join('|')}|${ORDINAL.slice(1, 10).join('|')}))\\b`, 'i');
+const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
+
+const UNIT_VALUE = new Map([...SMALL.map((w, n) => [w, n]), ...TENS.split('|').map((w, i) => [w, (i + 2) * 10])]);
+const COMPOUND_ORDINAL = new RegExp(`^(${TENS})[\\s-]+(${ORDINAL.slice(1, 10).join('|')})$`, 'i');
+const FIGURE_WORDS = [...UNIT_VALUE.keys(), 'hundred', 'thousand', 'million', 'billion', 'point'].join('|');
+const FIGURE_RUN = new RegExp(`\\b(?:${TENS})[\\s-]+(?:${ORDINAL.slice(1, 10).join('|')})\\b|\\b(?:${[...UNIT_VALUE.keys()].join('|')})(?:[\\s-]+(?:and[\\s-]+)?(?:${FIGURE_WORDS}))+\\b`, 'gi');
+const suffix = (n) => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+/** "two point four two zero million" as "2.42 million", "one hundred five" as "105"; null when it is not one figure. */
+function readFigure(run) {
+    const ordinal = run.match(COMPOUND_ORDINAL);
+    if (ordinal) {
+        const n = UNIT_VALUE.get(ordinal[1].toLowerCase()) + ORDINAL.indexOf(ordinal[2].toLowerCase());
+        return `${n}${suffix(n)}`;
+    }
+    const list = run.toLowerCase().split(/[\s-]+/).filter((w) => w !== 'and');
+    let scale = '';
+    if (['million', 'billion'].includes(list.at(-1))) scale = ` ${list.pop()}`;
+    // "fifty million eight hundred thousand" is printed whole.
+    const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9 };
+    if (scale && list.some((w) => w === 'million' || w === 'billion')) return null;
+    const dot = list.indexOf('point');
+    if (dot >= 0) {
+        const whole = UNIT_VALUE.get(list[0]);
+        const digits = list.slice(dot + 1).map((w) => UNIT_VALUE.get(w));
+        if (dot !== 1 || whole === undefined || !digits.length || digits.some((d) => d === undefined || d > 9)) return null;
+        return `${Number(`${whole}.${digits.join('')}`)}${scale}`;
+    }
+    let total = 0;
+    let part = 0;
+    let last = Infinity;
+    for (const w of list) {
+        if (w === 'hundred') { part = (part || 1) * 100; last = 100; }
+        else if (SCALES[w]) { total += (part || 1) * SCALES[w]; part = 0; last = Infinity; }
+        else {
+            const n = UNIT_VALUE.get(w);
+            // "six seven" and "twenty eleven" are two figures, not one.
+            if (n >= last || (last < 100 && (last < 20 || last % 10 !== 0 || n > 9))) return null;
+            part += n;
+            last = n;
+        }
+    }
+    // Commas come with the other long figures, which know a year from a count.
+    return `${total + part}${scale}`;
+}
+
 /**
- * Checks one retold story against its source. Returns the clean ourWords
- * object or null. A body is required for the sections that print a full story.
+ * Figures set the way the magazine prints them: "one thousand seven hundred
+ * ten" is 1,710, "17758000 dollar" is $17,758,000. Told to do this, the backup
+ * writer still missed it in one story in three, so it is done here. A figure
+ * that cannot be read stays as written, for figureProblem to refuse. Pure.
  */
-export function validateOurWords(item, raw) {
-    if (!item || !raw || typeof raw !== 'object') return null;
-    const headline = stripMagazineDashes(str(raw.headline)).replace(/\s+/g, ' ').trim();
-    const deck = stripMagazineDashes(str(raw.deck)).replace(/\s+/g, ' ').trim();
-    const body = stripMagazineDashes(str(raw.body))
+export function setFigures(text) {
+    return str(text)
+        .replace(FIGURE_RUN, (run) => readFigure(run) ?? run)
+        .replace(/(?<![\d.,])\d{4,}(?![\d,]|\.\d)/g, (n, at, all) => {
+            const year = n.length === 4 && n >= '1900' && n <= '2099';
+            return year && !/^\s+(?:dollars?|entrants|entries|players|chips)\b/i.test(all.slice(at + 4)) ? n : Number(n).toLocaleString('en-US');
+        })
+        .replace(/(?<![$\u20AC\u00A3\d.,])(\d+(?:[.,]\d+)*(?:\s(?:million|billion))?)[\s-]dollars?\b/gi, '$$$1')
+        .replace(/([$]\d+(?:[.,]\d+)*(?:\s?(?:million|billion|k|m))?)\s+dollars?\b/gi, '$1');
+}
+
+/** Every figure in a text: what is printed, the bare number and its full value. Pure. */
+function figuresIn(text) {
+    return [...str(text).matchAll(/(\d+(?:[.,]\d+)*)(?:\s?(k|m|bn|b|thousand|million|billion)\b)?/gi)].map((m) => {
+        const bare = Number(m[1].replace(/,(?=\d{3})/g, '')) || 0;
+        return { shown: m[0], bare, value: bare * (SCALE[str(m[2]).toLowerCase()] || 1) };
+    });
+}
+
+/**
+ * What is wrong with the figures of a retelling, or ''. On 2026-12-25 the
+ * backup writer spelled them out in 84 of 257 stories ("two point four two zero
+ * million dollars") and no check saw it; nor did one compare them with the
+ * source. A figure is printed in digits, and only one the source gives. Pure.
+ */
+export function figureProblem(item, text) {
+    const spelled = str(text).match(SPELLED_FIGURE);
+    if (spelled) return `spells out a figure: "${spelled[0]}", print it in digits as the source does`;
+    const sourceText = `${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}`;
+    const source = figuresIn(sourceText);
+    const said = new Set(words(sourceText.replace(/-/g, ' ')));
+    SMALL.forEach((w, n) => (said.has(w) || said.has(ORDINAL[n])) && source.push({ bare: n, value: n }));
+    // "Thirty-six hands" in the source is 36.
+    for (const m of sourceText.matchAll(new RegExp(`\\b(${TENS})(?:[\\s-]+(${SMALL.slice(1, 10).join('|')}|${ORDINAL.slice(1, 10).join('|')}))?\\b`, 'gi'))) {
+        const tens = (TENS.split('|').indexOf(m[1].toLowerCase()) + 2) * 10;
+        const w = str(m[2]).toLowerCase();
+        const n = tens + Math.max(0, SMALL.indexOf(w), ORDINAL.indexOf(w || '-'));
+        source.push({ bare: n, value: n });
+    }
+    if (/\ba million\b/i.test(sourceText)) source.push({ bare: 1, value: 1e6 });
+    const year = Number(str(item?.issue_period).slice(0, 4));
+    if (year) source.push(...[year - 1, year, year + 1].map((n) => ({ bare: n, value: n })));
+    // "$3.2 million" may stand for 3,195,000; 1,711 may not stand for 1,710.
+    const scaled = (f) => f.value !== f.bare;
+    const same = (f, s) => f.value === s.value || (scaled(f) && Math.abs(f.value - s.value) <= s.value * 0.01) || (scaled(f) === scaled(s) && f.bare === s.bare);
+    const invented = figuresIn(text).find((f) => !source.some((s) => same(f, s)));
+    return invented ? `figure ${invented.shown} is not in the source` : '';
+}
+
+const plainName = (t) => str(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019]s\b/g, '').replace(/['\u2019]/g, '');
+/** The long form of what every poker source shortens (WSOP, WPT, EPT, PLO, US, UK). */
+const HOUSE_NAMES = new Set(['poker', 'world', 'series', 'tour', 'championship', 'european', 'omaha', 'united', 'states', 'kingdom', 'las', 'vegas', 'main', 'event', 'club']);
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/**
+ * A name in a retelling that its source never mentions, or ''. The backup
+ * writer added two players and several nationalities to stories that name none
+ * (2026-12-25). Read inside a sentence only, where a capital means a name. Pure.
+ */
+export function nameProblem(item, text) {
+    const source = plainName(`${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}\n${str(item?.metadata_json?.byline || item?.author_byline)}`);
+    for (const m of str(text).matchAll(/(?<=[a-z,;0-9)] )([A-Z][A-Za-z\u00C0-\u017F'\u2019-]{2,})/g)) {
+        const name = plainName(m[1]);
+        const known = name.split('-').every((part) => HOUSE_NAMES.has(part) || source.includes(part.replace(/s$/, ''))
+            || (MONTHS.includes(part) && new RegExp(`\\b${part.slice(0, 3)}\\b`).test(source)));
+        if (!known) return `"${m[1]}" is not named in the source`;
+    }
+    return '';
+}
+
+/**
+ * How long a retold body may be, from how much the source says, or null when
+ * the story prints without one. The desk used to ask every full story for 140
+ * words, also when the source had one sentence: that can only be padded or
+ * refused, and 51 stories were refused run after run (2026-12-24). Pure.
+ */
+export function ownWordsBodyRange(item) {
+    if (!BODY_SECTIONS.includes(str(item?.section))) return null;
+    const source = wordCount(item?.body_text);
+    if (source < 40) return null;
+    const min = Math.min(140, Math.max(45, Math.round(source * 0.7)));
+    const max = Math.min(380, Math.max(min + 40, Math.round(source * 1.2)));
+    // The least that is accepted sits under the least that is asked for.
+    return { min, max, floor: Math.min(80, Math.round(min * 0.75)) };
+}
+
+/**
+ * What may not print in a retelling, read as it prints (figures already set),
+ * or ''. The writer's answer and a banked retelling go through this same check,
+ * so a rule added to one reaches the other: on 2026-12-25 a story banked before
+ * figures were set in code said "eight million dollars", printed as "$8 million"
+ * it matched the outlet's own sentence, and the January issue was held (page 12). Pure.
+ */
+export function printedTextProblem(item, { headline, deck, body } = {}) {
+    const wrong = figureProblem(item, `${str(headline)}\n${str(deck)}\n${str(body)}`) || nameProblem(item, `${str(deck)}\n${str(body)}`);
+    if (wrong) return wrong;
+    const runs = wordRuns(`${str(item?.headline)}\n${str(item?.deck || item?.summary)}\n${str(item?.body_text)}`);
+    const copied = copiedRunFrom(runs, `${str(headline)}\n${str(deck)}\n${str(body)}`);
+    return copied ? `copies the source: "${copied}"` : '';
+}
+
+/**
+ * Checks one retold story against its source. Returns { words, reason }: the
+ * clean ourWords object, or null with the first reason it was refused. Pure.
+ */
+export function checkOurWords(item, raw) {
+    const no = (reason) => ({ words: null, reason });
+    if (!item || !raw || typeof raw !== 'object') return no('no answer for this story');
+    const headline = stripMagazineDashes(setFigures(raw.headline)).replace(/\s+/g, ' ').trim();
+    const deck = stripMagazineDashes(setFigures(raw.deck)).replace(/\s+/g, ' ').trim();
+    const body = stripMagazineDashes(setFigures(raw.body))
         .split(/\n{2,}/)
         .map((p) => p.replace(/[ \t]+/g, ' ').trim())
         .filter(Boolean)
         .join('\n\n');
-    if (headline.length < 12 || headline.length > 110) return null;
+    if (headline.length < 12 || headline.length > 110) return no(`headline is ${headline.length} characters, allowed 12 to 100`);
     const dw = wordCount(deck);
-    if (dw < 14 || dw > 55) return null;
-    const needsBody = BODY_SECTIONS.includes(str(item.section));
+    if (dw < 14 || dw > 55) return no(`deck is ${dw} words, allowed 20 to 45`);
+    const range = ownWordsBodyRange(item);
     const bw = wordCount(body);
-    if (needsBody && (bw < 80 || bw > 480)) return null;
-    if (!needsBody && bw > 480) return null;
-    if ([headline, deck, body].some(hasForbiddenMarks)) return null;
-    const runs = wordRuns(`${str(item.headline)}\n${str(item.deck || item.summary)}\n${str(item.body_text)}`);
-    if (copiedRunFrom(runs, `${headline}\n${deck}\n${body}`)) return null;
+    if (range && (bw < range.floor || bw > 480)) return no(`body is ${bw} words, write ${range.min} to ${range.max} (${bodySentences(range)} sentences)`);
+    if (!range && bw > 480) return no(`body is ${bw} words, leave it empty`);
+    if ([headline, deck, body].some(hasForbiddenMarks)) return no('a dash used as punctuation, a link or an emoji');
+    const wrong = printedTextProblem(item, { headline, deck, body });
+    if (wrong) return no(wrong);
     return {
-        headline,
-        deck,
-        body: needsBody ? body : '',
-        source: sourceFingerprint(item),
-        model: OWN_WORDS_MODEL,
+        words: {
+            headline,
+            deck,
+            body: range ? body : '',
+            source: sourceFingerprint(item),
+            model: OWN_WORDS_MODEL,
+        },
+        reason: '',
     };
+}
+
+export function validateOurWords(item, raw) {
+    return checkOurWords(item, raw).words;
 }
 
 /** The retold words on a vault row, when they are current for its source. Pure. */
 export function currentOurWords(item) {
-    const ow = item?.metadata_json?.ourWords;
-    if (!ow || typeof ow !== 'object') return null;
+    const banked = item?.metadata_json?.ourWords;
+    if (!banked || typeof banked !== 'object') return null;
+    const ow = { ...banked, headline: setFigures(banked.headline), deck: setFigures(banked.deck), body: setFigures(banked.body) };
     if (str(ow.source) !== sourceFingerprint(item)) return null;
     if (!str(ow.headline) || !str(ow.deck)) return null;
-    if (BODY_SECTIONS.includes(str(item.section)) && !str(ow.body)) return null;
+    if (ownWordsBodyRange(item) && !str(ow.body)) return null;
+    // Banked before a check existed: not printed, and written again.
+    if (printedTextProblem(item, ow)) return null;
     return ow;
 }
 
@@ -139,6 +308,12 @@ export function printableVaultItems(rows = []) {
     });
 }
 
+/** The same length as a count of sentences, which a writer keeps to better than a count of words. Pure. */
+function bodySentences({ min, max }) {
+    const least = Math.ceil((min + 10) / 16);
+    return `${least} to ${Math.max(least + 1, Math.floor(max / 18))}`;
+}
+
 export function buildOwnWordsPrompt(items = []) {
     const system = [
         'You are the news desk of Smarter.Poker Magazine. Retell each poker news story below in your own words for our readers.',
@@ -146,14 +321,16 @@ export function buildOwnWordsPrompt(items = []) {
         'Never copy the source wording: no phrase longer than six words may match the source. Quote nobody directly; report what they said in your own words.',
         'headline: Title Case, 12 to 100 characters, a fresh headline, not the source headline.',
         'deck: one or two sentences, 20 to 45 words, saying what happened and why it matters to a poker player.',
-        'body: only when "needsBody" is true. 140 to 380 words in three to five short paragraphs separated by a blank line, written as a magazine news story. Otherwise an empty string.',
-        'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links. Write amounts as the source does.',
+        'body: only when "bodyWords" is given: write "bodySentences" full sentences of 15 to 20 words each, so the body reaches "bodyWords" words. A shorter body is refused. Short paragraphs separated by a blank line, written as a magazine news story that covers every fact in the source. Otherwise an empty string.',
+        'No em dashes, no en dashes, no hyphens used as dashes, no emoji, no links.',
+        'Figures: print every number in digits exactly as the source does (1,710 entrants, $2.42 million, $100K, 27th place, Day 5). Never spell a figure out in words, never convert or round one, and never add one the source does not give.',
+        'Names: never add a person, place, nationality, date or event the source does not name.',
         'Answer with JSON only: {"stories":[{"id":"","headline":"","deck":"","body":""}]}.',
     ].join(' ');
     const lines = items.map((it) =>
         JSON.stringify({
             id: str(it.id),
-            needsBody: BODY_SECTIONS.includes(str(it.section)),
+            ...(ownWordsBodyRange(it) ? { bodyWords: `${ownWordsBodyRange(it).min} to ${ownWordsBodyRange(it).max}`, bodySentences: bodySentences(ownWordsBodyRange(it)) } : {}),
             outlet: str(it?.metadata_json?.byline || it.author_byline),
             headline: str(it.headline),
             summary: str(it.deck || it.summary).slice(0, 900),
@@ -161,6 +338,19 @@ export function buildOwnWordsPrompt(items = []) {
         })
     );
     return { system, user: `Stories, one per line:\n${lines.join('\n')}` };
+}
+
+/** The second and last ask: each refused story goes back with what was wrong. Pure. */
+export function buildOwnWordsCorrectionPrompt(refused = []) {
+    const { system, user } = buildOwnWordsPrompt(refused.map((r) => r.item));
+    const notes = refused.map((r) => JSON.stringify({ id: str(r.item.id), problem: r.reason, yourVersion: r.raw || null }));
+    return { system, user: `${user}\n\nThese versions were refused. Correct the problem named for each, keep every other rule, and answer with all of them:\n${notes.join('\n')}` };
+}
+
+/** How often this source was refused already. Pure. */
+function refusedBefore(item) {
+    const r = item?.metadata_json?.ourWordsRefused;
+    return r && str(r.source) === sourceFingerprint(item) ? Number(r.times) || 0 : 0;
 }
 
 function parseStories(text) {
@@ -176,11 +366,17 @@ function parseStories(text) {
     }
 }
 
-/** Which rows to retell first: full stories, then briefs; best first. Pure. */
+/**
+ * Which rows to retell first: full stories, then briefs; best first. A story
+ * refused before goes behind the ones not tried yet, so it cannot hold the
+ * front of every run. Pure.
+ */
 export function ownWordsQueue(rows = [], limit = 36) {
     return (Array.isArray(rows) ? rows : [])
         .filter((r) => r && r.is_excluded !== true && isThirdPartyText(r) && !currentOurWords(r) && str(r.headline))
         .sort((a, b) => {
+            const tried = refusedBefore(a) - refusedBefore(b);
+            if (tried) return tried;
             const sa = SECTION_ORDER.indexOf(str(a.section));
             const sb = SECTION_ORDER.indexOf(str(b.section));
             return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb) || Number(b.editorial_score || 0) - Number(a.editorial_score || 0);
@@ -195,9 +391,9 @@ export function ownWordsQueue(rows = [], limit = 36) {
  */
 export async function runOwnWordsDesk(
     sb,
-    { period, limit = 36, batch = 6, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
+    { period, limit = 36, batch = 2, lanes = 8, startWithinMs = 120_000, clock = Date.now, apiKey = process.env.ANTHROPIC_API_KEY || '', fetchImpl = fetch, writer = callWriter } = {}
 ) {
-    const summary = { period, queued: 0, retold: 0, rejected: 0, errors: [] };
+    const summary = { period, queued: 0, retold: 0, rejected: 0, rejections: [], errors: [] };
     let rows = [];
     try {
         const { data, error } = await sb
@@ -215,35 +411,65 @@ export async function runOwnWordsDesk(
     const queue = ownWordsQueue(rows, limit);
     summary.queued = queue.length;
     if (!queue.length) return summary;
-    if (!apiKey) {
+    if (!hasWriterKey(apiKey)) {
         summary.errors.push('writer key missing');
         return summary;
     }
-    for (let i = 0; i < queue.length; i += batch) {
-        const group = queue.slice(i, i + batch);
-        let stories = [];
-        try {
-            const { system, user } = buildOwnWordsPrompt(group);
-            stories = parseStories(await writer({ system, user, apiKey, fetchImpl }));
-        } catch (err) {
-            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
-            break;
-        }
-        const byId = new Map(stories.map((s) => [str(s?.id), s]));
-        for (const item of group) {
-            const clean = validateOurWords(item, byId.get(str(item.id)));
-            if (!clean) {
-                summary.rejected += 1;
-                continue;
+    // Batches run side by side, and none starts late: a batch takes up to a
+    // minute, and the whole refresh has five. What is left waits for the next run.
+    const startedAt = clock();
+    let next = 0;
+    let stopped = false;
+    const lane = async () => {
+        while (!stopped && next < queue.length && clock() - startedAt <= startWithinMs) {
+            const group = queue.slice(next, next + batch);
+            next += batch;
+            let stories = [];
+            try {
+                const { system, user } = buildOwnWordsPrompt(group);
+                stories = parseStories(await writer({ system, user, apiKey, fetchImpl }));
+            } catch (err) {
+                // One refusal is reported once, and stops every lane.
+                if (!stopped) summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+                stopped = true;
+                return;
             }
-            const meta = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
-            const { error } = await sb
-                .from('magazine_vault_items')
-                .update({ metadata_json: { ...meta, ourWords: { ...clean, at: new Date().toISOString() } }, updated_at: new Date().toISOString() })
-                .eq('id', item.id);
-            if (error) summary.errors.push(`bank ${str(item.id).slice(0, 12)}: ${str(error.message).slice(0, 120)}`);
-            else summary.retold += 1;
+            const byId = new Map(stories.map((s) => [str(s?.id), s]));
+            const check = (item) => ({ item, raw: byId.get(str(item.id)), ...checkOurWords(item, byId.get(str(item.id))) });
+            // A refused story is asked for once more, with its problem.
+            const refused = group.map(check).filter((r) => !r.words);
+            if (refused.length && !stopped && clock() - startedAt <= startWithinMs) {
+                summary.corrected = (summary.corrected || 0) + refused.length;
+                try {
+                    const { system, user } = buildOwnWordsCorrectionPrompt(refused);
+                    for (const w of parseStories(await writer({ system, user, apiKey, fetchImpl }))) {
+                        if (refused.some((r) => str(r.item.id) === str(w?.id))) byId.set(str(w.id), w);
+                    }
+                } catch (err) {
+                    if (!stopped) summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
+                    stopped = true;
+                }
+            }
+            for (const { item, words: clean, reason } of group.map(check)) {
+                const { ourWordsRefused: _old, ...meta } = item.metadata_json && typeof item.metadata_json === 'object' ? item.metadata_json : {};
+                const at = new Date().toISOString();
+                const kept = clean
+                    ? { ourWords: { ...clean, at } }
+                    : { ourWordsRefused: { source: sourceFingerprint(item), times: refusedBefore(item) + 1, reason: reason.slice(0, 160), at } };
+                const { error } = await sb
+                    .from('magazine_vault_items')
+                    .update({ metadata_json: { ...meta, ...kept }, updated_at: at })
+                    .eq('id', item.id);
+                if (error) summary.errors.push(`bank ${str(item.id).slice(0, 12)}: ${str(error.message).slice(0, 120)}`);
+                else if (clean) summary.retold += 1;
+                if (!clean) {
+                    summary.rejected += 1;
+                    summary.rejections.push(`${str(item.id).slice(0, 8)}: ${reason.slice(0, 80)}`);
+                }
+            }
         }
-    }
+    };
+    await Promise.all(Array.from({ length: lanes }, lane));
+    summary.waiting = Math.max(0, queue.length - next);
     return summary;
 }

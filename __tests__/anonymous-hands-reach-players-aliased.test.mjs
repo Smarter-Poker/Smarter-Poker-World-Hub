@@ -211,6 +211,7 @@ async function loadEngineHandHistoryRoute(db) {
     apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
     growthServer: { settleArenaReferrals: async () => {} },
     handHistoryForViewer: { ...viewer },
+    serverFeatureGate: { readVipEntitlement: async () => ({ state: 'vip' }) },
   }, context);
   return mod.namespace.default;
 }
@@ -247,6 +248,7 @@ async function exportFor(db) {
     serverAuth: { getServerUserWithFallback: async () => ({ user: { id: HERO }, error: null, status: 200 }) },
     supabaseServerClient: { createClient: () => db },
     handHistoryForViewer: { ...viewer },
+    serverFeatureGate: { readVipEntitlement: async () => ({ state: 'vip' }) },
   }, context);
   mod.namespace._setSupabaseForTesting(db);
   const res = response();

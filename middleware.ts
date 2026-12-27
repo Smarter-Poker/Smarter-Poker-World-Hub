@@ -132,6 +132,8 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/news/magazine',
   '/api/news/magazine-pdf',
   '/api/news/magazine-rooms',
+  // The magazine's own anonymous reader counts: a reader anywhere counts.
+  '/api/news/magazine-event',
   '/api/og/',
   '/go/promo',
   '/go/welcome-back',

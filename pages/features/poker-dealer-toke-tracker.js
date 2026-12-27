@@ -1,63 +1,31 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/poker-dealer-toke-tracker.mjs';
+import facts from '../../src/content/product/facts/poker-dealer-toke-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerDealerTokeTrackerPage() {
-  const features = [
-    {
-      title: 'Down-by-Down Tip Logging',
-      description: 'Log Individual 30-Minute Downs With Game Stakes, Cash Tokes, Tournament Down Rates, And Table Identifiers.',
-    },
-    {
-      title: 'Real-Time Hourly & Down Metrics',
-      description: 'Automatically Compute Your Average Dollars Per Down ($/down), Hourly Toke Rate, And Cash vs Tournament Earning Ratios.',
-    },
-    {
-      title: 'Shift Scheduling & Roster Management',
-      description: 'Manage Shift Rosters Across Card Rooms, Poker Tours, And Private Clubs With Interactive Calendar Support.',
-    },
-    {
-      title: 'Annual Tax Summary',
-      description: 'Total Your Tokes For The Year And Print Or Save The Summary As A PDF For Your Tax Preparer.',
-    },
-    {
-      title: 'Card Room Comparisons',
-      description: 'Compare Earnings And Toke Averages Across Multiple Casinos, Charity Rooms, And Poker Tour Series.',
-    },
-    {
-      title: 'Free With Diamonds Or VIP',
-      description: 'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.',
-    },
-  ];
-
-  const comparison = {
-    title: 'Smarter.Poker Toke Tracker vs. DownCount',
-    headers: ['Feature', 'Smarter.Poker Toke Tracker', 'DownCount'],
-    rows: [
-      ['Pricing', 'Free With Diamonds Or VIP', '$4.99 / Month'],
-      ['Down-by-Down Logging', 'Real-Time Cash & Tournament Downs', 'Basic Down Tracking'],
-      ['$/Down Analytics', 'Automated Real-Time Calculations', 'Limited Analytics'],
-      ['Shift Scheduling', 'Calendar-Based Shift Management', 'In-App Only'],
-      ['Annual Tax Summary', 'Print Or Save As PDF', 'Manual Calculations'],
-      ['Device Support', 'Web, iOS, Android (Zero Download)', 'iOS & Android App Store'],
-    ],
-  };
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const howItWorks = [
     {
+      step: '1',
       title: 'Start Your Shift',
-      description: 'Clock In At Your Casino Or Card Room With One Tap On Your Phone Or Tablet.',
+      description: 'Open An Event For The Room You Are Working.',
     },
     {
+      step: '2',
       title: 'Record Each Down',
-      description: 'After Every 30-Minute Rotation, Log Your Table Number, Game Type, And Tokes Earned.',
+      description: 'Log The Table, Game And Tokes When You Rotate.',
     },
     {
-      title: 'View Daily & Monthly Totals',
-      description: 'Review Your Running Average Dollars Per Down And Print An Annual Summary At Tax Time.',
+      step: '3',
+      title: 'Check Your Totals',
+      description: 'See Your Average Per Down And Print An Annual Summary At Tax Time.',
     },
   ];
 
@@ -72,7 +40,7 @@ function PokerDealerTokeTrackerPage() {
     },
     {
       question: 'Is Smarter.Poker Toke Tracker Free For Dealers?',
-      answer: 'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.',
+      answer: facts.answer,
     },
   ];
 
@@ -89,8 +57,8 @@ function PokerDealerTokeTrackerPage() {
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-dealer-toke-tracker.md"
       markdownUrl="https://smarter.poker/features/poker-dealer-toke-tracker.md"
+      video={<ProductVideo slug="poker-dealer-toke-tracker" />}
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

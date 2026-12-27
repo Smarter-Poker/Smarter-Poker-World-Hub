@@ -391,12 +391,12 @@ export default function PushFoldCalculatorPage({
         <SmarterConversionCta
           eyebrow="Free Smarter.Poker Account"
           title="Save Your Push/Fold Spots & Drill Short-Stack ICM Free"
-          description="Bookmark 1 To 20 BB Push/Fold Ranges, Drill Short-Stack Final Table Spots In 107 Free GTO Games, And Track Tournament Results."
+          description="Bookmark 1 To 20 BB Push/Fold Ranges, Drill Short-Stack Final Table Spots In 107 GTO Games, And Track Tournament Results."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/push-fold-calculator&src=push-fold"
           secondaryLabel="Sign In"
           secondaryHref="/auth/login?redirect=/tools/push-fold-calculator"
-          highlights={['100% Free Forever', '107 GTO Drills', 'Short-Stack ICM']}
+          highlights={['Free Account', '107 GTO Drills', 'Short-Stack ICM']}
         />
 
         <FaqSection faqs={PUSH_FOLD_CALCULATOR_FAQS} />

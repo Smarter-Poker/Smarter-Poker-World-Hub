@@ -80,6 +80,10 @@ export function buildCleanTestEnv(sourceEnv = process.env) {
   return clean;
 }
 
+// One build holds the only production build slot (2026-12-26), so nothing in it may
+// wait without an end. The longest of these suites takes about a minute.
+export const TEST_LIMIT_MS = 10 * 60 * 1000;
+
 function main(argv = process.argv.slice(2)) {
   const sepIdx = argv.indexOf('--');
   const cmdArgs = sepIdx === -1 ? argv : argv.slice(sepIdx + 1);
@@ -95,6 +99,8 @@ function main(argv = process.argv.slice(2)) {
   const res = spawnSync(cmd, args, {
     stdio: 'inherit',
     env,
+    timeout: TEST_LIMIT_MS,
+    killSignal: 'SIGKILL',
   });
 
   if (res.error) {

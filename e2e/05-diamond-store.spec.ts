@@ -36,7 +36,7 @@ const PAGE1_DIAMOND_PACKAGES = [
 
 const ROUTES = [
   { path: '/hub/diamond-store', title: 'Diamond Store: Smarter.Poker', heading: 'Play At Your Own Altitude.', hero: 'diamond-vault-hero.webp' },
-  { path: '/hub/vip-membership', title: 'VIP Membership: Smarter.Poker', heading: 'Your Edge, Compounded.', hero: 'vip-hero.webp' },
+  { path: '/hub/vip-membership', title: 'VIP Membership: Smarter.Poker', heading: 'VIP Membership', hero: 'vip-hero.webp' },
   { path: '/hub/merch-store', title: 'Merch Store: Smarter.Poker', heading: 'Built For The Long Session.', hero: 'merch-hero.webp' },
   { path: '/hub/smarter-rewards', title: 'Smarter Rewards: Smarter.Poker', heading: 'Make Every Hand Count.', hero: 'rewards-hero.webp' },
   { path: '/hub/club-shop', title: 'Club Shop: Smarter.Poker', heading: 'Your Game. Your Rules.', hero: 'club-shop-hero.webp' },
@@ -313,9 +313,9 @@ test.describe('5. Storefront Routes And Design Contract', () => {
 
   test('merchandise renders immediately and refreshes without blanking the catalog', async ({ page }) => {
     await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Official Merch' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Design Previews' })).toBeVisible();
     await expect(page.getByText('Loading Merch Store...', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Buy .* With Card/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /View .* Details/ }).first()).toBeVisible();
   });
 
   test('live merchandise variants stay available and update both displayed prices', async ({ page }) => {
@@ -350,16 +350,16 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     const card = page.getByRole('article', { name: 'Diamond Altitude Hoodie' });
     await expect(card).toBeVisible({ timeout: 15000 });
     await expect(card.getByText('Sold Out', { exact: true })).toHaveCount(0);
+    await card.getByRole('link', { name: 'View Diamond Altitude Hoodie Details' }).click();
+    await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
+    await expect(page.getByRole('heading', { level: 1, name: 'Diamond Altitude Hoodie' })).toBeVisible();
     await card.getByRole('button', { name: 'Black / 2XL' }).click();
     await expect(card.getByText('$62', { exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: /With Card For \$62/ })).toBeEnabled();
     const diamondButton = card.getByRole('button', { name: /With 6,200 Diamonds/ });
-    await expect(diamondButton).not.toHaveAttribute('title', /Sold Out|Options Temporarily Unavailable/i);
+    await expect(diamondButton).toHaveCount(0);
     await card.getByRole('button', { name: 'Add Diamond Altitude Hoodie To Cart' }).click();
     await expect(page.getByRole('navigation', { name: 'Marketplace Commerce' }).getByRole('link', { name: /Cart/ })).toContainText('1');
-    await card.getByRole('link', { name: 'View Diamond Altitude Hoodie Details' }).click();
-    await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
-    await expect(page.getByRole('heading', { level: 1, name: 'Diamond Altitude Hoodie' })).toBeVisible();
   });
 
   test('product detail owns one focused purchase console and shared cart flow', async ({ page }) => {
@@ -412,8 +412,8 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(purchaseConsole).toBeVisible();
     await expect(purchaseConsole.getByRole('article')).toHaveCount(1);
     await expect(page.getByRole('searchbox', { name: 'Search Marketplace Gear' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Open Purchase Console' })).toHaveAttribute('href', /#purchase-console$/);
-    await expect(page.getByRole('link', { name: 'Open Purchase Console' })).not.toHaveAttribute('target');
+    await expect(page.getByRole('link', { name: 'Choose Purchase Options' })).toHaveAttribute('href', /#purchase-console$/);
+    await expect(page.getByRole('link', { name: 'Choose Purchase Options' })).not.toHaveAttribute('target');
     await expect(page.locator('meta[property="og:type"][content="product"]')).toHaveCount(1);
     await expect.poll(() => catalogRequestUrl).toContain('category=apparel');
     await purchaseConsole.getByRole('button', { name: 'Add Diamond Altitude Hoodie To Cart' }).click();
@@ -518,11 +518,19 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
     const search = page.getByRole('searchbox', { name: 'Search Marketplace Gear' });
     await search.fill('tumbler');
-    await expect(page.getByRole('article', { name: 'Tournament Wire Insulated Tumbler' })).toBeVisible();
-    await expect(page.locator('article[id^="merch-product-"]')).toHaveCount(1);
+    const tile = page.getByRole('button', { name: 'Preview Tournament Wire Insulated Tumbler' });
+    await expect(tile).toBeVisible();
+    await expect(page.locator('article[id^="merch-product-"]')).toHaveCount(0);
+    await tile.click();
+    const preview = page.getByRole('dialog', { name: 'Tournament Wire Insulated Tumbler' });
+    await expect(preview).toContainText('Not For Sale');
+    await expect(preview.getByText(/[$]|Buy With Card|Add To Cart/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(tile).toBeFocused();
     await search.fill('');
-    await page.getByRole('button', { name: 'Lifestyle Gear' }).click();
-    await expect(page.getByText(/Showing \d+ Of \d+ Products/)).toBeVisible();
+    await page.getByRole('button', { name: 'Drinkware', exact: true }).click();
+    await expect(tile).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Preview Ice Orbit Snapback' })).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Sort Products' }).selectOption('price-high');
   });
 
@@ -544,16 +552,17 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
   });
 
-  test('VIP selected terms expose current card and Diamond options', async ({ page }) => {
+  test('VIP selected terms expose the card option and no Diamond payment', async ({ page }) => {
+    // VIP is bought with money only (Dan, 2026-12-22).
     await page.goto('/hub/vip-membership', { waitUntil: 'domcontentloaded' });
-    for (const [name, card, diamonds] of [
-      ['Monthly', 'Subscribe With Card: $20/Month', '2,000'],
-      ['Yearly', 'Subscribe With Card: $200/Year', '20,000'],
-      ['Lifetime', 'Buy VIP Lifetime With Card: $500 Once', '50,000'],
+    for (const [name, card] of [
+      ['Monthly', 'Subscribe With Card: $20/Month'],
+      ['Yearly', 'Subscribe With Card: $200/Year'],
+      ['Lifetime', 'Buy VIP Lifetime With Card: $500 Once'],
     ]) {
       await page.getByRole('button', { name: new RegExp(`Select VIP ${name}`) }).click();
       await expect(page.getByRole('button', { name: card, exact: true })).toBeEnabled();
-      await expect(page.getByRole('button', { name: `Pay With Diamonds Instead: ${diamonds}`, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Pay With Diamonds/ })).toHaveCount(0);
     }
     await expect(page.getByRole('link', { name: 'Compare Every VIP Plan' })).toHaveAttribute('href', '/hub/vip-membership/compare');
   });
@@ -716,11 +725,11 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     expect(requestedPlan).toBe('yearly');
     expect(planIdempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
 
-    await page.getByRole('button', { name: 'Schedule End Of Membership' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Confirm End Of Membership' });
+    await page.getByRole('button', { name: 'Cancel VIP' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Cancel VIP' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Why are you leaving?').selectOption('missing_features');
-    await dialog.getByRole('button', { name: 'Confirm End At Renewal' }).click();
+    await dialog.getByRole('button', { name: 'Cancel VIP' }).click();
     await expect(page.getByText('Cancellation scheduled at renewal.')).toBeVisible();
     expect(cancellationReason).toBe('missing_features');
     expect(cancellationIdempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
@@ -951,7 +960,18 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     for (const pkg of PAGE1_DIAMOND_PACKAGES) {
       const offer = page.locator(`[data-diamond-package="${pkg.id}"]`);
       await expect(offer.locator('[data-package-media]')).toBeVisible();
-      await expect(offer.locator('[data-package-media]')).not.toHaveCSS('background-image', 'none');
+      if (pkg.id === 'micro' || pkg.id === 'small') {
+        const art = offer.locator('[data-package-media] img');
+        await expect(art).toBeVisible();
+        await expect(art).toHaveAttribute('src', pkg.id === 'micro'
+          ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp');
+        await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      } else {
+        await expect(offer.locator('[data-package-media]')).not.toHaveCSS('background-image', 'none');
+      }
+      await expect(offer).toHaveCSS('outline-color', 'rgb(163, 178, 190)');
+      await expect(offer).toHaveCSS('outline-width', '2px');
+      await expect(offer).toHaveCSS('border-radius', '10px');
       await expect(offer.locator('[data-package-quantity]')).toContainText(
         (pkg.diamonds + pkg.bonus).toLocaleString('en-US')
       );
@@ -1033,6 +1053,8 @@ test.describe('5. Storefront Routes And Design Contract', () => {
         nodes.map((node) => node.getAttribute('data-diamond-package'))
       )
     ).toEqual(catalog.map((pkg) => pkg.id));
+    await expect(page.locator('[data-diamond-package="micro"] [data-package-media] img')).toHaveAttribute('src', '/images/wallet-diamond.png');
+    await expect(page.locator('[data-diamond-package="small"] [data-package-media] img')).toHaveAttribute('src', '/rewards/daily-v2/diamonds.webp');
     await expect(page.locator('[data-diamond-package="whale"] [data-package-media]')).toHaveCSS(
       'background-position',
       '100% 100%'
@@ -1249,7 +1271,7 @@ test.describe('5. Storefront Routes And Design Contract', () => {
 
   test('wide merchandise purchase controls retain the 44-pixel target', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
+    await page.goto('/hub/merch-store/hoodie-neural', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll<HTMLImageElement>('main img')).every((image) =>
         image.loading === 'lazy' || image.complete

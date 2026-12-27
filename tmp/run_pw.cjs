@@ -8,8 +8,8 @@ const fs = require('fs');
   const page = await context.newPage();
   
   try {
-    console.log('Navigating to smarter.poker/horses...');
-    await page.goto('https://smarter.poker/horses');
+    console.log('Navigating to smarter.poker/admin...');
+    await page.goto('https://smarter.poker/admin');
     
     // Login
     console.log('Waiting for login fields...');

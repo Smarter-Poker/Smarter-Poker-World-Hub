@@ -1,5 +1,6 @@
 import { parse } from '@babel/parser';
 import vm from 'node:vm';
+import mergedPages from '../src/lib/seo/mergedPages.js';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,7 +76,7 @@ test('push-only seat alerts keep a real table destination through the legacy URL
  };
  visit(ast);assert.equal(methods.length,1,'one authoritative redirect method');
  // Execute the actual method without loading unrelated webpack/PWA plugins.
- const config=vm.runInNewContext('({' + source.slice(methods[0].start,methods[0].end) + '})');
+ const config=vm.runInNewContext('({' + source.slice(methods[0].start,methods[0].end) + '})',{buildMergedPageRedirects:mergedPages.buildMergedPageRedirects});
  const redirects=await config.redirects();
  const table=redirects.find(row=>row.source==='/table/:id');
  assert.deepEqual(JSON.parse(JSON.stringify(table)),{source:'/table/:id',destination:'/hub/club-arena/table/:id',permanent:true});

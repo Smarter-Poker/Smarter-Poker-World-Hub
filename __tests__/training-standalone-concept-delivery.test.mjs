@@ -55,7 +55,17 @@ const userId = '22222222-2222-4222-8222-222222222222';
 // The network is refused only while one of this file's tests runs, and each
 // test proves it made no attempt. It was once replaced for the whole process
 // at import time, so every other file imported into the same process lost fetch.
+//
+// ONE THIRD PER FILE (2026-12-25). Node starts test files alphabetically and
+// cannot split one, so this file (46 s of 157) ran last and alone, in every pull
+// request and in every production build. The -part-2 and -part-3 files import
+// this one and take the other thirds, so the three run beside each other.
+// __tests__/the-slowest-training-suite-is-three-files.law.test.mjs holds them together.
+const PARTS = 3;
+const PART = Number(globalThis.__conceptDeliveryPart ?? 1);
+let declared = 0;
 function test(name, fn) {
+  if (declared++ % PARTS !== PART - 1) return undefined;
   return nodeTest(name, async (t) => {
     const priorFetch = globalThis.fetch;
     let networkAttempts = 0;

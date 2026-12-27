@@ -130,12 +130,13 @@ export default async function handler(req, res) {
     if (!eligible.length) return res.status(200).json({ notified: 0, deduped: alreadySet.size });
 
     // Batch insert notifications in chunks of 50
+    const encodedStreamId = encodeURIComponent(String(streamId));
     const notifications = eligible.map((f) => ({
       user_id: f.follower_id,
       type: 'live',
       title: 'Live Now',
       message: `${displayName} is live: ${title || 'Live Stream'}`,
-      link: `/hub/lives?id=${streamId}`,
+      link: `/hub/lives?id=${encodedStreamId}`,
       actor_id: user.id,
       read: false,
       data: { stream_id: streamId, actor_avatar: profile?.avatar_url || null },

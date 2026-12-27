@@ -131,6 +131,8 @@ export const HUB_DESTINATIONS = Object.freeze([
     ['notification-settings', 'Notification Settings', '/hub/settings?section=notifications', 'Choose Which Alerts You Receive',
       ['push', 'push notifications', 'enable notifications', 'turn on notifications', 'disable notifications']],
     ['customize', 'Customize My Hub', null, 'Choose Which Cards Appear On Your Hub', ['customize', 'customize hub', 'hide cards', 'show cards'], 'customize'],
+    ['shortcuts', 'Customize My Shortcuts', '/hub?panel=shortcuts', 'Choose Your Blue Boxes And The Pages In Your Bottom Row',
+      ['shortcuts', 'my shortcuts', 'blue boxes', 'pin a page', 'pinned pages', 'bottom row', 'add to my hub', 'save a page']],
     ['display', 'Display And Language', '/hub?panel=display', 'Choose Text Size, Contrast, Motion And Language',
       ['language', 'spanish', 'espanol', 'portuguese', 'french', 'german', 'translate', 'larger text', 'text size', 'bigger text', 'accessibility', 'high contrast', 'reduce motion', 'simple hub', 'simple mode']],
     ['help', 'Help And Support', '/hub/help', 'Read Answers Or Find Support', ['help', 'faq', 'support', 'get help', 'geeves', 'contact support']],

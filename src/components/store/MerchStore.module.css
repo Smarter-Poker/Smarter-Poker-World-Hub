@@ -220,8 +220,8 @@
 
 .categoryControl {
   min-height: 44px;
-  padding: 7px 22px;
-  font-size: 12px;
+  padding: 7px 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -285,7 +285,8 @@
 .mediaBay {
   position: relative;
   display: flex;
-  height: 220px;
+  width: 100%;
+  aspect-ratio: 1;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -349,7 +350,7 @@
 .mediaBadgeUnavailable {
   right: auto;
   left: 10px;
-  color: #ff6b6b;
+  color: var(--sd-silver);
 }
 
 /* Sits beside the product name, not over the photograph. */
@@ -385,7 +386,7 @@
 .productTitle {
   margin: 0 0 5px;
   color: #f2f7ff;
-  font-size: 17px;
+  font-size: 21px;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -585,7 +586,7 @@
 }
 
 .purchaseReason {
-  color: #ff6b6b;
+  color: var(--sd-silver);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -668,7 +669,7 @@
 .categoryTitle {
   margin: 0 0 14px;
   color: #f2f7ff;
-  font-size: 19px;
+  font-size: 25px;
   line-height: 1.15;
 }
 
@@ -708,7 +709,7 @@
 }
 
 .operatorLink:active,
-.actionControl:active:not(:disabled),
+.actionControl:active:not(:disabled):not(.openProduct),
 .categoryControl:active,
 .wishlistControl:active:not(:disabled),
 .optionControl:active:not(:disabled),
@@ -768,4 +769,554 @@
   .quantityButton {
     scroll-behavior: auto;
   }
+}
+
+.storefront .discoveryControls {
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 26%);
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 18px;
+}
+
+.storefront .sortSelect,
+.storefront .searchControl {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 10px;
+}
+
+.categoryGroup {
+  padding: 2px;
+}
+
+.categoryControl {
+  flex-shrink: 0;
+}
+
+.resultCount, .viewerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.openProduct {
+  margin-top: auto;
+}
+
+/* A filter on the pressed link becomes the containing block for ::after.
+   Keep the hit area on the article from pointer down through pointer up. */
+.productCard:has(.openProduct:active) {
+  filter: brightness(0.89);
+}
+
+.openProduct::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.wishlistControl {
+  position: relative;
+  z-index: 2;
+}
+
+.previewGrid {
+  /* Equal card widths, including a centered partial row after filtering. */
+  --columns: 2;
+  --gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.previewGrid .previewTile {
+  flex: 0 0 calc((100% + var(--gap)) / var(--columns) - var(--gap));
+  text-align: center;
+}
+
+@media (min-width: 721px) {
+  .previewGrid { --columns: 3; --gap: 16px; }
+}
+
+@media (min-width: 960px) {
+  .previewGrid { --columns: 4; }
+}
+
+@media (min-width: 1180px) {
+  .previewGrid { --columns: 5; }
+}
+
+.previewTile, .viewer, .faq {
+  border: 5px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%);
+  color: var(--sd-white-ink);
+  text-align: left;
+}
+
+.previewTile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 0 14px;
+  min-width: 0;
+  cursor: zoom-in;
+}
+
+.previewTile img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.previewTile span, .previewTile strong {
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+  font: 700 18px/1.18 var(--font-roboto-condensed), 'Roboto Condensed', sans-serif;
+}
+
+.previewTile span {
+  margin: 12px 0 5px;
+  font-size: 13px;
+  color: var(--sd-ice);
+}
+
+.previewNote, .viewer p, .faq p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sd-silver);
+}
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 510px);
+  max-height: 90dvh;
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.viewer::backdrop {
+  background: rgba(0, 5, 12, 0.88);
+}
+
+.viewerBar {
+  padding: 10px 0;
+  font-size: 14px;
+}
+
+.viewer img {
+  display: block;
+  width: 100%;
+  height: min(46dvh, 80vw, 460px);
+  object-fit: contain;
+}
+
+.viewer h4 {
+  margin: 12px 0 6px;
+  font-size: 22px;
+}
+
+.viewer strong, .faq a {
+  color: var(--sd-ice);
+}
+
+.faq {
+  padding: 18px;
+}
+
+.faq summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  font-weight: 700;
+}
+
+.previewTile:focus-visible, .faq summary:focus-visible {
+  outline: 2px solid var(--sd-ice) !important;
+  outline-offset: 2px;
+}
+
+.storefrontDetail .mediaBay {
+  display: none;
+}
+
+.storefrontDetail .detailStatus {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  margin: 0;
+}
+
+@media (max-width: 620px) {
+  .categoryGroup {
+    gap: 4px;
+  }
+
+  .categoryGroup .categoryControl {
+    flex: 1 0 auto;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+
+  .storefront:not(.storefrontDetail) .productGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .storefront:not(.storefrontDetail) .cardBody {
+    padding: 10px 7px;
+    gap: 8px;
+  }
+
+  .storefront:not(.storefrontDetail) .titleRow {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .storefront:not(.storefrontDetail) .productTitle, .previewTile strong {
+    font-size: 16px;
+  }
+
+  .openProduct, .previewTile span, .previewTile strong {
+    padding-inline: 7px;
+  }
+
+  .storefront:not(.storefrontDetail) .mediaBadge,
+  .storefront:not(.storefrontDetail) .priceNote {
+    display: none;
+  }
+
+  .productCardUnavailable .mediaBadgeUnavailable {
+    display: flex;
+    inset: auto 0 0;
+  }
+
+  .storefront .discoveryControls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    padding: 5px;
+    gap: 6px;
+  }
+}
+
+@media (min-width: 960px) {
+  .storefront:not(.storefrontDetail) .productGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .productGrid .productCard {
+    flex-direction: row;
+  }
+
+  .productGrid .mediaBay {
+    width: 54%;
+    align-self: center;
+  }
+
+  .productGrid .titleRow {
+    flex-direction: column;
+  }
+
+  .storefront:not(.storefrontDetail) .productTitle {
+    min-height: 2.3em;
+  }
+
+  .productGrid .priceNote {
+    display: none;
+  }
+
+  .storefrontDetail .titleRow {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 620px) {
+  .storefront:not(.storefrontDetail) .productTitle {
+    min-height: 2.3em;
+  }
+
+  .storefront:not(.storefrontDetail) .wishlistControl {
+    width: 100%;
+  }
+
+  .storefront .openProduct {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+}
+
+/* Poker Near Me. The shared frame compiler reads the local material tokens. */
+.storefront {
+  --sd-body-outline: none;
+  --sd-body-radius: 12px;
+  --edge: inset 0 1px 1px #ccedff99, inset 0 0 0 1px #5281b499,
+    inset 0 -2px 4px #1684ff44, inset 0 7px 14px #91c8ff14,
+    0 5px 10px #000a;
+  --lit: inset 0 1px 2px #fff, inset 0 0 0 1px #72bbff,
+    inset 0 -3px 8px #048bff, 0 3px 10px #006aff66;
+}
+
+.storefront .discoveryControls {
+  grid-template-columns: auto minmax(0, 1fr) minmax(104px, 24%);
+  padding: 0;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  margin-bottom: 12px;
+}
+
+.storefront :is(.searchControl,.sortSelect,.categoryControl,.actionControl,.optionControl,.quantityButton,.previewTile,.viewer,.faq,.mediaBadge) {
+  border-width: 0;
+  box-shadow: var(--edge);
+  font-family: var(--font-inter), Arial, sans-serif !important;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 3px #000a;
+}
+
+.storefront :is(.categoryControlSelected,.actionPrimary,.optionControlSelected) {
+  box-shadow: var(--lit);
+}
+
+.storefront .categoryControl {
+  min-width: 48px;
+  font-size: 16px;
+}
+
+.storefront .categoryGroup {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  gap: clamp(8px,1.3vw,18px);
+  padding: 0;
+  margin: 16px 0 3px;
+}
+
+.storefront .categoryGroup .categoryControl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 2px 11px;
+  min-width: 0;
+  font-size: clamp(13px,1.55vw,20px);
+  overflow-wrap: anywhere;
+  background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%);
+}
+
+.categoryGroup .categoryControl::before {
+  position: absolute;
+  bottom: 33%;
+  content: '';
+  width: 60%;
+  height: 2px;
+  background: #619dff;
+  box-shadow: 0 0 15px 6px #006bff;
+  filter: blur(4px);
+  opacity: 0.5;
+}
+
+.categoryGroup .categoryControlSelected::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  width: 52%;
+  background: white;
+  box-shadow: 0 0 5px 2px #28dfff, 0 0 14px 4px #006dff;
+}
+
+.categoryArt, .searchArt, .bookmarkArt {
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  background: url('/images/merch/neural-steel/collection-icons.webp') 0 0 / 300% 300% no-repeat;
+  filter: drop-shadow(0 5px 3px #000b);
+  pointer-events: none;
+}
+
+.categoryArt {
+  width: min(78%, 112px);
+  margin: -15px 0 3px;
+}
+
+.categoryArt[data-art='apparel'] { background-position: 50% 0; }
+.categoryArt[data-art='headwear'] { background-position: 100% 0; }
+.categoryArt[data-art='tabletop'] { background-position: 0 50%; }
+.categoryArt[data-art='lifestyle'] { background-position: 50% 50%; }
+.categoryArt[data-art='eyewear'] { background-position: 100% 50%; background-size: 306% 306%; }
+.categoryArt[data-art='accessories'] { background-position: 0 100%; }
+.searchArt { width: 26px; background-position: 50% 100%; margin-right: 8px; }
+.bookmarkArt { width: 35px; background-position: 100% 100%; }
+
+.storefront .searchInput {
+  min-width: 0;
+  font-size: 16px;
+}
+
+.storefront .sortSelect { font-size: 15px; }
+.storefront .resultCount { font-size: 13px; font-weight: 600; }
+.storefront .categoryTitle, .storefront .productTitle, .storefront .viewer h4,
+.storefront .previewTile strong, .storefront .price {
+  font-family: var(--font-inter), Arial, sans-serif !important;
+  letter-spacing: -0.035em;
+  font-weight: 850;
+  text-shadow: 0 3px 4px #000b;
+}
+
+.storefront .categoryTitle { font-size: clamp(22px,3vw,34px); }
+.storefront .productGrid .productCard {
+  --sd-body-radius: 18px;
+  border-width: 0 !important;
+  box-shadow: var(--edge) !important;
+}
+
+.productCard::before, .previewTile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 0;
+  box-shadow: var(--edge);
+  z-index: 1;
+}
+
+.storefront .previewTile, .storefront .viewer {
+  --sd-body-radius: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.storefront .viewer { position: fixed; overflow-y: auto; }
+.storefront .previewTile strong { font-size: clamp(16px,1.8vw,21px); }
+.storefront .previewTile span { font-family: var(--font-inter), Arial, sans-serif; }
+.storefront .productGrid .titleRow {
+  flex-direction: row;
+  gap: 0;
+  align-items: flex-start;
+}
+
+.storefront .productGrid .wishlistControl {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -5px -6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.wishlistControl:not([aria-pressed='true']) .bookmarkArt {
+  filter: grayscale(1) brightness(1.5) drop-shadow(0 3px 3px #000);
+}
+
+.wishlistControl[aria-pressed='true'] .bookmarkArt {
+  filter: drop-shadow(0 0 6px #258aff);
+}
+
+.storefront .price { font-size: clamp(25px,3vw,35px); color: white; }
+.storefront .openProduct { min-height: 46px; font-size: 15px; }
+.storefront .productTitle { font-size: clamp(19px,2.2vw,28px); }
+.storefront .faq {
+  text-align: center;
+}
+
+.storefront .faq summary {
+  font-size: 17px;
+  text-align: center;
+}
+
+.storefront .faq p {
+  max-width: 60ch;
+  margin-inline: auto;
+}
+
+.storefront .operatorRow {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .titleRow,
+.storefront:not(.storefrontDetail) .priceRow {
+  justify-content: center;
+  text-align: center;
+  align-items: center;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .wishlistControl {
+  margin: 0;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .productTitle {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.storefront:not(.storefrontDetail) .productGrid .openProduct {
+  width: 100%;
+  text-align: center;
+}
+
+.storefront .previewNote,
+.storefront:not(.storefrontDetail) .categoryTitle {
+  text-align: center;
+  text-wrap: balance;
+}
+.storefront .previewTile:active { filter: brightness(0.86); }
+
+@media (min-width: 960px), (max-width: 700px) {
+  .storefront:not(.storefrontDetail) .productGrid .productCard {
+    flex-direction: row-reverse;
+    background: linear-gradient(155deg, #162a3f 0%, #0a1a2a 43%, #050e18 87%) !important;
+  }
+  .storefront:not(.storefrontDetail) .productGrid .mediaBay {
+    align-self: center;
+    width: 47%;
+    margin-left: 0;
+    box-shadow: -6px 0 14px #0006;
+    border: 0;
+  }
+  .storefront:not(.storefrontDetail) .productGrid .cardBody {
+    padding: clamp(12px,1.7vw,24px);
+    justify-content: center;
+    gap: 10px;
+    background: transparent !important;
+  }
+  .storefront:not(.storefrontDetail) .productTitle { min-height: 0; margin: 0; }
+  .storefront .mediaBadge:not(.mediaBadgeUnavailable) { display: none; }
+  .storefront .openProduct { margin-top: 0; }
+}
+
+@media (max-width: 700px) {
+  .storefront .discoveryControls { gap: 8px; }
+  .storefront .categoryGroup {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    row-gap: 23px;
+  }
+  .categoryArt { width: min(73%, 88px); }
+  .storefront .categoryGroup .categoryControl { font-size: clamp(12px,3.55vw,17px); }
+  .storefront:not(.storefrontDetail) .productGrid { grid-template-columns: 1fr; gap: 14px; }
+  .storefront:not(.storefrontDetail) .productGrid .cardBody { gap: 7px; padding-inline: clamp(8px, 3vw, 18px); }
+  .storefront .productGrid .productTitle { font-size: clamp(16px,4.65vw,22px); }
+  .storefront .productGrid .wishlistControl { margin-right: 0; }
+  .storefront .openProduct { font-size: 13px; padding: 4px; }
+  .storefront .priceNote { display: none; }
+  .storefront .sortSelect { font-size: 13px; padding: 0 5px; }
+  .storefront .searchControl { padding: 0 7px; }
+  .storefront .searchArt { width: 21px; margin-right: 4px; }
+}
+
+@media (max-width: 360px) {
+  .storefront .searchControl { padding-inline: 4px; }
+  .storefront .searchInput::placeholder { font-size: 13px; }
+  .storefront .discoveryControls { grid-template-columns: 45px minmax(0, 1fr) 93px; }
+  .storefront .categoryControl { min-width: 44px; }
+  .storefront .categoryGroup .categoryControl { font-size: 12px; }
 }

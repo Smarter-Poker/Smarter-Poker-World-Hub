@@ -3,7 +3,7 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 231.**
+**Total applicable physical routes: 230.**
 
 ## Coverage summary
 
@@ -32,7 +32,6 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/personal-assistant/review` | Personal Assistant | App-shell legacy/generic footer | `footer-personal-assistant-v2.png` | PASS | PASS |
 | `/hub/personal-assistant/sandbox` | Personal Assistant | App-shell legacy/generic footer | `footer-personal-assistant-v2.png` | PASS | PASS |
 | `/hub/gto-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
-| `/hub/poker-brain` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/[phaseId]/[courseId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |

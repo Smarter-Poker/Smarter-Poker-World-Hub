@@ -15,7 +15,9 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 
 const PAGE_PATH = '/pt/poker-academy';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -131,6 +133,16 @@ export default function PtPokerAcademyPage() {
           redirectPath="/pt/poker-academy"
         />
 
+        <AiQuickAnswerBox
+          label="Resposta Rapida: Academia De Poker Em Portugues (2027)"
+          summary="A Academia De Poker Da Smarter.Poker Inclui 5 Fases, 20 Cursos, 100 Micro-Licoes, A Mesa Interativa 6-Max Felt Lab E 146 Termos De Poker Em Portugues, Ingles E Espanhol Sem Dinheiro Real."
+          links={[
+            { href: '/hub/poker-academy', label: 'Abrir Academia De Poker' },
+            { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker' },
+            { href: '/pt/poker-trivia', label: 'Trivia De Poker' },
+          ]}
+        />
+
         <section aria-labelledby="pt-phases" style={{ marginBottom: 28 }}>
           <h2 id="pt-phases" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Curriculo Completo Em 5 Fases</h2>
           <div style={{ display: 'grid', gap: 12 }}>
@@ -164,6 +176,12 @@ export default function PtPokerAcademyPage() {
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="pt-poker-academy" redirectPath={PAGE_PATH} />
+        <SmarterExitIntentOffer
+          context="pt-poker-academy"
+          redirectPath={PAGE_PATH}
+          headline="Antes De Sair: Salve Seu Progresso Na Academia E Ganhe 500 Diamantes"
+          subline="Crie Sua Conta Gratis Na Smarter.Poker Para Salvar Suas 100 Licoes, Certificado De Graduacao E Entrar No KINGS CLUB."
+        />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher
             title="Academia De Poker Gratis Em Portugues"

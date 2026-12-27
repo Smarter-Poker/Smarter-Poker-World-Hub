@@ -62,7 +62,29 @@ BEGIN
     RETURN coalesce(r, '');
 END $$;
 SELECT assert_ok(silent('151 seconds', 256, 216, 0) = 'horses_not_answering 216/256', 'the December 17 round is reported');
-SELECT assert_ok(silent('151 seconds', 256, 0, 256) = 'horses_not_answering 256/256', 'seated but never answering is reported');
+-- Each horse has its own time (12 to 204 s into a 300 s round), so the seats that
+-- are overdue at 151 s are the ones due by 121 s.
+CREATE FUNCTION due_by(p_horses int, p_secs numeric) RETURNS int LANGUAGE sql AS $$
+    SELECT count(*)::int FROM generate_series(1, p_horses) g
+     WHERE trivia_tournament_horse_due_offset_sec(md5('m' || g)::uuid, 1, 1::smallint, 300) < p_secs $$;
+SELECT assert_ok(due_by(256, 120.2) BETWEEN 100 AND 180, 'the stand-in field is spread over the round');
+SELECT assert_ok(silent('150.2 seconds', 256, 0, 256) = 'horses_not_answering ' || due_by(256, 120.2) || '/256', 'seated but never answering is reported at once: ' || silent('150.2 seconds', 256, 0, 256));
+SELECT assert_ok(silent('235 seconds', 256, 0, 256) = 'horses_not_answering 256/256', 'and in full before the deadline');
+SELECT assert_ok(silent('235 seconds', 2, 0, 2) = 'horses_not_answering 2/2', 'a seated but silent final is reported');
+-- 2026-12-22, 1:00 PM Central, round 1: 59 of 256 had not answered at 150 s and
+-- none was due. Every horse whose time has come has answered: healthy.
+CREATE FUNCTION paced(p_age interval) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE r text;
+BEGIN
+    PERFORM silent(p_age, 256, 0, 256);
+    UPDATE trivia_tournament_horse_actions SET outcome = 'recorded'
+     WHERE trivia_tournament_horse_due_offset_sec(matchup_id, 1, 1::smallint, 300) <= extract(epoch FROM p_age);
+    SELECT string_agg(a::text, ',') INTO r FROM jsonb_array_elements(trivia_tournament_health_v1()->'alerts') a WHERE a->>'code' = 'horses_not_answering';
+    RETURN coalesce(r, '');
+END $$;
+SELECT assert_ok(due_by(256, 151) < 243, 'more than 5% of the field is not due at 151 s');
+SELECT assert_ok(paced('151 seconds') = '', 'horses that are not due yet are not silent: ' || paced('151 seconds'));
+SELECT assert_ok(paced('183 seconds') = '', 'nor later in the round: ' || paced('183 seconds'));
 SELECT assert_ok(silent('140 seconds', 256, 216, 0) = '', 'not before two and a half minutes');
 SELECT assert_ok(silent('200 seconds', 256, 0, 0) = '', 'a round being played is healthy');
 SELECT assert_ok(silent('200 seconds', 256, 6, 6) = '', 'a few late horses are not an alarm');

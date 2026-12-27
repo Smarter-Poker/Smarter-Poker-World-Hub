@@ -8,12 +8,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { gameKey as queueKey, playerBoard, submitPlayerGame } from '../../../../src/lib/commander/playerWaitlist.mjs';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { ArrowLeft, Users, MapPin, Loader2, ChevronDown, ChevronUp, X, Globe, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Users, MapPin, Loader2, ChevronDown, ChevronUp, X, Globe, CheckCircle, Navigation, Clock } from 'lucide-react';
 import { useCommanderSync } from '../../../../src/lib/commander/useCommanderSync';
 import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken } from '../../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../../src/lib/poker-near-me/attribution';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 
 function PersonalStatus({ entry }) {
   if (!entry?.id) return null;
@@ -45,9 +46,10 @@ const GAME_LABELS = {
 
 export default function PlayerWaitlistPage() {
   const router = useRouter();
-  const { venueId } = router.query;
+  const { venueId, game: requestedGameParam } = router.query;
 
   const [venue, setVenue] = useState(null);
+  const [liveGamesList, setLiveGamesList] = useState([]);
   const [waitlistColumns, setWaitlistColumns] = useState([]);
   const [myEntries, setMyEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +72,10 @@ export default function PlayerWaitlistPage() {
     captureInboundPnmReferral({ surface: 'commander_waitlist', venueId });
   }, [router.isReady, venueId]);
   const [arrived, setArrived] = useState(false);
+  const [geofenceVerified, setGeofenceVerified] = useState(false);
+  const [geofenceBusy, setGeofenceBusy] = useState(false);
+  const [callActionBusy, setCallActionBusy] = useState(null);
+  const [holdNowMs, setHoldNowMs] = useState(() => Date.now());
   const debounceRef = useRef(null);
   const receiptOwner = useRef(null);
 
@@ -95,6 +101,7 @@ export default function PlayerWaitlistPage() {
         ![401, 403, 404].includes(waitlistRes?.status) && (feed?.venue_id == null || String(feed.venue_id) === String(venueId));
       setMissing([403, 404].includes(publicRes?.status) || [403, 404].includes(waitlistRes?.status) || (room && !accessible));
       setVenue(accessible ? room.venue : null);
+      setLiveGamesList(accessible && Array.isArray(room?.live_games) ? room.live_games : []);
       setReason(board.reason);
       setWaitlistColumns(board.columns.map(col => ({ ...col, label: `${GAME_LABELS[col.gameType] || col.gameType.toUpperCase()} ${col.stakes}` })));
       if (!accessible) { setMyEntries([]); setResults([]); return; }
@@ -130,6 +137,10 @@ export default function PlayerWaitlistPage() {
             ['waiting', 'called'].includes(e.status) && queueKey(e.game_type, e.stakes) === queueKey(r.gameType, r.stakes))
             ? { ...r, status: 'existing', message: 'Confirmed On List' } : r));
           setArrived(venueEntries.length > 0 && venueEntries.every(e => e.checked_in_at));
+          setGeofenceVerified((prev) =>
+            venueEntries.length > 0
+            && (prev || venueEntries.some(e => Boolean(e.arrival_verified_at)))
+          );
         }
       } else if (sequence === requestId.current) { setMyEntries([]); setArrived(false); setResults([]); }
     } catch (err) {
@@ -144,6 +155,7 @@ export default function PlayerWaitlistPage() {
 
     if (venueId) {
       setLoading(true); setResults([]); setWaitlistColumns([]); setMyEntries([]); setVenue(null); setArrived(false);
+      setGeofenceVerified(false); setGeofenceBusy(false); setCallActionBusy(null);
       setSuccess(null); setError(null); setJoiningAll(false); joiningRef.current = false;
       pendingAction.current = null; setActionBusy(false);
       const controller = new AbortController();
@@ -187,6 +199,166 @@ export default function PlayerWaitlistPage() {
   // Commander Data Bus - instant sync when waitlist/games change
   useCommanderSync(venueId || '', fetchData, { entities: ['waitlist', 'games', 'tables'] });
 
+  const hasCalledEntry = myEntries.some((e) => e.status === 'called');
+  useEffect(() => {
+    if (!hasCalledEntry) return undefined;
+    const timer = setInterval(() => setHoldNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [hasCalledEntry]);
+
+  function formatHoldRemaining(entry) {
+    const rawDeadline = entry?.call_expires_at || entry?.hold_expires_at;
+    const targetMs = rawDeadline ? Date.parse(rawDeadline) : NaN;
+    if (!Number.isFinite(targetMs)) return null;
+    const remainingSec = Math.max(0, Math.floor((targetMs - holdNowMs) / 1000));
+    if (remainingSec <= 0) return '00:00 Hold Expired';
+    const mins = Math.floor(remainingSec / 60);
+    const secs = remainingSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} Hold Remaining`;
+  }
+
+  async function handleSeatCallAction(entry, action) {
+    if (!entry?.id || callActionBusy || pendingAction.current) return;
+    const key = `${entry.id}:${action}`;
+    setCallActionBusy(key);
+    setSuccess(null);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      if (activeVenue.current !== venueId) return;
+      if (!token) {
+        router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+        return;
+      }
+      const res = await fetch('/api/commander/waitlist/call-action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          waitlist_id: entry.id,
+          entry_id: entry.id,
+          venue_id: Number(venueId),
+          action,
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (activeVenue.current !== venueId) return;
+      if (res.status === 401) {
+        router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+        return;
+      }
+      if (!res.ok || result?.success === false) {
+        throw new Error(
+          result?.error?.message
+          || (typeof result?.error === 'string' ? result.error : '')
+          || 'Could Not Update Seat Call Response'
+        );
+      }
+      const confirmations = {
+        on_my_way: 'On My Way Confirmed - Seat Hold Extended 10 Minutes',
+        slide_back: 'Moved Back 2 Spots On The Waitlist',
+        pass: 'Seat Passed',
+      };
+      setSuccess(result?.data?.message || confirmations[action] || 'Seat Response Recorded');
+      await fetchData();
+    } catch (err) {
+      if (activeVenue.current === venueId) {
+        setError(err?.message || 'Could Not Send Seat Call Response');
+      }
+    } finally {
+      if (activeVenue.current === venueId) {
+        setCallActionBusy(null);
+      }
+    }
+  }
+
+  async function handleGeofenceArrival(targetEntry) {
+    if (geofenceBusy || actionBusy || pendingAction.current) return;
+    setGeofenceBusy(true);
+    setSuccess(null);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      if (activeVenue.current !== venueId) return;
+      if (!token) {
+        router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+        return;
+      }
+      if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        setError('Location Services Unavailable On This Device - Check In At The Floor Desk');
+        return;
+      }
+
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 15000,
+        });
+      }).catch((geoErr) => {
+        if (geoErr?.code === 1) {
+          throw new Error('Location Permission Denied - Allow Browser GPS Access Or Check In At The Floor Desk');
+        }
+        throw new Error('Could Not Read GPS Signal - Step Closer To The Entrance Or Check In At The Desk');
+      });
+
+      const lat = position?.coords?.latitude;
+      const lng = position?.coords?.longitude;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        throw new Error('Invalid GPS Coordinates Returned - Check In At The Floor Desk');
+      }
+
+      const res = await fetch('/api/commander/waitlist/arrive', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          waitlist_id: targetEntry?.id || undefined,
+          venue_id: Number(venueId),
+          lat,
+          lng,
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (activeVenue.current !== venueId) return;
+      if (res.status === 401) {
+        router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+        return;
+      }
+      if (!res.ok || result?.success === false) {
+        const dist = Number(result?.data?.distance_meters ?? result?.distance_meters);
+        const radius = Number(result?.data?.radius_meters ?? result?.radius_meters ?? 250);
+        if (Number.isFinite(dist) && dist > 0) {
+          throw new Error(
+            `You Are ${Math.round(dist)}m From Venue (${Math.round(radius)}m Geofence) - Step Inside The Poker Room And Retry`
+          );
+        }
+        throw new Error(
+          result?.error?.message
+          || (typeof result?.error === 'string' ? result.error : '')
+          || 'Could Not Verify Geofenced Venue Arrival - Check In At The Desk'
+        );
+      }
+
+      setGeofenceVerified(true);
+      setArrived(true);
+      setSuccess('In-Room Arrival Confirmed');
+      await fetchData();
+    } catch (err) {
+      if (activeVenue.current === venueId) {
+        setError(err?.message || 'Could Not Verify Venue Arrival');
+      }
+    } finally {
+      if (activeVenue.current === venueId) {
+        setGeofenceBusy(false);
+      }
+    }
+  }
+
   async function getAuthToken() {
     // 1. Fast path: smarter-poker-auth (primary key, set by supabase.ts storageKey config)
     try {
@@ -215,6 +387,30 @@ export default function PlayerWaitlistPage() {
   const knownJoined = col => results.some(r => queueKey(r.gameType, r.stakes) === queueKey(col.gameType, col.stakes) && r.status !== 'failed');
   const available = waitlistColumns.filter(col => col.canJoin && !isMyEntry(col.gameType, col.stakes) && !knownJoined(col));
   const retryGames = available.filter(col => results.some(r => r.status === 'failed' && queueKey(r.gameType, r.stakes) === queueKey(col.gameType, col.stakes)));
+
+  // Honor ?game= query preselection when matching an active live game or waitlist column (L-12)
+  const preselectedColumn = (() => {
+    const rawParam = Array.isArray(requestedGameParam) ? requestedGameParam[0] : requestedGameParam;
+    const token = typeof rawParam === 'string' ? rawParam.trim() : '';
+    if (!token || waitlistColumns.length === 0) return null;
+    const lower = token.toLowerCase();
+    const matchedLiveGame = liveGamesList.find((g) => String(g?.id || '').toLowerCase() === lower);
+    const targetKey = matchedLiveGame ? queueKey(matchedLiveGame.game_type, matchedLiveGame.stakes) : null;
+    return waitlistColumns.find((col) => {
+      const colKey = queueKey(col.gameType, col.stakes);
+      if (targetKey && colKey === targetKey) return true;
+      if (String(col.gameId || col.id || '').toLowerCase() === lower) return true;
+      if (colKey.toLowerCase() === lower) return true;
+      if (String(col.label || '').toLowerCase() === lower) return true;
+      if (`${col.gameType}-${col.stakes}`.toLowerCase() === lower) return true;
+      if (String(col.gameType || '').toLowerCase() === lower) return true;
+      return false;
+    }) || null;
+  })();
+
+  const orderedColumns = preselectedColumn
+    ? [preselectedColumn, ...waitlistColumns.filter((c) => c !== preselectedColumn)]
+    : waitlistColumns;
 
   async function joinGames(selection) {
     const games = selection.filter(col => available.includes(col));
@@ -398,6 +594,12 @@ export default function PlayerWaitlistPage() {
         {(() => {
           const activeEntries = myEntries.filter(e => e.status === 'waiting' || e.status === 'called');
           if (activeEntries.length === 0) return null;
+          const calledEntries = activeEntries.filter(e => e.status === 'called');
+          const unverifiedEntry = activeEntries.find(
+            e => !e.arrival_verified_at && (e.is_call_ahead || e.call_ahead || e.signup_method === 'web' || !e.checked_in_at)
+          ) || activeEntries.find(e => !e.arrival_verified_at);
+          const isAllVerified = geofenceVerified || activeEntries.every(e => Boolean(e.arrival_verified_at));
+
           return (
             <div style={S.myEntriesArea}>
               <div style={S.myEntriesHeader}>
@@ -422,12 +624,134 @@ export default function PlayerWaitlistPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Actionable 1-Tap Seat-Call Response Panel */}
+              {calledEntries.map((calledEntry) => {
+                const holdLabel = formatHoldRemaining(calledEntry);
+                return (
+                  <div
+                    key={`call-panel-${calledEntry.id}`}
+                    data-testid={`seat-called-action-panel-${calledEntry.id}`}
+                    style={{
+                      marginBottom: 10,
+                      padding: '12px',
+                      borderRadius: 8,
+                      background: 'rgba(12, 85, 192, 0.22)',
+                      border: '1.5px solid #86DAFF',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: '#F2F7FF' }}>
+                        Seat Ready: {GAME_LABELS[calledEntry.game_type] || calledEntry.game_type} {calledEntry.stakes}
+                      </span>
+                      {holdLabel && (
+                        <span
+                          data-testid={`seat-call-hold-countdown-${calledEntry.id}`}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 800, color: '#86DAFF', fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          <Clock style={{ width: 13, height: 13 }} />
+                          {holdLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 6 }}>
+                      <button
+                        type="button"
+                        data-testid="seat-call-on-my-way-btn"
+                        disabled={Boolean(callActionBusy)}
+                        onClick={() => handleSeatCallAction(calledEntry, 'on_my_way')}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: 6,
+                          border: '1.5px solid #10B981',
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          color: '#10B981',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        On My Way (10m)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="seat-call-slide-back-btn"
+                        disabled={Boolean(callActionBusy)}
+                        onClick={() => handleSeatCallAction(calledEntry, 'slide_back')}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: 6,
+                          border: '1.5px solid #86DAFF',
+                          background: 'rgba(134, 218, 255, 0.12)',
+                          color: '#86DAFF',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Slide Back 2 Spots
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="seat-call-pass-btn"
+                        disabled={Boolean(callActionBusy)}
+                        onClick={() => handleSeatCallAction(calledEntry, 'pass')}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(239, 68, 68, 0.5)',
+                          background: 'rgba(239, 68, 68, 0.12)',
+                          color: '#EF4444',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Pass Seat
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Geofenced GPS Venue Arrival Check-In */}
+              {isAllVerified ? (
+                <div
+                  data-testid="waitlist-geofence-verified-badge"
+                  style={{ ...S.arrivedConfirm, marginBottom: arrived ? 0 : 8 }}
+                >
+                  <CheckCircle style={{ width: 15, height: 15 }} />
+                  <span>In-Room Arrival Confirmed</span>
+                </div>
+              ) : unverifiedEntry ? (
+                <button
+                  type="button"
+                  data-testid="waitlist-geofence-arrive-btn"
+                  onClick={() => handleGeofenceArrival(unverifiedEntry)}
+                  disabled={geofenceBusy || actionBusy}
+                  style={{
+                    ...S.arrivedBtn,
+                    marginBottom: 8,
+                    borderColor: '#22D3EE',
+                    background: 'rgba(34, 211, 238, 0.12)',
+                    color: '#86DAFF',
+                  }}
+                >
+                  {geofenceBusy ? (
+                    <Loader2 style={{ width: 15, height: 15, animation: 'spin 1s linear infinite' }} />
+                  ) : (
+                    <Navigation style={{ width: 15, height: 15 }} />
+                  )}
+                  <span>I&apos;M Here - Verify Venue Arrival</span>
+                </button>
+              ) : null}
+
               {!arrived && (
                 <button onClick={() => updateMyWaitlist(null)} disabled={actionBusy} style={S.arrivedBtn}>
                   I've Arrived
                 </button>
               )}
-              {arrived && (
+              {arrived && !isAllVerified && (
                 <div style={S.arrivedConfirm}>
                   <CheckCircle style={{ width: 14, height: 14 }} />
                   Checked In At The Room
@@ -436,6 +760,28 @@ export default function PlayerWaitlistPage() {
             </div>
           );
         })()}
+
+        {/* ═══ PRESELECTED GAME CALLOUT (?game=) ═══ */}
+        {preselectedColumn && (
+          <div style={{ padding: '8px 16px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 8, border: '1px solid #86DAFF', background: 'rgba(12, 85, 192, 0.2)' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#86DAFF', letterSpacing: '0.8px' }}>Selected Game</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#F2F7FF' }}>{preselectedColumn.label}</div>
+              </div>
+              {preselectedColumn.canJoin && !isMyEntry(preselectedColumn.gameType, preselectedColumn.stakes) && !knownJoined(preselectedColumn) && (
+                <button
+                  type="button"
+                  onClick={() => joinGames([preselectedColumn])}
+                  disabled={joiningAll}
+                  style={{ ...S.joinBtn, width: 'auto', padding: '8px 16px', ...(joiningAll ? S.joinBtnDisabled : {}) }}
+                >
+                  Join Selected Game
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ═══ JOIN ALL BUTTON ═══ */}
         {available.length > 1 && !retryGames.length && (
@@ -466,12 +812,13 @@ export default function PlayerWaitlistPage() {
         ) : (
           <div style={S.columnsArea}>
             <div style={S.columnsGrid}>
-              {waitlistColumns.map((col) => {
+              {orderedColumns.map((col) => {
                 const myEntry = isMyEntry(col.gameType, col.stakes);
                 const isJoining = joiningAll;
+                const isPreselected = preselectedColumn === col;
 
                 return (
-                  <div key={col.label} style={S.column}>
+                  <div key={col.label} style={{ ...S.column, ...(isPreselected ? { borderColor: '#86DAFF', boxShadow: '0 0 18px rgba(134, 218, 255, 0.25)' } : {}) }}>
                     {/* Gold gradient header */}
                     <div style={S.columnHeader}>{col.label}{col.kind === 'interest' && <span style={{ display: 'block', fontSize: 13 }}>Interest List</span>}</div>
 
@@ -546,6 +893,11 @@ export default function PlayerWaitlistPage() {
             </div>
           </div>
         )}
+
+        {/* ═══ SMART GAME-STARTER PLAYER INTEREST POOLS ═══ */}
+        <div style={{ padding: '4px 16px 12px' }}>
+          <GameStarterInterestPoolsCard venueId={venueId} venueName={venue?.name || ''} />
+        </div>
 
         {/* ═══ HOW IT WORKS ═══ */}
         <div style={S.bottomArea}>

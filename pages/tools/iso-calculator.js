@@ -399,7 +399,7 @@ export default function IsoCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Preflop Isolation Spots & Crush Live Limpers Free"
-              description="Bookmark Live Cash Iso-Raise Sizings And Practice Exploitative Preflop Play In 107 Free GTO Games."
+              description="Bookmark Live Cash Iso-Raise Sizings And Practice Exploitative Preflop Play In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/iso-calculator&src=iso-calc"
               secondaryLabel="Sign In"

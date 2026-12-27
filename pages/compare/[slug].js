@@ -20,9 +20,11 @@
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
@@ -34,6 +36,7 @@ import {
   COMPARE_PAGES,
   PLAY_CREDIT_DISCLOSURE,
   PRODUCTS,
+  RECHECKED_NOTE,
   SOURCES_NOTE,
   cellFor,
   compareJsonLd,
@@ -41,6 +44,8 @@ import {
   getComparePage,
   glossaryHref,
   pageSources,
+  relatedComparisons,
+  wasRechecked,
 } from '../../src/content/compare/pages';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
@@ -73,7 +78,7 @@ function ComparePage({ slug }) {
   const roomLabel = useRoomLabel();
   const page = getComparePage(slug);
   const sources = pageSources(page);
-  const related = page.related.map((relatedSlug) => getComparePage(relatedSlug)).filter(Boolean);
+  const related = relatedComparisons(page);
   const linkMesh = resolveCompareLinkMesh(page.slug);
   const editorialDesk = resolveCompareEditorialDesk(page.slug);
 
@@ -237,9 +242,9 @@ function ComparePage({ slug }) {
           </ul>
 
           <SmarterConversionCta
-            eyebrow="Switch To 100% Free Poker Tools"
-            title="Start Using Smarter.Poker Free With Zero Subscriptions"
-            description={`Get 107 Free GTO Training Games, Browser-Native Odds & ICM Calculators, And ${roomLabel} Live Poker Room Listings In One Free Account.`}
+            eyebrow="Free Smarter.Poker Account"
+            title="Start Free On Smarter.Poker"
+            description={`Get 107 GTO Training Games, Browser-Native Odds & ICM Calculators, And ${roomLabel} Live Poker Room Listings In One Free Account.`}
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/training&src=compare-${encodeURIComponent(page.slug)}`}
             secondaryLabel="Browse Free Poker Tools"
@@ -406,8 +411,8 @@ function ComparePage({ slug }) {
           <h2 className="cmp-h2">Related Comparisons</h2>
           <ul className="cmp-related">
             {related.map((item) => (
-              <li key={item.slug}>
-                <Link href={comparePath(item.slug)}>{item.h1}</Link>
+              <li key={item.href}>
+                <Link href={item.href}>{item.label}</Link>
                 <p>{item.description}</p>
               </li>
             ))}
@@ -419,6 +424,7 @@ function ComparePage({ slug }) {
           ) : (
             <p className="cmp-body">{SOURCES_NOTE}</p>
           )}
+          {wasRechecked(page) ? <p className="cmp-body">{RECHECKED_NOTE}</p> : null}
           <ol className="cmp-sources">
             {sources.map((source) => (
               <li key={source.key}>
@@ -436,12 +442,28 @@ function ComparePage({ slug }) {
           />
 
           <div style={{ margin: '24px 0' }}>
+            <AiQuickAnswerBox
+              label="Quick Answer: Verified Comparison Summary (2027)"
+              summary={page.description}
+              links={[
+                { href: '/compare', label: 'All Software Comparisons' },
+                { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+                { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              ]}
+            />
             <SmarterAccountUnlockGate
               variant="dataset-export"
               context="compare-detail"
               redirectPath={comparePath(page.slug)}
             />
           </div>
+
+          <SmarterExitIntentOffer
+            context={`compare-${page.slug}`}
+            redirectPath={comparePath(page.slug)}
+            headline="Before You Go: Try Smarter.Poker Free & Claim 500 Diamonds"
+            subline="Create Your Free Smarter.Poker Account To Save Poker Tools, Live Room Alerts, And Join KINGS CLUB."
+          />
 
           <CitationBacklinkBox
             title={page.h1}

@@ -6,12 +6,14 @@ import { createRouteContext, loadModule, response } from './helpers/api-route-vm
 const user = { id: randomUUID(), role: 'authenticated' };
 
 async function request({ session = { user }, method = 'POST', body = { world: 'poker' },
-  allowed = true, answer = { data: true }, tour = { data: null } } = {}) {
+  allowed = true, answer = { data: true }, tour = { data: null }, countFails = false } = {}) {
   const calls = [];
+  const counted = [];
   const res = response();
   res.end = () => { res.headersSent = true; };
   const db = {
     from: table => {
+      if (table === 'welcome_flow_steps') return { upsert: async (row) => { counted.push({ ...row }); if (countFails) throw new Error('offline'); return {}; } };
       assert.equal(table, 'hub_feature_switches');
       return { select: () => ({ eq: () => ({ maybeSingle: async () => tour }) }) };
     },
@@ -43,7 +45,7 @@ async function request({ session = { user }, method = 'POST', body = { world: 'p
   await route.namespace.default(req, res);
   assert.equal(res.headersSent, true);
   assert.equal(res.headers['Cache-Control'], 'private, no-store');
-  return { res, calls };
+  return { res, calls, counted };
 }
 
 test('Only the live verified account and poker world reach the service RPC', async () => {
@@ -86,4 +88,14 @@ test('A switched-off tour spends nobody\'s first visit, and an unreadable switch
   assert.deepEqual(off.calls, []);
   const unknown = await request({ tour: { data: null, error: {} } });
   assert.equal(unknown.res.statusCode, 200);
+});
+
+// Only the no-code page recorded the step until 2026-12-26, so New Player Screens
+// said 2 tutorials while every referred player past the offer had been given one.
+test('Every tutorial start is counted, whichever page opened it, and a lost count never costs the tutorial', async () => {
+  const played = await request();
+  assert.deepEqual(played.counted, [{ user_id: user.id, step: 'tutorial' }]);
+  assert.deepEqual((await request({ answer: { data: false } })).counted, []);
+  const { res } = await request({ countFails: true });
+  assert.deepEqual(res.body, { admitted: true });
 });

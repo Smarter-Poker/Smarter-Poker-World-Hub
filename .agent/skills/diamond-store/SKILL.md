@@ -10,8 +10,7 @@ Complete store with diamond purchases, VIP subscriptions, and merchandise via St
 
 ## Diamond Economy
 **1 Diamond = $0.01 (1 cent)**
-- No discounts on purchases under $100
-- 5% bonus on purchases of $100 or more
+- Pack bonus: 5% from $25, 10% from $50; a VIP gets 10% on every pack (the better, never both); the first card purchase doubles the base diamonds once per person, up to 2,500 extra, or pays the percentage when that is more. The rules are one database row, `smarter_private.diamond_pack_bonus_terms`; never copy them into code
 
 ## Diamond Bundles
 ```javascript
@@ -113,7 +112,7 @@ export default async function handler(req, res) {
         product_data: {
           name: `${bundle.name} - ${bundle.diamonds + bundle.bonus} Diamonds`,
           description: bundle.bonus > 0
-            ? `${bundle.diamonds} + ${bundle.bonus} bonus diamonds (5% bonus!)`
+            ? `${bundle.diamonds} + ${bundle.bonus} bonus diamonds`
             : `${bundle.diamonds} diamonds`
         },
         unit_amount: Math.round(bundle.price * 100)
@@ -188,6 +187,17 @@ export default async function handler(req, res) {
 }
 ```
 
+### A Failed Diamond Purchase Says Why (2026-12-22)
+
+`diamond_purchases.status = 'failed'` always carries `metadata.failure`
+(`category`: `abandoned`, `declined` or `our_error`; `code`; `message`;
+`source`). Build the patch only with `failedPurchasePatch` from
+`src/lib/store/purchaseFailure.mjs`; never write `status: 'failed'` by hand. An
+expired Checkout Session with no payment attempt is `abandoned`, not a broken
+checkout. The database enforces it once migration `20261223044611` is installed
+(`diamond_purchases_failed_has_reason`; the file waits in `__tests__/fixtures/`), and
+`__tests__/a-failed-purchase-says-why.law.test.mjs` pins it.
+
 ## Database Schema
 ```sql
 -- Purchase history
@@ -257,7 +267,7 @@ $$ LANGUAGE plpgsql;
 /hub/diamond-store
 ├── Diamonds Tab (default)
 │   ├── 8 diamond packages ($1 - $500)
-│   └── 5% bonus on $100+ purchases
+│   └── 5% bonus from $25, 10% from $50, 10% on every pack for a VIP
 ├── VIP Membership Tab
 │   ├── Monthly ($19.99/mo)
 │   ├── Annual ($199.99/yr - save $39.89)

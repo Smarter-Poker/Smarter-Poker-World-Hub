@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { STATE_POKER_LEGALITY, getStatePokerLegality } from '../src/lib/poker-near-me/stateLegality.mjs';
 import { buildLocationPaaQuestions, buildLocationFaqJsonLd } from '../src/lib/seo/locationAeo.mjs';
-import { COMPARE_PAGES, compareRoutes } from '../src/content/compare/pages.js';
+import { CARRIED_COMPARISONS, COMPARE_PAGES, compareRoutes } from '../src/content/compare/pages.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,23 +61,20 @@ describe('GSC / AEO Series 2 - Phase 5: Travel, Landmarks & State Legality Guide
     assert.ok(faqJsonLd.mainEntity.some((item) => item.name === 'Is Poker Legal In Nevada?'));
   });
 
-  it('best-poker-rooms-near-major-airports comparison page is registered with verified facts and schema', () => {
-    const page = COMPARE_PAGES.find((p) => p.slug === 'best-poker-rooms-near-major-airports');
-    assert.ok(page, 'Airport comparison page must exist in COMPARE_PAGES');
-    assert.equal(page.kind, 'best-of');
-    assert.match(page.title, /Airports/);
+  it('the airport comparison is carried by /poker-rooms/near-airport with its verified facts', () => {
+    // Merged 2026-12-23: two pages answered the same search (one-page-per-search.law).
+    const page = CARRIED_COMPARISONS.find((p) => p.slug === 'best-poker-rooms-near-major-airports');
+    assert.ok(page, 'the airport comparison keeps its sourced entry');
     assert.deepEqual(page.table.products, ['southPoint', 'liveMaryland']);
-
-    // Check routes
-    const routes = compareRoutes();
-    assert.ok(routes.includes('/compare/best-poker-rooms-near-major-airports'));
+    assert.ok(!COMPARE_PAGES.some((p) => p.slug === page.slug));
+    assert.ok(!compareRoutes().includes('/compare/best-poker-rooms-near-major-airports'));
   });
 
-  it('PokerNearMeLocationPage links to best-poker-rooms-near-major-airports', () => {
+  it('PokerNearMeLocationPage links to the airport directory', () => {
     const locationPageContent = fs.readFileSync(
       path.join(rootDir, 'src/components/poker-near-me/PokerNearMeLocationPage.jsx'),
       'utf8'
     );
-    assert.match(locationPageContent, /\/compare\/best-poker-rooms-near-major-airports/);
+    assert.match(locationPageContent, /\/poker-rooms\/near-airport/);
   });
 });

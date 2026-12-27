@@ -11,6 +11,7 @@
  * POST   /api/social/pages/games (action=join_waitlist) - Join waitlist
  * POST   /api/social/pages/games (action=leave)         - Leave seat/waitlist
  */
+import { exactEmailPattern } from '../../../../src/lib/security/exactEmailPattern.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -199,7 +200,7 @@ export default async function handler(req, res) {
                       q = q.eq('venue_id', Number(venueIdFilter));
                   }
                   if (email) {
-                      const byEmail = await q.ilike('email', email);
+                      const byEmail = await q.ilike('email', exactEmailPattern(email));
                       if (Array.isArray(byEmail?.data) && byEmail.data.length > 0) return true;
                   }
                   let q2 = getSupabase()

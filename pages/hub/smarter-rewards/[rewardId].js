@@ -144,8 +144,8 @@ export default function RewardDetail({ reward }) {
           <ul>
             <li>Standard Daily Cap: {Number(DAILY_CAP.free).toLocaleString()} Diamonds</li>
             <li>VIP Daily Cap: {Number(DAILY_CAP.vip).toLocaleString()} Diamonds</li>
-            <li>Standard Monthly Cap: {Number(MONTHLY_CAP.free).toLocaleString()} Diamonds</li>
-            <li>VIP Monthly Cap: {Number(MONTHLY_CAP.vip).toLocaleString()} Diamonds</li>
+            <li>Standard 30-Day Cap: {Number(MONTHLY_CAP.free).toLocaleString()} Diamonds</li>
+            <li>VIP 30-Day Cap: {Number(MONTHLY_CAP.vip).toLocaleString()} Diamonds</li>
             <li>
               Hidden-Achievement Monthly Budget: {Number(EASTER_EGG_MONTHLY_CAP).toLocaleString()}{' '}
               Diamonds

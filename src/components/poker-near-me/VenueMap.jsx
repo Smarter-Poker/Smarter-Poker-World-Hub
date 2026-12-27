@@ -1,3 +1,4 @@
+import { localRows } from '../../lib/poker-near-me/localDiscovery.mjs';
 /**
  * Venue Map — Premium US-Only Leaflet Map with Neon Markers
  * ═══════════════════════════════════════════════════════════
@@ -561,7 +562,7 @@ export default function VenueMap({
     // parent state change rebuilt popup HTML for the whole dataset and snapped shut any
     // popup the user had open. Compare a content signature of everything the pins and
     // popups actually display and bail out when nothing meaningful changed.
-    const drawnVenues = (venues || []).filter(function(v) { return v && isVenueMapEligible(v) && !v.hideOnMap; });
+    const drawnVenues = localRows(venues || [], userLocation, radiusMiles ?? "any").filter(function(v) { return v && isVenueMapEligible(v) && !v.hideOnMap; });
     const signature = createPokerVenueContentSignature(drawnVenues, {
       userLocation,
       overrideColor: normalizedUniformColor,
@@ -682,7 +683,9 @@ export default function VenueMap({
         // WIRING FIX: notify the page so it can scroll to and highlight the matching card.
         // Tour stops are excluded (they render as tour cards under a different DOM id),
         // matching how the sibling VenueMapPanel wires its own onVenueSelect.
-        if (!isTourStop && onVenueClickRef.current) onVenueClickRef.current(venue);
+        if (!isTourStop && onVenueClickRef.current && !window.matchMedia?.('(max-width: 720px)').matches) {
+          onVenueClickRef.current(venue);
+        }
       });
 
       if (isTourStop && !clusterTourStops) {
@@ -747,7 +750,7 @@ export default function VenueMap({
   // [VM2 FIX] Added isFavorited and userLocation to deps — missing caused:
   //   - Favorites gold ring never appearing after a favorite action
   //   - Distance/nearest venue not recomputing when GPS location resolves
-  }, [venues, normalizedUniformColor, mapReady, isFavorited, userLocation, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [venues, normalizedUniformColor, mapReady, isFavorited, userLocation, radiusMiles, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update user location marker
   useEffect(() => {

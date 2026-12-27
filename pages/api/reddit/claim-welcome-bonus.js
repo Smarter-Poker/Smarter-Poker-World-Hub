@@ -83,6 +83,14 @@ export default async function handler(req, res) {
       deviceFingerprint,
       userSupabaseFactory: createUserScopedClient,
     });
+    // Paid here, so the welcome cards must not offer the same 500 Diamonds again.
+    // The email form of this page writes the same mark (emailSignupMetadata).
+    if (bonus?.granted && !meta.phone_prompt_dismissed_at) {
+      const { error: markError } = await supabaseAdmin.auth.admin.updateUserById(user.id, {
+        user_metadata: { phone_prompt_dismissed_at: new Date().toISOString() },
+      });
+      if (markError) console.warn('[RedditBonus] Welcome Mark Not Saved:', markError.message);
+    }
     await import('../../../src/lib/push/fastClubJoin.mjs')
         .then(({ afterJoin }) => afterJoin(supabaseAdmin, user.id))
         .catch(() => console.warn('[JoinPush] Dispatch deferred'));

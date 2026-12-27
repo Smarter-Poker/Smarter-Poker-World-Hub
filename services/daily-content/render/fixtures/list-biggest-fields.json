@@ -23,7 +23,7 @@
         "time_sub": "JAN 5",
         "title": "Morning Free Buy",
         "subtitle": "Won by Aurora Vexley",
-        "horse": true,
+        "horse": false,
         "tags": [
           "FREE BUY"
         ],
@@ -46,7 +46,7 @@
         "time_sub": "JAN 7",
         "title": "Midnight Free Buy",
         "subtitle": "Won by Cassia Morrow",
-        "horse": true,
+        "horse": false,
         "tags": [
           "FREE BUY"
         ],
@@ -58,7 +58,7 @@
         "time_sub": "JAN 2",
         "title": "Midday Free Buy",
         "subtitle": "Won by Fenwick Arlo",
-        "horse": true,
+        "horse": false,
         "tags": [
           "FREE BUY"
         ],
@@ -70,7 +70,7 @@
         "time_sub": "JAN 6",
         "title": "40 Chip Bounty Freezeout",
         "subtitle": "Won by Ivo Brannick",
-        "horse": true,
+        "horse": false,
         "tags": [
           "BOUNTY"
         ],
@@ -81,13 +81,13 @@
   },
   "footer": {
     "disclosure": [
-      "Boards include Smarter.Poker horses, our AI players.",
+      "Official Arena Tournament Results. Times Are Central.",
       "Chips are play credits with no cash value. 18+."
     ],
-    "provenance": "PRIVATE DRY RUN · SNAPSHOT FIXTURE-BIGGEST · SYNTHETIC"
+    "provenance": "PRIVATE DRY RUN \u00b7 SNAPSHOT FIXTURE-BIGGEST \u00b7 SYNTHETIC"
   },
   "closing": {
-    "eyebrow": "TONIGHT · 7:00 PM CT",
+    "eyebrow": "TONIGHT \u00b7 7:00 PM CT",
     "title": "NIGHTLY 20K",
     "subtitle": "20,000 CHIP GUARANTEE",
     "detail": "NO-LIMIT HOLD'EM",

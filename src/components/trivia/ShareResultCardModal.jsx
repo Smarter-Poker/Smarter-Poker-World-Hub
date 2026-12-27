@@ -11,6 +11,7 @@ import {
     downloadResultCardAsPng,
     sanitizeCardFilenameBase,
 } from '../../lib/trivia/resultCardDownload.mjs';
+import { triviaRecordFromQuery, triviaSharePath } from '../../lib/trivia/triviaShare.mjs';
 import {
     buildDailyGhostChallengeUrl,
     buildDailyWordleShareBlock,
@@ -90,7 +91,16 @@ export default function ShareResultCardModal({
         });
     }, [diamonds, mode, normalizedGrid, player, score, streak, total, verifiedMatchId, verifiedSessionId, verifiedTournamentRecap]);
 
-    const absoluteCardUrl = useMemo(() => `${origin}${cardUrl}`, [origin, cardUrl]);
+    // The page that shows this result, not the picture file the card is drawn from.
+    const resultPageUrl = useMemo(() => {
+        const record = triviaRecordFromQuery({
+            match: verifiedMatchId,
+            tournament: verifiedTournamentRecap?.tournamentId,
+            entry: verifiedTournamentRecap?.entryId,
+            session: verifiedSessionId,
+        });
+        return record ? `${origin}${triviaSharePath(record)}` : shareUrl;
+    }, [origin, shareUrl, verifiedMatchId, verifiedSessionId, verifiedTournamentRecap]);
     const isDailyGhostEligible = mode === 'daily' && Boolean(verifiedSessionId);
     const dailyGhostUrl = useMemo(
         () => (isDailyGhostEligible ? buildDailyGhostChallengeUrl({ sessionId: verifiedSessionId, origin }) : null),
@@ -116,9 +126,9 @@ export default function ShareResultCardModal({
             diamonds,
             streak,
             grid: normalizedGrid,
-            url: isVerifiedCard ? absoluteCardUrl : shareUrl,
+            url: resultPageUrl,
         });
-    }, [absoluteCardUrl, diamonds, elapsedSeconds, isVerifiedCard, mode, normalizedGrid, origin, score, shareUrl, streak, total, verifiedSessionId]);
+    }, [diamonds, elapsedSeconds, mode, normalizedGrid, origin, resultPageUrl, score, streak, total, verifiedSessionId]);
 
     useEffect(() => {
         setImageState('loading');
@@ -157,7 +167,7 @@ export default function ShareResultCardModal({
             return;
         }
         try {
-            await navigator.clipboard.writeText(absoluteCardUrl);
+            await navigator.clipboard.writeText(resultPageUrl);
             setLinkCopyState('copied');
             scheduleReset('link', setLinkCopyState);
         } catch {
@@ -172,7 +182,7 @@ export default function ShareResultCardModal({
                 await navigator.share({
                     title: 'Smarter.Poker Trivia Result',
                     text: shareText,
-                    url: isVerifiedCard ? absoluteCardUrl : shareUrl,
+                    url: resultPageUrl,
                 });
                 setShareState('shared');
                 scheduleReset('share', setShareState);

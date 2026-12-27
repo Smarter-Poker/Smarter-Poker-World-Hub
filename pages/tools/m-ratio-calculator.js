@@ -467,7 +467,7 @@ export default function MRatioCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save M-Ratio Thresholds & Drill Short-Stack MTTs Free"
-              description="Bookmark Harrington Zone Playbooks And Practice Push/Fold & Re-Steal Spots In 107 Free GTO Games."
+              description="Bookmark Harrington Zone Playbooks And Practice Push/Fold & Re-Steal Spots In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/m-ratio-calculator&src=m-ratio"
               secondaryLabel="Sign In"

@@ -2,7 +2,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { rpcRefusalMessage } from '../../../src/lib/videoRightsRefusal.mjs';
-import { VIDEO_RIGHTS_ACTIONS, UUID_RE, bearerToken, boundedText } from '../../../src/lib/videoRightsContract.mjs';
+import { VIDEO_CREATOR_ACTIONS, UUID_RE, bearerToken, boundedText } from '../../../src/lib/videoRightsContract.mjs';
 import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 
 let adminClient;
@@ -42,8 +42,8 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ success: true, ownerId: user.id, claims: claims.data || [], submissions: submissions.data || [], cases: cases.data || [], attributions: attributions.data || [], attribution_requests: attributionRequests.data || [], clip_reviews: candidates });
     }
-    const action = boundedText(req.body?.action, 40), fn = VIDEO_RIGHTS_ACTIONS[action];
-    if (!['submit_claim', 'reserve_upload', 'submit_submission', 'request_attribution_update', 'review_clip', 'request_takedown'].includes(action) || (action !== 'reserve_upload' && !fn)) return res.status(400).json({ success: false, error: 'Unsupported creator action' });
+    const action = boundedText(req.body?.action, 40), fn = VIDEO_CREATOR_ACTIONS[action];
+    if (action !== 'reserve_upload' && !Object.hasOwn(VIDEO_CREATOR_ACTIONS, action)) return res.status(400).json({ success: false, error: 'Unsupported creator action' });
     const operationId = String(req.body?.operationId || '');
     if (!UUID_RE.test(operationId)) return res.status(400).json({ success: false, error: 'Valid operation identity required' });
     if (action === 'reserve_upload') {

@@ -1,3 +1,4 @@
+import { savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 /**
  * NearMeNowFeed.jsx — Feature #10: "Near Me Now" Live Feed
  * Real-time scrolling feed combining live games, check-ins, tournament starts, and promotions.
@@ -23,7 +24,7 @@ const TYPE_COLORS = {
     promotion: { bg: 'rgba(90,169,255,0.1)', border: 'rgba(90,169,255,0.3)', text: '#5aa9ff', label: 'Promotion' },
 };
 
-const RADIUS_OPTIONS = [10, 25, 50, 100];
+const RADIUS_OPTIONS = [10, 25, 50, 100, 150];
 
 // How far ahead a tournament start counts as "upcoming" for this feed.
 const TOURNAMENT_LOOKAHEAD_MIN = 6 * 60;
@@ -120,6 +121,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
     const [feedItems, setFeedItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [radius, setRadius] = useState(50);
+    useEffect(() => { const scope = savedDiscovery(); if (scope) setRadius(scope.radius); }, []);
     const [filter, setFilter] = useState('all');
     const refreshRef = useRef(null);
     const abortRef = useRef(null);
@@ -157,7 +159,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
     // Distance filter helper
     const isWithinRadius = useCallback((venue) => {
         const dist = computeDistance(venue);
-        if (dist === null) return true; // show all if no GPS
+        if (dist === null) return false;
         return dist <= radius;
     }, [computeDistance, radius]);
 

@@ -1,3 +1,4 @@
+import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -190,6 +191,7 @@ export default function CommanderClaimVenuePage() {
 
       <SkipToMainLink />
       <UniversalHeader pageDepth={2} />
+      <PokerNearMeFamilyNav />
 
       <main
         id="main-content"

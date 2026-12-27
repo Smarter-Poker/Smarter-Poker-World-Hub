@@ -1,3 +1,4 @@
+import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * DAILY TOURNAMENTS - Find poker tournaments happening today
  * Live data from venue_daily_tournaments — VENUE_COUNT_LABEL venues, several thousand served rows
@@ -683,8 +684,16 @@ export default function DailyTournaments() {
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
+    const [userLocation, setUserLocation] = useState(null); // { lat, lng }
+    const [gpsStatus, setGpsStatus] = useState('idle'); // idle | requesting | granted | denied
+    const [distanceFilter, setDistanceFilter] = useState('all'); // 'all' | '25' | '50' | '100' | '250'
     const swrParams = useMemo(() => {
         const p = new URLSearchParams({ day: selectedDay, compact: '1' });
+        if (userLocation && distanceFilter !== 'all') {
+            p.set('lat', String(userLocation.lat));
+            p.set('lng', String(userLocation.lng));
+            p.set('radius', distanceFilter);
+        }
         const effState = selectedState?.abbr || smartSearchParsed?.stateCode || null;
         if (effState) p.set('state', effState);
         if (selectedType) p.set('type', selectedType);
@@ -707,9 +716,10 @@ export default function DailyTournaments() {
             if (tabDate) p.set('exact_date', tabDate);
         }
         return p;
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow, smartSearchParsed]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow, smartSearchParsed, userLocation, distanceFilter]);
 
-    const offlineCacheKey = selectedDay ? `daily_tournaments:${swrParams.toString()}` : null;
+    // Do not persist GPS coordinates in offline cache keys.
+    const offlineCacheKey = selectedDay && !swrParams.has('lat') ? `daily_tournaments:${swrParams.toString()}` : null;
     const [offlineDailyFallback, setOfflineDailyFallback] = useState(null);
     const hydrateVenueMetaPayload = useCallback((d) => {
         if (!d || !Array.isArray(d.tournaments) || !d.venueMeta || typeof d.venueMeta !== 'object') return d;
@@ -842,9 +852,7 @@ export default function DailyTournaments() {
     // ── GPS / Distance Filter ─────────────────────────────────────────────
     // [P1-B FIX] Moved above clearFilters — useState setters must be declared before
     // being referenced in non-hook code (clearFilters calls setDistanceFilter at runtime).
-    const [userLocation, setUserLocation] = useState(null); // { lat, lng }
-    const [gpsStatus, setGpsStatus] = useState('idle'); // idle | requesting | granted | denied
-    const [distanceFilter, setDistanceFilter] = useState('all'); // 'all' | '25' | '50' | '100' | '250'
+
 
     const clearFilters = () => {
         setSelectedState(null);
@@ -866,29 +874,34 @@ export default function DailyTournaments() {
 
     // Request GPS — triggered when user picks a distance
     const handleDistanceChange = (val) => {
-        if (val === 'all') { setDistanceFilter('all'); return; }
-        if (userLocation) { setDistanceFilter(val); return; }
+        setDistanceFilter(val);
+        if (val === 'all' || userLocation) return;
         if (typeof navigator !== 'undefined' && navigator.geolocation) {
             setGpsStatus('requesting');
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
                     setGpsStatus('granted');
-                    setDistanceFilter(val);
                 },
                 () => {
                     setGpsStatus('denied');
-                    setDistanceFilter('all');
                 },
                 { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
             );
         } else {
-            setDistanceFilter('all');
+            setGpsStatus('denied');
         }
     };
 
     // Auto-request GPS on mount (silent — just pre-fetches for when user picks a distance)
     useEffect(() => {
+        const scope = savedDiscovery();
+        if (scope) {
+            setUserLocation(scope);
+            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            return;
+        }
+
         if (typeof navigator === 'undefined' || !navigator.geolocation) return;
         navigator.geolocation.getCurrentPosition(
             (pos) => {
@@ -931,6 +944,7 @@ export default function DailyTournaments() {
             });
         }
         const distanceMap = new Map();
+        if (distanceFilter !== 'all' && !userLocation) return [];
         if (distanceFilter !== 'all' && userLocation) {
             // Compute all distances once
             list.forEach(t => {
@@ -940,7 +954,7 @@ export default function DailyTournaments() {
             });
             const maxMiles = parseInt(distanceFilter, 10);
             list = list.filter(t => {
-                if (!distanceMap.has(t)) return true; // no coords = keep (same as before)
+                if (!distanceMap.has(t)) return false;
                 return distanceMap.get(t) <= maxMiles;
             });
         }
@@ -1401,10 +1415,15 @@ export default function DailyTournaments() {
                         >
                             <option value="all">Any Distance</option>
                             <option value="25">Within {formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
+                            <option value="10">Within 10 Miles</option>
+                            <option value="150">Within 150 Miles</option>
                             <option value="50">Within {formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
                             <option value="100">Within {formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
                             <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>
                         </select>
+                        {distanceFilter !== 'all' && !userLocation && (
+                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                        )}
 
                         <a
                             href={`webcal://smarter.poker/api/poker/calendar-feed?${selectedState ? `state=${encodeURIComponent(selectedState.abbr)}&` : ''}day=${encodeURIComponent((selectedDay || 'all').toLowerCase())}`}

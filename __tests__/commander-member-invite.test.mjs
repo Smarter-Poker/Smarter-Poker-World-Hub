@@ -264,7 +264,7 @@ test('resolve API returns valid preview with Cache-Control: no-store and omits s
     ok: true,
     status: 'valid',
     club: { id: 77, name: 'Austin Card House', city: 'Austin', state: 'TX' },
-    member: { firstName: 'Jordan', emailHint: 'j***@example.com', email: 'jordan.player@example.com' },
+    member: { firstName: 'Jordan', emailHint: 'j***@example.com' },
     alreadyLinked: false,
   });
   // Verify PII is never leaked

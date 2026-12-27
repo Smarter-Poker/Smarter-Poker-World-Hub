@@ -46,7 +46,6 @@ import {
     isVipIntroSubscription,
     vipFullPriceRenewalDecision,
 } from '../../../src/lib/store/vipIntroOffer.mjs';
-import { isVipComebackSubscription } from '../../../src/lib/store/vipComebackOffer.mjs';
 const {
     inspectStripeRuntime,
     isProductionRuntime,
@@ -385,9 +384,7 @@ export default async function handler(req, res) {
         //        proration would credit "unused time" at the $20 price for a
         //        month that cost $1 (see vipIntroOffer.mjs). Read from Stripe,
         //        never inferred; an unreadable history is unknown, not open.
-        //        A comeback-price subscription ($10 first month) is the same
-        //        case and follows the same rule.
-        if (isVipIntroSubscription(live) || isVipComebackSubscription(live)) {
+        if (isVipIntroSubscription(live)) {
             let paidInvoices = null;
             try {
                 paidInvoices = await stripe.invoices.list({

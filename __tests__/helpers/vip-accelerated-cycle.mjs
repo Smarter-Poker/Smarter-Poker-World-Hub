@@ -3,7 +3,7 @@
 // unrelated wallet rails use stand-ins. Claims, projection and settlement are SQL.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { compileFunction } from 'node:vm';
@@ -26,7 +26,7 @@ const identifier = name => {
 
 // Small PostgREST transport for the isolated test database. Never connect to a
 // configured database. Use the service connection for every business RPC.
-function transport(admin, worker) {
+export function transport(admin, worker) {
   return {
     async rpc(name, args) {
       const params = Object.keys(args).map((k, i) => identifier(k) + ' => $' + (i + 1));
@@ -43,8 +43,13 @@ function transport(admin, worker) {
       return {
         select() { return this; },
         abortSignal() { return this; },
-        eq(k, v) { filters.push(identifier(k) + '=' + bind(v)); return this; },
+        eq(k, v) {
+          const path = /^([a-z_]+)->>([a-z_]+)$/.exec(k);
+          filters.push((path ? identifier(path[1]) + "->>'" + path[2] + "'" : identifier(k)) + '=' + bind(v));
+          return this;
+        },
         like(k, v) { filters.push(identifier(k) + ' LIKE ' + bind(v)); return this; },
+        is(k, v) { assert.equal(v, null); filters.push(identifier(k) + ' IS NULL'); return this; },
         in(k, values) {
           const key = k === 'data->>dedupe_key' ? "data->>'dedupe_key'" : identifier(k);
           filters.push(key + '=ANY(' + bind(values) + ')');
@@ -94,6 +99,14 @@ async function install(admin, read, club) {
     return file.slice(start).match(/^[\s\S]*?AS (\$[a-z_]*\$)[\s\S]*?\1;/i)[0];
   };
   await admin.query(events.slice(events.indexOf('CREATE TABLE'), events.indexOf('CREATE UNIQUE INDEX')));
+  const kept = read(readdirSync(new URL('../../supabase/migrations/', import.meta.url))
+    .find((name) => /^\d{14}_a_failed_stripe_event_keeps_its_row\.sql$/.test(name)));
+  await admin.query(kept.slice(kept.indexOf('ALTER TABLE public.stripe_webhook_events'),
+    kept.indexOf('DO $post$')));
+  const named = read(readdirSync(new URL('../../supabase/migrations/', import.meta.url))
+    .find((name) => /^\d{14}_a_failed_stripe_event_names_its_invoice\.sql$/.test(name)));
+  await admin.query(named.slice(named.indexOf('ALTER TABLE public.stripe_webhook_events'),
+    named.indexOf('DO $post$')));
   await admin.query(`
     ALTER TABLE profiles ADD COLUMN email text DEFAULT 'member@example.invalid',
       ADD COLUMN vip_lifetime_card_purchase_id uuid, ADD COLUMN lifetime_vip_since timestamptz;
@@ -134,7 +147,7 @@ async function install(admin, read, club) {
   `);
 }
 
-function loadWebhook(db, stripe, emails, alerts) {
+export function loadWebhook(db, stripe, emails, alerts) {
   const file = new URL('../../pages/api/store/webhooks/stripe.js', import.meta.url);
   const require = createRequire(file);
   const imports = specifier => {
@@ -149,7 +162,8 @@ function loadWebhook(db, stripe, emails, alerts) {
       ...require(specifier), recordOperationalAlerts: async entries => { alerts.push(entries); return []; },
     };
     if (specifier.endsWith('/capiServer.mjs')) return { claimMetaConversionReceipt: async () => ({ duplicate: true }) };
-    if (specifier.endsWith('/vipGiftStripe')) return { settleVipGift: async () => false };
+    if (specifier.endsWith('/vipGiftStripe')) return {
+      settleVipGift: async () => false, reverseVipGift: async () => false, expireVipGift: async () => false };
     if (/\/(relayTicket.js|conversionsApi.mjs|printfulFulfillment)$/.test(specifier)) return {};
     return require(specifier);
   };

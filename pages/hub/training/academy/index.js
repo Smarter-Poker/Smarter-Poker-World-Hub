@@ -19,7 +19,6 @@ import { academyCourseOrder } from '../../../../src/lib/academy/courseOrder.mjs'
  */
 
 import { CHAPTER_NAMES as PHASE_NAMES, courseContinuation, lastPractice } from '../../../../src/lib/academy/courseContinuation.mjs';
-import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -94,7 +93,6 @@ import {
 import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
 import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
 import desk from '../../../../src/components/training/academy/AcademyCourseDesk.module.css';
-import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import AcademyDiamondRewardsCard from '../../../../src/components/training/academy/AcademyDiamondRewardsCard';
@@ -102,6 +100,11 @@ import AcademySeoGeoAeoSection from '../../../../src/components/training/academy
 import { cardAccessibleName } from '../../../../src/components/training/academy/cardAccessibleName.mjs';
 import { academyScrollBehavior } from '../../../../src/components/training/academy/reducedMotion.mjs';
 
+// Only the Practice tab deals the introductory hand.
+const AcademyFirstHand = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyFirstHand'),
+  { loading: () => <p role="status">Loading Your First Hand</p> }
+);
 const AcademyHeroInstantHook = dynamic(
   () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
   { ssr: false }
@@ -118,6 +121,9 @@ const AcademySpotReport = dynamic(
 // The static page wrapper matches PageTransition disableInitialAnimation
 // without shipping unused framer-motion JS in the Academy command center bundle.
 const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
+// This panel only mounts on the chapters tab. Keep its progress logic out
+// of the initial home bundle while retaining server rendering on deep links.
+const FirstTablePath = dynamic(() => import('../../../../src/components/training/academy/FirstTablePath'));
 const AcademyVideoLibrarySection = dynamic(
   () => import('../../../../src/components/training/academy/AcademyVideoLibrarySection'),
   { ssr: false }

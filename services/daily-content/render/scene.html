@@ -201,9 +201,8 @@ window.__meta = { template: TPL, duration_s: DUR, main_end: MAIN_END, closing_at
 
 const monoOf = e => esc((e.monogram || String(e.name || '?').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('') || '?').toUpperCase().slice(0, 3));
 const avatarHTML = e => e.avatar ? `<img src="${esc(e.avatar)}" onerror="this.outerHTML='<div class=&quot;mono&quot;>${monoOf(e)}</div>'">` : `<div class="mono">${monoOf(e)}</div>`;
-const HORSE = '<span class="horse" data-badge="horse"><b>&#9822;</b>HORSE</span>';
 const STAFF = '<span class="staff" data-badge="staff">STAFF</span>';
-const badges = e => (e.horse ? HORSE : '') + (e.staff ? STAFF : '');
+const badges = e => (e.staff ? STAFF : '');
 const valText = v => typeof v === 'number' ? fmt(v) : esc(v ?? '');
 const countUp = (el, p) => { const v = el.dataset.v; if (v !== undefined && v !== '' && !isNaN(Number(v))) el.textContent = fmt(Number(v) * p); };
 

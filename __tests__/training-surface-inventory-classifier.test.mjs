@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -17,8 +17,17 @@ const classificationFor = (file, name) =>
     (entry) => entry.file === file && entry.name === name,
   );
 
-test('live Training inventory has no unresolved marker or function review', () => {
+// The inventory calls a function "unwired" when nothing names it, tests included,
+// so this one answer needs every test. Every pull request has them (required:
+// Browser: build contracts, and CHECK 24). Vercel's upload does not: it holds only
+// the tests the build runs (.vercelignore), and there this could not tell.
+const WHOLE_TEST_TREE = existsSync(join(ROOT, '__tests__/a-test-is-not-uploaded-unless-the-build-runs-it.law.test.mjs'));
+
+test('live Training inventory has no unresolved marker review', () => {
   assert.equal(inventory.counts.markerPhaseReview, 0);
+});
+
+test('live Training inventory has no unresolved function review', { skip: !WHOLE_TEST_TREE && 'Vercel upload: most tests are not here, and each pull request judged this' }, () => {
   assert.equal(inventory.counts.functionPhaseReview, 0);
 });
 

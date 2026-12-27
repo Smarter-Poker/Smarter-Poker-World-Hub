@@ -84,16 +84,19 @@ export default async function handler(req, res) {
                   const templateData = {
                       club_id: clubId,
                       name: name.trim().slice(0, 60),
-                      game_variant: config.game_variant || 'nlh',
                       game_type: config.game_type || 'cash',
-                      small_blind: parseFloat(config.small_blind) || 1,
-                      big_blind: parseFloat(config.big_blind) || 2,
-                      ante: parseFloat(config.ante) || 0,
-                      min_buy_in: parseFloat(config.min_buy_in) || 40,
-                      max_buy_in: parseFloat(config.max_buy_in) || 200,
-                      max_players: parseInt(config.max_players) || 9,
-                      action_time_seconds: parseInt(config.action_time_seconds) || 30,
-                      settings: config.settings || {},
+                      // table_templates keeps the table's settings in one config document.
+                      config: {
+                          game_variant: config.game_variant || 'nlh',
+                          small_blind: parseFloat(config.small_blind) || 1,
+                          big_blind: parseFloat(config.big_blind) || 2,
+                          ante: parseFloat(config.ante) || 0,
+                          min_buy_in: parseFloat(config.min_buy_in) || 40,
+                          max_buy_in: parseFloat(config.max_buy_in) || 200,
+                          max_players: parseInt(config.max_players, 10) || 9,
+                          action_time_seconds: parseInt(config.action_time_seconds, 10) || 30,
+                          settings: config.settings || {},
+                      },
                       created_by: user.id,
                   };
 

@@ -29,12 +29,12 @@ export const READER_EXTRAS_ES = Object.freeze({
         title: 'Los Cuatro Palos',
         body: 'Hay cuatro palos, y cada uno de los 13 valores aparece una vez en cada palo: 13 valores por 4 palos dan 52 cartas. Estas cuatro cartas son todas reinas. El palo solo te dice cuál reina tienes. En Hold’em ningún palo vale más que otro, así que estas cuatro reinas son iguales.',
         examples: [
-          { label: 'Picas, corazones, diamantes, tréboles', note: 'Usa las formas para leer ♠ como picas, ♥ como corazones, ♦ como diamantes y ♣ como tréboles. Un corazón y un diamante son rojos, así que lee la forma, no el color. Los palos solo importan cuando se juntan cinco cartas de un mismo palo, una mano que conocerás en el Curso 1.2.' },
+          { label: 'Picas, corazones, diamantes, tréboles', note: 'Usa las formas para leer ♠ como picas, ♥ como corazones, ♦ como diamantes y ♣ como tréboles. En una baraja tradicional los corazones y los diamantes son rojos. Fíjate en la forma del símbolo. En el Curso 1.2 aprenderás a reconocer cinco cartas del mismo palo.' },
         ],
       },
       {
         title: 'Tus Cartas Y El Tablero',
-        body: 'Cada jugador recibe dos cartas privadas, llamadas cartas propias. Solo tú ves las tuyas. Luego el repartidor pone boca arriba cinco cartas comunitarias en el centro de la mesa, llamadas el tablero. Cualquier jugador que siga en la mano puede usar el tablero.',
+        body: 'En Hold’em recibes dos cartas privadas. Las cartas comunitarias forman el tablero. Si la mano continúa, el flop trae tres cartas comunitarias. El turn agrega una y el river otra. Solo entonces se ven las cinco cartas del tablero.',
         examples: [
           { label: 'Tus dos cartas privadas' },
           { label: 'El flop muestra tres cartas comunitarias' },
@@ -53,7 +53,7 @@ export const READER_EXTRAS_ES = Object.freeze({
       },
       {
         title: 'Las Manos Se Ordenan En Una Escala',
-        body: 'No todas las manos de cinco cartas son iguales. Las manos de póker se ordenan en una escala de la más débil a la más fuerte, y gana la mano que está más arriba. Este es el primer escalón: un par, que son dos cartas del mismo valor. Cualquier par le gana a una mano sin par. El Curso 1.2 enseña la escala completa, un escalón a la vez.',
+        body: 'No todas las manos de cinco cartas son iguales. Las manos de póker se ordenan en una escala de la más débil a la más fuerte, y gana la mano que está más arriba. Este es el primer escalón: un par, que son dos cartas del mismo valor. Un par le gana a carta alta, la categoría más baja. El Curso 1.2 enseña la escala completa, un escalón a la vez.',
         examples: [
           { label: 'Un par de nueves', note: 'El nueve de picas y el nueve de corazones tienen el mismo valor, así que forman un par. El rey, el seis y el dos ocupan los otros tres lugares de la mano de cinco cartas.' },
         ],

@@ -46,6 +46,8 @@ export function startResponse(request) {
     android,
     intentUrl: detected.inApp && android ? chromeIntentUrl(pageUrl) : '',
     pageUrl,
+    // Back from Google or Facebook: the page is covered until the opening has played.
+    claiming: request.nextUrl.searchParams?.get('claim') === '1',
     signupHref: `/start/signup${search}`,
     supabaseUrl: String(process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL_FALLBACK).trim(),
     supabaseKey: resolveAnonKey(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY).key,

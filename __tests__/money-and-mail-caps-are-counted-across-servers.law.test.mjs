@@ -152,6 +152,7 @@ async function emailCall(db, body, { sends = [], method = 'POST' } = {}) {
             seedKingsClubAdOffer: async () => ({ seeded: false }),
             attemptKingsClubAdOfferAutoPayout: async () => ({ ok: false }),
             lookupNextKingsClub35Tournament: async () => null,
+            sendDuplicateAccountDenialMessengerNotice: async () => ({ sent: false }),
         },
         frontDoorGate: gateModule,
         crossServerCaps: capsModule,

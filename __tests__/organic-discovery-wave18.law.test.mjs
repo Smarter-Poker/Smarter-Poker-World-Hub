@@ -82,13 +82,15 @@ test('Law 1: 5 Wave 18 Commercial "Best Free [Category]" Hubs Carry Full Schema,
 });
 
 test('Law 2: 5 New Head-To-Head Competitor Pages & Expanded Organization sameAs/knowsAbout', async () => {
-  const { COMPARE_PAGES } = await import('../src/content/compare/pages.js');
+  const { CARRIED_COMPARISONS, COMPARE_PAGES } = await import('../src/content/compare/pages.js');
   const slugSet = new Set(COMPARE_PAGES.map((p) => p.slug));
 
   for (const slug of WAVE18_VERSUS_SLUGS) {
     assert.ok(slugSet.has(slug), `COMPARE_PAGES must include ${slug}`);
   }
-  assert.ok(COMPARE_PAGES.length >= 43, `Expected >= 43 COMPARE_PAGES, got ${COMPARE_PAGES.length}`);
+  // Seven were merged into pages that answer the same search (one-page-per-search.law).
+  const comparisons = COMPARE_PAGES.length + CARRIED_COMPARISONS.length;
+  assert.ok(comparisons >= 43, `Expected >= 43 comparisons, got ${comparisons}`);
 
   const gtoWizard = COMPARE_PAGES.find((p) => p.slug === 'smarter-poker-vs-gto-wizard');
   assert.ok(gtoWizard, 'smarter-poker-vs-gto-wizard must exist');

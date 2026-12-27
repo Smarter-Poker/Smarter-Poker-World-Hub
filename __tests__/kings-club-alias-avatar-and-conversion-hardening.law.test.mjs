@@ -42,8 +42,8 @@ test('Law A: Step 2 avatar options all exist on disk in public/avatars/free and 
     const abs = path.join(ROOT, 'public', opt.url.replace(/^\//, ''));
     assert.equal(fs.existsSync(abs), true, `avatar asset must exist on disk: ${opt.url}`);
   }
-  assert.equal(isValidSignupAvatarUrl('https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/a.jpg'), true);
-  for (const bad of ['javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'http://evil.test/a.png', '//evil.test/a.png', '/avatars/free/../../etc/passwd', '/avatars/free/bad name.webp']) {
+  // A signup Poker Avatar is library art only (2026-12-22): no https URL of any host.
+  for (const bad of ['https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/a.jpg', 'https://lh3.googleusercontent.com/a/ACg8ocX=s96-c', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'http://evil.test/a.png', '//evil.test/a.png', '/avatars/free/../../etc/passwd', '/avatars/free/bad name.webp']) {
     assert.equal(isValidSignupAvatarUrl(bad), false, `must reject unsafe avatar URL: ${bad}`);
     assert.equal(sanitizeSignupAvatarUrl(bad), null);
   }
@@ -53,7 +53,7 @@ test('Law A: Step 2 avatar options all exist on disk in public/avatars/free and 
   assert.equal(isPlaceholderPlayerUsername('RiverShark99'), false);
 });
 
-test('Law B: socialProfileValues persists chosen avatarUrl into both avatar_url and arena_avatar_url and rejects invalid schemes', () => {
+test('Law B: socialProfileValues persists the chosen avatarUrl as the Poker Avatar, leaves the social photo alone, and rejects invalid schemes', () => {
   const base = {
     birthMonth: '04',
     birthYear: '1990',
@@ -65,9 +65,10 @@ test('Law B: socialProfileValues persists chosen avatarUrl into both avatar_url 
   };
   const withAvatar = socialProfileValues({ ...base, avatarUrl: '/avatars/free/shark.webp' });
   assert.equal(withAvatar.error, undefined);
-  assert.equal(withAvatar.profile.avatar_url, '/avatars/free/shark.webp');
+  assert.equal('avatar_url' in withAvatar.profile, false, 'the social profile photo is not overwritten');
   assert.equal(withAvatar.profile.arena_avatar_url, '/avatars/free/shark.webp');
-  assert.equal(withAvatar.metadata.avatar_url, '/avatars/free/shark.webp');
+  assert.equal('avatar_url' in withAvatar.metadata, false);
+  assert.equal(withAvatar.metadata.arena_avatar_url, '/avatars/free/shark.webp');
 
   const badAvatar = socialProfileValues({ ...base, avatarUrl: 'javascript:alert(1)' });
   assert.match(badAvatar.error, /Valid Poker Avatar/);
@@ -76,6 +77,7 @@ test('Law B: socialProfileValues persists chosen avatarUrl into both avatar_url 
   const omitted = socialProfileValues(base);
   assert.equal(omitted.error, undefined);
   assert.equal(omitted.profile.avatar_url, undefined);
+  assert.equal(omitted.profile.arena_avatar_url, undefined);
 });
 
 test('Law C: buildEscapeSignupUrl preserves invite code and non-PII UTM params while stripping PII', () => {

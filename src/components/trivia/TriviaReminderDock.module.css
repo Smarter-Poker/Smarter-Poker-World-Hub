@@ -1,0 +1,14 @@
+/* Above the fixed footer, whose measured height BottomNavBar publishes as
+   --sp-footer-height (home indicator included). Below dialogs. */
+.dock {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(max(var(--sp-footer-height, 0px), env(safe-area-inset-bottom, 0px)) + 8px);
+  z-index: 890;
+  max-width: 560px;
+  margin: 0 auto;
+  /* The bar itself is slightly see-through; the page's words must not be. */
+  border-radius: 10px;
+  background: #0a1829;
+}

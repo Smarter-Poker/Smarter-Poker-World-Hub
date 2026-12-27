@@ -7,6 +7,7 @@
  * #SMARTERDESIGN layout, strict Title Case, zero em/en dashes.
  */
 
+import { TRAINING_FREE_LEVELS, vipOrPassSentence } from '../../../../src/content/product/passes.mjs';
 import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
 import { reviewedGameId, trainingTruthClassificationForGame } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
@@ -110,10 +111,10 @@ function buildSeoDescription(game, config) {
   const leadMinimal = `Train ${name} Free On Smarter.Poker.`;
 
   const suffixes = [
-    'Instant Solver Frequencies, EV Verdicts, And Zero Subscriptions Forever.',
-    'Instant Solver Feedback, EV Verdicts, And Zero Monthly Subscriptions.',
-    'Instant Solver Feedback, EV Verdicts, Zero Subscriptions.',
-    'Instant Solver Feedback And EV Verdicts At $0 Forever.',
+    'Instant Solver Frequencies, EV Verdicts, And Levels 1 To 3 Free.',
+    'Instant Solver Feedback, EV Verdicts, And Levels 1 To 3 Free.',
+    'Instant Solver Feedback, EV Verdicts, Levels 1 To 3 Free.',
+    'Instant Solver Feedback. Levels 1 To 3 Are Free.',
     'Instant Solver Grading And EV Verdicts Free Online.',
     'Instant Solver Feedback And EV Verdicts Free.',
     'Instant Solver Grading Free In Any Browser.',
@@ -121,11 +122,11 @@ function buildSeoDescription(game, config) {
     'Free Solver Grading In Any Browser.',
     'Instant Solver EV Feedback Free.',
     'Free Solver Feedback Online.',
-    '100% Free Solver Grading.',
+    'Levels 1 To 3 Free.',
     'Free In Any Browser.',
-    'Free At $0 Forever.',
+    'Levels 1 To 3 Free.',
     'Play Free Online.',
-    '100% Free.',
+    'Start Free.',
     '',
   ];
 
@@ -167,7 +168,7 @@ function buildMasteryBullets(game, config) {
   };
   const bullet2 = categoryDetail[category] || 'Build Repeatable GTO Decision Trees Backed By Exact Equity And Range Construction.';
 
-  const bullet3 = `Instant Grading: Measure EV Loss And Frequency Accuracy On Every ${name} Hand Powered By The ${engineLabel} At $0 Forever.`;
+  const bullet3 = `Instant Grading: Measure EV Loss And Frequency Accuracy On Every ${name} Hand Powered By The ${engineLabel}`;
   return [bullet1, bullet2, bullet3];
 }
 
@@ -186,7 +187,7 @@ function buildFaqs(game, config) {
     },
     {
       q: `Is The ${name} Poker Training Drill Free To Play Online?`,
-      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser With Zero Monthly Subscription Required.`,
+      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser. Levels 1 To ${TRAINING_FREE_LEVELS} Are Free With An Account; Higher Levels Need ${vipOrPassSentence('gto_training')}.`,
     },
     {
       q: `How Should I Review Mistakes After Completing ${name}?`,
@@ -377,7 +378,7 @@ export default function DrillBriefingPage({ game, config, related }) {
                 padding: '3px 10px',
               }}
             >
-              100% Free Browser Drill
+              Levels 1 To 3 Free
             </span>
             <span
               data-drill-truth-code={trainingTruthClassificationForGame(game.id).code}

@@ -16,6 +16,7 @@ import {
   isQaEmail,
   oauthAuthorizeUrl,
 } from './lib/account.mjs';
+import { playFirstOpening } from './lib/opening.mjs';
 
 const SESSION_KEY = 'sp_start_session_v1';
 const AUTH_STORAGE_KEY = 'smarter-poker-auth';
@@ -261,7 +262,9 @@ function renderBonusConfirmation(bonus) {
     if (title) title.textContent = 'Your Free Account Is Ready';
     if (heading) heading.textContent = 'Welcome To Smarter.Poker';
     if (summary) {
-      summary.textContent = 'Your Account Is Active. The Welcome Bonus Is Limited To One Eligible Reddit Signup.';
+      summary.textContent = bonus?.unread
+        ? 'Your Account Is Active. Your Welcome Bonus Could Not Be Checked. Reload This Page To Try Again.'
+        : 'Your Account Is Active. The Welcome Bonus Is Limited To One Eligible Reddit Signup.';
     }
     if (rewards) rewards.hidden = true;
   }
@@ -362,8 +365,9 @@ function bootSignup(config) {
   const params = new URLSearchParams(location.search);
   if (params.get('claim') === '1') {
     const existingSession = readSession();
+    const uncover = () => document.body.classList.remove('opening');
     if (existingSession?.access_token) {
-      fetch('/api/reddit/claim-welcome-bonus', {
+      const claim = () => fetch('/api/reddit/claim-welcome-bonus', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -374,13 +378,15 @@ function bootSignup(config) {
           query: Object.fromEntries(params),
           deviceFingerprint: computeDeviceFingerprint(),
         }),
-      })
-        .then((r) => r.json())
-        .then((json) => {
-          if (json && json.ok) renderBonusConfirmation(json.bonus);
-        })
-        .catch(() => {});
-    }
+      }).then((r) => r.json()).then((json) => (json && json.ok ? json : null)).catch(() => null);
+      // The claim is idempotent, so a dropped answer is asked once more. A player
+      // who is signed in is never left looking at the Create Account form.
+      const paid = claim().then((json) => json || claim());
+      playFirstOpening(existingSession.user?.id, { honorSignInFlag: true })
+        .then(() => paid)
+        .then((json) => renderBonusConfirmation(json ? json.bonus : { unread: true }))
+        .finally(uncover);
+    } else uncover();
   }
 
   const password = document.getElementById('start-password');
@@ -533,8 +539,10 @@ function bootSignup(config) {
       }
 
       saveSession(json.session);
+      const opening = playFirstOpening(json.user?.id || json.session?.user?.id);
       await reportSignup(config, { userId: json.user?.id || json.session?.user?.id, email });
       logEvent(config, 'signup_completed');
+      await opening;
       renderBonusConfirmation(json.bonus);
     } catch (_) {
       setError('form-error', 'The Connection Dropped. Try Create Your Free Account Again.');

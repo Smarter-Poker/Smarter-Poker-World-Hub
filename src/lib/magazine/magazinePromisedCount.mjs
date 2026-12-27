@@ -51,7 +51,7 @@ export const MAGAZINE_LIST_PAGE_KINDS = ['platform_feature', 'video_tool_spotlig
 
 export function magazinePromisedItemCount(page) {
     if (!MAGAZINE_LIST_PAGE_KINDS.includes(page?.kind)) return 0;
-    // The headline is the promise. A deck lists what is inside ("Hand Lab •
-    // 52 Free Poker Tools") and is never read as a count of this page.
+    // The headline is the promise. A deck lists what is inside (a tool count
+    // after "Hand Lab •") and is never read as a count of this page.
     return countIn(page?.headline);
 }

@@ -30,6 +30,7 @@
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { checkServerFeatureAccess, isGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { createClient as _createAuthClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
@@ -294,28 +295,13 @@ export default async function handler(req, res) {
         const _authUser = authData?.user;
         if (_authErr || !_authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 
-        // Query profiles for VIP status
-        const { data: profile, error: profileError } = await _authSupa
-            .from('profiles')
-            .select('is_vip, vip_tier, vip_expires_at')
-            .eq('id', _authUser.id)
-            .maybeSingle();
-
-        if (profileError) {
+        const access = await checkServerFeatureAccess(_authSupa, _authUser.id, 'gto_training');
+        if (isGateUnavailable(access)) {
             return res.status(503).json({
                 success: false,
                 code: 'AUTHORED_REFERENCE_ENTITLEMENT_UNAVAILABLE',
                 error: 'Training entitlement could not be verified.',
             });
-        }
-
-        let isVip = false;
-        if (profile?.is_vip === true) {
-            if (profile.vip_tier === 'lifetime') {
-                isVip = true;
-            } else if (profile.vip_expires_at) {
-                isVip = new Date(profile.vip_expires_at).getTime() > Date.now();
-            }
         }
 
         if (req.method !== 'POST') {
@@ -330,7 +316,7 @@ export default async function handler(req, res) {
                 return res.status(400).json({ success: false, error: 'Level must be between 1 and 10' });
             }
 
-            if (lvl > 3 && !isVip) {
+            if (lvl > 3 && !access.hasAccess) {
                 return res.status(403).json({ success: false, error: 'VIP subscription required for levels 4-10' });
             }
 

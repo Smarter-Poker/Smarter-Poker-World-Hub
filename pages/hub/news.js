@@ -1388,7 +1388,7 @@ function NewsHub() {
                 id,
                 title: row.article_title,
                 source_url: row.article_url || null,
-                source_name: row.source || null,
+                source_name: row.source || row.article_source || null,
                 image_url: row.thumbnail_url || null,
                 // The article's own publication date when the row carries it.
                 // `created_at` is the time it was SAVED, so falling back to it

@@ -12,7 +12,7 @@ test.describe('Games — Hub Routes Load', () => {
     { path: '/hub/preflop-charts', name: 'Preflop Charts' },
     { path: '/hub/trivia', name: 'Trivia' },
     { path: '/hub/training', name: 'Training' },
-    { path: '/horses', name: 'Horses' },
+    { path: '/admin', name: 'Horses' },
   ];
 
   for (const { path, name } of gameRoutes) {

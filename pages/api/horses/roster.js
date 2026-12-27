@@ -1,7 +1,7 @@
 /**
  * GET /api/horses/roster?limit=&offset=  ->  { rows, total, limit, offset, hasMore }
  *
- * The Social Horses roster for the /horses console, one page at a time.
+ * The Social Horses roster for the /admin console, one page at a time.
  *
  * The console used to read content_authors straight from the browser with the
  * anon client, which only worked because the table was readable by anybody
@@ -21,7 +21,7 @@ import { paging, runPaged, pagedResult } from '../../../src/lib/horses/paged.js'
 /**
  * Exactly the columns the roster renders, edits or exports (cards, edit form,
  * CSV export and the horse-versus-social-only split on profile_id). Moved here
- * unchanged from pages/horses/index.js.
+ * unchanged from pages/admin/index.js.
  */
 export const ROSTER_COLUMNS =
   'id, name, alias, gender, location, specialty, stakes, bio, voice, is_active, avatar_url, profile_id';

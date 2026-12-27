@@ -1,4 +1,3 @@
-import { VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { normalizeVipReceipt } from './vipSignupReceipt.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 const MAX_CHECKOUT_URL_LENGTH = 4096;
@@ -192,13 +191,6 @@ export function subscriptionCheckoutOfferConfirmation(accountIdValue, rawPlan) {
      is then part of the reviewed terms, and the API refuses the checkout if
      its own decision differs. Absent means the regular price. */
   const introCents = rawPlan.introCents;
-  const comebackCents = rawPlan.comebackCents;
-  if (comebackCents != null) {
-    if (introCents != null || plan !== VIP_COMEBACK_OFFER.plan ||
-        unitCents !== VIP_COMEBACK_OFFER.regularCents || comebackCents !== VIP_COMEBACK_OFFER.firstPeriodCents) return null;
-    return Object.freeze({ version: 1, accountId, type: 'subscription', currency: 'usd',
-      plan, interval, quantity: 1, unitCents, totalCents: comebackCents, comebackCents });
-  }
   if (introCents !== undefined && introCents !== null) {
     if (
       plan !== VIP_INTRO_OFFER.plan ||
@@ -375,27 +367,6 @@ export function merchandiseDiamondOfferConfirmation(accountIdValue, rawLines) {
     currency: 'diamonds',
     totalDiamonds: Number(totalDiamonds),
     items: Object.freeze(items.map((item) => Object.freeze({ ...item }))),
-  });
-}
-
-/** Build the exact account-bound VIP terms reviewed before a Diamond debit. */
-export function vipDiamondOfferConfirmation(accountIdValue, rawPlan) {
-  const accountId = verifiedAccountId(accountIdValue);
-  if (!accountId || !rawPlan || typeof rawPlan !== 'object' || Array.isArray(rawPlan)) return null;
-  const plan = String(rawPlan.plan || rawPlan.planKey || rawPlan.id || '')
-    .replace(/^vip-/, '')
-    .toLowerCase();
-  const cost = exactPositiveDiamondAmount(
-    rawPlan.cost ?? rawPlan.priceDiamonds ?? rawPlan.price_diamonds
-  );
-  if (!['monthly', 'yearly', 'lifetime'].includes(plan) || cost === null) return null;
-  return Object.freeze({
-    version: 1,
-    accountId,
-    type: 'vip_diamonds',
-    currency: 'diamonds',
-    plan,
-    cost,
   });
 }
 

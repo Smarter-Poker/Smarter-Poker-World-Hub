@@ -8,6 +8,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 // @ts-ignore - JS module
 import { getSafeUser } from '../../../lib/authUtils';
+// @ts-ignore - JS module
+import { notebookId, opponentToRow, rowToOpponent } from './jarvisNotebook.mjs';
 
 interface OpponentProfile {
     id: string;
@@ -81,7 +83,7 @@ export function OpponentProfiler({ onAskJarvis, onClose }: OpponentProfilerProps
                 // Load from Supabase
                 const { data, error } = await (supabase
                     .from('opponent_profiles') as any)
-                    .select('id, name, position, notes, style, stats, tags')
+                    .select('id, opponent_name, play_style, tendencies, notes')
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false });
 
@@ -93,16 +95,7 @@ export function OpponentProfiler({ onAskJarvis, onClose }: OpponentProfilerProps
                         try { setProfiles(JSON.parse(saved)); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
                     }
                 } else if (data && data.length > 0) {
-                    // Convert from DB format to local format
-                    const loaded: OpponentProfile[] = (data as any[]).map((row: any) => ({
-                        id: row.id,
-                        name: row.name,
-                        position: row.position || 'Unknown',
-                        notes: row.notes || [],
-                        style: row.style || 'unknown',
-                        stats: row.stats || { vpip: '?', pfr: '?', aggression: '?', foldToRaise: '?' },
-                        tags: row.tags || []
-                    }));
+                    const loaded: OpponentProfile[] = (data as any[]).map(rowToOpponent);
                     setProfiles(loaded);
                 }
             } catch (err) {
@@ -126,17 +119,7 @@ export function OpponentProfiler({ onAskJarvis, onClose }: OpponentProfilerProps
         try {
             const { error } = await (supabase
                 .from('opponent_profiles') as any)
-                .upsert({
-                    id: profile.id,
-                    user_id: userId,
-                    name: profile.name,
-                    position: profile.position,
-                    notes: profile.notes,
-                    style: profile.style,
-                    stats: profile.stats,
-                    tags: profile.tags,
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'id' });
+                .upsert(opponentToRow(userId, profile), { onConflict: 'id' });
 
             if (error) {
                 console.warn('Error saving opponent profile:', error);
@@ -148,7 +131,7 @@ export function OpponentProfiler({ onAskJarvis, onClose }: OpponentProfilerProps
 
     const addProfile = async () => {
         const newProfile: OpponentProfile = {
-            id: Date.now().toString(),
+            id: notebookId(null),
             name: `Villain ${profiles.length + 1}`,
             position: 'Unknown',
             notes: [],

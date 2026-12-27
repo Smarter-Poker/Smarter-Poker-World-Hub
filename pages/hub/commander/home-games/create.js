@@ -272,6 +272,7 @@ function SetupWizard({owner}) {
   const [draftNotice,setDraftNotice]=useState('');
   const [storageError,setStorageError]=useState('');
   const [previewOpen,setPreviewOpen]=useState(false);
+  const [confirmDiscardOpen,setConfirmDiscardOpen]=useState(false);
 
   useEffect(()=>{
     if (!owner || owner!==getAuthUserId()) return;
@@ -353,8 +354,13 @@ function SetupWizard({owner}) {
     setStep(data.name.trim()?saved.step:1);
     setSaved(null);
   }
+  function requestDiscardSetup() {
+    if (submitting) return;
+    setConfirmDiscardOpen(true);
+  }
   function discardSetup() {
-    if (submitting || !window.confirm('Discard This Local Setup Draft? This Does Not Delete Any Created Group.')) return;
+    setConfirmDiscardOpen(false);
+    if (submitting) return;
     if (!storeSetup('clear')) return;
     // While an older draft is being offered, discarding it keeps whatever the
     // host typed before the offer appeared.
@@ -979,7 +985,16 @@ function SetupWizard({owner}) {
               {previewOpen && step===6 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
             </>}
             {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device And To Your Account, So You Can Finish On Another Device. Street Addresses Are Never Saved In A Draft. Avoid Private Details In Names.</p>}
-            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={discardSetup}>Discard Draft</button>}
+            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={requestDiscardSetup}>Discard Draft</button>}
+            {confirmDiscardOpen && (
+              <div role="dialog" aria-modal="true" aria-label="Confirm Discard Draft" className="rounded-xl border border-[#EF4444]/40 bg-[#0A1829] p-4 space-y-3">
+                <p className="text-sm font-medium text-[#F2F7FF]">Discard This Local Setup Draft? This Does Not Delete Any Created Group.</p>
+                <div className="flex gap-2">
+                  <button type="button" className="cmd-btn cmd-btn-secondary flex-1" onClick={() => setConfirmDiscardOpen(false)}>Cancel</button>
+                  <button type="button" className="cmd-btn cmd-btn-danger flex-1" onClick={discardSetup}>Confirm Discard</button>
+                </div>
+              </div>
+            )}
             {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
           </section>}
 

@@ -21,10 +21,12 @@
 
 import { Room, RoomEvent, Track, VideoPresets } from 'livekit-client';
 import { supabase } from '../lib/supabase';
+import { attachBroadcasters } from '../lib/liveBroadcasters';
 import * as READS from './liveStreamReads';
 import { getAccessToken, getFreshAccessToken } from '../lib/authUtils';
 import { busEmit } from '../engine/EventBus';
 import { registerLiveStreamService } from './activeLiveStream';
+import { checkFeatureAccess } from '../lib/gates/premiumFeatureGate';
 
 const logError = (ctx, err) => console.warn(`[LiveStream:${ctx}]`, err?.message || err);
 
@@ -48,6 +50,10 @@ const LIVE_STREAM_SAFE_COLS = READS.LIVE_STREAM_SAFE_COLS;
 /**
  * LiveStreamService v2 — LiveKit SFU
  */
+// Watching is free, signed in or not (CLAUDE.md 10.49), and a signed-out visitor may
+// not read profiles: a profile joined to the stream read told them "Stream not found".
+const withBroadcaster = async (row) => (row ? (await attachBroadcasters([row])).rows[0] : row);
+
 class LiveStreamService {
   constructor() {
     this.room = null;
@@ -200,7 +206,12 @@ class LiveStreamService {
         guestInviteCode,
       }),
     });
-    if (!resp.ok) throw new Error(`Token fetch failed: ${resp.status}`);
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => null);
+      const err = new Error(body?.error || `Token fetch failed: ${resp.status}`);
+      if (body?.code) err.code = body.code;
+      throw err;
+    }
     return resp.json(); // { token, url }
   }
 
@@ -218,6 +229,18 @@ class LiveStreamService {
    * @param {string} description - Optional stream description
    */
   async startBroadcast(userId, title, mediaStream, thumbnailUrl, category, description) {
+    // Going live needs VIP or a Lives pass; watching does not (2026-12-22).
+    // Asked before the stream row is written so a refusal leaves nothing
+    // behind. /api/live/token enforces the same thing on the server.
+    const livesAccess = await checkFeatureAccess(userId, 'lives');
+    if (!livesAccess.hasAccess) {
+      const err = new Error(livesAccess.unknown
+        ? 'We Could Not Confirm Your Access. Please Try Again.'
+        : 'Going Live Needs VIP Or A Lives Pass.');
+      err.code = livesAccess.unknown ? 'LIVES_ACCESS_UNKNOWN' : 'LIVES_ACCESS_REQUIRED';
+      throw err;
+    }
+
     this.currentUserId = userId;
     this.localStream = mediaStream;
     this.isBroadcaster = true;
@@ -900,9 +923,6 @@ class LiveStreamService {
       if (this._remoteMediaStream && this._remoteMediaStream.getTracks().length > 0) {
         this.onRemoteStream?.(this._remoteMediaStream);
       }
-      try {
-        await supabase.rpc('update_live_peak_viewers', { p_stream_id: streamId, p_count: 1 });
-      } catch (_) {}
       // BUG-FIX-DEEP-AUDIT-R3 L-3: ensure heartbeat is running on
       // fast-path rejoin too. Without this, a viewer who briefly
       // navigates away and back would have their heartbeat stopped
@@ -915,12 +935,10 @@ class LiveStreamService {
         .from('live_streams')
         // BUG-FIX-DEEP-AUDIT-R2 GUEST-1: enumerate safe columns;
         // guest_invite_code is no longer readable by end-user roles.
-        .select(
-          LIVE_STREAM_SAFE_COLS + ', broadcaster:profiles(id, username, avatar_url)'
-        )
+        .select(LIVE_STREAM_SAFE_COLS)
         .eq('id', streamId)
         .maybeSingle();
-      return stream;
+      return withBroadcaster(stream);
     }
 
     // 2026-08-15 audit (P0): joining a stream while BROADCASTING used to
@@ -941,15 +959,16 @@ class LiveStreamService {
     this.isManualDisconnect = false;
 
     // Fetch stream
-    const { data: stream, error } = await supabase
+    const { data: row, error } = await supabase
       .from('live_streams')
       // BUG-FIX-DEEP-AUDIT-R2 GUEST-1: safe-cols enumeration.
-      .select(LIVE_STREAM_SAFE_COLS + ', broadcaster:profiles(id, username, avatar_url)')
+      .select(LIVE_STREAM_SAFE_COLS)
       .eq('id', streamId)
       .maybeSingle();
 
-    if (error || !stream) throw new Error('Stream not found');
-    if (stream.status !== 'live') throw new Error('Stream has ended');
+    if (error || !row) throw new Error('Stream not found');
+    if (row.status !== 'live') throw new Error('Stream has ended');
+    const stream = await withBroadcaster(row);
 
     // Register viewer — onConflict MUST target the composite unique (stream_id, viewer_id).
     // Without it, Supabase falls back to the PK, so reconnects/StrictMode double-fires
@@ -987,11 +1006,11 @@ class LiveStreamService {
       this._startViewerHeartbeat(streamId);
     }
 
-    // Update peak_viewers if needed — wrapped in try/catch because supabase.rpc()
-    // returns a thenable without .catch() on some iOS Safari builds
-    try {
-      await supabase.rpc('update_live_peak_viewers', { p_stream_id: streamId, p_count: 1 });
-    } catch (_) {}
+    // peak_viewers is written by the broadcaster's update_live_metrics, which
+    // keeps GREATEST(previous, current) in the same statement as viewer_count.
+    // The viewer used to call update_live_peak_viewers here as well; that
+    // function is service-role only, so every call was refused, silently, and
+    // it could only ever have raised the peak to 1. Removed 2026-10-20.
 
     // Get token and connect
     const { token, url } = await this._getToken(streamId, false);

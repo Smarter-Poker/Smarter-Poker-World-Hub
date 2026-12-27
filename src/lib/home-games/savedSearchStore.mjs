@@ -50,7 +50,7 @@ export function readSavedSearches(data) {
 }
 
 async function call(db, name, args) {
-  const { data, error } = args ? await db.rpc(name, args) : await db.rpc(name);
+  const { data, error } = await db.rpc(name, args);
   if (error) throw error;
   return readSavedSearches(data);
 }

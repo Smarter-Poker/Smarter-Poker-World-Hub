@@ -4,6 +4,19 @@ import { sendPushNotification } from '../../../src/lib/onesignal-server';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 // NOTE: onesignal-server is now a VAPID-backed compatibility shim. See that file.
 
+const IN_BATCH_SIZE = 100;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function slugifyVenueName(name) {
+    return (
+        String(name || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'poker-near-me'
+    );
+}
+
 async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
@@ -28,7 +41,6 @@ async function handler(req, res) {
         const supabase = getSupabase(); // Assumes getSupabase wrapper or createClient logic
 
         // 1. Fetch upcoming tournaments within the next 24-48 hours
-        // Here we'll check against our mocked alert table
         const { data: alerts, error } = await supabase
             .from('user_pwa_alerts')
             .select(`
@@ -46,28 +58,37 @@ async function handler(req, res) {
         }
 
         // Gather all distinct tournament IDs
-        const tournamentIds = [...new Set(alerts.map(a => a.tournament_id).filter(id => id))];
+        const tournamentIds = [...new Set(alerts.map(a => a.tournament_id).filter(id => id !== null && id !== undefined && id !== ''))];
         
-        // 2. Fetch those tournaments to see if they are entering late registration within our threshold
-        const { data: tournaments, error: tErr } = await supabase
-            .from('venue_daily_tournaments')
-            .select('id, tournament_name, venue_name, start_time, event_date')
-            .in('id', tournamentIds)
-            // Do not push alerts for rows that have been retired or suppressed
-            // since the alert was created.
-            .eq('is_active', true)
-            .in('data_quality', ['scraped_verified', 'scraped_inferred']);
-
-        if (tErr) throw tErr;
+        // 2. Fetch those tournaments in <= 100-ID batches to see if they are entering late registration within our threshold
+        const tournaments = [];
+        for (let start = 0; start < tournamentIds.length; start += IN_BATCH_SIZE) {
+            const batch = tournamentIds.slice(start, start + IN_BATCH_SIZE);
+            const { data: tourneyBatch, error: tErr } = await supabase
+                .from('venue_daily_tournaments')
+                .select('id, venue_id, venue_name, tournament_name, start_time, event_date, late_registration')
+                // in-list: bounded by IN_BATCH_SIZE (100)
+                .in('id', batch)
+                // Do not push alerts for rows that have been retired or suppressed
+                // since the alert was created.
+                .eq('is_active', true)
+                .in('data_quality', ['scraped_verified', 'scraped_inferred']);
+            if (tErr) throw tErr;
+            if (Array.isArray(tourneyBatch)) tournaments.push(...tourneyBatch);
+        }
 
         // 3. Process time windows and batch by tournament to avoid Vercel timeouts and push-service rate limits
+        const tournamentById = new Map(tournaments.map(t => [t.id, t]));
         const alertsByTournament = {};
         for (const alert of alerts) {
-            const tournament = tournaments?.find(t => t.id === alert.tournament_id);
-        // PUSH MIGRATION 2026-08-19: OneSignal removed. Targeting is now by
-        // Supabase user id (externalIds), which maps directly onto
-        // push_subscriptions.user_id. onesignal_player_id is a dead column.
-        const targetUserId = alert.user_id || alert.users?.id;
+            const tournament = tournamentById.get(alert.tournament_id);
+            // PUSH MIGRATION 2026-08-19: OneSignal removed. Targeting is now by
+            // Supabase user id (externalIds), which maps directly onto
+            // push_subscriptions.user_id. onesignal_player_id is a dead column.
+            const rawTargetUserId = alert.user_id || alert.users?.id;
+            const targetUserId = typeof rawTargetUserId === 'string' && UUID_RE.test(rawTargetUserId.trim())
+                ? rawTargetUserId.trim()
+                : null;
 
             if (!tournament || !targetUserId) continue;
 
@@ -101,10 +122,16 @@ async function handler(req, res) {
         // Use sequential execution over `Promise.allSettled` network stampeding to prevent 429 Too Many Requests
         for (const { tournament, targets } of Object.values(alertsByTournament || {})) {
             const chunkSize = 2000;
+            const venueRouteSegment =
+                tournament.venue_id !== null &&
+                tournament.venue_id !== undefined &&
+                String(tournament.venue_id).trim() !== ''
+                    ? encodeURIComponent(String(tournament.venue_id).trim())
+                    : slugifyVenueName(tournament.venue_name);
             for (let i = 0; i < targets.length; i += chunkSize) {
                 const chunkTargets = targets.slice(i, i + chunkSize);
                 const chunkUserIds = chunkTargets.map(t => t.userId);
-                const chunkAlertIds = chunkTargets.map(t => t.alertId);
+                const chunkAlertIds = chunkTargets.map(t => t.alertId).filter(Boolean);
                 
                 const pushResult = await sendPushNotification({
                     externalIds: chunkUserIds,
@@ -112,14 +139,25 @@ async function handler(req, res) {
                     notifyType: 'late_reg_closing',
                     heading: 'Late Registration Alert',
                     content: `${tournament.tournament_name} at ${tournament.venue_name} is in or approaching late registration.`,
-                    url: `https://smarter.poker/hub/venues/${encodeURIComponent(tournament.venue_name)}`
+                    url: `/hub/venues/${venueRouteSegment}`
                 });
 
                 if (pushResult.success) {
-                    const { error: err_user_pwa_alerts_jkpw8 } = await supabase.from('user_pwa_alerts').update({ last_triggered_at: new Date().toISOString(), is_active: false })
-                        .in('id', chunkAlertIds);
-                    if (err_user_pwa_alerts_jkpw8) console.warn('[Supabase] Silent mutation failed in user_pwa_alerts:', err_user_pwa_alerts_jkpw8.message);
-                    processedCount += chunkUserIds.length;
+                    const nowIso = new Date().toISOString();
+                    for (let b = 0; b < chunkAlertIds.length; b += IN_BATCH_SIZE) {
+                        const alertIdBatch = chunkAlertIds.slice(b, b + IN_BATCH_SIZE);
+                        const { error: updateErr } = await supabase
+                            .from('user_pwa_alerts')
+                            .update({ last_triggered_at: nowIso, is_active: false })
+                            // in-list: bounded by IN_BATCH_SIZE (100)
+                            .in('id', alertIdBatch);
+                        if (updateErr) {
+                            console.error('[late-reg-cron] Failed to deactivate user_pwa_alerts batch:', updateErr.message || updateErr);
+                            errorsCount += alertIdBatch.length;
+                        } else {
+                            processedCount += alertIdBatch.length;
+                        }
+                    }
                 } else {
                     errorsCount += chunkUserIds.length;
                 }

@@ -21,6 +21,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { refuseWithoutLivesAccess } from '../../../src/lib/gates/livesAccess';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -37,6 +38,9 @@ export default async function handler(req, res) {
   const { title, thumbnail_url } = req.body || {};
 
   try {
+    // Going live needs VIP or a Lives pass. Watching is free (2026-12-22).
+    if (await refuseWithoutLivesAccess(res, supabase, user.id, 'broadcast')) return;
+
     // ── BUG-16 FIX: fetch real display name from profiles ──────────────────
     // profiles.display_name is the public display name. full_name is owner-only.
     // user.user_metadata.alias is a handle and must NOT be used for feed posts.

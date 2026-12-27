@@ -42,21 +42,32 @@ export function TransferGroup({ groupId, members, ownerId, onDone, db = supabase
   const choices = transferCandidates(members, ownerId);
   const [to, setTo] = useState('');
   const [state, setState] = useState('');
+  const [confirmTransferMsg, setConfirmTransferMsg] = useState('');
+  async function executeTransfer() {
+    setConfirmTransferMsg('');
+    setState('sending');
+    try { await transferGroup(db, { group: groupId, to }); setState('done'); onDone?.(); }
+    catch (error) { setState(fail(error, 'The Transfer Did Not Complete. Nothing Changed.')); }
+  }
   return <section style={panel} aria-label="Transfer Group">
     <h3 style={{ margin: 0 }}>Transfer Group</h3>
     <p style={{ margin: 0, color: '#cfe3ff' }}>{'Hand Your Group To A Co-Host. They Become The Owner, And You Stay As A Co-Host. Members, Games And History Stay As They Are.'}</p>
     {!choices.length ? <p>{'Make A Member A Co-Host First. Only Co-Hosts Can Receive The Group.'}</p> : <>
-      <label style={{ display: 'grid', gap: 6 }}>New Owner <select style={field} value={to} onChange={(e) => setTo(e.target.value)}>
+      <label style={{ display: 'grid', gap: 6 }}>New Owner <select style={field} value={to} onChange={(e) => { setTo(e.target.value); setConfirmTransferMsg(''); }}>
         <option value="">{'Choose A Co-Host'}</option>
         {choices.map((m) => <option key={m.user_id} value={m.user_id}>{m.profiles?.display_name || 'Co-Host'}</option>)}
       </select></label>
-      <button type="button" style={warn} disabled={!to || state === 'sending'} onClick={async () => {
+      <button type="button" style={warn} disabled={!to || state === 'sending'} onClick={() => {
         const name = choices.find((m) => m.user_id === to)?.profiles?.display_name || 'This Co-Host';
-        if (!window.confirm('Transfer The Group To ' + name + '? Only The New Owner Can Transfer It Back.')) return;
-        setState('sending');
-        try { await transferGroup(db, { group: groupId, to }); setState('done'); onDone?.(); }
-        catch (error) { setState(fail(error, 'The Transfer Did Not Complete. Nothing Changed.')); }
+        setConfirmTransferMsg('Transfer The Group To ' + name + '? Only The New Owner Can Transfer It Back.');
       }}>Transfer Ownership</button>
+      {confirmTransferMsg && <div role="dialog" aria-modal="true" aria-label="Confirm Ownership Transfer" style={{ ...panel, border: '1px solid #EF4444' }}>
+        <p style={{ margin: 0 }}>{confirmTransferMsg}</p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" style={button} onClick={() => setConfirmTransferMsg('')}>Cancel</button>
+          <button type="button" style={warn} disabled={state === 'sending'} onClick={executeTransfer}>Confirm Transfer</button>
+        </div>
+      </div>}
     </>}
     {state === 'done' && <p role="status">Ownership Transferred.</p>}
     {state && !['sending', 'done'].includes(state) && <p role="alert">{state}</p>}

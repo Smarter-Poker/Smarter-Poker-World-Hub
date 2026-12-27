@@ -7,7 +7,7 @@ test('buildLocationPaaQuestions generates valid Q&A for state landing pages', ()
     stateName: 'Nevada',
     stateCode: 'NV',
     venueCount: 35,
-    topVenues: [{ name: 'Bellagio Poker Room' }, { name: 'Aria Poker Room' }],
+    topVenues: [{ name: 'Bellagio Poker Room', city: 'Las Vegas', has_tournaments: true }, { name: 'Aria Poker Room', city: 'Las Vegas' }],
   });
 
   assert.ok(Array.isArray(questions));
@@ -24,13 +24,13 @@ test('buildLocationPaaQuestions generates valid Q&A for city landing pages', () 
     stateCode: 'NV',
     city: 'Las Vegas',
     venueCount: 20,
-    topVenues: [{ name: 'Bellagio Poker Room' }],
+    topVenues: [{ name: 'Bellagio Poker Room', games_offered: ['NLH'] }],
   });
 
   assert.ok(Array.isArray(questions));
   assert.equal(questions.length, 3);
   assert.equal(questions[0].question, 'Are There Poker Rooms In Las Vegas, Nevada?');
-  assert.ok(questions[0].answer.includes('20 listed poker rooms'));
+  assert.ok(questions[0].answer.includes('20 Listed Poker Rooms'));
   assert.ok(questions[1].question, 'Where Can I Play Poker In Las Vegas?');
 });
 
@@ -40,7 +40,7 @@ test('buildLocationFaqJsonLd creates Schema.org compliant FAQPage structured dat
     stateCode: 'TX',
     city: 'Austin',
     venueCount: 5,
-    topVenues: [{ name: 'The Lodge Card Club' }],
+    topVenues: [{ name: 'The Lodge Card Club', games_offered: ['NLH', 'PLO'] }],
     canonicalUrl: 'https://smarter.poker/hub/poker-near-me/in/tx/austin',
   });
 

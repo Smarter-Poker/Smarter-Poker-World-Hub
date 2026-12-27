@@ -9,90 +9,45 @@ const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const catalog = read('src/data/diamondStoreData.js');
 const store = read('pages/hub/diamond-store.js');
 const compare = read('pages/hub/vip-membership/compare.js');
-const lifetimeStart = catalog.indexOf('export const VIP_LIFETIME_BENEFITS');
-const lifetimeEnd = catalog.indexOf('export function getVipBenefitsForPlan', lifetimeStart);
-const lifetimeBenefits = catalog.slice(lifetimeStart, lifetimeEnd);
-
-function catalogObjectForTitle(title) {
-  const titleAt = catalog.indexOf(`title: '${title}'`);
-  assert.ok(titleAt > 0, `${title} must remain in the benefit catalog`);
-  const start = catalog.lastIndexOf('{', titleAt);
-  const end = catalog.indexOf('},', titleAt);
-  assert.ok(start > -1 && end > titleAt, `${title} must have a bounded catalog object`);
-  return catalog.slice(start, end + 2);
-}
+// Since 2026-12-23 every VIP row, Lifetime's included, is in the wall's one list.
+// Read as text: this runs in the build, whose Node cannot import a .js module.
+const wall = read('src/data/vipWall.js');
+const row = (id) => {
+  const start = wall.indexOf(`{ id: '${id}'`);
+  assert.ok(start > 0, `${id} must remain on the wall`);
+  return wall.slice(start, wall.indexOf('},', start) + 2);
+};
 
 test('Lifetime VIP receives its own defined digital benefit set', () => {
-  assert.ok(lifetimeStart > 0);
-  assert.ok(lifetimeEnd > lifetimeStart);
-  for (const copy of [
-    '2,000 Promotional Diamonds Issued Every Month',
-    'Unlimited Rabbit Hunts With Lifetime VIP',
-    'Unlimited Standard Time Bank Activations',
-    'Unlimited Throwables With Lifetime VIP',
-    'Every Cataloged Table Skin And Background Included',
-    'Every Cataloged Card Back And Dealer Button Included',
-    'Lifetime Emoji Packs And Player Tags Included',
-  ]) {
-    assert.match(lifetimeBenefits, new RegExp(copy));
+  assert.match(row('lifetime-diamonds'), /live: true, lifetimeOnly: true/);
+  assert.match(wall, /LIFETIME_MONTHLY_DIAMONDS = 2000;/);
+  assert.match(row('lifetime-diamonds'), /Issued On The First Of Each Month\. Unused Ones Expire After 90 Days/);
+  for (const id of ['rabbit-hunt', 'time-bank', 'throwables']) {
+    assert.match(row(id), /lifetime: 'Unlimited'/, id);
   }
-  assert.match(lifetimeBenefits, /Two-Per-Street Anti-Stall Limit Still Applies/);
+  assert.match(row('table-designs'), /lifetime: 'Every Design, Current And Future'/);
+  assert.match(wall, /!\(lifetime \? row\.card : row\.lifetimeOnly\)/);
 });
 
-test('finite allowances and the current stipend remain ordinary-plan benefits', () => {
-  for (const title of [
-    '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-    '100 Free Rabbit Hunts Every Month',
-    '120 Extra Time Bank Seconds Every Month',
-    '500 Free Throwables Every Month',
-  ]) {
-    assert.match(catalogObjectForTitle(title), /plans: \['month', 'year'\]/);
-  }
-  assert.match(catalog, /benefit\.plans\.includes\(normalized\)/);
-  assert.match(
-    catalog,
-    /normalized === 'lifetime' \? \[\.\.\.common, \.\.\.VIP_LIFETIME_BENEFITS\] : common/
-  );
+test('the paid month rewards stay with the paid plans', () => {
+  for (const id of ['promo-chips', 'monthly-diamonds']) assert.match(row(id), /live: true, card: true/, id);
 });
 
-test('Lifetime benefit copy states the bounded monthly grant without implying excluded products are free', () => {
-  assert.doesNotMatch(lifetimeBenefits, /Diamond Packages|Physical Merchandise|Tournament Buy-In/);
-  assert.doesNotMatch(lifetimeBenefits, /Club Creation|Transferable/);
-  assert.match(lifetimeBenefits, /2,000 Promotional Diamonds Issued Every Month/);
-  assert.match(lifetimeBenefits, /Expire 90 Days After Issue/);
-  assert.match(lifetimeBenefits, /Oldest Promotional Diamonds Spend First/);
-  assert.doesNotMatch(lifetimeBenefits, /\u2014/);
-  assert.doesNotMatch(lifetimeBenefits, /icon:\s*['"][◆♦✓]['"]|[◆♦]/);
+test('Lifetime does not claim emoji packs or player tags, which no screen delivers', () => {
+  assert.match(row('emojis-and-tags'), /live: false/);
+  assert.doesNotMatch(catalog, /Emoji Packs|Player Tags/);
 });
 
-test('Lifetime copy is title cased and keeps ordinary eligibility distinct from free value', () => {
-  const fields = [...lifetimeBenefits.matchAll(/(?:title|description|value): '([^']+)'/g)].map(
-    (match) => match[1]
-  );
-  assert.ok(fields.length > 0);
-  for (const field of fields) {
-    for (const word of field.split(/\s+/)) {
-      const firstLetter = word.match(/[A-Za-z]/)?.[0];
-      if (firstLetter) assert.equal(firstLetter, firstLetter.toUpperCase(), field);
-    }
-  }
-  assert.match(catalog, /The Tournament Buy-In Still Applies Normally/);
-  assert.match(catalog, /plans: \['month', 'year'\]/);
-  assert.match(catalog, /Stack Display In Big Blinds, Free Every Session/);
-  assert.doesNotMatch(lifetimeBenefits, /Stack Display|Offline Protection|Automatic Time Bank/);
-});
-
-test('the selected storefront plan controls the rendered benefit contract', () => {
-  assert.match(
-    store,
-    /const displayedVipBenefits = getVipBenefitsForPlan\(selectedVIPPlan\?\.interval\)/
-  );
-  assert.match(store, /Everything Included With \{lifetimeSelected \? 'Lifetime VIP' : 'VIP'\}/);
-  assert.equal((store.match(/displayedVipBenefits/g) || []).length, 2);
-  assert.doesNotMatch(store, /VIP_BENEFITS\.filter/);
-  assert.match(store, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
-  assert.match(store, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
-  assert.match(store, /No More Than Two Per Street/);
+test('the store has no benefit list of its own', () => {
+  assert.match(catalog, /export function getVipBenefitsForPlan\(interval\) \{\s+return visibleVipWallRows\(\{ lifetime: interval === 'lifetime' \}\);/);
+  assert.doesNotMatch(catalog, /VIP_BENEFITS|VIP_LIFETIME_BENEFITS/);
+  assert.match(store, /<VipWallList lifetime=\{lifetimeSelected\} /);
+  // The caps answer is built beside the allowances it prints; the page renders it.
+  const allowances = read('src/data/vipMonthlyAllowances.js');
+  assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);
+  assert.match(allowances, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
+  assert.match(allowances, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
+  assert.match(allowances, /No More Than Two Per Street/);
 });
 
 test('the comparison subpage uses plan-specific counts and names Lifetime extras', () => {

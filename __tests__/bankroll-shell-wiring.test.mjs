@@ -177,3 +177,24 @@ test('Leak Analysis reads its own analysis and tells loading, failure and empty 
   assert.match(view, /addEventListener\('bankroll-updated', load\)/);
   assert.match(PAGE, /const LeakAnalysisView = lazySection\(/);
 });
+
+test('a new period or venue is loading until its own rows arrive, never an empty bankroll', () => {
+  // 2026-12-23: after the first load only isInitialLoad raised isLoading, so
+  // every filter change drew "No Data For This Period", the old period's Net
+  // Results and empty location stats until the read came back.
+  const rule = PAGE.match(/const periodLoading = ([^;]+);/)?.[1];
+  assert.ok(rule, 'the page decides it in one place');
+  // eslint-disable-next-line no-new-func
+  const loading = new Function('isLoading', 'userId', 'reportReady', 'failedScope', 'reportScope', `return ${rule};`);
+  assert.equal(loading(false, 'u', false, null, 'all'), true, 'the new period has not arrived');
+  assert.equal(loading(false, 'u', true, null, 'all'), false, 'it has');
+  assert.equal(loading(false, 'u', false, 'all', 'all'), false, 'a failed read shows Retry, not a spinner for ever');
+  assert.equal(loading(false, 'u', false, 'week', 'all'), true, 'another period failing says nothing about this one');
+  assert.equal(loading(false, null, false, null, 'all'), false, 'signed out has nothing to wait for');
+  const dashboard = readFileSync(join(ROOT, 'src/components/bankroll/sections/DashboardSection.jsx'), 'utf8');
+  assert.match(dashboard, /<BankrollTrendChart [^>]*isLoading=\{periodLoading\} loadFailed=\{failedScope === reportScope\}/);
+  assert.match(dashboard, /<LocationAnalytics [^>]*isLoading=\{periodLoading\}/);
+  assert.match(dashboard, /title="Net Results"[\s\S]{0,700}?isLoading=\{periodLoading\}/);
+  const live = readFileSync(join(ROOT, 'e2e/bankroll-live.spec.ts'), 'utf8');
+  assert.ok(live.indexOf('trend subtitle did not follow') < live.indexOf("toHaveAttribute('aria-busy', 'false'"), 'the live check waits for the new period before trusting not busy');
+});

@@ -1,3 +1,4 @@
+import { localTours, localEvents } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 /**
  * GlobalSearchOverlay.jsx — v3
@@ -13,7 +14,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { resolveNicknameQuery, parseSmartDiscoveryQuery, suggestDidYouMean } from '../../lib/poker-near-me/smartSearch.mjs';
-import { resolvePokerSearchQuery, findNearestFallbackVenues } from '../../lib/poker-near-me/searchIntelligence.mjs';
+
 import { getVenueOpenStatus, isVenueOpenAtMinutes } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
@@ -404,7 +405,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
     ? (item.tour_code ? `/hub/tours/${encodeURIComponent(item.tour_code)}` : '')
     : (item.id != null ? `/hub/venues/${encodeURIComponent(item.id)}` : '');
   const kindLabel = isVenue ? venueTypeLabel(item.venue_type) : isTour ? (item.tour_code || 'Tour') : 'Series';
-  const logo = safeImageUrl(item.logo_url) || safeImageUrl(item.profile_photo_url) || safeImageUrl(item.cover_photo_url) || '';
+  const logo = safeImageUrl(item.logo_url) || '';
   const city = [item.city, item.state].filter(Boolean).join(', ');
   const phone = item.phone || item.phone_number || '';
   const address = item.address || '';
@@ -543,14 +544,10 @@ function LogoHolder({ src, icon, text, size = 'result' }) {
   // Guarded here so a caller cannot forget: the tour result used to hand this
   // tour.logo_url raw while its two siblings in this file guarded theirs.
   src = safeImageUrl(src) || '';
-  if ((!src || failed) && icon) {
-    return <PokerNearMeConsoleIcon name={icon} className={`gso-holder gso-holder--${size} gso-holder--icon`} />;
-  }
+  if (!src || failed) return null;
   return (
     <span className={`gso-holder gso-holder--${size}`} aria-hidden="true">
-      {src && !failed
-        ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-        : <span className="gso-holder__text">{text}</span>}
+      <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
     </span>
   );
 }
@@ -578,7 +575,7 @@ function ResultPanel({ className, isSelected, onActivate, holder, name, kind, pl
 
 function VenueResultCard({ venue, onClick, isSelected = false }) {
   const city = [venue.city, venue.state].filter(Boolean).join(', ');
-  const logo = safeImageUrl(venue.logo_url) || safeImageUrl(venue.profile_photo_url) || '';
+  const logo = safeImageUrl(venue.logo_url) || '';
   return (
     <ResultPanel
       className="gso-result-card gso-result-card--venue"
@@ -652,7 +649,7 @@ export default function GlobalSearchOverlay({
   allTours = [], allSeries = [],
   searchHistory = [], onHistorySelect,
   cachedFetch, trackSearchEvent,
-  locationLabel = '',
+  locationLabel = '', center, radius = 50, rooms = [],
 }) {
   const router = useRouter();
   const inputRef = useRef(null);
@@ -670,7 +667,8 @@ export default function GlobalSearchOverlay({
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [detailItem, setDetailItem] = useState(null);
   const [nlIntent, setNlIntent] = useState(null); // parsed natural language intent
-  const [userLocation, setUserLocation] = useState(null);
+  const [storedLocation, setUserLocation] = useState(null);
+  const userLocation = center === undefined ? storedLocation : center;
   // A failed venue request is an error state, never an empty result set.
   const [searchError, setSearchError] = useState(false);
   const [missingFilterCoverage, setMissingFilterCoverage] = useState(0);
@@ -903,8 +901,9 @@ export default function GlobalSearchOverlay({
 
   // In-memory fuzzy match tours
   const matchTours = useCallback((q, limit = 8) => {
-    if (!q.trim()) return allTours.slice(0, limit);
-    return allTours
+    const candidates = localTours(allTours, userLocation, radius, rooms);
+    if (!q.trim()) return candidates.slice(0, limit);
+    return candidates
       .map(t => {
         const score = Math.min(
           fuzzyMatchScore(q, t.tour_name),
@@ -918,12 +917,13 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(t => t.item)
       .slice(0, limit);
-  }, [allTours]);
+  }, [allTours, userLocation, radius, rooms]);
 
   // In-memory fuzzy match series
   const matchSeries = useCallback((q, limit = 8) => {
-    if (!q.trim()) return allSeries.slice(0, limit);
-    return allSeries
+    const candidates = localEvents(allSeries, userLocation, radius, rooms);
+    if (!q.trim()) return candidates.slice(0, limit);
+    return candidates
       .map(s => {
         const score = Math.min(
           fuzzyMatchScore(q, s.name),
@@ -938,7 +938,7 @@ export default function GlobalSearchOverlay({
       .sort((a, b) => a.score - b.score)
       .map(s => s.item)
       .slice(0, limit);
-  }, [allSeries]);
+  }, [allSeries, userLocation, radius, rooms]);
 
   // Handle typing — live suggestions for ALL types
   const handleInputChange = useCallback((e) => {
@@ -991,6 +991,7 @@ export default function GlobalSearchOverlay({
           if (userLocation?.lat && userLocation?.lng) {
             params.set('lat', userLocation.lat);
             params.set('lng', userLocation.lng);
+            params.set('radius', String(radius));
           }
           const url = `/api/poker/venues?${params.toString()}`;
           let data;
@@ -1009,7 +1010,7 @@ export default function GlobalSearchOverlay({
         }
       }, 280);
     }
-  }, [onSearchChange, matchTours, matchSeries, cachedFetch, userLocation]);
+  }, [onSearchChange, matchTours, matchSeries, cachedFetch, userLocation, radius]);
 
   // Full search on submit — supports natural language queries and popular room nicknames
   const handleSubmit = useCallback(async (e, overrideQuery) => {
@@ -1156,6 +1157,7 @@ export default function GlobalSearchOverlay({
     if (userLocation?.lat && userLocation?.lng) {
       params.set('lat', userLocation.lat);
       params.set('lng', userLocation.lng);
+            params.set('radius', String(radius));
     }
     const venueUrl = `/api/poker/venues?${params.toString()}`;
 
@@ -1195,13 +1197,6 @@ export default function GlobalSearchOverlay({
         venues = fallback.map((venue, index) => ({ venue, index, score: venueNameMatchScore(apiQuery, venue) }))
           .filter(result => Number.isFinite(result.score))
           .sort((a, b) => a.score - b.score || a.index - b.index).map(result => result.venue);
-        if (!venues.length) {
-          const intel = resolvePokerSearchQuery(apiQuery);
-          const geoTarget = intel?.geoHint || (userLocation?.lat && userLocation?.lng ? { lat: userLocation.lat, lng: userLocation.lng } : null);
-          if (geoTarget) {
-            venues = findNearestFallbackVenues(fallback, geoTarget, 12);
-          }
-        }
         setNameMatchFallback(venues.length > 0);
       }
       // Cash games: the live-tables catalog says which rooms list the game
@@ -1319,6 +1314,11 @@ export default function GlobalSearchOverlay({
         try {
           const readDaily = async (date) => {
             const qs = new URLSearchParams({ exact_date: date, limit: '999', compact: '1' });
+            if (userLocation) {
+              qs.set('lat', userLocation.lat);
+              qs.set('lng', userLocation.lng);
+              qs.set('radius', radius);
+            }
             if (intent.stateCode) qs.set('state', intent.stateCode);
             if (intent.buyIn?.minBuyIn != null) qs.set('minBuyin', String(intent.buyIn.minBuyIn));
             if (intent.buyIn?.maxBuyIn != null) qs.set('maxBuyin', String(intent.buyIn.maxBuyIn));
@@ -1415,7 +1415,7 @@ export default function GlobalSearchOverlay({
       return next;
     });
 
-  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel]);
+  }, [localQuery, cachedFetch, matchTours, matchSeries, userLocation, locationLabel, radius]);
 
   const handleSuggestionClick = useCallback((s) => {
     setLocalQuery(s); onSearchChange?.(s); handleSubmit(null, s);

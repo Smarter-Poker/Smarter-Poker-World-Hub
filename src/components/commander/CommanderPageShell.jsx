@@ -61,6 +61,7 @@ const SCENES = [
   ['/hub/commander/services', 'store-order-detail'],
   ['/hub/commander/squads', 'training-study-group-finder'],
   ['/hub/commander/squads/[id]', 'training-multiway-preflop'],
+  ['/hub/commander/tax-center', 'tax'],
   ['/hub/commander/tournament', 'training-tournaments'],
   ['/hub/commander/tournament/[id]/clock', 'tournament-calendar'],
   ['/hub/commander/tournament/[id]/register', 'preflop-tutorial'],

@@ -3,6 +3,7 @@
  * Route: /hub/trivia/[mode]
  */
 
+import { TRIVIA_ENTRY_DIAMONDS } from '../../../src/content/product/passes.mjs';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
 const TriviaKeyboardShortcutsModal = dynamic(
@@ -2217,7 +2218,7 @@ export default function TriviaModePage() {
                     primaryAction={{ label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }}
                 >
                     <p className="trivia-console-copy">
-                        You Need {modeConfig?.diamondCost || 10} Diamonds To Play This Mode. Visit The Diamond Store To Get More.
+                        You Need {modeConfig?.diamondCost || TRIVIA_ENTRY_DIAMONDS} Diamonds To Play This Mode. Visit The Diamond Store To Get More.
                     </p>
                     <VipUpgradePrompt
                         accountId={userId}

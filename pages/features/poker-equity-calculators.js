@@ -1,6 +1,8 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/poker-equity-calculators.mjs';
+import comparison from '../../src/content/compare/tables/poker-equity-calculators.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -20,30 +22,18 @@ function PokerEquityCalculatorsPage() {
       description: 'Every Remaining Board Is Counted Once A Flop Is Set. Before The Flop, Results Come From 10,000 Random Deals.',
     },
     {
-      title: 'Turn & River Runout Heatmaps',
-      description: 'Inspect Future Street Equity Changes, Drawing Out Percentages, And Board Texture Impact In Seconds.',
+      title: 'Outs And Pot Odds',
+      description: 'Count Outs And Check The Price You Are Getting With Separate Calculators.',
     },
     {
       title: 'Webmaster Embed Widgets',
-      description: 'Easily Embed Responsive, Zero-Branded Equity And Odds Calculators Into Any Poker Blog Or Media Site.',
+      description: 'Add A Responsive Odds Or ICM Calculator To Your Site Free, With A Credit Link To Smarter.Poker.',
     },
     {
-      title: '100% Free Without Limits',
-      description: 'Run Unlimited Multiway Calculations Without Daily Limits, Ad Blockers, Or Subscription Fees.',
+      title: 'Free, No Account Needed',
+      description: 'Run As Many Calculations As You Like. There Is No Daily Limit.',
     },
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker Calculators vs. Legacy Odds Tools',
-    headers: ['Feature', 'Smarter.Poker Tools', 'Equilab', 'ICMIZER 3'],
-    rows: [
-      ['Pricing', '100% Free Forever', 'Free But Windows Only', '$100-$300/Year Subscription'],
-      ['Supported Poker Variants', '6 Games (NLH, PLO4/5/6, Stud, Razz)', 'Holdem & Basic PLO', 'MTT Push-Fold Only'],
-      ['Operating Systems', 'Web, Mac, iPhone, Android, PC', 'Windows PC Desktop Only', 'Web & Desktop App'],
-      ['Tournament ICM Model', 'Built-In Malmuth-Harville', 'None', 'Dedicated ICM Suite'],
-      ['Webmaster Embed Support', 'Free Responsive Iframe', 'None', 'None'],
-    ],
-  };
 
   const howItWorks = [
     {
@@ -74,7 +64,7 @@ function PokerEquityCalculatorsPage() {
     },
     {
       question: 'Can I Embed The Calculator On My Poker Blog or Website?',
-      answer: 'Yes. Smarter.Poker Provides Free Responsive Webmaster Embed Widgets At /tools/embeds With Zero Licensing Fees.',
+      answer: 'Yes. Smarter.Poker Provides Free Responsive Webmaster Embed Widgets At /tools/embeds And The Embed Keeps A Credit Link.',
     },
   ];
 
@@ -91,6 +81,7 @@ function PokerEquityCalculatorsPage() {
       secondaryCtaText="View Plain-Text Spec"
       secondaryCtaHref="/features/poker-equity-calculators.md"
       markdownUrl="https://smarter.poker/features/poker-equity-calculators.md"
+      video={<ProductVideo slug="plo5-plo6-odds-calculator" />}
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}

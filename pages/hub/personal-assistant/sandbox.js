@@ -4425,8 +4425,10 @@ export default function VirtualSandboxPage() {
         .sandbox-page-root :global(.workspace-panel) {
           padding: 14px;
           border: 5px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
-          border-radius: 10px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 10px);
           background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
           box-shadow: inset 0 1px 0 rgba(201, 223, 240, 0.16), 0 8px 20px rgba(0, 0, 0, 0.34);
         }
@@ -4515,8 +4517,10 @@ export default function VirtualSandboxPage() {
         .common-spots-panel {
           padding: 10px 12px;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-          border-radius: 10px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 10px);
           background: linear-gradient(155deg, #15283d 0%, #091827 52%, #050d17 100%);
           display: flex;
           align-items: center;
@@ -4579,8 +4583,10 @@ export default function VirtualSandboxPage() {
           gap: 8px;
           padding: 6px;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-          border-radius: 10px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 10px);
           background: linear-gradient(155deg, #132539 0%, #091726 55%, #050d17 100%);
         }
 
@@ -4682,8 +4688,10 @@ export default function VirtualSandboxPage() {
           min-width: 0;
           padding: 10px 12px;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-          border-radius: 8px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 8px);
           background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
           display: flex;
           flex-direction: column;
@@ -4839,8 +4847,10 @@ export default function VirtualSandboxPage() {
           min-height: 44px;
           padding: 8px 12px;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-          border-radius: 8px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 8px);
           background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c);
           color: #f1f5fc;
           font-size: 13px;
@@ -4871,8 +4881,10 @@ export default function VirtualSandboxPage() {
           min-height: 64px;
           padding: 11px 12px;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-          border-radius: 8px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 8px);
           color: #f1f5fc;
           background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c);
           text-align: left;
@@ -4884,7 +4896,10 @@ export default function VirtualSandboxPage() {
         .sandbox-command-bar :global(a.destination.primary) {
           grid-column: 1 / -1;
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch);
+          border-radius: var(--sd-body-radius);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
           background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
         }
 
@@ -4919,8 +4934,10 @@ export default function VirtualSandboxPage() {
 
         .summary-disclosure {
           border: 5px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
-          border-radius: 10px;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
+          border-radius: var(--sd-body-radius, 10px);
           background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
           overflow: clip;
         }

@@ -1,6 +1,5 @@
 import { verifiedVipIntentCharge, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { isVipIntroSubscription, vipFullPriceRenewalDecision } from './vipIntroOffer.mjs';
-import { isVipComebackSubscription } from './vipComebackOffer.mjs';
 
 // Server only. Never send a Stripe object, provider ID, or raw provider error
 // to Manage. Signed PDF links belong only in the private, no-store response.
@@ -121,7 +120,7 @@ export async function readVipMemberBilling(stripe, userId, customer, subscriptio
     }
     return {
       invoices, partial, nextAttempt, nextAmountCents,
-      switchLocked: (isVipIntroSubscription(live) || isVipComebackSubscription(live)) &&
+      switchLocked: isVipIntroSubscription(live) &&
         vipFullPriceRenewalDecision(live, verifiedRenewalInvoices(list, customer)) === 'locked',
       currentSince: live.status === 'active' ? coverageStart(periods, Math.floor(now / 1000)) : null,
       subscriptionStart: iso(live.start_date),

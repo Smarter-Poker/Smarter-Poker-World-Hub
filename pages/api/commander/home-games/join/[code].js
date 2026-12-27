@@ -46,12 +46,14 @@
  * Also relays upstream Retry-After / WWW-Authenticate so the client can see
  * upstream rate-limit and auth signals instead of a bare status code (§7.7).
  *
- * ROUTING, checked live 2026-12-21: on smarter.poker the vercel.json rewrite
- * /api/commander/:path* is matched BEFORE this dynamic route, so production
- * requests go straight to Commander and this file does not run there (the July
- * note above has the order the wrong way round). It runs under `next dev`, and
- * would run live only behind an entry point outside that prefix, the way
- * pages/api/commander-player-checkin/[id].js does it.
+ * ROUTING (H-24, 2026-12-26): On Vercel production, vercel.json's broad
+ * `/api/commander/:path*` rewrite is evaluated BEFORE dynamic routes under
+ * `pages/api/commander/**`. Production UI callers (`home-games/join.js` and
+ * `home-games/index.js`) therefore call the unshadowed entry point
+ * `/api/commander-home-join/[code]`, which executes this exact hardened relay
+ * contract outside `/api/commander/*`. This file is retained in parity for
+ * `next dev` and existing route-harness law tests, with both `Cookie` and
+ * `x-staff-session` stripped across origins.
  */
 import { applyRateLimit, verifiedAccountId } from '../../../../../src/lib/apiRateLimit';
 import { joinRelayCaller } from '../../../../../src/lib/home-games/joinCodeRelayBudget.mjs';
@@ -65,6 +67,7 @@ const ALLOWED_METHODS = ['GET', 'POST'];
 const CODE_PATTERN = /^[A-Za-z0-9_-]{4,32}$/;
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
   // (4) Rate limit before doing any work: one count per account, or per
   // address for a room of people. HG-JOIN-FITS-A-ROOM-1
   const caller = joinRelayCaller(req, verifiedAccountId(req));
@@ -93,9 +96,8 @@ export default async function handler(req, res) {
 
   try {
     const headers = { 'Content-Type': 'application/json' };
-    // (2) Authorization only - the cookie jar is deliberately NOT forwarded.
+    // (2) Authorization only - Cookie and x-staff-session are stripped across origins.
     if (req.headers.authorization) headers.Authorization = req.headers.authorization;
-    if (req.headers['x-staff-session']) headers['x-staff-session'] = req.headers['x-staff-session'];
     // (6) Commander counts wrong codes per caller in Postgres. Every relayed
     // request reaches it from this site's address, so the caller's own
     // address (set by Vercel, not by the browser) goes with it, signed

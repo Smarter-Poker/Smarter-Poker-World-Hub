@@ -235,10 +235,10 @@ async function probeViewport(browser, storageState, viewport) {
   });
 
   try {
-    await page.goto('/horses?tab=floor', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page.goto('/admin?tab=floor', { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await page.getByRole('tablist', { name: 'Stable Admin Tabs' }).waitFor({ state: 'visible', timeout: 45_000 });
     requireCondition(new URL(page.url()).origin === PRODUCTION_ORIGIN, `${viewport.name}_route_left_production_origin`);
-    requireCondition(new URL(page.url()).pathname === '/horses', `${viewport.name}_route_not_horses`);
+    requireCondition(new URL(page.url()).pathname === '/admin', `${viewport.name}_route_not_horses`);
     await page.getByRole('heading', { name: 'STABLE ADMIN', exact: true }).waitFor({ state: 'visible' });
 
     const tabs = page.getByRole('tablist', { name: 'Stable Admin Tabs' }).getByRole('tab');

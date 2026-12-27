@@ -10,7 +10,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { guardBankrollRequest, taxReportRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 
 
 import { fetchAllRows, formatUsd } from '../../../src/lib/bankroll/ledgerReport.mjs';
@@ -34,6 +34,7 @@ export default async function handler(req, res) {
 
       // SERVER-SIDE GUARD: Verify user has Bankroll Pro access
       const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
+      if (sendGateUnavailable(res, access)) return;
       if (!access.hasAccess) {
           return res.status(403).json({ success: false, error: 'Premium feature access required' });
       }

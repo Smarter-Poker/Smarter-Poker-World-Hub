@@ -1,0 +1,962 @@
+{
+ "seed": 20261223,
+ "checkedDeals": 20000,
+ "games": {
+  "plo5": {
+   "holeCards": 5,
+   "startingHands": 2598960,
+   "deals": 200000000,
+   "straightDeals": 20000000,
+   "overall": {
+    "deals": 200000000,
+    "headsUp": 50,
+    "headsUpError": 0.01,
+    "fourWay": 25,
+    "fourWayError": 0.01
+   },
+   "classes": [
+    {
+     "pair": 13,
+     "suits": 1,
+     "hands": 700128,
+     "share": 26.939,
+     "deals": 53882764,
+     "headsUp": 47.65,
+     "headsUpError": 0.02,
+     "fourWay": 23.07,
+     "fourWayError": 0.02
+    },
+    {
+     "pair": 13,
+     "suits": 2,
+     "hands": 617760,
+     "share": 23.77,
+     "deals": 47536208,
+     "headsUp": 51.19,
+     "headsUpError": 0.02,
+     "fourWay": 26.49,
+     "fourWayError": 0.02
+    },
+    {
+     "pair": 12,
+     "suits": 1,
+     "hands": 57360,
+     "share": 2.207,
+     "deals": 4415857,
+     "headsUp": 58.37,
+     "headsUpError": 0.05,
+     "fourWay": 29.92,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 12,
+     "suits": 2,
+     "hands": 50976,
+     "share": 1.961,
+     "deals": 3922001,
+     "headsUp": 62.13,
+     "headsUpError": 0.05,
+     "fourWay": 34.84,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 11,
+     "suits": 1,
+     "hands": 56544,
+     "share": 2.176,
+     "deals": 4350870,
+     "headsUp": 55.73,
+     "headsUpError": 0.05,
+     "fourWay": 27.91,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 11,
+     "suits": 2,
+     "hands": 50160,
+     "share": 1.93,
+     "deals": 3860358,
+     "headsUp": 59.4,
+     "headsUpError": 0.05,
+     "fourWay": 32.28,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 10,
+     "suits": 1,
+     "hands": 55728,
+     "share": 2.144,
+     "deals": 4286439,
+     "headsUp": 53.93,
+     "headsUpError": 0.05,
+     "fourWay": 26.51,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 10,
+     "suits": 2,
+     "hands": 49344,
+     "share": 1.899,
+     "deals": 3796995,
+     "headsUp": 57.55,
+     "headsUpError": 0.05,
+     "fourWay": 30.46,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 9,
+     "suits": 1,
+     "hands": 54912,
+     "share": 2.113,
+     "deals": 4228830,
+     "headsUp": 52.48,
+     "headsUpError": 0.05,
+     "fourWay": 25.54,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 9,
+     "suits": 2,
+     "hands": 48528,
+     "share": 1.867,
+     "deals": 3735238,
+     "headsUp": 56.07,
+     "headsUpError": 0.06,
+     "fourWay": 29.15,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 8,
+     "suits": 1,
+     "hands": 54096,
+     "share": 2.081,
+     "deals": 4157217,
+     "headsUp": 51.36,
+     "headsUpError": 0.05,
+     "fourWay": 24.95,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 8,
+     "suits": 2,
+     "hands": 47712,
+     "share": 1.836,
+     "deals": 3672704,
+     "headsUp": 54.8,
+     "headsUpError": 0.06,
+     "fourWay": 28.26,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 7,
+     "suits": 1,
+     "hands": 53280,
+     "share": 2.05,
+     "deals": 4099193,
+     "headsUp": 49.27,
+     "headsUpError": 0.05,
+     "fourWay": 23.51,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 7,
+     "suits": 2,
+     "hands": 46896,
+     "share": 1.804,
+     "deals": 3608289,
+     "headsUp": 52.81,
+     "headsUpError": 0.06,
+     "fourWay": 26.7,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 6,
+     "suits": 1,
+     "hands": 52464,
+     "share": 2.019,
+     "deals": 4036188,
+     "headsUp": 47.85,
+     "headsUpError": 0.05,
+     "fourWay": 22.82,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 6,
+     "suits": 2,
+     "hands": 46080,
+     "share": 1.773,
+     "deals": 3542338,
+     "headsUp": 51.41,
+     "headsUpError": 0.06,
+     "fourWay": 25.95,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 5,
+     "suits": 1,
+     "hands": 51648,
+     "share": 1.987,
+     "deals": 3974311,
+     "headsUp": 46.67,
+     "headsUpError": 0.05,
+     "fourWay": 22.31,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 5,
+     "suits": 2,
+     "hands": 45264,
+     "share": 1.742,
+     "deals": 3485210,
+     "headsUp": 50.26,
+     "headsUpError": 0.06,
+     "fourWay": 25.32,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 4,
+     "suits": 1,
+     "hands": 50832,
+     "share": 1.956,
+     "deals": 3913465,
+     "headsUp": 45.66,
+     "headsUpError": 0.05,
+     "fourWay": 21.81,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 4,
+     "suits": 2,
+     "hands": 44448,
+     "share": 1.71,
+     "deals": 3422022,
+     "headsUp": 49.3,
+     "headsUpError": 0.06,
+     "fourWay": 24.8,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 3,
+     "suits": 1,
+     "hands": 50016,
+     "share": 1.924,
+     "deals": 3850682,
+     "headsUp": 44.92,
+     "headsUpError": 0.05,
+     "fourWay": 21.3,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 3,
+     "suits": 2,
+     "hands": 43632,
+     "share": 1.679,
+     "deals": 3356636,
+     "headsUp": 48.67,
+     "headsUpError": 0.06,
+     "fourWay": 24.4,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 2,
+     "suits": 1,
+     "hands": 49200,
+     "share": 1.893,
+     "deals": 3788250,
+     "headsUp": 43.44,
+     "headsUpError": 0.05,
+     "fourWay": 20.48,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 2,
+     "suits": 2,
+     "hands": 42816,
+     "share": 1.647,
+     "deals": 3294265,
+     "headsUp": 47.26,
+     "headsUpError": 0.06,
+     "fourWay": 23.51,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 1,
+     "suits": 1,
+     "hands": 48384,
+     "share": 1.862,
+     "deals": 3722344,
+     "headsUp": 42.15,
+     "headsUpError": 0.05,
+     "fourWay": 19.73,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 1,
+     "suits": 2,
+     "hands": 42000,
+     "share": 1.616,
+     "deals": 3231845,
+     "headsUp": 46.04,
+     "headsUpError": 0.06,
+     "fourWay": 22.8,
+     "fourWayError": 0.05
+    },
+    {
+     "pair": 0,
+     "suits": 1,
+     "hands": 47568,
+     "share": 1.83,
+     "deals": 3659919,
+     "headsUp": 40.89,
+     "headsUpError": 0.06,
+     "fourWay": 19.03,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 0,
+     "suits": 2,
+     "hands": 41184,
+     "share": 1.585,
+     "deals": 3169562,
+     "headsUp": 44.98,
+     "headsUpError": 0.06,
+     "fourWay": 22.18,
+     "fourWayError": 0.05
+    }
+   ],
+   "straights": [
+    {
+     "high": 12,
+     "deals": 20000000,
+     "headsUp": 57.49,
+     "headsUpError": 0.03,
+     "fourWay": 33.69,
+     "fourWayError": 0.03
+    },
+    {
+     "high": 11,
+     "deals": 20000000,
+     "headsUp": 55.6,
+     "headsUpError": 0.03,
+     "fourWay": 32.34,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 10,
+     "deals": 20000000,
+     "headsUp": 54.31,
+     "headsUpError": 0.03,
+     "fourWay": 30.97,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 9,
+     "deals": 20000000,
+     "headsUp": 52.64,
+     "headsUpError": 0.03,
+     "fourWay": 29.1,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 8,
+     "deals": 20000000,
+     "headsUp": 50.05,
+     "headsUpError": 0.03,
+     "fourWay": 26.77,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 7,
+     "deals": 20000000,
+     "headsUp": 47.72,
+     "headsUpError": 0.03,
+     "fourWay": 25.06,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 6,
+     "deals": 20000000,
+     "headsUp": 45.88,
+     "headsUpError": 0.03,
+     "fourWay": 24.15,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 5,
+     "deals": 20000000,
+     "headsUp": 43.15,
+     "headsUpError": 0.03,
+     "fourWay": 22.51,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 4,
+     "deals": 20000000,
+     "headsUp": 39.46,
+     "headsUpError": 0.03,
+     "fourWay": 19.91,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 3,
+     "deals": 20000000,
+     "headsUp": 42.89,
+     "headsUpError": 0.03,
+     "fourWay": 21.02,
+     "fourWayError": 0.02
+    }
+   ]
+  },
+  "plo6": {
+   "holeCards": 6,
+   "startingHands": 20358520,
+   "deals": 200000000,
+   "straightDeals": 20000000,
+   "overall": {
+    "deals": 200000000,
+    "headsUp": 50,
+    "headsUpError": 0.01,
+    "fourWay": 25,
+    "fourWayError": 0.01
+   },
+   "classes": [
+    {
+     "pair": 13,
+     "suits": 1,
+     "hands": 1571856,
+     "share": 7.721,
+     "deals": 15441948,
+     "headsUp": 46.91,
+     "headsUpError": 0.03,
+     "fourWay": 22.6,
+     "fourWayError": 0.03
+    },
+    {
+     "pair": 13,
+     "suits": 2,
+     "hands": 4839120,
+     "share": 23.77,
+     "deals": 47539063,
+     "headsUp": 50.73,
+     "headsUpError": 0.02,
+     "fourWay": 25.75,
+     "fourWayError": 0.02
+    },
+    {
+     "pair": 13,
+     "suits": 3,
+     "hands": 617760,
+     "share": 3.034,
+     "deals": 6068728,
+     "headsUp": 54.36,
+     "headsUpError": 0.04,
+     "fourWay": 28.69,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 12,
+     "suits": 1,
+     "hands": 234256,
+     "share": 1.151,
+     "deals": 2302546,
+     "headsUp": 53.3,
+     "headsUpError": 0.07,
+     "fourWay": 26.76,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 12,
+     "suits": 2,
+     "hands": 882576,
+     "share": 4.335,
+     "deals": 8671256,
+     "headsUp": 57.69,
+     "headsUpError": 0.04,
+     "fourWay": 31.62,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 12,
+     "suits": 3,
+     "hands": 120960,
+     "share": 0.594,
+     "deals": 1187288,
+     "headsUp": 61.76,
+     "headsUpError": 0.09,
+     "fourWay": 36.04,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 11,
+     "suits": 1,
+     "hands": 228448,
+     "share": 1.122,
+     "deals": 2241802,
+     "headsUp": 51.29,
+     "headsUpError": 0.07,
+     "fourWay": 25.43,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 11,
+     "suits": 2,
+     "hands": 856020,
+     "share": 4.205,
+     "deals": 8411732,
+     "headsUp": 55.36,
+     "headsUpError": 0.04,
+     "fourWay": 29.4,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 11,
+     "suits": 3,
+     "hands": 117128,
+     "share": 0.575,
+     "deals": 1150319,
+     "headsUp": 59.28,
+     "headsUpError": 0.09,
+     "fourWay": 33.21,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 10,
+     "suits": 1,
+     "hands": 222664,
+     "share": 1.094,
+     "deals": 2187823,
+     "headsUp": 49.9,
+     "headsUpError": 0.07,
+     "fourWay": 24.34,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 10,
+     "suits": 2,
+     "hands": 829632,
+     "share": 4.075,
+     "deals": 8153170,
+     "headsUp": 53.81,
+     "headsUpError": 0.04,
+     "fourWay": 27.76,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 10,
+     "suits": 3,
+     "hands": 113320,
+     "share": 0.557,
+     "deals": 1111933,
+     "headsUp": 57.52,
+     "headsUpError": 0.1,
+     "fourWay": 30.98,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 9,
+     "suits": 1,
+     "hands": 216904,
+     "share": 1.065,
+     "deals": 2130338,
+     "headsUp": 48.9,
+     "headsUpError": 0.07,
+     "fourWay": 23.67,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 9,
+     "suits": 2,
+     "hands": 803412,
+     "share": 3.946,
+     "deals": 7892958,
+     "headsUp": 52.61,
+     "headsUpError": 0.04,
+     "fourWay": 26.68,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 9,
+     "suits": 3,
+     "hands": 109536,
+     "share": 0.538,
+     "deals": 1072906,
+     "headsUp": 56.1,
+     "headsUpError": 0.1,
+     "fourWay": 29.56,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 8,
+     "suits": 1,
+     "hands": 211168,
+     "share": 1.037,
+     "deals": 2072635,
+     "headsUp": 48.22,
+     "headsUpError": 0.07,
+     "fourWay": 23.32,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 8,
+     "suits": 2,
+     "hands": 777360,
+     "share": 3.818,
+     "deals": 7635461,
+     "headsUp": 51.68,
+     "headsUpError": 0.04,
+     "fourWay": 25.98,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 8,
+     "suits": 3,
+     "hands": 105776,
+     "share": 0.52,
+     "deals": 1038180,
+     "headsUp": 55.1,
+     "headsUpError": 0.1,
+     "fourWay": 28.63,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 7,
+     "suits": 1,
+     "hands": 205456,
+     "share": 1.009,
+     "deals": 2019974,
+     "headsUp": 46.28,
+     "headsUpError": 0.07,
+     "fourWay": 21.91,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 7,
+     "suits": 2,
+     "hands": 751476,
+     "share": 3.691,
+     "deals": 7381390,
+     "headsUp": 49.84,
+     "headsUpError": 0.04,
+     "fourWay": 24.44,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 7,
+     "suits": 3,
+     "hands": 102040,
+     "share": 0.501,
+     "deals": 1001286,
+     "headsUp": 53.3,
+     "headsUpError": 0.1,
+     "fourWay": 27.01,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 6,
+     "suits": 1,
+     "hands": 199768,
+     "share": 0.981,
+     "deals": 1962424,
+     "headsUp": 45.17,
+     "headsUpError": 0.07,
+     "fourWay": 21.29,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 6,
+     "suits": 2,
+     "hands": 725760,
+     "share": 3.565,
+     "deals": 7128013,
+     "headsUp": 48.74,
+     "headsUpError": 0.04,
+     "fourWay": 23.8,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 6,
+     "suits": 3,
+     "hands": 98328,
+     "share": 0.483,
+     "deals": 966130,
+     "headsUp": 52.18,
+     "headsUpError": 0.1,
+     "fourWay": 26.22,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 5,
+     "suits": 1,
+     "hands": 194104,
+     "share": 0.953,
+     "deals": 1906213,
+     "headsUp": 44.44,
+     "headsUpError": 0.07,
+     "fourWay": 20.89,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 5,
+     "suits": 2,
+     "hands": 700212,
+     "share": 3.439,
+     "deals": 6877100,
+     "headsUp": 47.91,
+     "headsUpError": 0.04,
+     "fourWay": 23.27,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 5,
+     "suits": 3,
+     "hands": 94640,
+     "share": 0.465,
+     "deals": 930646,
+     "headsUp": 51.25,
+     "headsUpError": 0.11,
+     "fourWay": 25.6,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 4,
+     "suits": 1,
+     "hands": 188464,
+     "share": 0.926,
+     "deals": 1849966,
+     "headsUp": 43.81,
+     "headsUpError": 0.08,
+     "fourWay": 20.46,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 4,
+     "suits": 2,
+     "hands": 674832,
+     "share": 3.315,
+     "deals": 6629956,
+     "headsUp": 47.24,
+     "headsUpError": 0.04,
+     "fourWay": 22.78,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 4,
+     "suits": 3,
+     "hands": 90976,
+     "share": 0.447,
+     "deals": 893267,
+     "headsUp": 50.69,
+     "headsUpError": 0.11,
+     "fourWay": 25.15,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 3,
+     "suits": 1,
+     "hands": 182848,
+     "share": 0.898,
+     "deals": 1797509,
+     "headsUp": 43.34,
+     "headsUpError": 0.08,
+     "fourWay": 19.99,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 3,
+     "suits": 2,
+     "hands": 649620,
+     "share": 3.191,
+     "deals": 6385321,
+     "headsUp": 46.93,
+     "headsUpError": 0.04,
+     "fourWay": 22.43,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 3,
+     "suits": 3,
+     "hands": 87336,
+     "share": 0.429,
+     "deals": 858487,
+     "headsUp": 50.4,
+     "headsUpError": 0.11,
+     "fourWay": 24.79,
+     "fourWayError": 0.09
+    },
+    {
+     "pair": 2,
+     "suits": 1,
+     "hands": 177256,
+     "share": 0.871,
+     "deals": 1737686,
+     "headsUp": 42.28,
+     "headsUpError": 0.08,
+     "fourWay": 19.3,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 2,
+     "suits": 2,
+     "hands": 624576,
+     "share": 3.068,
+     "deals": 6139134,
+     "headsUp": 45.92,
+     "headsUpError": 0.04,
+     "fourWay": 21.71,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 2,
+     "suits": 3,
+     "hands": 83720,
+     "share": 0.411,
+     "deals": 821247,
+     "headsUp": 49.45,
+     "headsUpError": 0.11,
+     "fourWay": 24.08,
+     "fourWayError": 0.1
+    },
+    {
+     "pair": 1,
+     "suits": 1,
+     "hands": 171688,
+     "share": 0.843,
+     "deals": 1687023,
+     "headsUp": 41.3,
+     "headsUpError": 0.08,
+     "fourWay": 18.54,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 1,
+     "suits": 2,
+     "hands": 599700,
+     "share": 2.946,
+     "deals": 5892919,
+     "headsUp": 45.11,
+     "headsUpError": 0.04,
+     "fourWay": 21.13,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 1,
+     "suits": 3,
+     "hands": 80128,
+     "share": 0.394,
+     "deals": 787007,
+     "headsUp": 48.57,
+     "headsUpError": 0.11,
+     "fourWay": 23.48,
+     "fourWayError": 0.1
+    },
+    {
+     "pair": 0,
+     "suits": 1,
+     "hands": 166144,
+     "share": 0.816,
+     "deals": 1632928,
+     "headsUp": 40.53,
+     "headsUpError": 0.08,
+     "fourWay": 18.04,
+     "fourWayError": 0.06
+    },
+    {
+     "pair": 0,
+     "suits": 2,
+     "hands": 574992,
+     "share": 2.824,
+     "deals": 5650563,
+     "headsUp": 44.4,
+     "headsUpError": 0.05,
+     "fourWay": 20.62,
+     "fourWayError": 0.04
+    },
+    {
+     "pair": 0,
+     "suits": 3,
+     "hands": 76560,
+     "share": 0.376,
+     "deals": 753725,
+     "headsUp": 48.1,
+     "headsUpError": 0.12,
+     "fourWay": 23.02,
+     "fourWayError": 0.1
+    }
+   ],
+   "straights": [
+    {
+     "high": 12,
+     "deals": 20000000,
+     "headsUp": 57.51,
+     "headsUpError": 0.03,
+     "fourWay": 34.31,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 11,
+     "deals": 20000000,
+     "headsUp": 55.73,
+     "headsUpError": 0.03,
+     "fourWay": 32.46,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 10,
+     "deals": 20000000,
+     "headsUp": 54.33,
+     "headsUpError": 0.03,
+     "fourWay": 30.48,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 9,
+     "deals": 20000000,
+     "headsUp": 52.52,
+     "headsUpError": 0.03,
+     "fourWay": 28.22,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 8,
+     "deals": 20000000,
+     "headsUp": 49.63,
+     "headsUpError": 0.03,
+     "fourWay": 25.6,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 7,
+     "deals": 20000000,
+     "headsUp": 47.23,
+     "headsUpError": 0.03,
+     "fourWay": 23.71,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 6,
+     "deals": 20000000,
+     "headsUp": 44.36,
+     "headsUpError": 0.03,
+     "fourWay": 21.83,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 5,
+     "deals": 20000000,
+     "headsUp": 40.79,
+     "headsUpError": 0.03,
+     "fourWay": 19.2,
+     "fourWayError": 0.02
+    },
+    {
+     "high": 4,
+     "deals": 20000000,
+     "headsUp": 42.9,
+     "headsUpError": 0.03,
+     "fourWay": 20.58,
+     "fourWayError": 0.02
+    }
+   ]
+  }
+ }
+}

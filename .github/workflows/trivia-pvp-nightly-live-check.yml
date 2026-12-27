@@ -59,6 +59,12 @@ concurrency:
   group: trivia-pvp-nightly-live-check
   cancel-in-progress: false
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   live:
     name: Play A Live 1v1 As The Isolated Fixture
@@ -151,7 +157,7 @@ jobs:
             reason=$(node -e 'const r=require(process.argv[1]);console.log((r.error||"no error recorded")+" (passed cases: "+(r.cases||[]).length+")")' "$REPORT")
           fi
           title="Trivia PvP Nightly Check Is Failing"
-          printf '## Trivia PvP Nightly Live Check Failed\n\n%s\n\nIf the run names fixture-missing or fixture-unfunded, dispatch this workflow with identity_setup.\nleave-early-unsettled: last night's abandoned match still holds its stake, so the hourly trivia-pool-guard sweep did not settle it; see the TriviaEscrowHeldPastDue Production Alert.\nleave-early-defect: the server recorded, settled or paid an abandoned match wrongly (for example a win for the player who left).\nleave-early-unknown: the server could not be read; this is not a pass.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          printf '## Trivia PvP Nightly Live Check Failed\n\n%s\n\nIf the run names fixture-missing or fixture-unfunded, dispatch this workflow with identity_setup.\nleave-early-unsettled: the match abandoned the night before still holds its stake, so the hourly trivia-pool-guard sweep did not settle it; see the TriviaEscrowHeldPastDue Production Alert.\nleave-early-defect: the server recorded, settled or paid an abandoned match wrongly (for example a win for the player who left).\nleave-early-unknown: the server could not be read; this is not a pass.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
           open=$(gh issue list --label trivia-pvp-nightly --state open --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
             gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"

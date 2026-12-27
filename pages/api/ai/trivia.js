@@ -6,6 +6,7 @@
  * specifications, category breakdowns, and sample brain training questions for
  * autonomous AI agents and interactive search assistants.
  */
+import { trivia } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
@@ -76,7 +77,7 @@ export default function handler(req, res) {
     product: 'Smarter.Poker Multiplayer Trivia & Brain Training',
     category,
     difficulty,
-    pricing: 'Free Daily & Knowledge Modes; Optional VIP Or Diamond Entry For Competitive Modes',
+    pricing: trivia.price,
     repository_size: '10,000+ Verified Strategic Questions',
     game_modes: [
       {

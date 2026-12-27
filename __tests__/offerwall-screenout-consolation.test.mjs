@@ -39,7 +39,7 @@ test('screen-out credit adds a provider payout only when the provider paid, and 
     screenoutCredit({ listedDiamonds: 100, providerDiamonds: 20, providerPaid: true, dailyRoom: 40 }),
     { consolation: 50, providerDiamonds: 20, diamonds: 40, want: 70 },
   );
-  assert.equal(SCREENOUT_DISCLOSURE, 'You may not qualify; if screened out you still get 50% of the listed Diamonds.');
+  assert.equal(SCREENOUT_DISCLOSURE, 'You may not qualify. When the partner reports a screen-out, you get 50% of the listed Diamonds, up to 500 a day.');
   assert.equal(isScreenoutSignal('SCREENOUT'), true);
   assert.equal(isScreenoutSignal('survey_disqualified'), true);
   assert.equal(isScreenoutSignal('credited'), false);

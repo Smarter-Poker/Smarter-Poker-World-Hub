@@ -209,7 +209,7 @@ export function renderStartSignupDocument(opts) {
   return shellHtml({
     title: 'Create Your Free Account | Smarter.Poker',
     description: 'Create Your Free Smarter.Poker Account And Unlock Your Reddit Welcome Bonus: 500 Diamonds And 25 Chips.',
-    bodyClass: `${opts.inApp ? 'in-app' : 'browser'} page-signup`,
+    bodyClass: `${opts.inApp ? 'in-app' : 'browser'} page-signup${opts.claiming ? ' opening' : ''}`,
     mainHtml,
     config: baseConfig(opts, 'signup'),
   });

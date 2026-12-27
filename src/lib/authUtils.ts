@@ -616,7 +616,7 @@ const refusalAwareAuthedFetch: (url: string, options?: RequestInit) => Promise<R
 /**
  * Send the browser to the second-factor challenge and bring it back to the
  * page it was on. The one place this redirect is written: the authed fetch
- * above uses it for admin pages and the /horses console's useOperatorFetch
+ * above uses it for admin pages and the /admin console's useOperatorFetch
  * uses it for operator writes. Returns true when a redirect was started.
  */
 export function redirectToMfaChallenge(): boolean {

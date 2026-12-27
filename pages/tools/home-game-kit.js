@@ -556,7 +556,7 @@ export default function HomeGameKitPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Your Home Game Chip Setups & Host Faster Free"
-              description="Bookmark Chip Denominations And Rebuy Reserves, Manage Home Games, And Unlock 107 Free GTO Games."
+              description="Bookmark Chip Denominations And Rebuy Reserves, Manage Home Games, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/home-game-kit&src=home-game-kit"
               secondaryLabel="Sign In"

@@ -270,3 +270,57 @@ textarea.field {
   border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
   background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
 }
+
+/* Alone in its row it takes the row; beside another control it takes its half. */
+.cancelControl:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* ── Cancel screen: two readout wells, then a bar that never scrolls away ── */
+.cancelFacts {
+  display: grid;
+  gap: 10px;
+}
+.cancelFacts section {
+  padding: 11px 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  box-shadow: inset 0 3px 12px rgb(0 0 0 / 85%);
+}
+.cancelFacts h3 {
+  margin: 0 0 6px;
+  color: #86daff;
+  font: 700 15px/1.25 var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  letter-spacing: 0.03em;
+}
+.cancelFacts ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0 0 0 17px;
+  list-style: disc !important;
+}
+.cancelFacts li {
+  color: #f2f7ff;
+  font: 500 14px/1.4 var(--font-inter), Arial, sans-serif;
+}
+
+.cancelFacts li {
+  display: list-item;
+  list-style: disc !important;
+}
+.cancelFacts li::marker {
+  color: #4fb6ff;
+}
+.cancelBar {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid #36516d;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  box-shadow: inset 0 1px 0 rgb(116 223 255 / 34%), 0 -12px 18px rgb(0 0 0 / 55%);
+}

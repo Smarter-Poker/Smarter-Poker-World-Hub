@@ -13,6 +13,7 @@
  */
 
 import React from 'react';
+import LessonOpener from '../../../../src/components/training/academy/LessonOpener';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -67,6 +68,7 @@ export default function PublicLessonPage({ lesson }) {
             </div>
           </header>
 
+          <LessonOpener key={lesson.topic} topic={lesson.topic} title={lesson.title} />
           {lesson.workedExample ? (
             <section className={styles.case} aria-labelledby="worked-example">
               <h2 id="worked-example" className={styles.sectionTitle}>Example</h2>

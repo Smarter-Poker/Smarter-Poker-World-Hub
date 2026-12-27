@@ -7,6 +7,7 @@
  */
 
 import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -115,19 +116,9 @@ export default async function handler(req, res) {
     // ═══════════════════════════════════════════════════════════════
     // MONETIZATION: AI Hand Scanner is a VIP-only feature
     // ═══════════════════════════════════════════════════════════════
-    const { data: profile } = await supabase.from('profiles').select('diamonds, is_vip, vip_tier, vip_expires_at').eq('id', user.id).maybeSingle();
-    if (!profile) return res.status(401).json({ error: 'Profile not found' });
-
-    let isVip = false;
-    if (profile?.is_vip === true) {
-        if (profile.vip_tier === 'lifetime') {
-            isVip = true;
-        } else if (profile.vip_expires_at) {
-            isVip = new Date(profile.vip_expires_at).getTime() > Date.now();
-        }
-    }
-
-    if (!isVip) {
+    const access = await checkServerFeatureAccess(supabase, user.id, 'hand_history');
+    if (sendGateUnavailable(res, access)) return;
+    if (!access.hasAccess) {
         return res.status(403).json({ error: 'VIP subscription required for AI Hand Scanner' });
     }
 

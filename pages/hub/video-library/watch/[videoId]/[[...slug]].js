@@ -462,7 +462,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             title: 'Practice This Strategy Spot In 107 GTO Games',
             subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Drill 107 Interactive GTO Games, Save Watch Progress, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
-                '100% Free Forever - Zero Credit Card Required',
+                'Free Account, No Card Needed',
                 '107 Interactive GTO Training Games & Solver Drills',
                 'Sync Saved Videos, Playlists & Study Streaks Across Devices',
             ],
@@ -505,7 +505,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             title: 'Bookmark Video & Track Study Streak Free',
             subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save This Video Bookmark, Track Your Study Streak, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
-                '100% Free Forever - Zero Credit Card Required',
+                'Free Account, No Card Needed',
                 'Auto-Sync Bookmarked Strategy Videos & Study Streaks',
                 'Unlock 107 Interactive GTO Training Games & Pause Quizzes',
             ],

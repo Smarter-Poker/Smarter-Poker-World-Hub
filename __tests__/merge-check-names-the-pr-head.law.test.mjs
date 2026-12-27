@@ -1,6 +1,6 @@
 // The simulated-merge checks must name the PR head by its sha.
 //
-// Both workflows fetch two refspecs at once: the base branch and the PR head.
+// The gate fetches two refspecs at once: the base branch and the PR head.
 // With two refspecs, FETCH_HEAD resolves to its FIRST line, which is the base
 // branch, so "--head FETCH_HEAD" merged main onto main. The PR was never
 // looked at, and once main itself sat at 14007 of its 14000-file Vercel upload
@@ -25,10 +25,8 @@ test('no workflow hands FETCH_HEAD to a simulated-merge check', () => {
   assert.deepEqual(offenders, [], 'pass --head "$PR_HEAD_SHA", never FETCH_HEAD');
 });
 
-test('both merge checks in the safety gate and autopilot name the PR head sha', () => {
+test('both merge checks in the safety gate name the PR head sha', () => {
   const gate = fs.readFileSync(path.join(WORKFLOWS, 'build-safety-gate.yml'), 'utf8');
-  const autopilot = fs.readFileSync(path.join(WORKFLOWS, 'agent-autopilot.yml'), 'utf8');
   const count = (s) => (s.match(/--merge-only[\s\\]*--merge-against "origin\/\$\{BASE_BRANCH\}"[\s\\]*--head "\$PR_HEAD_SHA"/g) || []).length;
   assert.equal(count(gate), 2, 'module-parse and vercelignore merge checks');
-  assert.equal(count(autopilot), 1, 'module-parse merge check');
 });

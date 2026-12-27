@@ -25,7 +25,6 @@ const C = {
     textSec: '#65676B',
     border: '#DADDE1',
     blue: '#1877F2',
-    green: '#42B72A',
 };
 
 const FILTER_TABS = [
@@ -38,7 +37,7 @@ const FILTER_TABS = [
 const TYPE_BADGE_COLORS = {
     venue: { bg: 'rgba(24, 119, 242, 0.1)', color: '#1877F2' },
     tour: { bg: 'rgba(231, 76, 60, 0.1)', color: '#E74C3C' },
-    series: { bg: 'rgba(243, 156, 18, 0.1)', color: '#F39C12' },
+    series: { bg: 'rgba(71, 85, 105, 0.1)', color: '#475569' },
 };
 
 function timeAgo(dateStr) {
@@ -80,7 +79,7 @@ export default function PromotionsPage() {
     // SWR-backed promotions — cached 60s, instant on revisit
     const { data: swrData, error, isLoading: loading, mutate: refreshPromotions } = useSWR('/api/poker/promotions', (url) =>
         fetch(url).then(r => { if (!r.ok) throw new Error('Failed to fetch promotions'); return r.json(); })
-            .then(json => json.success ? (json.promotions || json.data || []) : [])
+            .then(json => { if (!json.success) throw new Error('Failed to fetch promotions'); return json.promotions || json.data || []; })
     );
     const promotions = swrData || [];
 
@@ -234,7 +233,7 @@ export default function PromotionsPage() {
                             <div className="spinner" />
                             <p>Loading Promotions...</p>
                         </div>
-                    ) : error ? (
+                    ) : error && !swrData ? (
                         <div className="state-box">
                             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#CCD0D5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                                 <circle cx="12" cy="12" r="10" />
@@ -242,7 +241,13 @@ export default function PromotionsPage() {
                                 <line x1="12" y1="16" x2="12.01" y2="16" />
                             </svg>
                             <h3>Unable To Load Promotions</h3>
-                            <p>Please Try Again Later.</p>
+                            <p>Check Your Connection And Try Again.</p>
+                            <button type="button" className="browse-btn" onClick={() => refreshPromotions()}>Try Again</button>
+                        </div>
+                    ) : filtered.length === 0 && promotions.length > 0 ? (
+                        <div className="state-box">
+                            <h3>No Promotions Match</h3>
+                            <p>Try Another Search Or Tab.</p>
                         </div>
                     ) : filtered.length === 0 ? (
                         <div className="state-box">
@@ -318,21 +323,21 @@ export default function PromotionsPage() {
                                                     <span
                                                         className="type-badge"
                                                         style={{
-                                                            background: promo.promotion_type === 'jackpot' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.18)',
-                                                            color: promo.promotion_type === 'jackpot' ? '#FBBF24' : '#34D399',
+                                                            background: TYPE_BADGE_COLORS.venue.bg,
+                                                            color: TYPE_BADGE_COLORS.venue.color,
                                                         }}
                                                     >
                                                         {promo.promotion_type === 'jackpot' ? 'Progressive Jackpot' : 'High Hand'}
                                                     </span>
                                                     {Number(promo.prize_value) > 0 && (
-                                                        <span style={{ fontSize: 13, fontWeight: 700, color: '#F8FAFC' }}>
+                                                        <span style={{ fontSize: 13, fontWeight: 700, color: C.text }}>
                                                             ${Number(promo.prize_value).toLocaleString('en-US')}
                                                         </span>
                                                     )}
                                                 </div>
                                             )}
                                             {promo.title && (
-                                                <h3 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}>
+                                                <h3 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: C.text }}>
                                                     {promo.title}
                                                 </h3>
                                             )}

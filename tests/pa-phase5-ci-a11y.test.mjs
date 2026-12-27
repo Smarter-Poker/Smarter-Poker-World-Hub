@@ -117,11 +117,14 @@ test('the Personal Assistant unit gate executes saved-hand, import and native Sa
 
 test('the shared Footer production build runs finite Personal Assistant browser qualification first and retains evidence', () => {
   const workflow = parseYaml(read('.github/workflows/global-footer-e2e.yml'));
-  const steps = workflow.jobs.footer.steps;
-  const buildSteps = steps.filter(step => step.run === 'npm run build -- --webpack');
-  assert.equal(buildSteps.length, 1, 'reuse the existing full production build');
-  const build = buildSteps[0];
-  assert.equal(build.id, 'production_build');
+  // One job builds; every browser part restores that build (2026-12-24).
+  const builds = Object.values(workflow.jobs).flatMap(job => job.steps)
+    .filter(step => /run-build-half\.mjs app|npm run build/.test(step.run ?? ''));
+  assert.equal(builds.length, 1, 'reuse the existing full production build');
+  const steps = Object.values(workflow.jobs)
+    .find(job => job.steps.some(step => step.id === 'personal_assistant_browser')).steps;
+  const build = steps.find(step => step.id === 'production_build');
+  assert.match(build.run, /browser-build-archive\.mjs restore/);
   const qualifications = steps.filter(step => step.run === 'node scripts/qualification/personalAssistantBrowser.mjs');
   assert.equal(qualifications.length, 1, 'the finite browser matrix must execute exactly once');
   const qualification = qualifications[0];

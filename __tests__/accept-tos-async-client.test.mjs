@@ -15,7 +15,11 @@ const webpack = bundled.webpack || bundled.default;
 test('compiled acceptance acknowledges only the stored current revision after authentication', async (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'accept-tos-bundle-'));
   const oldKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const revision = '2026-11-16-87a8e57589a09136';
+  // The revision the published Club Arena client sends, the one before it,
+  // and one the database no longer accepts.
+  const revision = '2026-12-24-8dec828dc0465029';
+  const previousRevision = '2026-12-23-18f2aacce0a36ac0';
+  const retiredRevision = '2026-11-16-87a8e57589a09136';
   const acceptedAt = '2026-11-16T18:00:00.123456+00:00';
   let handler;
   const state = (overrides = {}) => (globalThis.__acceptTosFixture = {
@@ -100,12 +104,32 @@ test('compiled acceptance acknowledges only the stored current revision after au
       const s=state({legacyCached:true});const res=await call(request({termsRevision:'older'}));
       assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);assert.equal(s.rpcCalls.length,0);assert.equal(s.legacyCacheCalls,0);
     });
+    await t.test('the revision before the current one is still accepted, as itself', async () => {
+      const s=state({rpcData:{termsRevision:previousRevision,acceptedAt}});const res=await call(request({termsRevision:previousRevision}));
+      assert.equal(res.statusCode,200);assert.deepEqual(res.body,{success:true,termsRevision:previousRevision,acceptedAt});
+      assert.deepEqual(s.rpcCalls,[{name:'fn_ca_accept_terms_revision',args:{p_user_id:'authenticated-user',p_terms_revision:previousRevision}}]);
+    });
+    await t.test('a revision the database has retired is told to refresh', async () => {
+      const s=state({rpcData:null,rpcError:{code:'22023'}});const res=await call(request({termsRevision:retiredRevision}));
+      assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);
+      assert.equal(s.rpcCalls[0].args.p_terms_revision,retiredRevision);
+    });
     await t.test('old response cache cannot bypass invalid current authentication', async () => {
       const s=state({legacyCached:true,auth:{user:null,error:'invalid'}});
       assert.equal((await call()).statusCode,401);assert.equal(s.rpcCalls.length,0);assert.equal(s.legacyCacheCalls,0);
     });
     await t.test('database newer-revision refusal demands refresh', async () => {
       state({rpcError:{code:'22023'}});const res=await call();assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);
+    });
+    // 2026-12-24: Club Arena's next client sent a revision this route had never
+    // heard of. The database is asked about every well-formed revision.
+    await t.test('a revision newer than this deployment is the database\'s decision', async () => {
+      const newer='2099-01-01-0123456789abcdef';
+      let s=state({rpcData:{termsRevision:newer,acceptedAt}});let res=await call(request({termsRevision:newer}));
+      assert.equal(res.statusCode,200);assert.equal(res.body.termsRevision,newer);
+      assert.deepEqual(s.rpcCalls[0].args,{p_user_id:'authenticated-user',p_terms_revision:newer});
+      s=state({rpcData:null,rpcError:{code:'22023'}});res=await call(request({termsRevision:newer}));
+      assert.equal(res.statusCode,409);assert.equal(res.body.refreshRequired,true);
     });
     await t.test('missing profile is a conflict', async () => {
       state({rpcError:{code:'P0002'}});assert.equal((await call()).statusCode,409);

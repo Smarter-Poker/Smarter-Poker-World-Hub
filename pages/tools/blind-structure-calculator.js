@@ -461,7 +461,7 @@ export default function BlindStructureCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Custom Tournament Blind Structures & Host Free"
-          description="Bookmark Blind Schedules, Run Home Game Clocks, And Unlock 107 Free GTO Training Games."
+          description="Bookmark Blind Schedules, Run Home Game Clocks, And Try 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/blind-structure-calculator&src=blind-structure"
           secondaryLabel="Sign In"

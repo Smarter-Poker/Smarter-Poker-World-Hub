@@ -32,6 +32,7 @@ import {
 import { buildMastheadCrestUrl } from '../newsletter/emailImageProxy.mjs';
 import { mergeFinalCampaignErrorSummary } from '../newsletter/campaignTelemetry.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
+import { PLAY_LIMIT_COLUMNS, ensureSmsStopFooter, hasPlayLimit, inSendHours, isSourceSuppressedForLifecycle, promoRefusal } from './sendRules.mjs';
 
 export { DEFAULT_WELCOME_BACK_DRAFT };
 
@@ -220,12 +221,7 @@ export function isAllowedSmarterPokerUrl(rawUrl) {
     }
 }
 
-export function ensureSmsStopFooter(rawSms) {
-    const trimmed = String(rawSms || '').replace(/\s+/g, ' ').trim();
-    if (!trimmed) return '';
-    if (/\bstop\b/i.test(trimmed)) return trimmed.slice(0, 480);
-    return `${trimmed} Reply STOP to opt out.`.slice(0, 480);
-}
+export { ensureSmsStopFooter };
 
 export function renderPromoEmail({
     subject,
@@ -441,6 +437,54 @@ async function fetchPaged(queryBuilderFactory, maxRows = 15000) {
     return rows;
 }
 
+/** Accounts whose own recorded choice lets a promotional text reach them now. */
+async function loadTextAllowedUsers(sb, profiles, nowMs) {
+    const said = new Set();
+    for (const [table, column] of [['player_text_choices', 'opted_in'], ['player_profile_survey', 'sms_opt_in']]) {
+        const rows = await fetchPaged((from, to) => sb.from(table).select('user_id').eq(column, true).order('user_id', { ascending: true }).range(from, to));
+        for (const row of rows) said.add(String(row.user_id));
+    }
+    const allowed = new Set();
+    for (const p of profiles) {
+        const id = String(p?.id || '');
+        if (!said.has(id) || !p.phone) continue;
+        if ((await promoRefusal(sb, { channel: 'sms', userId: id, phone: p.phone, now: new Date(nowMs) })) === null) allowed.add(id);
+    }
+    return allowed;
+}
+
+/**
+ * A broadcast takes the day of every player it reaches, so no automatic
+ * promotion follows it for 24 hours (fn_promo_message_claim). It is the owner's
+ * own message: a day already taken does not hold it, and neither does a claim
+ * that cannot be read, which is reported. Returns who may be sent to, and the
+ * function that records what became of each.
+ */
+async function claimBroadcastDay(sb, { campaignId, channel, recipients, userOf, report }) {
+    const ids = new Map();
+    const send = [];
+    for (let i = 0; i < recipients.length; i += 10) {
+        const answers = await Promise.all(recipients.slice(i, i + 10).map(async (to) => {
+            const user = userOf?.get(to);
+            if (!user) return [to, true];
+            const { data, error } = await sb.rpc('fn_promo_message_claim', {
+                p_user: user, p_stage: 'announcement', p_key: `broadcast-${campaignId}-${user}`, p_channel: channel, p_limited: false,
+            });
+            if (data?.ok) ids.set(to, data.id);
+            else if (error || !data) report(`one a day: ${error?.message || 'no answer'}`);
+            // Two addresses of one account: the account has the message already.
+            return [to, Boolean(data?.ok || error || !data)];
+        }));
+        for (const [to, ok] of answers) if (ok) send.push(to);
+    }
+    const finish = async (to, result) => {
+        if (!ids.has(to)) return;
+        const { error } = await sb.rpc('fn_promo_message_finish', { p_id: ids.get(to), p_channel: channel, p_result: result });
+        if (error) report(`one a day receipt: ${error.message}`);
+    };
+    return { send, finish };
+}
+
 /**
  * Resolve the complete deduplicated, suppression-filtered promotional audience.
  *
@@ -466,7 +510,6 @@ export async function resolvePromoAudience(
     const suppressedEmails = new Set();
     const suppressedPhones = new Set();
     const emailMutedUsers = new Set();
-    const smsMutedUsers = new Set();
     const existingAccountUserIds = new Set();
     const existingAccountEmails = new Set();
     const existingAccountPhones = new Set();
@@ -522,19 +565,7 @@ export async function resolvePromoAudience(
         }
     }
 
-    const isPromoPrefSuppressed = (sourceVal) => {
-        const src = String(sourceVal || '').trim();
-        if (!src) return false;
-        if (src === 'pref:wire_only') return true;
-        if (src.toLowerCase().startsWith('snooze:')) {
-            const rawTs = src.slice('snooze:'.length).trim();
-            const untilMs = /^\d{10,13}$/.test(rawTs)
-                ? (rawTs.length === 10 ? Number(rawTs) * 1000 : Number(rawTs))
-                : Date.parse(rawTs);
-            if (Number.isFinite(untilMs) && untilMs > nowMs) return true;
-        }
-        return false;
-    };
+    const isPromoPrefSuppressed = (sourceVal) => isSourceSuppressedForLifecycle(sourceVal, nowMs);
 
     const activeSubs = await fetchPaged((from, to) =>
         sb
@@ -556,31 +587,33 @@ export async function resolvePromoAudience(
         }
         if (row?.user_id) {
             emailMutedUsers.add(String(row.user_id));
-            smsMutedUsers.add(String(row.user_id));
         }
     }
 
-    // 2. User notification preferences
-    try {
-        const prefs = await fetchPaged((from, to) =>
-            sb
-                .from('notification_preferences')
-                .select('user_id, mute_all, marketing_enabled, email_enabled, sms_enabled')
-                .order('user_id', { ascending: true })
-                .range(from, to)
-        );
-        for (const p of prefs) {
-            if (!p?.user_id) continue;
-            if (p.mute_all === true || p.marketing_enabled === false || p.email_enabled === false) {
-                emailMutedUsers.add(p.user_id);
-            }
-            if (p.mute_all === true || p.marketing_enabled === false || p.sms_enabled === false) {
-                smsMutedUsers.add(p.user_id);
-            }
+    // 2. The player's own choices. Any of these three that cannot be read stops the broadcast.
+    const prefs = await fetchPaged((from, to) =>
+        sb
+            .from('notification_preferences')
+            .select('user_id, mute_all, marketing_enabled, email_enabled')
+            .order('user_id', { ascending: true })
+            .range(from, to)
+    );
+    for (const p of prefs) {
+        if (!p?.user_id) continue;
+        if (p.mute_all === true || p.marketing_enabled === false || p.email_enabled === false) {
+            emailMutedUsers.add(p.user_id);
         }
-    } catch (_prefErr) {
-        // Continue with explicit subscriber/carrier suppressions if preferences table unavailable in a mock.
     }
+    const limits = await fetchPaged((from, to) =>
+        sb.from('responsible_gaming_limits').select(`user_id, ${PLAY_LIMIT_COLUMNS}`).order('user_id', { ascending: true }).range(from, to)
+    );
+    for (const row of limits) if (hasPlayLimit(row, nowMs)) emailMutedUsers.add(String(row.user_id));
+
+    // The unsubscribe link in every other promotional email writes here.
+    const unsubscribed = await fetchPaged((from, to) =>
+        sb.from('email_preferences').select('user_id, unsubscribed_at').order('user_id', { ascending: true }).range(from, to)
+    );
+    for (const row of unsubscribed) if (row?.unsubscribed_at) emailMutedUsers.add(String(row.user_id));
 
     // 3. Permanent carrier SMS refusals and carrier STOP codes (21610)
     try {
@@ -755,6 +788,7 @@ export async function resolvePromoAudience(
         commanderEmails: 0,
         commanderPhones: 0,
         excludedExistingAccounts: 0,
+        phonesWithoutPermission: 0,
         excludedRecentActiveUsers: 0,
         inactiveEligibleAccounts: 0,
         suppressedEmails: suppressedEmails.size,
@@ -764,22 +798,34 @@ export async function resolvePromoAudience(
     const addEmail = (raw, bucket, userId = '') => {
         if (emails.size >= MAX_PROMO_EMAILS) return;
         const clean = normalizeDeliverableEmail(raw);
-        if (!clean || suppressedEmails.has(clean) || emails.has(clean)) return;
+        if (!clean || suppressedEmails.has(clean)) return;
+        // Known by whichever list names the account, even when another list came first.
+        if (userId && !emailToUserId.has(clean)) emailToUserId.set(clean, String(userId));
+        if (emails.has(clean)) return;
         if (cleanScope === 'non_accounts' && existingAccountEmails.has(clean)) {
             breakdown.excludedExistingAccounts += 1;
             return;
         }
         emails.add(clean);
-        if (userId && !emailToUserId.has(clean)) {
-            emailToUserId.set(clean, String(userId));
-        }
         breakdown[bucket] = (breakdown[bucket] || 0) + 1;
     };
 
-    const addPhone = (raw, bucket) => {
+    // A promotional text goes only to someone who said yes to them: a subscriber
+    // row for the phone, or an account's own recorded choice (sendRules.mjs).
+    const phoneToUserId = new Map();
+    const textAllowedUsers = cleanScope === 'inactive_21d' || cleanScope === 'all'
+        ? await loadTextAllowedUsers(sb, loadedProfiles, nowMs)
+        : new Set();
+    const addPhone = (raw, bucket, userId = '') => {
         if (phones.size >= MAX_PROMO_PHONES) return;
         const clean = sendablePhone(raw);
-        if (!clean || suppressedPhones.has(clean) || phones.has(clean)) return;
+        if (!clean || suppressedPhones.has(clean)) return;
+        if (bucket !== 'subscriberPhones' && !textAllowedUsers.has(String(userId))) {
+            if (!phones.has(clean)) breakdown.phonesWithoutPermission += 1;
+            return;
+        }
+        if (userId && !phoneToUserId.has(clean)) phoneToUserId.set(clean, String(userId));
+        if (phones.has(clean)) return;
         if (
             cleanScope === 'non_accounts' &&
             (existingAccountPhones.has(clean) || existingAccountPhoneDigits10.has(phoneDigits10(clean)))
@@ -836,7 +882,7 @@ export async function resolvePromoAudience(
             const candidateEmail = p.email || authUser?.email || '';
             const candidatePhone = p.phone || authUser?.phone || '';
             if (!emailMutedUsers.has(id) && candidateEmail) addEmail(candidateEmail, 'profileEmails', id);
-            if (!smsMutedUsers.has(id) && candidatePhone) addPhone(candidatePhone, 'profilePhones');
+            if (candidatePhone) addPhone(candidatePhone, 'profilePhones', id);
         }
 
         const inactiveSuppressed = await filterSuppressedPhones(sb, [...phones]);
@@ -849,6 +895,7 @@ export async function resolvePromoAudience(
             emails: [...emails],
             phones: [...phones],
             emailToUserId,
+            phoneToUserId,
             breakdown,
         };
     }
@@ -862,9 +909,9 @@ export async function resolvePromoAudience(
         }
         const raw = String(row?.email || '').trim();
         if (raw.toLowerCase().startsWith('sms:')) {
-            addPhone(raw, 'subscriberPhones');
-        } else {
-            addEmail(raw, 'subscriberEmails');
+            addPhone(raw, 'subscriberPhones', row?.user_id || '');
+        } else if (!row?.user_id || !emailMutedUsers.has(String(row.user_id))) {
+            addEmail(raw, 'subscriberEmails', row?.user_id || '');
         }
     }
 
@@ -881,14 +928,14 @@ export async function resolvePromoAudience(
                     continue;
                 }
                 if (!emailMutedUsers.has(id) && p.email) addEmail(p.email, 'profileEmails', id);
-                if (!smsMutedUsers.has(id) && p.phone) addPhone(p.phone, 'profilePhones');
+                if (p.phone) addPhone(p.phone, 'profilePhones', id);
             }
 
             for (const u of loadedAuthUsers) {
                 if (!u?.id || u.is_anonymous || syntheticUserIds.has(u.id)) continue;
                 if (String(u.id).startsWith('00000000-0000-0000-0000-')) continue;
                 if (!emailMutedUsers.has(u.id) && u.email) addEmail(u.email, 'profileEmails', u.id);
-                if (!smsMutedUsers.has(u.id) && u.phone) addPhone(u.phone, 'profilePhones');
+                if (u.phone) addPhone(u.phone, 'profilePhones', u.id);
             }
         }
 
@@ -938,6 +985,7 @@ export async function resolvePromoAudience(
         emails: [...emails],
         phones: [...phones],
         emailToUserId,
+        phoneToUserId,
         breakdown,
     };
 }
@@ -1013,6 +1061,7 @@ export async function dispatchPromoCampaign(
         resendFactory = null,
         sendSingleEmail = defaultSendSingleEmail,
         sendSms = defaultSendSms,
+        now = new Date(),
     } = {}
 ) {
     const cleanScope = ['non_accounts', 'inactive_21d', 'subscribers_only', 'all'].includes(scope)
@@ -1180,6 +1229,9 @@ export async function dispatchPromoCampaign(
     if (wantSms && targetPhones.length > 0 && !smsConfigured) {
         throw new Error('SMS provider (Twilio) is not configured');
     }
+    if (!inSendHours(null, now)) {
+        throw new Error('Promotions go out from 9 AM to 8 PM Central. Send this again after 9 AM.');
+    }
     if (totalRecipients === 0) {
         return {
             success: true,
@@ -1224,13 +1276,17 @@ export async function dispatchPromoCampaign(
     let smsFailed = 0;
     let smsSuppressed = 0;
     const errors = [];
+    const report = (why) => { if (errors.length < 5 && !errors.includes(why)) errors.push(why); };
 
     try {
         if (wantEmail && targetEmails.length > 0) {
             const resend = effectiveResendFactory(apiKey);
             let batchIndex = 0;
             for (let i = 0; i < targetEmails.length; i += EMAIL_BATCH_SIZE) {
-                const chunk = targetEmails.slice(i, i + EMAIL_BATCH_SIZE);
+                const { send: chunk, finish } = await claimBroadcastDay(sb, {
+                    campaignId: campaign.id, channel: 'email', recipients: targetEmails.slice(i, i + EMAIL_BATCH_SIZE), userOf: audience.emailToUserId, report,
+                });
+                if (chunk.length === 0) continue;
                 const messages = chunk.map((email) => {
                     const unsubToken = makeUnsubscribeToken(email);
                     const unsubscribeUrl = `${siteUrl}/api/news/subscribe?unsubscribe=${encodeURIComponent(unsubToken)}`;
@@ -1266,6 +1322,7 @@ export async function dispatchPromoCampaign(
                 batchIndex += 1;
                 emailSent += res.sent;
                 emailFailed += res.failed;
+                for (const to of chunk) await finish(to, res.failed ? `failed: ${String(res.error || 'refused').slice(0, 160)}` : 'sent');
                 if (res.error && errors.length < 5) errors.push(`email: ${res.error}`);
             }
         }
@@ -1274,9 +1331,15 @@ export async function dispatchPromoCampaign(
             // Deduplicate strictly once more and send in bounded waves of SMS_CONCURRENCY
             const uniquePhones = [...new Set(targetPhones)];
             for (let i = 0; i < uniquePhones.length; i += SMS_CONCURRENCY) {
-                const wave = uniquePhones.slice(i, i + SMS_CONCURRENCY);
+                const { send: wave, finish } = await claimBroadcastDay(sb, {
+                    campaignId: campaign.id, channel: 'sms', recipients: uniquePhones.slice(i, i + SMS_CONCURRENCY), userOf: audience.phoneToUserId, report,
+                });
                 const waveResults = await Promise.all(
-                    wave.map((phone) => sendSms(finalSmsBody, { to: phone, sb }))
+                    wave.map(async (phone) => {
+                        const r = await sendSms(finalSmsBody, { to: phone, sb });
+                        await finish(phone, r?.ok ? 'sent' : `failed: ${String(r?.error || 'refused').slice(0, 160)}`);
+                        return r;
+                    })
                 );
                 for (const r of waveResults) {
                     if (r?.ok) {

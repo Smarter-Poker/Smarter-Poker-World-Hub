@@ -74,6 +74,7 @@ test('Near Me Now sends one batched check-in request per load and none for an id
   });
   globalThis.fetch = spy;
   const feed = await compiled('src/components/poker-near-me/NearMeNowFeed.jsx', {
+    '../../lib/poker-near-me/localDiscovery.mjs': await import('../src/lib/poker-near-me/localDiscovery.mjs'),
     './pnm-utils': { haversineMiles, timeAgo: () => 'now', getZonedNow: () => null, resolveVenueTimeZone: () => null },
     './PokerNearMeConsole': consoleStub,
   });

@@ -293,7 +293,7 @@ export default function PreflopRangeMatrixHub({
           toolName={`${posData.abbrev} GTO Preflop Range`}
           eyebrow="Free Solver Cloud Sync"
           title={`Save This ${posData.abbrev} 100BB GTO Range (${stats.percent}% Open) Free`}
-          description="Unlock Full 3-Bet, 4-Bet & Facing-Raise Ranges Across 100BB, 50BB & 20BB MTT Stacks With A Free Account."
+          description="Save This Opening Range To A Free Account. Vs 3-Bet And Big Blind Defense Charts Need VIP Or A Day Pass."
           ctaLabel={`Save ${posData.abbrev} Range Free`}
           summaryText={`${posData.abbrev} 100BB 6-Max GTO Opening Range (${stats.percent}% Open)${selectedData ? ` - ${selectedData.hand} ${selectedData.action}` : ''}`}
           redirectPath={canonicalPath}
@@ -414,13 +414,13 @@ export default function PreflopRangeMatrixHub({
 
         <SmarterConversionCta
           eyebrow="Free Smarter.Poker Account"
-          title={`Save Custom Ranges & Drill ${posData.abbrev} Spots In 107 Free GTO Games`}
+          title={`Save Custom Ranges & Drill ${posData.abbrev} Spots In 107 GTO Games`}
           description={`Bookmark ${posData.name} (${posData.abbrev}) 100BB Opening Charts, Practice Mixed Frequencies Interactively, And Track Live Poker Sessions Free.`}
           primaryLabel="Create Free Account"
           primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=preflop-ranges`}
           secondaryLabel="Sign In"
           secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
-          highlights={['100% Free Forever', '107 GTO Drills', 'Save Custom Ranges']}
+          highlights={['Free Account', '107 GTO Drills', 'Save Custom Ranges']}
         />
 
         {/* Frequently Asked Questions */}

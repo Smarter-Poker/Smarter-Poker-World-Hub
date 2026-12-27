@@ -21,6 +21,20 @@
       anchor: 'Smarter.Poker Free Poker Odds Calculator',
       height: 780
     },
+    'plo5-odds-calculator': {
+      path: '/tools/poker-odds-calculator',
+      query: 'game=plo5',
+      title: 'PLO5 Odds Calculator',
+      anchor: 'Smarter.Poker PLO5 Odds Calculator',
+      height: 900
+    },
+    'plo6-odds-calculator': {
+      path: '/tools/poker-odds-calculator',
+      query: 'game=plo6',
+      title: 'PLO6 Odds Calculator',
+      anchor: 'Smarter.Poker PLO6 Odds Calculator',
+      height: 900
+    },
     'icm-calculator': {
       path: '/tools/icm-calculator',
       title: 'Tournament ICM Calculator',
@@ -357,7 +371,7 @@
       var landerSuffix = partner ? '?utm_source=' + encodeURIComponent(partner) + '&utm_medium=embed-sdk' : '';
 
       var iframe = document.createElement('iframe');
-      iframe.src = 'https://smarter.poker' + spec.path + '?embed=true' + utmSuffix;
+      iframe.src = 'https://smarter.poker' + spec.path + '?embed=true' + (spec.query ? '&' + spec.query : '') + utmSuffix;
       iframe.width = '100%';
       iframe.height = String(height);
       iframe.setAttribute('frameborder', '0');
@@ -379,7 +393,7 @@
       footer.appendChild(document.createTextNode('Powered By '));
 
       var link = document.createElement('a');
-      link.href = 'https://smarter.poker' + spec.path + landerSuffix;
+      link.href = 'https://smarter.poker' + spec.path + (spec.query ? '?' + spec.query + landerSuffix.replace('?', '&') : landerSuffix);
       link.target = '_blank';
       link.rel = 'noopener';
       link.style.color = '#4E9CFF';
@@ -451,7 +465,7 @@
           popover.style.fontFamily = 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif';
 
           var miniFrame = document.createElement('iframe');
-          miniFrame.src = 'https://smarter.poker' + tSpec.path + '?embed=true' + tEmbedSuffix;
+          miniFrame.src = 'https://smarter.poker' + tSpec.path + '?embed=true' + (tSpec.query ? '&' + tSpec.query : '') + tEmbedSuffix;
           miniFrame.width = '100%';
           miniFrame.height = '420';
           miniFrame.setAttribute('frameborder', '0');
@@ -469,7 +483,7 @@
           bar.style.fontSize = '11px';
 
           var anchorLink = document.createElement('a');
-          anchorLink.href = 'https://smarter.poker' + tSpec.path + tLanderSuffix;
+          anchorLink.href = 'https://smarter.poker' + tSpec.path + (tSpec.query ? '?' + tSpec.query + tLanderSuffix.replace('?', '&') : tLanderSuffix);
           anchorLink.target = '_blank';
           anchorLink.rel = 'noopener';
           anchorLink.style.color = '#38bdf8';

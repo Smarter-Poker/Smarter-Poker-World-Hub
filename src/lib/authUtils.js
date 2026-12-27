@@ -20,7 +20,7 @@
  *   const profile = await queryProfiles(userId);
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { resolveAnonKey, anonKeyWarning, SUPABASE_URL_FALLBACK } from './supabaseKeys';
 import {
@@ -233,6 +233,10 @@ export function useRequireAuth(redirectPath) {
     const [user, setUser] = useState(null);
     const [checking, setChecking] = useState(true);
     const router = useRouter();
+    // The latest path, not the first render's: a static page does not know its own
+    // query until router.isReady, so ?step= and ?next= were lost at the sign-in page.
+    const returnTo = useRef(null);
+    returnTo.current = redirectPath || router.asPath;
 
     useEffect(() => {
         let cancelled = false;
@@ -274,8 +278,7 @@ export function useRequireAuth(redirectPath) {
                 } catch (_) { /* fall through to redirect */ }
             }
             if (!u) {
-                const target = redirectPath || router.asPath;
-                router.push('/auth/login?redirect=' + encodeURIComponent(target));
+                router.push('/auth/login?redirect=' + encodeURIComponent(returnTo.current));
             } else {
                 setUser(u);
                 // Set fast-path flag for subsequent page loads in this session
@@ -899,7 +902,7 @@ if (typeof window !== 'undefined') {
 /**
  * Send the browser to the second-factor challenge and bring it back to the
  * page it was on. Mirrors redirectToMfaChallenge in authUtils.ts (2026-12-08):
- * imports of '../lib/authUtils' resolve to this file, so the /horses console's
+ * imports of '../lib/authUtils' resolve to this file, so the /admin console's
  * useOperatorFetch finds the redirect here. One URL, written the same way in
  * both files. Returns true when a redirect was started.
  */

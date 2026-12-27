@@ -71,17 +71,17 @@ export interface CelebrationData {
  * enforces the real ceiling. These constants exist only so client-side UI can
  * show a plausible number before the server responds.
  *
- * Changed in v2: DAILY_CAP 500 -> 110 free / 150 VIP (500/day was $5.00/day of
- * real liability at 1 diamond = $0.01); daily login 5-50 (+7/day) -> 5-25
+ * Combined activity cap since 2026-12-23: 300 a day free / 600 VIP, 3,000 / 6,000 per 30
+ * days. Daily login 5-50 (+7/day) -> 5-25
  * (+2/day) on a TRUE consecutive-day streak. STREAK_MULTIPLIERS is the SHARE
  * streak ladder; the cap is measured AFTER the multiplier, so a multiplier
  * helps you reach the cap with less work but never raises it.
  */
 export const REWARD_RULES = {
-    DAILY_CAP: 110,
-    DAILY_CAP_VIP: 150,
-    MONTHLY_CAP: 3300,
-    MONTHLY_CAP_VIP: 4500,
+    DAILY_CAP: 300,
+    DAILY_CAP_VIP: 600,
+    MONTHLY_CAP: 3000,
+    MONTHLY_CAP_VIP: 6000,
     MIN_AWARD: 1,
     STREAK_MULTIPLIERS: {
         DAYS_1_3: 1.0,

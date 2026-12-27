@@ -8,7 +8,7 @@
  *   PushSubscriptionSync       -- silently repairs a rotated subscription
  *
  * STAFF SURFACES ARE EXEMPT FROM THE PROMPT (2026-08-26). It is a modal with
- * `aria-modal` and a backdrop, and it mounts on EVERY route, so on /horses it
+ * `aria-modal` and a backdrop, and it mounts on EVERY route, so on /admin it
  * appeared over the admin console and intercepted every click until dismissed.
  * Found by walking the panel in a real browser: it interrupted the walk part
  * way through, which is worse than appearing at load -- an operator gets it
@@ -37,9 +37,9 @@ import { pushAskMaySettle } from '../../lib/push/pushAskGate.mjs';
 
 /**
  * Routes that belong to staff tooling rather than the product. Prefix match,
- * so /horses covers /horses/sql-console, /horses/hg-moderation and the rest.
+ * so /admin covers /admin/sql-console, /admin/hg-moderation and the rest.
  */
-const STAFF_ROUTE_PREFIXES = ['/horses', '/commander', '/admin', '/hub/admin'];
+const STAFF_ROUTE_PREFIXES = ['/commander', '/admin', '/hub/admin'];
 
 function isStaffRoute(pathname) {
     if (!pathname) return false;
@@ -50,6 +50,7 @@ export default function GlobalNotificationPrompt() {
     const router = useRouter();
     const [userId, setUserId] = useState(null);
     const [verifiedPhoneOwner, setVerifiedPhoneOwner] = useState(null);
+    const [accountCreatedAt, setAccountCreatedAt] = useState(null);
 
     useEffect(() => {
         // Read from the auth cache first to avoid the Supabase locks AbortError.
@@ -68,7 +69,7 @@ export default function GlobalNotificationPrompt() {
     // and only reset verifiedPhoneOwner when the signed-in user actually changes.
     const pathname = router?.pathname || '';
     const staff = isStaffRoute(pathname);
-    const suppressed = staff || /^\/(?:auth|i|hub\/verify-phone)(?:\/|$)/.test(pathname);
+    const suppressed = staff || /^\/(?:auth|i|hub\/verify-phone|hub\/take-a-seat)(?:\/|$)/.test(pathname);
 
     useEffect(() => {
         setVerifiedPhoneOwner(null);
@@ -86,7 +87,7 @@ export default function GlobalNotificationPrompt() {
                 let skipped = false;
                 try { skipped = sessionStorage.getItem('phone_prompt_skipped') === '1'; } catch (_e) { /* ignore */ }
                 const settled = !error && data && pushAskMaySettle(data, { skipped });
-                if (active && request === version) setVerifiedPhoneOwner(settled ? userId : null);
+                if (active && request === version) { setAccountCreatedAt(data?.created_at || null); setVerifiedPhoneOwner(settled ? userId : null); }
             } catch { if (active && request === version) setVerifiedPhoneOwner(null); }
         };
         void readPhone();
@@ -99,7 +100,7 @@ export default function GlobalNotificationPrompt() {
     return (
         <>
             <PushSubscriptionSync />
-            {!suppressed && verifiedPhoneOwner === userId && <FirstRunNotificationPrompt userId={userId} />}
+            {!suppressed && verifiedPhoneOwner === userId && <FirstRunNotificationPrompt userId={userId} accountCreatedAt={accountCreatedAt} />}
         </>
     );
 }

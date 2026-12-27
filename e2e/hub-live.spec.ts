@@ -24,13 +24,44 @@ async function openHub(page: Page) {
 test('the hub says what this player can do now, and one tap goes there', async ({ page }, info) => {
   const games = await openHub(page);
   const strip = page.locator('[data-hub-games]');
-  await expect(strip).toHaveAttribute('data-hub-games', games.seat ? 'seat' : games.club ? 'club' : 'join');
+  // A tournament inside the hour leads, so the club may have moved to the second box.
+  await expect(strip).toHaveAttribute('data-hub-games', games.seat ? 'seat' : games.entered ? /tournament|club|join/ : games.club ? 'club' : 'join');
   if (games.club && !games.seat) await expect(strip).toContainText(games.club.name);
+  // The club is one of the player's own, and the first of them.
+  expect(games.clubs[0]?.id ?? null).toBe(games.club?.id ?? null);
   await page.screenshot({ path: info.outputPath('hub.png') });
   await strip.locator('a').first().click();
-  await expect(page).toHaveURL(/\/hub\/club-arena\/(clubs|clubs-list|table)/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/hub\/club-arena\/(clubs|clubs-list|table|tournaments)/, { timeout: 45_000 });
   await expect(page.locator('#root')).not.toBeEmpty();
   await page.screenshot({ path: info.outputPath('arena.png') });
+});
+
+test('a pinned page and chosen boxes show in every view, and a page that is gone never becomes a dead link', async ({ page }) => {
+  // Kept on this device only: the account is never written.
+  await page.route('**/rest/v1/rpc/update_hub_preferences', route => route.abort());
+  const listed = await (await page.request.get('/api/social/pages?limit=1&include_live=false')).json();
+  const real = listed.data[0];
+  const gone = 'page:00000000-0000-4000-8000-000000000001';
+  await page.addInitScript(([id, name, missing]) => {
+    const user = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}').user?.id;
+    localStorage.setItem('sp:hub-shortcuts:v1:user:' + user, JSON.stringify({
+      left: 'page:' + id, right: 'none', pins: ['page:' + id, missing],
+      places: { ['page:' + id]: { name }, [missing]: { name: 'Retired Page' } },
+    }));
+  }, [real.id, real.name, gone]);
+  const answer = page.waitForResponse(response => new URL(response.url()).pathname === '/api/hub/places');
+  await page.goto('/hub');
+  const places = await answer;
+  expect(places.status(), 'pins can be looked up').toBe(200);
+  expect((await places.json()).gone).toEqual([gone]);
+  await expect(page.locator(`a[data-hub-place="page:${real.id}"]`)).toHaveAttribute('href', '/hub/social-pages/' + real.id);
+  await expect(page.locator(`button[data-hub-place="${gone}"]`)).toContainText('No Longer Here');
+  await expect(page.locator('[data-hub-games]')).toContainText(real.name);
+  await page.locator(`button[data-hub-place="${gone}"]`).click();
+  const editor = page.locator('[data-hub-shortcuts]');
+  await expect(editor.getByRole('button', { name: 'Remove Retired Page' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Done' }).click();
+  await expect(editor).toBeHidden();
 });
 
 test('search, the simple hub and the tour all work signed in', async ({ page }) => {
@@ -112,3 +143,124 @@ test('every tutorial still matches the page it teaches', async ({ page }, info) 
   // Thirteen other pages were opened; each has its own checks for what it throws.
   errors.length = 0;
 });
+
+// Manual release proof only. Read the actual intro and the fixture's untouched
+// account, then exercise the published UI without ever submitting a survey.
+if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  test('player survey warns before starting and celebrates a confirmed receipt', async ({ page }, info) => {
+    const status = page.waitForResponse('**/api/player-survey/status');
+    const session = page.waitForResponse('**/api/player-survey/session');
+    await page.route('**/api/player-survey/**', route =>
+      route.request().method() === 'GET' ? route.fallback() : route.abort());
+    await page.goto('/hub/player-survey');
+    expect((await status).status()).toBe(200);
+    expect((await session).status()).toBe(200);
+    const intro = page.locator('[data-survey-screen="consent"]');
+    await expect(intro).toContainText(/Rush Through.*Won’t Receive The Diamond Reward/);
+    await page.screenshot({ path: info.outputPath('survey-intro.png') });
+    const question = { id: 'postal_code', type: 'text', section: 'basics', prompt: 'ZIP Code', maxLength: 12 };
+    await page.route('**/api/player-survey/**', route => {
+      const request = route.request();
+      if (request.method() !== 'POST') return route.fallback();
+      const replies: Record<string, unknown> = {
+        session: { started: true, questions: [question], answers: {}, attemptNumber: 1 },
+        answer: { saved: true },
+        complete: { passed: true, paid: true, diamondsAwarded: 1000, totalSeconds: 421, phoneVerified: true },
+      };
+      const json = replies[new URL(request.url()).pathname.split('/').pop() || ''];
+      return json ? route.fulfill({ json }) : route.abort();
+    });
+    await intro.getByRole('button', { name: 'Agree And Start' }).click();
+    const field = page.locator('input[autocomplete="postal-code"]');
+    await expect(field).toHaveAttribute('inputmode', 'numeric');
+    await field.fill('02108');
+    await expect(field).toHaveValue('02108');
+    await expect(field).toHaveCSS('background-color', 'rgb(4, 13, 24)');
+    await expect(field).toHaveCSS('-webkit-text-fill-color', 'rgb(244, 248, 255)');
+    const finish = page.getByRole('button', { name: 'Finish Survey' });
+    await finish.click();
+    const modal = page.locator('dialog[open]');
+    const reminder = page.getByText('Take A Moment To Read This One');
+    await expect(reminder.or(modal)).toBeVisible();
+    if (await reminder.isVisible()) await finish.click();
+    await expect(modal).toContainText('7 min 1 sec');
+    await expect(modal).toContainText('+1,000');
+    await expect(page.locator('.approved-global-header .sp-header-icon--wallet').first()).toBeVisible();
+    await expect.poll(() => modal.evaluate(el => el.getAnimations({ subtree: true })
+      .filter(a => a.effect instanceof KeyframeEffect && a.effect.target instanceof Element &&
+        a.effect.target.matches('[data-survey-flight] > *') && a.effect.getTiming().duration === 1350).length)).toBe(9);
+    await page.screenshot({ path: info.outputPath('survey-simulated-receipt.png') });
+    await modal.getByRole('button', { name: 'Continue' }).click();
+    await expect(modal).toHaveCount(0);
+  });
+}
+
+// Manual wallet proof uses the same isolated account and write guard as the Hub.
+if (process.env.HUB_LIVE_SESSION_FILE && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  test('Diamond Wallet fits the screen and opens help, filters, Send and the store', async ({ page }, info) => {
+    await page.goto('/hub/vip-membership');
+    const open = page.getByRole('button', { name: 'Diamond Wallet', exact: true });
+    const wallet = page.getByRole('dialog', { name: 'Diamond Wallet', exact: true });
+    const action = (name: string) => wallet.getByRole('button', { name, exact: true });
+    const readLedger = (filter: string) => page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/store/diamond-transactions' && url.searchParams.get('filter') === filter;
+    });
+    const first = readLedger('all');
+    await open.click();
+    const response = await first;
+    expect(response.status()).toBe(200);
+    const ledger = await response.json();
+    expect(typeof ledger.balance).toBe('number');
+    const hero = wallet.getByRole('region', { name: 'Wallet Overview' });
+    await expect(hero.getByText(ledger.balance.toLocaleString('en-US'), { exact: true })).toBeVisible();
+    await expect.poll(() => hero.locator('img').evaluateAll(images =>
+      images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    const geometry = await hero.evaluate(section => {
+      const scroller = section.parentElement!;
+      return {
+        gap: section.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+        overflow: scroller.scrollWidth - scroller.clientWidth,
+        buttonsFit: Array.from(section.querySelectorAll('button')).every(button =>
+          button.offsetHeight >= 44 && button.offsetWidth >= 44 && button.offsetLeft + button.offsetWidth <= section.clientWidth),
+      };
+    });
+    expect(geometry).toEqual({ gap: 0, overflow: 0, buttonsFit: true });
+    await page.screenshot({ path: info.outputPath('diamond-wallet.png') });
+    await action('Diamond Wallet Help').click();
+    await expect(wallet.getByText('Using Your Wallet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wallet.getByText('Using Your Wallet')).toBeHidden();
+    await expect(wallet.getByRole('link', { name: 'World Hub Passport' })).toHaveAttribute('href', '/hub/daily-rewards?from=wallet');
+    await action('Send Diamonds To A Friend').click();
+    await expect(wallet.getByText('Recipient', { exact: true })).toBeVisible();
+    await action('Send Diamonds To A Friend').click();
+    await action('Stats').click();
+    await expect(wallet.getByText('Total Earned', { exact: true }).first()).toBeVisible();
+    await action('Stats').click();
+    const search = wallet.getByLabel('Search Transactions');
+    await search.fill('wallet-search-check');
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    const date = wallet.getByLabel('Filter By Date Range');
+    await date.selectOption({ index: 1 });
+    await date.selectOption({ index: 0 });
+    for (const [filter, label] of Object.entries({ purchase: 'Purchases', earned: 'Earned', spent: 'Spent', gifts: 'Gifts', refund: 'Refunds', all: 'All' })) {
+      const result = readLedger(filter);
+      const tab = wallet.getByRole('button', { name: new RegExp('^' + label + '( |$)') });
+      await tab.click();
+      expect((await result).status()).toBe(200);
+      await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    }
+    if (ledger.transactions.length) {
+      await wallet.getByRole('listitem').first().getByRole('button').first().press('Enter');
+      await expect(action('Copy Receipt')).toBeVisible();
+    }
+    await action('Close').click();
+    await expect(wallet).toBeHidden();
+    await open.click();
+    await action('Buy Diamonds').click();
+    await expect(wallet).toBeHidden();
+    await expect(page.locator('iframe[title="Diamond Store"]')).toBeVisible();
+  });
+}

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isClubArenaHref } from '../../lib/clubArenaNav.mjs';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
 import styles from './SmarterSeoKit.module.css';
 
@@ -174,14 +175,20 @@ export default function SmarterSeoMasthead({
             {primaryCtaLabel}
           </a>
           {secondaryHref && secondaryLabel && (
-            <Link
-              href={secondaryHref}
-              rel={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
-              prefetch={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
-              className={styles.btnSharpSecondary}
-            >
-              {secondaryLabel}
-            </Link>
+            isClubArenaHref(secondaryHref) ? (
+              <a href={secondaryHref} className={styles.btnSharpSecondary}>
+                {secondaryLabel}
+              </a>
+            ) : (
+              <Link
+                href={secondaryHref}
+                rel={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
+                prefetch={String(secondaryHref).startsWith('/auth/') || String(secondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
+                className={styles.btnSharpSecondary}
+              >
+                {secondaryLabel}
+              </Link>
+            )
           )}
         </div>
       </div>

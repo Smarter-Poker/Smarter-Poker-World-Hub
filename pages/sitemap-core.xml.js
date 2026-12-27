@@ -14,6 +14,7 @@ import {
   buildStaticCoreUrls,
   buildWireEditionUrls,
   buildMagazineIssueUrls,
+  MAGAZINE_SITEMAP_ISSUE_COLUMNS,
 } from '../src/lib/seo/sitemapBuilders.mjs';
 import { createClient } from '../src/lib/supabaseServerClient';
 
@@ -39,7 +40,7 @@ export async function getServerSideProps({ req, res }) {
     try {
       const { data: magRows } = await supabase
         .from('magazine_issues')
-        .select('slug, issue_period, issue_number, status, published_at, updated_at')
+        .select(MAGAZINE_SITEMAP_ISSUE_COLUMNS)
         .eq('status', 'published')
         .order('issue_number', { ascending: false })
         .limit(120);

@@ -547,6 +547,8 @@ async function handler(req, res) {
             let manualReview = 0;
             let autoIssuedTotal = 0;
             let expiredTotal = 0;
+            let declinedTotal = 0;
+            let declinedDuplicateDevice = 0;
             const roiMap = new Map();
 
             for (const o of promoOffersList) {
@@ -562,6 +564,11 @@ async function handler(req, res) {
                     manualReview += 1;
                 } else if (o.status === 'expired') {
                     expiredTotal += 1;
+                } else if (o.status === 'declined') {
+                    declinedTotal += 1;
+                    if (['duplicate_device', 'duplicate_identity'].includes(String(o.hold_reason || '').toLowerCase())) {
+                        declinedDuplicateDevice += 1;
+                    }
                 } else if (o.status === 'pending') {
                     if (prof && prof.phone_verified !== true) pendingPhone += 1;
                     else if (prof && prof.email_verified !== true) pendingEmail += 1;
@@ -603,6 +610,8 @@ async function handler(req, res) {
                 manualReview,
                 autoIssuedTotal,
                 expiredTotal,
+                declinedTotal,
+                declinedDuplicateDevice,
                 adOfferMap: Array.isArray(adOfferSuite?.adOfferMap) ? adOfferSuite.adOfferMap : [],
             };
             const adOfferRoi = [...roiMap.values()]

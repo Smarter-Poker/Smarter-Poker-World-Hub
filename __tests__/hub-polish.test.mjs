@@ -70,7 +70,7 @@ test('only a real player, on day three, with no club, is reminded, and only once
     profiles: [person('new'), person('early', 2.9), person('late', 4.1), person('member'), person('told'), person('horse', 3.5, { is_horse: true }), person('probe', 3.5, { email: 'x@probe.smarter.poker' })],
     members: ['member'], reminded: ['told'],
   });
-  assert.deepEqual(await runJoinClubReminder(db, { now }), { checked: 3, clubless: 2, sent: 1, failed: 0 });
+  assert.deepEqual(await runJoinClubReminder(db, { now }), { checked: 3, clubless: 2, sent: 1, held: 0, failed: 0 });
   assert.equal(db.asked.type, JOIN_CLUB_REMINDER);
   assert.equal(db.saved.length, 1);
   assert.equal(db.saved[0].user_id, 'new');

@@ -439,7 +439,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                     </header>
 
                     <div style={{ marginBottom: '26px' }}>
-                        <NewsletterCaptureBar variant="inline" alwaysVisible />
+                        <NewsletterCaptureBar variant="inline" finish="smarterdesign" alwaysVisible />
                     </div>
 
                     {livePreview && (
@@ -784,6 +784,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                         <SmarterAccountUnlockGate
                             variant="editorial-wire"
                             context="wire-index"
+                            finish="smarterdesign"
                             redirectPath="/hub/wire"
                         />
                     </div>

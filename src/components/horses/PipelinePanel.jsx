@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { num, when } from '../../lib/horsesAdminTokens';
 import DataTable from './DataTable';
 import NotBuiltYet from './NotBuiltYet';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 export default function PipelinePanel({ authFetch, postsPerDay = 20 }) {
   const [runs, setRuns] = useState([]);

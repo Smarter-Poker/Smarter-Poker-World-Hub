@@ -243,10 +243,15 @@ test('Phase 3 Wave C: tournament badges, itinerary webcal, print schedules, map 
 
   const lobby = read('pages/hub/poker-near-me/lobby.js');
   assert.match(lobby, /compact=1/, 'lobby bulk venue calls use compact=1');
-  assert.match(lobby, /resolvePokerSearchQuery/, 'lobby uses searchIntelligence fallback');
+  assert.match(lobby, /radius:nearbyRadius/);
+  assert.match(lobby, /if \(fetchDailySeqRef\.current !== currentSeq\) return/);
 
   const gso = read('src/components/poker-near-me/GlobalSearchOverlay.jsx');
-  assert.match(gso, /findNearestFallbackVenues/, 'GlobalSearchOverlay uses nearest-rooms zero-result fallback');
+  assert.doesNotMatch(gso, /findNearestFallbackVenues|fallbackParams\.delete\('(lat|lng|radius)'\)/);
+  assert.match(gso, /fallbackParams = new URLSearchParams\(params\)/);
+  assert.match(gso, /venueNameMatchScore\(apiQuery, venue\)/);
+  assert.match(gso, /localTours\(allTours, userLocation, radius, rooms\)/);
+  assert.match(gso, /localEvents\(allSeries, userLocation, radius, rooms\)/);
 });
 
 test('Phase 3 Wave D: admin venue-integrity supports missing-field sub-filter triage chips', () => {

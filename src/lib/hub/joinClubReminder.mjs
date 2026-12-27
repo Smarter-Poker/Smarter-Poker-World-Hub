@@ -34,7 +34,7 @@ async function owned(sb, table, ids, narrow = query => query) {
   return found;
 }
 
-export async function runJoinClubReminder(sb, { now = Date.now(), limit = 40, deadline = Infinity } = {}) {
+export async function runJoinClubReminder(sb, { now = Date.now(), limit = 40, deadline = Infinity, push = (_key, _user, send) => send() } = {}) {
   if (!reminderHours(now)) return { waiting: 'daytime' };
   const { data, error } = await sb.from('profiles').select('id,username,email,is_horse,created_at')
     .gte('created_at', new Date(now - 4 * DAY).toISOString()).lt('created_at', new Date(now - 3 * DAY).toISOString())
@@ -47,18 +47,22 @@ export async function runJoinClubReminder(sb, { now = Date.now(), limit = 40, de
   const reminded = await owned(sb, 'notifications', clubless, query => query.eq('type', JOIN_CLUB_REMINDER));
   let sent = 0;
   let failed = 0;
+  let held = 0;
   for (const userId of clubless.filter(id => !reminded.has(id)).slice(0, limit)) {
     if (Date.now() > deadline) break;
-    const result = await sb.from('notifications').insert({
-      user_id: userId,
-      type: JOIN_CLUB_REMINDER,
-      title: 'Join Your First Club',
-      message: 'Clubs Are Where The Games Are. Enter A Club Code Or Ask A Friend For Theirs, Then Pick A Table.',
-      action_url: '/hub/club-arena/clubs-list?join=true',
-      metadata: { source: 'join_club_reminder' },
-      is_read: false,
+    const result = await push(`join-club:${userId}`, userId, async () => {
+      const { error: refused } = await sb.from('notifications').insert({
+        user_id: userId,
+        type: JOIN_CLUB_REMINDER,
+        title: 'Join Your First Club',
+        message: 'Clubs Are Where The Games Are. Enter A Club Code Or Ask A Friend For Theirs, Then Pick A Table.',
+        action_url: '/hub/club-arena/clubs-list?join=true',
+        metadata: { source: 'join_club_reminder' },
+        is_read: false,
+      });
+      return refused ? { ok: false, error: refused.message } : { ok: true };
     });
-    if (result.error) failed++; else sent++;
+    if (result.held) held++; else if (result.ok) sent++; else failed++;
   }
-  return { checked: people.length, clubless: clubless.length, sent, failed };
+  return { checked: people.length, clubless: clubless.length, sent, held, failed };
 }

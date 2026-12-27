@@ -84,10 +84,14 @@ test('OTC TIER 7 LAW 1 — pages/api/og/tool-card.js supports tool=leak-finder &
   }
 
   const solvedSpotEngine = await import('../src/lib/seo/solvedSpotEngine.js');
+  const oddsShareSpot = await import('../src/lib/poker/oddsShareSpot.mjs');
+  const triviaShare = await import('../src/lib/trivia/triviaShare.mjs');
   const mod = loadTranspiledModule('pages/api/og/tool-card.js', (name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name === '@vercel/og') return { ImageResponse: MockImageResponse };
     if (name.includes('solvedSpotEngine')) return solvedSpotEngine;
+    if (name.includes('oddsShareSpot')) return oddsShareSpot;
+    if (name.includes('triviaShare')) return triviaShare;
     throw new Error(`Unexpected import in tool-card.js: ${name}`);
   });
 

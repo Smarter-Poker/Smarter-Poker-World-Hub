@@ -58,3 +58,13 @@ bundling `jsqr` via npm, because jsDelivr dynamically generates `jsQR.min.js`),
 and the CSP already narrows jsDelivr to that exact path. `__tests__/wave3-csp-headers-redirect-pins.law.test.mjs`
 pins that no World Hub page or component adds an external CDN `<script>` without
 SHA-384 `integrity` and `crossOrigin="anonymous"`.
+
+## Reading A CspViolationSpike Alert
+
+`blocked` is what was refused, `script` is what the browser says asked for it, and `browser` is the kind of browser.
+
+- `script` is one of our files: our code asks for something the policy does not list.
+- `script` is another site: a vendor on this page changed, or something was injected.
+- `script` is `about`, or an extension scheme: something in the visitor's browser added it, not our page. `browser` says
+  which app. A policy change is not the answer to these.
+- `not reported`: the browser did not say. That proves nothing either way.

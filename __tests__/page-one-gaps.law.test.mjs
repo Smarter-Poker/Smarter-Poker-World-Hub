@@ -140,3 +140,14 @@ test('the plain-text twins carry the same questions', async () => {
   for (const item of PAGE_ONE_GAPS['poker-dealer-toke-tracker'].items) assert.ok(md.includes(item.question));
   assert.deepEqual(pageOneGapsMarkdown('/nope'), []);
 });
+
+test('the store shows its questions on every tab, outside the shell the Diamonds tab hides', () => {
+  // 2026-12-23: the section shipped inside .contentShell, which is display: none
+  // on the default Diamonds tab, so it was in the HTML and no visitor saw it.
+  const page = fs.readFileSync(path.join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
+  const at = page.indexOf('<PageOneGaps');
+  const footer = page.indexOf("{activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}");
+  assert.ok(footer > 0 && at > footer, 'rendered after the content shell closes');
+  assert.ok(at < page.indexOf('</main>', footer), 'and still inside the page');
+  assert.equal(page.split('<PageOneGaps').length, 2, 'once');
+});

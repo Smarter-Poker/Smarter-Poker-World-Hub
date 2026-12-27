@@ -123,13 +123,13 @@ Smarter.Poker Research & Partnerships Team`,
     emailSubjectTemplate: 'Broken / Legacy Poker Calculator Link On {{target}} (+ Free Web-Native Replacement)',
     emailBodyTemplate: `Hi {{target}} Team,
 
-While reviewing your poker strategy resource page, we noticed a link pointing to legacy Windows-only software (PokerStove / Equilab). Since most players now study on mobile and modern browsers without Windows installers, we built a 100% free, zero-download browser replacement that supports Hold'em, PLO4/5/6, Stud, Razz, and Malmuth-Harville ICM:
+While reviewing your poker strategy resource page, we noticed a link pointing to older poker calculators. We built a 100% free, zero-download browser replacement that supports Hold'em, PLO4/5/6, Stud, Razz, and Malmuth-Harville ICM:
 
 Direct Calculator: https://smarter.poker/tools/poker-odds-calculator
 Side-By-Side Benchmark Comparison: https://smarter.poker/compare/smarter-poker-vs-equilab
 Iframe Widget Embed (If You Want Readers To Calculate Odds On Your Page): https://smarter.poker/tools/embeds
 
-Feel free to swap in or add the web version so mobile and Mac readers have a working calculator.
+Feel free to add it beside the tools you list.
 
 Best regards,
 Smarter.Poker Engineering Team`,

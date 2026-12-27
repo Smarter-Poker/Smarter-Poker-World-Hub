@@ -31,6 +31,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as realRecentSignIn from '../src/lib/recentSignIn.mjs';
+import * as realTheirPictures from '../src/lib/account/theirPictures.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -225,6 +226,7 @@ async function invoke(options = {}) {
       },
     },
     'recentSignIn.mjs': realRecentSignIn,
+    'theirPictures.mjs': realTheirPictures,
     'transactionalEmail.mjs': {
       isDeliverableAddress: (value) => typeof value === 'string' && value.includes('@'),
       sendTransactionalEmail: async (message) => {

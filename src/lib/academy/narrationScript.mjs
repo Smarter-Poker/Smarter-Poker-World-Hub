@@ -554,6 +554,8 @@ export function speakable(raw, lang = 'en', { loanwords = true } = {}) {
   t = t.replace(new RegExp(`(${NUM})`, 'g'), (m, n, offset, str) => {
     let words = numberWords(n, language);
     if (language === 'es' && /^(?:\d*[^1]|)1$/.test(n.replace(/,/g, '')) && !n.includes('.')) {
+      // A numbered lesson is a label, even before a verb ("lección uno viste").
+      if (/\b(?:lecci[oó]n|cap[ií]tulo|curso|p[aá]gina)\s+$/iu.test(str.slice(0, offset))) return words;
       const next = str.slice(offset + n.length).trimStart();
       if (ES_FEMININE.test(next)) words = words.replace(/uno$/, 'una').replace(/veintiuno$/, 'veintiuna');
       else if (/^\p{L}/u.test(next) && !ES_NOT_A_NOUN.test(next)) words = esApocope(words);

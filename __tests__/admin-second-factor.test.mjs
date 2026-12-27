@@ -676,7 +676,7 @@ test('admin routes do not get the operator allowance: an unenrolled admin is sti
   }
 });
 
-test('the /horses console sends a requiresMfa refusal to the challenge through the shared redirect', async () => {
+test('the /admin console sends a requiresMfa refusal to the challenge through the shared redirect', async () => {
   const hook = readFileSync(join(ROOT, 'src/components/horses/useOperatorFetch.js'), 'utf8');
   assert.match(hook, /import \{ getFreshAccessToken, redirectToMfaChallenge \} from '\.\.\/\.\.\/lib\/authUtils';/);
   assert.match(hook, /if \(res\.status === 403 && body && body\.requiresMfa === true\) \{\s*redirectToMfaChallenge\(\);\s*throw operatorError\(body, res\.status\);/);
@@ -692,10 +692,10 @@ test('the /horses console sends a requiresMfa refusal to the challenge through t
   const fnSource = auth.slice(auth.indexOf('export function redirectToMfaChallenge'), auth.indexOf('export async function authedFetch'));
   const js = ts.transpileModule(fnSource.replace('export function', 'function'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const assigned = [];
-  const windowDouble = { location: { pathname: '/horses', search: '?tab=mint&x=1', assign: (url) => assigned.push(url) } };
+  const windowDouble = { location: { pathname: '/admin', search: '?tab=mint&x=1', assign: (url) => assigned.push(url) } };
   const redirect = new Function('window', `${js}; return redirectToMfaChallenge;`)(windowDouble);
   assert.equal(redirect(), true);
-  assert.deepEqual(assigned, ['/auth/mfa?stepup=1&next=%2Fhorses%3Ftab%3Dmint%26x%3D1']);
+  assert.deepEqual(assigned, ['/auth/mfa?stepup=1&next=%2Fadmin%3Ftab%3Dmint%26x%3D1']);
   const errSource = hook.slice(hook.indexOf('export function operatorError'), hook.indexOf('/**\n * The default deadline'));
   const operatorError = new Function(`${errSource.replace('export function', 'function')}; return operatorError;`)();
   const err = operatorError({ error: 'Second Factor Expired', code: 'mfa_required', requiresMfa: true, requestId: 'r1' }, 403);

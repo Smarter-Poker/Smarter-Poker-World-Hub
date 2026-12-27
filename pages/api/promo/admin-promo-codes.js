@@ -9,6 +9,7 @@ import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
 import { requireOperatorWriteSecondFactor } from '../../../src/lib/horses/operatorRoute.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { PAID_PROMO_REWARD_TYPES } from '../../../src/lib/promo/promoRedemption';
 import { randomInt } from 'crypto';
 
 // promo_codes is a GLOBAL table with no venue_id column, so a code minted here
@@ -22,7 +23,7 @@ import { randomInt } from 'crypto';
 // values already present in production. An unknown type would create a code
 // that redeems into nothing.
 //
-// `vip_trial` IS NOT ONE OF THEM and must not be added. The /horses UI offered
+// `vip_trial` IS NOT ONE OF THEM and must not be added. The /admin UI offered
 // it as one of three choices, so picking it 400'd every time. The
 // allowlist is echoed back on GET as `rewardTypes` so a UI can build its
 // select from the truth instead of guessing.
@@ -33,13 +34,10 @@ import { randomInt } from 'crypto';
 // or edited to grant VIP, and the redeem routes refuse an existing one
 // (promoRewardGrantsVip in src/lib/promo/promoRedemption.js). Pinned by
 // __tests__/vip-is-only-ever-bought.law.test.mjs.
-const VALID_REWARD_TYPES = [
-    'signup_bonus', 'diamonds', 'commander_discount',
-    'time_credit', 'referral_bonus', 'retention_bonus', 'vip_reward',
-    'loyalty_bonus', 'anniversary', 'tournament_credit', 'multiplier',
-    'discount_percent', 'event_bonus', 'birthday',
-    'lifetime_commander_charity',
-];
+//
+// ONLY WHAT IS PAID (2026-12-26). The other types answered success and gave the
+// player nothing, so no code can be made with one.
+const VALID_REWARD_TYPES = [...PAID_PROMO_REWARD_TYPES];
 
 // Hard ceiling on a single code's payout. Without it a typo (or a hostile
 // caller) can mint a code granting 999,999,999 diamonds.
@@ -116,7 +114,7 @@ export default async function handler(req, res) {
       // Because promo_codes is a global diamond-granting table with no
       // venue_id column, that let any venue manager on the platform list,
       // create, re-price and deactivate EVERY promo code. That branch is
-      // deleted; this surface is reached only from /horses.
+      // deleted; this surface is reached only from /admin.
       const { data: profile } = await getSupabase()
           .from('profiles')
           .select('role')

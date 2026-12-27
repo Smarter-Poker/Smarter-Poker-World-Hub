@@ -15,7 +15,7 @@ const MESSENGER_SCHEMA = hubProductSchema({
     path: '/hub/messenger',
     name: 'Smarter.Poker Messenger & Video Calls',
     description:
-        'Real-Time End-To-End Encrypted Poker Messaging, Group Study Chats, Interactive Hand History Replays, And WebRTC Live Video Calls. Free To Use.',
+        'Direct And Group Messages For Poker Players, Plus One-On-One Voice And Video Calls In The Browser. Free With An Account.',
     applicationCategory: 'CommunicationApplication',
     applicationSubCategory: 'InstantMessagingApplication',
     trail: [['Hub', '/hub'], ['Messenger', '/hub/messenger']],
@@ -50,7 +50,20 @@ import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
 import MessengerChips from '../../src/components/messenger/dock/MessengerChips';
 import { AccountLabel, PokerAlias, SupportBadge } from '../../src/components/messenger/dock/PokerAlias';
-import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
+import {
+    SMARTER_POKER_SUPPORT_ID,
+    dockAccount,
+    dockAccountLabel,
+    isOfficialBroadcastAccount,
+    isOfficialMessengerAccount,
+    officialConversationPreview,
+} from '../../src/components/messenger/dock/dockState.mjs';
+import {
+    classifyOfficialThreadMessage,
+    groupOfficialAlertStorms,
+    officialBugReportControls,
+    reliabilityIncidentControls,
+} from '../../src/lib/messenger/reliabilityIncident.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
@@ -507,6 +520,11 @@ function MessengerPage() {
     const pendingScrollRef = useRef(null);
     const explicitAnchorRef = useRef(null);
     const stickToBottomRef = useRef(true);
+    const userTouchScrollingRef = useRef(false);
+    const touchScrollReleaseTimerRef = useRef(null);
+    useEffect(() => () => {
+        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+    }, []);
     const visibleReadRef = useRef(null);
     const lastVisibleReadRef = useRef(null);
     const restoreSequenceRef = useRef(0);
@@ -907,6 +925,12 @@ function MessengerPage() {
     const [composeFocus, setComposeFocus] = useState(false);
     const deepLinkDraftRef = useRef(null);
     const [questionChoices, setQuestionChoices] = useState(null);
+    const [highlightedMessageId, setHighlightedMessageId] = useState(null);
+    const [officialFilter, setOfficialFilter] = useState('all');
+    const [officialStatusByMessageId, setOfficialStatusByMessageId] = useState({});
+    const [clearingResolved, setClearingResolved] = useState(false);
+    const [unreadArrivalBelowId, setUnreadArrivalBelowId] = useState(null);
+    const lastRealtimeArrivalIdRef = useRef(null);
     useEffect(() => {
         if (!user?.id) return;
         const { compose, uid } = router.query;
@@ -985,7 +1009,12 @@ function MessengerPage() {
                 setQuestionChoices(null);
                 deepLinkDraftRef.current = { actorId: accountId, conversationId: target, text: result.question.text, messageId: result.question.messageId };
                 explicitAnchorRef.current = { conversationId: target, messageId: result.question.messageId };
-            } else if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
+            } else {
+                if (controls.messageId) {
+                    explicitAnchorRef.current = { conversationId: target, messageId: controls.messageId };
+                }
+                if (draftText) deepLinkDraftRef.current = { actorId: accountId, conversationId, text: draftText.slice(0, 2000) };
+            }
         } catch (error) {
             if (workspaceRef.current === requestScope && controls.isCurrent?.() !== false) {
                 if (controls.invoiceId) setQuestionChoices({ actor: accountId, invoiceId: controls.invoiceId, error: error.message });
@@ -994,7 +1023,7 @@ function MessengerPage() {
         }
     };
     useMessengerConversationLink({
-        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation ?? router.query.c, draft: router.query.draft, invoiceId: router.query.askInvoice,
+        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation ?? router.query.c, draft: router.query.draft, invoiceId: router.query.askInvoice, messageId: router.query.message ?? router.query.m,
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
@@ -1049,8 +1078,11 @@ function MessengerPage() {
         // Remove only consumed parameters; retain the embedded host's context.
         const url = new URL(window.location.href);
         url.searchParams.delete('conversation');
+        url.searchParams.delete('c');
         url.searchParams.delete('draft');
         url.searchParams.delete('askInvoice');
+        url.searchParams.delete('message');
+        url.searchParams.delete('m');
         window.history.replaceState(null, '', url.pathname + url.search);
     }, [pendingConversationId, conversations, workspaceKey]);
 
@@ -1230,11 +1262,32 @@ function MessengerPage() {
             if (rows.some(row => row.getBoundingClientRect().height <= 0)) return;
             if (container && target?.conversationId === conversationId && target.scope === scope) {
                 const node = target.messageId && container.querySelector(`[data-message-id="${target.messageId}"]`);
-                if (node) container.scrollTop += node.getBoundingClientRect().top - container.getBoundingClientRect().top - (target.offset || 0);
-                else if (target.bottom) container.scrollTop = container.scrollHeight;
+                if (node) {
+                    container.scrollTop += node.getBoundingClientRect().top - container.getBoundingClientRect().top - (target.offset || 0);
+                    const nodeTall = node.getBoundingClientRect().height > container.clientHeight * 0.7;
+                    stickToBottomRef.current = !nodeTall && !historyWindowRef.current.hasNewer && container.scrollHeight - container.scrollTop - container.clientHeight < 32;
+                } else if (target.bottom) {
+                    const lastRow = rows.at(-1);
+                    if (lastRow && lastRow.getBoundingClientRect().height > container.clientHeight * 0.75) {
+                        container.scrollTop += lastRow.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+                        stickToBottomRef.current = false;
+                    } else {
+                        container.scrollTop = container.scrollHeight;
+                        stickToBottomRef.current = !historyWindowRef.current.hasNewer;
+                    }
+                }
                 pendingScrollRef.current = null;
-                stickToBottomRef.current = !historyWindowRef.current.hasNewer && container.scrollHeight - container.scrollTop - container.clientHeight < 80;
-            } else if (container && stickToBottomRef.current && !historyWindowRef.current.hasNewer) container.scrollTop = container.scrollHeight;
+            } else if (container && stickToBottomRef.current && !historyWindowRef.current.hasNewer && !userTouchScrollingRef.current) {
+                const lastRow = rows.at(-1);
+                if (lastRow && lastRealtimeArrivalIdRef.current && lastRow.dataset?.messageId === lastRealtimeArrivalIdRef.current
+                    && lastRow.getBoundingClientRect().height > container.clientHeight * 0.75) {
+                    container.scrollTop += lastRow.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+                    stickToBottomRef.current = false;
+                } else {
+                    container.scrollTop = container.scrollHeight;
+                }
+                lastRealtimeArrivalIdRef.current = null;
+            }
             visibleReadRef.current?.();
         };
         const queuePlacement = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(placeViewport); };
@@ -1458,6 +1511,12 @@ function MessengerPage() {
                 }
 
                 if (workspaceRef.current !== requestScope || activeConversationRef.current?.id !== newMsg.conversation_id) return;
+                if (typeof lastRealtimeArrivalIdRef !== 'undefined' && lastRealtimeArrivalIdRef) {
+                    lastRealtimeArrivalIdRef.current = newMsg.id;
+                }
+                if (typeof stickToBottomRef !== 'undefined' && !stickToBottomRef.current && newMsg.sender_id !== user.id) {
+                    if (typeof setUnreadArrivalBelowId === 'function') setUnreadArrivalBelowId(prev => prev || newMsg.id);
+                }
                 setMessages(prev => {
                     // Check for duplicates (defensive against null entries)
                     if (getHiddenMessageIds().has(newMsg.id) || prev.some(m => m && m.id === newMsg.id)) return prev;
@@ -1779,6 +1838,9 @@ function MessengerPage() {
             else announceMessengerActivity();
             // DEEP SWEEP FIX: Push native global unread sync event to clear badges on other tabs
             broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sp:messenger-read-updated', { detail: { conversationId, throughMessageId } }));
+            }
             return true;
 
         } catch (error) {
@@ -1877,8 +1939,11 @@ function MessengerPage() {
                 setHasMoreMessages(result.hasOlder ?? result.messages.length >= 50);
                 setHasNewerMessages(result.hasNewer === true);
                 historyWindowRef.current = { conversationId, hasNewer: result.hasNewer === true };
-                if (result.firstUnreadMessageId) setFirstUnreadMessageId(previous => previous || result.firstUnreadMessageId);
                 const target = result.anchorMessageId || (navigation.firstUnread ? result.firstUnreadMessageId : null);
+                if (navigation.latest) setFirstUnreadMessageId(null);
+                else if (result.firstUnreadMessageId && result.firstUnreadMessageId !== target) {
+                    setFirstUnreadMessageId(previous => previous || result.firstUnreadMessageId);
+                }
                 pendingScrollRef.current = { scope: requestScope, conversationId, messageId: target,
                     offset: result.anchorUnavailable ? 0 : navigation.offset ?? currentAnchor?.offset ?? 0, bottom: !target };
                 if (result.anchorUnavailable) setToast({ type: 'info', message: 'That Message Is No Longer Available. Showing Recent Messages.' });
@@ -2100,6 +2165,13 @@ function MessengerPage() {
         const position = continuity.state(conversation.id).position;
         const explicit = explicitAnchorRef.current;
         explicitAnchorRef.current = null;
+        setOfficialFilter('all');
+        setUnreadArrivalBelowId(null);
+        if (explicit?.conversationId === conversation.id && explicit.messageId) {
+            setHighlightedMessageId(explicit.messageId);
+        } else {
+            setHighlightedMessageId(null);
+        }
         await loadMessages(conversation.id, explicit?.conversationId === conversation.id
             ? { anchorMessageId: explicit.messageId }
             : position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { firstUnread: true });
@@ -2444,6 +2516,77 @@ function MessengerPage() {
             console.warn('Reaction error:', e);
             rollbackReaction();
             setToast({ type: 'error', message: 'Could Not Update Reaction. Please Try Again.' });
+        }
+    };
+
+    const handleOfficialStatusChange = useCallback((messageId, statusState) => {
+        if (!messageId || !statusState) return;
+        setOfficialStatusByMessageId(prev => (prev[messageId] === statusState ? prev : { ...prev, [messageId]: statusState }));
+    }, []);
+
+    const handleResolveBugReport = async ({ messageId, sourceTable, sourceId }) => {
+        if (!user || !sourceTable || !sourceId) return false;
+        try {
+            const token = getAccessToken();
+            const response = await authedFetch('/api/messenger/bug-reports', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ action: 'resolve', sourceTable, sourceId }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) {
+                throw new Error(result.error || 'Could Not Resolve Ticket');
+            }
+            const now = new Date().toISOString();
+            setMessages(prev => prev.map(m => (m && m.id === messageId
+                ? { ...m, media_metadata: { ...(m.media_metadata || {}), resolved: true, resolved_at: now } }
+                : m)));
+            handleOfficialStatusChange(messageId, 'resolved');
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sp:messenger-read-updated', { detail: { conversationId: activeConversationRef.current?.id } }));
+            }
+            setToast({ type: 'success', message: 'Ticket Marked Resolved' });
+            return true;
+        } catch (err) {
+            setToast({ type: 'error', message: err?.message || 'Could Not Resolve Ticket' });
+            return false;
+        }
+    };
+
+    const handleClearResolvedOfficial = async (resolvedIds) => {
+        if (!user || clearingResolved || !Array.isArray(resolvedIds) || resolvedIds.length === 0) return;
+        const validIds = resolvedIds.filter(id => isMessageId(id));
+        if (validIds.length === 0) return;
+        setClearingResolved(true);
+        const account = user.id;
+        const scope = workspaceRef.current;
+        const conversationId = activeConversationRef.current?.id;
+        try {
+            const token = getAccessToken();
+            const response = await authedFetch('/api/messenger/delete-message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ messageIds: validIds, deleteType: 'for_me' }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) throw new Error('Clear Resolved Unavailable');
+            const confirmed = new Set(Array.isArray(result.hiddenIds) && result.hiddenIds.length > 0 ? result.hiddenIds : validIds);
+            const hiddenIds = getHiddenMessageIds();
+            for (const id of confirmed) hiddenIds.add(id);
+            try { localStorage.setItem(`sp-hidden-messages:${account}`, JSON.stringify([...hiddenIds])); } catch { /* in-memory tombstone remains */ }
+            if (workspaceRef.current === scope && activeConversationRef.current?.id === conversationId) {
+                const cached = messageCacheRef.current.get(conversationId);
+                if (cached) messageCacheRef.current.set(conversationId, cached.filter(m => !confirmed.has(m.id)));
+                setMessages(prev => prev.filter(m => !confirmed.has(m.id)));
+                setToast({ type: 'success', message: `Cleared ${confirmed.size} Resolved ${confirmed.size === 1 ? 'Alert' : 'Alerts'}` });
+                busEmit.dataMutated('messenger');
+                refreshUnread?.();
+                broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+            }
+        } catch {
+            setToast({ type: 'error', message: 'Could Not Clear Resolved Alerts. Try Again.' });
+        } finally {
+            setClearingResolved(false);
         }
     };
 
@@ -3067,7 +3210,7 @@ function MessengerPage() {
             <Fragment key="messenger-loading">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
-                    description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                    description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
@@ -3118,7 +3261,7 @@ function MessengerPage() {
             <Fragment key="messenger-signed-out">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
-                    description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                    description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
@@ -3196,12 +3339,14 @@ function MessengerPage() {
         || (activeConversation?.is_group ? 'Group' : '');
     const account = dockAccount(currentThread, user?.id, activeTitle);
     const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
+    const isOfficialAccount = isOfficialMessengerAccount(currentThread);
+    const isOfficialBroadcaster = isOfficialBroadcastAccount(currentThread);
 
     return (
         <Fragment key="messenger-authenticated">
             <SEOHead
                 title="Poker Messenger & Video Calls"
-                description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                 canonical="/hub/messenger"
                 jsonLd={MESSENGER_SCHEMA}
             />
@@ -3213,19 +3358,24 @@ function MessengerPage() {
                         width: 100%; 
                         max-width: 100%; 
                         margin: 0 auto; 
-                        overflow-x: hidden;
+                        overflow: hidden;
+                        overscroll-behavior: contain;
                         /* Keep the full-screen composer above the app-shell footer. */
-                        height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 56px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
-                        height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                        height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                        height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                         padding-bottom: ${router.query.bottomPad ? `${parseInt(router.query.bottomPad, 10)}px` : '0px'};
                         box-sizing: border-box;
+                    }
+                    .messenger-page .sp-message-row [data-user-content] > span {
+                        white-space: pre-wrap;
+                        overflow-wrap: anywhere;
                     }
                     
                     /* Mobile-specific messenger styles */
                     @media (max-width: 768px) {
                         .messenger-page {
-                            height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 56px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
-                            height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                            height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
+                            height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                         }
                         
                         /* Conversation list - tighter padding */
@@ -3233,13 +3383,25 @@ function MessengerPage() {
                             padding: 0;
                         }
                         
-                        /* Message bubbles - wider on mobile. The old selector
-                           matched paddingLeft: 60px, but React writes
-                           padding-left: 60px, so it never applied and bubbles
-                           used barely half a phone screen. */
+                        /* Message bubbles - wider on mobile without horizontal overflow.
+                           Wrapping the timestamp onto its own full-width row beneath the
+                           bubble gives 375px phone bubbles calc(100% - 36px) = 323px
+                           instead of fighting a 55px side-by-side timestamp. */
                         .messenger-page .sp-message-row {
                             padding-left: 8px !important;
                             padding-right: 8px !important;
+                            flex-wrap: wrap;
+                            row-gap: 2px;
+                        }
+                        .messenger-page .sp-message-row > div[style*="max-width"] {
+                            max-width: calc(100% - 36px) !important;
+                        }
+                        .messenger-page .sp-message-row > span {
+                            flex-shrink: 0;
+                            width: 100%;
+                            padding-left: 36px;
+                            padding-right: 4px;
+                            box-sizing: border-box;
                         }
                     }
                     
@@ -3328,7 +3490,7 @@ function MessengerPage() {
 
             <div className="messenger-page" style={{
                 display: 'flex',
-                height: router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 56px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))',
+                height: router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))',
                 background: C.bg,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
             }}>
@@ -3345,7 +3507,7 @@ function MessengerPage() {
                     minHeight: 0,
                     flexShrink: 0,
                 }}>
-                    <div data-messenger-inbox-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                    <div data-messenger-inbox-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}>
                     <div style={{ padding: '8px 16px' }}>
                         <button type="button" aria-label="Saved Messages" onClick={() => { setShowSavedMessages(value => !value); if (!showSavedMessages) void continuity.read(); }}
                             style={continuityButtonStyle}>
@@ -3788,8 +3950,7 @@ function MessengerPage() {
                             <Fragment key={`conv:${activeConversation.id}`}>
                                 {/* Chat Header */}
                                 <div data-messenger-chat-header style={{
-                                    padding: isMobile ? '8px 8px 8px 4px' : '10px 16px',
-                                    paddingTop: isMobile ? 8 : 10,
+                                    padding: isMobile ? '6px 8px 6px 4px' : '10px 16px',
                                     borderBottom: `1px solid ${C.border}`,
                                     display: 'flex',
                                     alignItems: 'center',
@@ -3826,14 +3987,14 @@ function MessengerPage() {
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><SupportBadge thread={currentThread} /><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
-                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}><PokerAlias conversation={currentThread} account={account} /></div>}
-                                        {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
-                                            {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
+                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><SupportBadge thread={currentThread} /><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
+                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: isMobile ? 12 : 13, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><PokerAlias conversation={currentThread} account={account} /></div>}
+                                        {!isOfficialAccount && activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, lineHeight: 1.2, fontWeight: 600, maxHeight: isMobile ? 16 : 96, overflowY: isMobile ? 'hidden' : 'auto', overflowWrap: isMobile ? 'normal' : 'anywhere' }}>
+                                            {activeConversation.relationshipTags.map(tag => <div key={tag.clubId} style={isMobile ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>{tag.label}</div>)}
                                         </div>}
-                                        <div style={{ fontSize: 12, color: isActiveOtherOnline ? C.green : C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            <span key={activeConversation.isAccounting ? 'acct' : isActiveOtherOnline ? 'online' : otherUserLastSeen ? 'seen' : 'offline'}>
-                                                {activeConversation.isAccounting ? 'Invoices And Accounting Discussions' : isActiveOtherOnline ? 'Active Now' : otherUserLastSeen ? `Active ${(() => {
+                                        {!(isOfficialAccount && account.alias) && <div style={{ fontSize: 12, lineHeight: 1.2, color: isActiveOtherOnline ? C.green : C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            <span key={activeConversation.isAccounting ? 'acct' : isOfficialAccount ? 'official' : isActiveOtherOnline ? 'online' : otherUserLastSeen ? 'seen' : 'offline'}>
+                                                {activeConversation.isAccounting ? 'Invoices And Accounting Discussions' : isOfficialAccount ? 'Official Account' : isActiveOtherOnline ? 'Active Now' : otherUserLastSeen ? `Active ${(() => {
                                                     const diff = Date.now() - new Date(otherUserLastSeen).getTime();
                                                     const mins = Math.floor(diff / 60000);
                                                     if (mins < 1) return 'just now';
@@ -3843,7 +4004,7 @@ function MessengerPage() {
                                                     return `${Math.floor(hrs / 24)}d ago`;
                                                 })()}` : 'Offline'}
                                             </span>
-                                        </div>
+                                        </div>}
                                     </div>
 
                                     <div style={{ display: 'flex', gap: isMobile ? 2 : 8, flexShrink: 0, alignItems: 'center' }}>
@@ -3858,8 +4019,8 @@ function MessengerPage() {
                                             title="Search Messages"
                                             aria-label="Search Messages"
                                         ><SearchIcon size={20} /></button>
-                                        {/* Hide call buttons for message request conversations */}
-                                        {!activeConversation?.isRequest && !activeConversation.isAccounting && !activeConversation.is_group && (
+                                        {/* Hide call buttons for message request and official platform conversations */}
+                                        {!activeConversation?.isRequest && !activeConversation.isAccounting && !activeConversation.is_group && !isOfficialAccount && (
                                             <>
                                         <button
                                             onClick={() => startCall('audio')}
@@ -3968,15 +4129,21 @@ function MessengerPage() {
                                                     zIndex: 100,
                                                 }}>
                                                     <div style={{ padding: '8px 12px', fontSize: 12, color: C.textSec, borderBottom: `1px solid ${C.border}` }}>
-                                                        <span>{`${messageSearchResults.length} ${messageSearchResults.length === 1 ? 'result' : 'results'}`}</span>
+                                                        <span>{`${messageSearchResults.length} ${messageSearchResults.length === 1 ? 'Result' : 'Results'}`}</span>
                                                     </div>
-                                                    {messageSearchResults.map(result => (
+                                                    {messageSearchResults.map(result => {
+                                                        const defaultSearchPreview = messengerPreviewText(result.content, 80);
+                                                        const officialSearch = isOfficialBroadcaster
+                                                            ? officialConversationPreview(result.content || '', defaultSearchPreview)
+                                                            : null;
+                                                        return (
                                                         <div
                                                           role="button"
                                                           tabIndex={0}
                                                           onKeyDown={spKeyActivate}
                                                             key={result.id}
                                                             onClick={() => {
+                                                                setHighlightedMessageId(result.id);
                                                                 void loadMessages(activeConversation.id, { anchorMessageId: result.id });
                                                                 setShowMessageSearch(false);
                                                                 setMessageSearchQuery('');
@@ -3990,13 +4157,14 @@ function MessengerPage() {
                                                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                                                         >
                                                             <div style={{ fontSize: 13, color: C.text, marginBottom: 2 }}>
-                                                                {messengerPreviewText(result.content || '', 80)}
+                                                                {officialSearch?.badge ? `[${officialSearch.badge}] ${messengerPreviewText(officialSearch.text, 80)}` : defaultSearchPreview}
                                                             </div>
                                                             <div style={{ fontSize: 11, color: C.textSec }}>
                                                                 {timeAgo(result.created_at)}
                                                             </div>
                                                         </div>
-                                                    ))}
+                                                        );
+                                                    })}
                                                 </div>
                                             )}
                                         </div>
@@ -4027,8 +4195,12 @@ function MessengerPage() {
                                     </div>
                                 )}
 
-                                {!activeConversation.isJarvis && <div key="continuity-bar" style={{ display: 'flex', gap: 8, padding: '6px 12px', flexWrap: 'wrap' }}>
-                                    {firstUnreadMessageId && <button key="jump-first-unread" type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { anchorMessageId: firstUnreadMessageId })}>Jump To First Unread</button>}
+                                {!activeConversation.isJarvis && Boolean(firstUnreadMessageId || hasNewerMessages || historyError) && <div key="continuity-bar" style={{ display: 'flex', gap: 8, padding: '6px 12px', flexWrap: 'wrap', flexShrink: 0 }}>
+                                    {firstUnreadMessageId && <button key="jump-first-unread" type="button" style={continuityButtonStyle} onClick={() => {
+                                        const targetId = firstUnreadMessageId;
+                                        setFirstUnreadMessageId(null);
+                                        void loadMessages(activeConversation.id, { anchorMessageId: targetId });
+                                    }}>Jump To First Unread</button>}
                                     {hasNewerMessages && <button key="jump-latest" type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { latest: true })}>Jump To Latest</button>}
                                     {historyError && <button key="retry-history" type="button" style={continuityButtonStyle} onClick={() => {
                                         const retry = historyError; setHistoryError(null);
@@ -4037,10 +4209,84 @@ function MessengerPage() {
                                         else void loadMessages(activeConversation.id, retry.navigation);
                                     }}>Retry Loading Messages</button>}
                                 </div>}
+                                {isOfficialBroadcaster && messages.length > 0 && (() => {
+                                    const visibleList = (messages || []).filter(m => m && !getHiddenMessageIds().has(m.id));
+                                    const resolvedIds = visibleList
+                                        .filter(m => officialStatusByMessageId[m.id] === 'resolved' || m.media_metadata?.resolved === true)
+                                        .map(m => m.id);
+                                    const filterOptions = [
+                                        { key: 'all', label: 'All' },
+                                        { key: 'open', label: 'Open' },
+                                        { key: 'incident', label: 'Incidents' },
+                                        { key: 'bug_report', label: 'Bug Reports' },
+                                        { key: 'help_ticket', label: 'Help Tickets' },
+                                    ];
+                                    return (
+                                        <div key="official-triage-bar" data-testid="official-triage-bar" style={{
+                                            display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px',
+                                            borderBottom: `1px solid ${C.border}`, overflowX: 'auto', flexShrink: 0,
+                                            WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
+                                        }}>
+                                            {filterOptions.map(opt => {
+                                                const active = officialFilter === opt.key;
+                                                return (
+                                                    <button
+                                                        key={opt.key}
+                                                        type="button"
+                                                        data-testid={`official-filter-${opt.key}`}
+                                                        aria-pressed={active}
+                                                        onClick={() => setOfficialFilter(opt.key)}
+                                                        style={{
+                                                            minHeight: 32, padding: '4px 10px', borderRadius: 999,
+                                                            border: `1px solid ${active ? C.blue : C.border}`,
+                                                            background: active ? C.blue : C.card,
+                                                            color: active ? '#fff' : C.text,
+                                                            fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                                                            cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit',
+                                                        }}
+                                                    >{opt.label}</button>
+                                                );
+                                            })}
+                                            {resolvedIds.length > 0 && (
+                                                <button
+                                                    key="clear-resolved-btn"
+                                                    type="button"
+                                                    data-testid="clear-resolved-official"
+                                                    disabled={clearingResolved}
+                                                    onClick={() => void handleClearResolvedOfficial(resolvedIds)}
+                                                    style={{
+                                                        marginLeft: 'auto', minHeight: 32, padding: '4px 10px', borderRadius: 999,
+                                                        border: `1px solid ${C.border}`, background: C.card, color: C.red,
+                                                        fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                                                        cursor: clearingResolved ? 'default' : 'pointer', flexShrink: 0,
+                                                        opacity: clearingResolved ? 0.6 : 1, fontFamily: 'inherit',
+                                                    }}
+                                                >{clearingResolved ? 'Clearing...' : `Clear Resolved (${resolvedIds.length})`}</button>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                                 <div
                                     ref={messagesContainerRef}
                                     data-messenger-message-scroll
                                     data-conversation-id={activeConversation.id}
+                                    onWheel={() => {
+                                        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+                                        userTouchScrollingRef.current = true;
+                                        touchScrollReleaseTimerRef.current = setTimeout(() => { userTouchScrollingRef.current = false; }, 400);
+                                    }}
+                                    onTouchStart={() => {
+                                        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+                                        userTouchScrollingRef.current = true;
+                                    }}
+                                    onTouchEnd={() => {
+                                        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+                                        touchScrollReleaseTimerRef.current = setTimeout(() => { userTouchScrollingRef.current = false; }, 400);
+                                    }}
+                                    onTouchCancel={() => {
+                                        if (touchScrollReleaseTimerRef.current) clearTimeout(touchScrollReleaseTimerRef.current);
+                                        touchScrollReleaseTimerRef.current = setTimeout(() => { userTouchScrollingRef.current = false; }, 400);
+                                    }}
                                     onScroll={(e) => {
                                         // Infinite scroll — load older messages when near top
                                         if (e.target.scrollTop < 100 && hasMoreMessages && !loadingOlderMessages) {
@@ -4050,7 +4296,8 @@ function MessengerPage() {
                                         // BUGFIX: Only call setState when value actually changes to avoid re-renders on every scroll frame
                                         const el = e.target;
                                         const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-                                        stickToBottomRef.current = distFromBottom < 80 && !historyWindowRef.current.hasNewer;
+                                        stickToBottomRef.current = distFromBottom < 32 && !historyWindowRef.current.hasNewer;
+                                        if (distFromBottom < 64) setUnreadArrivalBelowId(null);
                                         rememberReadingPosition();
                                         visibleReadRef.current?.();
                                         const shouldShow = distFromBottom > 200 || historyWindowRef.current.hasNewer;
@@ -4060,7 +4307,10 @@ function MessengerPage() {
                                     flex: 1,
                                     minHeight: 0,
                                     overflowY: 'auto',
-                                    padding: '16px 0',
+                                    WebkitOverflowScrolling: 'touch',
+                                    overscrollBehaviorY: 'contain',
+                                    touchAction: 'pan-y',
+                                    padding: isMobile ? '10px 0' : '16px 0',
                                     position: 'relative',
                                 }}>
                                     {/* Loading older messages indicator */}
@@ -4072,19 +4322,19 @@ function MessengerPage() {
                                     {/* Accounting conversations describe documents, not a synthetic user. */}
                                     {activeConversation.isAccounting ? (
                                         <AccountingConversationIntroduction key="intro-accounting" title={activeTitle} theme={C} />
-                                    ) : <div key="intro-member" style={{ textAlign: 'center', marginBottom: 24, padding: '0 20px' }}>
-                                        <Avatar src={otherUser?.avatar_url} name={activeTitle} size={80} showOnline={false} />
-                                        <div style={{ marginTop: 12, fontWeight: 600, fontSize: 17 }}><span>{activeTitle}</span></div>
-                                        <div style={{ color: C.textSec, fontSize: 13 }}><span>Smarter.Poker Member</span></div>
+                                    ) : <div key="intro-member" style={{ display: isMobile && isOfficialAccount ? 'none' : undefined, textAlign: 'center', marginBottom: isMobile ? 12 : 24, padding: '0 20px' }}>
+                                        <Avatar src={otherUser?.avatar_url} name={activeTitle} size={isMobile ? 48 : 80} showOnline={false} />
+                                        <div style={{ marginTop: isMobile ? 6 : 12, fontWeight: 600, fontSize: isMobile ? 15 : 17 }}><span>{activeTitle}</span></div>
+                                        <div style={{ color: C.textSec, fontSize: 13 }}><span>{isOfficialAccount ? 'Smarter.Poker Official' : 'Smarter.Poker Member'}</span></div>
                                         {otherUser?.username && <Link href={`/hub/user/${encodeURIComponent(otherUser.username)}`} style={{
                                             display: 'inline-block',
-                                            marginTop: 12,
-                                            padding: '8px 16px',
+                                            marginTop: isMobile ? 8 : 12,
+                                            padding: isMobile ? '6px 12px' : '8px 16px',
                                             background: C.bg,
                                             borderRadius: 8,
                                             color: C.text,
                                             textDecoration: 'none',
-                                            fontSize: 14,
+                                            fontSize: isMobile ? 13 : 14,
                                             fontWeight: 500,
                                         }}>View Profile</Link>}
                                     </div>}
@@ -4116,9 +4366,30 @@ function MessengerPage() {
                                         _yesterday.setDate(_today.getDate() - 1);
                                         // Defensive: drop any null/undefined entries so a single bad
                                         // realtime payload can't crash the entire conversation view.
-                                        const _validMessages = (messages || []).filter(message => message && !getHiddenMessageIds().has(message.id));
+                                        const _allValidMessages = (messages || []).filter(message => message && !getHiddenMessageIds().has(message.id));
+                                        const _filteredMessages = !isOfficialBroadcaster || officialFilter === 'all'
+                                            ? _allValidMessages
+                                            : _allValidMessages.filter(m => {
+                                                if (officialFilter === 'open') {
+                                                    return officialStatusByMessageId[m.id] !== 'resolved' && m.media_metadata?.resolved !== true;
+                                                }
+                                                return classifyOfficialThreadMessage(m) === officialFilter;
+                                            });
+                                        const _stormGroups = isOfficialBroadcaster
+                                            ? groupOfficialAlertStorms(_filteredMessages)
+                                            : _filteredMessages.map(m => ({ latest: m, earlier: [], incidentId: null }));
+                                        const _validMessages = _stormGroups.map(g => g.latest);
+                                        const _useContentVisibility = _validMessages.length > 20;
+                                        if (_validMessages.length === 0) {
+                                            return (
+                                                <div key="official-filter-empty" style={{ textAlign: 'center', padding: 32, color: C.textSec, fontSize: 14 }}>
+                                                    <span>No Matching Alerts In This Filter</span>
+                                                </div>
+                                            );
+                                        }
                                         return (
-                                        _validMessages.map((msg, i) => {
+                                        _stormGroups.map((stormGroup, i) => {
+                                            const msg = stormGroup.latest;
                                             const isOwn = msg.sender_id === user.id;
                                             const card = arenaCard(msg, user.id, arenaRewards);
                                             const prevMsg = _validMessages[i - 1];
@@ -4155,7 +4426,15 @@ function MessengerPage() {
                                                             <div style={{ flex: 1, height: 1, background: C.border }} />
                                                         </div>
                                                     )}
-                                                    <div key="message-row" data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
+                                                    <div
+                                                        key="message-row"
+                                                        data-message-id={msg.id}
+                                                        data-client-request-id={msg.request_id || undefined}
+                                                        data-send-status={msg.status || undefined}
+                                                        style={_useContentVisibility && msg.id !== highlightedMessageId && i < _validMessages.length - 4
+                                                            ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' }
+                                                            : undefined}
+                                                    >
                                                     <MessageBubble
                                                         message={msg}
                                                         rewardCard={card && <ArenaRewardMessage key="arena-reward" card={card} messageId={msg.id} />}
@@ -4170,12 +4449,17 @@ function MessengerPage() {
                                                         onEdit={handleEditMessage}
                                                         onForward={handleForwardMessage}
                                                         onCallBack={startCall}
-                                                        onReply={handleReplyMessage}
+                                                        onReply={isOfficialBroadcaster ? undefined : handleReplyMessage}
                                                         onUnsend={handleUnsendMessage}
                                                         onSave={activeConversation.isJarvis ? undefined : handleSaveMessage}
                                                         isSaved={continuity.savedState(msg.id).saved === true}
                                                         saving={continuity.isSaving(activeConversation.id, 'saved')}
                                                         currentUserId={user.id}
+                                                        occurrenceCount={1 + stormGroup.earlier.length}
+                                                        earlierOccurrences={stormGroup.earlier}
+                                                        onOfficialStatusChange={handleOfficialStatusChange}
+                                                        onResolveBugReport={isOfficialBroadcaster ? handleResolveBugReport : undefined}
+                                                        isHighlighted={highlightedMessageId === msg.id}
                                                         theme={C}
                                                     />
                                                     {isOwn && msg.status === 'failed' && msg.request_id && (
@@ -4202,8 +4486,51 @@ function MessengerPage() {
                                     <div key="messages-end-anchor" ref={messagesEndRef} />
                                 </div>
 
+                                {unreadArrivalBelowId && (
+                                    <button
+                                        key="new-alert-below-pill"
+                                        type="button"
+                                        data-testid="new-alert-below-pill"
+                                        onClick={() => {
+                                            const targetId = unreadArrivalBelowId;
+                                            setUnreadArrivalBelowId(null);
+                                            const container = messagesContainerRef.current;
+                                            const row = container && targetId ? container.querySelector(`[data-message-id="${targetId}"]`) : null;
+                                            if (container && row) {
+                                                container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+                                                setHighlightedMessageId(targetId);
+                                            } else if (hasNewerMessages) {
+                                                void loadMessages(activeConversation.id, { latest: true });
+                                            } else {
+                                                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+                                            }
+                                        }}
+                                        style={{
+                                            position: 'absolute',
+                                            bottom: isOfficialBroadcaster ? 64 : 84,
+                                            left: '50%',
+                                            transform: 'translateX(-50%)',
+                                            minHeight: 38,
+                                            padding: '8px 16px',
+                                            borderRadius: 999,
+                                            background: C.blue,
+                                            color: '#fff',
+                                            border: 'none',
+                                            boxShadow: '0 4px 16px rgba(0,0,0,0.28)',
+                                            fontSize: 13,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            zIndex: 25,
+                                            whiteSpace: 'nowrap',
+                                            fontFamily: 'inherit',
+                                        }}
+                                    >
+                                        <span>{isOfficialBroadcaster ? 'New Alert Below' : 'New Message Below'}</span>
+                                    </button>
+                                )}
+
                                 {/* Phase 3: Scroll-to-bottom FAB */}
-                                {showScrollDown && (
+                                {showScrollDown && !unreadArrivalBelowId && (
                                     <button
                                         onClick={() => { stickToBottomRef.current = true; if (hasNewerMessages) void loadMessages(activeConversation.id, { latest: true }); else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }}
                                         style={{
@@ -4305,9 +4632,35 @@ function MessengerPage() {
 
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
-                                <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : updateMessageDraft}
-                                    suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
+                                {isOfficialBroadcaster ? (
+                                    <div key="official-readonly-footer" data-testid="official-readonly-footer" style={{
+                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                                        padding: '8px 14px', borderTop: `1px solid ${C.border}`, background: C.card,
+                                        fontSize: 12, color: C.textSec, flexShrink: 0,
+                                    }}>
+                                        <span>Automated System Notifications · Replies Disabled</span>
+                                        {!blockedUserIds.includes(SMARTER_POKER_SUPPORT_ID) && (
+                                            <button
+                                                type="button"
+                                                data-testid="official-message-support"
+                                                onClick={() => {
+                                                    if (supportThread) void handleSelectConversation(supportThread);
+                                                    else void handleStartConversation({ id: SMARTER_POKER_SUPPORT_ID, username: 'support', display_name: 'Smarter.Poker Support', avatar_url: null });
+                                                }}
+                                                style={{
+                                                    minHeight: 36, padding: '6px 12px', borderRadius: 8,
+                                                    border: `1px solid ${C.blue}`, background: 'transparent',
+                                                    color: C.blue, fontSize: 12, fontWeight: 700,
+                                                    cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit',
+                                                }}
+                                            >Message Support</button>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
+                                        onDraftChange={activeConversation.isJarvis ? undefined : updateMessageDraft}
+                                        suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
+                                )}
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {
                                     const sharedMedia = extractSharedThreadMedia(messages);

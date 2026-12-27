@@ -584,6 +584,18 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     };
   }, []);
 
+  // Seek by the measured sentence starts of the actual file. Never seek
+  // speech synthesis or carry a previous page's offsets into a new file.
+  const manifest = manifestUrl && sourceRef.current === 'voice' &&
+    (status === 'playing' || status === 'paused') ? cachedVoiceManifest(manifestUrl) : null;
+  const spans = manifest && pageVoiceUrl(manifest, lessonId, pageIndex, lang) === audioRef.current?.getAttribute?.('src')
+    ? pageVoiceTimings(manifest, lessonId, pageIndex, lang) : null;
+  const sentence = spans ? Math.max(0, spans.findLastIndex(([ms]) => ms <= (audioRef.current?.currentTime || 0) * 1000)) : 0;
+  function replayLine(index) {
+    if (!spans?.[index] || !audioRef.current) return;
+    audioRef.current.currentTime = spans[index][0] / 1000;
+    if (status === 'paused') resume();
+  }
   const statusText = commuteMode && playing
     ? ui.commuteActive
     : (ui[status] || (autoRead && !hasActivation() ? ui.tapToStart : ''));
@@ -607,6 +619,14 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
           <span className={styles.commuteLabel}>{ui.commute}</span>
         </button>
       </div>
+      {spans?.length > 1 && !commuteMode && <div className={styles.segments}>
+        <button type="button" data-training-raw-control="true" disabled={!sentence}
+          onClick={() => replayLine(sentence - 1)}>{lang === 'es' ? 'Frase Anterior' : 'Previous Sentence'}</button>
+        <button type="button" data-training-raw-control="true" onClick={() => replayLine(sentence)}>
+          {lang === 'es' ? 'Repetir Frase' : 'Replay Sentence'}
+        </button>
+        <span>{sentence + 1} / {spans.length}</span>
+      </div>}
       <div className={styles.track} aria-hidden="true">
         <span className={styles.fill} style={{ transform: 'scaleX(' + progress + ')' }} />
       </div>

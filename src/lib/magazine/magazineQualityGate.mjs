@@ -22,6 +22,7 @@ import { copiedRunFrom, isThirdPartyText, wordRuns } from './ownWords.mjs';
 import {
     MAGAZINE_PAGE_KINDS,
     MAGAZINE_SITE_URL,
+    MAGAZINE_WELCOME_PARA_CHARS,
     isMagazineFallbackImageUrl,
     isVanguardPlateImageUrl,
     isVanguardPlateVaultRecord,
@@ -45,7 +46,7 @@ export const MAGAZINE_SUBHEADLINE_MAX = 140;
  */
 export const MAGAZINE_PAGE_BUDGETS = Object.freeze({
     front_cover: { para: 140, items: 3, itemChars: 220 },
-    house_promo_spread: { para: 400, items: 4, itemChars: 400 },
+    house_promo_spread: { para: MAGAZINE_WELCOME_PARA_CHARS, items: 4, itemChars: 400 },
     editor_first_hand: { para: 780, items: 4, itemChars: 400 },
     toc_left: { para: 0, items: 9, itemChars: 360 },
     toc_right: { para: 0, items: 10, itemChars: 420 },

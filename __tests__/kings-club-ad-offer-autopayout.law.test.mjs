@@ -385,7 +385,7 @@ test('HARDENING: ticket cancel guard, escrow entity parity, Meta webhook ad_name
   assert.equal(taken?.offer, 'ticket35');
   assert.equal(taken?.adId, '120249378908140539');
   assert.equal(taken?.formId, '1175032342182015');
-  assert.match(readRepo('pages/auth/signup.js'), /adId: initialPrefill\?\.adId \|\| null/);
+  assert.match(readRepo('pages/auth/signup.js'), /adId: initialPrefill\?\.adId \|\| (?:resolvedOffer\?\.adId \|\| )?null/);
 
   // 5. verify-phone surfaces reserved Kings Club ad offer before player skips
   assert.match(readRepo('pages/api/sms/send-otp.js'), /pendingAdOffer/);
@@ -952,7 +952,7 @@ test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, alrea
   assert.match(payoutSrc, /type: 'kings_club_reload_ready'/);
 
   const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
-  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\(emailOfferUnlocked\.playUrl\)/);
+  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\((?:chipsLanding\()?emailOfferUnlocked\.playUrl\)?\)/);
 
   const healthSignupSrc = readRepo('pages/api/health/signup.js');
   assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
@@ -1383,4 +1383,64 @@ test('same-device duplicate account auto-denies free chips, sends idempotent Kin
   assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
   assert.match(readRepo('pages/hub/verify-phone.js'), /verify-phone-dup-denied-popup/);
   assert.match(readRepo('pages/hub/verify-phone.js'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
+
+  // 4. Hardening invariants (prevent all 7 audited regression classes):
+  //    - Migration pins prior md5 and records p_device_id into anti_cheat_device_sightings
+  const hardenMig = readRepo('supabase/migrations/20261223045500_kings_club_ad_offer_record_device_sighting.sql');
+  assert.match(hardenMig, /815c678d610abbbd40b4fab84a17d212/);
+  assert.match(hardenMig, /RECORD_DEVICE_SIGHTING_20261222/);
+  assert.match(hardenMig, /INSERT INTO public\.anti_cheat_device_sightings/);
+  //    - GET /api/email/verify-code returns userId and self-heals Messenger notice on deniedDuplicateAccount
+  const verifyCodeSrc = readRepo('pages/api/email/verify-code.js');
+  assert.match(verifyCodeSrc, /sendDuplicateAccountDenialMessengerNotice/);
+  assert.match(verifyCodeSrc, /ok:\s*true,\s*userId,/);
+  //    - Popups scope localStorage dismissal by userId (never colliding across shared-device accounts)
+  //      and gate "Unlocked!" strictly on issued status (never claiming chips unlocked on non-issued statuses)
+  const bannerSrc = readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx');
+  assert.match(bannerSrc, /denialDismissStorageKey\(data\.userId/);
+  assert.match(bannerSrc, /isIssuedAdOffer\(data\.adOffer\)/);
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /sp_kc_dup_denied_dismissed_v1:\$\{user\.id\}/);
+  assert.match(verifyPhoneSrc, /!needsInPageEmailCodeForReturningPhone && !dupDeniedModal/);
+  //    - Admin Signup Health tracks declinedTotal and declinedDuplicateDevice
+  const healthDataSrc = readRepo('pages/api/admin/auth-health-data.js');
+  assert.match(healthDataSrc, /declinedTotal/);
+  assert.match(healthDataSrc, /declinedDuplicateDevice/);
+});
+
+test('LAW: a ticket nobody has used gets its expiry warning (tournament_tickets says issued, never active)', async () => {
+  const now = Date.parse('2027-01-14T18:00:00Z');
+  const offers = [['u-issued', 't-issued', 5], ['u-redeemed', 't-redeemed', 5], ['u-last', 't-last', 1]]
+    .map(([user_id, ticket_id, days]) => ({ user_id, ticket_id, expires_at: new Date(now + days * 86400000).toISOString() }));
+  const tickets = [{ id: 't-issued', status: 'issued' }, { id: 't-redeemed', status: 'redeemed' }, { id: 't-last', status: 'issued' }];
+  const sweep = async (ticketError = null) => {
+    const stamped = [];
+    const sent = [];
+    const log = [];
+    const from = (table) => {
+      const f = {};
+      const q = { update: (patch) => { f.patch = patch; return q; } };
+      for (const m of ['select', 'in', 'is', 'not', 'gt', 'gte', 'lt', 'lte', 'order', 'limit', 'or', 'neq', 'insert', 'upsert']) q[m] = () => q;
+      q.eq = (c, v) => { f[c] = v; return q; };
+      q.maybeSingle = async () => ({ data: table === 'profiles' ? { username: 'river', email: `${f.id}@gmail.com` } : null, error: null });
+      q.then = (done) => {
+        if (f.patch) { stamped.push([f.user_id, Object.keys(f.patch)[0]]); return done({ data: [], error: null }); }
+        if (table === 'club_invite_promo_offers' && f.offer_type === 'ticket35') return done({ data: offers, error: null });
+        if (table === 'tournament_tickets') return done(ticketError ? { data: null, error: new Error(ticketError) } : { data: tickets, error: null });
+        return done({ data: [], error: null });
+      };
+      return q;
+    };
+    const out = await runKingsClubAdOfferSweep({ from, rpc: async () => ({ data: null, error: null }) }, {
+      nowMs: now, sendCapi: null, log: (m) => log.push(m), sendEmail: async (m) => { sent.push(m.idempotencyKey); return { ok: true }; },
+    });
+    return { out, sent, stamped, log };
+  };
+  const { out, sent, stamped } = await sweep();
+  assert.deepEqual(sent, ['kc-ticket-expiry-warn:t-issued:7d', 'kc-ticket-expiry-warn:t-last:2d']);
+  assert.deepEqual([out.expiryWarn7dSent, out.expiryWarn2dSent], [1, 1]);
+  assert.deepEqual(stamped, [['u-issued', 'expiry_warn_7d_sent_at'], ['u-last', 'expiry_warn_2d_sent_at']]);
+  const blind = await sweep('tickets timeout');
+  assert.equal(blind.sent.length, 0);
+  assert.match(blind.log.join(), /tickets timeout/, 'an unread table is said, not taken for no tickets');
 });

@@ -1,26 +1,47 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
 import {
   OFFERWALL_ADAPTERS,
   ensureOfferwallAdaptersLoaded,
+  registerOfferwallAdapter,
   getOfferwallAdapter,
-  isAdapterModuleFile,
-  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 import {
   OFFER_FEED_CACHE_MS,
   buildOfferFeed,
   clearOfferFeedCache,
+  offerFeedCacheKey,
 } from '../src/lib/offerwall/feed/aggregate.mjs';
-import { requireAuth } from '../src/lib/rewards/auth.js';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
-const ADAPTER_DIR = new URL('../src/lib/offerwall/adapters/', import.meta.url);
-const FIXTURE_FILE = join(ADAPTER_DIR.pathname, 'feed-fixture.mjs');
+
+const FEED_PARTS = [
+  'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
+].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
+
+/** The local token check and the live session check, as the route uses them. */
+function signedIn(session = 'alive') {
+  return {
+    '../../../src/lib/serverAuth': {
+      getServerUserWithFallback: async (req, _db, { verifySession }) => {
+        const token = String(req.headers.authorization || '').replace('Bearer ', '');
+        if (token !== 'good-token') return { user: null, error: 'Invalid Token' };
+        await verifySession({ id: USER }, token);
+        return { user: { id: USER }, error: null };
+      },
+    },
+    '../../../src/lib/horses/playerSessionAccess.mjs': {
+      playerSessionVerdict: async (_db, userId, token) => {
+        assert.equal(userId, USER);
+        assert.equal(token, 'good-token');
+        return session;
+      },
+    },
+  };
+}
 
 function sampleOffer(overrides = {}) {
   return {
@@ -58,34 +79,32 @@ function snapshotAdapters() {
   return OFFERWALL_ADAPTERS.slice();
 }
 
+function partnerOffers(feed) {
+  return (feed.offers || []).filter((offer) => offer.provider !== 'smarterpoker');
+}
+
 function restoreAdapters(saved) {
   OFFERWALL_ADAPTERS.length = 0;
   OFFERWALL_ADAPTERS.push(...saved);
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
 }
 
-test('the adapter loader never imports README.md or other non-adapter files', async () => {
-  const source = readFileSync(new URL('../src/lib/offerwall/adapters/index.mjs', import.meta.url), 'utf8');
-  assert.equal(isAdapterModuleFile('README.md'), false);
-  assert.equal(isAdapterModuleFile('contract.mjs'), false);
-  assert.equal(isAdapterModuleFile('index.mjs'), false);
-  assert.equal(isAdapterModuleFile('offerwallgg.mjs'), true);
-  assert.match(source, /webpackInclude:\s*\/\\\.mjs\$\//);
-  assert.equal(source.includes("import(`./${fileName}`)"), false);
-
+test('every bundled adapter registers without reading a file', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   await ensureOfferwallAdaptersLoaded();
-  assert.equal(getOfferwallAdapter('README'), null);
+  assert.equal(getOfferwallAdapter('offerwallgg')?.id, 'offerwallgg');
+  assert.equal(getOfferwallAdapter('ogads')?.id, 'ogads');
+  assert.equal(getOfferwallAdapter('admantum')?.id, 'admantum');
+  assert.equal(getOfferwallAdapter('offery')?.id, 'offery');
+  assert.equal(getOfferwallAdapter('rewardtym')?.id, 'rewardtym');
+  assert.equal(getOfferwallAdapter('smarterpoker')?.id, 'smarterpoker');
   restoreAdapters(saved);
 });
 
 test('missing adapter files are skipped and invent no offers', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   await ensureOfferwallAdaptersLoaded();
   assert.equal(getOfferwallAdapter('feed-missing-partner'), null);
   const feed = await buildOfferFeed({
@@ -93,17 +112,14 @@ test('missing adapter files are skipped and invent no offers', async () => {
     env: {},
     req: { headers: {} },
   });
-  assert.deepEqual(feed.offers, []);
+  assert.deepEqual(partnerOffers(feed), []);
   restoreAdapters(saved);
 });
 
-test('an adapter file registers when it lands, without editing index.mjs', async () => {
+test('an adapter that implements the contract joins the feed once registered', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  writeFileSync(FIXTURE_FILE, `
-    const USER = '${USER}';
-    export default {
+  assert.equal(registerOfferwallAdapter({
       id: 'feed-fixture',
       name: 'Feed Fixture',
       requiredEnv: ['FEED_FIXTURE_KEY'],
@@ -125,8 +141,7 @@ test('an adapter file registers when it lands, without editing index.mjs', async
       buildClickUrl({ userId }) { return 'https://fixture.example/?u=' + userId; },
       verifyPostback() { return { verified: true }; },
       async getFallbackTile() { return null; },
-    };
-  `);
+    }), true);
   try {
     await ensureOfferwallAdaptersLoaded();
     assert.equal(getOfferwallAdapter('feed-fixture')?.id, 'feed-fixture');
@@ -135,11 +150,10 @@ test('an adapter file registers when it lands, without editing index.mjs', async
       env: { FEED_FIXTURE_KEY: 'set' },
       req: { headers: { 'user-agent': 'test', 'x-vercel-ip-country': 'US' } },
     });
-    assert.equal(feed.offers.length, 1);
-    assert.equal(feed.offers[0].id, 'feed-fixture:landed-1');
-    assert.equal(feed.offers[0].payoutDiamonds, 75);
+    assert.equal(partnerOffers(feed).length, 1);
+    assert.equal(partnerOffers(feed)[0].id, 'feed-fixture:landed-1');
+    assert.equal(partnerOffers(feed)[0].payoutDiamonds, 75);
   } finally {
-    try { unlinkSync(FIXTURE_FILE); } catch { /* already gone */ }
     restoreAdapters(saved);
   }
 });
@@ -147,8 +161,6 @@ test('an adapter file registers when it lands, without editing index.mjs', async
 test('zero or missing payouts drop, and the highest payout wins a duplicate title', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'one',
     envName: 'ONE_KEY',
@@ -177,17 +189,15 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
     env: { ONE_KEY: '1', TWO_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 1);
-  assert.equal(feed.offers[0].payoutDiamonds, 90);
-  assert.equal(feed.offers[0].provider, 'two');
+  assert.equal(partnerOffers(feed).length, 1);
+  assert.equal(partnerOffers(feed)[0].payoutDiamonds, 90);
+  assert.equal(partnerOffers(feed)[0].provider, 'two');
   restoreAdapters(saved);
 });
 
 test('a failed provider is dropped and the rest of the feed still returns', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'good-feed',
     envName: 'GOOD_FEED_KEY',
@@ -205,8 +215,8 @@ test('a failed provider is dropped and the rest of the feed still returns', asyn
     env: { GOOD_FEED_KEY: '1', BAD_FEED_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 1);
-  assert.equal(feed.offers[0].provider, 'good-feed');
+  assert.equal(partnerOffers(feed).length, 1);
+  assert.equal(partnerOffers(feed)[0].provider, 'good-feed');
   assert.equal(feed.failures.length, 1);
   assert.equal(feed.failures[0].provider, 'bad-feed');
   restoreAdapters(saved);
@@ -215,10 +225,8 @@ test('a failed provider is dropped and the rest of the feed still returns', asyn
 test('the merged feed caches per user and geo for a few minutes', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
   let calls = 0;
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter({
     id: 'cache-feed',
     name: 'Cache',
@@ -257,8 +265,6 @@ test('the merged feed caches per user and geo for a few minutes', async () => {
 test('AdMantum and RewardTym hosted walls stay hidden', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'admantum',
     envName: 'ADMANTUM_APP_ID',
@@ -309,9 +315,7 @@ test('AdMantum and RewardTym hosted walls stay hidden', async () => {
 test('Offerwall.GG is served as native API offers, never a hosted wall tile', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter({
     id: 'offerwallgg',
     name: 'Offerwall.GG',
@@ -352,9 +356,7 @@ test('Offerwall.GG is served as native API offers, never a hosted wall tile', as
 test('an empty Offerwall.GG API does not fall back to the hosted wall', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter({
     id: 'offerwallgg',
     name: 'Offerwall.GG',
@@ -379,15 +381,13 @@ test('an empty Offerwall.GG API does not fall back to the hosted wall', async ()
     env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 0);
+  assert.equal(partnerOffers(feed).length, 0);
   restoreAdapters(saved);
 });
 
 test('the featured Player Survey stays at the top of the feed', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'one',
     envName: 'ONE_KEY',
@@ -408,16 +408,15 @@ test('the featured Player Survey stays at the top of the feed', async () => {
     env: { ONE_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.featured?.id, 'one:player-survey');
-  assert.equal(feed.offers[0].id, 'one:player-survey');
+  assert.equal(feed.featured?.id, 'smarterpoker:player-survey');
+  assert.equal(feed.offers[0].id, 'smarterpoker:player-survey');
+  assert.equal(feed.offers.some((offer) => offer.id === 'one:paid'), true);
   restoreAdapters(saved);
 });
 
 test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'rapidoreach',
     envName: 'RAPIDOREACH_APP_ID',
@@ -430,7 +429,8 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     })],
   }));
   // adapter() only lists one env name; RapidoReach also needs the hide flag.
-  OFFERWALL_ADAPTERS[0].requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
+  const rapid = OFFERWALL_ADAPTERS.find((item) => item.id === 'rapidoreach');
+  rapid.requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
 
   const keys = {
     RAPIDOREACH_APP_ID: 'app',
@@ -438,7 +438,7 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     RAPIDOREACH_SECRET: 'secret',
   };
   const hidden = await buildOfferFeed({ userId: USER, env: keys, req: { headers: {} } });
-  assert.equal(hidden.offers.length, 0);
+  assert.equal(partnerOffers(hidden).length, 0);
 
   clearOfferFeedCache();
   const shown = await buildOfferFeed({
@@ -446,22 +446,20 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     env: { ...keys, RAPIDOREACH_ENABLED: '1' },
     req: { headers: {} },
   });
-  assert.equal(shown.offers.length, 1);
-  assert.equal(shown.offers[0].provider, 'rapidoreach');
+  assert.equal(partnerOffers(shown).length, 1);
+  assert.equal(partnerOffers(shown)[0].provider, 'rapidoreach');
   restoreAdapters(saved);
 });
 
 test('feed route identity comes from the session JWT, never query.userId', async () => {
   const source = readFileSync(new URL('../pages/api/offerwall/feed.js', import.meta.url), 'utf8');
-  assert.match(source, /requireAuth/);
+  assert.match(source, /getServerUserWithFallback\(req, supabase/);
   assert.equal(source.includes('req.query.userId'), false);
   assert.equal(source.includes('query.userId'), false);
 
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
-  resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
-  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
   registerOfferwallAdapter(adapter({
     id: 'jwt-feed',
     envName: 'JWT_FEED_KEY',
@@ -490,15 +488,18 @@ test('feed route identity comes from the session JWT, never query.userId', async
             },
           }),
         },
-        '../../../src/lib/rewards/auth': { requireAuth },
+        ...signedIn(),
         '../../../src/lib/apiRateLimit': {
           applyRateLimit: () => true,
           LIMITS: { read: {} },
         },
       },
       real: [
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
         '../../../src/lib/offerwall/providers.mjs',
         '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
       ],
     });
 
@@ -513,14 +514,146 @@ test('feed route identity comes from the session JWT, never query.userId', async
     }), res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.userId, USER);
-    assert.equal(res.body.offers.length, 1);
-    assert.equal(res.body.offers[0].provider, 'jwt-feed');
-    assert.equal(typeof res.body.dailyCap, 'number');
+    assert.deepEqual(partnerOffers(res.body), [], 'the live adapter cannot inject unreviewed tasks');
+    assert.equal(res.body.dailyCap, null);
+    assert.equal(res.body.unlimited, true);
     assert.equal(Array.isArray(res.body.categories), true);
+    assert.equal(Array.isArray(res.body.completed), true);
+    assert.equal(Array.isArray(res.body.inProgress), true);
     assert.equal(Array.isArray(res.body.failures), true);
+    assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), true);
   } finally {
     if (previous === undefined) delete process.env.JWT_FEED_KEY;
     else process.env.JWT_FEED_KEY = previous;
     restoreAdapters(saved);
+  }
+});
+
+test('completed player surveys disappear from the feed and do not collide in the cache', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  clearOfferFeedCache();
+
+  try {
+    assert.notEqual(
+      offerFeedCacheKey({ userId: USER, surveyCompleted: false }),
+      offerFeedCacheKey({ userId: USER, surveyCompleted: true }),
+    );
+    const open = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: false });
+    assert.equal(open.offers.some((offer) => offer.provider === 'smarterpoker'), true);
+
+    const done = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: true });
+    assert.equal(done.offers.some((offer) => offer.provider === 'smarterpoker'), false);
+    assert.equal(done.featured, null);
+
+    const route = await loadRoute('pages/api/offerwall/feed.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            auth: {
+              getUser: async () => ({ data: { user: { id: USER } }, error: null }),
+            },
+            from: () => ({
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { completed_at: '2026-12-23T06:00:00Z', rewarded_at: '2026-12-23T06:00:00Z', status: 'rewarded', attempt_count: 1 },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        },
+        ...signedIn(),
+        '../../../src/lib/apiRateLimit': {
+          applyRateLimit: () => true,
+          LIMITS: { read: {} },
+        },
+      },
+      real: [
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
+        '../../../src/lib/offerwall/providers.mjs',
+        '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
+      ],
+    });
+    const res = fakeRes();
+    await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' } }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), false);
+    assert.equal(res.body.featured, null);
+  } finally {
+    restoreAdapters(saved);
+  }
+});
+
+test('buildOfferFeed stamps CSP-safe first-party WebP hero art onto third-party partner offer images', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  clearOfferFeedCache();
+  try {
+      registerOfferwallAdapter(adapter({
+      id: 'csp-partner',
+      envName: 'CSP_PARTNER_KEY',
+      offers: [
+        sampleOffer({
+          id: 'ext-img',
+          provider: 'csp-partner',
+          title: 'JustPlay',
+          category: 'app-installs',
+          image: 'https://cdn.admantum.com/icons/justplay.png',
+          payoutDiamonds: 120,
+          clickUrl: `https://csp.example/?u=${USER}`,
+        }),
+        sampleOffer({
+          id: 'own-img',
+          provider: 'csp-partner',
+          title: 'Own Art Game',
+          category: 'games',
+          image: 'https://smarter.poker/images/micro-tasks/diamond-tiered-podium.webp',
+          payoutDiamonds: 80,
+          clickUrl: `https://csp.example/?u=${USER}`,
+        }),
+      ],
+    }));
+
+    const feed = await buildOfferFeed({
+      userId: USER,
+      env: { CSP_PARTNER_KEY: '1' },
+      req: { headers: {} },
+      surveyCompleted: true,
+    });
+    const ext = feed.offers.find((row) => row.id === 'csp-partner:ext-img');
+    const own = feed.offers.find((row) => row.id === 'csp-partner:own-img');
+    assert.equal(ext?.partnerImage, undefined, 'the partner address of a picture never reaches a device');
+    assert.match(ext?.image || '', /^https:\/\/smarter\.poker\/images\/micro-tasks\/.+\.webp$/);
+    assert.equal(own?.image, 'https://smarter.poker/images/micro-tasks/diamond-tiered-podium.webp');
+  } finally {
+    restoreAdapters(saved);
+  }
+});
+
+test('a revoked or uncheckable session gets no feed', async () => {
+  for (const [session, status] of [['revoked', 401], ['unknown', 503]]) {
+    const route = await loadRoute('pages/api/offerwall/feed.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+        ...signedIn(session),
+        '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+      },
+      real: [
+        '../../../src/lib/offerwall/feedIntelligence.mjs',
+        '../../../src/lib/playerSurvey/constants.mjs',
+        '../../../src/lib/offerwall/providers.mjs',
+        '../../../src/lib/offerwall/feed/aggregate.mjs',
+        ...FEED_PARTS,
+      ],
+    });
+    const res = fakeRes();
+    await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' } }), res);
+    assert.equal(res.statusCode, status);
+    assert.equal(res.body.offers, undefined);
   }
 });

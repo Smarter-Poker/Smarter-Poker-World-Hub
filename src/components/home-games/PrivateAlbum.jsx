@@ -31,6 +31,7 @@ export default function PrivateAlbum({groupId,people=false}) {
   const [notice,tell]=useState('');
   const [pending,wait]=useState(false);
   const [live,connected]=useState(false);
+  const [confirmRemoveId,setConfirmRemoveId]=useState('');
   const gen=useRef(0);
   const reading=useRef(0);
   const writing=useRef(false);
@@ -170,8 +171,15 @@ export default function PrivateAlbum({groupId,people=false}) {
           {photo?.id===p.id && <img src={photo.src} alt={p.caption}/>}
           <nav>
             <button type="button" disabled={!live} onClick={()=>photo?.id===p.id?show(null):view(p.id)}>{photo?.id===p.id?'Close Photo':'View Photo'}</button>
-            {p.remove && <button type="button" onClick={()=>{if(window.confirm('Remove This Photo From The Album?')) write('remove',{id:p.id});}}>Remove Photo</button>}
+            {p.remove && <button type="button" onClick={()=>setConfirmRemoveId(p.id)}>Remove Photo</button>}
           </nav>
+          {confirmRemoveId===p.id && <div role="dialog" aria-modal="true" aria-label="Confirm Photo Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',marginTop:8}}>
+            <p>Remove This Photo From The Album?</p>
+            <div style={{display:'flex',gap:8,marginTop:8}}>
+              <button type="button" onClick={()=>setConfirmRemoveId('')}>Cancel</button>
+              <button type="button" onClick={()=>{setConfirmRemoveId('');write('remove',{id:p.id});}}>Confirm Removal</button>
+            </div>
+          </div>}
         </article>)}
       </>}
     </fieldset>}

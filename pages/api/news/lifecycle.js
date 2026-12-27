@@ -3,7 +3,9 @@
  *
  * Actions:
  *   - `preview` (GET or POST): dry-run queue inspection across `unverified_48h`,
- *     `welcome_back_21d`, and `vip_diamond_nudge` without sending or recording markers.
+ *     `welcome_back_21d`, `vip_diamond_nudge` and `low_chips` without sending or
+ *     recording markers. `low_chips` is sent by the hourly schedule, not `run`.
+ *     It also answers what followed each promotional notice (`promoResults`).
  *   - `test` (POST): sends 1 sample `[TEST]` lifecycle email to `testEmail`
  *     without recording ledger markers.
  *   - `run` (POST): executes due lifecycle retention triggers and records
@@ -23,11 +25,15 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { verifyOperatorTestSignature } from '../../../src/lib/promoCampaigns/dispatch.mjs';
 import {
     LIFECYCLE_TRIGGERS,
+    defaultSendLifecycleEmail,
     previewLifecycleRetention,
     renderLifecycleEmail,
     runLifecycleRetention,
     sendTestLifecycleEmail,
 } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { createPromoLimit } from '../../../src/lib/promoCampaigns/promoLimit.mjs';
+import { runLowChipsNotices } from '../../../src/lib/promoCampaigns/lowChipsNotice.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -139,8 +145,21 @@ export default async function handler(req, res) {
                     htmlPreviews[trigger] = '';
                 }
             }
+            htmlPreviews.first_play = renderLifecycleEmail({
+                trigger: 'low_chips', username: 'grinder', lowChips: { stage: 'first_play', chips: 25 }, siteUrl, unsubscribeUrl: sampleUnsub, preferencesUrl: samplePrefs, nowMs,
+            }).html;
+            const { data: rows, error: resultsError } = await sb.rpc('fn_promo_notice_results', { p_days: 90 });
+            const promoResults = resultsError || !Array.isArray(rows) ? { error: resultsError?.message || 'no answer' } : { days: 90, rows };
+            let lowChips;
+            try {
+                lowChips = await runLowChipsNotices(sb, { dryRun: true });
+            } catch (e) {
+                lowChips = { error: String(e?.message || e) };
+            }
             return res.status(200).json({
                 ...preview,
+                lowChips,
+                promoResults,
                 htmlPreviews,
                 htmlPreview: htmlPreviews.welcome_back_21d || '',
             });
@@ -162,14 +181,18 @@ export default async function handler(req, res) {
                     error: 'Operator test signature is restricted to preview and test actions.',
                 });
             }
+            // The same one-a-day limit as the hourly run.
+            const promoLimit = createPromoLimit(sb, { sendEmail: defaultSendLifecycleEmail, sendSms, notify: null });
             const result = await runLifecycleRetention(sb, {
+                sendEmailFn: promoLimit.sendEmail,
+                sendSmsFn: promoLimit.sendSms,
                 dryRun: false,
                 dailyGate: Boolean(body.dailyGate),
                 maxPerTrigger,
                 includeOlderDormant,
                 createdBy: auth.userId,
             });
-            return res.status(200).json(result);
+            return res.status(200).json({ ...result, promoLimit: promoLimit.summary });
         }
 
         return res.status(400).json({

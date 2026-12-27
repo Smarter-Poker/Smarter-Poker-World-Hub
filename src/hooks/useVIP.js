@@ -2,8 +2,7 @@
  * useVIP — Centralized VIP Status Hook
  * ═══════════════════════════════════════════════════════════════════════
  * Single source of truth for VIP status across the entire app.
- * Wraps AvatarContext.isVip with additional optimistic caching via
- * localStorage for instant rendering on page load.
+ * Returns AvatarContext.isVip, the server's answer, unchanged.
  *
  * EVERY component that needs VIP status MUST use this hook instead of:
  *   - DiamondEngine.isVIP()
@@ -15,32 +14,29 @@
  * ═══════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect } from 'react';
 import { useAvatar } from '../contexts/AvatarContext';
 
-const VIP_CACHE_KEY = 'sp-vip-status';
-
 /**
- * @returns {{ isVip: boolean, user: object|null, userId: string|null, initializing: boolean, vipResolved: boolean }}
+ * @returns {{ isVip: boolean, vipHint: boolean, user: object|null, userId: string|null, initializing: boolean, vipResolved: boolean }}
  */
 export default function useVIP() {
-  const { user, isVip: contextIsVip, vipResolved, initializing } = useAvatar();
+  const { user, isVip: contextIsVip, vipResolved, vipHint, initializing } = useAvatar();
 
   // ═══════════════════════════════════════════════════════════════════
-  // Optimistic cache: while AvatarContext is initializing, use the
-  // last-known VIP status from localStorage to prevent false lockouts.
-  // Once AvatarContext finishes, its answer is authoritative and we
-  // update the cache for next time.
+  // isVip IS THE SERVER'S ANSWER AND NOTHING ELSE (2026-12-22).
+  //
+  // This hook used to return isVip = true while auth was settling whenever
+  // localStorage['sp-vip-status'] === 'true' ("optimistic cache"). Any caller
+  // that read isVip without first waiting on `initializing` was unlocked by a
+  // value typed into devtools. The reason for the seed, not flashing a paywall
+  // at a real VIP, is met by `initializing` below, which stays true until the
+  // server has answered.
+  //
+  // `vipHint` is what the device remembers. Use it to DRAW (a badge, a menu
+  // row) a moment early. Never use it to open a feature or skip a charge.
+  // Pinned by __tests__/no-gate-grants-from-the-device.law.test.mjs.
   // ═══════════════════════════════════════════════════════════════════
-  let isVip = contextIsVip;
-
-  if (initializing && typeof window !== 'undefined') {
-    // Use cached value while waiting for server verification
-    const cached = localStorage.getItem(VIP_CACHE_KEY);
-    if (cached === 'true') {
-      isVip = true;
-    }
-  }
+  const isVip = contextIsVip === true;
 
   // ═══════════════════════════════════════════════════════════════════
   // BUGFIX (2026-08-12): a signed-in user whose VIP answer has not landed
@@ -66,26 +62,15 @@ export default function useVIP() {
   // Folding the unknown state into the initializing flag we report fixes
   // every current consumer without touching a single call site. Both are VIP
   // gates, where "unknown" must behave as "keep waiting", never as "charge
-  // them". isVip itself is deliberately left alone so the security property
-  // above (no localStorage seeding of the authoritative value) still holds.
+  // them". isVip itself is the server's answer only (see above).
   // ═══════════════════════════════════════════════════════════════════
   const vipUnknown = Boolean(user?.id) && vipResolved === false;
   const effectiveInitializing = initializing || vipUnknown;
 
-  // Persist authoritative answer for optimistic rendering next load.
-  // Runs in an effect (not during render) so the hook stays a pure function of its inputs.
-  useEffect(() => {
-    if (!initializing && typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(VIP_CACHE_KEY, String(contextIsVip));
-      } catch (_) {
-        console.warn('[App] Handled exception:', _?.message || _);
-      }
-    }
-  }, [initializing, contextIsVip]);
-
   return {
     isVip,
+    // Display only. See above.
+    vipHint: vipHint === true,
     user,
     userId: user?.id || null,
     initializing: effectiveInitializing,

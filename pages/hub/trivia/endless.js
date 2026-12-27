@@ -1303,6 +1303,7 @@ export default function EndlessModePage() {
 
     async function handleShareEndlessResult() {
         const result = await shareResult({
+            sessionId: serverResultRef.current?.sessionId,
             mode: 'Endless',
             score: streak,
             diamonds: creditedDiamonds,

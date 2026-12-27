@@ -7,7 +7,7 @@ import {
     KINGS_CLUB_CODE,
     WELCOME_BACK_STORAGE_KEY,
     cleanWelcomeBackTokenShape,
-} from '../../src/lib/promoCampaigns/welcomeBackOffer.mjs';
+} from '../../src/lib/promoCampaigns/welcomeBackLink.mjs';
 
 export default function WelcomeBackOfferPage() {
     const router = useRouter();

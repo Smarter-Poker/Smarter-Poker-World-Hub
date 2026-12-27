@@ -8,7 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { gateDecision } from '../src/lib/push/push-gate.js';
 import {
     DEFAULT_QUIET_HOURS, HELD_UNTIL_MORNING_EVENTS, PUSH_TYPES, PUSH_TYPE_KEYS, URGENT_TYPES,
@@ -80,6 +80,22 @@ test('the lists name real types and never an urgent one', () => {
     for (const event of HELD_UNTIL_MORNING_EVENTS)
         assert.ok(WAITS_OVERNIGHT_EVENTS.has(event) || WAITS_OVERNIGHT_TYPES.has(eventToTypeKey(event)), event);
     assert.ok(PUSH_TYPES.length > WAITS_OVERNIGHT_TYPES.size);
+});
+
+test('every acquisition notice belongs to a switch, so an opt-out and the night both apply', () => {
+    // 2026-12-23: two Kings Club notices were filed under no switch. They
+    // reached players who had turned Bonuses off, and rang at 12:17 AM.
+    const dir = new URL('../src/lib/acquisition/', import.meta.url);
+    const sent = new Set();
+    for (const file of readdirSync(dir).filter((f) => /\.m?js$/.test(f)))
+        for (const [, type] of readFileSync(new URL(file, dir), 'utf8').matchAll(/userId: \w+(?:\.\w+)*,\s*type: '([a-z0-9_]+)'/g)) sent.add(type);
+    assert.ok(sent.has('kings_club_reload_ready'), 'the scan still finds the notices it guards');
+    for (const type of sent) assert.ok(eventToTypeKey(type), `${type} is under no notification switch`);
+    for (const type of ['kings_club_reload_ready', 'kings_club_ad_offer_unlocked']) {
+        assert.equal(decide(type).reason, 'quiet_hours');
+        assert.equal(decide(type, { push_type_prefs: { bonus: false } }).reason, 'type_disabled:bonus');
+        assert.ok(HELD_UNTIL_MORNING_EVENTS.has(type), type);
+    }
 });
 
 test('texts and pushes share one default', () => assert.equal(SMS_DEFAULT, DEFAULT_QUIET_HOURS));

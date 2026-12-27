@@ -145,7 +145,7 @@ test('5. the report-only policy judges scripts by the same script-src as the enf
   // The report-only header carries default-src 'self'; when script-src moved
   // to the enforced header (2026-12-10) and left this one, every hashed
   // inline script and every listed host was judged by 'self' and REPORTED on
-  // every page load. Four csp-report POSTs per /horses load failed
+  // every page load. Four csp-report POSTs per /admin load failed
   // e2e/025-horses-console-phase9.spec.ts ("no automatic production
   // mutations", global-footer-e2e) on 2026-12-11. Nothing was refused; the
   // reports were noise that would also have buried a real refusal.

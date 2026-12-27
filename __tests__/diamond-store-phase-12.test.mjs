@@ -65,7 +65,7 @@ test('VIP plan switching and cancellation stay inside the marketplace page', () 
   assert.match(page, /\/api\/store\/cancel-vip/);
   assert.match(page, /Switch To Yearly/);
   assert.match(page, /Switch To Monthly/);
-  assert.match(page, /Schedule End Of Membership/);
+  assert.match(page, /Cancel VIP/);
   assert.match(page, /role=["']dialog["']/);
   assert.match(page, /aria-modal=["']true["']/);
   assert.match(page, /acquireScrollLock\(['"]VipMembershipCancelDialog['"]\)/);

@@ -687,7 +687,7 @@ export function ReportHandButton({ supabase, handId }) {
         .from('hand_history')
         .update({ reported: true, reported_at: new Date().toISOString() })
         .eq('id', handId);
-      if (err_hand_history_ps8m4) console.warn('[Supabase] Silent mutation failed in hand_history:', err_hand_history_ps8m4.message);
+      if (err_hand_history_ps8m4) throw err_hand_history_ps8m4;
       setReported(true);
     } catch { /* non-fatal */ }
     setReporting(false);

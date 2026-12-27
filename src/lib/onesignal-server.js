@@ -101,13 +101,22 @@ export async function sendPushNotification({
                     event: event || notifyType,
                     data,
                 });
-                return res.push || { sent: false, skipped: false };
+                const pushOut = res.push || { sent: false, skipped: false };
+                return {
+                    ...pushOut,
+                    notificationId: res.notificationId || pushOut.outboxId || null,
+                };
             })
         );
 
         const delivered = results.filter((r) => r.sent).length;
+        const notificationId =
+            results.find((r) => r?.notificationId || r?.outboxId)?.notificationId ||
+            results.find((r) => r?.outboxId)?.outboxId ||
+            null;
         return {
             success: true,
+            notificationId,
             delivered,
             queued: results.filter((r) => !r.sent && !r.skipped).length,
             skipped: results.filter((r) => r.skipped).length,

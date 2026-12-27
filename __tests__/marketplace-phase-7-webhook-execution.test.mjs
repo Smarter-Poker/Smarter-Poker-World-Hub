@@ -128,6 +128,9 @@ function makeHarness({
   projectionConflict = false,
   refundRows = [],
   createdRefund = null,
+  cancelError = null,
+  isVipInvoiceAlreadyCompensated = undefined,
+  resolvePaidVipWebhookAlerts = undefined,
 }) {
   const defaultClaim = withAdmittingClaim ? {
     request_id: REQUEST_ID,
@@ -258,6 +261,7 @@ function makeHarness({
       },
       async cancel(subscriptionId, params, options) {
         providerMutations.push({ kind: 'cancel', subscriptionId, params, options });
+        if (cancelError) throw cancelError;
         return { id: subscriptionId, status: 'canceled' };
       },
     },
@@ -327,6 +331,8 @@ function makeHarness({
     stripe,
     getSupabase,
     vipDiscountedAdmissionDecision,
+    isVipInvoiceAlreadyCompensated,
+    resolvePaidVipWebhookAlerts,
     STRIPE_VIP_AUTHORITY,
     classifyStripeSubscriptionForVip: (subscription) => subscription.authority,
     classifyStripeCheckoutSessionForVip: (candidate) => (
@@ -718,4 +724,111 @@ test('an exact paid prorated switch projects the new period without compensating
   assert.equal(result.projected,true);
   assert.equal(result.tier,'monthly');
   assert.deepEqual(h.providerMutations,[]);
+});
+
+// 2026-12-23: one refused $1 purchase, four webhook deliveries in the same
+// second. The first refunded and canceled; the other three were told "No such
+// subscription" and failed. The player then opened a second checkout, and every
+// Stripe retry failed on the claim that checkout had taken over.
+function alreadyCanceledError(code = 'resource_missing') {
+  return Object.assign(new Error(`No such subscription: '${SUBSCRIPTION_ID}'`), { code });
+}
+
+function reactivationConflict(overrides) {
+  return makeHarness({
+    withAdmittingClaim: false,
+    withPaymentContext: false,
+    projectionConflict: true,
+    initialSubscription: {
+      id: 'ledger-row-exact',
+      user_id: USER_ID,
+      stripe_subscription_id: SUBSCRIPTION_ID,
+      stripe_customer_id: CUSTOMER_ID,
+      tier: 'monthly',
+      status: 'canceled',
+    },
+    ...overrides,
+  });
+}
+
+test('losing the race to cancel a refunded subscription is not a failure', async (t) => {
+  const active = vipSubscription('active');
+
+  await t.test('another handler already canceled it', async () => {
+    const harness = reactivationConflict({
+      snapshots: [active, active, active, active, vipSubscription('canceled')],
+      cancelError: alreadyCanceledError(),
+    });
+    await harness.handleStripeSubscriptionEvent(SUBSCRIPTION_ID, {
+      triggerInvoice: paidTriggerInvoice(),
+    });
+    assert.deepEqual(harness.providerMutations.map(({ kind }) => kind), ['refund-create', 'cancel']);
+    assert.equal(harness.retrievals.length, 0, 'the cancellation must be read back from Stripe');
+  });
+
+  await t.test('Stripe refused but the subscription is still active', async () => {
+    const harness = reactivationConflict({
+      snapshots: [active, active, active, active, active],
+      cancelError: alreadyCanceledError(),
+    });
+    await assert.rejects(
+      harness.handleStripeSubscriptionEvent(SUBSCRIPTION_ID, { triggerInvoice: paidTriggerInvoice() }),
+      /No such subscription/,
+    );
+  });
+
+  await t.test('any other Stripe error is still thrown', async () => {
+    const harness = reactivationConflict({
+      snapshots: [active, active, active, active],
+      cancelError: alreadyCanceledError('api_error'),
+    });
+    await assert.rejects(
+      harness.handleStripeSubscriptionEvent(SUBSCRIPTION_ID, { triggerInvoice: paidTriggerInvoice() }),
+      /No such subscription/,
+    );
+  });
+});
+
+test('a refunded subscription beside a newer checkout is finished, and only when the refund is proved', async (t) => {
+  const newerClaim = {
+    request_id: 'request_newer',
+    intent_hash: 'b'.repeat(64),
+    state: 'open',
+    session_id: 'cs_newer',
+  };
+  for (const [name, status, compensated, finished] of [
+    ['canceled and refunded', 'canceled', true, true],
+    ['canceled, refund not proved', 'canceled', false, false],
+    ['still active', 'active', true, false],
+  ]) {
+    await t.test(name, async () => {
+      const checked = [];
+      const resolved = [];
+      const harness = makeHarness({
+        snapshots: [vipSubscription(status)],
+        withAdmittingClaim: false,
+        initialClaim: newerClaim,
+        isVipInvoiceAlreadyCompensated: async (_stripe, invoiceId) => {
+          checked.push(invoiceId);
+          return compensated;
+        },
+        resolvePaidVipWebhookAlerts: async ({ invoiceId, resolution }) => {
+          resolved.push([invoiceId, resolution]);
+        },
+      });
+      const run = harness.handleStripeSubscriptionEvent(SUBSCRIPTION_ID);
+      if (finished) {
+        await run;
+        assert.deepEqual(checked, [INVOICE_ID]);
+        assert.deepEqual(resolved, [[INVOICE_ID, 'compensated']]);
+      } else {
+        await assert.rejects(run, /claimed Checkout Session/);
+        assert.deepEqual(resolved, []);
+      }
+      assert.deepEqual(harness.state.claim, newerClaim, 'the newer checkout keeps its claim');
+      assert.deepEqual(harness.rpcCalls, []);
+      assert.deepEqual(harness.databaseMutations, []);
+      assert.deepEqual(harness.providerMutations, []);
+    });
+  }
 });

@@ -10,6 +10,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { CURRENT_MEMBER } from '../../../src/lib/clubMembership.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
 let _supabase = null;
@@ -48,7 +49,8 @@ export default async function handler(req, res) {
 
       // Verify membership
       const { data: member } = await getSupabase()
-        .from('club_members').select('role').eq('club_id', clubId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+        // in-list: bounded, two words
+        .from('club_members').select('role').eq('club_id', clubId).eq('user_id', user.id).in('status', CURRENT_MEMBER).maybeSingle();
       if (!member) return res.status(403).json({ error: 'Not a member of this club' });
 
       try {
@@ -81,7 +83,8 @@ export default async function handler(req, res) {
       // Verify membership
       const { data: member } = await getSupabase()
         .from('club_members').select('role')
-        .eq('club_id', clubId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+        // in-list: bounded, two words
+        .eq('club_id', clubId).eq('user_id', user.id).in('status', CURRENT_MEMBER).maybeSingle();
       if (!member) return res.status(403).json({ error: 'Not a member of this club' });
 
       // Get display name

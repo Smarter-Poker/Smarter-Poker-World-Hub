@@ -347,7 +347,7 @@ export default function SprCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save SPR Commitment Plans & Drill Postflop GTO Free"
-          description="Bookmark Stack-To-Pot Ratios And Geometric Sizing Trees And Practice 107 Free GTO Training Games."
+          description="Bookmark Stack-To-Pot Ratios And Geometric Sizing Trees And Practice 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/spr-calculator&src=spr-calc"
           secondaryLabel="Sign In"

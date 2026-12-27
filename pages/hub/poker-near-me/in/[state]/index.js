@@ -106,7 +106,7 @@ function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(statePath)}&src=pnm-state`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(statePath)}`}
-            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}

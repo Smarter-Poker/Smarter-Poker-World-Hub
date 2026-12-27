@@ -1,3 +1,4 @@
+import { locationQuery, localRows } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Venues API - Serves ALL listed poker venues (uncapped)
  * Supports filtering, GPS-based search, and daily tournament schedule lookups
@@ -271,18 +272,8 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
                 };
             });
 
-            // If this is a location-browse (no search term), filter by radius.
-            // Filter on the unrounded internal value so "within N miles"
-            // behaves exactly as before — the rounding only affects what we
-            // EXPOSE.
-            //
-            // NOTE: the previous comment here claimed home groups "always have
-            // approximate coords (populated at creation)". That is false —
-            // create.js sends `latitude: formData.approximate_lat || undefined`,
-            // so a group whose location picker never fired has no coordinates
-            // at all. Such a group cannot honestly be called "nearby", so it is
-            // dropped rather than padded into the result set.
-            if (!search) {
+            // A keyword narrows the radius, never widens it.
+            {
                 rows = rows.filter(
                     (g) => g._rawDistanceMi != null && g._rawDistanceMi <= maxRadius
                 );
@@ -347,7 +338,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             approximate_lng: _priv.lng,
             profile_photo_url: g.profile_photo_url,
             cover_photo_url: g.cover_photo_url,
-            logo_url: g.profile_photo_url,           // Alias — some components read logo_url
+            logo_url: null,
             default_game_type: g.default_game_type,
             default_stakes: g.default_stakes,
             typical_buyin_min: g.typical_buyin_min,
@@ -463,12 +454,12 @@ function applyFilters(venues, { id, state, city, type, tournaments, search, feat
     }
 
     if (state) {
-        filtered = filtered.filter(v => v.state && v.state.toUpperCase() === state.toUpperCase());
+        filtered = filtered.filter(v => v.state && v.state.toUpperCase() === (normalizeUsStateCode(state) || state.toUpperCase()));
     }
 
     if (city) {
         const cityLower = city.toLowerCase();
-        filtered = filtered.filter(v => v.city && v.city.toLowerCase().includes(cityLower));
+        filtered = filtered.filter(v => v.city && v.city.toLowerCase() === cityLower);
     }
 
     if (type) {
@@ -496,7 +487,7 @@ function applyFilters(venues, { id, state, city, type, tournaments, search, feat
             const statePart = cityStateMatch[2].trim();
             const stateAbbrev = resolveStateAbbrev(statePart);
             filtered = filtered.filter(v => {
-                const cityMatch = v.city && v.city.toLowerCase().includes(cityPart);
+                const cityMatch = v.city && v.city.toLowerCase() === cityPart;
                 const stateMatch = stateAbbrev
                     ? (v.state && v.state.toUpperCase() === stateAbbrev)
                     : (v.state && v.state.toLowerCase().includes(statePart.toLowerCase()));
@@ -654,6 +645,12 @@ export default async function handler(req, res) {
           const user_state = safeStr(req.query.user_state);
 
           // [GEOFENCE + SEARCH INTELLIGENCE] Nicknames, rebrands, airports, metros, 5-digit ZIPs & City, ST
+
+          const scope = locationQuery(req.query);
+          if (scope === false) {
+              res.setHeader('Cache-Control', 'private, no-store');
+              return res.status(400).json({success:false, error:'Supply valid coordinates and a positive radius.'});
+          }
           let effectiveLat = lat;
           let effectiveLng = lng;
           let effectiveRadius = radius;
@@ -818,7 +815,7 @@ export default async function handler(req, res) {
                           longitude: jitterCoord(homeGroup.id, homeGroup.latitude, homeGroup.longitude).lng,
                           profile_photo_url: homeGroup.profile_photo_url,
                           cover_photo_url: homeGroup.cover_photo_url,
-                          logo_url: homeGroup.profile_photo_url,
+                          logo_url: null,
                           default_game_type: homeGroup.default_game_type,
                           default_stakes: homeGroup.default_stakes,
                           typical_buyin_min: homeGroup.typical_buyin_min,
@@ -1042,18 +1039,15 @@ export default async function handler(req, res) {
                                   .gte('longitude', userLng - lngDelta)
                                   .lte('longitude', userLng + lngDelta);
                           }
-                      } else {
-                          if (state) {
-                              const normSt = normalizeUsStateCode(state);
-                              q = q.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
-                          } else if (lat && lng && user_state) {
-                              q = q.ilike('state', user_state.toUpperCase());
-                          }
                       }
-
-                      if (city && !useBoundingBox) {
-                          q = q.ilike('city', `%${city}%`);
+                      // A bounding box is a prefilter, never a replacement for a named place.
+                      if (state) {
+                          const normSt = normalizeUsStateCode(state);
+                          q = q.ilike('state', normSt || state);
+                      } else if (!useBoundingBox && lat && lng && user_state) {
+                          q = q.ilike('state', user_state.toUpperCase());
                       }
+                      if (city) q = q.ilike('city', city);
                       if (effectiveType) {
                           if (effectiveType === 'poker_club' || effectiveType === 'card_room') {
                               q = q.in('venue_type', ['poker_club', 'card_room']);
@@ -1072,11 +1066,8 @@ export default async function handler(req, res) {
                               const cityPart = cityStateMatch[1].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
                               const statePart = cityStateMatch[2].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
                               const stateAbbrev = resolveStateAbbrev(statePart);
-                              if (!(effectiveLat && effectiveLng)) {
-                                  if (cityPart) q = q.ilike('city', `%${cityPart}%`);
-                                  if (stateAbbrev) q = q.ilike('state', stateAbbrev);
-                                  else if (statePart) q = q.ilike('state', `%${statePart}%`);
-                              }
+                              if (cityPart) q = q.ilike('city', cityPart);
+                              if (stateAbbrev || statePart) q = q.ilike('state', stateAbbrev || statePart);
                           } else {
                               const sanitizedSearch = rawTrimmed.replace(/[()'\",.;%_\\]/g, '').trim();
                               const searchStateAbbrev = resolveStateAbbrev(sanitizedSearch);
@@ -1699,7 +1690,7 @@ export default async function handler(req, res) {
                   return res.status(400).json({ success: false, error: 'Invalid GPS coordinates. lat must be -90 to 90, lng must be -180 to 180.' });
               }
 
-              venues = venues.map(venue => {
+              venues = localRows(venues, {lat:userLat, lng:userLng}, maxRadius).map(venue => {
                   const venueLat = venue.latitude ?? venue.lat;
                   const venueLng = venue.longitude ?? venue.lng;
                   if (venueLat == null || venueLng == null) {
@@ -1728,53 +1719,7 @@ export default async function handler(req, res) {
                   };
               });
 
-              if (!search || (search && !lat && !lng)) {
-                  // Location-browse OR auto-geocoded city search: filter by radius.
-                  // PRIMARY: venues within the radius that have coordinates.
-                  const withinRadius = venues.filter(v =>
-                      (v.distance_mi != null && v.distance_mi <= maxRadius) ||
-                      ['tour', 'series'].includes(v.venue_type)
-                  );
-
-                  // FALLBACK: when GPS is active, most venues lack coordinates and get dropped.
-                  // Include venues from the user's state (if provided) that have no coordinates,
-                  // so the page is never blank just because coordinate data is sparse.
-                  let noCoordVenues = [];
-                  const effectiveUserState = user_state || state;
-                  if (effectiveUserState && lat && lng) { // Only for real GPS (not auto-geocoded)
-                      const stateUpper = effectiveUserState.toUpperCase();
-                      noCoordVenues = venues.filter(v =>
-                          v.distance_mi == null &&
-                          !['tour', 'series'].includes(v.venue_type) &&
-                          (v.state || '').toUpperCase() === stateUpper
-                      );
-                  }
-
-                  // Sort: distance-known venues first (nearest to farthest), then no-coord same-state venues
-                  withinRadius.sort((a, b) => (a.distance_mi ?? 9999) - (b.distance_mi ?? 9999));
-                  noCoordVenues.sort((a, b) => (b.trust_score || 0) - (a.trust_score || 0));
-                  venues = [...withinRadius, ...noCoordVenues];
-              } else {
-                  // Search mode: do not restrict by radius, but hybrid sort results to favor local matches
-                  venues.sort((a, b) => {
-                      const distA = a.distance_mi ?? 9999;
-                      const distB = b.distance_mi ?? 9999;
-                      
-                      const isLocalA = distA < 100;
-                      const isLocalB = distB < 100;
-                      
-                      // Promote local venues above non-local ones, regardless of slight trust score differences
-                      if (isLocalA && !isLocalB) return -1;
-                      if (!isLocalA && isLocalB) return 1;
-                      
-                      // If both are local or both are far, default to established trust ranking
-                      const trustA = a.trust_score || 0;
-                      const trustB = b.trust_score || 0;
-                      
-                      if (trustA !== trustB) return trustB - trustA;
-                      return distA - distB;
-                  });
-              }
+              venues.sort((a,b) => a.distance_mi - b.distance_mi);
           }
 
           // Assess whole venue records before rendering or pagination capping. A
@@ -2461,7 +2406,8 @@ export default async function handler(req, res) {
           try {
               const fallbackResult = applyVenueIntegrity(applyFilters(getJsonVenues(), requestFilters || {}));
               fallbackIntegrity = fallbackResult.summary;
-              fallbackVenues = fallbackResult.venues
+              const fallbackScope = locationQuery(req.query);
+              fallbackVenues = (fallbackScope === false ? [] : localRows(fallbackResult.venues, fallbackScope, fallbackScope?.radius))
                   .filter(venue => venue?.location_quality?.mappable !== false || !requestViewportBounds)
                   .filter(venue => isVenueWithinPokerMapBounds(venue, requestViewportBounds))
                   .slice(0, requestMaxResults)

@@ -1,0 +1,1254 @@
+{
+  "generated": "2026-12-22",
+  "count": 36,
+  "hosting": {
+    "method": "not hosted; files on box for commit under public/images/micro-tasks/",
+    "reason": "Supabase connector has no Storage upload tool, and no service-role key is in /workspace/secrets/ or repo env (only placeholder .env.example files). microtask-art bucket does not exist and was not created.",
+    "supabase_project_ref": "kuklfnapbkmacvwxktbh",
+    "intended_bucket": "microtask-art",
+    "intended_base_url": "https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/microtask-art/",
+    "fallback_base_path": "/images/micro-tasks/"
+  },
+  "format": "WebP quality 80, 2:1 aspect",
+  "category_counts": {
+    "phone verify": 2,
+    "generic": 8,
+    "featured": 5,
+    "shopping": 1,
+    "survey": 1,
+    "video": 3,
+    "game": 3,
+    "app install": 2,
+    "daily task": 4,
+    "signup": 1,
+    "refer a friend": 3,
+    "featured Smarter.Poker survey": 1,
+    "quiz": 2
+  },
+  "theme_groups": {
+    "security": [
+      "security-shield-padlock-chips",
+      "steering-wheel-shield-night-city"
+    ],
+    "hearts & diamonds": [
+      "diamond-heart-pulse-chips"
+    ],
+    "rewards & treasure": [
+      "diamond-arches-chip-spill",
+      "treasure-chest-open-glow",
+      "vault-door-chip-spill"
+    ],
+    "VIP & championship": [
+      "diamond-crown-chip-mountain-skyline",
+      "championship-bracelet-chips",
+      "star-energy-ring-skyline",
+      "briefcase-three-stars-diamonds"
+    ],
+    "shopping": [
+      "shopping-bag-diamonds-chips"
+    ],
+    "survey": [
+      "survey-clipboard-checkmarks"
+    ],
+    "video": [
+      "play-button-spotlight-chips",
+      "monitor-diamond-burst-skyline",
+      "glass-play-button-screen"
+    ],
+    "games": [
+      "game-controller-phone-chip-burst",
+      "card-backs-lightning-table",
+      "prize-wheel-flying-chips"
+    ],
+    "app install": [
+      "download-arrow-cube-chips",
+      "phone-diamond-chip-burst"
+    ],
+    "completion & verification": [
+      "ace-of-spades-checkmark-crystal",
+      "shield-checkmark-chips",
+      "calendar-checkmark-chips"
+    ],
+    "progress": [
+      "rising-chip-stacks-diamond",
+      "rising-glass-bars-blank-card",
+      "holographic-growth-chart-chips"
+    ],
+    "diamonds": [
+      "diamond-pedestal-skyline",
+      "floating-diamond-chips-skyline"
+    ],
+    "location": [
+      "compass-location-pin"
+    ],
+    "network & referral": [
+      "network-globe-rings-chips",
+      "megaphone-network-skyline",
+      "connected-medallions-lightning"
+    ],
+    "featured showcase": [
+      "diamond-tiered-podium"
+    ],
+    "streaks": [
+      "blue-flame-chalice-chips"
+    ],
+    "quiz": [
+      "question-mark-statue-chips",
+      "hologram-cube-king-piece"
+    ]
+  },
+  "images": [
+    {
+      "index": 0,
+      "slug": "security-shield-padlock-chips",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d (1).jpeg",
+      "category": "phone verify",
+      "theme_group": "security",
+      "description": "Silver shield with a glowing blue padlock above stacks of Smarter Poker chips in a dark lounge",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/security-shield-padlock-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/security-shield-padlock-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/security-shield-padlock-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/security-shield-padlock-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 80194,
+        "600": 27934
+      }
+    },
+    {
+      "index": 1,
+      "slug": "diamond-heart-pulse-chips",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d (2).jpeg",
+      "category": "generic",
+      "theme_group": "hearts & diamonds",
+      "description": "Diamond heart in a silver filigree frame with a blue heartbeat line, chip stacks, moonlit lake lounge",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/diamond-heart-pulse-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/diamond-heart-pulse-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/diamond-heart-pulse-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/diamond-heart-pulse-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 71714,
+        "600": 24628
+      }
+    },
+    {
+      "index": 2,
+      "slug": "steering-wheel-shield-night-city",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d (3).jpeg",
+      "category": "generic",
+      "theme_group": "security",
+      "description": "Steering wheel with a small shield beside a glowing blue shield, chip stacks, rainy night city street",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/steering-wheel-shield-night-city.webp",
+      "fallback_path_600": "/images/micro-tasks/steering-wheel-shield-night-city@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/steering-wheel-shield-night-city.webp",
+      "local_file_600": "/workspace/microtask-images/webp/steering-wheel-shield-night-city@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 107774,
+        "600": 35072
+      }
+    },
+    {
+      "index": 3,
+      "slug": "diamond-arches-chip-spill",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d (4).jpeg",
+      "category": "generic",
+      "theme_group": "rewards & treasure",
+      "description": "Four glowing blue archways pouring diamonds and chips across a casino floor",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/diamond-arches-chip-spill.webp",
+      "fallback_path_600": "/images/micro-tasks/diamond-arches-chip-spill@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/diamond-arches-chip-spill.webp",
+      "local_file_600": "/workspace/microtask-images/webp/diamond-arches-chip-spill@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 153998,
+        "600": 46746
+      }
+    },
+    {
+      "index": 4,
+      "slug": "diamond-crown-chip-mountain-skyline",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d (5).jpeg",
+      "category": "featured",
+      "theme_group": "VIP & championship",
+      "description": "Diamond-encrusted crown on a mountain of chips and diamonds, Chicago skyline at night",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/diamond-crown-chip-mountain-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/diamond-crown-chip-mountain-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/diamond-crown-chip-mountain-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/diamond-crown-chip-mountain-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 115210,
+        "600": 35050
+      }
+    },
+    {
+      "index": 5,
+      "slug": "shopping-bag-diamonds-chips",
+      "source_file": "Gemini_Generated_Image_74122618ad55be8d.jpeg",
+      "category": "shopping",
+      "theme_group": "shopping",
+      "description": "Silver shopping bag overflowing with diamonds, chips and diamonds spilling out, lit shopping street",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/shopping-bag-diamonds-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/shopping-bag-diamonds-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/shopping-bag-diamonds-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/shopping-bag-diamonds-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 112848,
+        "600": 35974
+      }
+    },
+    {
+      "index": 6,
+      "slug": "survey-clipboard-checkmarks",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (1).jpeg",
+      "category": "survey",
+      "theme_group": "survey",
+      "description": "Clipboard with three glowing blue checkmarks, chip stacks and diamonds, wood-panelled card room",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/survey-clipboard-checkmarks.webp",
+      "fallback_path_600": "/images/micro-tasks/survey-clipboard-checkmarks@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/survey-clipboard-checkmarks.webp",
+      "local_file_600": "/workspace/microtask-images/webp/survey-clipboard-checkmarks@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 57594,
+        "600": 21552
+      }
+    },
+    {
+      "index": 7,
+      "slug": "play-button-spotlight-chips",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (2).jpeg",
+      "category": "video",
+      "theme_group": "video",
+      "description": "Large blue-and-silver play button under a spotlight above chip stacks, dark lounge with spotlights",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/play-button-spotlight-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/play-button-spotlight-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/play-button-spotlight-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/play-button-spotlight-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 78124,
+        "600": 25876
+      }
+    },
+    {
+      "index": 8,
+      "slug": "game-controller-phone-chip-burst",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (3).jpeg",
+      "category": "game",
+      "theme_group": "games",
+      "description": "White game controller and a phone on a poker table with chips and diamonds bursting upward",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/game-controller-phone-chip-burst.webp",
+      "fallback_path_600": "/images/micro-tasks/game-controller-phone-chip-burst@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/game-controller-phone-chip-burst.webp",
+      "local_file_600": "/workspace/microtask-images/webp/game-controller-phone-chip-burst@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 86964,
+        "600": 32096
+      }
+    },
+    {
+      "index": 9,
+      "slug": "monitor-diamond-burst-skyline",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (4).jpeg",
+      "category": "video",
+      "theme_group": "video",
+      "description": "Desktop monitor bursting with diamonds, chip stacks on the desk, night city skyline through windows",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/monitor-diamond-burst-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/monitor-diamond-burst-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/monitor-diamond-burst-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/monitor-diamond-burst-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 83692,
+        "600": 29658
+      }
+    },
+    {
+      "index": 10,
+      "slug": "download-arrow-cube-chips",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (5).jpeg",
+      "category": "app install",
+      "theme_group": "app install",
+      "description": "Futuristic cube with a glowing download arrow hovering over scattered chips, chandelier casino hall",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/download-arrow-cube-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/download-arrow-cube-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/download-arrow-cube-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/download-arrow-cube-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 89624,
+        "600": 32346
+      }
+    },
+    {
+      "index": 11,
+      "slug": "ace-of-spades-checkmark-crystal",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (6).jpeg",
+      "category": "daily task",
+      "theme_group": "completion & verification",
+      "description": "Ace of spades card with a crystal checkmark and tall chip stacks on a leather table",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/ace-of-spades-checkmark-crystal.webp",
+      "fallback_path_600": "/images/micro-tasks/ace-of-spades-checkmark-crystal@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/ace-of-spades-checkmark-crystal.webp",
+      "local_file_600": "/workspace/microtask-images/webp/ace-of-spades-checkmark-crystal@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 107054,
+        "600": 35666
+      }
+    },
+    {
+      "index": 12,
+      "slug": "rising-chip-stacks-diamond",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (7).jpeg",
+      "category": "daily task",
+      "theme_group": "progress",
+      "description": "Six rising stacks of chips like a staircase with a diamond at the top and a rising energy trail",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/rising-chip-stacks-diamond.webp",
+      "fallback_path_600": "/images/micro-tasks/rising-chip-stacks-diamond@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/rising-chip-stacks-diamond.webp",
+      "local_file_600": "/workspace/microtask-images/webp/rising-chip-stacks-diamond@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 76104,
+        "600": 27100
+      }
+    },
+    {
+      "index": 13,
+      "slug": "diamond-pedestal-skyline",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (8).jpeg",
+      "category": "featured",
+      "theme_group": "diamonds",
+      "description": "Large diamond on an ornate silver pedestal surrounded by chips, city skyline across the water",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/diamond-pedestal-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/diamond-pedestal-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/diamond-pedestal-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/diamond-pedestal-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 80944,
+        "600": 27336
+      }
+    },
+    {
+      "index": 14,
+      "slug": "rising-glass-bars-blank-card",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7 (9).jpeg",
+      "category": "signup",
+      "theme_group": "progress",
+      "description": "Rising glowing glass bar chart behind a blank silver card, chip stacks, night skyline",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/rising-glass-bars-blank-card.webp",
+      "fallback_path_600": "/images/micro-tasks/rising-glass-bars-blank-card@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/rising-glass-bars-blank-card.webp",
+      "local_file_600": "/workspace/microtask-images/webp/rising-glass-bars-blank-card@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 90214,
+        "600": 27698
+      }
+    },
+    {
+      "index": 15,
+      "slug": "floating-diamond-chips-skyline",
+      "source_file": "Gemini_Generated_Image_cf59735505d740c7.jpeg",
+      "category": "generic",
+      "theme_group": "diamonds",
+      "description": "Giant diamond floating above chip stacks, city skyline across the water at night",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/floating-diamond-chips-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/floating-diamond-chips-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/floating-diamond-chips-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/floating-diamond-chips-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 99264,
+        "600": 31102
+      }
+    },
+    {
+      "index": 16,
+      "slug": "holographic-growth-chart-chips",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (1).jpeg",
+      "category": "generic",
+      "theme_group": "progress",
+      "description": "Holographic rising line and bar chart on a table with chips and diamonds, night city windows",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/holographic-growth-chart-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/holographic-growth-chart-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/holographic-growth-chart-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/holographic-growth-chart-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 95196,
+        "600": 31404
+      }
+    },
+    {
+      "index": 17,
+      "slug": "compass-location-pin",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (2).jpeg",
+      "category": "generic",
+      "theme_group": "location",
+      "description": "Compass on a poker table with a glowing glass location pin above it, chip stacks around",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/compass-location-pin.webp",
+      "fallback_path_600": "/images/micro-tasks/compass-location-pin@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/compass-location-pin.webp",
+      "local_file_600": "/workspace/microtask-images/webp/compass-location-pin@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 78166,
+        "600": 27892
+      }
+    },
+    {
+      "index": 18,
+      "slug": "card-backs-lightning-table",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (3).jpeg",
+      "category": "game",
+      "theme_group": "games",
+      "description": "Three face-down blue card backs crackling with lightning over a poker table, chips and diamonds",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/card-backs-lightning-table.webp",
+      "fallback_path_600": "/images/micro-tasks/card-backs-lightning-table@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/card-backs-lightning-table.webp",
+      "local_file_600": "/workspace/microtask-images/webp/card-backs-lightning-table@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 103026,
+        "600": 33052
+      }
+    },
+    {
+      "index": 19,
+      "slug": "network-globe-rings-chips",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (4).jpeg",
+      "category": "refer a friend",
+      "theme_group": "network & referral",
+      "description": "Glowing networked globe inside silver rings on a poker table, chips and diamonds around",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/network-globe-rings-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/network-globe-rings-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/network-globe-rings-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/network-globe-rings-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 83118,
+        "600": 28430
+      }
+    },
+    {
+      "index": 20,
+      "slug": "championship-bracelet-chips",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (5).jpeg",
+      "category": "featured",
+      "theme_group": "VIP & championship",
+      "description": "Championship bracelet with blue gems on a poker table between tall chip stacks, ballroom",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/championship-bracelet-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/championship-bracelet-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/championship-bracelet-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/championship-bracelet-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 106932,
+        "600": 35502
+      }
+    },
+    {
+      "index": 21,
+      "slug": "shield-checkmark-chips",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (6).jpeg",
+      "category": "phone verify",
+      "theme_group": "completion & verification",
+      "description": "Ornate blue shield with a glowing checkmark between chip stacks, chandeliers behind",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/shield-checkmark-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/shield-checkmark-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/shield-checkmark-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/shield-checkmark-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 102872,
+        "600": 36406
+      }
+    },
+    {
+      "index": 22,
+      "slug": "diamond-tiered-podium",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (7).jpeg",
+      "category": "featured Smarter.Poker survey",
+      "theme_group": "featured showcase",
+      "description": "Giant diamond on a tiered illuminated podium with chip stacks, grand hall with chandeliers",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/diamond-tiered-podium.webp",
+      "fallback_path_600": "/images/micro-tasks/diamond-tiered-podium@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/diamond-tiered-podium.webp",
+      "local_file_600": "/workspace/microtask-images/webp/diamond-tiered-podium@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 119864,
+        "600": 39456
+      }
+    },
+    {
+      "index": 23,
+      "slug": "treasure-chest-open-glow",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (8).jpeg",
+      "category": "generic",
+      "theme_group": "rewards & treasure",
+      "description": "Open treasure chest glowing with diamonds and chips spilling out onto a poker table",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/treasure-chest-open-glow.webp",
+      "fallback_path_600": "/images/micro-tasks/treasure-chest-open-glow@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/treasure-chest-open-glow.webp",
+      "local_file_600": "/workspace/microtask-images/webp/treasure-chest-open-glow@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 86258,
+        "600": 30264
+      }
+    },
+    {
+      "index": 24,
+      "slug": "star-energy-ring-skyline",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af (9).jpeg",
+      "category": "featured",
+      "theme_group": "VIP & championship",
+      "description": "Diamond star inside a swirling blue energy ring above chip stacks, night skyline windows",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/star-energy-ring-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/star-energy-ring-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/star-energy-ring-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/star-energy-ring-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 89140,
+        "600": 31094
+      }
+    },
+    {
+      "index": 25,
+      "slug": "blue-flame-chalice-chips",
+      "source_file": "Gemini_Generated_Image_e45f3156cff6e8af.jpeg",
+      "category": "daily task",
+      "theme_group": "streaks",
+      "description": "Silver chalice with a blue flame, chip stacks and diamonds on a poker table, lounge behind",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/blue-flame-chalice-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/blue-flame-chalice-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/blue-flame-chalice-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/blue-flame-chalice-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 79366,
+        "600": 27318
+      }
+    },
+    {
+      "index": 26,
+      "slug": "question-mark-statue-chips",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (1).jpeg",
+      "category": "quiz",
+      "theme_group": "quiz",
+      "description": "Large blue-and-silver question mark statue on a table ringed by chip stacks and diamonds",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/question-mark-statue-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/question-mark-statue-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/question-mark-statue-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/question-mark-statue-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 100068,
+        "600": 34970
+      }
+    },
+    {
+      "index": 27,
+      "slug": "hologram-cube-king-piece",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (2).jpeg",
+      "category": "quiz",
+      "theme_group": "quiz",
+      "description": "King chess piece on a pedestal beneath a floating holographic cube grid, chip stacks around",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/hologram-cube-king-piece.webp",
+      "fallback_path_600": "/images/micro-tasks/hologram-cube-king-piece@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/hologram-cube-king-piece.webp",
+      "local_file_600": "/workspace/microtask-images/webp/hologram-cube-king-piece@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 76548,
+        "600": 26850
+      }
+    },
+    {
+      "index": 28,
+      "slug": "glass-play-button-screen",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (3).jpeg",
+      "category": "video",
+      "theme_group": "video",
+      "description": "Glass play button with a projection screen behind, chips and diamonds on a poker table",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/glass-play-button-screen.webp",
+      "fallback_path_600": "/images/micro-tasks/glass-play-button-screen@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/glass-play-button-screen.webp",
+      "local_file_600": "/workspace/microtask-images/webp/glass-play-button-screen@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 75188,
+        "600": 26518
+      }
+    },
+    {
+      "index": 29,
+      "slug": "megaphone-network-skyline",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (4).jpeg",
+      "category": "refer a friend",
+      "theme_group": "network & referral",
+      "description": "Megaphone projecting a glowing network of connected nodes, chip stacks, night skyline",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/megaphone-network-skyline.webp",
+      "fallback_path_600": "/images/micro-tasks/megaphone-network-skyline@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/megaphone-network-skyline.webp",
+      "local_file_600": "/workspace/microtask-images/webp/megaphone-network-skyline@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 88822,
+        "600": 30938
+      }
+    },
+    {
+      "index": 30,
+      "slug": "prize-wheel-flying-chips",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (5).jpeg",
+      "category": "game",
+      "theme_group": "games",
+      "description": "Blue-and-silver prize wheel with chips flying out, chandelier hall",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/prize-wheel-flying-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/prize-wheel-flying-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/prize-wheel-flying-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/prize-wheel-flying-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 119234,
+        "600": 38964
+      }
+    },
+    {
+      "index": 31,
+      "slug": "briefcase-three-stars-diamonds",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (6).jpeg",
+      "category": "featured",
+      "theme_group": "VIP & championship",
+      "description": "Silver briefcase full of chips and diamonds with three crystal stars above, lounge",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/briefcase-three-stars-diamonds.webp",
+      "fallback_path_600": "/images/micro-tasks/briefcase-three-stars-diamonds@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/briefcase-three-stars-diamonds.webp",
+      "local_file_600": "/workspace/microtask-images/webp/briefcase-three-stars-diamonds@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 72390,
+        "600": 25846
+      }
+    },
+    {
+      "index": 32,
+      "slug": "phone-diamond-chip-burst",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (7).jpeg",
+      "category": "app install",
+      "theme_group": "app install",
+      "description": "Phone lying flat shooting a beam of chips and diamonds upward, night city through windows",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/phone-diamond-chip-burst.webp",
+      "fallback_path_600": "/images/micro-tasks/phone-diamond-chip-burst@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/phone-diamond-chip-burst.webp",
+      "local_file_600": "/workspace/microtask-images/webp/phone-diamond-chip-burst@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 105608,
+        "600": 33334
+      }
+    },
+    {
+      "index": 33,
+      "slug": "connected-medallions-lightning",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (8).jpeg",
+      "category": "refer a friend",
+      "theme_group": "network & referral",
+      "description": "Two ornate medallions on chip stacks linked by a blue lightning arc, lounge",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/connected-medallions-lightning.webp",
+      "fallback_path_600": "/images/micro-tasks/connected-medallions-lightning@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/connected-medallions-lightning.webp",
+      "local_file_600": "/workspace/microtask-images/webp/connected-medallions-lightning@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 100704,
+        "600": 34162
+      }
+    },
+    {
+      "index": 34,
+      "slug": "vault-door-chip-spill",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6 (9).jpeg",
+      "category": "generic",
+      "theme_group": "rewards & treasure",
+      "description": "Open bank vault door spilling chips and diamonds across the floor, vault room",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/vault-door-chip-spill.webp",
+      "fallback_path_600": "/images/micro-tasks/vault-door-chip-spill@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/vault-door-chip-spill.webp",
+      "local_file_600": "/workspace/microtask-images/webp/vault-door-chip-spill@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 151510,
+        "600": 44582
+      }
+    },
+    {
+      "index": 35,
+      "slug": "calendar-checkmark-chips",
+      "source_file": "Gemini_Generated_Image_ec44aabc5087b2b6.jpeg",
+      "category": "daily task",
+      "theme_group": "completion & verification",
+      "description": "Desk calendar with a glowing blue checkmark, chip stacks and diamonds on a poker table",
+      "url_1200": null,
+      "url_600": null,
+      "fallback_path_1200": "/images/micro-tasks/calendar-checkmark-chips.webp",
+      "fallback_path_600": "/images/micro-tasks/calendar-checkmark-chips@600.webp",
+      "local_file_1200": "/workspace/microtask-images/webp/calendar-checkmark-chips.webp",
+      "local_file_600": "/workspace/microtask-images/webp/calendar-checkmark-chips@600.webp",
+      "dimensions": {
+        "1200": {
+          "width": 1200,
+          "height": 600
+        },
+        "600": {
+          "width": 600,
+          "height": 300
+        },
+        "original": {
+          "width": 2816,
+          "height": 1408
+        }
+      },
+      "bytes": {
+        "1200": 79920,
+        "600": 29580
+      }
+    }
+  ]
+}

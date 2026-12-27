@@ -685,22 +685,7 @@
 }
 
 /* ── Engaged Scroll / Exit-Intent Hardware Conversion Nudge ─────────── */
-.engagedNudge {
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 10500;
-  width: min(360px, calc(100vw - 24px));
-  padding: 14px 16px;
-}
 
-.engagedNudgeHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
 
 .engagedNudgeClose {
   flex: none;
@@ -718,23 +703,8 @@
   cursor: pointer;
 }
 
-.engagedNudgeTitle {
-  margin: 6px 0 4px;
-  color: #ffffff;
-  font: 800 16px/1.2 var(--sk-type);
-}
 
-.engagedNudgeBody {
-  margin: 0 0 12px;
-  color: var(--sk-silver);
-  font: 400 13px/1.45 var(--sk-body);
-}
 
-.engagedNudgeActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 /* ── Flagship Calculator Peak-Intent Cloud-Save Hardware Bar ────────── */
 .calcSaveBar {
@@ -874,4 +844,22 @@
   min-height: 0;
   padding: 12px 18px 4px;
   background: none;
+}
+
+/* finish="smarterdesign": the same chrome .sd-panel rim and depth as the
+   sections around it (magazine newsstand, Dan 2026-12-23). Sharp corners. */
+.sdFinish {
+  position: relative;
+  border-radius: 0;
+  background:
+    radial-gradient(520px 200px at 12% 0%, rgba(25, 129, 236, 0.22), transparent 70%),
+    linear-gradient(160deg, #10233a 0%, #081828 58%, #040d18 100%);
+  box-shadow: inset 0 1px 0 rgba(242, 247, 255, 0.14), 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+.sdCta {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }

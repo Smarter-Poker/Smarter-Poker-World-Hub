@@ -1,3 +1,4 @@
+import { WORDS } from '../src/lib/hub/words.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -77,7 +78,7 @@ test('default fill follows real recency and never duplicates a recently visited 
 });
 
 test('the row is only called Recently Visited when every card was visited', () => {
-  const heading = (visits, available) => recentWorldHeading(selectRecentWorldCards(visits, available), visits);
+  const heading = (visits, available) => WORDS[recentWorldHeading(selectRecentWorldCards(visits, available), visits)];
   assert.equal(heading([]), 'Start Here');
   assert.equal(heading(['news']), 'Recent And Suggested');
   assert.equal(heading(['news', 'training', 'trivia', 'poker-tools']), 'Recently Visited');

@@ -55,6 +55,8 @@ to SEV-2 and follow step 2.
 
 ### Step 2 — Roll back (if prod is degraded)
 
+Check the older release against the live database first: [10-undo-world-hub.md](./10-undo-world-hub.md).
+
 Find the last known-good deploy:
 
 ```bash

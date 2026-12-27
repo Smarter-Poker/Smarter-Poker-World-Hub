@@ -442,7 +442,7 @@ function TableSelectionCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Score Live Tables & Find Softest Poker Rooms Free"
-          description={`Compare Live Room Traffic Across ${roomLabel} Venues, Log Session Winrates, And Unlock 107 Free GTO Games.`}
+          description={`Compare Live Room Traffic Across ${roomLabel} Venues, Log Session Winrates, And Try 107 GTO Games.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/table-selection-calculator&src=table-selection"
           secondaryLabel="Sign In"

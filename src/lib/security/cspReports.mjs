@@ -23,6 +23,8 @@
 
    Every dependency is injected; nothing here throws to the caller.  */
 
+import { detectInAppBrowser } from '../auth/inAppBrowser.mjs';
+
 export const CSP_ADDRESS_CAP = Object.freeze({ max: 60, windowSeconds: 600 });
 export const CSP_SOURCE = 'worldhub.csp-report';
 export const CSP_ALERTNAME = 'CspViolationSpike';
@@ -49,7 +51,49 @@ export function blockedName(blocked) {
     return value.slice(0, 120) || 'none';
 }
 
-export function compactReport(r) {
+/**
+ * The kind of browser that sent the report, as `Facebook/Android`. An app that
+ * injects a script into our page is refused under a name that is not ours
+ * (`about`, `properties`), and only the browser says which app it was. One of a
+ * fixed list of names: never the user agent, its version or a device model.
+ */
+export function browserFamily(userAgent) {
+    const ua = typeof userAgent === 'string' ? userAgent.slice(0, 1024) : '';
+    if (!ua.trim()) return 'not reported';
+    const app = detectInAppBrowser(ua).appName;
+    const names = [
+        ['Headless', /HeadlessChrome/i], ['Bot', /bot\b|crawler|spider/i], ['Edge', /\bEdg(A|iOS)?\//],
+        ['Samsung', /SamsungBrowser/], ['Opera', /\bOP(R|T)\//], ['Firefox', /Firefox|FxiOS/],
+        ['Chrome', /Chrome|CriOS/], ['Safari', /Safari/],
+    ];
+    const systems = [
+        ['Android', /Android/i], ['iOS', /iPhone|iPad|iPod/], ['Windows', /Windows/],
+        ['macOS', /Macintosh/], ['ChromeOS', /CrOS/], ['Linux', /Linux/],
+    ];
+    const first = (list) => list.find(([, re]) => re.test(ua))?.[0] || 'other';
+    const name = app === 'this in-app browser' ? 'WebView' : app || first(names);
+    return `${name}/${first(systems)}`;
+}
+
+/**
+ * A request the visitor's own app makes from inside our page. The Facebook app
+ * on Android asks for an address with its private `properties:` scheme on every
+ * page it opens; our policy refuses it, nothing of ours is involved, and no
+ * change here can stop it (2026-12-25: 50 of 50 logged refusals, all
+ * Facebook/Android). It is still refused, logged and counted, under a name that
+ * says so. Only this scheme from a Meta app counts: the same name from any other
+ * browser, or any other name from this app, is judged as before.
+ */
+export function fromVisitorsApp(r, browser) {
+    return blockedName(r?.blocked) === 'properties'
+        && String(r?.directive || '').toLowerCase() === 'connect-src'
+        && /^(Facebook|Messenger|Instagram)\//.test(String(browser || ''));
+}
+
+export function compactReport(r, browser) {
+    if (fromVisitorsApp(r, browser)) {
+        return { disposition: 'report', directive: 'connect-src', blocked: 'visitors-app:properties', page: pagePath(r.document) };
+    }
     return {
         disposition: r.disposition === 'enforce' ? 'enforce' : 'report',
         directive: String(r.directive || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40) || 'unknown',
@@ -71,7 +115,7 @@ export function spikeSource(alert, reports) {
     return match ? String(match.source).slice(0, 200) : 'not reported';
 }
 
-export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
+export function spikeAlertEvent(alert, alertEventKey, source = 'not reported', browser = 'not reported') {
     const pages = Array.isArray(alert.pages) ? alert.pages.slice(0, 5) : [];
     const summary = `${alert.new_source ? 'New blocked source' : 'Blocked source'} ${alert.blocked} (${alert.directive}) refused for ${alert.reporter_count} visitors on ${alert.page_count} pages in the last hour`;
     return {
@@ -81,10 +125,14 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
         status: 'firing',
         severity: 'warning',
         payload: {
+            // Nothing reports this as over, so the row is closed by whoever
+            // fixes it; a refusal that comes back after that opens a new one.
+            problem_key: `csp:${alert.directive}:${alert.blocked}`,
             summary,
             directive: alert.directive,
             blocked: alert.blocked,
             script: source,
+            browser,
             pages,
             page_count: alert.page_count,
             reporter_count: alert.reporter_count,
@@ -97,11 +145,11 @@ export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
 }
 
 /**
- * deps: { db, reporter, recordAlerts(events), alertEventKey }
+ * deps: { db, reporter, recordAlerts(events), alertEventKey, browser }
  * Returns { stored, alerts, skipped } for the log and the tests.
  */
 export async function recordCspReports(reports, deps) {
-    const list = Array.isArray(reports) ? reports.slice(0, 5).map(compactReport) : [];
+    const list = Array.isArray(reports) ? reports.slice(0, 5).map((r) => compactReport(r, deps?.browser)) : [];
     if (!list.length) return { stored: 0, alerts: 0, skipped: 'empty' };
     if (!deps?.db || !deps.reporter) return { stored: 0, alerts: 0, skipped: 'no-authority' };
     try {
@@ -120,7 +168,7 @@ export async function recordCspReports(reports, deps) {
         const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
         if (alerts.length && typeof deps.recordAlerts === 'function') {
             try {
-                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey, spikeSource(a, reports.slice(0, 5)))));
+                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey, spikeSource(a, reports.slice(0, 5)), deps.browser)));
             } catch (alertError) {
                 console.warn('[csp-report] spike alert could not be recorded:', String(alertError?.message || alertError).slice(0, 160));
             }

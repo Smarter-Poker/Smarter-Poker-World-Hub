@@ -1,7 +1,7 @@
 /**
  * THE /learn STRATEGY CORPUS: ONE SOURCE OF TRUTH (AEO section 3.7, 2026-09-22).
  *
- * Forty lessons plus six guides, each a real answer to one poker strategy question: the
+ * Forty lessons plus five guides, each a real answer to one poker strategy question: the
  * answer in the first sentence, the chart or table inline, and a training
  * call to action after it. Nothing is gated; the whole answer is in the
  * server HTML of /learn/<slug>.

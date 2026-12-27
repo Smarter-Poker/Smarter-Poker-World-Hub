@@ -545,7 +545,7 @@ function FormatQuizPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Start Your Personalized Poker Study Plan Free"
-              description={`Unlock 107 Free GTO Training Games, Track Sessions In Bankroll Manager, And Find ${roomLabel} Live Poker Rooms.`}
+              description={`Try 107 GTO Training Games, Track Sessions In Bankroll Manager, And Find ${roomLabel} Live Poker Rooms.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/format-quiz&src=format-quiz"
               secondaryLabel="Sign In"

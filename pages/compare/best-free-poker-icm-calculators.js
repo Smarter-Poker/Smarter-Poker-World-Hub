@@ -15,6 +15,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import rivals from '../../src/content/compare/hubs/best-free-poker-icm-calculators.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-poker-icm-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -29,18 +31,7 @@ const OPTIONS = [
     ctaHref: '/tools/icm-calculator',
     ctaLabel: 'Open Free ICM Calculator',
   },
-  {
-    rank: 2,
-    name: 'ICMIZER 3',
-    price: 'Limited Daily Free Hands; Paid Subscription Required For Full Access',
-    highlight: 'Popular Paid Pre-Flop Nash Equilibrium And ICM Trainer With Daily Cap On Free Calculations.',
-  },
-  {
-    rank: 3,
-    name: 'HoldemResources Calculator (HRC)',
-    price: 'Paid Desktop Subscription',
-    highlight: 'Advanced Multi-Way Bounty And Post-Flop ICM Solver Built For Dedicated High-Volume MTT Professionals.',
-  },
+  ...rivals.options.map((o) => ({ ...o, highlight: `${o.focus}. ${o.highlight}` })),
 ];
 
 const FAQS = [
@@ -148,6 +139,7 @@ export default function BestFreeIcmCalculatorsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="icm-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>

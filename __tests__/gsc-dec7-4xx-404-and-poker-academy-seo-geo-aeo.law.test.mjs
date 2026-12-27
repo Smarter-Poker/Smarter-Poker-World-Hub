@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const require = createRequire(import.meta.url);
+const { buildMergedPageRedirects } = require('../src/lib/seo/mergedPages.js');
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -76,7 +77,7 @@ test('Law 1: All 71 retired YouTube watch IDs generate permanent redirects, stay
   const start = nextConfigSrc.indexOf('async redirects()');
   const end = nextConfigSrc.indexOf('async rewrites()', start);
   const method = nextConfigSrc.slice(start, end).replace(/,\s*$/, '');
-  const evaluatedRedirects = await Function(`return ({${method}})`)().redirects();
+  const evaluatedRedirects = await Function('buildMergedPageRedirects', `return ({${method}})`)(buildMergedPageRedirects).redirects();
   const evaluatedBySource = new Map(
     evaluatedRedirects
       .filter((r) => String(r.source || '').startsWith('/hub/video-library/watch/'))
@@ -104,7 +105,7 @@ test('Law 2: Legacy /research/* 404 slugs, retired reel 404, and all 10 literal 
   const start = nextConfigSrc.indexOf('async redirects()');
   const end = nextConfigSrc.indexOf('async rewrites()', start);
   const method = nextConfigSrc.slice(start, end).replace(/,\s*$/, '');
-  const redirects = await Function(`return ({${method}})`)().redirects();
+  const redirects = await Function('buildMergedPageRedirects', `return ({${method}})`)(buildMergedPageRedirects).redirects();
 
   for (const researchSlug of [
     'tournament-blind-structure-pace-and-m-ratio-study',

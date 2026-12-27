@@ -204,6 +204,7 @@ export default function HelpPage() {
                     <Part id="more" title="Guides, Settings And Policies" note="Every Written Guide, Your Account And The Rules">
                         <ul className={styles.links}>
                             <li><Link href="/guides">Browse All Guides</Link></li>
+                            <li><Link href="/reviews">Read Or Write A Review</Link></li>
                             <li><Link href="/guides/topics">A To Z Index</Link></li>
                             <li><Link href="/hub/settings?section=account">Account Settings</Link></li>
                             <li><Link href="/terms">Terms Of Service</Link></li>

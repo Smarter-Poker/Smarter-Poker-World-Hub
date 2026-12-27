@@ -5,7 +5,7 @@
  * deterministic engine and programming, not off Chat GPT, so remove that as the
  * first thing you do".
  *
- * What was there. `/horses` offered an operator a select labelled "AI Model"
+ * What was there. `/admin` offered an operator a select labelled "AI Model"
  * with the options "GPT-4o (Best)" and "GPT-4o Mini (Faster)", writing
  * `content_settings.grinder_ai_model`. It sat beside three more controls in the
  * same card: Max Tables Per Horse, Daily Play Hours and Starting Chips.
@@ -21,7 +21,7 @@
  *      given seed.
  *   4. In this repo the four keys appeared in exactly two shipped files: the
  *      write allowlist in pages/api/horses/stable-admin.js and the controls in
- *      pages/horses/index.js. Nothing read one back, here or anywhere.
+ *      pages/admin/index.js. Nothing read one back, here or anywhere.
  *
  * So all four were deleted: one because it stated something untrue about the
  * platform, three because a control that steers nothing is a promise the page
@@ -56,9 +56,9 @@ const at = (p) => path.join(HERE, '..', p);
 
 const read = (p) => readFile(at(p), 'utf8');
 
-/** Every file that renders or accepts a /horses setting. */
+/** Every file that renders or accepts a /admin setting. */
 const CONSOLE_SOURCES = [
-  'pages/horses/index.js',
+  'pages/admin/index.js',
   'src/components/horses/SqlConsolePanel.jsx',
   'src/components/horses/HgModerationPanel.jsx',
   'src/components/horses/HandReviewsPanel.jsx',
@@ -87,7 +87,7 @@ function code(source) {
     .replace(/^\s*\/\/.*$/gm, ' ');
 }
 
-test('no /horses source offers a language model choice for the poker fleet', async () => {
+test('no /admin source offers a language model choice for the poker fleet', async () => {
   for (const file of CONSOLE_SOURCES) {
     const body = code(await read(file));
 
@@ -202,7 +202,7 @@ test('no fleet route reaches for a language model', async () => {
       /openai|anthropic|gpt-4|gpt-3|completions?\s*\(/i.test(body),
       false,
       `${file} references a language model. Horse decisions are made by the deterministic `
-        + 'engine in the Club Arena repo, and no /horses route may imply otherwise.',
+        + 'engine in the Club Arena repo, and no /admin route may imply otherwise.',
     );
   }
 });

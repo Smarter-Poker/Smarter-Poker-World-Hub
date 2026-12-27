@@ -32,3 +32,32 @@ export function sharedRunTestFiles(dir = TESTS_DIR, { exclusions = sharedRunExcl
         .filter((name) => name.endsWith('.test.mjs') && name !== SHARED_RUN_FILE && !Object.hasOwn(exclusions, name))
         .sort();
 }
+
+// THE SHARED RUN IS SPLIT ACROSS PROCESSES (2026-12-24).
+//
+// One process ran every discovered file on one core: 13,500 tests, 675 s of
+// CHECK 8, with the runner's other three cores idle. The step had grown from 70 s
+// (2026-11-10) as tests were added, and the required gate from 8 to 28 minutes.
+// With SHARED_RUN_PARTS set, each file below runs one part of the same list in
+// its own process. Without it, the shared run file still runs everything, so a
+// local or drill run needs nothing. Parts are dealt round robin, so a family of
+// slow neighbours is spread out.
+export const SHARED_RUN_PART_FILES = [
+    `__tests__/${SHARED_RUN_FILE}`,
+    '__tests__/shared-run/part-2.mjs',
+    '__tests__/shared-run/part-3.mjs',
+    '__tests__/shared-run/part-4.mjs',
+];
+
+/** How many parts this run is split into: 1 unless SHARED_RUN_PARTS names every part file. */
+export function sharedRunParts(value = process.env.SHARED_RUN_PARTS) {
+    if (value === undefined || value === '') return 1;
+    if (value !== String(SHARED_RUN_PART_FILES.length)) {
+        throw new Error(`SHARED_RUN_PARTS must be ${SHARED_RUN_PART_FILES.length} (one per file in SHARED_RUN_PART_FILES), not ${JSON.stringify(value)}`);
+    }
+    return SHARED_RUN_PART_FILES.length;
+}
+
+export function sharedRunPart(files, part, parts) {
+    return files.filter((_, index) => index % parts === part - 1);
+}

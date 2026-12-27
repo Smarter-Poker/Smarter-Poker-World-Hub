@@ -63,6 +63,7 @@ import * as promo from '../src/lib/promo/promoGuessLimits.mjs';
 import * as drill from '../src/lib/sandbox/quickDrillBudget.mjs';
 import * as joinRelay from '../src/lib/home-games/joinCodeRelayBudget.mjs';
 import * as cashout from '../src/lib/club-arena/cashoutDecisionBudget.mjs';
+import * as survey from '../src/lib/playerSurvey/requestBudget.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -129,6 +130,12 @@ const pacedRow = (budget, route, url, extra = {}) => ({
 });
 
 const SURFACES = [
+    {
+        id: 'player survey answers', module: 'playerSurvey/requestBudget.mjs',
+        route: 'pages/api/player-survey/answer.js', uses: 'SURVEY_ANSWER_LIMIT', url: '/api/player-survey/answer',
+        cap: survey.SURVEY_ANSWER_LIMIT, check: api(survey.SURVEY_ANSWER_LIMIT),
+        streams: [every(survey.SURVEY_ANSWER_MIN_GAP_MS)],
+    },
     {
         id: 'messenger continuity save', module: 'messenger/continuityBudget.mjs',
         route: 'pages/api/messenger/continuity.js', uses: 'CONTINUITY_LIMITS.write', url: '/api/messenger/continuity',
@@ -291,6 +298,18 @@ const SURFACES = [
         cap: joinRelay.JOIN_RELAY_CAPS.limit, streams: [upTo(joinRelay.JOIN_REQUESTS_PER_PERSON)],
         ...room(joinRelay.JOIN_RELAY_CAPS, 'JOIN_RELAY_CAPS.room'),
         // counted the way the route counts it: one counter whatever the code
+        uses: 'joinRelayCaller(req, verifiedAccountId(req))',
+        check: (req) => {
+            const caller = joinRelay.joinRelayCaller(req, verifiedAccountId(req));
+            return rateLimit(caller.request, caller.limit).ok;
+        },
+    },
+    {
+        // Unshadowed production home-game join relay outside vercel.json's /api/commander/:path* rewrite.
+        id: 'home games unshadowed join relay', module: 'home-games/joinCodeRelayBudget.mjs',
+        route: 'pages/api/commander-home-join/[code].js', url: '/api/commander-home-join/ABC123',
+        cap: joinRelay.JOIN_RELAY_CAPS.limit, streams: [upTo(joinRelay.JOIN_REQUESTS_PER_PERSON)],
+        ...room(joinRelay.JOIN_RELAY_CAPS, 'JOIN_RELAY_CAPS.room'),
         uses: 'joinRelayCaller(req, verifiedAccountId(req))',
         check: (req) => {
             const caller = joinRelay.joinRelayCaller(req, verifiedAccountId(req));

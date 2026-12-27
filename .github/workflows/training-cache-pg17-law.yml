@@ -22,6 +22,12 @@ concurrency:
   group: training-cache-pg17-law-${{ github.ref }}
   cancel-in-progress: true
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   pg17-migration-law:
     name: Training Cache PG17 Migration Law

@@ -33,11 +33,12 @@ test('first tagged landing is kept and later landings never overwrite it', () =>
   });
 });
 
-test('an untagged visit records nothing and a direct tagged sign-up still attributes', () => {
+test('an untagged visit records no channel, only where it began, and a direct tagged sign-up still attributes', () => {
   const w = fakeWindow('?ref=123');
   assert.equal(recordFirstTouch(w), null);
   assert.equal(w.store.has(FIRST_TOUCH_KEY), false);
-  assert.deepEqual(firstTouchMetadata(w), {});
+  // 2026-12-23: the landing page itself is kept (every-signup-knows-where-it-landed.law).
+  assert.deepEqual(firstTouchMetadata(w), { acquisition_landing_path: '/freerolls' });
   const direct = fakeWindow('?utm_source=reddit', '/auth/signup');
   assert.equal(firstTouchMetadata(direct).acquisition_utm_source, 'reddit');
 });

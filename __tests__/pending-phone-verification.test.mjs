@@ -1,4 +1,5 @@
 import * as arena from '../src/lib/rewards/arenaRewards.mjs';
+import * as decemberSignupChips from '../src/lib/decemberSignupChips.mjs';
 import * as phoneVerification from '../src/lib/phoneVerification.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,6 +52,7 @@ test('mounted verification page restores the code field after reload without sen
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
             if(name.endsWith('/SEOHead'))return {default:()=>null};
             if(name.endsWith('/authUtils'))return {useRequireAuth:path=>{returns.push(path);return {user:{id:'test-player'},checking:false};},getAccessToken:()=>'',authedFetch:async(...args)=>{sends.push(args);return {ok:true,json:async()=>({success:true})};}};
@@ -58,6 +60,7 @@ test('mounted verification page restores the code field after reload without sen
             if(name.endsWith('/clubInvite'))return {safeClubArenaPath:()=>null,fetchPendingJoinPath:async()=>null};
             if(name.endsWith('/phoneWelcome'))return {shouldOfferPhoneWelcome:()=>true};
             if(name.endsWith('/phoneVerification.mjs'))return phoneVerification;
+            if(name.endsWith('/decemberSignupChips.mjs'))return decemberSignupChips;
             if(name.endsWith('/pendingPhoneVerification.mjs'))return {
                 savePendingPhoneVerification:(s,u,p)=>savePendingPhoneVerification(s,u,p,now),
                 readPendingPhoneVerification:(s,u)=>readPendingPhoneVerification(s,u,now),clearPendingPhoneVerification,
@@ -156,6 +159,7 @@ test('successful verification shows one confirmation for exactly two seconds the
             // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
             // the page opens on the console rather than the pick-one welcome.
             if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/FirstSignInOpening'))return {useFirstSignInOpening:()=>({openingSettled:true,OpeningComponent:null})};
             if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
                 if(name.endsWith('/SEOHead'))return {default:()=>null};
                 if(name.endsWith('/authUtils'))return {useRequireAuth:()=>({user:{id:'test-player'},checking:false}),getAccessToken:()=>'',authedFetch:async()=>({ok:true,status:200,json:async()=>({success:true,vipGranted:true,vipDays:30,welcomeDiamonds:500,diamondsAwarded:25,packageStatus:paid?'granted':undefined})})};
@@ -167,6 +171,7 @@ test('successful verification shows one confirmation for exactly two seconds the
                 if(name.endsWith('/clubInvite'))return {safeClubArenaPath:path=>path||null,fetchPendingJoinPath:async()=>null};
                 if(name.endsWith('/phoneWelcome'))return {shouldOfferPhoneWelcome:()=>true};
                 if(name.endsWith('/phoneVerification.mjs'))return phoneVerification;
+            if(name.endsWith('/decemberSignupChips.mjs'))return decemberSignupChips;
             if(name.endsWith('/pendingPhoneVerification.mjs'))return {readPendingPhoneVerification:()=>null,clearPendingPhoneVerification:()=>{}};
                 if(name.endsWith('/EventBus'))return {busEmit:{diamondsEarned:()=>{}}};
                 return {};

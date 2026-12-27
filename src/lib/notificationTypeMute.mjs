@@ -1,5 +1,16 @@
-import { PUSH_TYPES, PUSH_TYPE_KEYS, OPS_PREF_KEY_RE, getPushTypeInfo, notificationRowPrefKey, prefIsOff } from './push/push-prefs.js';
+import {
+    PUSH_TYPES,
+    PUSH_TYPE_KEYS,
+    OPS_KIND_RE,
+    OPS_PREF_KEY_RE,
+    OPS_ALERT_SOURCE,
+    OWNER_ATTENTION_SOURCE,
+    getPushTypeInfo,
+    notificationRowPrefKey,
+    prefIsOff,
+} from './push/push-prefs.js';
 
+export { OPS_KIND_RE };
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_MOVE_PX = 10;
 
@@ -9,7 +20,6 @@ export const LONG_PRESS_MOVE_PX = 10;
  * 2026-12-17), so these are listed only in the Turned Off manager, where each
  * can be turned back on.
  */
-const OPS_KIND_RE = /^[a-z][a-z0-9_]{0,39}$/;
 const OPS_KIND_LABELS = {
     hand_delay: 'Delay Between Hands',
     migrations: 'Migrations Not Installed',
@@ -71,19 +81,24 @@ export function isNotificationTypeTurnedOff(notification, turnedOffKeys) {
 export function resolveNotificationMuteTarget(notification) {
     if (!notification || typeof notification !== 'object') return null;
     const data = notification.data;
-    if (
-        data &&
-        typeof data === 'object' &&
-        data.source === 'owner-real-alert' &&
-        typeof data.kind === 'string' &&
-        OPS_KIND_RE.test(data.kind)
-    ) {
-        return {
-            key: `ops_${data.kind}`,
-            label: labelForOpsKind(data.kind),
-            desc: 'Owner operational alert category',
-            group: 'Rewards and Account',
-        };
+    if (data && typeof data === 'object') {
+        if (data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+            return {
+                key: `ops_${data.kind}`,
+                label: labelForOpsKind(data.kind),
+                desc: 'Owner operational alert category',
+                group: 'Rewards and Account',
+            };
+        }
+        if (data.source === OWNER_ATTENTION_SOURCE) {
+            const kind = typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind) ? data.kind : 'money';
+            return {
+                key: `ops_${kind}`,
+                label: labelForOpsKind(kind),
+                desc: 'Owner operational alert category',
+                group: 'Rewards and Account',
+            };
+        }
     }
     const info = getPushTypeInfo(notification.type);
     if (!info) return null;

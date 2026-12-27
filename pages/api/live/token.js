@@ -14,6 +14,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseWithoutLivesAccess } from '../../../src/lib/gates/livesAccess';
 
 const LIVE_TOKEN_TTL_SECONDS = 7200; // 2 hours max short-lived grant
 
@@ -145,6 +146,11 @@ export default async function handler(req, res) {
       if (!isVerifiedBroadcaster) {
         return res.status(403).json({ error: 'Not the broadcaster of this stream' });
       }
+      // GOING LIVE NEEDS VIP OR A LIVES PASS (owner ruling 2026-12-22).
+      // This is the choke point: the browser writes its own live_streams row,
+      // but nobody can publish video without the token minted here. Viewer
+      // tokens (signed in or anonymous) are never asked: watching is free.
+      if (await refuseWithoutLivesAccess(res, supabase, user.id, 'broadcast')) return;
     } else if (guestInviteCode) {
       isVerifiedGuest = secretMatches(String(guestInviteCode), String(streamRow.guest_invite_code || ''));
       if (!isVerifiedGuest) {

@@ -250,7 +250,12 @@ const IP_HEADROOM = 5;
 // `sampled: true` is for telemetry the page never waits on (speed beacons):
 // past the cap it is counted under its own "…:sampled" label, which the hourly
 // alert ignores, instead of as a refusal a person met (RATELIMIT-SAMPLED-1).
-export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sampled = false } = {}) {
+//
+// `signedInUncapped: true` is for a person tidying their own rows: a PROVEN
+// account is never refused, and everyone else is counted at the cap
+// (NOTIFICATION-DELETE-UNCAPPED-1). Only for a route that can touch nothing
+// but the caller's own rows and costs nobody anything.
+export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sampled = false, signedInUncapped = false } = {}) {
     // Verified internal SSR loopback calls (e.g. from getServerSideProps during crawler index passes)
     // must not be throttled or fail with 429/503.
     if (isInternalSsrRequest(req)) {
@@ -284,6 +289,7 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sample
     const now = Date.now();
 
     const account = verifiedAccountId(req, now);
+    if (signedInUncapped && account) return { ok: true, remaining: max, reset: now + windowMs, headers: {} };
     const tokenId = account ? null : getTokenIdentifier(req);
     const ipId = getIpIdentifier(req);
 

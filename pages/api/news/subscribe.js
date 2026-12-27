@@ -1,6 +1,7 @@
 /**
  * Newsletter Subscription, Instant Day-0 Welcome Email & Preference Center API
  */
+import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import crypto from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -72,10 +73,6 @@ function unsubscribeSecret() {
 
 function b64url(buf) {
     return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function escapeIlikePattern(value) {
-    return String(value || '').replace(/([\\%_])/g, '\\$1');
 }
 
 export function makeUnsubscribeToken(email) {
@@ -222,7 +219,7 @@ export default async function handler(req, res) {
                 const { data: keepRows, error: keepLookupErr } = await getSupabase()
                     .from('newsletter_subscribers')
                     .select('id, email, is_active, source')
-                    .ilike('email', escapeIlikePattern(keepEmail))
+                    .ilike('email', exactEmailPattern(keepEmail))
                     .limit(5);
                 if (keepLookupErr) {
                     console.warn('[Newsletter] Keep lookup failed:', keepLookupErr.message);
@@ -353,7 +350,7 @@ export default async function handler(req, res) {
             const { data: existingRows, error: subErr } = await getSupabase()
                 .from('newsletter_subscribers')
                 .select('id, email, is_active, source')
-                .ilike('email', escapeIlikePattern(verifiedEmail))
+                .ilike('email', exactEmailPattern(verifiedEmail))
                 .limit(20);
 
             if (subErr) {
@@ -423,7 +420,7 @@ export default async function handler(req, res) {
                 const { data: existingRows, error: lookupError } = await getSupabase()
                     .from('newsletter_subscribers')
                     .select('id')
-                    .ilike('email', escapeIlikePattern(targetEmail))
+                    .ilike('email', exactEmailPattern(targetEmail))
                     .limit(20);
 
                 if (lookupError) {
@@ -451,7 +448,7 @@ export default async function handler(req, res) {
                     const { data: matchedProfiles } = await getSupabase()
                         .from('profiles')
                         .select('id')
-                        .ilike('email', escapeIlikePattern(targetEmail))
+                        .ilike('email', exactEmailPattern(targetEmail))
                         .limit(10);
                     for (const prof of matchedProfiles || []) {
                         if (!prof?.id) continue;
@@ -538,7 +535,7 @@ export default async function handler(req, res) {
             const { data: existingRows, error: lookupErr } = await getSupabase()
                 .from('newsletter_subscribers')
                 .select('id, user_id')
-                .ilike('email', escapeIlikePattern(verifiedEmail))
+                .ilike('email', exactEmailPattern(verifiedEmail))
                 .limit(20);
 
             if (lookupErr) {
@@ -595,7 +592,7 @@ export default async function handler(req, res) {
                 const { data: profiles } = await getSupabase()
                     .from('profiles')
                     .select('id')
-                    .ilike('email', escapeIlikePattern(verifiedEmail))
+                    .ilike('email', exactEmailPattern(verifiedEmail))
                     .limit(10);
                 for (const prof of profiles || []) {
                     if (prof?.id) targetUserIds.add(String(prof.id));
@@ -703,7 +700,7 @@ export default async function handler(req, res) {
             const { data: existingRows } = await getSupabase()
                 .from('newsletter_subscribers')
                 .select('id, is_active, source')
-                .ilike('email', escapeIlikePattern(normalizedEmail))
+                .ilike('email', exactEmailPattern(normalizedEmail))
                 .limit(20);
 
             const rows = Array.isArray(existingRows) ? existingRows : [];
@@ -772,7 +769,7 @@ export default async function handler(req, res) {
                     const { data: profileRows } = await getSupabase()
                         .from('profiles')
                         .select('id, username')
-                        .ilike('email', escapeIlikePattern(normalizedEmail))
+                        .ilike('email', exactEmailPattern(normalizedEmail))
                         .limit(1);
 
                     const existingProfile = Array.isArray(profileRows) && profileRows.length > 0 ? profileRows[0] : null;

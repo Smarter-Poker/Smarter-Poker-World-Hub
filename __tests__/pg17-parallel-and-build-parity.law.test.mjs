@@ -30,6 +30,7 @@ import {
   runSuitesParallel,
 } from '../scripts/ci/run-pg17-suites-parallel.mjs';
 import { pinned, pinnedSource } from './pinned-actions.mjs';
+import { requiredGate } from './helpers/required-gate.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -132,6 +133,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /node --test __tests__\/public-profile-rpc-migration-postgres\.test\.mjs/,
   },
   {
+    name: 'Facebook Data Deletion End To End PostgreSQL 17',
+    commandMatch: /node --test __tests__\/facebook-data-deletion-postgres\.test\.mjs/,
+  },
+  {
     name: 'Home Games Address Visibility PostgreSQL 17 Contract',
     commandMatch: /node --test __tests__\/home-games-address-visibility-postgres\.test\.mjs/,
   },
@@ -214,6 +219,14 @@ const EXPECTED_PG17_SUITES = [
     name: 'VIP Card Signup Over Any Running Term PostgreSQL 17',
     commandMatch: /node --test __tests__\/vip-card-signup-over-any-running-term\.test\.mjs/,
   },
+  {
+    name: 'Partner Payout Holds And Stored Messages PostgreSQL 17',
+    commandMatch: /node --test __tests__\/offerwall-payout-safety-postgres\.test\.mjs __tests__\/offerwall-pays-a-transaction-once-postgres\.test\.mjs/,
+  },
+  {
+    name: 'Promotional Message Limits PostgreSQL 17',
+    commandMatch: /node scripts\/qualify-low-chips-pg17\.mjs/,
+  },
 ];
 
 test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {
@@ -226,7 +239,7 @@ test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact
     'Required branch-protection job name "Pre-Deploy Safety Checks" must never change',
   );
 
-  const steps = parsedWorkflow.jobs['safety-checks'].steps;
+  const { steps } = requiredGate(workflowText);
   const parallelStep = steps.find((s) => s.name === 'Run PostgreSQL 17 Qualification Suites In Parallel');
   assert.ok(parallelStep, 'Pre-Deploy Safety Checks must invoke the parallel PG17 runner step');
   assert.equal(parallelStep.id, 'owner_notification_postgres');
@@ -413,6 +426,6 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
   assert.match(buildVercel, /node scripts\/copy-reader-assets\.mjs/);
   assert.match(buildVercel, /bash scripts\/prune-platform-bins\.sh/);
   assert.match(buildVercel, /node scripts\/patch-next\.js/);
-  assert.match(buildVercel, /NODE_OPTIONS='--max-old-space-size=4096' next build --webpack/);
+  assert.match(buildVercel, /NODE_OPTIONS='--max-old-space-size=4096' (?:timeout -k 30 20m )?next build --webpack/);
   assert.match(buildVercel, /node scripts\/check-horses-phase9-bundles\.mjs/);
 });

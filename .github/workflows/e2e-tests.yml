@@ -152,6 +152,12 @@ concurrency:
   # suite green - PR runs get the correct behaviour without a second edit.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# A code download that only says "still here" is dropped after two minutes and
+# asked for again. __tests__/a-silent-download-is-asked-for-again.law.test.mjs
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  GIT_HTTP_LOW_SPEED_TIME: '120'
+
 jobs:
   pnm-launch-phase6-live:
     name: Published PNM Finite Launch Certification

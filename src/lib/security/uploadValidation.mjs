@@ -332,6 +332,8 @@ export function validateUploadMetadata({
     };
 }
 
+const NOT_BASE64_RE = /[^A-Za-z0-9+/=\s]/;
+
 /**
  * Validate a base64 or data-URI image payload (rejects SVG, HTML, JS, URLs,
  * oversized blobs, and spoofed Content-Type headers).
@@ -351,16 +353,19 @@ export function validateBase64Image(
     let declaredMime = '';
     let b64 = trimmed;
     if (trimmed.startsWith('data:')) {
-        const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(trimmed);
-        if (!match) {
+        // Only the header is matched. One expression over the whole picture keeps a
+        // step per character and ran out of stack on a few megabytes.
+        const match = /^data:([^;,]+);base64,/i.exec(trimmed.slice(0, 200));
+        b64 = match ? trimmed.slice(match[0].length) : '';
+        if (!b64 || NOT_BASE64_RE.test(b64)) {
             return { ok: false, status: 400, code: 'INVALID_DATA_URI', error: 'Invalid base64 image data URI' };
         }
         declaredMime = normalizeMime(match[1]);
-        b64 = match[2].replace(/\s+/g, '');
+        b64 = b64.replace(/\s+/g, '');
         if (isDangerousMime(declaredMime)) {
             return { ok: false, status: 400, code: 'DISALLOWED_MIME', error: 'SVG, HTML, and script payloads are not allowed' };
         }
-    } else if (!/^[A-Za-z0-9+/=\s]+$/.test(trimmed)) {
+    } else if (NOT_BASE64_RE.test(trimmed)) {
         return { ok: false, status: 400, code: 'INVALID_BASE64', error: 'Invalid base64 image encoding' };
     } else {
         b64 = trimmed.replace(/\s+/g, '');

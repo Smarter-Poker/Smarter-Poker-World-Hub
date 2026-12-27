@@ -17,6 +17,8 @@
    the law test fails on it, so it cannot ship.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import mergedPages from '../seo/mergedPages.js';
+
 export const GUIDES_BASE = '/guides';
 const SITE_ORIGIN = 'https://smarter.poker';
 
@@ -59,7 +61,9 @@ export function resolveGuideHref(target, fromFile, knownFiles) {
   if (/^https?:\/\//i.test(raw)) {
     if (raw === SITE_ORIGIN || raw.startsWith(`${SITE_ORIGIN}/`) || raw.startsWith(`${SITE_ORIGIN}?`) || raw.startsWith(`${SITE_ORIGIN}#`)) {
       const path = raw.slice(SITE_ORIGIN.length) || '/';
-      return { href: path.startsWith('/') ? path : `/${path}`, kind: 'site' };
+      // The guides are synced from another repository, so a link in them can
+      // name a page that has since been merged into another.
+      return { href: mergedPages.liveAddress(path.startsWith('/') ? path : `/${path}`), kind: 'site' };
     }
     return { href: raw, kind: 'external' };
   }

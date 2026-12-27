@@ -53,7 +53,7 @@ test('Phase 7 source parses and contains no forbidden copy', async () => {
 test('Economy and Mint are code split and the legacy monolith got shorter', async () => {
   const registry = await read('src/components/horses/tabRegistry.js');
   const panels = await read('src/components/horses/dynamicPanels.js');
-  const index = await read('pages/horses/index.js');
+  const index = await read('pages/admin/index.js');
   assert.match(registry, /id: 'economy'/);
   assert.match(registry, /id: 'mint'/);
   assert.match(panels, /const EconomyPanel = dynamic\(\(\) => import\('\.\/EconomyPanel'\)/);

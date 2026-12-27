@@ -8,10 +8,13 @@ export default function HomeTrust({groupId,owner,onChange}){
   const [open,expand]=useState(false);
   const [notice,tell]=useState('');
   const [busy,wait]=useState(false);
+  const [confirmState,setConfirmState]=useState(null);
   const seq=useRef(0);
   const lock=useRef(false);
-  async function apply(action,payload={},confirm){
-    if(lock.current||document.hidden||!navigator.onLine||(confirm&&!window.confirm(confirm)))return;
+  async function apply(action,payload={},confirm,confirmed=false){
+    if(lock.current||document.hidden||!navigator.onLine)return;
+    if(confirm&&!confirmed){setConfirmState({message:confirm,action,payload});return;}
+    setConfirmState(null);
     const current=++seq.current;
     lock.current=true;wait(true);tell('');
     try{
@@ -36,6 +39,13 @@ export default function HomeTrust({groupId,owner,onChange}){
       <a href={'/room-live?group='+encodeURIComponent(groupId)}>Room Camera And Filming Consent</a>
       <p>Use Referrals And Support To Report A Host Or Listing.</p>
       {notice&&<p role="status">{notice}</p>}
+      {confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Access Change" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+        <p>{confirmState.message}</p>
+        <div style={{display:'flex',gap:8,marginTop:8}}>
+          <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
+          <button type="button" disabled={busy} onClick={()=>apply(confirmState.action,confirmState.payload,null,true)}>Confirm</button>
+        </div>
+      </div>}
       {!owner?<button disabled={busy} type="button" onClick={()=>apply('leave',{},'Leave This Group And Release Your Seats? Your Membership And Shared Profile Will Be Removed.')}>Leave Group</button>:
       <fieldset disabled={busy}>
         <button type="button" onClick={()=>apply('read')}>Refresh Access</button>

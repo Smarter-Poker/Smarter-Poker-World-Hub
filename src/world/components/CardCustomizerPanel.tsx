@@ -155,6 +155,10 @@ export function CardCustomizerPanel({ isOpen, onClose, unlockedSpecialIds = [] }
                     Hidden Cards Disappear From The Carousel And Quick-Launch Bar. Pinned Cards 📌 Cannot Be Hidden.
                 </div>
 
+                <button type="button" style={s.shortcutsBtn} onClick={() => { onClose(); window.dispatchEvent(new Event('hub-open-shortcuts')); }}>
+                    Edit My Shortcuts And Blue Boxes
+                </button>
+
                 {/* Card List */}
                 <div style={s.list}>
                     {visibleCards.map(orb => {
@@ -278,6 +282,12 @@ const s: Record<string, React.CSSProperties> = {
         fontSize: 12,
         color: '#64748b',
         lineHeight: 1.5,
+    },
+    shortcutsBtn: {
+        margin: '8px 16px 4px', minHeight: 48, padding: '0 12px',
+        border: '4px solid transparent', borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 5px stretch",
+        background: 'linear-gradient(#1a5fc0, #0a3378 55%, #061d49) padding-box',
+        color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation',
     },
     list: {
         flex: 1, overflowY: 'auto', padding: '8px 16px',

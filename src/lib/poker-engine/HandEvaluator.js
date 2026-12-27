@@ -25,7 +25,7 @@
  * Higher score = better hand
  */
 
-const { getRank, getSuit, RANKS, cardToString, cardsToString } = require('./Deck');
+const { getRank, getSuit, RANKS, cardToString, cardsToString } = require('./cards');
 
 // ============ CONSTANTS ============
 

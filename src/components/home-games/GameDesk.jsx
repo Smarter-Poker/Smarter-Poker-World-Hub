@@ -166,13 +166,15 @@ function Insights({row,groupId,gameId}){
 function ReviewAttendance({game,refresh}){
   const [rows,setRows]=useState(null);
   const [notice,tell]=useState('');
+  const [confirmPerson,setConfirmPerson]=useState(null);
   const pending=useRef(false);
   const [busy,wait]=useState(false);
   const seq=useRef(0);
   useEffect(()=>()=>{seq.current++;},[]);
-  async function review(person){
+  async function review(person,confirmed=false){
     if(pending.current||!navigator.onLine||document.hidden)return;
-    if(person&&!window.confirm('Confirm Attendance For '+person.profiles.display_name+'? This Can Notify The Player And Unlock Arrival Details Under Your Privacy Settings.'))return;
+    if(person&&!confirmed){setConfirmPerson(person);return;}
+    setConfirmPerson(null);
     const n=++seq.current;
     pending.current=true;wait(true);setRows(null);tell('');
     try{
@@ -202,6 +204,13 @@ function ReviewAttendance({game,refresh}){
     <p>Players Who Said Yes Still Need Host Confirmation To Count Toward The Minimum.</p>
     <button type="button" disabled={busy} onClick={()=>review()}>Refresh Requests</button>
     {notice&&<p role="status">{notice}</p>}
+    {confirmPerson&&<div role="dialog" aria-modal="true" aria-label="Confirm Player Attendance" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+      <p>{'Confirm Attendance For '+confirmPerson.profiles.display_name+'? This Can Notify The Player And Unlock Arrival Details Under Your Privacy Settings.'}</p>
+      <div style={{display:'flex',gap:8,marginTop:8}}>
+        <button type="button" onClick={()=>setConfirmPerson(null)}>Cancel</button>
+        <button type="button" disabled={busy} onClick={()=>review(confirmPerson,true)}>Confirm Attendance</button>
+      </div>
+    </div>}
     {rows?.length===0&&<p>No Pending Confirmations</p>}
     {rows?.map(r=><article key={r.id}>
       <strong>{r.profiles.display_name} {r.bringing_guests>0&&'· Guests '+r.bringing_guests}</strong>
@@ -310,6 +319,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const [dark,dim]=useState(false);
   const [draft,setDraft]=useState(null);
   const [planning,plan]=useState(false);
+  const [confirmAction,setConfirmAction]=useState(null);
   const locked=useRef(false);
   const seq=useRef(0);
   const kept=useRef(null);
@@ -376,11 +386,15 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     target.scrollIntoView({block:size?'center':'start'});
     target.focus({preventScroll:true});
   }
-  async function act(action,payload={},form=null){
+  async function act(action,payload={},form=null,confirmed=false){
     if(!row||locked.current||document.hidden)return;
     if(!navigator.onLine){tell('This Change Needs A Connection.');return;}
-    if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&
-        !window.confirm(({layout:'Replace Physical Layout Settings On Matching Tables? Seats Will Stay In Place.',reschedule:'Change This Game Time And Notify Eligible Players?',commit:'Confirm Game And Notify Opted-In Members?',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?'))return;
+    if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&!confirmed){
+      const promptMsg=({layout:'Replace Physical Layout Settings On Matching Tables? Seats Will Stay In Place.',reschedule:'Change This Game Time And Notify Eligible Players?',commit:'Confirm Game And Notify Opted-In Members?',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?';
+      setConfirmAction({message:promptMsg,action,payload,form});
+      return;
+    }
+    setConfirmAction(null);
     locked.current=true;seq.current++;setBusy(true);tell('');
     try{
       if(['layout','reschedule','break'].includes(action)){
@@ -413,6 +427,13 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <button type="button" disabled={busy} onClick={read}>Refresh Details</button>
       {manage&&<button type="button" aria-pressed={dark} onClick={()=>dim(!dark)}>Low Light</button>}</header>
     {notice&&<p role="status">{notice}</p>}
+    {confirmAction&&<div role="dialog" aria-modal="true" aria-label="Confirm Game Night Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+      <p>{confirmAction.message}</p>
+      <div style={{display:'flex',gap:8,marginTop:8}}>
+        <button type="button" onClick={()=>setConfirmAction(null)}>Cancel</button>
+        <button type="button" disabled={busy} onClick={()=>act(confirmAction.action,confirmAction.payload,confirmAction.form,true)}>Confirm</button>
+      </div>
+    </div>}
     {stale&&row&&!away&&<p role="status">{MAY_HAVE_CHANGED}</p>}
     {(!row||away)&&<p>Waiting For Verified Game Details</p>}
     {row&&<fieldset disabled={busy} hidden={away}>

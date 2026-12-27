@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -92,7 +93,9 @@ export const SECTION_HEADERS = {
     title: 'Club Shop',
     help: {
       steps: [
-        'Spend Diamonds On Time Banks And The Verified Platform All Throwables Pack.',
+        'Club Packs Add Time Banks And Throwables. Review Your Club Receipts In My Purchases.',
+        'Choose Table Tools For Individual Uses Or Table Studio For Permanent Designs. Equip Designs In Poker Arena Table Settings.',
+        'Passes Start Immediately And Do Not Renew.',
         'Club Owners Can Open Manage Shop To Add Items, Review Purchases And Read Sales Analytics.',
       ],
     },
@@ -138,18 +141,28 @@ export default function SmarterStoreShowcase({
       <StoreImageHeader art={header.art} title={header.title} help={header.help} />
 
       <nav className={`sd-tabs ${styles.tabs}`} aria-label="Store Sections">
-        {TAB_LABELS.map(([id, label]) => (
-          <Link
-            key={id}
-            href={storeTabHref(id, clubId)}
-            className={`${styles.tab} ${id === activeTab ? styles.activeTab : ''}`}
-            aria-current={id === activeTab ? 'page' : undefined}
-            aria-label={id === activeTab ? `${label}, Current Page` : label}
-            onClick={() => captureStoreEvent('section_opened', { from: activeTab, to: id })}
-          >
-            {label}
-          </Link>
-        ))}
+        {TAB_LABELS.map(([id, label]) => {
+          return (
+            <Link
+              key={id}
+              href={storeTabHref(id, clubId)}
+              className={`${styles.tab} ${id === activeTab ? styles.activeTab : ''}`}
+              aria-current={id === activeTab ? 'page' : undefined}
+              aria-label={id === activeTab ? `${label}, Current Page` : label}
+              onClick={() => captureStoreEvent('section_opened', { from: activeTab, to: id })}
+            >
+              <img
+                className={styles.sectionArt}
+                src={`/images/smarterdesign/store-sections/${id}.webp`}
+                width={40}
+                height={40}
+                alt=""
+                draggable={false}
+              />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       {isDiamonds && (
@@ -161,7 +174,7 @@ export default function SmarterStoreShowcase({
             </div>
             <div className={styles.sectionMeta}>
               <span className={styles.exchangeRate}>100 Diamonds = $1</span>
-              <span className={styles.bonusNote}>5% More Diamonds On Purchases Of $100 Or More</span>
+              <span className={styles.bonusNote}>5% More Diamonds From $25, 10% From $50</span>
               <span role="status" aria-live="polite">
                 {catalogState === 'database'
                   ? 'Current Pricing Verified'
@@ -190,14 +203,22 @@ export default function SmarterStoreShowcase({
                   role="img"
                   aria-label={`${marketplaceCopy(pkg.name)} Diamond Package Artwork`}
                   data-package-media
-                />
+                >
+                  <Image
+                    src={pkg.id === 'micro' ? '/images/wallet-diamond.png' : '/rewards/daily-v2/diamonds.webp'}
+                    alt=""
+                    fill
+                    sizes="76px"
+                    unoptimized
+                  />
+                </div>
                 <div className={styles.starterDetails} data-package-details>
                   <span>{marketplaceCopy(pkg.name)}</span>
                   <strong data-package-quantity>
                     {Number(pkg.diamonds || 0).toLocaleString('en-US')} Diamonds
                   </strong>
                   <small data-package-bonus>
-                    Bonus:{' '}
+                    {pkg.bonusLabel || 'Bonus'}:{' '}
                     {pkg.bonus > 0
                       ? `+${Number(pkg.bonus).toLocaleString('en-US')} Diamonds`
                       : 'No Bonus'}
@@ -273,7 +294,7 @@ export default function SmarterStoreShowcase({
                       <dd>{Number(pkg.diamonds || 0).toLocaleString('en-US')}</dd>
                     </div>
                     <div>
-                      <dt>Bonus</dt>
+                      <dt>{pkg.bonusLabel || 'Bonus'}</dt>
                       <dd>
                         {pkg.bonus > 0
                           ? `+${Number(pkg.bonus).toLocaleString('en-US')}`

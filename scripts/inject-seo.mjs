@@ -503,7 +503,7 @@ const SEO_CONFIG = {
     'horses/index.js': {
         title: 'Poker Horses — Fantasy Poker Game',
         desc: 'Play fantasy poker by picking your horses. Follow live tournament action and compete on leaderboards.',
-        canonical: '/horses',
+        canonical: '/admin',
     },
 
     // ═══ Hub — Tours ═══

@@ -105,10 +105,12 @@ test('nothing is earned by a failed, open, retrying, free or unprojected invoice
     [undefined, invoice()],
     [outcome({ tier: 'yearly' }), invoice()],
     [outcome({ tier: 'lifetime' }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 })],
-    // A full-price first month is not the $1 signup offer.
-    [outcome({ subscription: intro({ metadata: { vip_tier: 'monthly' } }) }), invoice({ amount_paid: 2000 })],
   ];
   for (const [o, i] of cases) assert.equal(vipPromoAwardFor(o, i), null, JSON.stringify(i));
+  // A returning member's $20 first month is not the $1 signup offer. It is a
+  // $20 charge, and the page promises every one of those the same (2026-12-25).
+  const first = vipPromoAwardFor(outcome({ subscription: intro({ metadata: { vip_tier: 'monthly' } }) }), invoice({ amount_paid: 2000 }));
+  assert.deepEqual([first.kind, first.args.p_kind, first.args.p_amount_paid_cents], ['renewal', 'renewal', 2000]);
 });
 
 test('database failures and missing award functions both require a retry', async () => {

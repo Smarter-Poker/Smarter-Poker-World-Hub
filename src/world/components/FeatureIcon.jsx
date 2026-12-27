@@ -18,7 +18,7 @@ export const FEATURE_ICONS = {
     'watch-later': Clock, 'watch-history': History,
     wallet: Gem, 'player-wallet': Wallet, 'wallet-guide': BookOpenText, cashier: Landmark, transactions: Receipt, 'diamond-store': Gem, 'vip-membership': BadgeCheck, 'daily-rewards': Gift, 'new-player-rewards': PartyPopper, orders: Package,
     'create-club': CirclePlus, players: Users, 'club-data': Database, agents: Handshake, invite: UserPlus,
-    hub: Spade, profile: UserRound, 'profile-edit': UserPen, settings: Settings, privacy: Lock, notifications: Bell, 'notification-settings': BellRing, customize: Wrench, display: Contrast, help: LifeBuoy, guides: ClipboardList,
+    hub: Spade, profile: UserRound, 'profile-edit': UserPen, settings: Settings, privacy: Lock, notifications: Bell, 'notification-settings': BellRing, customize: Wrench, shortcuts: Star, display: Contrast, help: LifeBuoy, guides: ClipboardList,
 };
 
 export default function FeatureIcon({ id }) {

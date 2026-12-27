@@ -18,7 +18,16 @@ const PUBLISHER_ORG = Object.freeze({
   url: CANONICAL_ORIGIN,
   logo: {
     '@type': 'ImageObject',
-    url: 'https://smarter.poker/images/smarter-poker-logo.png',
+    url: 'https://smarter.poker/smarter-poker-logo.png',
+    license: 'https://smarter.poker/terms',
+    acquireLicensePage: 'https://smarter.poker/terms',
+    creditText: 'Smarter.Poker',
+    copyrightNotice: 'Copyright Smarter Software Inc.',
+    creator: {
+      '@type': 'Organization',
+      '@id': 'https://smarter.poker/#organization',
+      name: 'Smarter.Poker',
+    },
   },
 });
 

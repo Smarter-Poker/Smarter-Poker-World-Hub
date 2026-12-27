@@ -19,7 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { getGameById } from '../../data/TRAINING_LIBRARY';
 import TrainingGameArt from './TrainingGameArt';
 import useVIPGate from '../../hooks/useVIPGate';
-import VIPGateModal from '../ui/VIPGateModal';
+import FeatureGatePopup from '../gates/FeatureGatePopup';
 import { authedFetch, getSessionToken } from '../../lib/authUtils';
 import { LEVEL_REGISTRY, MASTERY_THRESHOLD, getLevel } from '../../config/LevelRegistry';
 import { isCanonicalTrainingGameId } from '../../lib/training/customTrainingLaunchContract.mjs';
@@ -333,7 +333,7 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
     const [progressUnavailable, setProgressUnavailable] = useState<string | null>(null);
 
     // VIP Gating logic
-    const { allowed: vipAllowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal, featureConfig } = useVIPGate('gto-training');
+    const { allowed: vipAllowed, showUpgradeModal, upgradePopup } = useVIPGate('gto-training');
 
     // ========================================================================
     // DATA FETCHING
@@ -769,12 +769,7 @@ const LevelSelector: React.FC<LevelSelectorProps> = ({ gameId, userId, onBack })
                 )}
             </AnimatePresence>
 
-            <VIPGateModal
-                visible={upgradeModalVisible}
-                onClose={hideUpgradeModal}
-                featureName="gto-training"
-                featureConfig={featureConfig}
-            />
+            {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
 
             <style jsx global>{`
                 .sp-level-selector {

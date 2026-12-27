@@ -133,7 +133,7 @@ export default function TexasTimeRakeClubsPage() {
           </Link>
         </div>
         <div style={{ marginTop: 28 }}>
-          <SmarterAccountUnlockGate surface="poker-rooms-texas-time-rake-clubs" />
+          <SmarterAccountUnlockGate surface="poker-rooms-texas-time-rake-clubs" context="poker-rooms-texas-time-rake-clubs" redirectPath="/poker-rooms/texas-time-rake-clubs" />
         </div>
       </main>
     </div>

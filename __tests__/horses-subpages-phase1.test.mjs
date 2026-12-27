@@ -1,5 +1,5 @@
 /**
- * Phase 1 text contracts for the three /horses SUB-PAGES, plus unit coverage of
+ * Phase 1 text contracts for the three /admin SUB-PAGES, plus unit coverage of
  * the pure pager arithmetic they share.
  *
  * Most of these are deliberately text assertions over the source rather than
@@ -8,7 +8,7 @@
  * checked without any of that is exactly the set of rules that were being
  * broken silently:
  *
- *   - no raw hex in pages/horses/*.js (the rule stated in horsesAdminTokens)
+ *   - no raw hex in pages/admin/*.js (the rule stated in horsesAdminTokens)
  *   - no em dash anywhere in the files this phase owns (PLAYBOOK RULE 0)
  *   - no emoji in src/lib/antiAbuse.js (CLAUDE.md section 3 rule 7)
  *   - src/lib/horsePresence.js is gone and nothing references it
@@ -45,9 +45,9 @@ const HG_PANEL = 'src/components/horses/HgModerationPanel.jsx';
 const HAND_PANEL = 'src/components/horses/HandReviewsPanel.jsx';
 const SUB_PAGES = [SQL_PANEL, HG_PANEL, HAND_PANEL];
 const LEGACY_ROUTES = [
-  ['pages/horses/sql-console.js', 'sql-console'],
-  ['pages/horses/hg-moderation.js', 'hg-moderation'],
-  ['pages/horses/hand-reviews.js', 'hand-reviews'],
+  ['pages/admin/sql-console.js', 'sql-console'],
+  ['pages/admin/hg-moderation.js', 'hg-moderation'],
+  ['pages/admin/hand-reviews.js', 'hand-reviews'],
 ];
 
 // Files this phase owns. The CSS is the token SOURCE, so it keeps its hex;
@@ -55,7 +55,7 @@ const LEGACY_ROUTES = [
 const OWNED = [
   ...SUB_PAGES,
   ...LEGACY_ROUTES.map(([file]) => file),
-  'pages/horses/horses.module.css',
+  'pages/admin/horses.module.css',
   'src/lib/horsesAdminTokens.js',
   'src/lib/antiAbuse.js',
 ];
@@ -78,15 +78,17 @@ test('each folded sub-page is still a real panel, so the negative checks mean so
     assert.match(body, /export default function \w+Panel/, `${rel} lost its default-exported panel`);
     assert.match(body, /useState\(/, `${rel} lost its state`);
   }
-  const css = read('pages/horses/horses.module.css');
+  const css = read('pages/admin/horses.module.css');
   assert.ok(css.length > 2000, 'horses.module.css has been gutted');
 });
 
 // ── Raw hex ────────────────────────────────────────────────────────────────
 
-test('no raw hex colour literal survives in any /horses page', () => {
-  for (const rel of fs.readdirSync(path.join(ROOT, 'pages/horses')).filter((f) => f.endsWith('.js'))) {
-    const found = read(`pages/horses/${rel}`).match(HEX) || [];
+test('no raw hex colour literal survives in any /admin page', () => {
+  // The Stable Admin console and its three tools. The other pages under
+  // pages/admin are separate dashboards with their own styling.
+  for (const rel of ['index.js', 'sql-console.js', 'hg-moderation.js', 'hand-reviews.js']) {
+    const found = read(`pages/admin/${rel}`).match(HEX) || [];
     assert.deepEqual(
       found,
       [],
@@ -97,7 +99,7 @@ test('no raw hex colour literal survives in any /horses page', () => {
 });
 
 test('the stylesheet is still allowed to hold hex, because it is the source', () => {
-  const css = read('pages/horses/horses.module.css');
+  const css = read('pages/admin/horses.module.css');
   // Not "some hex somewhere": the PALETTE is what has to be here, so the
   // check is against the surface and accent tokens by name.
   for (const name of ['--bg-page', '--accent', '--danger', '--text']) {
@@ -199,7 +201,7 @@ function tokenKeys() {
  * the sub-pages render - and scope is the only property that matters.
  */
 function tokenScopeBlock() {
-  const css = read('pages/horses/horses.module.css');
+  const css = read('pages/admin/horses.module.css');
   // Strip comments first: they contain braces and the word .tokenScope.
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length));
   const at = clean.indexOf('.tokenScope');
@@ -268,7 +270,7 @@ test('every folded panel owns a token-scoped section and no viewport shell', () 
     const body = read(rel);
     assert.match(
       body,
-      /import\s+styles\s+from\s+['"]\.\.\/\.\.\/\.\.\/pages\/horses\/horses\.module\.css['"]/,
+      /import\s+styles\s+from\s+['"]\.\.\/\.\.\/\.\.\/pages\/admin\/horses\.module\.css['"]/,
       `${rel} must import the module`
     );
 

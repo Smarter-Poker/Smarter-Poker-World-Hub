@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/templates';
 const PAGE_TITLE = 'Poker Room Operator Templates & Sheets';
@@ -256,6 +257,13 @@ export default function ClubCommanderTemplatesPage() {
             </section>
           ))}
         </div>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/templates"
+          title={PAGE_TITLE}
+          summary={PAGE_DESC}
+          slug="templates"
+        />
       </main>
     </div>
   );

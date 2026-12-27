@@ -18,7 +18,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
-import { getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
+import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
 // stripped-down supabase.auth.signUp(). The canonical signup flow lives at
@@ -63,6 +63,8 @@ import {
 import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { prepareSignInFirstScreen } from '../../src/lib/firstStops.mjs';
+import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
 import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
@@ -81,9 +83,13 @@ async function withPhoneWelcome(destination, user) {
       .select('phone_verified, is_vip, vip_tier')
       .eq('id', user.id)
       .maybeSingle();
-    return shouldOfferPhoneWelcome(profile)
-      ? `/hub/verify-phone?welcome=1&next=${encodeURIComponent(club)}`
-      : destination;
+    if (!shouldOfferPhoneWelcome(profile)) return destination;
+    const askFirstScreen = await prepareSignInFirstScreen({
+      user,
+      storage: window.localStorage,
+      readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
+    });
+    return askFirstScreen(club);
   } catch {
     return destination;
   }
@@ -861,8 +867,8 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     marginBottom: '14px',
                     padding: '11px 13px',
                     borderRadius: '10px',
-                    border: '1.5px solid rgba(246, 201, 91, 0.5)',
-                    background: 'linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.94))',
+                    border: '1.5px solid rgba(79, 197, 255, 0.5)',
+                    background: 'linear-gradient(155deg, rgba(79, 197, 255, 0.14), rgba(10, 24, 38, 0.94))',
                     color: '#eef6ff',
                   }}
                 >
@@ -870,14 +876,14 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     <img
                       src={initialClubReferral.clubLogoUrl}
                       alt={`${host.clubDisplayName} Logo`}
-                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
+                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(79, 197, 255, 0.6)' }}
                     />
                   ) : null}
                   <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: 1 }}>
                     <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
                       Sign In To Join {host.clubDisplayName}
                     </strong>
-                    <span style={{ fontSize: '0.8rem', color: '#f6c95b', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.8rem', color: '#7fd4ff', fontWeight: 600 }}>
                       Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
                     </span>
                   </div>

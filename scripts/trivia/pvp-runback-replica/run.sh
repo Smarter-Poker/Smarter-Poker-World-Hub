@@ -74,6 +74,10 @@ watch=("$bin/psql" -XqAt -U postgres -d job_watch -h "$work" -p 54896 -v ON_ERRO
 node "$suite/job-watch-extract.mjs" | "${watch[@]}"
 "${watch[@]}" -f "$(ls supabase/migrations/*_scheduled_job_watch.sql)"
 sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$(ls supabase/migrations/*_trivia_health_sees_horses_not_answering.sql)" | "${watch[@]}"
+# The scheduler's own pacing function, then health that waits for it.
+sed -n '/^CREATE FUNCTION public.trivia_tournament_horse_due_offset_sec(/,/^\$function\$;/p' "$(ls supabase/migrations/*_trivia_tournament_horse_pacing_and_round_skill.sql)" | "${watch[@]}"
+due_time="${PVP_DUE_TIME_MIGRATION-$(ls supabase/migrations/*_trivia_silent_horse_alarm_waits_for_each_due_time.sql)}"
+[[ -z "$due_time" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$due_time" | "${watch[@]}"
 "${watch[@]}" -f "$suite/job-watch.sql"
 # A friend challenge can target a horse (ledger 187): the shipped friend-challenge
 # functions, then the migration, then the parity and acceptance qualification.

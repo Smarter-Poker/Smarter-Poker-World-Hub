@@ -83,11 +83,13 @@ describe('GSC / AEO Series 2 - Phase 6: Growth & Distribution Engines', () => {
     assert.match(pokerToolsSrc, /setShowEmbedModal\(true\)/);
 
     // Contains iframe embed code
-    assert.match(pokerToolsSrc, /<iframe src="https:\/\/smarter\.poker\/hub\/poker-tools\?embed=true"/);
+    // 2026-12-23: /tools/, not /hub/. This test pinned a route other sites cannot
+    // frame, so every pasted copy was blank (plo5-plo6-embed-opens-and-frames).
+    assert.match(pokerToolsSrc, /<iframe src="https:\/\/smarter\.poker\/tools\/poker-odds-calculator\?embed=true/);
 
     // Contains dofollow attribution backlink
-    assert.match(pokerToolsSrc, /Powered By <a href="https:\/\/smarter\.poker\/hub\/poker-tools" target="_blank" rel="noopener"/);
-    assert.match(pokerToolsSrc, /Smarter\.Poker Free Poker Odds Calculator<\/a>/);
+    assert.match(pokerToolsSrc, /Powered By <a href="\$\{creditUrl\}" target="_blank" rel="noopener"/);
+    assert.match(pokerToolsSrc, /creditText = `Smarter\.Poker \$\{gameLabel\} Odds Calculator`/);
 
     // Contains embed mode credit bar
     assert.match(pokerToolsSrc, /odds-embed-credit/);

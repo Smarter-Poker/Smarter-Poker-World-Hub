@@ -24,82 +24,89 @@ import {
   Navigation
 } from 'lucide-react';
 
-function VenueCard({ venue, onSelect }) {
+function VenueCard({ venue, onQuickCheckIn }) {
   const hasActiveGames = (venue.active_games || 0) > 0;
+  const locationLabel = [venue?.city, venue?.state].filter(Boolean).join(', ') || 'Live Poker Venue';
 
-  // A real link (the venue's own page) so a crawler can follow the directory
-  // into every venue; a person's tap still goes straight to check-in, as it
-  // always did. (Discoverability phase 4, 2026-09-17.)
   return (
-    <Link
-      href={`/hub/commander/venues/${venue.id}`}
-      onClick={(e) => {
-        if (onSelect) {
-          e.preventDefault();
-          onSelect(venue);
-        }
-      }}
-      className="block w-full cmd-panel p-4 text-left hover:border-[#22D3EE]/30 transition-shadow"
-    >
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1">
-          <h3 className="font-semibold text-white">{venue.name}</h3>
-          <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
-            <MapPin className="w-4 h-4" />
-            {venue.city}, {venue.state}
-          </p>
+    <div className="w-full cmd-panel p-4 text-left hover:border-[#22D3EE]/30 transition-shadow">
+      <Link
+        href={`/hub/commander/venues/${venue.id}`}
+        className="block w-full text-left"
+      >
+        <div className="flex items-start justify-between mb-3">
+          <div className="flex-1">
+            <h3 className="font-semibold text-white">{venue.name}</h3>
+            <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
+              <MapPin className="w-4 h-4" />
+              {locationLabel}
+            </p>
+          </div>
+          {hasActiveGames && (
+            <span className="cmd-badge cmd-badge-live">
+              LIVE
+            </span>
+          )}
         </div>
-        {hasActiveGames && (
-          <span className="cmd-badge cmd-badge-live">
-            LIVE
-          </span>
-        )}
-      </div>
 
-      <div className="flex items-center gap-4 text-sm text-[#9FB3C8] mb-3">
-        <span className="flex items-center gap-1">
-          <Users className="w-4 h-4" />
-          {venue.active_games || 0} Games
-        </span>
-        <span className="flex items-center gap-1">
-          <Clock className="w-4 h-4" />
-          {venue.waitlist_count || 0} Waiting
-        </span>
-        {venue.distance_mi && (
+        <div className="flex items-center gap-4 text-sm text-[#9FB3C8] mb-3">
           <span className="flex items-center gap-1">
-            <Navigation className="w-4 h-4" />
-            {venue.distance_mi} Mi
+            <Users className="w-4 h-4" />
+            {venue.active_games || 0} Games
           </span>
+          <span className="flex items-center gap-1">
+            <Clock className="w-4 h-4" />
+            {venue.waitlist_count || 0} Waiting
+          </span>
+          {venue.distance_mi && (
+            <span className="flex items-center gap-1">
+              <Navigation className="w-4 h-4" />
+              {venue.distance_mi} Mi
+            </span>
+          )}
+        </div>
+
+        {venue.stakes_spread && (
+          <div className="flex gap-2 mb-3">
+            {venue.stakes_spread.slice(0, 3).map((stake, i) => (
+              <span key={i} className="px-2 py-1 bg-[#0D192E] text-white text-xs font-medium rounded">
+                {stake}
+              </span>
+            ))}
+            {venue.stakes_spread.length > 3 && (
+              <span className="px-2 py-1 bg-[#0D192E] text-[#9FB3C8] text-xs rounded">
+                +{venue.stakes_spread.length - 3} More
+              </span>
+            )}
+          </div>
         )}
-      </div>
+      </Link>
 
-      {venue.stakes_spread && (
-        <div className="flex gap-2 mb-3">
-          {venue.stakes_spread.slice(0, 3).map((stake, i) => (
-            <span key={i} className="px-2 py-1 bg-[#0D192E] text-white text-xs font-medium rounded">
-              {stake}
-            </span>
-          ))}
-          {venue.stakes_spread.length > 3 && (
-            <span className="px-2 py-1 bg-[#0D192E] text-[#9FB3C8] text-xs rounded">
-              +{venue.stakes_spread.length - 3} More
-            </span>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between pt-3 border-t border-[#445E77]">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between pt-3 border-t border-[#445E77] gap-3">
+        <div className="flex items-center gap-2">
           {venue.rating && (
-            <>
+            <div className="flex items-center gap-1">
               <Star className="w-4 h-4 text-[#22D3EE] fill-[#22D3EE]" />
-              <span className="text-sm font-medium text-white">{venue.rating.toFixed(1)}</span>
-            </>
+              <span className="text-sm font-medium text-white">{Number(venue.rating).toFixed(1)}</span>
+            </div>
           )}
+          <Link
+            href={`/hub/commander/venues/${venue.id}`}
+            className="text-xs font-semibold text-[#86DAFF] hover:underline inline-flex items-center gap-1"
+          >
+            View Room
+            <ChevronRight className="w-4 h-4" />
+          </Link>
         </div>
-        <ChevronRight className="w-5 h-5 text-[#8FA6BE]" />
+        <button
+          type="button"
+          onClick={() => onQuickCheckIn?.(venue)}
+          className="cmd-btn cmd-btn-secondary px-3 py-1.5 text-xs font-semibold"
+        >
+          Quick Check-In
+        </button>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -208,9 +215,9 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     return (
-      v.name.toLowerCase().includes(query) ||
-      v.city.toLowerCase().includes(query) ||
-      v.state.toLowerCase().includes(query)
+      (v.name || '').toLowerCase().includes(query) ||
+      (v.city || '').toLowerCase().includes(query) ||
+      (v.state || '').toLowerCase().includes(query)
     );
   });
 
@@ -293,7 +300,7 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
                 <VenueCard
                   key={venue.id}
                   venue={venue}
-                  onSelect={handleVenueSelect}
+                  onQuickCheckIn={handleVenueSelect}
                 />
               ))}
             </div>
@@ -301,7 +308,7 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
 
           {/* Info */}
           <div className="text-center text-sm text-[#9FB3C8] pt-4">
-            <p>Tap A Venue To Check In And Join Waitlists</p>
+            <p>Select A Venue For Live Games Or Use Quick Check-In</p>
           </div>
         </main>
 

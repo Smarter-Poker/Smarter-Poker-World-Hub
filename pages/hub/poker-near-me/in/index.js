@@ -76,7 +76,7 @@ function PokerLocationsIndex({ venueStats: _venueStats, ...props }) {
             primaryHref="/auth/signup?redirect=%2Fhub%2Fpoker-near-me%2Fin&src=pnm-locations-index"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fhub%2Fpoker-near-me%2Fin"
-            highlights={['100% Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${roomLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
       )}

@@ -569,6 +569,7 @@ export function mergePreservedFlags(candidateRow, existingMap) {
         // Our own retelling of an outlet story (ownWords.mjs); currentOurWords drops it
         // at print when the outlet's story has changed since it was written.
         ...(prevMeta.ourWords && candMeta.ourWords == null ? { ourWords: prevMeta.ourWords } : {}),
+        ...(prevMeta.ourWordsRefused && candMeta.ourWordsRefused == null ? { ourWordsRefused: prevMeta.ourWordsRefused } : {}),
     };
 
     return {

@@ -69,8 +69,8 @@ export function resolveStateCompareLinks(stateCode) {
   return [
     ...specific,
     {
-      href: '/compare/best-poker-rooms-near-major-airports',
-      label: 'Best Poker Rooms Near Major US Airports',
+      href: '/poker-rooms/near-airport',
+      label: 'Poker Rooms Near Major U.S. Airports',
     },
     {
       href: '/compare/decision-matrix',

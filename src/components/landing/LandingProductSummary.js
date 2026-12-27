@@ -56,7 +56,7 @@ export const LANDING_PRODUCTS = [
     name: 'Club Commander',
     href: '/hub/commander',
     summary:
-      'Free Poker Room Management For Live Venues: Digital Waitlists, Table Tracking, Tournament Clocks, SMS And Push Seat Alerts, Promotions And Analytics.',
+      'Poker Room Software For Live Venues, On A Paid Plan After A $1 First Month: Digital Waitlists, Table Tracking, Tournament Clocks, SMS And Push Seat Alerts, Promotions And Analytics.',
   },
   {
     id: 'training',
@@ -129,7 +129,7 @@ export const LANDING_GUIDES = [
     id: 'features',
     name: 'Platform Features Directory',
     href: '/features',
-    summary: 'All Fifteen Free Smarter.Poker Verticals: Bankroll Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Club Commander And Solvers.',
+    summary: 'Every Smarter.Poker Product, With What Is Free: Bankroll Ledger, Dealer Toke Tracker, Jarvis AI Coach, Club Commander And Solvers.',
   },
   {
     id: 'hands',

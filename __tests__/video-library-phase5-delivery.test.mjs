@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { browserGates } from './helpers/browser-gates.mjs';
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 test('channel browser regression is seeded separately and actually invoked before broad checks', () => {
     const workflow = read('.github/workflows/global-footer-e2e.yml');
     assert.match(workflow, /node scripts\/qualification\/videoLibraryChannelsBrowser\.mjs/);
-    // The mobile budget moved to the required job on 2026-11-28; within the
-    // job that runs it, the channel regression still precedes the broad checks.
-    const footerJob = workflow.slice(workflow.indexOf('\n  footer:\n'));
-    assert(footerJob.indexOf('node scripts/qualification/videoLibraryChannelsBrowser.mjs') > 0);
-    assert(footerJob.indexOf('node scripts/qualification/videoLibraryChannelsBrowser.mjs') < footerJob.indexOf('Verify footer routes and geometry'));
+    // It runs in its own part of the required browser gate (2026-12-24), so the
+    // broad footer checks can neither delay it nor skip it.
+    const { steps } = browserGates();
+    const channels = steps.filter((step) => step.run === 'node scripts/qualification/videoLibraryChannelsBrowser.mjs');
+    assert.equal(channels.length, 1);
+    assert.notEqual(channels[0].part, steps.find((step) => step.name === 'Verify footer routes and geometry').part);
     const runner = read('scripts/qualification/videoLibraryChannelsBrowser.mjs');
     assert.match(runner, /022-video-library-channels/); assert.match(runner, /SUPABASE_URL: fixtureUrl/);
     assert.match(runner, /expected !== 9|expected === 9|expected, 9|expected: 9/);

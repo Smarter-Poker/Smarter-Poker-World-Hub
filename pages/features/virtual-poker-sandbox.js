@@ -1,6 +1,8 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/virtual-poker-sandbox.mjs';
+import comparison from '../../src/content/compare/tables/virtual-poker-sandbox.mjs';
+import facts from '../../src/content/product/facts/virtual-poker-sandbox.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -29,22 +31,9 @@ function VirtualPokerSandboxPage() {
     },
     {
       title: 'Zero Download Browser Workspace',
-      description: 'Runs Directly In All Modern Desktop, iPhone, iPad, And Android Browsers With Zero Native Installers And 100% Free Access.',
+      description: 'Runs Directly In All Modern Desktop, iPhone, iPad, And Android Browsers With No Installer.',
     },
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker Study Lab vs. Legacy Desktop Tools',
-    headers: ['Capability', 'Smarter.Poker', 'Flopzilla / Equilab', 'Legacy Suites'],
-    rows: [
-      ['Pricing', '100% Free Forever', '$35 License / Free Tool', '$50 - $100+ / Year'],
-      ['Post-Session Leak Audit', 'Automated Leak Finder', 'Manual Range Entry Only', 'Separate Paid Tracker'],
-      ['Multiway Odds Engine', 'Exact Multiway Web Calculator', 'Windows Desktop Only', 'Desktop Only'],
-      ['Spot Study & Drills', 'Audited Spot Study & GTO Drills', 'No Built-In Drills', 'Separate Subscription'],
-      ['Hand Review Workflow', 'Stateless Hand Review & Leak Audit', 'File Export Only', 'Proprietary Files Only'],
-      ['Mobile Compatibility', 'iPhone, iPad, Android Web', 'Windows Desktop Only', 'Desktop Only'],
-    ],
-  };
 
   const howItWorks = [
     {
@@ -68,11 +57,11 @@ function VirtualPokerSandboxPage() {
     },
     {
       question: 'Is Smarter.Poker Post-Session Analysis And Odds Calculation Free?',
-      answer: 'Yes. Personal Assistant Leak Finder, Audited Spot Study, Stateless Hand Review, And The Browser Poker Odds Calculator Are 100% Free With Zero Download Required.',
+      answer: facts.answer,
     },
     {
       question: 'How Do I Review Hands With Personal Assistant?',
-      answer: 'Open Personal Assistant Leak Finder To Audit Completed Club Arena Or Live Hands, Practice Your Top Leaks, And Create Stateless Hand Review Links With Default Villain Anonymization And Hole-Card Privacy.',
+      answer: 'Open Personal Assistant Leak Finder (Audits Need VIP Or A Day Pass) To Audit Completed Club Arena Or Live Hands, Practice Your Top Leaks, And Create Stateless Hand Review Links With Default Villain Anonymization And Hole-Card Privacy.',
     },
   ];
 
@@ -84,7 +73,7 @@ function VirtualPokerSandboxPage() {
         description="Post-Session Hand Analysis, Automated Leak Finder, Audited Spot Study, And A Free Multiway Poker Odds Calculator In Any Web Browser."
         canonical="/features/virtual-poker-sandbox"
         gaps={gaps}
-        badgeText="100% Free Poker Study Lab"
+        badgeText="Free Sandbox And Odds Calculator"
         primaryCtaText="Open Poker Odds Calculator"
         primaryCtaHref="/tools/poker-odds-calculator"
         secondaryCtaText="Open Leak Finder"

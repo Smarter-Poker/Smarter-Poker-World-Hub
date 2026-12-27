@@ -1,0 +1,19 @@
+.preview { min-width: 0; margin-block: 4px 12px; }
+.preview .toggle {
+  width: 100%; min-height: clamp(82px, 22vw, 132px); display: flex; align-items: center; gap: 12px;
+  padding: 12px; color: var(--sd-white-ink); cursor: pointer; text-align: left;
+  font: 750 clamp(1rem, 3.8vw, 1.25rem)/1.25 Inter, system-ui, sans-serif;
+  border: 5px solid transparent; border-image: url('/images/smarterdesign/chrome-row.webp') 21 / 6px stretch;
+  background: linear-gradient(90deg, #021325 6%, #041830e6 43%, transparent 96%), var(--scene) right center / cover no-repeat, #071628;
+}
+.toggle span { max-width: 12ch; }
+.toggle svg { flex: none; width: 42px; height: 42px; padding: 10px; border-radius: 50%;
+  color: var(--sd-white-ink); background: linear-gradient(var(--sd-cobalt-1),var(--sd-cobalt-3)); box-shadow: inset 0 0 0 2px var(--sd-ice); }
+.preview .toggle[aria-expanded=true] { min-height: 44px; padding-block: 3px; }
+.toggle:hover, .toggle:focus-visible { outline: 2px solid var(--sd-ice); outline-offset: 2px; }
+.preview video { aspect-ratio: 6 / 7; }
+@media (prefers-reduced-motion: no-preference) {
+  .toggle svg { transition: transform .18s ease-out; }
+  .toggle:hover svg { transform: scale(1.08); }
+  .toggle:active svg { transform: scale(.94); }
+}

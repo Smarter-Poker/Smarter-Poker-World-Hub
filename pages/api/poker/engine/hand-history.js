@@ -1,3 +1,4 @@
+import { readVipEntitlement } from '../../../../src/lib/gates/serverFeatureGate';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -79,8 +80,17 @@ export default async function handler(req, res) {
       // hand_history_for_viewer view before they reach the player.
       const visible = await maskHandRowsForViewer(getSupabase(), data || [], user.id);
 
+      // The street by street log of a hand older than 7 days is a member feature,
+      // as it is in Club Arena. Every result and all the money on the hand stay.
+      const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const isOld = (hand) => Date.parse(hand.created_at) < cutoff;
+      const entitlement = visible.rows.some(isOld) ? await readVipEntitlement(getSupabase(), user.id) : null;
+      const hands = entitlement?.state === 'none'
+        ? visible.rows.map((hand) => (isOld(hand) ? { ...hand, actions: null, actions_locked: true } : hand))
+        : visible.rows;
+
       return res.status(200).json({
-        hands: visible.rows,
+        hands,
         total: count || 0,
         page: parseInt(page),
         limit: lim,

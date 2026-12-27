@@ -9,7 +9,7 @@
  *
  * The row renders what the server decided for this account
  * (src/lib/store/vipMenuOffer.mjs, read through /api/store/vip-membership-status):
- * the $1 month, the comeback month, the regular price, a free phone month to
+ * the $1 month, the regular price, a free phone month to
  * verify for, a failed renewal to fix ("Update Your Card") or a VIP term that
  * is about to end ("Keep Your VIP"). It never decides a price itself and it
  * starts no checkout of its own: every link lands on the page that does.
@@ -32,6 +32,7 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser } from '../../lib/authUtils';
 import { useVipMenuOffer, usePublicVipIntroOffer } from '../../lib/store/useVipIntroOffer';
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import { vipSignInHref } from '../../lib/store/vipNavigation.mjs';
 import {
   VIP_MONTHLY_PATH,
@@ -250,6 +251,7 @@ export default function VipSignupMenuRow({ isOpen = true, onClose }) {
     viewedFor.current = key;
     trackVipSignupRow('vip_signup_row_viewed', row);
   }, [key, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useVipOfferSeen(Boolean(row) && isOpen && row.offer.state === 'intro');
   if (!row) return null;
   return (
     <div role="group" aria-label="VIP Membership" data-menu-top="vip-signup">

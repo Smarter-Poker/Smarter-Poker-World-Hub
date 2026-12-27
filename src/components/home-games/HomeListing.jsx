@@ -16,6 +16,7 @@ function ListingEditor({ groupId }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [confirmPrompt, setConfirmPrompt] = useState('');
   const operation = useRef(null);
   async function run(changes) {
     if (operation.current) return;
@@ -53,8 +54,8 @@ function ListingEditor({ groupId }) {
   const field = 'min-h-11 flex items-center gap-3';
   const action = 'sd-button sd-primary disabled:opacity-60';
   function toggle(key, enabled) {
-    setForm({ ...form, accepting: ['invite', 'invite_only'].includes(key) && enabled ? false : form.accepting,
-      amenities: enabled ? [...form.amenities.filter(k => !['invite', 'invite_only'].includes(key) || !['invite', 'invite_only'].includes(k)), key] : form.amenities.filter(a => a !== key) });
+    setForm(old => ({ ...old, accepting: ['invite', 'invite_only'].includes(key) && enabled ? false : old.accepting,
+      amenities: enabled ? [...old.amenities.filter(k => !['invite', 'invite_only'].includes(key) || !['invite', 'invite_only'].includes(k)), key] : old.amenities.filter(a => a !== key) }));
   }
   return <section className="smarterdesign sd-panel my-4 space-y-2">
     <h3 className="font-bold">Poker Near Me Listing</h3>
@@ -64,11 +65,11 @@ function ListingEditor({ groupId }) {
     {saved && !saved.fresh && <p>Post A Group Update To Restore Recent Activity.</p>}
     {form && <fieldset disabled={busy}>
       <label className={field}><input type="checkbox" checked={form.listed} disabled={form.private}
-        onChange={e => setForm({ ...form, listed: e.target.checked })} /> List Publicly In Poker Near Me</label>
+        onChange={e => setForm(old => ({ ...old, listed: e.target.checked }))} /> List Publicly In Poker Near Me</label>
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
       <label className={field}><input type="checkbox" checked={form.accepting}
-        onChange={e => setForm({ ...form, accepting: e.target.checked,
-          amenities: form.amenities.filter(k => !['invite', 'invite_only'].includes(k)) })} /> Advertise That New Players Are Welcome</label>
+        onChange={e => setForm(old => ({ ...old, accepting: e.target.checked,
+          amenities: old.amenities.filter(k => !['invite', 'invite_only'].includes(k)) }))} /> Advertise That New Players Are Welcome</label>
       <label className={field}><input type="checkbox" checked={form.amenities.includes('invite')}
         onChange={e => toggle('invite', e.target.checked)} /> Ask Players To Wait For An Invitation</label>
       <label className={field}><input type="checkbox" checked={form.amenities.includes('invite_only')}
@@ -83,11 +84,24 @@ function ListingEditor({ groupId }) {
         </label>)}
       </div>)}
       <button type="button" className={action} onClick={() => {
-        if (saved.listed !== form.listed && !window.confirm(form.listed
-          ? 'Publish Your Social Page And Show This Group In Poker Near Me?'
-          : 'Pause Public Discovery And Unlist The Social Page?')) return;
+        if (saved.listed !== form.listed) {
+          setConfirmPrompt(form.listed
+            ? 'Publish Your Social Page And Show This Group In Poker Near Me?'
+            : 'Pause Public Discovery And Unlist The Social Page?');
+          return;
+        }
         void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
       }}>Save And Confirm Listing</button>
+      {confirmPrompt && <div role="dialog" aria-modal="true" aria-label="Confirm Listing Change" className="rounded-xl border border-[#445E77] bg-[#0A1829] p-4 mt-3 space-y-3">
+        <p className="text-sky-100">{confirmPrompt}</p>
+        <div className="flex gap-2">
+          <button type="button" className="sd-button" onClick={() => setConfirmPrompt('')}>Cancel</button>
+          <button type="button" className={action} onClick={() => {
+            setConfirmPrompt('');
+            void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
+          }}>Confirm Listing Change</button>
+        </div>
+      </div>}
     </fieldset>}
     {!busy && !form && <button type="button" className={action} onClick={() => run(null)}>Reload Listing</button>}
     <p role="status">{busy ? 'Checking Listing' : status}</p>

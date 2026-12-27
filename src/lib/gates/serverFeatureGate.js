@@ -18,100 +18,135 @@
  * Measured, not theorised: the account that hit this is `is_vip = true` with
  * 494,455 diamonds and was still refused by /api/bankroll/scan-receipt.
  *
- * This module asks the same questions in the same order, using the service
- * role client the routes already hold:
+ * ONE ANSWER (2026-12-23)
+ * -----------------------
+ * Who is VIP, Lifetime, on the free first week or on the All-Access pass is
+ * answered by one database function, `fn_vip_entitlement_report` (Club Arena
+ * migration 20261223065216). The table features read the same one. This module
+ * used to work it out again from profiles.is_vip, five API routes each worked it
+ * out for themselves, and none of them knew the free week. It adds only what the
+ * World Hub sells on its own: a 24-hour pass for a single feature.
  *
- *   1. VIP, honouring vip_expires_at where the column exists
- *   2. an unexpired `daily_unlock_all` pass
- *   3. an unexpired pass for this specific feature
+ *   1. fn_vip_entitlement_report: lifetime, vip, trial (the free week), pass (All-Access)
+ *   2. an unexpired pass for this specific feature
  *
- * It fails CLOSED. A database error denies access rather than granting it,
- * because these routes sit in front of paid features and an outage must not
- * become a free-for-all.
+ * It fails CLOSED. A read that failed denies, and says that it was a failed read
+ * (`isGateUnavailable`): a route answers 503 and a screen offers Try Again.
+ * Neither is a paywall, because nobody said the player is not a member.
+ *
+ * Pinned by __tests__/one-answer-decides-every-gate.law.test.mjs.
  */
 
-/** Postgres codes and messages that mean "that column is not there yet". */
-function isMissingColumn(error) {
-    if (!error) return false;
-    if (error.code === '42703') return true;
-    return /column .* does not exist/i.test(String(error.message || ''));
+/** The deny reasons that mean "the database did not answer". */
+export const GATE_UNAVAILABLE_REASONS = Object.freeze(['entitlement-unavailable', 'pass-unavailable']);
+
+export function isGateUnavailable(access) {
+    return GATE_UNAVAILABLE_REASONS.includes(access?.reason);
+}
+
+/** Answers 503 and returns true when `access` is a failed read rather than a no. */
+export function sendGateUnavailable(res, access) {
+    if (!isGateUnavailable(access)) return false;
+    res.status(503).json({
+        success: false,
+        code: 'ACCESS_UNKNOWN',
+        error: 'We Could Not Confirm Your Access Right Now. Please Try Again.',
+    });
+    return true;
+}
+
+const REASON_BY_STATE = Object.freeze({
+    lifetime: 'vip',
+    vip: 'vip',
+    trial: 'free-week',
+    pass: 'daily-pass',
+    none: 'not-entitled',
+});
+
+/** The free first week, running or over; null when there is none to speak of. */
+function readTrial(trial) {
+    if (trial?.status !== 'started' && trial?.status !== 'ended') return null;
+    if (!Number.isFinite(Date.parse(trial.started_at)) || !Number.isFinite(Date.parse(trial.ends_at))) return null;
+    return { status: trial.status, startedAt: trial.started_at, endsAt: trial.ends_at };
+}
+
+/**
+ * Membership as the database answers it. For a decision that belongs to members
+ * only (Diamond charges waived for a VIP), read `isVip`: the free week and a pass
+ * open features and never carry it.
+ *
+ * `trial` is the free week's own record. It outlives the week, so it can be set
+ * while `state` is 'none' (the week is over) or 'vip' (the player joined).
+ *
+ * @returns {Promise<{state:string,isVip:boolean,endsAt:string|null,trialEndsAt:string|null,trial:object|null}|null>}
+ *   null when the database did not answer or its answer could not be read
+ */
+export async function readVipEntitlement(supabase, userId) {
+    let report;
+    try {
+        const { data, error } = await supabase.rpc('fn_vip_entitlement_report', { p_user_id: userId });
+        if (error) throw error;
+        report = data;
+    } catch (e) {
+        console.warn('[serverFeatureGate] entitlement read failed:', e?.message || e);
+        return null;
+    }
+    // A player the database does not know is nobody's member.
+    if (report === null) return { state: 'none', isVip: false, endsAt: null, trialEndsAt: null, trial: null };
+    if (!Object.prototype.hasOwnProperty.call(REASON_BY_STATE, report?.state)) {
+        console.warn('[serverFeatureGate] unreadable entitlement state:', report?.state);
+        return null;
+    }
+    return {
+        state: report.state,
+        isVip: report.state === 'lifetime' || report.state === 'vip',
+        endsAt: report.ends_at || null,
+        trialEndsAt: report.state === 'trial' ? report.ends_at || null : null,
+        trial: readTrial(report.trial),
+    };
 }
 
 /**
  * @param {object} supabase service-role client
  * @param {string} userId
  * @param {string} featureKey e.g. 'bankroll_pro'
- * @returns {Promise<{hasAccess:boolean,isVip:boolean,reason:string,expiresAt:string|null}>}
+ * @returns {Promise<{hasAccess:boolean,isVip:boolean,isTrial:boolean,reason:string,expiresAt:string|null}>}
  */
 export async function checkServerFeatureAccess(supabase, userId, featureKey) {
-    const deny = (reason) => ({ hasAccess: false, isVip: false, reason, expiresAt: null });
+    const deny = (reason) => ({ hasAccess: false, isVip: false, isTrial: false, reason, expiresAt: null });
 
     if (!supabase || !userId || !featureKey) return deny('missing-arguments');
 
-    // ---- 1. VIP -----------------------------------------------------------
-    let profile = null;
-    let { data, error } = await supabase
-        .from('profiles')
-        .select('is_vip, diamonds, vip_expires_at')
-        .eq('id', userId)
+    // ---- 1. The one answer ------------------------------------------------
+    const entitlement = await readVipEntitlement(supabase, userId);
+    if (!entitlement) return deny('entitlement-unavailable');
+    if (entitlement.state !== 'none') {
+        return {
+            hasAccess: true,
+            isVip: entitlement.isVip,
+            isTrial: entitlement.state === 'trial',
+            reason: REASON_BY_STATE[entitlement.state],
+            expiresAt: entitlement.endsAt,
+        };
+    }
+
+    // ---- 2. A pass for this feature ---------------------------------------
+    const { data: pass, error: passError } = await supabase
+        .from('premium_feature_access')
+        .select('expires_at')
+        .eq('user_id', userId)
+        .eq('feature_key', featureKey)
+        .gt('expires_at', new Date().toISOString())
+        .order('expires_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
-    if (error && isMissingColumn(error)) {
-        // The v2 expiry column is not deployed here. Read what exists rather
-        // than telling every subscriber their membership lapsed.
-        ({ data, error } = await supabase
-            .from('profiles')
-            .select('is_vip, diamonds')
-            .eq('id', userId)
-            .maybeSingle());
+    if (passError) {
+        console.warn('[serverFeatureGate] pass read failed:', passError.message);
+        return deny('pass-unavailable');
     }
-
-    if (error) {
-        console.warn('[serverFeatureGate] profile read failed:', error.message);
-        return deny('profile-unavailable');
+    if (pass) {
+        return { hasAccess: true, isVip: false, isTrial: false, reason: 'feature-pass', expiresAt: pass.expires_at };
     }
-    profile = data;
-    if (!profile) return deny('no-profile');
-
-    if (profile.is_vip === true) {
-        const expiry = profile.vip_expires_at ? new Date(profile.vip_expires_at) : null;
-        const lapsed = expiry && Number.isFinite(expiry.getTime()) && expiry.getTime() < Date.now();
-        if (!lapsed) {
-            return {
-                hasAccess: true,
-                isVip: true,
-                reason: 'vip',
-                expiresAt: profile.vip_expires_at || null,
-            };
-        }
-    }
-
-    // ---- 2 and 3. day passes ---------------------------------------------
-    const now = new Date().toISOString();
-    for (const key of ['daily_unlock_all', featureKey]) {
-        const { data: pass, error: passError } = await supabase
-            .from('premium_feature_access')
-            .select('expires_at')
-            .eq('user_id', userId)
-            .eq('feature_key', key)
-            .gt('expires_at', now)
-            .order('expires_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-        if (passError) {
-            console.warn('[serverFeatureGate] pass read failed:', passError.message);
-            return deny('pass-unavailable');
-        }
-        if (pass) {
-            return {
-                hasAccess: true,
-                isVip: false,
-                reason: key === 'daily_unlock_all' ? 'daily-pass' : 'feature-pass',
-                expiresAt: pass.expires_at,
-            };
-        }
-    }
-
     return deny('not-entitled');
 }

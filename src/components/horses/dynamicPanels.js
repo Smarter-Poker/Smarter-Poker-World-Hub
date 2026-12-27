@@ -38,6 +38,7 @@ const IntegrityPanel = dynamic(() => import('./IntegrityPanel'), { ssr: false, l
 const FloorPanel = dynamic(() => import('./FloorPanel'), { ssr: false, loading: loadingState('Live Floor') });
 const TournamentsPanel = dynamic(() => import('./TournamentsPanel'), { ssr: false, loading: loadingState('Tournaments') });
 const CashierPanel = dynamic(() => import('./CashierPanel'), { ssr: false, loading: loadingState('Cashier') });
+const VipFunnelPanel = dynamic(() => import('./VipFunnelPanel'), { ssr: false, loading: loadingState('VIP Funnel') });
 const RakePanel = dynamic(() => import('./RakePanel'), { ssr: false, loading: loadingState('Rake') });
 const PlatformPanel = dynamic(() => import('./PlatformPanel'), { ssr: false, loading: loadingState('Platform Operations') });
 const AntiAbusePanel = dynamic(() => import('./AntiAbusePanel'), { ssr: false, loading: loadingState('Anti-Abuse') });
@@ -64,6 +65,7 @@ export const TAB_PANEL_COMPONENTS = Object.freeze({
   merch: MerchPanel,
   promo: PromoPanel,
   economy: EconomyPanel,
+  'vip-funnel': VipFunnelPanel,
   mint: MintPanel,
   antiabuse: AntiAbusePanel,
   clubarena: ClubArenaPanel,

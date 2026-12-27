@@ -485,7 +485,7 @@ export default function PayoutCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Tournament Payout Tables & Track MTT Cashes Free"
-          description="Bookmark Prize Pool Structures, Log Live Results, And Unlock 107 Free GTO Training Games."
+          description="Bookmark Prize Pool Structures, Log Live Results, And Try 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/payout-calculator&src=payout-calc"
           secondaryLabel="Sign In"

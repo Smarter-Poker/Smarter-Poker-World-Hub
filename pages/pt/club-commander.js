@@ -3,6 +3,10 @@ import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 
 const PAGE_URL = 'https://smarter.poker/pt/club-commander';
 const PAGE_TITLE = 'Club Commander Software Para Clubes De Poker';
@@ -128,6 +132,16 @@ export default function ClubCommanderPtPage() {
           </div>
         </header>
 
+        <AiQuickAnswerBox
+          label="Resposta Rapida: Club Commander Em Portugues (2027)"
+          summary="O Club Commander E O Sistema Em Nuvem Da Smarter.Poker Para Clubes De Poker E Cassinos Com Listas De Espera Ao Vivo, Relogios De Torneios Em Smart TV, Comps Por Hora E Widgets Sem Hardware Proprietario."
+          links={[
+            { href: '/hub/poker-near-me/claim-venue', label: 'Cadastrar Meu Clube' },
+            { href: '/club-commander/demo', label: 'Ver Demo Club Commander' },
+            { href: '/club-commander', label: 'English Hub' },
+          ]}
+        />
+
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22 }}>
           <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
             Operacao Completa Para Clubes Sem Hardware Proprietario
@@ -139,6 +153,34 @@ export default function ClubCommanderPtPage() {
             <li>Widgets Gratuitos Para Exibir Mesas E Torneios No Site Do Seu Clube.</li>
           </ul>
         </section>
+
+        <div style={{ marginTop: 24 }}>
+          <SmarterConversionCta
+            compact
+            eyebrow="Club Commander Para Clubes De Poker"
+            title="Ative Listas De Espera Ao Vivo E Relogios De Torneios No Seu Clube"
+            description="Cadastre Seu Clube Na Smarter.Poker Ou Agende Uma Demo Do Club Commander Para Gerenciar Mesas, Torneios E Comps Sem Servidores Proprietarios."
+            primaryLabel="Cadastrar Meu Clube"
+            primaryHref="/hub/poker-near-me/claim-venue"
+            secondaryLabel="Ver Demo Club Commander"
+            secondaryHref="/club-commander/demo"
+          />
+        </div>
+
+        <div style={{ marginTop: 20 }}>
+          <SmarterAccountUnlockGate
+            variant="live-venue-intel"
+            context="pt-club-commander"
+            redirectPath="/pt/club-commander"
+          />
+        </div>
+
+        <SmarterExitIntentOffer
+          context="pt-club-commander"
+          redirectPath="/hub/poker-near-me/claim-venue"
+          headline="Antes De Sair: Cadastre Seu Clube De Poker No Club Commander"
+          subline="Crie Sua Conta Gratis Na Smarter.Poker Para Gerenciar Listas De Espera, Relogios De Torneios E Widgets Ao Vivo."
+        />
       </main>
     </div>
   );

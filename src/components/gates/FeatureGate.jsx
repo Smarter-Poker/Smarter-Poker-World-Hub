@@ -12,11 +12,12 @@
  * solely for backward compatibility so existing <FeatureGate> tags
  * don't break. The actual gating logic has moved to useFeatureGate().
  * 
- * VIP BULLETPROOFING: Triple-fallback VIP check ensures VIP users
- * NEVER see any form of paywall under any circumstances.
- *   1. AvatarContext.isVip (server-verified)
- *   2. localStorage('sp-vip-status') (cached)
- *   3. user.user_metadata.is_vip (auth metadata)
+ * WHO DECIDES (2026-12-22): the server. useFeatureGate asks
+ * GET /api/gates/feature-access and opens only on its "granted". The
+ * "triple-fallback VIP check" this header used to describe (AvatarContext,
+ * then a value in localStorage, then auth user metadata) is gone: the last
+ * two can be written by the person using the browser. A slow or failed
+ * answer is a Try Again state, never a paywall and never a pass.
  * ═══════════════════════════════════════════════════════════════════════
  */
 

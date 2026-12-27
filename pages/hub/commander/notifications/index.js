@@ -14,11 +14,15 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import { normalizePlayerNotificationRow } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 const NOTIFICATION_ICONS = {
   seat_available: Users,
+  seat_called: Users,
+  waitlist_called: Users,
   promotion: Gift,
   tournament: Trophy,
+  tournament_starting: Trophy,
   announcement: Bell,
   waitlist: Clock,
   alert: AlertCircle
@@ -26,18 +30,22 @@ const NOTIFICATION_ICONS = {
 
 const NOTIFICATION_COLORS = {
   seat_available: '#10B981',
+  seat_called: '#10B981',
+  waitlist_called: '#10B981',
   promotion: '#22D3EE',
   tournament: '#5AA9FF',
+  tournament_starting: '#5AA9FF',
   announcement: '#22D3EE',
   waitlist: '#9FB3C8',
   alert: '#EF4444'
 };
 
 function NotificationCard({ notification, onMarkRead, onDelete }) {
-  const Icon = NOTIFICATION_ICONS[notification.type] || Bell;
-  const color = NOTIFICATION_COLORS[notification.type] || '#22D3EE';
-  const date = new Date(notification.created_at);
-  const isUnread = !notification.read_at;
+  const normalized = normalizePlayerNotificationRow(notification) || notification;
+  const Icon = NOTIFICATION_ICONS[normalized.type] || Bell;
+  const color = NOTIFICATION_COLORS[normalized.type] || '#22D3EE';
+  const date = new Date(normalized.created_at);
+  const isUnread = !normalized.read_at;
 
   return (
     <div className={`cmd-panel p-4 ${isUnread ? 'shadow-[0_0_20px_rgba(34,211,238,0.2)]' : ''}`}>
@@ -53,12 +61,12 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className={`font-medium ${isUnread ? 'text-white' : 'text-[#9FB3C8]'}`}>
-                {notification.title}
+                {normalized.title}
               </p>
-              {notification.venue_name && (
+              {normalized.venue_name && (
                 <p className="text-sm text-[#9FB3C8] flex items-center gap-1">
                   <MapPin className="w-3 h-3" />
-                  {notification.venue_name}
+                  {normalized.venue_name}
                 </p>
               )}
             </div>
@@ -67,8 +75,8 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
             )}
           </div>
 
-          {notification.message && (
-            <p className="text-sm text-[#9FB3C8] mt-2">{notification.message}</p>
+          {normalized.message && (
+            <p className="text-sm text-[#9FB3C8] mt-2">{normalized.message}</p>
           )}
 
           <div className="flex items-center justify-between mt-3">
@@ -79,7 +87,8 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
             <div className="flex items-center gap-2">
               {isUnread && (
                 <button
-                  onClick={() => onMarkRead?.(notification)}
+                  type="button"
+                  onClick={() => onMarkRead?.(normalized)}
                   className="p-1.5 text-[#9FB3C8] hover:text-[#10B981] hover:bg-[#10B981]/10 rounded transition-colors"
                   title="Mark As Read"
                 >
@@ -87,7 +96,8 @@ function NotificationCard({ notification, onMarkRead, onDelete }) {
                 </button>
               )}
               <button
-                onClick={() => onDelete?.(notification)}
+                type="button"
+                onClick={() => onDelete?.(normalized)}
                 className="p-1.5 text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded transition-colors"
                 title="Delete"
               >
@@ -117,7 +127,12 @@ export default function PlayerNotificationsPage() {
       const token = getToken();
       if (!token) return null;
       return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-        .then(r => r.json()).then(d => { if (d.success) setNotifications(d.data?.notifications || []); return d; });
+        .then(r => r.json()).then(d => {
+          if (d.success) {
+            setNotifications((d.data?.notifications || []).map(normalizePlayerNotificationRow).filter(Boolean));
+          }
+          return d;
+        });
     }
   );
 

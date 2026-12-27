@@ -80,7 +80,7 @@ const ACCOUNT_KEYS_GONE = [
 async function loadAuthUtils(local, session) {
   return loadRoute('src/lib/authUtils.js', {
     imports: {
-      react: { useState: () => [null, () => {}], useEffect: () => {} },
+      react: { useState: () => [null, () => {}], useEffect: () => {}, useRef: (current) => ({ current }) },
       router: { useRouter: () => ({}) },
       supabaseKeys: { resolveAnonKey: () => 'anon', anonKeyWarning: () => null, SUPABASE_URL_FALLBACK: 'https://db.invalid' },
       boundedTrainingFetch: {

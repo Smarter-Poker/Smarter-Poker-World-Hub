@@ -685,11 +685,9 @@ test('marketplace Diamond requests prove durable identity before every financial
     return source.slice(start, end);
   };
 
-  const vipPurchase = section(
-    storePage,
-    'const runDiamondPlanPurchase = async',
-    '/** Stripe Checkout for recurring and one-time card plans. */'
-  );
+  // VIP is bought with money only (Dan, 2026-12-22): the Diamond-for-VIP
+  // purchase (runDiamondPlanPurchase) and its review dialog are gone.
+  assert.doesNotMatch(storePage, /runDiamondPlanPurchase|openVipDiamondReview|purchase-vip-with-diamonds/);
   const diamondCardCheckout = section(
     storePage,
     'const handleDirectCheckout = async',
@@ -739,48 +737,6 @@ test('marketplace Diamond requests prove durable identity before every financial
     clubDetail,
     'const purchaseWithCard = async',
     'useEffect(() => {\n    // Stripe return verification'
-  );
-
-  assert.match(vipPurchase, /const durableRequestId = getOrCreateCommerceRequestId/);
-  assert.match(vipPurchase, /durableRequestId !== idempotencyKey/);
-  assert.doesNotMatch(vipPurchase, /replaceCommerceRequestId/);
-  const vipRefusal = section(
-    vipPurchase,
-    'if (!res.ok) {',
-    'const verifiedPurchase = normalizeVerifiedVipDiamondPurchase'
-  );
-  assert.doesNotMatch(vipRefusal, /clearCommerceRequestId|replaceCommerceRequestId/);
-  assert.match(vipPurchase, /refusalError\.definitive = refusal\.definitive/);
-  assert.match(vipPurchase, /refusalError\.commerceRefusal = refusal/);
-  assert.match(
-    vipPurchase,
-    /refusal\?\.code === 'OFFER_PRICE_CHANGED'[\s\S]{0,500}if \(purchaseWasResumed\)[\s\S]{0,500}clearCommerceRequestId\(\{[\s\S]{0,250}expectedRequestId: idempotencyKey[\s\S]{0,500}router\.reload\(\)/
-  );
-  assert.match(storePage, /runDiamondPlanPurchase\([\s\S]{0,220}spend\.purchaseWasResumed/);
-  assert.match(
-    vipPurchase,
-    // The replay re-reads the balance through the owner path (2026-09-30):
-    // the table refuses profiles.diamonds to every signed-in account.
-    /if \(verifiedPurchase\.idempotent\) \{[\s\S]{0,500}readOwnProfile\(supabase,[\s\S]{0,500}if \(!attemptIsCurrent\(\)\) return false/
-  );
-  assert.match(
-    vipPurchase,
-    /replayProfileError\s*=\s*profileError\s*\|\|[\s\S]{0,160}!profile\s*\?\s*new Error\('Current Marketplace Profile Was Not Found\.'/
-  );
-  assert.match(vipPurchase, /verifiedPurchase\.historical/);
-  assert.match(
-    vipPurchase,
-    /authUser\.id !== expectedAccountId[\s\S]*activeStoreAccountRef\.current !== expectedAccountId/
-  );
-  assert.ok(
-    vipPurchase.indexOf('if (!confirmedAuthorization || !attemptIsCurrent())') <
-      vipPurchase.indexOf('clearCommerceRequestId({')
-  );
-  assert.match(vipPurchase, /const controller = new AbortController\(\)/);
-  assert.match(vipPurchase, /signal: controller\.signal/);
-  assert.ok(
-    vipPurchase.indexOf('const durableRequestId = getOrCreateCommerceRequestId') <
-      vipPurchase.indexOf("boundedCommerceFetch('/api/store/purchase-vip-with-diamonds'")
   );
 
   assert.match(
@@ -1061,17 +1017,6 @@ test('marketplace Diamond requests prove durable identity before every financial
   assert.match(clubDetailReview, /purchaseRequestId = getOrCreateCommerceRequestId/);
   assert.match(clubDetailReview, /catch \(error\) \{[\s\S]*setState\(/);
 
-  const vipRecoveryReview = section(
-    storePage,
-    'const openVipDiamondReview =',
-    '// Monthly and yearly use Stripe subscriptions.'
-  );
-  assert.match(vipRecoveryReview, /inspectCommerceRequestRecovery\(commerceIntent\)/);
-  assert.match(vipRecoveryReview, /const purchaseWasResumed = recovery\.status === 'recoverable'/);
-  assert.ok(
-    vipRecoveryReview.indexOf("recovery.status === 'terms-changed'") <
-      vipRecoveryReview.indexOf('getOrCreateCommerceRequestId(commerceIntent)')
-  );
   assert.match(storePage, /Verify Purchase/);
 
   const transfer = section(
@@ -1111,31 +1056,6 @@ test('exact Diamond recovery is actionable without weakening fresh-purchase gate
   assert.match(inspector, /status: 'terms-changed', requestId: null/);
   assert.match(inspector, /status: 'terms-unavailable', requestId: null/);
   assert.doesNotMatch(inspector, /writeRecords|persistAndVerifyRecord|createRequestId/);
-
-  const vipReview = section(
-    storePage,
-    'const openVipDiamondReview =',
-    '// Monthly and yearly use Stripe subscriptions.'
-  );
-  const vipPurchase = section(
-    storePage,
-    'const runDiamondPlanPurchase = async',
-    '/** Stripe Checkout for recurring and one-time card plans. */'
-  );
-  assert.ok(
-    vipReview.indexOf('inspectCommerceRequestRecovery(commerceIntent)') <
-      vipReview.indexOf('if (!purchaseWasResumed && !freshAllowed)')
-  );
-  assert.match(
-    vipReview,
-    /recovery\.status === 'terms-changed'[\s\S]*PROTECTED_TERMS_CHANGED_MESSAGE/
-  );
-  assert.match(vipReview, /idempotencyKey = getOrCreateCommerceRequestId\(commerceIntent\)/);
-  assert.doesNotMatch(vipPurchase, /replaceCommerceRequestId/);
-  assert.ok(
-    vipPurchase.indexOf('normalizeVerifiedVipDiamondPurchase') <
-      vipPurchase.indexOf('clearCommerceRequestId({')
-  );
 
   const clubReview = section(
     storePage,

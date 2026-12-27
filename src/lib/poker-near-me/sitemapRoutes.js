@@ -1,5 +1,6 @@
 import { US_STATES_BY_CODE, cityTitleToSlug } from '../home-games/locationUtils.js';
 import { gameIntentInventory, roomsForGame, intentGameBySlug } from './intentPages.mjs';
+import { roomHasDetails } from './roomFacts.mjs';
 
 const EXCLUDED_VENUE_TYPES = new Set(['series', 'tour', 'home_game']);
 
@@ -57,6 +58,7 @@ export function buildPokerVenueSitemapUrls(venues = []) {
   const venueIds = new Set();
   const states = new Map();
   const cities = new Map();
+  const detailedCities = new Set();
 
   for (const venue of Array.isArray(venues) ? venues : []) {
     const id = String(venue?.id ?? '').trim();
@@ -99,6 +101,7 @@ export function buildPokerVenueSitemapUrls(venues = []) {
 
     const citySlug = cityTitleToSlug(venue?.city);
     const cityKey = `${stateSlug}/${citySlug}`;
+    if (roomHasDetails(venue)) detailedCities.add(cityKey);
     if (citySlug && !cities.has(cityKey)) {
       const entry = {
         path: `/hub/poker-near-me/in/${cityKey}`,
@@ -112,6 +115,12 @@ export function buildPokerVenueSitemapUrls(venues = []) {
       const entry = cities.get(cityKey);
       entry.lastmod = newerOf(entry.lastmod, lastmod);
     }
+  }
+
+  // A city whose rooms are only a name and an address says noindex
+  // (PokerNearMeLocationPage), so it is not offered here either.
+  for (const [cityKey, entry] of cities) {
+    if (!detailedCities.has(cityKey)) urls.splice(urls.indexOf(entry), 1);
   }
 
   // "<Game> Games In <State>" pages (intentPages.mjs): only the pairs with

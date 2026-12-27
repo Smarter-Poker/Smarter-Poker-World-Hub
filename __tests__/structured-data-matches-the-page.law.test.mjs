@@ -41,6 +41,7 @@ import * as venueClaims from '../src/lib/venueClaims.mjs';
 import * as venueStatsContext from '../src/lib/venueStatsContext.mjs';
 
 import * as listingProfiles from '../src/lib/seo/listingProfiles.mjs';
+import * as reviewers from '../src/content/reviewers.mjs';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const React = require('react');
@@ -193,6 +194,7 @@ const siteSeo = compiled('src/components/seo/SEOHead.js', (name) => {
   // The real verified-profile list, so the Organization node tested here is
   // the one that ships (src/lib/seo/listingProfiles.mjs, 2026-12-17).
   if (name.endsWith('listingProfiles.mjs')) return listingProfiles;
+  if (name.endsWith('content/reviewers.mjs')) return reviewers;
   return require(name);
 });
 const { normalizeJsonLdGraph } = siteSeo;

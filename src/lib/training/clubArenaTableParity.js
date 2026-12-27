@@ -9,10 +9,10 @@
  */
 
 import handEvaluator from '../poker-engine/HandEvaluator.js';
-import deckModule from '../poker-engine/Deck.js';
+import cardHelpers from '../poker-engine/cards.js';
 
 const { evaluateHoldem, evaluateOmaha, evaluateLow } = handEvaluator;
-const { parseCards: parseDeckCards, cardToString } = deckModule;
+const { parseCards: parseDeckCards, cardToString } = cardHelpers;
 
 export const SIX_MAX_POSITIONS = Object.freeze(['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB']);
 export const NINE_MAX_POSITIONS = Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
@@ -1594,7 +1594,7 @@ export function formatTrainingHandAsPokerStarsHistory({
     lines.push(`Board 2: [${cleanSecondBoard.join(' ')}]`);
   }
 
-  lines.push(`*** SUMMARY *** Total pot ${potBb} BB | Horse Brain GTO Verdict: ${recommendedAction} (${evVerdict})`);
+  lines.push(`*** SUMMARY *** Total pot ${potBb} BB | GTO Verdict: ${recommendedAction} (${evVerdict})`);
   lines.push(`Board [${cleanBoard.join(' ')}]`);
   lines.push(`Seat 1: Hero (${heroPosition}) showed [${cleanHeroCards.join(' ')}] and executed ${heroAction}`);
   lines.push(`Seat 2: Villain (${villainPosition}) showed [${cleanVillainCards.join(' ')}]`);

@@ -366,7 +366,7 @@ test('OTC TIER 4 LAW 3 — runOrganicWelcomeDrip dispatches personalized track e
     now,
   });
 
-  assert.deepEqual(listCalls[0], { page: 1, perPage: 100 }, 'must issue bounded listUsers(page:1, perPage:100)');
+  assert.deepEqual(listCalls[0], { page: 1, perPage: 1000 }, 'must issue bounded listUsers(page:1, perPage:1000)');
   assert.equal(run1.sent, 3);
   assert.equal(run1.skipped, 6);
   assert.deepEqual(run1.errors, []);
@@ -429,7 +429,7 @@ test('OTC TIER 4 LAW 3 — runOrganicWelcomeDrip dispatches personalized track e
   const errRun = await runOrganicWelcomeDrip(failingSb, { sendEmail });
   assert.equal(errRun.sent, 0);
   assert.equal(errRun.errors.length, 1);
-  assert.match(errRun.errors[0], /listUsers threw: auth upstream 503/);
+  assert.match(errRun.errors[0], /listUsers: auth upstream 503/);
 
   let stampedOnFail = false;
   const failSendSb = {

@@ -92,6 +92,9 @@ export const PUSH_TYPES = [
     // toggle names it: an unregistered type resolves to null, which means
     // "unknown, allow it", and a player could never switch it off.
     { key: 'academy_reminder', group: 'Rewards and Account', label: 'Poker Academy Reminders', desc: 'Your streak ends tonight or review cards are due' },
+    // One reminder a day at most, for a Micro Task the player started and left
+    // unfinished (src/lib/offerwall/taskReminders.mjs, 2026-12-25).
+    { key: 'micro_task_reminder', group: 'Rewards and Account', label: 'Micro Task Reminders', desc: 'A task you started still has Diamonds to collect' },
     { key: 'vip', group: 'Rewards and Account', label: 'VIP Status', desc: 'VIP renewals, stipends and expiry warnings' },
     { key: 'venue_claim', group: 'Rewards and Account', label: 'Venue Claims', desc: 'Updates on a venue you claimed' },
     { key: 'system', group: 'Rewards and Account', label: 'System and Security', desc: 'Account, security and platform notices' },
@@ -162,6 +165,8 @@ const EVENT_ALIASES = {
     promo_play_through: 'bonus',
     welcome_back_club_nudge: 'bonus',
     welcome_back_play_nudge: 'bonus',
+    kings_club_ad_offer_unlocked: 'bonus',
+    kings_club_reload_ready: 'bonus',
     // poker
     late_reg: 'late_reg_closing',
     game_threshold: 'venue_alert',
@@ -504,13 +509,19 @@ export function phonePushOff(prefs, key) {
  * source and the kind.
  */
 export const OPS_ALERT_SOURCE = 'owner-real-alert';
+export const OWNER_ATTENTION_SOURCE = 'owner-attention';
 export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
 export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
 
 export function notificationRowPrefKey(type, data) {
-    if (data && typeof data === 'object'
-        && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
-        return `ops_${data.kind}`;
+    if (data && typeof data === 'object') {
+        if (data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+            return `ops_${data.kind}`;
+        }
+        if (data.source === OWNER_ATTENTION_SOURCE) {
+            const kind = typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind) ? data.kind : 'money';
+            return `ops_${kind}`;
+        }
     }
     return eventToTypeKey(type);
 }
@@ -665,7 +676,7 @@ export const WAITS_OVERNIGHT_TYPES = new Set([
     'home_game_new', 'home_group_announcement', 'home_group_friend_joined',
     'club_announcement', 'nightly_invites', 'venue_alert',
     'personal_assistant_audit_complete', 'personal_assistant_review_due', 'personal_assistant_weekly_digest',
-    'diamond_received', 'bonus', 'achievement', 'daily_challenge', 'academy_reminder', 'vip', 'venue_claim',
+    'diamond_received', 'bonus', 'achievement', 'daily_challenge', 'academy_reminder', 'micro_task_reminder', 'vip', 'venue_claim',
 ]);
 /** Routine notices filed under a switch whose other events must come through. */
 export const WAITS_OVERNIGHT_EVENTS = new Set([
@@ -674,6 +685,7 @@ export const WAITS_OVERNIGHT_EVENTS = new Set([
 /** Sent once, about the player's own money: delivered in the morning, not dropped. */
 export const HELD_UNTIL_MORNING_EVENTS = new Set([
     'rakeback_received', 'weekly_rakeback_credit', 'agent_weekly_statement', 'welcome_back_chips', 'diamond_received',
+    'kings_club_ad_offer_unlocked', 'kings_club_reload_ready',
 ]);
 
 /** Null start or end has always meant "never chose". */

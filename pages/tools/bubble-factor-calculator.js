@@ -435,7 +435,7 @@ export default function BubbleFactorCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Final Table Bubble Factors & Drill ICM Free"
-              description="Bookmark Risk Premium Matrices And Practice High-Pressure Bubble Spots In 107 Free GTO Games."
+              description="Bookmark Risk Premium Matrices And Practice High-Pressure Bubble Spots In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/bubble-factor-calculator&src=bubble-factor"
               secondaryLabel="Sign In"

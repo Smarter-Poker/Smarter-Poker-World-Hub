@@ -1,7 +1,7 @@
 /**
  * ErrorBoundary - one tab failing must not white-screen the console.
  *
- * Before this existed a single render throw anywhere in pages/horses/index.js
+ * Before this existed a single render throw anywhere in pages/admin/index.js
  * took all sixteen tabs down with it, and the operator saw a blank page with
  * no way back. Wrapped around the active panel, a throw now costs exactly one
  * tab: the nav stays usable, the tab is named, the message is shown verbatim,

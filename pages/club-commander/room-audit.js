@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CommanderRoomAudit from '../../src/components/commander/CommanderRoomAudit';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/room-audit';
 const PAGE_TITLE = 'Poker Room Discoverability Audit';
@@ -104,6 +105,13 @@ export default function ClubCommanderRoomAuditPage() {
         </header>
 
         <CommanderRoomAudit />
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/room-audit"
+          title={PAGE_TITLE}
+          summary={PAGE_DESC}
+          slug="room-audit"
+        />
       </main>
     </div>
   );

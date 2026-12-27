@@ -235,7 +235,7 @@ export function canWithdrawApproval(approval, operatorId) {
  *
  * /api/club-arena/approve-cashout has four of them and only one belongs to
  * platform staff: the assigned agent, a club owner or admin, a union admin or
- * union owner, and a platform operator overriding from /horses.
+ * union owner, and a platform operator overriding from /admin.
  *
  * REVIEW H-1. Phase 2 put `requireApproval` in front of all four. A club agent
  * cannot see the Approvals queue (that needs console.read), cannot clear it

@@ -117,7 +117,7 @@ test('Law 3: social OAuth signup-details NEVER joins a placeholder Player handle
   const details = read('pages/api/profile/signup-details.js');
   assert.match(details, /autoJoinInvitedClub/);
   const beginStart = details.indexOf("if (req.body.action === 'begin')");
-  const beginEnd = details.indexOf("return res.status(200).json({ success: true, referral, next });", beginStart);
+  const beginEnd = details.indexOf("return res.status(200).json({ success: true, referral, next, ...(chosen", beginStart);
   assert.ok(beginStart > 0 && beginEnd > beginStart);
   const beginBlock = details.slice(beginStart, beginEnd);
   assert.doesNotMatch(beginBlock, /autoJoinInvitedClub\(/, 'action:begin must NOT auto-join before Step 2 Poker Alias + Avatar are chosen');

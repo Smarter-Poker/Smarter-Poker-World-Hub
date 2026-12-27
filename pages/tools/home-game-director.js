@@ -478,7 +478,7 @@ export default function HomeGameDirectorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Home Game Structures & Track League Standings Free"
-              description="Bookmark Blind Clocks And Payout Templates, Track Home Game Results, And Unlock 107 Free GTO Games."
+              description="Bookmark Blind Clocks And Payout Templates, Track Home Game Results, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/home-game-director&src=home-game-director"
               secondaryLabel="Sign In"

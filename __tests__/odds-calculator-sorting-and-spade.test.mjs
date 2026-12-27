@@ -223,9 +223,12 @@ test('pages/hub/poker-tools.js wires sortHandHighToLow into selectCard, removeCa
 
     const hydrationBlock = src.match(/\/\* Hydrate initial matchup from URL query parameters[\s\S]*?\}, \[router\.isReady, router\.asPath\]\);/);
     assert.ok(hydrationBlock, 'URL query hydration useEffect must exist');
+    // Hydration reads the link through the one shared parser (2026-12-23).
+    assert.match(hydrationBlock[0], /parseOddsShareQuery\(router\.query\)/);
+    const parser = fs.readFileSync(path.join(path.dirname(POKER_TOOLS_PATH), '../../src/lib/poker/oddsShareSpot.mjs'), 'utf8');
     assert.match(
-        hydrationBlock[0],
-        /sortHandHighToLow\(/,
+        parser,
+        /handKeys\.slice\([^\n]*sortHandHighToLow\(/,
         'URL query hydration must sort hydrated hands high-to-low',
     );
     assert.doesNotMatch(

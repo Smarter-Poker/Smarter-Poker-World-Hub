@@ -490,6 +490,9 @@ export default function PloOutsCalculatorPage() {
             <Link href="/tools/plo-bet-calculator" className="sd-button sd-primary">
               PLO Pot-Limit Bet Sizing Calculator
             </Link>
+            <Link href="/research/plo5-plo6-starting-hand-equity" className="sd-button">
+              PLO5 And PLO6 Starting Hand Equity Tables
+            </Link>
             <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" className="sd-button">
               Study: PLO4 Vs PLO5 Vs PLO6 Equity &amp; Variance
             </Link>
@@ -506,7 +509,7 @@ export default function PloOutsCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save PLO Wrap Probabilities & Study Omaha Equity Free"
-          description="Bookmark 13-To-20 Out Wrap Math, Track PLO Sessions In Bankroll Manager, And Unlock 107 Free GTO Games."
+          description="Bookmark 13-To-20 Out Wrap Math, Track PLO Sessions In Bankroll Manager, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/plo-outs-calculator&src=plo-outs"
           secondaryLabel="Sign In"

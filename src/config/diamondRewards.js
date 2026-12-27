@@ -6,8 +6,7 @@
  * ECONOMIC ANCHOR
  *   1 diamond = $0.01 USD. VIP = $20/mo ($200/yr, $500 lifetime). A first-time
  *   Card subscriber pays $1 for the first month (src/lib/store/vipIntroOffer.mjs).
- * A genuinely hard-working free user tops out at ~3,300 ◆/month ($33) =
- * a VIP card (2,000 ◆) + ~1,300 ◆ for the Diamond Arena.
+ * A genuinely hard-working free user tops out at 3,000 ◆ in 30 days ($30).
  *   Every diamond is REAL MONEY. Ceilings are mandatory, not advisory.
  *
  * HARD RULES (enforced in SQL by public.award_diamonds_v2)
@@ -15,7 +14,7 @@
  *      THIS FILE only. Anything else is a mint-your-own-money bug.
  *   2. The daily/monthly cap is evaluated on the POST-multiplier amount.
  *      profiles.diamond_multiplier (share streak) may make the cap easier to
- *      REACH; it must NEVER raise the ceiling. 110 is 110 at 1.00x and at
+ *      REACH; it must NEVER raise the ceiling. 300 is 300 at 1.00x and at
  *      2.00x. (The v1 bug: JS capped pre-multiplier, so the true ceiling was
  * 500 × 2.00 = 1,000 ◆/day = $10/day/user.)
  *   3. Lifetime rewards fire exactly once, ever, per user.
@@ -45,12 +44,32 @@ export const CATALOG_VERSION = 2;
 /**
  * Maximum diamonds a user may bank in one America/Chicago day, measured
  * AFTER the share-streak multiplier is applied.
- * free: 110 × 30 days = 3,300 ◆ = $33/mo. vip: 150 × 30 = 4,500 ◆ = $45/mo.
+ * One combined cap covers check-in, missions, Challenges, trivia, social, repeatable
+ * training rewards and easter eggs (owner-approved 2026-12-22). The database row,
+ * smarter_private.diamond_activity_terms, is the authority and /api/rewards/progress
+ * reads it; this copy exists only for static copy. If one changes, change both.
  */
-export const DAILY_CAP = { free: 110, vip: 150 };
+export const DAILY_CAP = { free: 300, vip: 600 };
 
-/** Hard monthly ceiling per user (America/Chicago calendar month). */
-export const MONTHLY_CAP = { free: 3300, vip: 4500 };
+/** Social actions (post, share, comment, react, follow, watch) inside DAILY_CAP. */
+export const SOCIAL_DAILY_CAP = 50;
+
+/**
+ * Daily Member Rewards, version 2 of smarter_private.daily_v1_reward_terms
+ * (owner-approved 2026-12-22). The database row is the authority and the
+ * status response carries it to the Passport and Club Arena pages; this copy
+ * exists only so the static reward list can describe the programme.
+ */
+export const DAILY_REWARD_TERMS = {
+  version: 2,
+  checkIn: { free: [5, 5, 10, 10, 15, 15, 40], vip: [10, 10, 20, 20, 30, 30, 80] },
+  mission: { free: 5, vip: 10 },
+  dailyLimit: { free: 60, vip: 120 },
+  window30Limit: { free: 600, vip: 1200 },
+};
+
+/** Hard ceiling per user over 30 rolling America/Chicago days. */
+export const MONTHLY_CAP = { free: 3000, vip: 6000 };
 
 /**
  * Platform-wide circuit breaker: 2,500,000 ◆ = $25,000/month of liability.
@@ -60,28 +79,17 @@ export const MONTHLY_CAP = { free: 3300, vip: 4500 };
 export const PLATFORM_MONTHLY_BUDGET = 2500000;
 
 /**
- * Easter eggs draw on their own budget, separate from DAILY_CAP / MONTHLY_CAP:
- * 1000 ◆ = $10/user/month. Raised from 500 on 2026-08-05 (approved by Dan)
- * alongside migration 20260805210000, which also fixed the catalog row that
- * had eggs counting toward the 110/150 daily cap — a 500 ◆ legendary was
- * being clamped to the daily remainder and the excess silently discarded.
- *
- * Mirrored in award_diamonds_v2 as c_egg_monthly_cap. If you change one,
- * change both, or the SQL silently wins.
+ * What easter eggs can pay one person in a calendar month. Since 2026-12-23 eggs also count
+ * toward DAILY_CAP and MONTHLY_CAP. Mirrored in award_diamonds_v2 as c_egg_monthly_cap.
  */
 export const EASTER_EGG_MONTHLY_CAP = 1000;
 
 /**
- * Hard ceiling on a SINGLE egg, mirrored in award_diamonds_v2 as
- * c_egg_max_single. Was 250 while sixteen catalog eggs were priced above it,
- * so those paid 250 and the UI promised more.
- *
- * No egg in EASTER_EGGS is priced above 500 today; the headroom exists so a
- * future legendary is not silently truncated. Egg awards are all-or-nothing:
- * one that does not fit in the remaining monthly budget is deferred whole and
- * picked up by a later sweep, never part-paid.
+ * The most one egg pays, whatever the share-streak multiplier (easter_egg_max in
+ * smarter_private.diamond_activity_terms). An egg that does not fit in the room left is
+ * deferred whole and picked up by a later sweep, never part-paid.
  */
-export const EASTER_EGG_MAX_SINGLE = 1000;
+export const EASTER_EGG_MAX_SINGLE = 100;
 
 /**
  * Share-streak multiplier tiers stored on profiles.diamond_multiplier.
@@ -170,12 +178,42 @@ export const REWARDS = {
     verifyNote: 'Streak length is read from the ledger, never from the client.',
   },
 
+  // DAILY MEMBER REWARDS. The amounts and member limits of the two actions below are rows in
+  // smarter_private.daily_v1_reward_terms (Club Arena migration 20261223045500, owner-approved
+  // 2026-12-22). award_diamonds_v2 pays what that table owes, never the catalog number, so
+  // `diamonds` here is the free member's day-one amount the catalog row also carries, and
+  // DAILY_REWARD_TERMS below is this file's copy of version 2 for the reward list.
+  daily_v1_checkin: {
+    key: 'daily_v1_checkin',
+    label: 'Daily Check-In',
+    description:
+      'Visit World Hub Or Check In At Club Arena Each Day. The Weekly Streak Pays 5, 5, 10, 10, 15, 15 Then 40 Diamonds, And VIP Members Earn Double. A Missed Day Starts The Week Again.',
+    diamonds: 5,
+    maxDiamonds: 80,
+    scaling: {
+      type: 'streak',
+      timezone: REWARD_TIMEZONE,
+      ladder: [5, 5, 10, 10, 15, 15, 40],
+      vipLadder: [10, 10, 20, 20, 30, 30, 80],
+      note: 'Day Of The Weekly Streak: Consecutive America/Chicago Dates With A World Hub Visit Or A Club Arena Check-In. Server-computed only.',
+    },
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: true,
+    lifetime: false,
+    icon: 'CalendarCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Award, Once Per Chicago Date, From A Recorded Visit Or Check-In. The SQL Multiplier Is 1x.',
+  },
+
   daily_v1_mission: {
     key: 'daily_v1_mission',
-    label: 'Funded Daily Mission Reward',
+    label: 'Daily Mission Reward',
     description:
-      'Complete Two Verified Missions On A Funded Day To Earn 4 Diamonds. Up To 12 In 7 Days And 48 In 30 Days. Wallet Limits Apply.',
-    diamonds: 4,
+      'Complete Two Verified Missions In A Day To Earn 5 Diamonds, Or 10 As A VIP Member. Daily Rewards Pay Up To 60 Diamonds A Day And 600 In 30 Days, Double For VIP.',
+    diamonds: 5,
+    maxDiamonds: 10,
     maxPerDay: 1,
     category: 'challenge',
     countsTowardDailyCap: true,
@@ -183,8 +221,7 @@ export const REWARDS = {
     icon: 'Target',
     gate: 'free',
     serverOnly: true,
-    // Mirrors 20261205234210_member_daily_rewards_share_one_journal.sql.
-    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Fixed Award From Two Verified, Unpaid Tasks. The SQL Multiplier Is 1x.',
+    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Award From Two Verified, Unpaid Tasks. The SQL Multiplier Is 1x.',
   },
 
   daily_trivia_challenge: {
@@ -642,8 +679,7 @@ export const REWARDS = {
   },
 
   // Installed in diamond_reward_catalog on 2026-12-23 by migration
-  // 20261223013229. Documented here so CHECK 9 matches the live row.
-  // The quality-gate feature that pays this bonus is not part of this change.
+  // 20261223013229. This change pays the bonus after a consented profile save.
   offerwall_profile_bonus: {
     key: 'offerwall_profile_bonus',
     label: 'Earn Diamonds Profile Bonus',
@@ -659,8 +695,38 @@ export const REWARDS = {
     verifyNote: 'Awarded by /api/offerwall/profile after a consented profile save. Reference offerwall_profile_bonus:<user>. Never claimable from the browser.',
   },
 
-  // Installed in diamond_reward_catalog on 2026-12-23 by migration
-  // 20261223014535. Text matches PR #4593. The survey feature is not part of this change.
+  // Installed in diamond_reward_catalog by the micro_task_streak_bonuses
+  // migration. The amounts are pinned to src/lib/offerwall/streakBonus.mjs.
+  micro_task_streak_3: {
+    key: 'micro_task_streak_3',
+    label: '3 Day Micro Task Streak',
+    description: 'Complete a paid Micro Task three days in a row. Diamonds have no cash value.',
+    diamonds: 50,
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
+  },
+
+  micro_task_streak_7: {
+    key: 'micro_task_streak_7',
+    label: '7 Day Micro Task Streak',
+    description: 'Complete a paid Micro Task seven days in a row. Diamonds have no cash value.',
+    diamonds: 150,
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
+  },
+
   player_profile_survey: {
     key: 'player_profile_survey',
     label: 'Smarter.poker Player Survey',
@@ -743,8 +809,8 @@ export const REWARDS = {
   first_purchase: {
     key: 'first_purchase',
     label: 'First Purchase',
-    description: 'Thanks for your first purchase - here are 25 Diamonds back. Paid once, ever.',
-    diamonds: 25,
+    description: 'Thanks for your first purchase - here are 100 Diamonds back. Paid once, ever.',
+    diamonds: 100,
     maxPerDay: 1,
     category: 'profile',
     countsTowardDailyCap: false,
@@ -752,7 +818,7 @@ export const REWARDS = {
     icon: 'ShoppingBag',
     gate: 'free',
     serverOnly: true,
-    verifyNote: 'Awarded by the Stripe webhook on a settled payment_intent only.',
+    verifyNote: 'Awarded by settle_diamond_card_purchase_atomic when the first diamond purchase settles.',
   },
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -948,7 +1014,7 @@ export const REWARDS = {
     maxDiamonds: 50,
     monthlyDiamondCap: 1500, // 50/day × 30 generous headroom; own budget
     category: 'training',
-    countsTowardDailyCap: false,
+    countsTowardDailyCap: true,
     lifetime: false,
     icon: 'GraduationCap',
     gate: 'free',
@@ -983,7 +1049,7 @@ export const REWARDS = {
     maxDiamonds: 500,
     monthlyDiamondCap: 1000, // $10/user/month across all challenges
     category: 'training',
-    countsTowardDailyCap: false,
+    countsTowardDailyCap: true,
     lifetime: false,
     icon: 'Swords',
     gate: 'free',
@@ -1020,14 +1086,14 @@ export const REWARDS = {
     key: 'easter_egg',
     label: 'Hidden Achievement',
     description:
-      'Discover a hidden achievement. Amount comes from the EASTER_EGGS map - 5 to 500 Diamonds by rarity, drawing on a separate 1,000 Diamonds monthly egg budget that sits outside your daily cap.',
+      'Discover a hidden achievement. Amount comes from the EASTER_EGGS map - 5 to 100 Diamonds by rarity, up to 1,000 Diamonds a month, inside your daily cap.',
     diamonds: 0,
-    maxDiamonds: 500,
+    maxDiamonds: 100,
     amountFrom: 'EASTER_EGGS',
     maxPerDay: 3,
     monthlyDiamondCap: EASTER_EGG_MONTHLY_CAP,
     category: 'secret',
-    countsTowardDailyCap: false,
+    countsTowardDailyCap: true,
     lifetime: false,
     oncePerTarget: true,
     icon: 'Sparkles',
@@ -1062,7 +1128,8 @@ export const REFERRAL = {
 //   • Every egg now declares whether the SERVER can prove it.
 //
 // RARITY BANDS (hard requirement — assertCatalogIntegrity() enforces these)
-//   common 5-15 | uncommon 20-40 | rare 50-100 | epic 125-250 | legendary 300-500
+//   common 5-15 | uncommon 20-40 | rare 50-100 | epic 100 | legendary 100
+//   (no egg pays more than 100: owner-approved 2026-12-22)
 //
 // verifiable:true  → server can prove it from its own tables; user-claimable.
 // verifiable:false → requires human judgement (staff shout-out, shipped bug
@@ -1073,8 +1140,8 @@ export const RARITY_BANDS = {
   common: { min: 5, max: 15 },
   uncommon: { min: 20, max: 40 },
   rare: { min: 50, max: 100 },
-  epic: { min: 125, max: 250 },
-  legendary: { min: 300, max: 500 },
+  epic: { min: 100, max: 100 },
+  legendary: { min: 100, max: 100 },
 };
 
 export const EGG_CATEGORIES = {
@@ -1092,7 +1159,7 @@ export const EASTER_EGGS = {
     key: 'gto_machine',
     name: 'GTO Machine',
     rarity: 'epic',
-    diamonds: 200,
+    diamonds: 100,
     hint: 'Answer 100 training questions without ever asking for a hint.',
     category: 'performance',
     verifiable: true,
@@ -1122,7 +1189,7 @@ export const EASTER_EGGS = {
     key: 'dead_reckoning',
     name: 'Dead Reckoning',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Pass a Level 5 or higher session at 100% on your first attempt.',
     category: 'performance',
     verifiable: true,
@@ -1162,7 +1229,7 @@ export const EASTER_EGGS = {
     key: 'perfectionist',
     name: 'The Perfectionist',
     rarity: 'epic',
-    diamonds: 150,
+    diamonds: 100,
     hint: 'Clear five levels back to back without a single error.',
     category: 'performance',
     verifiable: true,
@@ -1182,7 +1249,7 @@ export const EASTER_EGGS = {
     key: 'the_machine',
     name: 'The Machine',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Complete a 50-question session with a median answer time under 1.5 seconds.',
     category: 'performance',
     verifiable: true,
@@ -1192,7 +1259,7 @@ export const EASTER_EGGS = {
     key: 'multi_level_master',
     name: 'Multi-Level Master',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Clear ten training levels inside a single hour.',
     category: 'performance',
     verifiable: true,
@@ -1244,7 +1311,7 @@ export const EASTER_EGGS = {
     key: 'value_extractor',
     name: 'Value Extractor',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Capture maximum EV on every single hand of a level.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1314,7 +1381,7 @@ export const EASTER_EGGS = {
     key: 'the_sniper',
     name: 'The Sniper',
     rarity: 'epic',
-    diamonds: 150,
+    diamonds: 100,
     hint: 'Pass a level with under ten seconds left on the clock.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1334,7 +1401,7 @@ export const EASTER_EGGS = {
     key: 'postflop_wizard',
     name: 'Post-Flop Wizard',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Go a full day without missing a single turn or river decision.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1344,7 +1411,7 @@ export const EASTER_EGGS = {
     key: 'preflop_bot',
     name: 'Pre-Flop Bot',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Make 500 preflop decisions at 100% accuracy.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1364,7 +1431,7 @@ export const EASTER_EGGS = {
     key: 'indifference_point',
     name: 'Indifference Point',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Build a line that makes your opponent exactly indifferent.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1384,7 +1451,7 @@ export const EASTER_EGGS = {
     key: 'the_oracle',
     name: 'The Oracle',
     rarity: 'epic',
-    diamonds: 150,
+    diamonds: 100,
     hint: 'Predict ten solver moves in a row before they are revealed.',
     category: 'strategy_mastery',
     verifiable: true,
@@ -1406,7 +1473,7 @@ export const EASTER_EGGS = {
     key: 'the_anniversary',
     name: 'The Anniversary',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Log in exactly one month after the day you signed up.',
     category: 'timing_loyalty',
     verifiable: true,
@@ -1416,7 +1483,7 @@ export const EASTER_EGGS = {
     key: 'weekend_warrior',
     name: 'Weekend Warrior',
     rarity: 'epic',
-    diamonds: 150,
+    diamonds: 100,
     hint: 'Hit your daily diamond cap on both Saturday and Sunday.',
     category: 'timing_loyalty',
     verifiable: true,
@@ -1436,7 +1503,7 @@ export const EASTER_EGGS = {
     key: 'the_ghost',
     name: 'The Ghost',
     rarity: 'legendary',
-    diamonds: 500,
+    diamonds: 100,
     hint: 'Thirty straight days without missing a single daily task.',
     category: 'timing_loyalty',
     verifiable: true,
@@ -1446,7 +1513,7 @@ export const EASTER_EGGS = {
     key: 'old_guard',
     name: 'Old Guard',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Be a member for one full year.',
     category: 'timing_loyalty',
     verifiable: true,
@@ -1456,7 +1523,7 @@ export const EASTER_EGGS = {
     key: 'the_centurion',
     name: 'The Centurion',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Reach a 100-day login streak.',
     category: 'timing_loyalty',
     verifiable: true,
@@ -1466,8 +1533,8 @@ export const EASTER_EGGS = {
     key: 'daily_legend',
     name: 'Daily Legend',
     rarity: 'legendary',
-    diamonds: 300,
-    hint: 'Hit your daily cap thirty days in a row.',
+    diamonds: 100,
+    hint: 'Hit your daily cap ten days in a row.',
     category: 'timing_loyalty',
     verifiable: true,
     icon: 'Star',
@@ -1478,7 +1545,7 @@ export const EASTER_EGGS = {
     key: 'the_recruiter',
     name: 'The Recruiter',
     rarity: 'epic',
-    diamonds: 200,
+    diamonds: 100,
     hint: 'Two of your referrals reach Level 5 on the same day.',
     category: 'social_viral',
     verifiable: true,
@@ -1498,7 +1565,7 @@ export const EASTER_EGGS = {
     key: 'squad_goals',
     name: 'Squad Goals',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Have five referrals active in the same week.',
     category: 'social_viral',
     verifiable: true,
@@ -1508,7 +1575,7 @@ export const EASTER_EGGS = {
     key: 'wall_of_fame',
     name: 'Wall Of Fame',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Be featured as the Daily Top Grinder.',
     category: 'social_viral',
     verifiable: true,
@@ -1518,7 +1585,7 @@ export const EASTER_EGGS = {
     key: 'the_ambassador',
     name: 'The Ambassador',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Reach twenty qualified referrals.',
     category: 'social_viral',
     verifiable: true,
@@ -1568,7 +1635,7 @@ export const EASTER_EGGS = {
     key: 'retweet_royalty',
     name: 'Retweet Royalty',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'A Smarter.Poker account shares something you posted.',
     category: 'social_viral',
     verifiable: false,
@@ -1578,7 +1645,7 @@ export const EASTER_EGGS = {
     key: 'feedback_loop',
     name: 'Feedback Loop',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Report a bug that ends up shipping a fix.',
     category: 'social_viral',
     verifiable: false,
@@ -1588,7 +1655,7 @@ export const EASTER_EGGS = {
     key: 'ghost_writer',
     name: 'The Ghost Writer',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'A tip you wrote makes it onto the loading screen.',
     category: 'social_viral',
     verifiable: false,
@@ -1600,7 +1667,7 @@ export const EASTER_EGGS = {
     key: 'millionaire',
     name: 'Millionaire',
     rarity: 'legendary',
-    diamonds: 400,
+    diamonds: 100,
     hint: 'Earn 100,000 diamonds over your lifetime.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1610,7 +1677,7 @@ export const EASTER_EGGS = {
     key: 'to_infinity',
     name: 'To Infinity',
     rarity: 'legendary',
-    diamonds: 500,
+    diamonds: 100,
     hint: 'Earn 1,000,000 diamonds over your lifetime.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1620,7 +1687,7 @@ export const EASTER_EGGS = {
     key: 'the_finisher',
     name: 'The Finisher',
     rarity: 'legendary',
-    diamonds: 400,
+    diamonds: 100,
     hint: 'Complete every training game in the library.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1630,7 +1697,7 @@ export const EASTER_EGGS = {
     key: 'zero_leak',
     name: 'Zero Leak',
     rarity: 'legendary',
-    diamonds: 350,
+    diamonds: 100,
     hint: 'Play a thousand hands without a single leak signal.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1640,7 +1707,7 @@ export const EASTER_EGGS = {
     key: 'the_whale',
     name: 'The Whale',
     rarity: 'legendary',
-    diamonds: 500,
+    diamonds: 100,
     hint: 'Reach one hundred qualified referrals.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1650,7 +1717,7 @@ export const EASTER_EGGS = {
     key: 'level_100_boss',
     name: 'Level 100 Boss',
     rarity: 'legendary',
-    diamonds: 300,
+    diamonds: 100,
     hint: 'Reach Level 100.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1660,7 +1727,7 @@ export const EASTER_EGGS = {
     key: 'high_roller',
     name: 'High Roller',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Spend ten thousand diamonds in a single day.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1670,7 +1737,7 @@ export const EASTER_EGGS = {
     key: 'diamond_hands',
     name: 'Diamond Hands',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Hold a balance above five thousand diamonds for thirty days.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1680,7 +1747,7 @@ export const EASTER_EGGS = {
     key: 'beta_tester',
     name: 'Beta Tester',
     rarity: 'epic',
-    diamonds: 250,
+    diamonds: 100,
     hint: 'Be one of the first five hundred accounts ever created.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1690,7 +1757,7 @@ export const EASTER_EGGS = {
     key: 'server_first',
     name: 'Server First',
     rarity: 'epic',
-    diamonds: 200,
+    diamonds: 100,
     hint: 'Be the first player anywhere to pass a newly released level.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1700,7 +1767,7 @@ export const EASTER_EGGS = {
     key: 'the_collector',
     name: 'The Collector',
     rarity: 'epic',
-    diamonds: 125,
+    diamonds: 100,
     hint: 'Own three different table themes.',
     category: 'legacy_milestones',
     verifiable: true,
@@ -1950,8 +2017,8 @@ export function assertCatalogIntegrity() {
       `maxDailyEarnable() = ${maxDailyEarnable()} does not exceed DAILY_CAP.free = ${DAILY_CAP.free}; the cap no longer binds`
     );
   }
-  if (DAILY_CAP.free * 30 !== MONTHLY_CAP.free) {
-    problems.push('MONTHLY_CAP.free should equal DAILY_CAP.free * 30');
+  if (DAILY_CAP.free > MONTHLY_CAP.free || DAILY_CAP.vip > MONTHLY_CAP.vip) {
+    problems.push('MONTHLY_CAP cannot be below one day of DAILY_CAP');
   }
   if (REFERRAL.referrer !== REWARDS.referral_qualified.diamonds) {
     problems.push('REFERRAL.referrer disagrees with REWARDS.referral_qualified.diamonds');

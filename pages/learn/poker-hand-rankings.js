@@ -21,7 +21,9 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
@@ -570,7 +572,7 @@ export default function PokerHandRankingsPage() {
 
         <SmarterConversionCta
           eyebrow="Free Poker Training & Odds Tools"
-          title="Master Hand Rankings & Preflop Strategy With 107 Free GTO Games"
+          title="Master Hand Rankings & Preflop Strategy With 107 GTO Games"
           description="Go Beyond Hand Rankings Into Winning Preflop Ranges, Showdown Equity Drills, And Live Poker Room Discovery With One Free Account."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=hand-rankings"
@@ -611,10 +613,19 @@ export default function PokerHandRankingsPage() {
             ))}
           </div>
         </section>
+        <AiQuickAnswerBox
+          label="Quick Answer: Official Poker Hand Rankings Order (2027)"
+          summary="From Highest To Lowest In Texas Hold'Em And Omaha: Royal Flush, Straight Flush, Four Of A Kind, Full House, Flush, Straight, Three Of A Kind, Two Pair, One Pair, High Card. In Short Deck (6+ Hold'Em), A Flush Beats A Full House."
+          links={[
+            { href: '/tools/poker-odds-calculator', label: 'Poker Odds Calculator' },
+            { href: '/tools/preflop-ranges', label: 'GTO Preflop Ranges' },
+            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-poker-hand-rankings"
-          title="Save Poker Hand Rankings Cheat Sheet & Practice 107 Free GTO Games"
+          title="Save Poker Hand Rankings Cheat Sheet & Practice 107 GTO Games"
           redirectPath={PAGE_PATH}
         />
 
@@ -639,6 +650,12 @@ export default function PokerHandRankingsPage() {
           Smarter.Poker Is A Free-To-Play Poker Training, Rules Reference, And Social Community Platform. 18+. Club
           Chips And Diamonds Have No Cash Value.
         </p>
+        <SmarterExitIntentOffer
+          context="learn-poker-hand-rankings"
+          redirectPath="/learn/poker-hand-rankings"
+          headline="Before You Go: Save Mobile Poker Hand Rankings & Claim 500 Diamonds"
+          subline="Create Your Free Smarter.Poker Account To Save Cheat Sheets, Practice GTO Spots, And Join KINGS CLUB."
+        />
       </main>
     </div>
   );

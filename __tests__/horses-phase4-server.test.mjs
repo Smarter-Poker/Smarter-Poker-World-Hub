@@ -223,7 +223,7 @@ test('the route is exported through the operator wrapper', () => {
   assert.match(
     route,
     /export default withOperatorRoute\(spec, handle\)/,
-    'every /horses route goes through withOperatorRoute: method allowlist, JWT, '
+    'every /admin route goes through withOperatorRoute: method allowlist, JWT, '
       + 'service-role client that throws without the key, rate limit, scrubbed envelope'
   );
   assert.ok(

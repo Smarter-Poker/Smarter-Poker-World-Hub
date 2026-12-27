@@ -18,7 +18,8 @@ test('1. SEOHead.js wires E-E-A-T reviewedBy/author JSON-LD, hreflang, RSS, llms
   assert.match(src, /props\.ogImage \|\| productOgImage\(pathname\)/);
   assert.match(src, /export function resolveEditorialDeskEntity\(/);
   assert.match(src, /export function enrichEditorialAuthorityJsonLd\(/);
-  assert.match(src, /next\.reviewedBy = deskRef;/);
+  // A desk is the author; reviewedBy names a real person or is absent (named-reviewers-are-real-people.law).
+  assert.match(src, /next\.reviewedBy = reviewerPerson\(reviewed\.reviewer\);/);
   assert.match(src, /key="alternate-rss"/);
   assert.match(src, /type="application\/rss\+xml"/);
   assert.match(src, /key="alternate-llms"/);

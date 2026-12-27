@@ -134,7 +134,7 @@ test('4. All 7 mobile foreground-resume surfaces track hiddenAt >= 5000ms and ha
   }
 });
 
-test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on World Hub <-> Club Arena return handoff', async () => {
+test('5. AvatarContext deduplicates ensureUserProfile on World Hub <-> Club Arena return handoff, and always asks the server for VIP', async () => {
   const avatar = read('src/contexts/AvatarContext.jsx');
   const effectStart = avatar.indexOf('        async function ensureUserProfile');
   const effectEnd = avatar.indexOf('    }, [automaticPlayerWrites]);', effectStart);
@@ -158,7 +158,7 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
     const sessionMap = new Map(initialSession);
     let now = 1_700_000_000_000;
     const requests = [];
-    const state = { isVip: null, vipResolved: null, user: null };
+    const state = { isVip: null, vipResolved: null, vipHint: null, vipCheckFailed: null, user: null };
     let authCallback = null;
 
     const sessionStorageMock = throwingSessionStorage
@@ -171,10 +171,14 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
     const localStorageMock = makeStorage(localMap);
 
     const identityRef = { current: { id: null, generation: 0 } };
+    const harness = { failVip: false };
     const globals = {
       playerWritesAllowedRef: { current: true },
       identityRef,
       vipRequestRef: { current: 0 },
+      vipRetryRef: { current: null },
+      setVipHint: (v) => { state.vipHint = v; },
+      setVipCheckFailed: (v) => { state.vipCheckFailed = v; },
       recordIdentity: (id) => {
         if (identityRef.current.id === id) return;
         identityRef.current = { id, generation: identityRef.current.generation + 1 };
@@ -182,6 +186,7 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
       fetchJsonWithDeadline: (url, options) => fetchJsonWithDeadline(url, { ...options, fetchImpl: globals.fetch }),
       fetch: async (url, options = {}) => {
         requests.push({ url, method: options.method || 'GET' });
+        if (harness.failVip && url.startsWith('/api/vip/')) return { ok: false, status: 503, json: async () => ({}) };
         return {
           ok: true,
           json: async () => (url.startsWith('/api/vip/') ? { isVip: true } : { created: false }),
@@ -224,7 +229,8 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
 
     const mount = new Function(...Object.keys(globals), 'automaticPlayerWrites', vip + effect);
     const cleanup = mount(...Object.values(globals), true);
-    return {
+    Object.assign(harness, {
+      vipRetryRef: globals.vipRetryRef,
       requests,
       state,
       localMap,
@@ -237,7 +243,8 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
         await new Promise((r) => setImmediate(r));
       },
       cleanup,
-    };
+    });
+    return harness;
   }
 
   const userA = { id: 'user-a', email: 'a@example.com', user_metadata: {} };
@@ -250,27 +257,32 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
     assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 1);
     assert.ok(h.sessionMap.has(`sp_ensure_profile_ok:${userA.id}`));
 
-    // (b) Return handoff within 2 minutes: BOTH ensure-profile AND check-status are skipped!
+    // (b) Return handoff within 2 minutes: ensure-profile is skipped. The VIP
+    // question is NOT (2026-12-22): a "fresh" sp-vip-proof is a value on the
+    // device, and taking it as the answer let anybody who wrote one be VIP
+    // with no request at all. It may paint the hint; the server is still asked.
+    // Pinned by __tests__/no-gate-grants-from-the-device.law.test.mjs.
     h.advance(2 * 60 * 1000);
     h.state.isVip = null;
     h.state.vipResolved = null;
     await h.fire('INITIAL_SESSION', userA);
     assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 1, 'ensure-profile must be skipped within 10-min TTL');
-    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 1, 'check-status must be skipped when VIP proof is fresh (<5 min)');
-    assert.equal(h.state.isVip, true);
+    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 2, 'check-status is asked even when a fresh VIP proof is on the device');
+    assert.equal(h.state.vipHint, true, 'the proof paints the display hint');
+    assert.equal(h.state.isVip, true, 'isVip is what the server answered');
     assert.equal(h.state.vipResolved, true);
 
     // (c) Forced refresh via sp_vip_force_refresh bypasses the fresh VIP proof cache
     h.sessionMap.set('sp_vip_force_refresh', '1');
     await h.fire('INITIAL_SESSION', userA);
-    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 2, 'vip-status-changed must force /api/vip/check-status');
+    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 3, 'vip-status-changed must force /api/vip/check-status');
     assert.equal(h.sessionMap.has('sp_vip_force_refresh'), false, 'force-refresh flag clears after server answer');
 
     // (d) After 6 minutes (> 5 min VIP TTL, < 10 min ensure-profile TTL): check-status runs, ensure-profile still skipped
     h.advance(6 * 60 * 1000);
     await h.fire('INITIAL_SESSION', userA);
     assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 1, 'ensure-profile still within 10-min TTL');
-    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 3, 'check-status runs after 5-min VIP proof window');
+    assert.equal(h.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 4, 'check-status runs on every session start');
 
     // (e) After another 5 minutes (13 min total > 10 min TTL): ensure-profile runs again
     h.advance(5 * 60 * 1000);
@@ -287,6 +299,23 @@ test('5. AvatarContext deduplicates ensureUserProfile and fresh VIP proof on Wor
     assert.equal(h.localMap.has('sp-vip-proof'), false);
   } finally {
     h.cleanup();
+  }
+
+  // (g2) A forged proof with the server unreachable is "unknown": never VIP,
+  // never settled as not-VIP, and the request is scheduled again.
+  const forged = JSON.stringify({ u: userA.id, v: true, exp: 1_700_000_000_000 + 60 * 60 * 1000, ts: 1_700_000_000_000 });
+  const hForged = createHarness({ initialLocal: [['sp-vip-proof', forged], ['sp-vip-status', 'true']] });
+  try {
+    hForged.failVip = true;
+    await hForged.fire('INITIAL_SESSION', userA);
+    assert.equal(hForged.requests.filter((r) => r.url.startsWith('/api/vip/check-status')).length, 1, 'the server is asked despite the proof');
+    assert.notEqual(hForged.state.isVip, true, 'a proof on the device never makes the account VIP');
+    assert.notEqual(hForged.state.vipResolved, true, 'an unanswered VIP question stays open (unknown)');
+    assert.equal(hForged.state.vipCheckFailed, true, 'and is reported as a failed check');
+    assert.ok(hForged.vipRetryRef.current, 'and is asked again');
+  } finally {
+    clearTimeout(hForged.vipRetryRef.current);
+    hForged.cleanup();
   }
 
   // (h) Private-mode Safari throwing sessionStorage does not break INITIAL_SESSION

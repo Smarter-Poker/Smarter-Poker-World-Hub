@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning card room waitlist specifications,
  * digital TV board specs, tournament clock standards, and dealer rotation features.
  */
+import { commander } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -23,16 +24,16 @@ export default function handler(req, res) {
     success: true,
     product: 'Club Commander Live Card Room & Home Game Management',
     requested_feature: String(feature),
-    pricing: '100% Free Cloud Software (Zero Proprietary Hardware Costs)',
+    pricing: commander.price,
     room_management_features: {
       digital_waitlists: 'Remote Player Check-In With Automated SMS Seat Call Alerts And Live Position Numbers',
-      tv_display_boards: 'High-Definition Digital Displays For Live Cash Tables, Waiting Lists, And Tournament Clocks',
+      tv_display_boards: 'Displays For Cash Tables, Waitlists And Tournament Clocks (Charity And Club Plans)',
       tournament_clocks: 'Custom Blind Structures, Ante Formats, Break Countdowns, Chip Values, And Payout Calculators',
       floor_operations: 'Automated Dealer Rotation, Table Balancing, Must-Move Feeder Games, And Floor Comps',
-      home_game_mode: 'Full Tournament Clock And Blind Structure Generator For Casual Home Game Hosts'
+      home_games: commander.homeGameAnswer
     },
     canonical_url: `${SITE_ORIGIN}/hub/commander`,
     venues_directory_url: `${SITE_ORIGIN}/hub/poker-near-me/venues`,
-    citation: `Club Commander: Free Cloud-Based Poker Room Waitlists, Tournament Clocks, And SMS Player Alerts (${SITE_ORIGIN}/hub/commander)`
+    citation: `Club Commander: Cloud-Based Poker Room Waitlists, Tournament Clocks, And SMS Player Alerts (${SITE_ORIGIN}/hub/commander)`
   });
 }

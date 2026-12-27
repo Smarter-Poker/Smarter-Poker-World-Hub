@@ -28,6 +28,7 @@ import {
   WAVE_K_QUESTIONS,
   validateWaveKBank,
 } from '../scripts/trivia/seed-wave-k-plo-mixed-tda-bank.mjs';
+import { browserGates } from './helpers/browser-gates.mjs';
 
 const ROOT = process.cwd();
 function read(relPath) {
@@ -555,11 +556,10 @@ test('WAVE K LAW 6: oEmbed 1.0, Interactive Embed Builder, ES/PT localized SEO h
 test('WAVE K browser journeys are selected and enforced by the required production-browser gate', () => {
   const config = read('playwright.config.ts');
   assert.match(config, /name: 'trivia-conversion',[\s\S]*?testMatch: \/trivia-authenticated-e2e\\\.spec\\\.ts\$\//);
-  const workflow = loadYaml(read('.github/workflows/global-footer-e2e.yml'));
-  const owningJob = workflow.jobs['required-browser-gates'];
-  assert.ok(owningJob, 'the browser file must be invoked by an actual job');
-  const step = owningJob.steps.find((step) => step.run?.includes('e2e/trivia-authenticated-e2e.spec.ts'));
+  const { parts, steps } = browserGates();
+  const step = steps.find((step) => step.run?.includes('e2e/trivia-authenticated-e2e.spec.ts'));
   assert.ok(step, 'the required browser gate must run the conversion journey');
+  const owningJob = parts[step.part];
   assert.match(step.run, /--project=trivia-conversion/);
   assert.equal(step['continue-on-error'], undefined, 'browser failure must fail the job');
   assert.equal(owningJob['continue-on-error'], undefined, 'owning job must not suppress browser failure');

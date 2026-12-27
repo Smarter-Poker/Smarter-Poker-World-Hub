@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -5,6 +6,7 @@ import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageH
 import styles from '../../../src/components/magazine/MagazineLive.module.css';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
 import { sendMagazineEvent } from '../../../src/lib/magazine/magazineReaderMetrics.mjs';
+import { MAGAZINE_LIVE_VIEW_EVENT, sendMagazineReaderCount } from '../../../src/lib/magazine/magazineReaderCounts.mjs';
 import {
     MAGAZINE_FEATURE_CLICK_EVENT,
     MAGAZINE_WEB_MEDIUMS,
@@ -52,9 +54,11 @@ export async function getServerSideProps({ res }) {
     return { props: { board: board ? JSON.parse(JSON.stringify(board)) : null, latestIssue } };
 }
 
+/** The real Smarter.Poker wordmark, the same art the printed issues carry (MAG LAW 29). */
+const MAGAZINE_WORDMARK = '/images/magazine/smarter-poker-wordmark.webp';
+
 const LIVE_HEADER_ART = {
     scene: '/images/smarterdesign/headers/news-scene.webp',
-    seal: '/images/magazine/brain-mark.webp',
 };
 
 const LIVE_FAQS = [
@@ -222,6 +226,12 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
     const printsOn = board?.issue?.nextIssueDateLabel || '';
     const updated = updatedLabel(board?.generatedAt);
 
+    // One Live Edition view per tab session per day: the exposure Readers' Favorites
+    // divides clicks by (magazineReaderCounts.mjs). It needs no analytics key.
+    useEffect(() => {
+        sendMagazineReaderCount(MAGAZINE_LIVE_VIEW_EVENT, { view: '' });
+    }, []);
+
     const jsonLd = {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
@@ -256,6 +266,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                         artwork={LIVE_HEADER_ART}
                         section="magazine-live"
                         title="The Live Edition"
+                        titleWordmark={{ src: MAGAZINE_WORDMARK, suffix: 'Live Edition' }}
                         titleId="magazine-live-title"
                         parent={`${MAGAZINE_MASTHEAD}${issueLabel ? ` \u2022 The ${issueLabel} Issue` : ''}`}
                         back={{ href: '/hub/magazine', label: 'Back To The Newsstand' }}
@@ -373,7 +384,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                     {/* Subscribe (Dan, 2026-12-22). The inline bar carries its own chrome rim, so it sits
                         bare in the column; it owns the page's one subscribe slot and the floating bar yields. */}
                     <div data-magazine-subscribe="capture:magazine_live">
-                        <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine/live" source="capture:magazine_live" />
+                        <NewsletterCaptureBar variant="inline" finish="smarterdesign" alwaysVisible pathname="/hub/magazine/live" source="capture:magazine_live" />
                     </div>
 
                     {latestIssue ? (

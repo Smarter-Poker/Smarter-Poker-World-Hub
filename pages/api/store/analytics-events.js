@@ -1,4 +1,5 @@
-import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { createHash } from 'node:crypto';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
@@ -26,6 +27,9 @@ const EVENTS = new Set([
   'store_diamond_purchase_started',
   'store_section_opened',
   'store_viewed',
+  // One a day for a signed-in player who was shown the $1 first month
+  // (2026-12-23). See offerSeenReceipt below.
+  'store_vip_offer_seen',
   // The Sign Up For VIP row in both menus and on the home/lobby (2026-12-17).
   'store_vip_signup_row_tapped',
   'store_vip_signup_row_viewed',
@@ -57,6 +61,33 @@ function cleanProperties(value) {
     cleaned[key] = typeof property === 'string' ? property.slice(0, 100) : property;
   }
   return cleaned;
+}
+
+const OFFER_SEEN = 'store_vip_offer_seen';
+
+/** The signed-in player, proven from their access token, or null. Never from the body. */
+async function playerOf(req) {
+  const known = verifiedAccountId(req);
+  if (known) return known;
+  const header = String(req.headers?.authorization || '');
+  if (!header.startsWith('Bearer ')) return null;
+  const { data, error } = await getClient().auth.getUser(header.slice(7).trim());
+  return error ? null : data?.user?.id || null;
+}
+
+/**
+ * The one funnel receipt that names a player: "was shown the $1 first month".
+ * Its id is made from the player and the Chicago day, so event_id's own unique
+ * index keeps one a day however many tabs, devices or retries send it. The
+ * session is not kept: it would tie the player to their anonymous browsing.
+ */
+function offerSeenReceipt(player, now = new Date()) {
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
+  const hex = createHash('sha256').update(`${OFFER_SEEN}:${player}:${day}`).digest('hex');
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  return { event_id: id, session_id: id, event_name: OFFER_SEEN, route: 'vip', properties: { player } };
 }
 
 function hasExplicitCrossSiteOrigin(req) {
@@ -104,14 +135,20 @@ export default async function handler(req, res) {
   if (!isProductionRuntime(process.env)) return res.status(202).json({ success: true });
 
   try {
+    let receipt = {
+      event_id: eventId,
+      session_id: sessionId,
+      event_name: eventName,
+      route,
+      properties: cleanProperties(req.body?.properties),
+    };
+    if (eventName === OFFER_SEEN) {
+      const player = await playerOf(req);
+      if (!player) return res.status(401).json({ success: false, error: 'Sign In Required' });
+      receipt = offerSeenReceipt(player);
+    }
     const { error } = await getClient().from('marketplace_funnel_events').upsert(
-      {
-        event_id: eventId,
-        session_id: sessionId,
-        event_name: eventName,
-        route,
-        properties: cleanProperties(req.body?.properties),
-      },
+      receipt,
       { onConflict: 'event_id', ignoreDuplicates: true }
     );
     if (error) throw error;

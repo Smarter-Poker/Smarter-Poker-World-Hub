@@ -2,8 +2,9 @@
  * Offerwall postbacks.
  * GET or POST /api/offerwall/:provider
  *
- * Each provider verifies its own signature or IP allowlist, then
- * fn_offerwall_settle credits or reverses diamonds once per transaction.
+ * Each provider verifies its own signature or IP allowlist. The message is
+ * then stored, and fn_offerwall_settle credits, holds or reverses Diamonds once
+ * per transaction. postbackInbox.mjs owns everything after the verification.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -14,13 +15,8 @@ import {
   publicRequestUrl,
   readRawBody,
   rapidoreachPostbackStatus,
-  settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
-import {
-  activityEventFromSettle,
-  offerIdFromPostback,
-  recordOfferwallActivity,
-} from '../../../src/lib/offerwall/activity.mjs';
+import { receivePartnerMessage } from '../../../src/lib/offerwall/postbackInbox.mjs';
 
 export const config = {
   api: {
@@ -103,7 +99,25 @@ export default async function handler(req, res) {
     return sendServiceKeyMissing(res, error);
   }
 
-  const result = await settleWithDatabase(supabase, {
+  // A held conversion is recorded once per player and offer, and only for an
+  // offer that player really opened. It never credits.
+  if (event.held) {
+    const heldUserId = stableOfferwallUserId(event.userId);
+    if (!heldUserId) return sendProviderResult(res, provider, 403, provider.failureBody || 'Forbidden');
+    const { data: opened, error: openedError } = await supabase
+      .from('offerwall_user_activity')
+      .select('id')
+      .eq('user_id', heldUserId)
+      .eq('provider', provider.id)
+      .eq('offer_id', String(event.offerId || ''))
+      .in('event', ['start', 'click'])
+      .limit(1);
+    if (openedError) return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
+    if (!opened?.length) return sendProviderResult(res, provider, 403, provider.failureBody || 'Forbidden');
+    event = { ...event, transactionId: `held:${event.offerId}:${heldUserId}` };
+  }
+
+  const result = await receivePartnerMessage(supabase, {
     ...event,
     provider: provider.id,
     raw: { query, body, ip, listedDiamonds: event.listedDiamonds },
@@ -111,20 +125,6 @@ export default async function handler(req, res) {
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
-  }
-
-  const activityEvent = activityEventFromSettle(event, result);
-  const activityUserId = stableOfferwallUserId(event.userId);
-  if (activityEvent && activityUserId) {
-    await recordOfferwallActivity(supabase, {
-      userId: activityUserId,
-      provider: provider.id,
-      offerId: offerIdFromPostback(provider.id, query, body, event.offerId || event.transactionId),
-      event: activityEvent,
-      transactionId: event.transactionId,
-      diamonds: result.diamonds || event.diamonds || 0,
-      title: query.offer_name || query.of_name || query.campaign_name || '',
-    });
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,

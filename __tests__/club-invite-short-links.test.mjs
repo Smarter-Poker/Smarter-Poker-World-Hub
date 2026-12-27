@@ -90,8 +90,9 @@ test('the /i/ page preserves the sharing preview and forwards a guest to the sig
     assert.ok(page.includes('>Sign Up</a>'));
     assert.ok(page.includes('>Sign In</a>'));
     assert.match(page, /const loginHref = signupHref\?\.replace\('\/auth\/signup\?', '\/auth\/login\?'\)/);
-    assert.match(page, /window\.location\.replace\(signupHref\)/);
-    assert.match(page, /signupHref: signupHrefForBinding\(referral\)/);
+    assert.match(page, /window\.location\.replace\(entryHref\)/);
+    assert.match(page, /entryHref: forMember \? loginHref : signupHref/);
+    assert.match(page, /const signupHref = signupHrefForBinding\(referral\);/);
 });
 
 test('signup carries the invite into the account metadata', () => {
@@ -142,7 +143,7 @@ test('the landing page trusts a stored session, not the cached header user', () 
 test('the share card only embeds a logo Satori can draw', () => {
     const s = read('pages/api/og/club-invite.js');
     // 2026-12-10: the fetch moved to src/lib/og/embeddableLogo.js (one copy, host-checked); the card passes its own type list.
-    assert.match(s, /embeddableLogo\(invite\?\.club\?\.logo_url, \{ types: LOGO_TYPES \}\)/);
+    assert.match(s, /embeddableLogo\(invite\?\.club\?\.logo_url, \{ types: LOGO_TYPES, origin: SITE, maxBytes: CLUB_LOGO_MAX_BYTES \}\)/);
     assert.match(s, /image\\\/\(png\|jpe\?g\|gif\)/);
 });
 
@@ -239,7 +240,7 @@ test('any explained claim refusal stops the metadata fallback', () => {
 });
 
 test('a successful verify continues to a pending invite that loaded late', () => {
-    assert.match(read('pages/hub/verify-phone.js'), /\[busy, code, digits, user\?\.id, isWelcome, nextPath, choice\]\);/);
+    assert.match(read('pages/hub/verify-phone.js'), /\[busy, code, sentPhone, normalizedPhone, user\?\.id, isWelcome, nextPath, choice\]\);/);
 });
 
 test('lookupPendingJoinPath tells "could not ask" from "nothing pending"', async () => {

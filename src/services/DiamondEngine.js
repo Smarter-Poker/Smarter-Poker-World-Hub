@@ -62,55 +62,39 @@ class DiamondEngineSupabase {
      */
     async isVIP() {
         if (!this.userId) {
+            // Signed-out guest play: nothing server-side to gate.
             return this._getLocalVIP();
         }
 
+        // 2026-12-22: for a signed-in player this used to end in
+        // `return this._getLocalVIP()` whenever the reads failed, so a
+        // localStorage value answered "VIP" and the trivia pages skipped the
+        // entry charge. A failed read now answers null: "unknown". Callers
+        // treat null as not-yet-known (GameCostPopup never shows on null) and
+        // send the charge to /api/diamonds/spend, which decides VIP itself and
+        // never charges a member.
         try {
-            const { data, error } = await this.supabase
-                .from('profiles')
-                .select('is_vip')
-                .eq('id', this.userId)
-                .maybeSingle();
-
-            if (error) {
-                console.warn('[DiamondEngine] VIP check error:', error);
-                // ═══════════════════════════════════════════════════════════
-                // HARDENED: Server-side fallback via /api/vip/check-status
-                // ═══════════════════════════════════════════════════════════
-                try {
-                    const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 5000);
-                    // Try to include session token for authenticated call
-                    const headers = {};
-                    try {
-                        const token = require('../lib/authUtils').getAccessToken();
-                        if (token) headers['Authorization'] = `Bearer ${token}`;
-                    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                    const resp = await fetch(`/api/vip/check-status?userId=${this.userId}`, { signal: controller.signal, headers });
-                    clearTimeout(timeoutId);
-                    if (resp.ok) {
-                        const vipData = await resp.json();
-                        const vip = vipData.isVip === true;
-                        this._cachedVIP = vip;
-                        this._syncVIPCache(vip);
-                        return vip;
-                    }
-                } catch (fallbackErr) {
-                    console.warn('[DiamondEngine] Server VIP fallback failed:', fallbackErr.message);
-                }
-                return this._getLocalVIP ? this._getLocalVIP() : false;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
+            const headers = {};
+            try {
+                const token = require('../lib/authUtils').getAccessToken();
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+            } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+            const resp = await fetch('/api/vip/check-status', { signal: controller.signal, headers });
+            clearTimeout(timeoutId);
+            if (resp.ok) {
+                const vipData = await resp.json();
+                const vip = vipData.isVip === true;
+                this._cachedVIP = vip;
+                this._syncVIPCache(vip);
+                return vip;
             }
-
-            if (!data) return this._getLocalVIP ? this._getLocalVIP() : false;
-
-            const isVip = data?.is_vip === true;
-            this._cachedVIP = isVip;
-            this._syncVIPCache(isVip);
-            return isVip;
+            console.warn('[DiamondEngine] VIP check not answered:', resp.status);
         } catch (err) {
-            console.warn('[DiamondEngine] VIP check failed:', err);
-            return this._getLocalVIP();
+            console.warn('[DiamondEngine] VIP check failed:', err?.message || err);
         }
+        return null;
     }
 
     /**

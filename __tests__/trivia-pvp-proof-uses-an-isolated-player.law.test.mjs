@@ -195,7 +195,12 @@ test('the same nightly run proves the leave-early path, and the next night prove
     assert.ok(proof.includes(name), `the proof names ${name}`);
   }
   // Last night's leaver is checked BEFORE any page opens: the PvP page resumes, and would settle, an open match.
-  assert.ok(proof.indexOf('if (leaveEarly) await verifyPriorLeave();') < proof.indexOf('chromium.launch()'));
+  assert.ok(proof.indexOf('if (leaveEarly) await verifyPriorLeave()') < proof.indexOf('chromium.launch()'));
+  assert.ok(proof.includes('if (leaveEarly) await verifyPriorLeave()'));
+  // A wrong old settlement never stops tonight's games, so tomorrow has a new match to read; it still fails the run.
+  assert.match(proof, /verifyPriorLeave\(\)\.catch\(\(error\) => \{ if \(!report\.priorLeave\) throw error; priorFailure = error; \}\)/);
+  assert.ok(proof.indexOf('if (priorFailure) throw priorFailure;') > proof.indexOf('if (leaveEarly) await playLeaveEarly(context, crashes);'));
+  assert.match(proof, /if \(item\.forfeit\) assert\.equal\(item\.myCorrect, null/, 'a forfeit has no score');
   assert.ok(proof.indexOf('if (leaveEarly) await playLeaveEarly(context, crashes);') > proof.indexOf('else await playPvp(page, crashes);'),
     'the existing full match is played first and unchanged');
   // Server reads only, as the fixture's own bearer session.

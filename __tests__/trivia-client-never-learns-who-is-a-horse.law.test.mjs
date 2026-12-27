@@ -23,7 +23,7 @@
 //      field, so a future change cannot quietly read or forward one again.
 //
 // `is_horse` stays legitimate on the server for plumbing and for operator
-// tools (/horses, /admin, cron money watch), which this law does not scan.
+// tools (/admin, /admin, cron money watch), which this law does not scan.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -309,7 +309,7 @@ test('championship standings and tournament highlights carry no participant kind
 });
 
 // Player-facing client code and player API routes. Operator surfaces
-// (/admin, /horses, cron) are deliberately not listed: they may identify horses.
+// (/admin, /admin, cron) are deliberately not listed: they may identify horses.
 const CLIENT_ROOTS = ['src/components/trivia', 'pages/hub/trivia', 'pages/embed/trivia-live'];
 const CLIENT_FILES = [
     'src/lib/trivia/competitiveLobbyModel.mjs',

@@ -563,6 +563,7 @@ export default function MixedModePage() {
 
     async function handleShareMixedResult() {
         const result = await shareResult({
+            sessionId: serverResultRef.current?.sessionId,
             mode: 'Mixed',
             score: totalCorrect,
             total: questions.length,

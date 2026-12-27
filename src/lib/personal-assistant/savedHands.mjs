@@ -15,6 +15,8 @@ export const MAX_TAG_LENGTH = 32;
 export const MAX_BATCH_HAND_IDS = 50;
 export const DEFAULT_SAVED_HANDS_LIMIT = 25;
 export const MAX_SAVED_HANDS_LIMIT = 100;
+/** How many of their newest saved hands a player can list without a membership or a pass. */
+export const FREE_SAVED_HANDS = 50;
 export const MAX_PAYLOAD_BYTES = 32_768;
 
 export const SAVED_HAND_LIST_COLUMNS = [

@@ -1,3 +1,4 @@
+import { localRows } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { mapPoint, toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { useState, useEffect, useRef, useId, useMemo, useCallback } from 'react';
 import { radiusToZoom } from './pnm-utils';
@@ -296,7 +297,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     const layer = markersLayerRef.current;
     if (!L || !map || !layer) return;
 
-    const validVenues = activeVenues.filter(isVenueMapEligible);
+    const validVenues = localRows(activeVenues, userLocation, radiusMiles ?? "any").filter(isVenueMapEligible);
 
     // Parents recompute the venues array inline on every render, so identity changes alone
     // must not rebuild markers or re-fit bounds — that would yank the viewport out from

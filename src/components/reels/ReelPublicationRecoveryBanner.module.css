@@ -40,8 +40,8 @@
 }
 
 .glassAction[data-ink='gold'] {
-  color: #ffd700;
-  text-shadow: 0 0 1cqw rgb(255 215 0 / 56%);
+  color: #86daff;
+  text-shadow: 0 0 1cqw rgb(134 218 255 / 56%);
 }
 
 .glassAction:disabled {

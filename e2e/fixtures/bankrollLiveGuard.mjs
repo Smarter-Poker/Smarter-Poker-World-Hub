@@ -47,6 +47,8 @@ export const SHELL_SIDE_EFFECTS = Object.freeze([
   { origin: null, path: '/rest/v1/rpc/fn_update_presence' },
   { origin: APP_ORIGIN, path: '/api/auth/ensure-profile' },
   { origin: APP_ORIGIN, path: '/api/rewards/eggs/evaluate' },
+  // PassportVisit in pages/_app.js: the daily check-in, on every signed-in page.
+  { origin: APP_ORIGIN, path: '/api/rewards/daily-login' },
 ]);
 
 const PROVISION_TABLES = new Set(['/rest/v1/bankroll_segments', '/rest/v1/bankroll_rules']);

@@ -1,5 +1,4 @@
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
-import { VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
 
 const id = value => typeof value === 'string' ? value : value?.id;
@@ -45,15 +44,13 @@ export async function recentVipCheckout({ stripe, db, userId, mode, now = Date.n
       c.intent_hash !== meta.checkout_intent_hash || !(Date.parse(c.expires_at) > now))
     throw Error('Unverified checkout reservation');
   const monthly = meta.vip_tier === 'monthly';
-  if ((meta.vip_intro_offer && (!monthly || meta.vip_intro_offer !== VIP_INTRO_OFFER.metadataValue)) ||
-      (meta.vip_comeback_offer && (!monthly || meta.vip_comeback_offer !== VIP_COMEBACK_OFFER.metadataValue)) ||
-      (meta.vip_intro_offer && meta.vip_comeback_offer)) throw Error('Invalid offer');
+  if (meta.vip_intro_offer && (!monthly || meta.vip_intro_offer !== VIP_INTRO_OFFER.metadataValue))
+    throw Error('Invalid offer');
   const due = meta.vip_intro_offer ? VIP_INTRO_OFFER.firstPeriodCents :
-    meta.vip_comeback_offer ? VIP_COMEBACK_OFFER.firstPeriodCents :
-      monthly ? VIP_INTRO_OFFER.regularCents : 20000;
+    monthly ? VIP_INTRO_OFFER.regularCents : 20000;
   if (due !== session.amount_total) throw Error('Price changed');
   return { state: 'open', sessionId: session.id, requestId: c.request_id,
-    plan: meta.vip_tier, due, comeback: !!meta.vip_comeback_offer };
+    plan: meta.vip_tier, due };
 }
 
 export function exactVipSession(session, sessionId, owner, mode) {

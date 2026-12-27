@@ -404,7 +404,7 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
     };
   }, [bindUser]);
 
-  useEffect(() => { if (authReady) load(); }, [authReady, load, user?.id]);
+  useEffect(() => { if (authReady && user?.id) load(); }, [authReady, load, user?.id]);
 
   const counts = useMemo(() => ({
     sources: list(snapshot, 'claims', 'sources').length,
@@ -414,30 +414,32 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
 
   const signedOut = authReady && !user;
   return <div className={styles.stage} data-mode={mode}>
-    <VideoLibraryConsole
+    <VideoLibraryConsole responsive
       titleAs="h1"
       eyebrow={admin ? 'Trust And Safety Operations' : 'Creator Rights Network'}
       title={admin ? 'Rights Moderation' : 'Creator Studio'}
       titleId="video-rights-console-title"
       subtitle={admin ? 'Claims, Evidence, Reports, Revocations, And Global Takedowns' : 'Claim Sources, Submit Masters, Review Clips, And Control Attribution'}
-      pill={loading ? 'Synchronizing' : mutating ? 'Committing' : error ? 'Attention Required' : 'Ledger Online'}
-      pillInk={error ? 'red' : mutating ? 'gold' : 'green'}
-      foot="plates"
+      pill={signedOut ? 'Sign In Required' : loading ? 'Synchronizing' : mutating ? 'Committing' : error ? 'Attention Required' : 'Ledger Online'}
+      pillInk={signedOut ? 'blue' : error ? 'red' : mutating ? 'gold' : 'green'}
+      foot={signedOut ? 'cap' : 'plates'}
       plates={{
         secondary: { label: admin ? 'Editorial Command' : 'My Reels', onClick: () => { window.location.href = admin ? '/hub/admin/video-editorial' : '/hub/reels/my-reels'; }, ink: 'silver' },
         primary: { label: 'Refresh Ledger', onClick: load, disabled: loading || mutating, ink: 'white' },
       }}
       aria-labelledby="video-rights-console-title"
     >
-      <div className={styles.signalDeck}>
-        <ConsoleDataRow label={admin ? 'Review Queue' : 'Source Claims'} value={counts.sources} valueInk="blue" />
-        <ConsoleDataRow label="Clip Reviews" value={counts.reviews} valueInk="gold" />
-        <ConsoleDataRow label="Rights Cases" value={counts.cases} valueInk={counts.cases ? 'red' : 'green'} />
-      </div>
-      <nav className={styles.tabs} aria-label={admin ? 'Rights moderation queues' : 'Creator rights sections'}>
-        {tabs.map(([id, label], index) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><span>{String(index + 1).padStart(2, '0')}</span>{label}</button>)}
-      </nav>
-      {error ? <div className={styles.alert} role="alert"><b>Console Signal Interrupted</b><span>{error}</span>{!signedOut ? <ActionButton onClick={load}>Retry Connection</ActionButton> : null}</div> : null}
+      {!signedOut && <>
+        <div className={styles.signalDeck}>
+          <ConsoleDataRow label={admin ? 'Review Queue' : 'Source Claims'} value={counts.sources} valueInk="blue" />
+          <ConsoleDataRow label="Clip Reviews" value={counts.reviews} valueInk="gold" />
+          <ConsoleDataRow label="Rights Cases" value={counts.cases} valueInk={counts.cases ? 'red' : 'green'} />
+        </div>
+        <nav className={styles.tabs} aria-label={admin ? 'Rights moderation queues' : 'Creator rights sections'}>
+          {tabs.map(([id, label], index) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><span>{String(index + 1).padStart(2, '0')}</span>{label}</button>)}
+        </nav>
+        {error ? <div className={styles.alert} role="alert"><b>Console Signal Interrupted</b><span>{error}</span><ActionButton onClick={load}>Retry Connection</ActionButton></div> : null}
+      </>}
       {signedOut ? <div className={styles.empty}><p>Sign In To Open Your Account-Bound Creator Rights Ledger.</p><Link href={`/auth/login?redirect=${encodeURIComponent(admin ? '/hub/admin/video-rights-moderation' : '/hub/reels/creator')}`}>Sign In</Link></div>
         : loading && !snapshot ? <div className={styles.loading} role="status"><span /><span /><span /><p>Reading The Authoritative Rights Ledger</p></div>
           : snapshot ? admin

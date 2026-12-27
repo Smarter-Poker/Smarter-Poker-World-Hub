@@ -437,7 +437,7 @@ export default function WinrateConfidenceCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Track Your Sample Size & True Winrate Confidence Free"
-          description="Log Every Live And Online Session In Bankroll Manager To Build Verified Sample Size And Unlock 107 GTO Games."
+          description="Log Every Live And Online Session In Bankroll Manager To Build Verified Sample Size And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/winrate-confidence-calculator&src=winrate-confidence"
           secondaryLabel="Sign In"

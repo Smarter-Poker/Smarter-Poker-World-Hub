@@ -1,7 +1,7 @@
 /**
  * ECONOMY STATS API - Admin Dashboard
  * ===========================================================================
- * Aggregates diamond economy data for the /horses admin Economy tab.
+ * Aggregates diamond economy data for the /admin admin Economy tab.
  * Returns: transactions log, totals in/out, purchases (revenue in USD),
  * VIP subscriptions, live VIP points, and user counts.
  *

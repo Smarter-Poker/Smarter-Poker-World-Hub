@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
 const PAGE_TITLE = 'Club Commander Live Interactive Demo';
@@ -43,7 +44,7 @@ export async function getServerSideProps({ req, res, query }) {
       '## Next Steps For Room Operators',
       '- Launch Full Live Console: https://smarter.poker/hub/commander',
       '- Claim Your Poker Room Free: https://smarter.poker/hub/poker-near-me/claim-venue',
-      '- Compare Legacy Systems: https://smarter.poker/club-commander/compare',
+      '- Compare Other Systems: https://smarter.poker/club-commander/compare',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -389,12 +390,19 @@ export default function ClubCommanderDemoPage() {
             Explore More Club Commander Operator Resources
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/club-commander/compare" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Compare Legacy Systems</Link>
+            <Link href="/club-commander/compare" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Compare Other Systems</Link>
             <Link href="/club-commander/templates" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Printable Operator Templates</Link>
             <Link href="/club-commander/badges" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Verified Room Badges</Link>
             <Link href="/club-commander/pricing" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Pricing &amp; Hardware ROI</Link>
           </div>
         </section>
+
+        <ClubCommanderSeoFooterKit
+          canonicalPath="/club-commander/demo"
+          title="Club Commander Interactive Cardroom Demo"
+          summary="Explore The Live Interactive Club Commander Demo For Poker Rooms: Test Mobile Waitlists, Floor Tablet Table Management, Smart TV Tournament Clocks, And High-Hand Displays Without Installing Hardware."
+          slug="demo"
+        />
       </main>
     </div>
   );

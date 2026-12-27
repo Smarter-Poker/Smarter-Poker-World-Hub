@@ -21,6 +21,8 @@ import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
+import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { capture } from '../../../src/lib/analytics';
@@ -123,6 +125,11 @@ export function handJsonLd(hand) {
         url: ogImageUrl,
         contentUrl: ogImageUrl,
         caption: `How To Play ${hand.name} (${hand.code}) - Smarter.Poker GTO Strategy`,
+        license: `${SITE_URL}/terms`,
+        acquireLicensePage: url,
+        creditText: 'Smarter.Poker',
+        copyrightNotice: 'Copyright Smarter Software Inc.',
+        creator: { '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'Smarter.Poker' },
       },
       speakable: {
         '@type': 'SpeakableSpecification',
@@ -870,12 +877,28 @@ export default function StartingHandDetailPage({ hand }) {
           )}
         </section>
 
+        <AiQuickAnswerBox
+          label={`Quick Answer (2027) - How To Play ${hand.name} (${hand.code})`}
+          summary={`${hand.summary} Simulate ${hand.code} Equity Matchups, Compare Preflop Charts, And Practice Spots On Smarter.Poker.`}
+          links={[
+            { label: 'Best Free GTO Trainers (2027)', href: '/compare/best-free-gto-poker-trainers-2027' },
+            { label: 'Free Poker Odds Calculator', href: '/tools/poker-odds-calculator' },
+            { label: 'Daily U.S. Tournaments', href: '/daily-tournaments' },
+          ]}
+        />
+
         <AcademyContextualBridge topic="hands" />
+        <SmarterExitIntentOffer
+          context={`learn-hand-${hand.slug}`}
+          redirectPath={path}
+          headline={`Before You Go: Save ${hand.code} Preflop Charts & 500 Free Diamonds`}
+          subline="Create Your Free Account To Save Preflop Charts, Practice Spots & Join KINGS CLUB."
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-hand-${hand.slug}`}
           title="See Full Multi-Position Solver Frequencies (UTG Through BB) & Drill Free"
-          subtitle={`Unlock Complete 6-Max & 9-Max Solver Splits, 3-Bet/4-Bet Responses, And Unlimited Interactive GTO Drills For ${hand.name} (${hand.code}) With A Free Account.`}
+          subtitle={`Save Your Notes And Practice Opening Spots With Levels 1 To 3 Of Every GTO Drill Free For ${hand.name} (${hand.code}) With A Free Account.`}
           ctaLabel={`Unlock Full ${hand.code} Solver Matrix Free`}
           redirectPath={path}
         />
@@ -916,7 +939,7 @@ export default function StartingHandDetailPage({ hand }) {
 
         <SmarterConversionCta
           eyebrow="Free GTO Preflop & Postflop Training"
-          title={`Drill ${hand.name} (${hand.code}) In 107 Free GTO Games`}
+          title={`Drill ${hand.name} (${hand.code}) In 107 GTO Games`}
           description={`Lock In ${hand.code} Opening Frequencies, 3-Bet Responses, And Postflop C-Bet Lines With Interactive Solver Drills.`}
           primaryLabel={`Drill ${hand.code} Free In GTO Training`}
           primaryHref={`/auth/signup?redirect=/hub/training&src=hand-${encodeURIComponent(hand.slug)}`}

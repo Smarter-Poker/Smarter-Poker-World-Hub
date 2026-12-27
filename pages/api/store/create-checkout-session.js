@@ -16,6 +16,12 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
 import {
+  classifyCheckoutCreateFailure,
+  classifyMissingCheckoutSession,
+  describeUnpaidCheckout,
+  failedPurchasePatch,
+} from '../../../src/lib/store/purchaseFailure.mjs';
+import {
   VIP_INTRO_CHECKOUT_LIMITS,
   VIP_INTRO_OFFER,
   vipIntroCouponMismatch,
@@ -26,15 +32,6 @@ import {
   consumeVipIntroCheckoutAllowance,
   resolveVipIntroOffer,
 } from '../../../src/lib/store/vipIntroEligibility';
-import {
-  VIP_COMEBACK_CHECKOUT_LIMITS,
-  VIP_COMEBACK_CHECKOUT_SCOPE,
-  VIP_COMEBACK_OFFER,
-  vipComebackCouponMismatch,
-  vipComebackCouponParams,
-  vipComebackOfferAppliesToPlan,
-} from '../../../src/lib/store/vipComebackOffer.mjs';
-import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import {
   BLOCKING_RECURRING_VIP_STATUSES,
   STRIPE_VIP_AUTHORITY,
@@ -50,6 +47,11 @@ import {
   loadActiveDiamondPackageCatalog,
   resolveDiamondPackage,
 } from '../../../src/lib/store/diamondPackageCatalog.mjs';
+import {
+  freezeDiamondPackBonus,
+  loadDiamondPackOffers,
+  withAccountPackBonus,
+} from '../../../src/lib/store/diamondPackOffers.mjs';
 const {
   requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
@@ -171,9 +173,9 @@ const VIP_SUBSCRIPTION_PLANS = {
     label: 'Smarter.Poker VIP - Yearly',
   },
   /* LIFETIME IS NOT IN THIS TABLE ON PURPOSE.
-       Dan set it at $500 on 2026-09-05 and it is buyable today - with diamonds,
-       through /api/store/purchase-vip-with-diamonds, which the storefront
-       offers. It is absent HERE because a lifetime purchase is one payment, not
+       Dan set it at $500 on 2026-09-05. (It was once also sold for Diamonds;
+       that route is retired: VIP is bought with money only, 2026-12-22.) It
+       is absent HERE because a lifetime purchase is one payment, not
        a subscription: `mode` at the session build below is `type === 
        'subscription' ? 'subscription' : 'payment'`, prepareCheckout refuses a
        price with no `.recurring`, and handleCheckoutCompleted in
@@ -212,52 +214,6 @@ async function ensureVipIntroCoupon() {
   }
   return coupon;
 }
-
-/**
- * The comeback price's one-time $10 coupon, verified exactly like the $1
- * coupon above: created on first use, and a coupon that is not exactly a
- * one-time $10 USD reduction stops the sale (null) instead of changing it.
- */
-async function ensureVipComebackCoupon() {
-  let coupon = null;
-  try {
-    coupon = await stripe.coupons.retrieve(VIP_COMEBACK_OFFER.couponId);
-  } catch (error) {
-    if (error?.code !== 'resource_missing' && error?.statusCode !== 404) throw error;
-    try {
-      coupon = await stripe.coupons.create(vipComebackCouponParams());
-    } catch (createError) {
-      if (createError?.code !== 'resource_already_exists') throw createError;
-      coupon = await stripe.coupons.retrieve(VIP_COMEBACK_OFFER.couponId);
-    }
-  }
-  const mismatch = vipComebackCouponMismatch(coupon);
-  if (mismatch) {
-    console.warn('[Checkout] VIP comeback coupon failed verification:', mismatch);
-    return null;
-  }
-  return coupon;
-}
-
-/* Why an account that reviewed the comeback price is not getting it. Each is
-   a 409: the member reviews the regular price and confirms again. */
-const VIP_COMEBACK_REFUSALS = Object.freeze({
-  offer_off: Object.freeze({
-    code: 'VIP_COMEBACK_OFFER_ENDED',
-    message:
-      'The Welcome Back Price Is Not Available Right Now. VIP Monthly Is $20/Month. Review And Confirm Again.',
-  }),
-  verify_contact: Object.freeze({
-    code: 'VIP_COMEBACK_VERIFY_CONTACT',
-    message:
-      'Verify Your Email Address To Unlock The Welcome Back Price. Until Then VIP Monthly Is $20/Month. Review And Confirm Again.',
-  }),
-  default: Object.freeze({
-    code: 'VIP_COMEBACK_OFFER_USED',
-    message:
-      'The Welcome Back Price Is Not Available For This Account. VIP Monthly Is $20/Month. Review And Confirm Again.',
-  }),
-});
 
 /* Why an account that reviewed the $1 first month is not getting it. Each is
    a 409: the member reviews the regular price and confirms again. */
@@ -490,19 +446,14 @@ function isCheckoutOfferConfirmationShape(type, offer) {
       'unitCents',
       'totalCents',
     ];
-    /* `comebackCents` is the same idea for the comeback price
-       (vipComebackOffer.mjs). The two are never on one offer. */
+    /* `introCents` is the ONLY discounted first-month key. VIP by card is the
+       $1 first month, then $20 a month, and nothing else (Dan, 2026-12-25:
+       "THERE IS NO $10 VIP PRICE"). Any other key fails the exact-keys check. */
     const hasIntro = Object.prototype.hasOwnProperty.call(offer, 'introCents');
-    const hasComeback = Object.prototype.hasOwnProperty.call(offer, 'comebackCents');
-    if (hasIntro && hasComeback) return false;
     return (
       hasExactObjectKeys(
         offer,
-        hasIntro
-          ? [...subscriptionOfferKeys, 'introCents']
-          : hasComeback
-            ? [...subscriptionOfferKeys, 'comebackCents']
-            : subscriptionOfferKeys
+        hasIntro ? [...subscriptionOfferKeys, 'introCents'] : subscriptionOfferKeys
       ) &&
       ['monthly', 'yearly'].includes(offer.plan) &&
       offer.interval === (offer.plan === 'monthly' ? 'month' : 'year') &&
@@ -514,12 +465,7 @@ function isCheckoutOfferConfirmationShape(type, offer) {
           offer.introCents === VIP_INTRO_OFFER.firstPeriodCents &&
           offer.unitCents === VIP_INTRO_OFFER.regularCents &&
           offer.totalCents === offer.introCents
-        : hasComeback
-          ? offer.plan === VIP_COMEBACK_OFFER.plan &&
-            offer.comebackCents === VIP_COMEBACK_OFFER.firstPeriodCents &&
-            offer.unitCents === VIP_COMEBACK_OFFER.regularCents &&
-            offer.totalCents === offer.comebackCents
-          : offer.totalCents === offer.unitCents)
+        : offer.totalCents === offer.unitCents)
     );
   }
 
@@ -673,9 +619,6 @@ function buildCheckoutOffer(type, preparedCheckout, accountId) {
     if (preparedCheckout?.intro) {
       offer.introCents = preparedCheckout.intro.firstPeriodCents;
       offer.totalCents = preparedCheckout.intro.firstPeriodCents;
-    } else if (preparedCheckout?.comeback) {
-      offer.comebackCents = preparedCheckout.comeback.firstPeriodCents;
-      offer.totalCents = preparedCheckout.comeback.firstPeriodCents;
     }
     return isCheckoutOfferConfirmationShape(type, offer) ? offer : null;
   }
@@ -745,9 +688,6 @@ function computeCheckoutIntentHash(type, preparedCheckout, redemptionIntent = nu
       // exactly as it did before the offer existed.
       ...(preparedCheckout.intro
         ? { introCents: preparedCheckout.intro.firstPeriodCents }
-        : {}),
-      ...(preparedCheckout.comeback
-        ? { comebackCents: preparedCheckout.comeback.firstPeriodCents }
         : {}),
     };
   } else if (type === 'vip_lifetime') {
@@ -1426,7 +1366,44 @@ function isMissingStripeCheckout(error) {
   );
 }
 
-async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId) {
+/* A Diamond purchase is never closed as "failed" without the reason
+   (src/lib/store/purchaseFailure.mjs). `session` is the expired Stripe
+   session, or null when Stripe no longer knows the stored session id. A buyer
+   is waiting on this request, so a Stripe lookup that cannot be made is
+   recorded as such instead of blocking the new checkout. Returns null when
+   the purchase is no longer pending or could not be read: nothing is closed. */
+async function failedDiamondPurchasePatch(userId, recordId, sessionId, session) {
+  const { data: purchase, error } = await getSupabase()
+    .from('diamond_purchases')
+    .select('id, status, metadata')
+    .eq('id', recordId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[Checkout] Could not read the expired Diamond purchase:', error.message);
+    return null;
+  }
+  if (!purchase || purchase.status !== 'pending') return null;
+  const failure = session
+    ? await describeUnpaidCheckout(stripe, session, {
+        eventType: 'checkout.session.expired',
+        source: 'checkout_reuse',
+        strict: false,
+      })
+    : classifyMissingCheckoutSession(sessionId, { source: 'checkout_reuse' });
+  return failedPurchasePatch(purchase.metadata, failure);
+}
+
+/* A purchase that is resumed is pending again, so it no longer carries a
+   current failure. The earlier reason is kept as history, not discarded. */
+function resumedPurchaseMetadata(metadata) {
+  const { failure, ...rest } = metadata && typeof metadata === 'object' ? metadata : {};
+  if (!failure) return rest;
+  const history = Array.isArray(rest.failure_history) ? rest.failure_history : [];
+  return { ...rest, failure_history: [...history, failure].slice(-5) };
+}
+
+async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId, session = null) {
   const table =
     type === 'diamonds'
       ? 'diamond_purchases'
@@ -1434,10 +1411,14 @@ async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId) {
         ? 'merchandise_orders'
         : 'vip_lifetime_purchases';
   const terminalStatus = type === 'merchandise' ? 'canceled' : 'failed';
-  const patch =
+  let patch =
     type === 'merchandise'
       ? { status: terminalStatus, updated_at: new Date().toISOString() }
       : { status: terminalStatus };
+  if (type === 'diamonds') {
+    patch = await failedDiamondPurchasePatch(userId, recordId, sessionId, session);
+    if (!patch) return;
+  }
 
   // First close a row already linked to this exact Stripe session. If the
   // webhook beat the link write, a still-null link may be claimed by this
@@ -1492,7 +1473,7 @@ async function inspectLinkedCheckout(type, userId, row, identity) {
       return { initializing: true };
     }
     if (session?.status === 'expired') {
-      await closeExpiredCheckoutRecord(type, userId, row.id, session.id);
+      await closeExpiredCheckoutRecord(type, userId, row.id, session.id, session);
       return { expired: true, sessionId: session.id };
     }
     return session?.url
@@ -1501,6 +1482,7 @@ async function inspectLinkedCheckout(type, userId, row, identity) {
           requestId: identity.requestId,
           url: session.url,
           status: session.status,
+          recordId: row.id,
         }
       : { initializing: true };
   } catch (error) {
@@ -1966,11 +1948,10 @@ export default async function handler(req, res) {
       if (type === 'subscription' && vipIntroOfferAppliesToPlan(preparedCheckout.plan)) {
         // Club Arena still submits the exact, undiscounted v1 offer without
         // this header. The server checks every field below and refuses to
-        // charge full price if either discount applies.
+        // charge full price if the $1 first month applies.
         const explicitTerms = req.headers['x-vip-terms'] !== undefined ||
           req.headers['x-vip-resume-session'] !== undefined ||
-          rawOfferConfirmation?.introCents !== undefined ||
-          rawOfferConfirmation?.comebackCents !== undefined;
+          rawOfferConfirmation?.introCents !== undefined;
         if (explicitTerms && req.headers['x-vip-terms'] !== VIP_MONTHLY_VERSION) {
           return res.status(409).json({
             success: false,
@@ -2024,75 +2005,42 @@ export default async function handler(req, res) {
               },
             });
           }
-        } else {
-          /* THE COMEBACK PRICE (vipComebackOffer.mjs). Decided only once the
-             $1 first month is ruled out, so the two are never combined. Same
-             shape as the $1 month: one server decision, unknown stops the
-             checkout, and the member must have confirmed the price Stripe is
-             about to charge. */
-          const comebackDecision = vipComebackOfferAppliesToPlan(preparedCheckout.plan)
-            ? await resolveVipComebackOffer(getSupabase(), user)
-            : { eligible: false, reason: 'plan' };
-          const confirmedComeback = Boolean(
-            rawOfferConfirmation &&
-              Object.prototype.hasOwnProperty.call(rawOfferConfirmation, 'comebackCents')
-          );
-          if (comebackDecision.eligible === null) {
-            const switchUnknown = comebackDecision.reason === 'switch_unknown';
-            return res.status(503).json({
-              success: false,
-              retryable: true,
-              error: {
-                code: switchUnknown
-                  ? 'VIP_COMEBACK_OFFER_UNAVAILABLE'
-                  : 'VIP_ELIGIBILITY_UNAVAILABLE',
-                message: switchUnknown
-                  ? 'The VIP Welcome Back Price Could Not Be Verified. Please Try Again.'
-                  : 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
-              },
-            });
-          }
-          if (comebackDecision.eligible === true) {
-            const comebackCoupon = await ensureVipComebackCoupon();
-            if (!comebackCoupon) {
-              return res.status(503).json({
-                success: false,
-                error: {
-                  code: 'SUBSCRIPTIONS_NOT_CONFIGURED',
-                  message: 'VIP subscriptions are not available right now. Please contact support.',
-                },
-              });
-            }
-            preparedCheckout.comeback = {
-              firstPeriodCents: VIP_COMEBACK_OFFER.firstPeriodCents,
-              couponId: comebackCoupon.id,
-            };
-            if (!confirmedComeback) {
-              return res.status(409).json({
-                success: false,
-                error: {
-                  code: 'VIP_COMEBACK_OFFER_AVAILABLE',
-                  message:
-                    'Welcome Back: Your First VIP Month Is $10, Then $20/Month. Refresh This Page To Review The Current Offer And Confirm Again.',
-                },
-              });
-            }
-          } else if (confirmedComeback) {
-            const refusal =
-              VIP_COMEBACK_REFUSALS[comebackDecision.reason] || VIP_COMEBACK_REFUSALS.default;
-            return res.status(409).json({ success: false, error: refusal });
-          }
-          if (confirmedIntro) {
-            /* The member reviewed $1 and this account does not get $1. Say
-               why, and make them confirm the regular price before anything is
-               charged. A confirmation without `introCents` falls through to
-               the ordinary $20 checkout below. */
-            const refusal = VIP_INTRO_REFUSALS[introDecision.reason] || VIP_INTRO_REFUSALS.default;
-            return res.status(409).json({ success: false, error: refusal });
-          }
+        } else if (confirmedIntro) {
+          /* The member reviewed $1 and this account does not get $1. Say
+             why, and make them confirm the regular price before anything is
+             charged. A confirmation without `introCents` falls through to
+             the ordinary $20 checkout below: an account whose $1 month is
+             used pays the regular price, there is no other first-month
+             price. */
+          const refusal = VIP_INTRO_REFUSALS[introDecision.reason] || VIP_INTRO_REFUSALS.default;
+          return res.status(409).json({ success: false, error: refusal });
         }
       }
       let checkoutOffer = buildCheckoutOffer(type, preparedCheckout, user.id);
+      /* THE PACK BONUS depends on the buyer (diamondPackOffers.mjs). A shopper
+         may confirm their own offer or the visitor's catalog, which an older
+         page still shows: the price is the same, and the purchase always pays
+         the account's own bonus. A Club Shop quote is worked out from the
+         visitor's catalog, so it never depends on a bonus that can be used up. */
+      let accountCheckout = null;
+      if (type === 'diamonds') {
+        const accountPackages = withAccountPackBonus(
+          preparedCheckout.resolvedPackages,
+          await loadDiamondPackOffers(getSupabase(), user.id),
+          {
+            idOf: (pkg) => pkg.key,
+            cart: preparedCheckout.resolvedPackages.reduce((n, pkg) => n + pkg.quantity, 0) > 1,
+          }
+        );
+        const checkoutTotals = accountPackages && getDiamondCheckoutTotals(accountPackages);
+        if (checkoutTotals) accountCheckout = { resolvedPackages: accountPackages, checkoutTotals };
+        const accountOffer =
+          accountCheckout && !redemptionIntent
+            ? buildCheckoutOffer(type, accountCheckout, user.id)
+            : null;
+        if (accountOffer && exactJsonValueMatches(rawOfferConfirmation, accountOffer))
+          checkoutOffer = accountOffer;
+      }
       if (!checkoutOffer) {
         return res.status(503).json({
           success: false,
@@ -2129,7 +2077,12 @@ export default async function handler(req, res) {
             },
           });
         }
-        if (!canCreditDiamondWallet(walletBalance, preparedCheckout.checkoutTotals?.credit)) {
+        if (
+          !canCreditDiamondWallet(
+            walletBalance,
+            (accountCheckout || preparedCheckout).checkoutTotals?.credit
+          )
+        ) {
           return res.status(409).json({
             success: false,
             error: {
@@ -2306,6 +2259,24 @@ export default async function handler(req, res) {
         });
       }
       if (existingCheckout?.url) {
+        // The open checkout pays what this shopper has just confirmed.
+        if (
+          type === 'diamonds' &&
+          !(await freezeDiamondPackBonus(
+            getSupabase(),
+            existingCheckout.recordId,
+            user.id,
+            checkoutOffer.totalBonus
+          ))
+        ) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
+            },
+          });
+        }
         return res.status(200).json({
           success: true,
           duplicate: true,
@@ -2556,13 +2527,8 @@ export default async function handler(req, res) {
            request that is only re-reading its own open session
            (`matchingSession`) opens nothing and is not counted. This runs
            before the claim so a refusal leaves no claim behind. */
-        if ((preparedCheckout.intro || preparedCheckout.comeback) && !matchingSession) {
-          const allowance = preparedCheckout.comeback
-            ? await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req, {
-                scope: VIP_COMEBACK_CHECKOUT_SCOPE,
-                limits: VIP_COMEBACK_CHECKOUT_LIMITS,
-              })
-            : await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
+        if (preparedCheckout.intro && !matchingSession) {
+          const allowance = await consumeVipIntroCheckoutAllowance(getSupabase(), user.id, req);
           if (allowance === 'unavailable') {
             return res.status(503).json({
               success: false,
@@ -2811,7 +2777,7 @@ export default async function handler(req, res) {
         }));
 
         // Use SERVER-SIDE values only: never trust client amounts
-        sessionConfig.line_items = resolvedPackages.map((pkg) => ({
+        sessionConfig.line_items = (accountCheckout || preparedCheckout).resolvedPackages.map((pkg) => ({
           price_data: {
             currency: 'usd',
             product_data: {
@@ -2824,9 +2790,9 @@ export default async function handler(req, res) {
           quantity: pkg.quantity,
         }));
 
-        // Aggregate totals for the single pending purchase row. The Stripe
-        // webhook credits diamonds_amount + bonus_diamonds from this row, so
-        // the totals here must cover EVERY line item and its quantity.
+        // Aggregate totals for the single pending purchase row, covering EVERY
+        // line item and its quantity. bonus_diamonds starts at the visitor's
+        // bonus; the freeze below writes this account's own.
         const totalDiamonds = preparedCheckout.checkoutTotals.diamonds;
         const totalBonus = preparedCheckout.checkoutTotals.bonus;
         const totalUsd = preparedCheckout.checkoutTotals.cardChargeUsd;
@@ -2842,7 +2808,7 @@ export default async function handler(req, res) {
               .update({
                 status: 'pending',
                 metadata: {
-                  ...existingCheckout.metadata,
+                  ...resumedPurchaseMetadata(existingCheckout.metadata),
                   ...(checkoutRequestId ? { checkout_request_id: checkoutRequestId } : {}),
                   checkout_intent_hash: checkoutIntentHash,
                   cart_snapshot: cartSnapshot,
@@ -2891,6 +2857,23 @@ export default async function handler(req, res) {
               },
             });
           }
+          if (
+            recovered?.url &&
+            !(await freezeDiamondPackBonus(
+              getSupabase(),
+              recovered.recordId,
+              user.id,
+              checkoutOffer.totalBonus
+            ))
+          ) {
+            return res.status(409).json({
+              success: false,
+              error: {
+                code: 'OFFER_CONFIRMATION_MISMATCH',
+                message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
+              },
+            });
+          }
           if (recovered?.url) {
             return res.status(200).json({
               success: true,
@@ -2929,6 +2912,22 @@ export default async function handler(req, res) {
             error: {
               code: 'PURCHASE_RECORD_FAILED',
               message: 'Could not initialize purchase. Please try again.',
+            },
+          });
+        }
+        if (
+          !(await freezeDiamondPackBonus(
+            getSupabase(),
+            purchase.id,
+            user.id,
+            checkoutOffer.totalBonus
+          ))
+        ) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'The Checkout Offer Changed. Review Current Terms And Confirm Again.',
             },
           });
         }
@@ -2984,11 +2983,6 @@ export default async function handler(req, res) {
           sessionConfig.discounts = [{ coupon: preparedCheckout.intro.couponId }];
           sessionConfig.metadata.vip_intro_offer = VIP_INTRO_OFFER.metadataValue;
           sessionConfig.custom_text = { submit: { message: VIP_SIGNUP_PROMO_COPY.paymentLimit } };
-        } else if (preparedCheckout.comeback) {
-          /* Same mechanism for the comeback price: the regular recurring price
-             with a one-time coupon, so only the first invoice is reduced. */
-          sessionConfig.discounts = [{ coupon: preparedCheckout.comeback.couponId }];
-          sessionConfig.metadata.vip_comeback_offer = VIP_COMEBACK_OFFER.metadataValue;
         }
 
         sessionConfig.metadata.vip_tier = vipTier;
@@ -3008,9 +3002,6 @@ export default async function handler(req, res) {
             checkout_intent_hash: checkoutIntentHash,
             ...(preparedCheckout.intro
               ? { vip_intro_offer: VIP_INTRO_OFFER.metadataValue }
-              : {}),
-            ...(preparedCheckout.comeback
-              ? { vip_comeback_offer: VIP_COMEBACK_OFFER.metadataValue }
               : {}),
           },
         };
@@ -3376,14 +3367,33 @@ export default async function handler(req, res) {
                          purchase settleable if its webhook arrives first. */
             sessionError.checkoutRetryable = true;
           } else {
-            const { data: cleanedRows, error: cleanupError } = await getSupabase()
+            /* Stripe refused to open the session: the refusal itself is
+                         the reason, recorded with the row. */
+            const { data: pendingPurchase, error: pendingReadError } = await getSupabase()
               .from('diamond_purchases')
-              .update({ status: 'failed' })
+              .select('metadata')
               .eq('id', sessionConfig.metadata.purchase_id)
               .eq('user_id', user.id)
-              .eq('status', 'pending')
-              .is('stripe_checkout_session_id', null)
-              .select('id');
+              .maybeSingle();
+            /* An unreadable row stays pending and unlinked, which the next
+                         request resumes. It is never closed without its reason
+                         and never has its cart snapshot overwritten. */
+            const { data: cleanedRows, error: cleanupError } =
+              pendingReadError || !pendingPurchase
+                ? { data: null, error: pendingReadError || new Error('purchase row not found') }
+                : await getSupabase()
+                    .from('diamond_purchases')
+                    .update(
+                      failedPurchasePatch(
+                        pendingPurchase.metadata,
+                        classifyCheckoutCreateFailure(sessionError, { source: 'checkout_create' })
+                      )
+                    )
+                    .eq('id', sessionConfig.metadata.purchase_id)
+                    .eq('user_id', user.id)
+                    .eq('status', 'pending')
+                    .is('stripe_checkout_session_id', null)
+                    .select('id');
             if (cleanupError) {
               console.error('[Checkout] Pending Diamond cleanup failed:', cleanupError.message);
             } else if (!cleanedRows?.length) {

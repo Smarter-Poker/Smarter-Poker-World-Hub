@@ -87,7 +87,7 @@ const CONTRACTS = [
     must: [`padding: max(5px, env(${INSET}))`],
   },
   {
-    file: 'pages/horses/horses.module.css',
+    file: 'pages/admin/horses.module.css',
     bar: 'Stable Admin console header',
     why: 'topmost chrome on that page — it renders no global header',
     must: [`padding-top: calc(16px + env(${INSET}, 0px))`],

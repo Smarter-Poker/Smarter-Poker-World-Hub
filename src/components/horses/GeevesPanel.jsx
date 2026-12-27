@@ -3,7 +3,7 @@ import { eventBus, EventType } from '../../engine/EventBus';
 import { T, num, when } from '../../lib/horsesAdminTokens';
 import { hasPermission } from './operatorPermissions';
 import DataTable from './DataTable';
-import pageStyles from '../../../pages/horses/horses.module.css';
+import pageStyles from '../../../pages/admin/horses.module.css';
 import panelStyles from './legacyPanels.module.css';
 
 const styles = { ...pageStyles, ...panelStyles };

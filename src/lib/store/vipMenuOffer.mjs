@@ -24,7 +24,6 @@
  * Display only. Checkout still decides the price again and refuses a mismatch.
  */
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
-import { VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { VIP_SIGNUP_PROMO } from './vipSignupPromo.mjs';
 
 export const VIP_MENU_OFFER_VERSION = 1;
@@ -32,7 +31,6 @@ export const VIP_MENU_OFFER_STATES = Object.freeze([
   'member',
   'intro',
   'verify',
-  'comeback',
   'regular',
   'update_card',
   'term_ending',
@@ -47,15 +45,15 @@ export const VIP_FAILED_RENEWAL_STATUSES = Object.freeze(['past_due', 'unpaid'])
 /** A Card subscription that is neither serving nor failed: nothing to offer. */
 const VIP_SETTLING_STATUSES = new Set(['incomplete', 'paused']);
 
-function priceAfterOffers(introDecision, comebackDecision) {
+/* VIP by card is the $1 first month (once, for an account that never used
+   it), then $20 a month. Nothing else (Dan, 2026-12-25: "THERE IS NO $10 VIP
+   PRICE"). An account whose $1 month is used is offered the regular price. */
+function priceAfterOffers(introDecision) {
   if (introDecision?.eligible === true) return { state: 'intro', cents: VIP_INTRO_OFFER.firstPeriodCents };
   if (introDecision?.eligible === false && introDecision?.reason === 'verify_contact') {
     return { state: 'verify', cents: VIP_INTRO_OFFER.firstPeriodCents };
   }
-  if (introDecision?.eligible === false && comebackDecision?.eligible === true) {
-    return { state: 'comeback', cents: VIP_COMEBACK_OFFER.firstPeriodCents };
-  }
-  if (introDecision?.eligible === false && comebackDecision?.eligible === false) {
+  if (introDecision?.eligible === false) {
     return { state: 'regular', cents: VIP_INTRO_OFFER.regularCents };
   }
   return { state: 'unknown', cents: null };
@@ -77,7 +75,6 @@ function priceAfterOffers(introDecision, comebackDecision) {
  *   entitlementActive   the profile's VIP entitlement is running now
  *   entitlementEndsAt   when a non-Card term ends (ISO), or null
  *   introDecision       resolveVipIntroOffer's answer ({ eligible, reason })
- *   comebackDecision    resolveVipComebackOffer's answer ({ eligible, reason })
  */
 export function resolveVipMenuOffer({
   isLifetime = false,
@@ -87,7 +84,6 @@ export function resolveVipMenuOffer({
   entitlementActive = false,
   entitlementEndsAt = null,
   introDecision = null,
-  comebackDecision = null,
   now = Date.now(),
 } = {}) {
   const base = {
@@ -120,7 +116,7 @@ export function resolveVipMenuOffer({
     // last week, say when and what keeps VIP going.
     const endsAt = entitlementEndsAt ? Date.parse(entitlementEndsAt) : NaN;
     if (Number.isFinite(endsAt) && endsAt > now && endsAt - now <= VIP_TERM_ENDING_NOTICE_DAYS * DAY_MS) {
-      const after = priceAfterOffers(introDecision, comebackDecision);
+      const after = priceAfterOffers(introDecision);
       return {
         ...base,
         state: 'term_ending',
@@ -137,7 +133,7 @@ export function resolveVipMenuOffer({
   if (VIP_SETTLING_STATUSES.has(otherCardStatus)) {
     return { ...base, state: 'member', firstPeriodCents: null };
   }
-  const offer = priceAfterOffers(introDecision, comebackDecision);
+  const offer = priceAfterOffers(introDecision);
   return { ...base, state: offer.state, firstPeriodCents: offer.state === 'verify' ? VIP_INTRO_OFFER.firstPeriodCents : offer.cents };
 }
 
@@ -154,7 +150,7 @@ export function parseVipMenuOffer(ok, body) {
       ? offer.termEndsAt
       : null;
   if (offer.state === 'term_ending' && !termEndsAt) return null;
-  const afterTermState = ['intro', 'comeback', 'regular', 'unknown'].includes(offer.afterTermState)
+  const afterTermState = ['intro', 'regular', 'unknown'].includes(offer.afterTermState)
     ? offer.afterTermState
     : null;
   return {
@@ -207,7 +203,6 @@ export function vipSignupCopyVariant(key) {
 
 const FIRST = `$${VIP_INTRO_OFFER.firstPeriodCents / 100}`;
 const REGULAR = `$${VIP_INTRO_OFFER.regularCents / 100}`;
-const COMEBACK = `$${VIP_COMEBACK_OFFER.firstPeriodCents / 100}`;
 const CHIPS = VIP_SIGNUP_PROMO.chips;
 const DIAMONDS = VIP_SIGNUP_PROMO.diamonds;
 
@@ -249,8 +244,6 @@ export function vipSignupRowCopy(offer, { variant = 'a', native = false } = {}) 
          reason verify_contact). There is no phone free month (Dan,
          2026-12-17: "that doesn't exist anymore, its $1 VIP Only"). */
       return { label, line: 'Verify Your Email To Unlock It', pill: `${FIRST} First Month`, tone: 'chrome' };
-    case 'comeback':
-      return { label, line: `Come Back For ${COMEBACK}, Then ${REGULAR}/Month`, pill: `${COMEBACK} First Month`, tone: 'chrome' };
     case 'regular':
       return {
         label,
@@ -265,7 +258,7 @@ export function vipSignupRowCopy(offer, { variant = 'a', native = false } = {}) 
         label,
         line: `Your VIP Ends ${ends}. ${after === 'intro' ? `Keep It With ${CHIPS} Chips And ${DIAMONDS} Diamonds` : 'Keep It Going'}`,
         pill:
-          after === 'intro' ? `${FIRST} First Month` : after === 'comeback' ? `${COMEBACK} First Month` : after === 'regular' ? `${REGULAR}/Month` : null,
+          after === 'intro' ? `${FIRST} First Month` : after === 'regular' ? `${REGULAR}/Month` : null,
         tone: 'chrome',
       };
     }

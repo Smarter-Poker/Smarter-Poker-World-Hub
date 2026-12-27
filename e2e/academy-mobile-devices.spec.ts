@@ -30,6 +30,15 @@ test.setTimeout(60000);
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  // In the credential-free build, WebKit reports CORS failures for the
+  // shell's profile and presence lookups. Only the placeholder host is a
+  // fixture. Keep the real media origin and all Academy routes untouched.
+  await context.route(/^https:\/\/placeholder\.supabase\.co\/rest\/v1\/(?:profiles|user_avatars|notifications|rpc\/fn_update_presence)(?:\?|$)/, route =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' },
+      json: route.request().url().includes('/rpc/') ? null : [],
+    }));
+
   await context.route(/\/api\/training\/academy\/(?:telemetry|tutor)(?:[/?#]|$)/, async (route) => {
     await route.continue({
       headers: {

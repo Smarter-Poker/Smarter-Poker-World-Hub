@@ -26,7 +26,7 @@ import {
   canonicalizeAttributionSource,
   summarizeSignupAttribution,
 } from '../src/lib/acquisition/attributionSummary.mjs';
-import { isRetryableChipOfferSmsError } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
+import { inviteOfferWork, isRetryableChipOfferSmsError } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { firstTouchMetadata } from '../src/lib/acquisition/firstTouch.mjs';
 import { runStep2AbandonmentRecovery } from '../src/lib/acquisition/step2Recovery.mjs';
 import {
@@ -985,15 +985,16 @@ test('Wave 9 Law 16: chip-offer SMS transient retry & no_phone recovery, attribu
   assert.equal(isRetryableChipOfferSmsError('twilio 401: authentication failed, account not active'), true);
   assert.equal(isRetryableChipOfferSmsError('twilio 429: too many requests'), true);
   assert.equal(isRetryableChipOfferSmsError('twilio 503: service unavailable'), true);
-  assert.equal(isRetryableChipOfferSmsError('twilio threw: timeout'), true);
+  // Twilio may have sent it: a second try is a second text (2026-12-26).
+  assert.equal(isRetryableChipOfferSmsError('twilio threw: timeout'), false);
   assert.equal(isRetryableChipOfferSmsError('no_phone'), false);
   assert.equal(isRetryableChipOfferSmsError('number refused by the carrier (suppressed)'), false);
   assert.equal(isRetryableChipOfferSmsError(''), false);
 
   const offerSrc = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
   assert.match(offerSrc, /SMS_RETRIED_TAG/);
-  assert.match(offerSrc, /canRetryTransientSms/);
-  assert.match(offerSrc, /canRecoverNoPhoneSms/);
+  assert.equal(inviteOfferWork({ sms_error: 'twilio 503: down' }, '+13122340100', 0).smsRetry, true);
+  assert.equal(inviteOfferWork({ sms_error: 'no_phone' }, '+13122340100', 0).smsRetry, true);
 
   // 2. Attribution sources merge fb/facebook -> facebook and ig/instagram -> instagram
   assert.equal(canonicalizeAttributionSource('fb'), 'facebook');

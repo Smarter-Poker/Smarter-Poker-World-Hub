@@ -12,7 +12,6 @@ test('every Marketplace settlement request has a terminal browser deadline', () 
     'pages/hub/diamond-store.js': [
       '/api/store/create-checkout-session',
       '/api/store/checkout-status',
-      '/api/store/purchase-vip-with-diamonds',
       '/api/club-arena/marketplace-purchase',
     ],
     'src/components/memory-games/PreflopVipUpsell.jsx': ['/api/store/create-checkout-session'],
@@ -236,11 +235,10 @@ test('purchase APIs validate bounded request shapes after authentication', () =>
   assert.match(checkout, /UNKNOWN_FIELDS/);
   assert.ok(checkout.indexOf('const bodyBytes') > checkout.indexOf('getServerUserWithFallback'));
 
+  // Retired 2026-12-22 (VIP is bought with money only): the route reads no body at all.
   const vip = read('pages/api/store/purchase-vip-with-diamonds.js');
-  assert.match(vip, /Buffer\.byteLength\(JSON\.stringify\(req\.body \|\| \{\}\), 'utf8'\) > 1024/);
-  assert.match(vip, /new Set\(\['plan', 'offerConfirmation', 'idempotencyKey'\]\)/);
-  assert.match(vip, /headerKey && bodyKey && headerKey !== bodyKey/);
-  assert.match(vip, /return \{ key: null, invalid: true \}/);
+  assert.doesNotMatch(vip, /req\.body/);
+  assert.match(vip, /status: 410/);
 
   const merchandise = read('pages/api/store/purchase-with-diamonds.js');
   assert.match(merchandise, /new Set\(\['items', 'shipping', 'offerConfirmation'\]\)/);

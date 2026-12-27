@@ -1,6 +1,7 @@
 import { toCardCodes } from './leakRecord.js';
 import { maskHandRowForViewer, maskHandRowsForViewer } from '../club-arena/handHistoryForViewer.mjs';
 import { checkSandboxAccess } from './contextAuthority.js';
+import { checkServerFeatureAccess, isGateUnavailable, sendGateUnavailable } from '../gates/serverFeatureGate.js';
 import { attachPersonalAssistantTiming } from './serverTiming.mjs';
 import {
   SAVED_HAND_TABLE_ID,
@@ -10,6 +11,7 @@ import {
   MAX_BATCH_HAND_IDS,
   DEFAULT_SAVED_HANDS_LIMIT,
   MAX_SAVED_HANDS_LIMIT,
+  FREE_SAVED_HANDS,
   MAX_PAYLOAD_BYTES,
   isValidUuid,
   clubArenaSavedHandKey,
@@ -76,7 +78,29 @@ function savedRowCursor(row) {
   return row ? encodeSavedHandsCursor({ createdAt: rowEffectiveTimestamp(row), id: row.id }) : null;
 }
 
-async function readSavedHandsPage(supabase, userId, cursor, limit, filters) {
+/**
+ * How far back this player may list. Everybody lists their newest FREE_SAVED_HANDS;
+ * the rest open with a membership, the free week, the All-Access pass, or a pass for
+ * Hand History or the Personal Assistant. The question is asked only of a player who
+ * has more than that, so a slow answer never costs anybody else their list.
+ *
+ * It limits the list and nothing else: a hand opened by its id, the export, a note, an
+ * edit and a delete reach every saved hand, and nothing is ever removed.
+ *
+ * @param {object|null} firstBatch the newest rows, when the page has already read them
+ * @returns {Promise<{ oldest: object|null, access?: object, error?: Error }>} the oldest row
+ *   the list may show, or null for no limit
+ */
+async function readFreeListFloor(supabase, userId, checkFeature, firstBatch) {
+  const newest = firstBatch || await readSavedHandsBatch(supabase, userId, null, FREE_SAVED_HANDS);
+  if (newest.error) return { oldest: null, error: newest.error };
+  if (newest.rows.length <= FREE_SAVED_HANDS && !newest.hasMore) return { oldest: null };
+  let access = await checkFeature(supabase, userId, 'hand_history');
+  if (access.reason === 'not-entitled') access = await checkFeature(supabase, userId, 'personal_assistant');
+  return { oldest: access.hasAccess ? null : newest.rows[FREE_SAVED_HANDS - 1], access };
+}
+
+async function readSavedHandsPage(supabase, userId, cursor, limit, filters, checkFeature) {
   let scanCursor = cursor;
   let scanned = 0;
   let reachedEnd = false;
@@ -86,11 +110,22 @@ async function readSavedHandsPage(supabase, userId, cursor, limit, filters) {
   const matches = [];
   let responseBytes = 0;
   let byteLimited = false;
+  let pastFloor = false;
+  let oldest = null;
 
   while (scanned < MAX_SAVED_HANDS_SCAN_ROWS && matches.length <= limit && !reachedEnd && !byteLimited) {
     const batch = await readSavedHandsBatch(supabase, userId, scanCursor, SAVED_HANDS_BATCH_SIZE);
     if (batch.error) return { error: batch.error };
+    if (scanned === 0) {
+      const floor = await readFreeListFloor(supabase, userId, checkFeature, cursor ? null : batch);
+      if (floor.error || isGateUnavailable(floor.access)) return { error: floor.error, access: floor.access };
+      oldest = floor.oldest;
+    }
     for (const rawRow of batch.rows) {
+      if (oldest && compareSavedHandRowsDesc(oldest, rawRow) < 0) {
+        pastFloor = true;
+        break;
+      }
       const row = decorateSavedRow(rawRow);
       if (matchesSavedHandFilters(row, filters)) {
         totalCount += 1;
@@ -109,7 +144,7 @@ async function readSavedHandsPage(supabase, userId, cursor, limit, filters) {
       lastScanned = rawRow;
       scanned += 1;
     }
-    reachedEnd = !batch.hasMore && !byteLimited;
+    reachedEnd = (!batch.hasMore || pastFloor) && !byteLimited;
     if (!reachedEnd && lastScanned) {
       const next = decodeSavedHandsCursor(savedRowCursor(lastScanned));
       if (scanCursor && next.createdAt === scanCursor.createdAt && next.id === scanCursor.id) {
@@ -134,6 +169,7 @@ async function readSavedHandsPage(supabase, userId, cursor, limit, filters) {
     countsComplete,
     totalCount: countsComplete ? totalCount : null,
     unreviewedCount: countsComplete ? unreviewedCount : null,
+    ...(oldest ? { olderHandsLocked: true, freeHands: FREE_SAVED_HANDS } : {}),
   };
 }
 
@@ -1404,6 +1440,7 @@ export async function executeSavedHandsRequest(req, res, {
   limits,
   reportError,
   checkAccess = checkSandboxAccess,
+  checkFeature = checkServerFeatureAccess,
   attachTiming = attachPersonalAssistantTiming,
   probeStore = defaultProbeStore,
   probeWindowMs = DEFAULT_PROBE_WINDOW_MS,
@@ -1543,7 +1580,8 @@ export async function executeSavedHandsRequest(req, res, {
         q: queryParam(req, 'q'),
       };
 
-      const page = await readSavedHandsPage(supabase, user.id, cursor, limit, filters);
+      const page = await readSavedHandsPage(supabase, user.id, cursor, limit, filters, checkFeature);
+      if (sendGateUnavailable(res, page.access)) return;
       if (page.error) {
         console.warn('[saved-hands] list failed:', page.error.message);
         return res.status(500).json({ success: false, error: 'Could Not Load Your Saved Hands' });

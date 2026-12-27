@@ -4,7 +4,7 @@
  * names the snapshot and the first 8 characters of its SHA-256.
  */
 import { SLOTS, ordinal } from './boards.mjs';
-import { HORSE_DISCLOSURE, CHIP_DISCLOSURE } from './scoring.mjs';
+import { RESULTS_DISCLOSURE, CHIP_DISCLOSURE } from './scoring.mjs';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -22,13 +22,13 @@ const topGtd = (items) => Math.max(0, ...items.map((i) => Number(i.guarantee || 
 
 function footer(snapshotKey, sha, { results = true, dryRun = true } = {}) {
   return {
-    disclosure: results ? [HORSE_DISCLOSURE, CHIP_DISCLOSURE] : ['Free tournaments every day. Times are Central.', CHIP_DISCLOSURE],
+    disclosure: results ? [RESULTS_DISCLOSURE, CHIP_DISCLOSURE] : ['Free tournaments every day. Times are Central.', CHIP_DISCLOSURE],
     provenance: `${dryRun ? 'PRIVATE DRY RUN · ' : ''}SNAPSHOT ${String(snapshotKey).toUpperCase()} · ${sha.slice(0, 8)}`,
   };
 }
 
 function entry(r, value, sub) {
-  return { rank_label: r.rank_label || String(r.rank), name: r.name, value, horse: !!r.horse, staff: !!r.staff, avatar: avatarUrl(r.avatar_url), sub };
+  return { rank_label: r.rank_label || String(r.rank), name: r.name, value, horse: false, staff: !!r.staff, avatar: avatarUrl(r.avatar_url), sub };
 }
 
 function closingFrom(cf) {
@@ -70,7 +70,7 @@ export function specFor(slot, built, snapshot, opts = {}) {
 
   if (slot === 'top10') {
     if (built.fallback) {
-      const t = p.totals; const hc = p.human_callout;
+      const t = p.totals;
       return {
         template: 'stats', results: true, duration_s,
         header: { eyebrow: 'YESTERDAY IN', title: 'NUMBERS', chips: [chip(p.period.label), chip('Multi-Table Tournaments', 'blue')] },
@@ -78,12 +78,11 @@ export function specFor(slot, built, snapshot, opts = {}) {
           { label: 'Tournaments', value: t.events },
           { label: 'Entries', value: t.entries },
           ...(t.biggest_field ? [{ label: 'Biggest Field', value: t.biggest_field.field, sub: t.biggest_field.event }] : []),
-          ...(hc.qualifies ? [{ label: 'Best Human Finish', value: `${ordinal(hc.position)} of ${hc.field}`, sub: `${hc.name}, ${hc.event}`, highlight: true }] : []),
         ] },
         footer: footer(key, sha, { dryRun }), closing: closingFrom(p.closing_frame),
       };
     }
-    const rows = p.rows; const hc = p.human_callout;
+    const rows = p.rows;
     const chips = [chip(p.period.label), chip('Arena Points', 'green'), chip(plural(p.totals.events, 'Tournament', 'Tournaments'), 'blue')];
     if (p.completeness.status === 'PROVISIONAL') chips.push(chip(`Provisional: ${p.completeness.incomplete_events.length} Settling`, 'gold'));
     return {
@@ -94,7 +93,7 @@ export function specFor(slot, built, snapshot, opts = {}) {
         podium: rows.slice(0, 3).map((r) => entry(r, r.score, `${num(r.prize_chips)} prize chips`)),
         rows: rows.slice(3).map((r) => entry(r, r.score, r.tie_note ? `${r.tie_note} · ${num(r.prize_chips)} prize chips`
           : `${plural(r.wins, 'win', 'wins')} · ${plural(r.scoring_finishes, 'scoring finish', 'scoring finishes')} · ${num(r.prize_chips)} prize chips`)),
-        callout: hc.qualifies ? { tag: 'BEST HUMAN FINISH', text: `${hc.name} · ${ordinal(hc.position)} of ${hc.field} · ${hc.event}`, name: hc.name, avatar: avatarUrl(hc.avatar_url) } : null,
+        callout: null,
       },
       footer: footer(key, sha, { dryRun }), closing: closingFrom(p.closing_frame),
     };
@@ -134,7 +133,7 @@ export function specFor(slot, built, snapshot, opts = {}) {
         const d = new Date(i.ended_at);
         return { time: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/Chicago' }),
           time_sub: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }).toUpperCase(),
-          title: i.event, subtitle: `Won by ${i.winner}`, horse: i.horse, staff: i.staff, tags: [],
+          title: i.event, subtitle: `Won by ${i.winner}`, horse: false, staff: i.staff, tags: [],
           value: i.field, value_label: 'PLAYERS', highlight: n === 0 };
       }) },
       footer: footer(key, sha, { dryRun }), closing: null,

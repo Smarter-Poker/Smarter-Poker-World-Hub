@@ -3,9 +3,10 @@
  * ============================================================================
  * Pure isomorphic ESM data module powering /tools/plo-matchups/[slug]
  * (12 canonical PLO4/PLO5/PLO6/PLO8 spots).
- * Every equity figure is mathematically verified via exact turn+river board
- * enumeration (3 flop spots) or 150,000-trial Omaha evaluation (9 preflop
- * spots), with heroEquityPct + villainEquityPct + tiePct = 100.0% and zero
+ * Every PLO4, PLO5 and PLO6 equity figure is a full count of every board
+ * (scripts/research/plo-starting-hands/simulate.c, mode "exact"; pinned by
+ * __tests__/plo-equity-figures-are-computed.law.test.mjs). The one PLO8 spot
+ * is not covered by that program, with heroEquityPct + villainEquityPct + tiePct = 100.0% and zero
  * card collisions.
  *
  * House style: Strict Title Case, zero em dashes, zero en dashes, SEO titles
@@ -26,18 +27,18 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['As', 'Ah', 'Ks', 'Kh'],
     villainCards: ['Jd', 'Tc', '9d', '8c'],
     boardCards: [],
-    heroEquityPct: 61.5,
-    villainEquityPct: 38.5,
+    heroEquityPct: 61.6,
+    villainEquityPct: 38.4,
     tiePct: 0.0,
-    equitySummary: 'AAKKds 61.5% Vs JT98ds 38.5% (0.0% Tie)',
+    equitySummary: 'AAKKds 61.6% Vs JT98ds 38.4% (0.0% Tie)',
     takeaways: [
       'AAKK Double-Suited Is The Highest-Equity Starting Hand In 4-Card PLO Because It Combines Top Set Potential, Double Nut Flush Draws, And Broadway Straight Coverage.',
-      'Even Against The Number One Starting Hand In PLO4, A Clean Double-Suited Rundown Like JT98 Retains 38.5% Raw Equity When Suits Are Unblocked.',
+      'Even Against The Number One Starting Hand In PLO4, A Clean Double-Suited Rundown Like JT98 Retains 38.4% Raw Equity When Suits Are Unblocked.',
       'At Low Stack-To-Pot Ratios (SPR Under 2.5), AAKKds Realizes Equity Easily By Getting All-In Preflop Or On Most Flops, Whereas JT98ds Prefers Deep Multiway Flops.',
     ],
     faqs: [
       {
-        q: 'Why Does JT98 Double-Suited Still Have Nearly 39% Equity Against AAKK Double-Suited?',
+        q: 'Why Does JT98 Double-Suited Still Have More Than 38% Equity Against AAKK Double-Suited?',
         a: 'In Pot-Limit Omaha Every Player Must Use Exactly Two Hole Cards, So JT98ds Generates Thousands Of Two-Pair, Straight, And Flush Combinations That Crack Single-Pair Aces.',
       },
       {
@@ -64,18 +65,18 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['As', 'Ah', 'Js', 'Jh'],
     villainCards: ['Kd', 'Kc', 'Qd', 'Qc'],
     boardCards: [],
-    heroEquityPct: 61.4,
-    villainEquityPct: 38.6,
+    heroEquityPct: 61.1,
+    villainEquityPct: 38.9,
     tiePct: 0.0,
-    equitySummary: 'AAJJds 61.4% Vs KKQQds 38.6% (0.0% Tie)',
+    equitySummary: 'AAJJds 61.1% Vs KKQQds 38.9% (0.0% Tie)',
     takeaways: [
-      'AAJJds Leads KKQQds 61.4% To 38.6% Because Aces Beat Both Kings And Queens At Showdown While Jacks Block Crucial Broadway Straight Runouts For Villain.',
-      'With Two Unblocked Live Pairs And Two Unblocked Flush Draws (Diamonds And Clubs), KKQQds Retains A Meaningful 38.6% Share Via Sets And Flushes.',
+      'AAJJds Leads KKQQds 61.1% To 38.9% Because Aces Beat Both Kings And Queens At Showdown While Jacks Block Crucial Broadway Straight Runouts For Villain.',
+      'With Two Unblocked Live Pairs And Two Unblocked Flush Draws (Diamonds And Clubs), KKQQds Retains A Meaningful 38.9% Share Via Sets And Flushes.',
       'Avoid Cold-4-Betting Naked KKQQ Into Tight Early-Position 3-Bet Ranges Heavily Weighted Toward Double-Suited Aces.',
     ],
     faqs: [
       {
-        q: 'Why Does KKQQds Retain 38.6% Equity Against AAJJds?',
+        q: 'Why Does KKQQds Retain 38.9% Equity Against AAJJds?',
         a: 'Because Both Pairs (Kings And Queens) Are Unblocked And Both Suits (Diamonds And Clubs) Are Live, KKQQds Spikes Sets And Clean Flushes Frequently Enough To Stay Competitive.',
       },
       {
@@ -102,14 +103,14 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['As', 'Ah', '9s', '8h'],
     villainCards: ['Kd', 'Qc', 'Jd', 'Tc'],
     boardCards: [],
-    heroEquityPct: 61.1,
-    villainEquityPct: 38.9,
+    heroEquityPct: 60.8,
+    villainEquityPct: 39.2,
     tiePct: 0.0,
-    equitySummary: 'AA98ds 61.1% Vs KQJTds 38.9% (0.0% Tie)',
+    equitySummary: 'AA98ds 60.8% Vs KQJTds 39.2% (0.0% Tie)',
     takeaways: [
       'KQJT Double-Suited Is The Strongest Non-Paired Rundown In PLO4 Because Almost Every Straight It Flops Is The Nut Straight.',
-      'AA98ds Gains Huge Synergy From Its Connected 9-8 Side Cards, Holding 61.1% Preflop Equity While Blocking Villain Straight Cards On Ten-High And Jack-High Flops.',
-      'In Deep-Stack 3-Bet Pots, KQJTds Over-Realizes Its 38.9% Raw Equity In Position Thanks To Nutted Two-Pair, Wrap, And Broadway Combo Draws.',
+      'AA98ds Gains Huge Synergy From Its Connected 9-8 Side Cards, Holding 60.8% Preflop Equity While Blocking Villain Straight Cards On Ten-High And Jack-High Flops.',
+      'In Deep-Stack 3-Bet Pots, KQJTds Over-Realizes Its 39.2% Raw Equity In Position Thanks To Nutted Two-Pair, Wrap, And Broadway Combo Draws.',
     ],
     faqs: [
       {
@@ -216,12 +217,12 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['Js', 'Ts', '9h', '8h'],
     villainCards: ['Ad', 'Ac', '7h', '2s'],
     boardCards: [],
-    heroEquityPct: 49.9,
-    villainEquityPct: 50.1,
+    heroEquityPct: 50.0,
+    villainEquityPct: 50.0,
     tiePct: 0.0,
-    equitySummary: 'JT98ds 49.9% Vs AA72r 50.1% (0.0% Tie)',
+    equitySummary: 'JT98ds 50.0% Vs AA72r 50.0% (0.0% Tie)',
     takeaways: [
-      'Clean Double-Suited Rundowns Like JT98ds Push Dry Rainbow Aces (AA72r) To A True 49.9% Versus 50.1% Coin Flip Preflop And Dominate Postflop Playability.',
+      'Clean Double-Suited Rundowns Like JT98ds Push Dry Rainbow Aces (AA72r) To A True 50.0% Versus 50.0% Coin Flip Preflop And Dominate Postflop Playability.',
       'Bottom-Gap Rundowns (Such As JT97) Outperform Top-Gap Rundowns (Such As J987) Because They Make Far More Nut Straights Rather Than Second-Best Straights.',
       'Play Double-Suited Rundowns Aggressively In Position And In Multiway Pots Where Implied Odds On Nut Wraps Are Massive.',
     ],
@@ -292,12 +293,12 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['As', 'Ah', 'Ks', 'Qh', 'Jc'],
     villainCards: ['Td', '9d', '8c', '7c', '6s'],
     boardCards: [],
-    heroEquityPct: 53.2,
-    villainEquityPct: 46.8,
+    heroEquityPct: 53.3,
+    villainEquityPct: 46.7,
     tiePct: 0.0,
-    equitySummary: 'AAKQJds 53.2% Vs T9876ds 46.8% (0.0% Tie)',
+    equitySummary: 'AAKQJds 53.3% Vs T9876ds 46.7% (0.0% Tie)',
     takeaways: [
-      'In 5-Card PLO Every Player Holds Ten Distinct Two-Card Combinations Instead Of Six, Compressing AAKQJds Versus T9876ds Down To 53.2% Against 46.8%.',
+      'In 5-Card PLO Every Player Holds Ten Distinct Two-Card Combinations Instead Of Six, Compressing AAKQJds Versus T9876ds Down To 53.3% Against 46.7%.',
       'Naked Aces Without Double Suits Or Connected Side Cards Collapse In Value In PLO5 And Must Not Blindly Stack Off Deep-Stacked.',
       'Premium PLO5 Aces Pair Pocket Aces With Double Nut Suits And Broadway Connectivity (Such As AAKQJds Or AAQJTds) To Keep Nut Redraws Live.',
     ],
@@ -330,19 +331,19 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['Ks', 'Qs', 'Jh', 'Th', '9d'],
     villainCards: ['Ad', 'Ac', '8c', '5s', '2h'],
     boardCards: [],
-    heroEquityPct: 50.3,
-    villainEquityPct: 49.7,
+    heroEquityPct: 50.4,
+    villainEquityPct: 49.6,
     tiePct: 0.0,
-    equitySummary: 'KQJT9ds 50.3% Vs Dry Aces 49.7% (0.0% Tie)',
+    equitySummary: 'KQJT9ds 50.4% Vs Dry Aces 49.6% (0.0% Tie)',
     takeaways: [
-      'A High Five-Card Double-Suited Rundown Like KQJT9ds Actually Edges Ahead (50.3% To 49.7%) Against Unconnected Single-Suited Aces Preflop In PLO5.',
+      'A High Five-Card Double-Suited Rundown Like KQJT9ds Actually Edges Ahead (50.4% To 49.6%) Against Unconnected Single-Suited Aces Preflop In PLO5.',
       'Five Consecutive High Cards Create Massive 17-Out To 20-Out Nut Wraps On Virtually Every Ten-High, Jack-High, Or Queen-High Flop.',
       'Beware Low Five-Card Rundowns Without Ace-High Suits In Multiway PLO5 Pots Because Second-Best Flushes And Bottom Straights Lose Big Stacks.',
     ],
     faqs: [
       {
         q: 'Can A Five-Card Rundown Beat Pocket Aces Preflop In PLO5?',
-        a: 'Yes. High Double-Suited Five-Card Rundowns Like KQJT9ds Edge Past 50% Preflop Equity (50.3% Vs 49.7%) Against Dry Or Disconnected Pocket Aces.',
+        a: 'Yes. High Double-Suited Five-Card Rundowns Like KQJT9ds Edge Past 50% Preflop Equity (50.4% Vs 49.6%) Against Dry Or Disconnected Pocket Aces.',
       },
       {
         q: 'What Is The Biggest Leak With Five-Card Rundowns In PLO5?',
@@ -444,13 +445,13 @@ export const PLO_MATCHUP_SPOTS = Object.freeze([
     heroCards: ['As', 'Ah', 'Ks', 'Qh', 'Jd'],
     villainCards: ['Ts', '9s', '8h', '7h', '6d'],
     boardCards: [],
-    heroEquityPct: 57.8,
-    villainEquityPct: 42.2,
+    heroEquityPct: 57.9,
+    villainEquityPct: 42.1,
     tiePct: 0.0,
-    equitySummary: 'PLO5 DS Aces 57.8% Vs 5-Card Rundown 42.2% (0.0% Tie)',
+    equitySummary: 'PLO5 DS Aces 57.9% Vs 5-Card Rundown 42.1% (0.0% Tie)',
     takeaways: [
       'Moving From 4 Cards To 5 Cards Expands Each Hand From 6 Two-Card Combos To 10 Two-Card Combos, A 67% Surge In Board-Connection Density.',
-      'Even When Double-Suited PLO5 Aces Dominate Both Flush Suits Of A Five-Card Rundown, Preflop Equity Compresses To 57.8% Versus 42.2% (And Closer When Suits Are Live).',
+      'Even When Double-Suited PLO5 Aces Dominate Both Flush Suits Of A Five-Card Rundown, Preflop Equity Compresses To 57.9% Versus 42.1% (And Closer When Suits Are Live).',
       'Winning PLO5 Players Shift Focus From Preflop High-Pair Dominance To Postflop Nut Advantage, Nut Flush Blockers, And Multi-Street Pot Control.',
     ],
     faqs: [

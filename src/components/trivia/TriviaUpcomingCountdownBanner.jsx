@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch } from '../../lib/authUtils';
+import TriviaReminderDock from './TriviaReminderDock';
 import {
     loadNightlySchedule,
     nightlyServerOffsetMs,
@@ -25,6 +26,7 @@ import {
  *   Trivia tournaments.
  * - Also alerts signed-in registered entrants when a live round (1..8) opens
  *   while they are browsing another Trivia page.
+ * - Floats above the footer and never moves the page (`TriviaReminderDock`).
  * - Shares `loadNightlySchedule` cache so mounting alongside existing banners
  *   costs zero duplicate schedule requests.
  */
@@ -108,6 +110,7 @@ export default function TriviaUpcomingCountdownBanner({
 
     if (openRoundAlert?.bannerVisible) {
         return (
+            <TriviaReminderDock>
             <aside
                 data-trivia-open-round-cross-banner="true"
                 aria-label="Active Tournament Round Open"
@@ -119,7 +122,6 @@ export default function TriviaUpcomingCountdownBanner({
                     justifyContent: 'space-between',
                     gap: '10px',
                     padding: '10px 14px',
-                    marginBottom: '12px',
                     borderRadius: '10px',
                     border: '1px solid #4ade80',
                     background: 'rgba(10, 28, 38, 0.96)',
@@ -179,6 +181,7 @@ export default function TriviaUpcomingCountdownBanner({
                     </button>
                 </div>
             </aside>
+            </TriviaReminderDock>
         );
     }
 
@@ -193,6 +196,7 @@ export default function TriviaUpcomingCountdownBanner({
     if (!model) return null;
 
     return (
+        <TriviaReminderDock>
         <aside
             data-trivia-upcoming-countdown-banner="true"
             data-upcoming-slot={model.slot}
@@ -206,7 +210,6 @@ export default function TriviaUpcomingCountdownBanner({
                 justifyContent: 'space-between',
                 gap: '10px',
                 padding: '10px 14px',
-                marginBottom: '12px',
                 borderRadius: '10px',
                 border: '1px solid #86daff',
                 background: 'rgba(10, 24, 41, 0.96)',
@@ -298,5 +301,6 @@ export default function TriviaUpcomingCountdownBanner({
                 </button>
             </div>
         </aside>
+        </TriviaReminderDock>
     );
 }

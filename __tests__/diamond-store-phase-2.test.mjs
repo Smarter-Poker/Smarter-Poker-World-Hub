@@ -47,8 +47,10 @@ test('traps and restores focus for every purchase and operator confirmation dial
   assert.match(page, /event\.key === 'Escape'/);
   assert.match(page, /dialog\.querySelectorAll/);
   assert.match(page, /returnFocusRef\.current\?\.focus\?\.\(\)/);
+  // The Diamond-for-VIP review dialog (pendingSpendDialogRef) left with the
+  // purchase on 2026-12-22: VIP is bought with money only.
+  assert.doesNotMatch(page, /pendingSpendDialogRef/);
   for (const dialogRef of [
-    'pendingSpendDialogRef',
     'pendingBankrollChallengeDialogRef',
     'clubShopDialogRef',
     'clubShopDeleteDialogRef',
@@ -56,8 +58,8 @@ test('traps and restores focus for every purchase and operator confirmation dial
     assert.match(page, new RegExp(`useDialogFocus\\([\\s\\S]{0,120}${dialogRef}`));
     assert.match(page, new RegExp(`ref=\\{${dialogRef}\\}[\\s\\S]{0,160}role="dialog"`));
   }
-  assert.equal((page.match(/role="dialog"/g) || []).length, 4);
-  assert.equal((page.match(/aria-modal="true"/g) || []).length, 4);
+  assert.equal((page.match(/role="dialog"/g) || []).length, 3);
+  assert.equal((page.match(/aria-modal="true"/g) || []).length, 3);
 });
 
 test('exposes rewards, club filters, fields, and status changes semantically', () => {

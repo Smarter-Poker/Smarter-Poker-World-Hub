@@ -45,7 +45,11 @@ test('the existing proxy negotiates exact Upswing source images honestly and pro
     assert.equal(valid.sentHeaders['Sec-Ch-Ua'], undefined);
     assert.equal(valid.res.headers['Content-Type'], 'image/jpeg');
     assert.deepEqual(valid.res.body, body);
-    for (const url of ['https://upswingpoker.com/article/', 'https://other.example/wp-content/uploads/story.jpg',
+    // 2026-12-26, alert 464113: the page itself was still asked for as Chrome and refused with 403.
+    const page = await request('https://upswingpoker.com/article/', 200, 'text/html');
+    assert.equal(page.sentHeaders['User-Agent'], 'SmarterPokerReader/1.0 (+https://smarter.poker)');
+    for (const disguise of ['Referer', 'Sec-Fetch-Dest', 'Sec-Ch-Ua']) assert.equal(page.sentHeaders[disguise], undefined);
+    for (const url of ['https://upswingpoker.com.evil.example/article/', 'https://other.example/wp-content/uploads/story.jpg',
         'https://upswingpoker.com.evil.example/wp-content/uploads/story.jpg', 'http://upswingpoker.com/wp-content/uploads/story.jpg']) {
         const other = await request(url);
         assert.match(other.sentHeaders['User-Agent'], /Mozilla/);

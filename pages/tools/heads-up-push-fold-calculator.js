@@ -379,7 +379,7 @@ export default function HeadsUpPushFoldCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Heads-Up Nash Ranges & Drill Short-Stack Spots Free"
-              description="Bookmark 1 To 20 BB Heads-Up Push And Call Charts And Practice 107 Free GTO Training Games."
+              description="Bookmark 1 To 20 BB Heads-Up Push And Call Charts And Practice 107 GTO Training Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/heads-up-push-fold-calculator&src=hu-push-fold"
               secondaryLabel="Sign In"

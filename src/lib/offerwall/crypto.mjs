@@ -33,6 +33,16 @@ export function bitlabsCallbackValid(fullUrl, secret) {
   return safeEqual(hmacHex('sha1', secret, signed), received);
 }
 
+/**
+ * Prime: SHA1 of the called URL without hash and shash, then the salt.
+ * https://docs.primeearn.com/integration/postbacks
+ */
+export function primeUrlHash(fullUrl, salt) {
+  const [base, search = ''] = String(fullUrl).split('?');
+  const kept = search.split('&').filter((part) => part && !/^s?hash(=|$)/.test(part)).join('&');
+  return createHash('sha1').update(`${kept ? `${base}?${kept}` : base}${salt}`).digest('hex');
+}
+
 /** TheoremReach entry and callback: URL-safe Base64 HMAC-SHA1 of the URL up to &hash=. */
 export function theoremReachHash(urlWithoutHash, secret) {
   const digest = createHmac('sha1', String(secret)).update(String(urlWithoutHash)).digest();
@@ -90,6 +100,30 @@ export function cpxWallHash(userId, secret) {
 /** Torox: md5(oid + "-" + user_id + "-" + placement key). */
 export function toroxPostbackHash(oid, userId, secret) {
   return md5Hex(`${oid}-${userId}-${secret}`);
+}
+
+/** Bradium: HMAC-SHA256 of `${t}.${rawBody}` keyed with the wall secret. */
+export function bradiumSignature(timestamp, rawBody, secret) {
+  return hmacHex('sha256', secret, `${timestamp}.${rawBody}`);
+}
+
+export function bradiumSignatureValid({ header, rawBody, secret, now = Date.now() } = {}) {
+  const parts = Object.fromEntries(
+    String(header || '')
+      .split(',')
+      .map((item) => item.trim().split('=', 2))
+      .filter((pair) => pair.length === 2),
+  );
+  const t = Number(parts.t);
+  const given = String(parts.v1 || '').trim().toLowerCase();
+  if (!secret || !given || !Number.isFinite(t)) return false;
+  if (Math.abs(Math.floor(Number(now) / 1000) - t) > 300) return false;
+  return safeEqual(bradiumSignature(t, String(rawBody || ''), secret), given);
+}
+
+/** PerkOX: HMAC-SHA256 of click_id|conversion_id|payout|status. */
+export function perkoxPostbackSignature({ clickId, conversionId, payout, status, secret }) {
+  return hmacHex('sha256', secret, `${clickId}|${conversionId}|${payout}|${status}`);
 }
 
 /**
@@ -182,19 +216,24 @@ export function timewallHash(userId, revenue, secret) {
   return sha256Hex(`${userId}${revenue}${secret}`);
 }
 
+function headerText(value) {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
 export function clientIp(req) {
   // Vercel sets x-vercel-forwarded-for and x-real-ip to the real client.
   // The leftmost x-forwarded-for value can be supplied by the caller, so the
   // rightmost hop is the one Vercel appended.
-  const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
-  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+  const vercelForwarded = headerText(req?.headers?.['x-vercel-forwarded-for']);
+  if (vercelForwarded) {
     const parts = vercelForwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[0] || '';
   }
-  const realIp = req?.headers?.['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
-  const forwarded = req?.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
+  const realIp = headerText(req?.headers?.['x-real-ip']);
+  if (realIp) return realIp;
+  const forwarded = headerText(req?.headers?.['x-forwarded-for']);
+  if (forwarded) {
     const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[parts.length - 1] || '';
   }
@@ -207,11 +246,15 @@ export function rapidoreachHashMatches(received, expected) {
   return safeEqual(left, right);
 }
 
+function normalizeIp(value) {
+  return String(value || '').trim().replace(/^\[|\]$/g, '').replace(/^::ffff:/i, '').toLowerCase();
+}
+
 export function ipAllowed(ip, allowlist) {
   if (!allowlist || allowlist.length === 0) return true;
-  const normalized = String(ip || '').replace(/^::ffff:/, '');
+  const normalized = normalizeIp(ip);
   return allowlist.some((entry) => {
-    const rule = String(entry).trim();
+    const rule = normalizeIp(entry);
     if (!rule) return false;
     if (rule.endsWith('##')) return normalized.startsWith(rule.slice(0, -2));
     if (rule.includes('/')) {

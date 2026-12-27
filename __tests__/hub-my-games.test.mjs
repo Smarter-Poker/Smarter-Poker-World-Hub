@@ -15,7 +15,7 @@ test('a held seat comes before everything, then the club, then a first club', ()
   assert.deepEqual(gamesStrip({ club, tables: 4, seats: 9, seat: { id: 't 1', name: 'NLH 1/2' } }, now),
     { kind: 'seat', main: { href: '/hub/club-arena/table/t%201', title: 'Back To Your Table', detail: 'NLH 1/2' } });
   const strip = gamesStrip({ club, tables: 4, seats: 1, freeBuy: { id: 'f1', startsAt: at(2026, 11, 22, 13, 30) } }, now);
-  assert.deepEqual(strip.main, { href: '/hub/club-arena/clubs/c1', title: 'KINGS CLUB', detail: '4 Tables · 1 Open Seat' });
+  assert.deepEqual(strip.main, { href: '/hub/club-arena/clubs/c1', title: 'KINGS CLUB', detail: '4 Tables · 1 Open Seat', brief: '4 Tables · 1 Open' });
   assert.deepEqual(strip.side, { href: '/hub/club-arena/tournaments/f1', title: 'Next Free Buy', detail: '1:30 PM' });
   assert.equal(gamesStrip({ club: null, tables: 0, seats: 0 }, now).kind, 'join');
 });

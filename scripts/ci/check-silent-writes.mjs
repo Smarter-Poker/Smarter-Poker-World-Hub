@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-silent-writes — the two bugs that were in every file of the /horses
+ * check-silent-writes — the two bugs that were in every file of the /admin
  * audit, hunted platform-wide.
  *
  * WHY THIS EXISTS
@@ -10,7 +10,7 @@
  *    { data: null, error: null }. Every route that checks only `if (error)`
  *    then reports success. The UI updates optimistically. Nothing was written.
  *
- *    In the /horses audit this had already produced: a review DELETE that
+ *    In the /admin audit this had already produced: a review DELETE that
  *    removed the row from the UI and filed an admin_audit_log entry for a
  *    deletion that never happened; a "Ticket Marked Resolved" toast on a
  *    ticket that stayed open; and horse edits that silently did nothing for

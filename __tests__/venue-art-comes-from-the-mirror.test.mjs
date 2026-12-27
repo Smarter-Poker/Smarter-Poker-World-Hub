@@ -66,7 +66,8 @@ test('the policy and the guard read the same list, so they cannot drift', () => 
 test('every venue art reader prefers the mirror', () => {
     const UTILS = read('src/components/poker-near-me/pnm-utils.js');
     assert.match(UTILS, /safeImageUrl\(venue\.logo_url\)/, 'the shared resolver guards its candidates');
-    assert.match(UTILS, /safeImageUrl\(venue\.profile_photo_url\)/);
+    assert.match(UTILS, /safeImageUrl\(venue\.host_venue_logo_url\)/);
+    assert.doesNotMatch(UTILS.slice(UTILS.indexOf('function getVenueLogoUrl'), UTILS.indexOf('function getVenueLogoFallback')), /profile_photo_url|avatar_url|cover_photo_url/);
 
     const MAP = read('src/components/poker-near-me/mapPresentation.js');
     assert.match(MAP, /safeImageUrl\(venue\?\.logo_url\)/, 'markers and popups build raw HTML, so they need it most');

@@ -168,6 +168,7 @@ function DataTable({ mode, model, bins, displayEUR }) {
 function BankrollTrendChart({
   entries = [],
   isLoading = false,
+  loadFailed = false,
   chartType = 'line',
   timeFilter = 'Last 30 Days',
   displayEUR = false,
@@ -225,7 +226,7 @@ function BankrollTrendChart({
       {isLoading ? (
         <p className={styles.empty}>Loading Ledger Results…</p>
       ) : !model.rows.length ? (
-        <p className={styles.empty}>No Data For This Period</p>
+        <p className={styles.empty}>{loadFailed ? 'Could Not Load This Period' : 'No Data For This Period'}</p>
       ) : (
         <>
           {noWedges ? (

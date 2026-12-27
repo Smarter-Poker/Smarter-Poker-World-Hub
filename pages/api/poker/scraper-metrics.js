@@ -56,21 +56,18 @@ export default async function handler(req, res) {
       .limit(500);
     const [
       bravoResult,
-      simulatorResult,
       pokeratlasResult,
       tournamentScheduleResult,
       seriesScraperResult,
       tourScraperResult,
     ] = await Promise.all([
       fetchSourceMetrics('bravo'),
-      fetchSourceMetrics('bravo-simulator'),
       fetchSourceMetrics('pokeratlas'),
       fetchSourceMetrics('tournament-schedule-daemon'),
       fetchSourceMetrics('series-scraper'),
       fetchSourceMetrics('tour-scraper'),
     ]);
     const error = bravoResult.error
-      || simulatorResult.error
       || pokeratlasResult.error
       || tournamentScheduleResult.error
       || seriesScraperResult.error
@@ -86,7 +83,6 @@ export default async function handler(req, res) {
       since,
       contract_version: '2026-09-06.2',
       bravo: buildScraperMetricBucket(bravoResult.data || []),
-      bravo_simulator: buildScraperMetricBucket(simulatorResult.data || []),
       pokeratlas: buildScraperMetricBucket(pokeratlasResult.data || []),
       tournament_schedule: buildScraperMetricBucket(tournamentScheduleResult.data || []),
       series_scraper: buildScraperMetricBucket(seriesScraperResult.data || []),

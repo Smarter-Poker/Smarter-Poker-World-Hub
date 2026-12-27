@@ -565,7 +565,8 @@ test('LAW 10: renderEmbedsMarkdown and renderToolsDirectoryMarkdown dynamically 
     OEMBED_CALCULATORS.length,
     '[LAW 10 VIOLATION] renderEmbedsMarkdown Embed URL count drifted from OEMBED_CALCULATORS'
   );
-  assert.equal(embedUrls.length, toolSlugs.length);
+  // The odds calculator page also has a PLO5 and a PLO6 widget (2026-12-23).
+  assert.equal(embedUrls.filter((u) => !u.includes('&game=')).length, toolSlugs.length);
 
   for (const badgeKey of Object.keys(BADGE_PRESETS)) {
     assert.ok(

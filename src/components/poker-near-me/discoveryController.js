@@ -1,3 +1,4 @@
+import { matchesBlinds } from '../../lib/poker-near-me/localDiscovery.mjs';
 /**
  * Pure route, filter, and persistence controller for Poker Near Me discovery.
  *
@@ -355,7 +356,7 @@ function gameName(game) {
 export function venueMatchesGameType(venue, gameType) {
   if (!gameType || gameType === 'all') return true;
   const games = venue?.games_offered || [];
-  if (!Array.isArray(games) || games.length === 0) return true;
+  if (!Array.isArray(games) || games.length === 0) return false;
   const hasNLH = games.some((game) => {
     const name = gameName(game);
     return name.includes('nlh') || name.includes('hold') || name.includes('holdem');
@@ -398,15 +399,9 @@ export function venueMatchesGameType(venue, gameType) {
 export function venueMatchesStakes(venue, stakes) {
   if (!stakes || stakes === 'all' || stakes === 'any') return true;
   const availableStakes = venue?.stakes_cash;
-  if (!Array.isArray(availableStakes) || availableStakes.length === 0) return true;
-  const has = (...needles) =>
-    availableStakes.some((stake) =>
-      needles.some((needle) => String(stake || '').includes(needle))
-    );
-  if (stakes === '$1/2') return has('1/2', '1/3');
-  if (stakes === '$2/5') return has('2/5');
-  if (stakes === '$5/10+') return has('5/10', '10/20', '25/50');
-  return true;
+  if (!Array.isArray(availableStakes) || availableStakes.length === 0) return false;
+  return availableStakes.some(value => matchesBlinds(value, stakes));
+
 }
 
 export function getCurrentDay(date = new Date()) {

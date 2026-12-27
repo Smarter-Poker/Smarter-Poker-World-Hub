@@ -40,17 +40,14 @@ test('a number that is not suppressed is texted', async () => {
     assert.deepEqual(r, { ok: true, id: 'SM2' });
 });
 
-test('the owner page is never held by the player suppression list', async () => {
+test('a text with no number goes to nobody, whatever phone is configured', async () => {
     const saved = { ...process.env };
-    Object.assign(process.env, TWILIO, { DIGEST_ALERT_PHONE: '+17085550199' });
-    let checked = false;
-    const r = await sendSms('page', {
-        suppressionCheck: async () => { checked = true; return true; },
-        fetchImpl: async () => ({ ok: true, json: async () => ({ sid: 'SM3' }) }),
-    });
+    Object.assign(process.env, TWILIO, { DIGEST_ALERT_PHONE: '+17085550199', MY_PHONE_NUMBER: '+17085550199' });
+    let called = false;
+    const r = await sendSms('page', { fetchImpl: async () => { called = true; return { ok: true, json: async () => ({ sid: 'SM3' }) }; } });
     process.env = saved;
-    assert.equal(checked, false);
-    assert.equal(r.ok, true);
+    assert.equal(called, false);
+    assert.deepEqual(r, { ok: false, error: 'No phone number' });
 });
 
 test('a verification code logs the provider verification id', () => {
@@ -142,17 +139,17 @@ test('importMarketingLeads skips carrier-suppressed phones without inserting the
     );
 });
 
-test('resolvePromoAudience excludes carrier-suppressed commander_members phones even when sms_delivery_receipts.to_number is blanked', async () => {
+test('resolvePromoAudience excludes carrier-suppressed phones even when sms_delivery_receipts.to_number is blanked', async () => {
     const tables = {
-        newsletter_subscribers: [],
+        newsletter_subscribers: [
+            { id: '1', email: 'sms:+15025550006', is_active: true },
+            { id: '2', email: 'sms:+15025550099', is_active: true },
+        ],
         notification_preferences: [],
         // Production trigger blanks to_number on 30006/30005 receipts; old reader missed these.
         sms_delivery_receipts: [{ to_number: null, status: 'undelivered', error_code: 30006 }],
         profiles: [],
-        commander_members: [
-            { id: '1', email: null, phone: '+15025550006' },
-            { id: '2', email: null, phone: '+15025550099' },
-        ],
+        commander_members: [],
         commander_onboarding_leads: [],
         commander_leads: [],
         commander_home_members: [],
@@ -160,7 +157,7 @@ test('resolvePromoAudience excludes carrier-suppressed commander_members phones 
     const makeQuery = (rows) => {
         const q = {
             select() { return q; },
-            eq() { return q; },
+            eq(column, value) { rows = rows.filter((r) => !(column in r) || r[column] === value); return q; },
             in() { return q; },
             or() { return q; },
             not() { return q; },
@@ -198,4 +195,31 @@ test('MFA SMS codes check carrier suppression and the send guard before sending'
     // 2026-12-19: second-factor codes are texted by Twilio, after guardSmsSend.
     assert.ok(src.indexOf('await guardSmsSend(') < src.indexOf('await sendTwilioCodeText('));
     assert.doesNotMatch(src, /from 'twilio'|messages\.create\(/);
+});
+
+test('every player-targeted sendSms caller passes sb explicitly so carrier suppression always runs on the service client', () => {
+    const callers = [
+        '../src/lib/acquisition/kingsClubAdOfferPayout.mjs',
+        '../src/lib/acquisition/kingsClubInviteOffers.mjs',
+        '../src/lib/playerAnnouncements/notice.mjs',
+        '../src/lib/promoCampaigns/dispatch.mjs',
+        '../src/lib/push/sms-backup.mjs',
+        '../src/lib/tournamentRelaunch/notice.mjs',
+        '../src/lib/welcomeBack/run.mjs',
+    ];
+    for (const rel of callers) {
+        const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+        // A template such as `key:${id}` inside the object does not end it.
+        const matches = [...src.matchAll(/sendSms\([^\n;]*,\s*\{((?:[^{}]|\$\{[^}]*\})*)\}\)/g)];
+        assert.ok(matches.length > 0, `${rel} should call sendSms with an options object`);
+        for (const m of matches) {
+            assert.match(m[1], /\bsb\b/, `${rel} sendSms call must pass sb explicitly: ${m[0]}`);
+        }
+    }
+});
+
+test('the critical pager has no way to text the owner', () => {
+    const src = readFileSync(new URL('../pages/api/cron/critical-pager.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /sendSms|ownerPhone|ALERT_PHONE|MY_PHONE_NUMBER/);
+    assert.match(src, /messageOwner\(sb, p\)/);
 });

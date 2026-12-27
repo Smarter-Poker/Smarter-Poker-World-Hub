@@ -68,6 +68,7 @@ test('Toke Tracker pricing copy no longer claims a blanket free forever offer', 
     'src/lib/seo/markdownIngestion.mjs',
     'src/content/seo/aiFanOutWave2Guides.mjs',
     'src/components/bankroll/toke/TokePublicLanding.jsx',
+    'src/content/product/facts/poker-dealer-toke-tracker.mjs',
   ];
   for (const rel of files) {
     const src = read(rel);
@@ -75,12 +76,15 @@ test('Toke Tracker pricing copy no longer claims a blanket free forever offer', 
       const start = src.indexOf('export function renderTokeTrackerMarkdown');
       const end = src.indexOf('export function renderPokerAiCoachMarkdown');
       const slice = src.slice(start, end);
-      assert.match(slice, /Free With Diamonds Or VIP/);
+      assert.match(slice, /toke\.price|toke\.answer|Free With Diamonds Or VIP/);
       assert.doesNotMatch(slice, /100% Free/);
     } else if (rel.includes('aiFanOutWave2Guides')) {
       const start = src.indexOf("'best-poker-dealer-toke-tracker-apps'");
       const slice = src.slice(start, start + 4000);
       assert.match(slice, /Free With Diamonds Or VIP/);
+    } else if (rel.includes('pages/api/ai/toke-tracker.js')) {
+      assert.match(src, /pricing: toke\.price/);
+      assert.match(read('src/content/product/facts/poker-dealer-toke-tracker.mjs'), /Free With Diamonds Or VIP/);
     } else {
       assert.match(src, /Diamonds Or VIP|TOKE_PRICING_SENTENCE/);
       assert.doesNotMatch(src, /100% Free Forever/);

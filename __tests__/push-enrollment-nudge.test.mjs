@@ -236,3 +236,11 @@ test('the test button enrolls this device first and the route judges this device
     const toggle = readFileSync(join(ROOT, 'src/components/notifications/PushNotificationToggle.jsx'), 'utf8');
     assert.match(toggle, /thisDeviceServerEnrolled\(supabase\)/, 'On means the server holds a live row for this device');
 });
+
+test('a brand-new account is asked after its first hand, not twenty seconds after landing', () => {
+    const accountCreatedAt = new Date(NOW - 10 * 60_000).toISOString();
+    assert.equal(decide({ moment: 'first_run', accountCreatedAt }).reason, 'waits_for_first_hand');
+    assert.equal(decide({ moment: 'first_hand', accountCreatedAt }).show, true);
+    assert.equal(decide({ moment: 'first_run', accountCreatedAt, now: NOW + 2 * 3600_000 }).show, true);
+    assert.equal(decide({ moment: 'first_run' }).show, true, 'an unknown age never silences the ask');
+});

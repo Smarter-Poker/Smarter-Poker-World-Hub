@@ -24,6 +24,7 @@ import {
   AUTHORS_AS_OF,
   AUTHORS_BASE_PATH,
   AUTHORS_URL,
+  RETIRED_AUTHOR_SLUGS,
   findAuthorBySlug,
   authorPath,
   renderAuthorDetailMarkdown,
@@ -270,6 +271,9 @@ export default function AuthorDetailPage({ author, allAuthors = [] }) {
 
 export async function getServerSideProps({ params, req, res, query }) {
   const rawSlug = String(params?.slug || '').replace(/\.md$/i, '');
+  if (Object.hasOwn(RETIRED_AUTHOR_SLUGS, rawSlug)) {
+    return { redirect: { destination: `${AUTHORS_BASE_PATH}/${RETIRED_AUTHOR_SLUGS[rawSlug]}`, permanent: true } };
+  }
   const author = findAuthorBySlug(rawSlug);
   if (!author) return { notFound: true };
 

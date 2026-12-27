@@ -10,7 +10,7 @@
  *   Body: none (ignored entirely).
  *   Auth, either one:
  *     - `Authorization: Bearer <supabase JWT>` for an operator holding
- *       avatars.generate (this is what the /horses UI sends), or
+ *       avatars.generate (this is what the /admin UI sends), or
  *     - `x-admin-secret: <ADMIN_ROUTE_SECRET>` for the cron caller. Compared
  *       with crypto.timingSafeEqual on equal-length buffers, so response
  *       latency does not leak the secret one byte at a time.

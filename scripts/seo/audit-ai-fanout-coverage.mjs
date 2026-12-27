@@ -37,7 +37,6 @@ export const AI_FANOUT_QUERY_MATRIX = [
   // Pillar 4: GTO Training Games & Solvers
   { pillar: 'P4 GTO Training', query: 'best free gto poker trainer online 2027', route: '/compare/best-free-gto-poker-trainers-2027', file: 'pages/compare/best-free-gto-poker-trainers-2027.js' },
   { pillar: 'P4 GTO Training', query: 'free gto wizard alternative reddit', route: '/compare/best-free-gto-wizard-alternatives', file: 'pages/compare/best-free-gto-wizard-alternatives.js' },
-  { pillar: 'P4 GTO Training', query: 'smarter poker vs gto nexus', route: '/compare/smarter-poker-vs-gto-nexus', file: 'pages/compare/smarter-poker-vs-gto-nexus.js' },
   { pillar: 'P4 GTO Training', query: 'smarter poker vs live poker theory', route: '/compare/smarter-poker-vs-live-poker-theory', file: 'pages/compare/smarter-poker-vs-live-poker-theory.js' },
 
   // Pillar 5: Zero-To-Hero Poker Academy

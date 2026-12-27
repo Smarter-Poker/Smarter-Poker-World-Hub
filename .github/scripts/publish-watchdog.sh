@@ -117,7 +117,7 @@ if [ -n "${VERCEL_TOKEN:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
     if [ "$MINE" = "none" ]; then
       DIAG="**Vercel has no deployment for \`$HEAD_SHORT\` at all.** The git integration did not fire for this commit. The most recent production deployment is \`$LATEST\`.
 
-A commit that Vercel never saw does not retry itself. Check the Vercel project's git connection, and check whether the commit author resolves to a team member — a commit Vercel cannot attribute goes to **BLOCKED** with no build logs at all (CLAUDE.md 2.2, CHECK 15)."
+A commit that Vercel never saw does not retry itself. Check the Vercel project's git connection, and check whether the commit author resolves to a team member — a commit Vercel cannot attribute goes to **BLOCKED** with no build logs at all (CLAUDE.md 2.2)."
     else
       DIAG="Vercel's deployment for \`$HEAD_SHORT\` is **$MINE**. The most recent production deployment is \`$LATEST\`."
     fi

@@ -14,6 +14,7 @@ import { useRouter } from 'next/router';
 import SharedSEOHead, {
   schemas,
   normalizeCanonicalUrl,
+  toJsonLdDocument,
 } from '@smarter-poker/commander-shared/components/seo/SEOHead';
 import { productOgImage } from '../../lib/seo/productOgImage';
 
@@ -41,7 +42,7 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'blind-structure-calculator': ['players', 'hours', 'stack', 'mins', 'ante'],
   'payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
   'tournament-payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
-  'poker-odds-calculator': ['game', 'board', 'hands'],
+  'poker-odds-calculator': ['game', 'board', 'dead', 'hands', 'h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
   'board-texture-analyzer': ['flop', 'scenario'],
   'm-ratio-calculator': ['stack', 'sb', 'bb', 'ante', 'players', 'avg'],
   'satellite-calculator': ['total', 'start', 'seats', 'val', 'rem', 'hero', 'bb'],
@@ -75,11 +76,30 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'home-game-director': ['players', 'buyin', 'rebuys', 'addons', 'stack', 'levelMins'],
 };
 
-export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
+export {
+  schemas,
+  toJsonLdDocument,
+  normalizeCanonicalUrl,
+} from '@smarter-poker/commander-shared/components/seo/SEOHead';
+
+/**
+ * Serialize JSON-LD safely for embedding inside an HTML <script type="application/ld+json">
+ * element. Escapes `<`, `>`, `&`, U+2028, and U+2029 as unicode escapes so
+ * user-authored strings containing `</script>` or `<!--` can never break out of `<head>`.
+ */
+export function serializeJsonLd(jsonLd) {
+  return JSON.stringify(toJsonLdDocument(jsonLd))
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
 
 export { PRODUCT_OG_IMAGES, productOgImage } from '../../lib/seo/productOgImage';
 
 import { ORGANIZATION_LISTINGS } from '../../lib/seo/listingProfiles.mjs';
+import { reviewerForPath, reviewerPerson } from '../../content/reviewers.mjs';
 
 export const ORGANIZATION_SAME_AS = [
   // Verified marketplace profiles of the company (src/lib/seo/listingProfiles.mjs).
@@ -204,8 +224,18 @@ function enrichArticleNodeImage(node, defaultImage, imageMetadata) {
     image: {
       '@type': 'ImageObject',
       url: fallbackUrl,
+      contentUrl: fallbackUrl,
       width: imageMetadata?.width || 1200,
       height: imageMetadata?.height || 630,
+      license: 'https://smarter.poker/terms',
+      acquireLicensePage: 'https://smarter.poker/terms',
+      creditText: 'Smarter.Poker',
+      copyrightNotice: 'Copyright Smarter Software Inc.',
+      creator: {
+        '@type': 'Organization',
+        '@id': 'https://smarter.poker/#organization',
+        name: 'Smarter.Poker',
+      },
     },
   };
 }
@@ -303,7 +333,7 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
   { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
   { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
-  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: 'FREE TO JOIN' },
   { prefix: '/daily-spot', tool: 'learn', statLabel: 'DAILY GTO SPOT', statValue: 'SOLVER QUIZ' },
   { prefix: '/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
   { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },
@@ -453,7 +483,7 @@ const EDITORIAL_ENRICHABLE_TYPES = new Set([
   'DefinedTerm',
 ]);
 
-function enrichEditorialNode(node, desk) {
+function enrichEditorialNode(node, desk, reviewed) {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
   const rawType = node['@type'];
   const types = Array.isArray(rawType) ? rawType : [rawType];
@@ -467,9 +497,8 @@ function enrichEditorialNode(node, desk) {
   };
 
   const next = { ...node };
-  if (!next.reviewedBy) {
-    next.reviewedBy = deskRef;
-  }
+  // A desk writes a page; only a named person who read it has reviewed it.
+  if (reviewed) next.reviewedBy = reviewerPerson(reviewed.reviewer);
   if (!next.author && !types.includes('DefinedTerm')) {
     next.author = deskRef;
   } else if (
@@ -495,21 +524,23 @@ export function enrichEditorialAuthorityJsonLd(jsonLd, routeInfo = {}) {
   if (!jsonLd) return jsonLd;
   const desk = resolveEditorialDeskEntity(routeInfo);
   if (!desk) return jsonLd;
+  const reviewed = reviewerForPath(routeInfo.canonical || routeInfo.pathname, routeInfo.reviewers);
   if (Array.isArray(jsonLd)) {
-    return jsonLd.map((node) => enrichEditorialNode(node, desk));
+    return jsonLd.map((node) => enrichEditorialNode(node, desk, reviewed));
   }
   if (typeof jsonLd === 'object' && Array.isArray(jsonLd['@graph'])) {
     return {
       ...jsonLd,
-      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk)),
+      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk, reviewed)),
     };
   }
-  return enrichEditorialNode(jsonLd, desk);
+  return enrichEditorialNode(jsonLd, desk, reviewed);
 }
 
 export default function SEOHead(props) {
   const { pathname, query: routerQuery } = useRouterSnapshot();
   let solvedSpotOgImage = null;
+  let sharedResultUrl = null;
   if (!props.ogImage && pathname && typeof pathname === 'string') {
     const cleanPath = pathname.split('?')[0].replace(/\/+$/, '');
     if (cleanPath.startsWith('/tools/')) {
@@ -529,6 +560,8 @@ export default function SEOHead(props) {
         }
         if (matched > 0) {
           solvedSpotOgImage = `https://smarter.poker/api/og/tool-card?${params.toString()}`;
+          params.delete('tool');
+          sharedResultUrl = `https://smarter.poker${cleanPath}?${params.toString()}`;
         }
       }
     }
@@ -885,13 +918,24 @@ export default function SEOHead(props) {
   const localizedOgLocale = isSpanishRoute ? 'es_ES' : isPortugueseRoute ? 'pt_BR' : null;
 
   return (
-    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd} {...(suppressDefaultHreflang ? { canonical: undefined, path: undefined } : {})}>
+    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={undefined} {...(suppressDefaultHreflang ? { canonical: undefined, path: undefined } : {})}>
+      {normalizedJsonLd && (
+        <script
+          key="seo-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(normalizedJsonLd) }}
+        />
+      )}
       {suppressDefaultHreflang && normalizedCanonical && (
         <>
           <link key="canonical" rel="canonical" href={normalizedCanonical} />
           <meta key="og-url" property="og:url" content={normalizedCanonical} />
         </>
       )}
+      {/* Facebook and LinkedIn preview whatever og:url names. Naming the bare tool
+          made a shared result show the tool's generic picture. The canonical
+          link stays on the tool, so a result is never its own search page. */}
+      {(sharedResultUrl || props.shareUrl) && <meta key="og-url" property="og:url" content={sharedResultUrl || props.shareUrl} />}
       {localizedOgLocale && <meta key="og-locale" property="og:locale" content={localizedOgLocale} />}
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}

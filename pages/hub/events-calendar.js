@@ -1,3 +1,4 @@
+import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * EVENTS CALENDAR — Unified Tournament Search Engine
  * ===================================================
@@ -148,6 +149,8 @@ const SORT_OPTIONS = [
 ];
 
 const DISTANCE_OPTIONS = [
+  { key: '150', label: '150 Miles' },
+  { key: '10', label: '10 Miles' },
   { key: '25',  label: '25 Miles' },
   { key: '50',  label: '50 Miles' },
   { key: '100', label: '100 Miles' },
@@ -800,7 +803,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const request = ++locationRequestRef.current;
     
     // Attempt to restore location from localStorage (poker-near-me shared state)
-    const saved = localStorage.getItem('pnm_last_location') || localStorage.getItem('sp-user-gps');
+    const saved = localStorage.getItem('sp-user-gps') || localStorage.getItem('pnm_last_location');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -816,7 +819,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             lng: Number(savedPoint.lng),
             label: parsed.location || parsed.label || 'My Location'
           });
-          setDistance(parsed.radius || parsed.distance || '50');
+          setDistance(String(savedDiscovery()?.radius || parsed.radius || parsed.distance || 50));
           return;
         }
       } catch (error) {
@@ -1926,9 +1929,11 @@ const styles = `
     white-space: nowrap;
     touch-action: manipulation;
     border: 3px solid transparent;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+    outline: var(--sd-body-outline);
+    outline-offset: var(--sd-body-offset);
     background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
-    border-radius: 0;
+    border-radius: var(--sd-body-radius, 0);
     box-shadow: none;
     color: #f2f7ff;
   }
@@ -1939,9 +1944,11 @@ const styles = `
   .loc-submit {
     color: #f4f7fb;
     border: 3px solid transparent;
-    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch);
+    outline: var(--sd-body-outline);
+    outline-offset: var(--sd-body-offset);
     background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
-    border-radius: 0;
+    border-radius: var(--sd-body-radius, 0);
     box-shadow: none;
     color: #ffffff;
   }
@@ -1975,17 +1982,21 @@ const styles = `
     padding: 0 clamp(28px, 8%, 52px);
     color: var(--ec-silver);
     border: 3px solid transparent;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+    outline: var(--sd-body-outline);
+    outline-offset: var(--sd-body-offset);
     background: #06111d padding-box;
-    border-radius: 0;
+    border-radius: var(--sd-body-radius, 0);
     box-shadow: none;
   }
 
   body.world-poker-near-me .ec-page .pnm-location-pill {
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: #06111d padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
   }
 
@@ -2089,9 +2100,11 @@ const styles = `
     min-height: 48px;
     padding: 0 clamp(24px, 8%, 48px) !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: #06111d padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
   }
 
@@ -2141,9 +2154,11 @@ const styles = `
     padding: 0 12px !important;
     color: var(--ec-silver) !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
     color: #f2f7ff !important;
   }
@@ -2152,9 +2167,11 @@ const styles = `
   body.world-poker-near-me .ec-page .ec-day-tab.ec-day-tab[aria-pressed='true'] {
     color: #f4f7fb !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
     color: #ffffff !important;
   }
@@ -2207,9 +2224,11 @@ const styles = `
     color: #eef5fb !important;
     font-size: 16px !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
     color: #f2f7ff !important;
   }
@@ -2763,9 +2782,11 @@ const styles = `
   body.world-poker-near-me .loc-modal .loc-input {
     padding: 0 10% !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: #06111d padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
   }
 
@@ -2776,9 +2797,11 @@ const styles = `
   body.world-poker-near-me .loc-modal .loc-select {
     padding: 0 14% !important;
     border: 3px solid transparent !important;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+    border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch) !important;
+    outline: var(--sd-body-outline) !important;
+    outline-offset: var(--sd-body-offset) !important;
     background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box !important;
-    border-radius: 0 !important;
+    border-radius: var(--sd-body-radius, 0) !important;
     box-shadow: none !important;
     color: #f2f7ff !important;
   }

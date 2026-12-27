@@ -416,7 +416,7 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=poker-rooms-by-game`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(canonicalPath)}`}
-            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
 

@@ -26,7 +26,7 @@ test('same-account new generation invalidates an in-flight default write',async(
 test('unknown context refuses ordinary dispatch but explicit initial policy identity can bootstrap',async()=>{const h=await fetchHarness({ready:false});try{await assert.rejects(()=>h.fetcher('/write',{method:'POST'}),/Operator/);assert.equal(h.calls.length,0);await h.fetcher('/api/horses/operator-admin?section=policy',{expectedOperatorId:actor,isCurrent:()=>true});assert.equal(h.calls.length,1);}finally{await h.close();}});
 test('explicit bootstrap identity rejects a mismatched transport subject',async()=>{const h=await fetchHarness({ready:false});try{h.change();await assert.rejects(()=>h.fetcher('/policy',{expectedOperatorId:actor,isCurrent:()=>true}),/account/);assert.equal(h.calls.length,0);}finally{await h.close();}});
 test('mounted Horses auth subscription clears old operator on direct different-user SIGNED_IN',async()=>{
- const source=load('pages/horses/index.js');
+ const source=load('pages/admin/index.js');
  const start=source.indexOf('    let subscriptionAlive = true;') >= 0 ? source.indexOf('    let subscriptionAlive = true;') : source.indexOf('    const { data } = supabase.auth.onAuthStateChange('), end=source.indexOf('\n\n  useEffect(() => {\n    if (!user?.id)',start);
  assert.ok(start>=0&&end>start);
  const effect=source.slice(start,end).replace(/\n  \}, \[[^\]]*\]\);\s*$/,'');
@@ -41,7 +41,7 @@ test('mounted Horses auth subscription clears old operator on direct different-u
 test('ready context without an operator identity refuses ordinary dispatch',async()=>{const h=await fetchHarness();try{h.nullActor();await assert.rejects(()=>h.fetcher('/write',{method:'POST'}),/Operator/);assert.equal(h.calls.length,0);}finally{await h.close();}});
 
 test('queued account switch does not read or apply policy after subscription unmount',async()=>{
- const source=load('pages/horses/index.js');
+ const source=load('pages/admin/index.js');
  const start=source.indexOf('    let subscriptionAlive = true;'),end=source.indexOf('\n\n  useEffect(() => {\n    if (!user?.id)',start);
  const effect=source.slice(start,end).replace(/\n  \}, \[[^\]]*\]\);\s*$/,'');
  let callback,queued,reads=0,writes=0,view;

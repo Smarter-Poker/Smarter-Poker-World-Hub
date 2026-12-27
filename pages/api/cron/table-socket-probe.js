@@ -21,7 +21,14 @@
  *   3. `new WebSocket(wss://.../ws/table/<id>?v=1, ['bearer', <jwt>])`
  *                                                        (the engine's upgrade)
  *   4. wait for the first SNAPSHOT frame                 (TableStateHub)
- *   5. close it, sign out `{ scope: 'local' }`
+ *   5. keep it open until the table moves (a DELTA or a newer SNAPSHOT)
+ *   6. close it, sign out `{ scope: 'local' }`
+ *
+ * Since 2026-12-25 it is the all-day player check: between 1 and 3 it also
+ * reads the client players are given, accepts that client's terms, opens the
+ * lobby, and asks the seat door for a seat it must refuse (src/lib/playerCheck.mjs
+ * says why, and why no seat is taken). Those four steps pause from 04:00 to
+ * 06:00 Chicago; the original steps never do.
  *
  * Step 3 is the whole point and it is why this could not be a `fetch`. The
  * upgrade runs code no HTTP request touches: the protocol-version gate
@@ -79,6 +86,14 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isDedicatedProbeAccount } from '../../../src/lib/probeIdentity';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
+import {
+  acceptPublishedTerms,
+  alreadyCoveredByLaterTerms,
+  askForASeat,
+  inClosedWindow,
+  openLobby,
+  readPublishedClient,
+} from '../../../src/lib/playerCheck.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -96,6 +111,13 @@ export const PROBE_PROTOCOL_VERSION = 1;
 
 /** How long the whole socket phase may take before we call it a failure. */
 export const SOCKET_TIMEOUT_MS = 15_000;
+
+/**
+ * After the first SNAPSHOT, how long a dealing table may show nothing new. A
+ * live table took up to 8.8 s in its first ten runs (one player thinking), so 25
+ * leaves room; the other steps take about 3 s of the 60 this function has.
+ */
+export const MOVE_TIMEOUT_MS = 25_000;
 
 /**
  * Close codes this probe knows by name. Kept beside the runbook section that
@@ -132,6 +154,14 @@ function getAnon() {
   if (!url || !key) return null;
   _anon = createClient(url, key, { auth: { persistSession: false } });
   return _anon;
+}
+
+/** Every read and call the signed-in player makes, under the player's own session. */
+function getPlayer(token) {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
 }
 
 /** Ops email. Mirrors login-probe's block, same reasoning. */
@@ -196,7 +226,7 @@ export async function pickProbeTable(admin, viewerId) {
  * carries the bearer token, so this is the client's code path and not an
  * imitation of it.
  */
-export function openTableSocket(engineBase, tableId, token, timeoutMs = SOCKET_TIMEOUT_MS) {
+export function openTableSocket(engineBase, tableId, token, timeoutMs = SOCKET_TIMEOUT_MS, moveTimeoutMs = MOVE_TIMEOUT_MS) {
   return new Promise((resolve) => {
     const url = `${engineBase.replace(/^http/, 'ws')}/ws/table/${tableId}?v=${PROBE_PROTOCOL_VERSION}`;
     const startedAt = Date.now();
@@ -240,7 +270,7 @@ export function openTableSocket(engineBase, tableId, token, timeoutMs = SOCKET_T
       resolve(result);
     };
 
-    const timer = setTimeout(() => {
+    let timer = setTimeout(() => {
       // Two OUTCOMES, written as two literals rather than one ternary, because
       // an outcome hidden inside an expression is one the registry scan cannot
       // see - which is how the audit's first version of that law passed while
@@ -265,9 +295,17 @@ export function openTableSocket(engineBase, tableId, token, timeoutMs = SOCKET_T
         type = 'unparseable';
       }
       if (result.frames_seen.length < 8) result.frames_seen.push(type);
-      if (type === 'SNAPSHOT') {
+      if (type === 'SNAPSHOT' && !result.snapshot) {
         result.snapshot = true;
         result.snapshot_ms = Date.now() - startedAt;
+        // The felt arrived. Now the table must MOVE: a snapshot of a frozen
+        // table looks the same as a snapshot of a live one.
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          finish('table_not_moving', `the table showed nothing new within ${moveTimeoutMs}ms`);
+        }, moveTimeoutMs);
+      } else if (result.snapshot && (type === 'DELTA' || type === 'SNAPSHOT')) {
+        result.moved_ms = Date.now() - startedAt;
         finish('ok');
       }
     };
@@ -284,7 +322,7 @@ export function openTableSocket(engineBase, tableId, token, timeoutMs = SOCKET_T
       result.close_name = CLOSE_CODES[result.close_code] || 'unknown';
       if (settled) return;
       if (result.snapshot) {
-        finish('ok');
+        finish('closed_while_watching', `closed ${result.close_code} after the felt arrived and before the table moved`);
         return;
       }
       // Everything below is a socket that died before the felt arrived. The
@@ -325,6 +363,8 @@ export const PROBE_OUTCOMES = Object.freeze([
   'no_snapshot',
   'handshake_timeout',
   'closed_before_snapshot',
+  'table_not_moving',
+  'closed_while_watching',
   'refused',
   'auth_refused',
   'table_not_found',
@@ -471,6 +511,36 @@ async function handler(req, res) {
     steps.login.ok = true;
     signedIn = true;
 
+    // ── The published client and its terms ─────────────────────────────────
+    const doors = !inClosedWindow();
+    const door = async (name, work) => {
+      steps[name] = { started_at: Date.now() };
+      try {
+        const evidence = await work();
+        steps[name].ok = true;
+        for (const key of ['terms_revision', 'release', 'http_status', 'skipped']) {
+          if (evidence?.[key] !== undefined) steps[name][key] = evidence[key];
+        }
+        return evidence;
+      } catch (err) {
+        steps[name].ok = false;
+        steps[name].error = err?.message || String(err);
+        throw new Error(`${name}: ${steps[name].error}`);
+      } finally {
+        steps[name].duration_ms = Date.now() - steps[name].started_at;
+      }
+    };
+    if (doors) {
+      const client = await door('published_client', () => readPublishedClient());
+      await door('accept_terms', async () => {
+        const revision = client.terms_revision;
+        const player = getPlayer(ld.session.access_token);
+        if (await alreadyCoveredByLaterTerms({ player, playerId: ld.user.id, revision }))
+          return { skipped: 'this player already accepted later terms, so the client does not ask' };
+        return acceptPublishedTerms({ token: ld.session.access_token, revision });
+      });
+    }
+
     // ── Step 2: find a table that is dealing ───────────────────────────────
     steps.pick_table = { started_at: Date.now() };
     const tableId = await pickProbeTable(admin, ld.user.id);
@@ -499,6 +569,7 @@ async function handler(req, res) {
           details: skipped,
         });
         if (hbErr) console.warn('[table-socket-probe] heartbeat insert failed:', hbErr.message);
+        res.cronRunSkipped = true;
         return res.status(200).json(skipped);
       }
       // NOT a "skip". Every condition in that function mirrors a gate the
@@ -514,6 +585,13 @@ async function handler(req, res) {
       throw new Error(`pick-table: ${steps.pick_table.error}`);
     }
     steps.pick_table.ok = true;
+
+    // ── The lobby and the seat door, as this player ────────────────────────
+    if (doors) {
+      const player = getPlayer(ld.session.access_token);
+      const table = await door('lobby', () => openLobby({ player, tableId }));
+      await door('seat_door', () => askForASeat({ player, playerId: ld.user.id, table }));
+    }
 
     // ── Step 3 + 4: a real socket, and the felt ────────────────────────────
     const engineBase = (process.env.ENGINE_URL || 'https://engine.smarter.poker').trim().replace(/\/$/, '');
@@ -539,6 +617,7 @@ async function handler(req, res) {
         details: skipped,
       });
       if (hbErr) console.warn('[table-socket-probe] heartbeat insert failed:', hbErr.message);
+      res.cronRunSkipped = true;
       return res.status(200).json(skipped);
     }
 
@@ -568,6 +647,7 @@ async function handler(req, res) {
           `Error:   ${failure.error}\n\n` +
           'Runbook: club-arena/docs/runbooks/tables-say-reconnecting.md\n'
       );
+      res.cronFailureReason = `step socket: ${failure.error}`;
       return res.status(503).json(failure);
     }
 
@@ -607,6 +687,7 @@ async function handler(req, res) {
         details: skipped,
       });
       if (hbErr) console.warn('[table-socket-probe] heartbeat insert failed:', hbErr.message);
+      res.cronRunSkipped = true;
       return res.status(200).json(skipped);
     }
 
@@ -633,6 +714,7 @@ async function handler(req, res) {
         `Steps: ${JSON.stringify(steps, null, 2)}\n\n` +
         'Runbook: club-arena/docs/runbooks/tables-say-reconnecting.md\n'
     );
+    res.cronFailureReason = `step ${failure.failed_step}: ${failure.error}`;
     return res.status(503).json(failure);
   }
 }

@@ -452,7 +452,7 @@ export default function SmarterMiniGtoDrill({
         ? `You Played ${selectedAction} With ${heroHandLabel} From ${spot.heroPosition}. Create Your Free Account To Unlock All 107 Solver Drills And Track EV Accuracy.`
         : 'Create Your Free Smarter.Poker Account In 10 Seconds To Play All 107 GTO Games, Save Ranges & Track Your Leaks.',
       benefits: [
-        '100% Free Forever - Zero Credit Card Required',
+        'Free Account, No Card Needed',
         '107 Interactive GTO Cash & Tournament Training Games',
         'Instant Solver Frequency Grading & EV Loss Analytics',
       ],

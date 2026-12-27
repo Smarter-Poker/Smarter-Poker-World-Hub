@@ -349,6 +349,7 @@ describe('Law 13: Daily Meta OAuth Canary (OpenClaw) & Playwright E2E Gate', () 
           text: async () => '<title>Log into Facebook</title>',
         };
       }
+      if (/facebook-(data-deletion|deauthorize)$/.test(url)) return new Response('{}', { status: 400 });
       if (url.endsWith('/data-deletion')) {
         return { status: 200, ok: true, headers: new Headers(), text: async () => '<h1>Data Deletion</h1>' };
       }
@@ -367,6 +368,13 @@ describe('Law 13: Daily Meta OAuth Canary (OpenClaw) & Playwright E2E Gate', () 
     assert.deepEqual(okRes.warnings, []);
     assert.equal(okRes.graphApiVersion, 'v25.0');
 
+    // Production on 2026-12-25: the page answers 200 and the callback behind it 503.
+    const noSecret = await runMetaOAuthCanary({
+      fetchImpl: async (url, init) => (/facebook-data-deletion$/.test(url) ? new Response('{}', { status: 503 }) : healthyFetch(url, init)),
+    });
+    assert.equal(noSecret.checks.dataDeletionStatus, 200);
+    assert.deepEqual(noSecret.failures, ['data_deletion_callback_cannot_check_signatures']);
+
     const brokenFetch = async (url) => {
       if (url.includes('/auth/v1/authorize')) {
         return {
@@ -384,6 +392,7 @@ describe('Law 13: Daily Meta OAuth Canary (OpenClaw) & Playwright E2E Gate', () 
           text: async () => 'App not active. This app is not accessible right now.',
         };
       }
+      if (/facebook-(data-deletion|deauthorize)$/.test(url)) return new Response('{}', { status: 400 });
       if (url.endsWith('/data-deletion')) {
         return { status: 500, ok: false, headers: new Headers(), text: async () => '' };
       }

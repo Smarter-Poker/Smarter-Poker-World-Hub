@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
+import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import r5 from '../../src/components/tools/ToolPagesR5.module.css';
@@ -371,6 +373,19 @@ function RakeCalculatorPage({
           ctaLabel="Save Rake Spot Free"
           summaryText={`$${metrics.safeBb} BB Live Cash: Estimated Drop Rake $${metrics.hourlyPotRakeDollars}/Hr Vs Timed Seat $${metrics.hourlyTimeChargeDollars}/Hr (${metrics.cheaperModel})`}
           redirectPath={canonicalPath}
+        />
+        <SmarterShareableResultCard
+          path="/tools/rake-calculator"
+          campaignSlug="rake-calculator"
+          title="Share This Live Cash Rake Comparison With Your Poker Group"
+          shareText="Compare Live Cash Game Pot Rake Vs Timed Seat Charges On Smarter.Poker!"
+          ctaLabel="Save Rake Spots & Get 500 Free Diamonds"
+        />
+        <SmarterExitIntentOffer
+          context="tools-rake-calculator"
+          redirectPath={canonicalPath}
+          headline="Before You Go: Save Room Rake Comparisons & 500 Free Diamonds"
+          subline="Create Your Free Account To Save Live Rake Comparisons, Track Rooms & Join KINGS CLUB."
         />
         <SmarterAccountUnlockGate
           variant="calculator-pro"

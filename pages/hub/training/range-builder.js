@@ -1021,7 +1021,7 @@ export default function RangeBuilder() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Create Free Account To Save Custom Ranges & Track Skill Tree Mastery"
-          description="Save Your Custom 13x13 Preflop Ranges, Review Practice Sessions By Position, And Unlock All 107 Free GTO Training Games."
+          description="Save Your Custom 13x13 Preflop Ranges, Review Practice Sessions By Position, And Try All 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training/range-builder&src=range-builder"
           secondaryLabel="Sign In"

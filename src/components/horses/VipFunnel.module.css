@@ -1,0 +1,433 @@
+/*
+ * VIP Funnel on #SMARTERDESIGN: the same approved chrome rims, cobalt and inks
+ * as the VIP kit (src/components/vip/VipKit.module.css). chrome-readout is one
+ * section, chrome-stat a readout well, chrome-row a control. Every word and
+ * figure is live text. White, silver and ice blue; red only for a miss.
+ *
+ * No class or file name here may contain Card or Panel: the operator shell
+ * (OperatorConsoleShell.module.css .stage) paints a plate behind every element
+ * whose class name does, and a CSS module's file name is part of its classes.
+ */
+.page {
+  --vf-text: #f2f7ff;
+  --vf-silver: #bdd0e2;
+  --vf-ice: #86daff;
+  --vf-line: #3d5771;
+  --vf-type: var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  --vf-body: var(--font-inter), Arial, sans-serif;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--vf-text);
+  font-family: var(--vf-body);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ── Reading time and refresh ── */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.asOf {
+  min-width: 0;
+  color: var(--vf-silver);
+  font: 600 14px/1.35 var(--vf-body);
+}
+.refresh {
+  flex: none;
+  min-width: 120px;
+  min-height: 46px;
+  padding: 6px 18px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+  border-radius: 0;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+  color: #fff;
+  font: 800 17px/1.1 var(--vf-type);
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px #001230;
+  cursor: pointer;
+}
+.refresh:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.89);
+}
+.refresh:disabled {
+  cursor: progress;
+  filter: grayscale(0.6) brightness(0.72);
+}
+.refresh:focus-visible,
+.weekItem summary:focus-visible {
+  outline: 2px solid #9ee3ff;
+  outline-offset: 2px;
+}
+.error {
+  padding: 13px 15px;
+  border: 1px solid #ff8a93;
+  background: linear-gradient(155deg, #3a1420, #17070d);
+  box-shadow: inset 0 1px rgb(255 255 255 / 18%), 0 12px 24px rgb(0 0 0 / 55%);
+  font: 600 14px/1.45 var(--vf-body);
+}
+
+/* ── One section ── */
+.frame {
+  min-width: 0;
+  padding: 12px;
+  border: 6px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  box-shadow: 0 18px 34px rgb(0 0 0 / 72%);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin-bottom: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #0009;
+  box-shadow: 0 1px rgb(134 218 255 / 22%);
+}
+.title {
+  margin: 0;
+  color: #f3f7fc;
+  font: italic 800 clamp(1.35rem, 5.4vw, 1.8rem) / 1.08 var(--vf-type);
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 3px #020911, 0 0 8px #061321;
+}
+.aside {
+  color: var(--vf-ice);
+  font: 700 14px/1.3 var(--vf-type);
+  letter-spacing: 0.03em;
+}
+
+/* ── A readout well ── */
+.well,
+.reasons {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 10px 13px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(70 140 205 / 30%), transparent 62%),
+    linear-gradient(155deg, #1b3550 0%, #0b1c2c 48%, #040b13 92%);
+  box-shadow: inset 0 3px 12px rgb(0 0 0 / 85%), 0 8px 16px rgb(0 0 0 / 45%);
+  text-align: center;
+}
+.label {
+  color: var(--vf-silver);
+  font: 700 15px/1.18 var(--vf-type);
+  letter-spacing: 0.02em;
+}
+.figure {
+  display: block;
+  background: linear-gradient(180deg, #fff 8%, #d9e8f5 44%, #87a6c0 58%, #eef6fd 90%);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 85%));
+  font: 800 46px/1 var(--vf-type);
+  letter-spacing: -0.01em;
+}
+.unmeasured {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  color: var(--vf-ice);
+  font: 700 19px/1.12 var(--vf-type);
+}
+.note {
+  margin: 0;
+  color: var(--vf-silver);
+  font: 500 12.5px/1.4 var(--vf-body);
+}
+.step {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #1981ec, #07377e);
+  box-shadow: 0 0 0 1px #09121c, 0 0 0 2px #92aac0, 0 2px 5px #000;
+  color: #fff;
+  font: 800 13px/1 var(--vf-type);
+}
+.exit .figure {
+  font-size: 38px;
+}
+
+.stages,
+.exits,
+.checkouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.stages > :first-child,
+.reasons,
+.checkouts > :first-child {
+  grid-column: 1 / -1;
+}
+.exits {
+  margin-top: 10px;
+}
+.reasonList {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reasonList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--vf-line);
+  font: 600 15px/1.3 var(--vf-body);
+  text-align: left;
+}
+
+/* ── The free week's target ── */
+.target {
+  display: grid;
+  gap: 14px;
+}
+.targetRead {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(70 140 205 / 34%), transparent 62%),
+    linear-gradient(155deg, #1b3550 0%, #0b1c2c 48%, #040b13 92%);
+  box-shadow: inset 0 3px 12px rgb(0 0 0 / 85%);
+  text-align: center;
+}
+.targetFigure {
+  color: #fff;
+  font: 800 54px/1 var(--vf-type);
+  text-shadow: 0 2px 2px #000, 0 0 18px rgb(45 157 255 / 45%);
+}
+.targetPending {
+  color: var(--vf-ice);
+  font: 800 27px/1.1 var(--vf-type);
+  text-shadow: 0 2px 2px #000;
+}
+.met { color: var(--vf-ice); font: 700 16px/1.2 var(--vf-type); }
+.missed { color: #ff8a93; font: 700 16px/1.2 var(--vf-type); }
+.targetBody {
+  align-self: center;
+  min-width: 0;
+}
+.targetRule {
+  margin: 0 0 12px;
+  font: 700 18px/1.3 var(--vf-type);
+}
+.gauge {
+  position: relative;
+  height: 18px;
+  border: 1px solid #92aac0;
+  background: linear-gradient(180deg, #02060b, #0d2033);
+  box-shadow: inset 0 3px 7px #000, 0 1px rgb(255 255 255 / 14%);
+}
+.gaugeFill {
+  position: absolute;
+  inset: 2px auto 2px 0;
+  background: linear-gradient(180deg, #7cc4ff, #1981ec 40%, #07377e);
+  box-shadow: 0 0 12px rgb(58 160 255 / 75%);
+}
+.gaugeMark {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: calc(50% - 2px);
+  width: 4px;
+  background: linear-gradient(180deg, #fff, #9fb6ca);
+  box-shadow: 0 0 0 1px #09121c, 0 0 10px rgb(134 218 255 / 80%);
+}
+.gaugeScale {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin: 9px 0 8px;
+  color: var(--vf-silver);
+  font: 700 13px/1.2 var(--vf-type);
+}
+.gaugeScale :last-child { text-align: right; }
+
+/* ── Weeks: cards on a phone, one table on a desktop ── */
+.tableWell { display: none; }
+.weekList {
+  display: grid;
+  gap: 10px;
+}
+.weekItem {
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: linear-gradient(180deg, #1c344b, #0d1d2d 46px, #06101a);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 45%);
+}
+.weekItem summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  padding: 11px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.weekItem summary::-webkit-details-marker { display: none; }
+.weekName {
+  position: relative;
+  grid-column: 1 / -1;
+  padding-right: 24px;
+  font: 800 18px/1.2 var(--vf-type);
+  text-shadow: 0 1px 2px #000;
+}
+.weekName::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--vf-ice);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.weekItem[open] .weekName::after {
+  top: 9px;
+  transform: rotate(225deg);
+}
+.weekPeek {
+  color: var(--vf-silver);
+  font: 600 14px/1.3 var(--vf-body);
+}
+.weekPeek b { color: #fff; }
+.weekRows {
+  margin: 0;
+  padding: 0 12px 10px;
+}
+.weekRows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgb(61 87 113 / 70%);
+  font: 600 15px/1.3 var(--vf-body);
+}
+.weekRows dt { color: var(--vf-silver); }
+.weekRows dd { margin: 0; text-align: right; }
+.weekRows .subRow { padding-left: 14px; font-size: 14px; }
+.weekRows .weekSplit { padding-top: 14px; }
+.weekRows .weekSplit dt {
+  color: var(--vf-ice);
+  font: 800 16px/1.2 var(--vf-type);
+}
+.pendingText { color: var(--vf-ice); font-size: 14px; }
+
+.method {
+  display: grid;
+  gap: 12px 26px;
+  margin: 0;
+}
+.method dt {
+  margin-bottom: 3px;
+  color: var(--vf-ice);
+  font: 700 16px/1.25 var(--vf-type);
+}
+.method dd {
+  margin: 0;
+  color: var(--vf-silver);
+  font: 500 14px/1.5 var(--vf-body);
+}
+
+@media (min-width: 760px) {
+  .page { gap: 20px; }
+  .frame { padding: 16px 18px 18px; }
+  .stages { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stages > :first-child,
+  .checkouts > :first-child { grid-column: auto; }
+  .step { position: absolute; top: 8px; left: 8px; }
+  .stages .label { padding-inline: 26px; }
+  .exits { grid-template-columns: 1fr 1fr 2fr; }
+  .reasons { grid-column: auto; }
+  .checkouts { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .target { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 24px; }
+  .method { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1180px) {
+  .weekList { display: none; }
+  .tableWell {
+    display: block;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+    background: linear-gradient(180deg, #0d2033, #050d16);
+    box-shadow: inset 0 3px 12px rgb(0 0 0 / 85%);
+  }
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .table th,
+  .table td {
+    padding: 10px 5px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .table thead th {
+    color: var(--vf-silver);
+    font: 700 13.5px/1.15 var(--vf-type);
+  }
+  .table .groups th {
+    background: linear-gradient(180deg, #263f58, #112338 55%, #0a1826);
+    color: #fff;
+    font-size: 16px;
+    box-shadow: inset 0 1px rgb(255 255 255 / 22%);
+  }
+  .table tr > :nth-child(9) { border-left: 1px solid var(--vf-line); }
+  .table .groups > :nth-child(3) { border-left: 1px solid var(--vf-line); }
+  .table thead tr:last-child th:first-child,
+  .table tbody th {
+    width: 176px;
+    padding-left: 12px;
+    text-align: left;
+  }
+  .table .groups td { width: 176px; }
+  .table tbody th { font: 700 15px/1.2 var(--vf-type); }
+  .table tbody tr > * { border-top: 1px solid rgb(61 87 113 / 60%); }
+  .table tbody tr:nth-child(even) { background: rgb(134 218 255 / 4%); }
+  .cell { color: #fff; font: 800 19px/1 var(--vf-type); }
+  .zero { color: #8fa6bb; font: 600 17px/1 var(--vf-type); }
+  .pending { color: var(--vf-ice); font: 600 11.5px/1.15 var(--vf-type); }
+  .table .totalRow { background: linear-gradient(180deg, #17508f, #0a2f63 60%, #0c3a78); }
+  .table .totalRow th { font-size: 17px; }
+  .totalRow .cell { font-size: 22px; }
+  .totalRow .zero { color: #d5e4f2; }
+}

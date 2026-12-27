@@ -106,7 +106,6 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       vsChipsOfFuryUrl: 'https://smarter.poker/compare/smarter-poker-vs-chips-of-fury',
       vsPokerrrr2Url: 'https://smarter.poker/compare/smarter-poker-vs-pokerrrr-2',
       bestFreeGtoTrainers2027Url: 'https://smarter.poker/compare/best-free-gto-poker-trainers-2027',
-      vsGtoNexusUrl: 'https://smarter.poker/compare/smarter-poker-vs-gto-nexus',
       vsLivePokerTheoryUrl: 'https://smarter.poker/compare/smarter-poker-vs-live-poker-theory',
       vsPokerStarsLearnUrl: 'https://smarter.poker/compare/smarter-poker-vs-pokerstars-learn',
       bestPokerTriviaApps2027Url: 'https://smarter.poker/compare/best-poker-trivia-and-quiz-apps',

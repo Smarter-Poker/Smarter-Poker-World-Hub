@@ -7,6 +7,8 @@ export const STRIPE_MAX_USD_UNIT_AMOUNT_CENTS = 99_999_999;
 // Emergency continuity catalog for ordinary Diamond purchases. Club Shop
 // Card redemptions never use this fallback: a stale package price could take
 // a Card payment that cannot fund the item selected by the member.
+// The bonuses are display copy of smarter_private.diamond_pack_bonus_terms, as
+// a visitor sees them. Settlement never reads them.
 export const BUILT_IN_DIAMOND_PACKAGES = Object.freeze({
   micro: Object.freeze({ diamonds: 100, price: 1, priceCents: 100, bonus: 0, name: 'Micro' }),
   small: Object.freeze({ diamonds: 500, price: 5, priceCents: 500, bonus: 0, name: 'Small' }),
@@ -15,29 +17,29 @@ export const BUILT_IN_DIAMOND_PACKAGES = Object.freeze({
     diamonds: 2500,
     price: 25,
     priceCents: 2500,
-    bonus: 0,
+    bonus: 125,
     name: 'Standard',
   }),
-  large: Object.freeze({ diamonds: 5000, price: 50, priceCents: 5000, bonus: 0, name: 'Large' }),
+  large: Object.freeze({ diamonds: 5000, price: 50, priceCents: 5000, bonus: 500, name: 'Large' }),
   value: Object.freeze({
     diamonds: 10000,
     price: 100,
     priceCents: 10000,
-    bonus: 500,
+    bonus: 1000,
     name: 'Value',
   }),
   premium: Object.freeze({
     diamonds: 25000,
     price: 250,
     priceCents: 25000,
-    bonus: 1250,
+    bonus: 2500,
     name: 'Premium',
   }),
   whale: Object.freeze({
     diamonds: 50000,
     price: 500,
     priceCents: 50000,
-    bonus: 2500,
+    bonus: 5000,
     name: 'Whale',
   }),
 });

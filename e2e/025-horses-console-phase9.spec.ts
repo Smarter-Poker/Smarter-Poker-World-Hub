@@ -186,7 +186,7 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
         && request.headers().authorization?.startsWith('Bearer ')) headerReads.push(url.pathname);
     });
     await page.clock.install();
-    await page.goto('/horses?tab=floor', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin?tab=floor', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => headerReads.length).toBeGreaterThan(0);
     for (const [id, label, section] of [
       ['floor', 'Live Floor', ''], ['tournaments', 'Tournaments', ''],
@@ -217,18 +217,18 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
     test.setTimeout(180_000);
     const failures = watchRuntime(page);
     await installSignedInPolicyFixture(page);
-    await page.goto('/horses', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
 
     const tablist = page.getByRole('tablist', { name: 'Stable Admin Tabs' });
     await expect(tablist).toBeVisible();
     const tabs = tablist.getByRole('tab');
-    await expect(tabs).toHaveCount(29);
+    await expect(tabs).toHaveCount(30);
 
     const discovered = await tabs.evaluateAll((nodes) => nodes.map((node) => ({
       id: (node as HTMLElement).dataset.tabid || '',
       label: (node.textContent || '').replace(/\s+\([\d,]+\)$/, '').trim(),
     })));
-    expect(new Set(discovered.map(({ id }) => id)).size).toBe(29);
+    expect(new Set(discovered.map(({ id }) => id)).size).toBe(30);
     expect(discovered.map(({ id }) => id)).toContain('solver-inputs');
 
     for (const { id, label } of discovered) {
@@ -249,7 +249,7 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const failures = watchRuntime(page);
     await installSignedInPolicyFixture(page);
-    await page.goto('/horses', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
     const groups = [
       { id: 'fleet', label: 'Fleet Command', role: 'tablist' as const, name: 'Fleet Command Sections', count: 6 },
       { id: 'players', label: 'Players', role: 'tablist' as const, name: 'Players Sections', count: 6 },
@@ -299,9 +299,9 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
 
   test('top-level tabs implement automatic Arrow, Home and End keyboard navigation', async ({ page }) => {
     await installSignedInPolicyFixture(page);
-    await page.goto('/horses', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
     const tabs = page.getByRole('tablist', { name: 'Stable Admin Tabs' }).getByRole('tab');
-    await expect(tabs).toHaveCount(29);
+    await expect(tabs).toHaveCount(30);
     await expectSelectedTab(page, 'stable');
 
     await tabs.first().focus();
@@ -340,10 +340,10 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
       };
     });
     await installSignedInPolicyFixture(page);
-    await page.goto('/horses', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
 
     const tabs = page.getByRole('tablist', { name: 'Stable Admin Tabs' }).getByRole('tab');
-    await expect(tabs).toHaveCount(29);
+    await expect(tabs).toHaveCount(30);
     await tabs.nth(10).evaluate((element: HTMLButtonElement) => element.click());
     await expect.poll(() => page.evaluate(() => {
       const calls = (window as typeof window & { __phase9ScrollCalls?: ScrollIntoViewOptions[] }).__phase9ScrollCalls || [];
@@ -363,7 +363,7 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
   test('HG Moderation inner tabs expose complete ARIA relationships and keyboard behavior', async ({ page }) => {
     const failures = watchRuntime(page);
     await installSignedInPolicyFixture(page);
-    await page.goto('/horses?tab=hg-moderation', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin?tab=hg-moderation', { waitUntil: 'domcontentloaded' });
     await expectSelectedTab(page, 'hg-moderation');
     await expectPanelChunkSettled(page, 'HG Moderation');
 
@@ -396,9 +396,9 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
   test('three legacy bookmarks return 307 and preserve unrelated query values', async ({ page }) => {
     await installSignedInPolicyFixture(page);
     const cases = [
-      ['/horses/sql-console', 'sql-console'],
-      ['/horses/hg-moderation', 'hg-moderation'],
-      ['/horses/hand-reviews', 'hand-reviews'],
+      ['/admin/sql-console', 'sql-console'],
+      ['/admin/hg-moderation', 'hg-moderation'],
+      ['/admin/hand-reviews', 'hand-reviews'],
     ] as const;
 
     for (const [legacyPath, tab] of cases) {
@@ -411,7 +411,7 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
       await expect.poll(() => {
         const url = new URL(page.url());
         return { path: url.pathname, tab: url.searchParams.get('tab'), keep: url.searchParams.get('keep') };
-      }).toEqual({ path: '/horses', tab, keep: 'phase9' });
+      }).toEqual({ path: '/admin', tab, keep: 'phase9' });
       await expectSelectedTab(page, tab);
     }
   });
@@ -420,7 +420,7 @@ test.describe('25. Stable Admin Phase 9 architecture smoke', () => {
     const restricted = ALL_TAB_PERMISSIONS.filter((permission) => permission !== 'sql.execute');
     const failures = watchRuntime(page);
     await installSignedInPolicyFixture(page, restricted);
-    await page.goto('/horses?tab=sql-console', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin?tab=sql-console', { waitUntil: 'domcontentloaded' });
 
     const tablist = page.getByRole('tablist', { name: 'Stable Admin Tabs' });
     await expect(tablist).toBeVisible();
@@ -462,7 +462,7 @@ test.describe('Stable Admin P3 and O7 connected controls', () => {
           await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs: [job], rows: [job], total: 1, limit: 25, offset, hasMore: false, truncated: false }) });
         }
       });
-      await page.goto('/horses?tab=fleet', { waitUntil: 'domcontentloaded' });
+      await page.goto('/admin?tab=fleet', { waitUntil: 'domcontentloaded' });
       await page.getByRole('tab', { name: 'Roster', exact: true }).click();
       await page.getByRole('button', { name: 'Export CSV', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Private Export Files' })).toBeVisible();
@@ -498,7 +498,7 @@ test('P3 permitted controls preserve reason and show authoritative permission re
       ? { profile: { id: target, displayName: 'Fixture Player' }, restrictions: [], enforced: true }
       : { ...canonicalPage({ rows: [{ id: target, display_name: 'Fixture Player' }], total: 1 }), enforced: true }) });
   });
-  await page.goto('/horses?tab=players', { waitUntil: 'domcontentloaded' });
+  await page.goto('/admin?tab=players', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: 'Fixture Player', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Restrict', exact: true })).toBeVisible();
@@ -541,7 +541,7 @@ for (const width of [1440, 375]) {
         await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture Stop Version Changed', code: 'stop_version_changed' }) });
       } else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ actorId: OPERATOR_ID, stops: [{ path: 'positive_issuance', label: 'Positive Issuance', stopped: false, version: 7, writable: true }] }) });
     });
-    await page.goto('/horses?tab=floor', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin?tab=floor', { waitUntil: 'domcontentloaded' });
     const floor = page.getByRole('region', { name: 'floor Operator Commands' });
     await floor.getByLabel('Audit Reason').fill('Fixture floor safety request');
     await floor.getByRole('button', { name: 'Submit Command' }).click();
@@ -591,7 +591,7 @@ for (const width of [1440, 375]) {
         ? { actorId: OPERATOR_ID, operation: { op_id: request.opId, tournament_id: event.id, state: 'pending' } }
         : { actorId: OPERATOR_ID, writable: true, eligible: true }) });
     });
-    await page.goto('/horses?tab=tournaments', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin?tab=tournaments', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'View Event Evidence' }).first().click();
     const controls = page.locator('section').filter({ has: page.locator('#cancel-refund-title') }).last();
     await expect(controls.getByRole('button', { name: 'Cancel And Refund This Event' })).toBeDisabled();

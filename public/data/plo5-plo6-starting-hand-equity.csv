@@ -1,0 +1,90 @@
+game,group,hand,starting_hands,share_of_hands_pct,deals,heads_up_equity_pct,heads_up_margin_95_pts,four_way_equity_pct,four_way_margin_95_pts
+PLO5,pair_and_suits,"No Pair, Single-Suited",700128,26.939,53882764,47.65,0.02,23.07,0.02
+PLO5,pair_and_suits,"No Pair, Double-Suited",617760,23.77,47536208,51.19,0.02,26.49,0.02
+PLO5,pair_and_suits,"Pair Of Aces, Single-Suited",57360,2.207,4415857,58.37,0.05,29.92,0.05
+PLO5,pair_and_suits,"Pair Of Aces, Double-Suited",50976,1.961,3922001,62.13,0.05,34.84,0.05
+PLO5,pair_and_suits,"Pair Of Kings, Single-Suited",56544,2.176,4350870,55.73,0.05,27.91,0.05
+PLO5,pair_and_suits,"Pair Of Kings, Double-Suited",50160,1.93,3860358,59.4,0.05,32.28,0.05
+PLO5,pair_and_suits,"Pair Of Queens, Single-Suited",55728,2.144,4286439,53.93,0.05,26.51,0.05
+PLO5,pair_and_suits,"Pair Of Queens, Double-Suited",49344,1.899,3796995,57.55,0.05,30.46,0.05
+PLO5,pair_and_suits,"Pair Of Jacks, Single-Suited",54912,2.113,4228830,52.48,0.05,25.54,0.05
+PLO5,pair_and_suits,"Pair Of Jacks, Double-Suited",48528,1.867,3735238,56.07,0.06,29.15,0.05
+PLO5,pair_and_suits,"Pair Of Tens, Single-Suited",54096,2.081,4157217,51.36,0.05,24.95,0.05
+PLO5,pair_and_suits,"Pair Of Tens, Double-Suited",47712,1.836,3672704,54.8,0.06,28.26,0.05
+PLO5,pair_and_suits,"Pair Of Nines, Single-Suited",53280,2.05,4099193,49.27,0.05,23.51,0.05
+PLO5,pair_and_suits,"Pair Of Nines, Double-Suited",46896,1.804,3608289,52.81,0.06,26.7,0.05
+PLO5,pair_and_suits,"Pair Of Eights, Single-Suited",52464,2.019,4036188,47.85,0.05,22.82,0.05
+PLO5,pair_and_suits,"Pair Of Eights, Double-Suited",46080,1.773,3542338,51.41,0.06,25.95,0.05
+PLO5,pair_and_suits,"Pair Of Sevens, Single-Suited",51648,1.987,3974311,46.67,0.05,22.31,0.05
+PLO5,pair_and_suits,"Pair Of Sevens, Double-Suited",45264,1.742,3485210,50.26,0.06,25.32,0.05
+PLO5,pair_and_suits,"Pair Of Sixes, Single-Suited",50832,1.956,3913465,45.66,0.05,21.81,0.05
+PLO5,pair_and_suits,"Pair Of Sixes, Double-Suited",44448,1.71,3422022,49.3,0.06,24.8,0.05
+PLO5,pair_and_suits,"Pair Of Fives, Single-Suited",50016,1.924,3850682,44.92,0.05,21.3,0.05
+PLO5,pair_and_suits,"Pair Of Fives, Double-Suited",43632,1.679,3356636,48.67,0.06,24.4,0.05
+PLO5,pair_and_suits,"Pair Of Fours, Single-Suited",49200,1.893,3788250,43.44,0.05,20.48,0.05
+PLO5,pair_and_suits,"Pair Of Fours, Double-Suited",42816,1.647,3294265,47.26,0.06,23.51,0.05
+PLO5,pair_and_suits,"Pair Of Threes, Single-Suited",48384,1.862,3722344,42.15,0.05,19.73,0.04
+PLO5,pair_and_suits,"Pair Of Threes, Double-Suited",42000,1.616,3231845,46.04,0.06,22.8,0.05
+PLO5,pair_and_suits,"Pair Of Twos, Single-Suited",47568,1.83,3659919,40.89,0.06,19.03,0.04
+PLO5,pair_and_suits,"Pair Of Twos, Double-Suited",41184,1.585,3169562,44.98,0.06,22.18,0.05
+PLO5,straight,A-K-Q-J-T,1024,0.039,20000000,57.49,0.03,33.69,0.03
+PLO5,straight,K-Q-J-T-9,1024,0.039,20000000,55.6,0.03,32.34,0.02
+PLO5,straight,Q-J-T-9-8,1024,0.039,20000000,54.31,0.03,30.97,0.02
+PLO5,straight,J-T-9-8-7,1024,0.039,20000000,52.64,0.03,29.1,0.02
+PLO5,straight,T-9-8-7-6,1024,0.039,20000000,50.05,0.03,26.77,0.02
+PLO5,straight,9-8-7-6-5,1024,0.039,20000000,47.72,0.03,25.06,0.02
+PLO5,straight,8-7-6-5-4,1024,0.039,20000000,45.88,0.03,24.15,0.02
+PLO5,straight,7-6-5-4-3,1024,0.039,20000000,43.15,0.03,22.51,0.02
+PLO5,straight,6-5-4-3-2,1024,0.039,20000000,39.46,0.03,19.91,0.02
+PLO5,straight,5-4-3-2-A,1024,0.039,20000000,42.89,0.03,21.02,0.02
+PLO6,pair_and_suits,"No Pair, Single-Suited",1571856,7.721,15441948,46.91,0.03,22.6,0.03
+PLO6,pair_and_suits,"No Pair, Double-Suited",4839120,23.77,47539063,50.73,0.02,25.75,0.02
+PLO6,pair_and_suits,"No Pair, Triple-Suited",617760,3.034,6068728,54.36,0.04,28.69,0.04
+PLO6,pair_and_suits,"Pair Of Aces, Single-Suited",234256,1.151,2302546,53.3,0.07,26.76,0.06
+PLO6,pair_and_suits,"Pair Of Aces, Double-Suited",882576,4.335,8671256,57.69,0.04,31.62,0.04
+PLO6,pair_and_suits,"Pair Of Aces, Triple-Suited",120960,0.594,1187288,61.76,0.09,36.04,0.09
+PLO6,pair_and_suits,"Pair Of Kings, Single-Suited",228448,1.122,2241802,51.29,0.07,25.43,0.06
+PLO6,pair_and_suits,"Pair Of Kings, Double-Suited",856020,4.205,8411732,55.36,0.04,29.4,0.04
+PLO6,pair_and_suits,"Pair Of Kings, Triple-Suited",117128,0.575,1150319,59.28,0.09,33.21,0.09
+PLO6,pair_and_suits,"Pair Of Queens, Single-Suited",222664,1.094,2187823,49.9,0.07,24.34,0.06
+PLO6,pair_and_suits,"Pair Of Queens, Double-Suited",829632,4.075,8153170,53.81,0.04,27.76,0.04
+PLO6,pair_and_suits,"Pair Of Queens, Triple-Suited",113320,0.557,1111933,57.52,0.1,30.98,0.09
+PLO6,pair_and_suits,"Pair Of Jacks, Single-Suited",216904,1.065,2130338,48.9,0.07,23.67,0.06
+PLO6,pair_and_suits,"Pair Of Jacks, Double-Suited",803412,3.946,7892958,52.61,0.04,26.68,0.04
+PLO6,pair_and_suits,"Pair Of Jacks, Triple-Suited",109536,0.538,1072906,56.1,0.1,29.56,0.09
+PLO6,pair_and_suits,"Pair Of Tens, Single-Suited",211168,1.037,2072635,48.22,0.07,23.32,0.06
+PLO6,pair_and_suits,"Pair Of Tens, Double-Suited",777360,3.818,7635461,51.68,0.04,25.98,0.04
+PLO6,pair_and_suits,"Pair Of Tens, Triple-Suited",105776,0.52,1038180,55.1,0.1,28.63,0.09
+PLO6,pair_and_suits,"Pair Of Nines, Single-Suited",205456,1.009,2019974,46.28,0.07,21.91,0.06
+PLO6,pair_and_suits,"Pair Of Nines, Double-Suited",751476,3.691,7381390,49.84,0.04,24.44,0.04
+PLO6,pair_and_suits,"Pair Of Nines, Triple-Suited",102040,0.501,1001286,53.3,0.1,27.01,0.09
+PLO6,pair_and_suits,"Pair Of Eights, Single-Suited",199768,0.981,1962424,45.17,0.07,21.29,0.06
+PLO6,pair_and_suits,"Pair Of Eights, Double-Suited",725760,3.565,7128013,48.74,0.04,23.8,0.04
+PLO6,pair_and_suits,"Pair Of Eights, Triple-Suited",98328,0.483,966130,52.18,0.1,26.22,0.09
+PLO6,pair_and_suits,"Pair Of Sevens, Single-Suited",194104,0.953,1906213,44.44,0.07,20.89,0.06
+PLO6,pair_and_suits,"Pair Of Sevens, Double-Suited",700212,3.439,6877100,47.91,0.04,23.27,0.04
+PLO6,pair_and_suits,"Pair Of Sevens, Triple-Suited",94640,0.465,930646,51.25,0.11,25.6,0.09
+PLO6,pair_and_suits,"Pair Of Sixes, Single-Suited",188464,0.926,1849966,43.81,0.08,20.46,0.06
+PLO6,pair_and_suits,"Pair Of Sixes, Double-Suited",674832,3.315,6629956,47.24,0.04,22.78,0.04
+PLO6,pair_and_suits,"Pair Of Sixes, Triple-Suited",90976,0.447,893267,50.69,0.11,25.15,0.09
+PLO6,pair_and_suits,"Pair Of Fives, Single-Suited",182848,0.898,1797509,43.34,0.08,19.99,0.06
+PLO6,pair_and_suits,"Pair Of Fives, Double-Suited",649620,3.191,6385321,46.93,0.04,22.43,0.04
+PLO6,pair_and_suits,"Pair Of Fives, Triple-Suited",87336,0.429,858487,50.4,0.11,24.79,0.09
+PLO6,pair_and_suits,"Pair Of Fours, Single-Suited",177256,0.871,1737686,42.28,0.08,19.3,0.06
+PLO6,pair_and_suits,"Pair Of Fours, Double-Suited",624576,3.068,6139134,45.92,0.04,21.71,0.04
+PLO6,pair_and_suits,"Pair Of Fours, Triple-Suited",83720,0.411,821247,49.45,0.11,24.08,0.1
+PLO6,pair_and_suits,"Pair Of Threes, Single-Suited",171688,0.843,1687023,41.3,0.08,18.54,0.06
+PLO6,pair_and_suits,"Pair Of Threes, Double-Suited",599700,2.946,5892919,45.11,0.04,21.13,0.04
+PLO6,pair_and_suits,"Pair Of Threes, Triple-Suited",80128,0.394,787007,48.57,0.11,23.48,0.1
+PLO6,pair_and_suits,"Pair Of Twos, Single-Suited",166144,0.816,1632928,40.53,0.08,18.04,0.06
+PLO6,pair_and_suits,"Pair Of Twos, Double-Suited",574992,2.824,5650563,44.4,0.05,20.62,0.04
+PLO6,pair_and_suits,"Pair Of Twos, Triple-Suited",76560,0.376,753725,48.1,0.12,23.02,0.1
+PLO6,straight,A-K-Q-J-T-9,4096,0.02,20000000,57.51,0.03,34.31,0.02
+PLO6,straight,K-Q-J-T-9-8,4096,0.02,20000000,55.73,0.03,32.46,0.02
+PLO6,straight,Q-J-T-9-8-7,4096,0.02,20000000,54.33,0.03,30.48,0.02
+PLO6,straight,J-T-9-8-7-6,4096,0.02,20000000,52.52,0.03,28.22,0.02
+PLO6,straight,T-9-8-7-6-5,4096,0.02,20000000,49.63,0.03,25.6,0.02
+PLO6,straight,9-8-7-6-5-4,4096,0.02,20000000,47.23,0.03,23.71,0.02
+PLO6,straight,8-7-6-5-4-3,4096,0.02,20000000,44.36,0.03,21.83,0.02
+PLO6,straight,7-6-5-4-3-2,4096,0.02,20000000,40.79,0.03,19.2,0.02
+PLO6,straight,6-5-4-3-2-A,4096,0.02,20000000,42.9,0.03,20.58,0.02

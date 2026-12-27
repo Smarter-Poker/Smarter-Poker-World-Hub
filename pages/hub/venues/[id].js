@@ -46,6 +46,8 @@ import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
+import PinToHubButton from '../../../src/components/hub/PinToHubButton';
+import { roomPlace } from '../../../src/lib/hub/shortcuts.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
@@ -71,6 +73,7 @@ import {
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
+import { cityTitleToSlug } from '../../../src/lib/home-games/locationUtils';
 import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
 import { withVenueRoomAndEventFacts } from '../../../src/lib/poker-near-me/venuePageSchema.mjs';
@@ -410,7 +413,7 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
     });
 
     if (venue.city) {
-      const citySlug = String(venue.city).trim().toLowerCase().replace(/\s+/g, '-');
+      const citySlug = cityTitleToSlug(venue.city);
       breadcrumbItems.push({
         name: String(venue.city).trim(),
         item: `https://smarter.poker/hub/poker-near-me/in/${encodeURIComponent(stateCode.toLowerCase())}/${encodeURIComponent(citySlug)}`,
@@ -2136,7 +2139,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           source: 'venue-follow-button',
           redirectPath: venuePath,
           benefits: [
-            '100% Free Forever - Zero Credit Card Required',
+            'Free Account, No Card Needed',
             'Sync Followed Poker Rooms & Live Tournament Schedules',
             '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
           ],
@@ -2257,7 +2260,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         source: 'venue-stake-alert-button',
         redirectPath: venuePath,
         benefits: [
-          '100% Free Forever - Zero Credit Card Required',
+          'Free Account, No Card Needed',
           'Instant Alerts When Live Stakes & Waitlists Open',
           '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
         ],
@@ -2881,7 +2884,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 }] : []),
                 ...(venue.state && venue.city ? [{
                   label: String(venue.city).trim(),
-                  href: `/hub/poker-near-me/in/${encodeURIComponent(String(venue.state).trim().toLowerCase())}/${encodeURIComponent(String(venue.city).trim().toLowerCase().replace(/\s+/g, '-'))}`,
+                  href: `/hub/poker-near-me/in/${encodeURIComponent(String(venue.state).trim().toLowerCase())}/${encodeURIComponent(cityTitleToSlug(venue.city))}`,
                 }] : []),
                 { label: venue.name },
               ]}
@@ -2915,6 +2918,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <button type="button" className={isSaved ? 'is-active' : ''} onClick={handleSaveVenue}>
                     {isSaved ? 'Saved' : 'Save Venue'}
                   </button>
+                  {/^[1-9]\d*$/.test(String(venue.id)) && <PinToHubButton place={roomPlace(venue)} userId={clientAuthUser?.id} starColor="#86daff" />}
                   {!locationConflict && <button type="button" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
                 </>
               )}
@@ -3375,7 +3379,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}&src=venue`}
                 secondaryLabel="Sign In"
                 secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/venues/${id || ''}`)}`}
-                highlights={['100% Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
+                highlights={['Free Account', 'Live Room Check-Ins', 'Bankroll Tracker']}
               />
             </div>
 
@@ -5823,7 +5827,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         }
         .venue-faq__item {
           border: 3px solid transparent;
-          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+          border-image: var(--sd-body-image, url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch);
+          border-radius: var(--sd-body-radius);
+          outline: var(--sd-body-outline);
+          outline-offset: var(--sd-body-offset);
           background: #06111d padding-box;
         }
         .venue-faq__question {

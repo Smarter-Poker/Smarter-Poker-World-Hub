@@ -2474,7 +2474,7 @@ test('operator-admin: audit_trail needs audit.read and both target parts', async
 /**
  * THE BOOTSTRAP READ.
  *
- * section=policy is the one request /horses makes on every load, and the
+ * section=policy is the one request /admin makes on every load, and the
  * console filters its tab strip, its buttons and its Approvals queue on what
  * comes back. Until this shipped it carried the policy and nothing else: the
  * client asked for `permissions`, got undefined, and fell back to showing
@@ -3238,7 +3238,7 @@ test('approve-cashout: only the platform-override path is gated, and the row say
   assert.equal(union.path, 'union_admin');
 
   const platform = cashoutAuthPath({ isPlatformAdmin: true });
-  assert.equal(platform.gated, true, 'the operator overriding from /horses is the one this gate is for');
+  assert.equal(platform.gated, true, 'the operator overriding from /admin is the one this gate is for');
   assert.equal(platform.path, 'platform_operator');
   assert.equal(platform.viaPlatformOverride, true);
 
@@ -3469,7 +3469,7 @@ test('contract: the cashout route is wired the same way and keeps its own auth',
  */
 const WRAPPER_EXEMPT = new Set(['generate-avatars.js']);
 
-test('contract: every /horses route including operator-admin goes through the wrapper', () => {
+test('contract: every /admin route including operator-admin goes through the wrapper', () => {
   const files = fs.readdirSync(ROUTE_DIR).filter((f) => f.endsWith('.js') && !WRAPPER_EXEMPT.has(f));
   assert.ok(files.length >= 20, `Expected the horse API routes, found ${files.length} — a loop over nothing proves nothing`);
   assert.ok(files.includes('operator-admin.js'), 'the new route must be in the sweep');

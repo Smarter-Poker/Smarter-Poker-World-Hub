@@ -8,11 +8,14 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { fetchVenue, venueTitle, venueDescription, venueEntityPath, isPublicVenue } from '../../../../src/lib/commander/venueSeo';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
-import { ArrowLeft, MapPin, Clock, Users, Phone, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Users, Phone, Globe, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
 import { getAuthUser } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
+import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
+import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
+import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 
 function GameRow({ game, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -151,7 +154,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
       const [publicRes, venueRes, promosRes, reviewsRes] = await Promise.all([
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/promotions?venue_id=${id}&active=true`).catch(() => ({ ok: false })),
+        fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false }))
       ]);
 
@@ -173,9 +176,11 @@ export default function VenueDetailPage({ seoVenue = null }) {
         setLiveGames([]);
       }
       if (promosData?.success) {
-        setPromotions(promosData.data?.promotions || []);
+        setPromotions((promosData.data?.promotions || []).map(normalizePublicPromotion).filter(Boolean));
+      } else if (Array.isArray(venueData?.data?.activePromotions)) {
+        setPromotions(venueData.data.activePromotions.map(normalizePublicPromotion).filter(Boolean));
       } else if (publicData?.success && publicData.data?.promotions) {
-        setPromotions(publicData.data.promotions || []);
+        setPromotions((publicData.data.promotions || []).map(normalizePublicPromotion).filter(Boolean));
       }
       if (reviewsData?.success && reviewsData.data) {
         setReviews(reviewsData.data.reviews || []);
@@ -278,7 +283,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
             <h1 className="text-2xl font-bold">{venue.name}</h1>
             <p className="text-white/80 flex items-center gap-1 mt-1">
               <MapPin className="w-4 h-4" />
-              {venue.city}, {venue.state}
+              {[venue.city, venue.state].filter(Boolean).join(', ') || 'Live Poker Venue'}
             </p>
 
             {Number.isFinite(Number(venue.rating)) && Number(venue.rating) > 0 && (
@@ -382,6 +387,17 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   <span className="text-[#22D3EE]">{venue.phone}</span>
                 </a>
               )}
+              {safeExternalHttpUrl(venue.website) && (
+                <a
+                  href={safeExternalHttpUrl(venue.website)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 p-4 hover:bg-[#132240]"
+                >
+                  <Globe className="w-5 h-5 text-[#9FB3C8]" />
+                  <span className="text-[#22D3EE]">Official Website</span>
+                </a>
+              )}
               {venue.hours && (
                 <div className="flex items-center gap-3 p-4">
                   <Clock className="w-5 h-5 text-[#9FB3C8]" />
@@ -420,6 +436,9 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
             )}
           </div>
+
+          {/* Smart Game-Starter Player Interest Pools */}
+          <GameStarterInterestPoolsCard venueId={venue.id} venueName={venue.name} />
 
           {/* Active Poker Leagues */}
           <VenueActiveLeagues venueId={venue.id} enabled={true} />

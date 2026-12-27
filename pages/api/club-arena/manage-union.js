@@ -603,7 +603,7 @@ export default async function handler(req, res) {
           author_id: user.id,
           title: `Union Announcement`,
           content: safeAnnMsg,
-          pinned: false,
+          is_pinned: false,
         }));
 
         const { error: annErr } = await getSupabase()

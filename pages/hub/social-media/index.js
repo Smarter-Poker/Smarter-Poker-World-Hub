@@ -844,17 +844,6 @@ const PostCard = React.memo(
 
           // Secondary operations: notifications (isolated — failure must NOT affect comment UX)
           try {
-            // Trigger reply notification
-            if (parentInfo && parentInfo.authorId !== currentUserId) {
-              const { error: err_notifications_h99dp } = await supabase.from('notifications').insert({
-                user_id: parentInfo.authorId,
-                type: 'reply',
-                message: `replied to your comment`,
-                data: { actor_id: currentUserId, reference_id: post.id },
-              });
-              if (err_notifications_h99dp) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_h99dp.message);
-            }
-
             // Phase 28 Fix: Trigger mention notifications
             const mentions = commentText.match(/@([\w.]+)/g);
             if (mentions && mentions.length > 0) {
@@ -867,18 +856,19 @@ const PostCard = React.memo(
                 // in-list: bounded to 50 deduplicated handles above
                 .in('username', usernames);
               if (mentionedUsers && mentionedUsers.length > 0) {
-                // Filter out self-mentions — don't notify yourself
-                const notifications = mentionedUsers
+                // A row in mentions is what tells the player: the database writes the
+                // notice (trg_notify_mention). A browser may not insert notifications.
+                const rows = mentionedUsers
                   .filter((u) => u.id !== currentUserId)
                   .map((u) => ({
-                    user_id: u.id,
-                    type: 'mention',
-                    message: `mentioned you in a comment`,
-                    data: { actor_id: currentUserId, reference_id: post.id },
+                    post_id: post.id,
+                    comment_id: data.id,
+                    mentioned_user_id: u.id,
+                    mentioned_by_id: currentUserId,
                   }));
-                if (notifications.length > 0) {
-                  const { error: err_notifications_fvbj9 } = await supabase.from('notifications').insert(notifications);
-                  if (err_notifications_fvbj9) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_fvbj9.message);
+                if (rows.length > 0) {
+                  const { error: mentionError } = await supabase.from('mentions').insert(rows);
+                  if (mentionError) console.warn('[Social] Mention was not recorded:', mentionError.message);
                 }
               }
             }
@@ -4730,7 +4720,10 @@ function SocialMediaPage() {
               }
             }
             if (cancelled) return;
-            const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+            const isOwnerAlert =
+              n.type === 'system' &&
+              (n.data?.source === 'owner-real-alert' || n.data?.source === 'owner-attention') &&
+              n.data?.route !== 'digest';
             const formattedTitle = typeof n.title === 'string'
               ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
               : n.title;
@@ -4797,13 +4790,51 @@ function SocialMediaPage() {
                   updated.data && typeof updated.data === 'object'
                     ? { ...(item.data && typeof item.data === 'object' ? item.data : {}), ...updated.data }
                     : (updated.data ?? item.data);
+                const effectiveType = updated.type || item.type;
+                let nextTitle =
+                  typeof updated.title === 'string'
+                    ? enforceNotificationTitleCase(formatNotificationDisplayText(updated.title, effectiveType, mergedData))
+                    : item.title;
+                if (
+                  item.operationalResolution?.status === 'resolved' &&
+                  typeof nextTitle === 'string' &&
+                  nextTitle &&
+                  !nextTitle.endsWith(' (Resolved)')
+                ) {
+                  nextTitle = `${nextTitle} (Resolved)`;
+                }
+                let nextMessage =
+                  typeof updated.message === 'string'
+                    ? enforceNotificationTitleCase(formatNotificationDisplayText(updated.message, effectiveType, mergedData))
+                    : item.message;
+                if (
+                  mergedData?.source === 'owner-attention' &&
+                  item.operationalResolution?.status === 'resolved' &&
+                  typeof nextMessage === 'string'
+                ) {
+                  nextMessage = nextMessage.replace(/\bIt is still open and waiting for your review\.?\s*$/i, 'Resolved.');
+                }
+                const nextActionUrl = updated.action_url !== undefined ? updated.action_url : item.action_url;
+                const nextActorName =
+                  !item.actor_username && item.actor_name === item.title && typeof nextTitle === 'string'
+                    ? nextTitle
+                    : item.actor_name;
                 const nextRow = {
                   ...item,
+                  type: effectiveType,
+                  title: nextTitle,
+                  message: nextMessage,
+                  actor_name: nextActorName,
+                  action_url: nextActionUrl,
                   read: isReadNow,
                   is_read: isReadNow,
                   data: mergedData,
                 };
-                return { ...nextRow, link: resolveNotificationRoute(nextRow) };
+                const routeSource = {
+                  ...nextRow,
+                  link: updated.link ?? null,
+                };
+                return { ...nextRow, link: resolveNotificationRoute(routeSource) };
               })
             );
           }
@@ -5085,17 +5116,16 @@ function SocialMediaPage() {
               try {
                 try {
                   const token = await getAccessToken();
-                  if (token) {
-                    const feedResp = await fetch('/api/notifications/feed?limit=50', {
-                      headers: { Authorization: `Bearer ${token}` },
-                      credentials: 'include',
-                    });
-                    if (feedResp.ok) {
-                      const feedJson = await feedResp.json();
-                      if (feedJson?.success && Array.isArray(feedJson.notifications)) {
-                        setNotifications(applyLocalNotificationReads(feedJson.notifications));
-                        return;
-                      }
+                  const feedResp = await fetch('/api/notifications/feed?limit=50', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    credentials: 'include',
+                    cache: 'no-store',
+                  });
+                  if (feedResp.ok) {
+                    const feedJson = await feedResp.json();
+                    if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+                      setNotifications(applyLocalNotificationReads(feedJson.notifications));
+                      return;
                     }
                   }
                 } catch (_) {
@@ -5160,7 +5190,7 @@ function SocialMediaPage() {
                       n.title;
                     const normalizedRead = n.read === true || n.is_read === true;
                     const rawActorName = profile?.username || profile?.display_name || dispName;
-                    return {
+                    const fallbackRow = {
                       ...n,
                       read: normalizedRead,
                       is_read: normalizedRead,
@@ -5175,6 +5205,10 @@ function SocialMediaPage() {
                         ? profile.username
                         : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
                       actor_username: profile?.username || null,
+                    };
+                    return {
+                      ...fallbackRow,
+                      link: resolveNotificationRoute(fallbackRow),
                     };
                   });
                   setNotifications(applyLocalNotificationReads(enrichedNotifs));
@@ -5417,17 +5451,16 @@ function SocialMediaPage() {
       try {
         try {
           const token = await getAccessToken();
-          if (token) {
-            const feedResp = await fetch('/api/notifications/feed?limit=50', {
-              headers: { Authorization: `Bearer ${token}` },
-              credentials: 'include',
-            });
-            if (feedResp.ok) {
-              const feedJson = await feedResp.json();
-              if (feedJson?.success && Array.isArray(feedJson.notifications)) {
-                setNotifications(applyLocalNotificationReads(feedJson.notifications));
-                return;
-              }
+          const feedResp = await fetch('/api/notifications/feed?limit=50', {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            credentials: 'include',
+            cache: 'no-store',
+          });
+          if (feedResp.ok) {
+            const feedJson = await feedResp.json();
+            if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+              setNotifications(applyLocalNotificationReads(feedJson.notifications));
+              return;
             }
           }
         } catch (_) {
@@ -5487,7 +5520,7 @@ function SocialMediaPage() {
             n.title;
           const normalizedRead = n.read === true || n.is_read === true;
           const rawActorName = profile?.username || profile?.display_name || displayName;
-          return {
+          const fallbackRow = {
             ...n,
             read: normalizedRead,
             is_read: normalizedRead,
@@ -5502,6 +5535,10 @@ function SocialMediaPage() {
               ? profile.username
               : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
             actor_username: profile?.username || null,
+          };
+          return {
+            ...fallbackRow,
+            link: resolveNotificationRoute(fallbackRow),
           };
         });
         setNotifications(applyLocalNotificationReads(enriched));
@@ -6570,12 +6607,20 @@ function SocialMediaPage() {
           // Notify other views/tabs of new like
           busEmit.socialPostLiked(postId, user.id, { added: true, reactionType: type || 'like' });
         } else {
-          // Change reaction type on existing like (no count change — no INSERT/DELETE, no trigger)
-          const { error: err_social_likes_x89sm } = await supabase
+          // Swap: add the new reaction, then remove the old one. An UPDATE here
+          // changed nothing and reported no error (no rule allows it).
+          const reaction = type || 'like';
+          const { error: addError } = await supabase
             .from('social_likes')
-            .update({ reaction_type: type || 'like' })
-            .eq('id', existing.id);
-          if (err_social_likes_x89sm) console.warn('[Supabase] Silent mutation failed in social_likes:', err_social_likes_x89sm.message);
+            .upsert({ post_id: postId, user_id: user.id, reaction_type: reaction }, { onConflict: 'post_id,user_id,reaction_type', ignoreDuplicates: true });
+          if (addError) throw new Error(addError.message);
+          const { error: removeError } = await supabase
+            .from('social_likes')
+            .delete()
+            .eq('post_id', postId)
+            .eq('user_id', user.id)
+            .neq('reaction_type', reaction);
+          if (removeError) throw new Error(removeError.message);
 
           // Notify other views/tabs of reaction swap (added:null = no count change)
           busEmit.socialPostLiked(postId, user.id, { added: null, reactionType: type || 'like' });
@@ -8301,8 +8346,18 @@ function SocialMediaPage() {
                             // Friend request / other → actor profile.
                             if (n.type === 'live' || n.type === 'live_started' || n.type === 'live_now') {
                               // Try to open stream viewer directly; fall back to /hub/lives when no stream_id is present
+                              const linkStreamId = (() => {
+                                if (typeof n.link !== 'string' || !n.link.includes('?')) return null;
+                                try {
+                                  const qs = n.link.slice(n.link.indexOf('?') + 1).split('#')[0];
+                                  const params = new URLSearchParams(qs);
+                                  return params.get('stream') || params.get('id') || null;
+                                } catch (_) {
+                                  return null;
+                                }
+                              })();
                               const streamId =
-                                n.data?.stream_id || n.data?.streamId || n.link?.split('stream=')[1];
+                                n.data?.stream_id || n.data?.streamId || linkStreamId;
                               if (streamId) {
                                 (async () => {
                                   try {
@@ -8430,6 +8485,28 @@ function SocialMediaPage() {
                                 </span>
                               )}
                             </div>
+                            {(n.type === 'cashout_overdue' || n.type === 'cashout_prebreach_warning') &&
+                              (n.data?.resolution_label || n.metadata?.resolution_label) && (
+                                <div
+                                  data-payout-resolution={
+                                    n.data?.resolution_status || n.metadata?.resolution_status || 'resolved'
+                                  }
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                    marginTop: 5,
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    color: '#166534',
+                                    background: 'rgba(34, 197, 94, 0.14)',
+                                  }}
+                                >
+                                  {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}
+                                </div>
+                              )}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>
                             {muteTarget && (

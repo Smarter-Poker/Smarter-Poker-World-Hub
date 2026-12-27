@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { eventBus, EventType } from '../../engine/EventBus';
 import { T, toCsv, downloadCsv, stampedName } from '../../lib/horsesAdminTokens';
-import styles from '../../../pages/horses/horses.module.css';
+import styles from '../../../pages/admin/horses.module.css';
 
 // COLOUR. Every value comes from T, which is a set of var() strings resolved
 // by the custom properties horses.module.css declares on `.tokenScope`. That

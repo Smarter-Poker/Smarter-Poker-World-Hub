@@ -35,6 +35,7 @@ All active Smarter.Poker Meta assets live under the single **Verified** Business
 Never commit values to git. Configure in Vercel Production & Preview:
 
 - `META_CAPI_TOKEN` — Conversions API system-user token generated in Events Manager for Dataset `1146750628163022` (enables authenticated, DB-idempotent `/api/meta/complete-registration`, `/api/meta/track-event`, and Stripe webhook `StartTrial`/`Purchase` CAPI).
+- `META_CAPI_APP_SECRET` — Optional, normally unset. The secret of the app that issued `META_CAPI_TOKEN`; when set, each Conversions API event carries an `appsecret_proof`. Never the Login app's secret: Meta refuses an event whose proof comes from another app.
 - `FACEBOOK_APP_SECRET` — App Secret for App `838993589254717` (enables signed-request verification on `/api/auth/facebook-data-deletion` and `/api/auth/facebook-deauthorize`).
 - `META_LEADS_VERIFY_TOKEN`, `META_LEADS_APP_SECRET`, `META_LEADS_ACCESS_TOKEN` — Optional for `/api/webhooks/meta-leads` (`Smarter Poker Lead Alerts`, App `3097921623904863`) to ingest Facebook Lead Ads `leadgen_id` for CRM CAPI matching and send instant Resend abandoned-lead recovery emails.
 - `NEXT_PUBLIC_META_PIXEL_ID` — Optional override; defaults to `1146750628163022` in `src/lib/meta/pixelId.mjs`.
@@ -42,7 +43,7 @@ Never commit values to git. Configure in Vercel Production & Preview:
 ## Daily Automated Canary (`meta-oauth-canary`)
 
 - Route: `pages/api/cron/meta-oauth-canary.js` (scheduled daily at `13:23 UTC` via `scripts/openclaw-cron-dispatcher.py`, never `vercel.json`).
-- Checks anonymous `FBAN/FBIOS` OAuth redirect (`client_id=838993589254717`, deduplicated `scope=email+public_profile`, zero `"App not active"` / `"Feature Unavailable"`), monitors `facebook-api-version` deprecation drift, checks homepage `fb:app_id` + domain verification tag + absence of retired pixel `2162276821049992`, and verifies `/data-deletion` HTTP 200. Failures write `probe_heartbeats` and fire critical alerts to `operational_alert_events`.
+- Checks anonymous `FBAN/FBIOS` OAuth redirect (`client_id=838993589254717`, deduplicated `scope=email+public_profile`, zero `"App not active"` / `"Feature Unavailable"`), monitors `facebook-api-version` deprecation drift, checks homepage `fb:app_id` + domain verification tag + absence of retired pixel `2162276821049992`, and verifies `/data-deletion` HTTP 200 and that both compliance callbacks refuse an unsigned request with 400 (a 503 means `FACEBOOK_APP_SECRET` is not set, so no request from Meta can be honoured). Failures write `probe_heartbeats` and fire critical alerts to `operational_alert_events`.
 
 ## Annual Compliance Renewal Schedule
 

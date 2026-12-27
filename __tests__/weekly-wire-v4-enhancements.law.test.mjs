@@ -21,6 +21,7 @@
  *      confirmation, live DNS DMARC/BIMI readiness, and sandboxed Desktop/Mobile
  *      email preview iframes in `/admin/newsletter`).
  */
+import { exactEmailPattern } from '../src/lib/security/exactEmailPattern.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -137,6 +138,7 @@ function loadResendEngagementHelpers() {
         Set,
         RegExp,
         console,
+        exactEmailPattern,
     };
     ctx.globalThis = ctx;
     vm.runInNewContext(

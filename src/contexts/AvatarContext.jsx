@@ -30,11 +30,15 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     const [user, setUser] = useState(null);
     const identityRef = useRef({ id: null, generation: 0 });
     const vipRequestRef = useRef(0);
+    const vipRetryRef = useRef(null);
     function recordIdentity(id) {
         if (identityRef.current.id === id) return;
         identityRef.current = { id, generation: identityRef.current.generation + 1 };
         vipRequestRef.current++;
+        if (vipRetryRef.current) { clearTimeout(vipRetryRef.current); vipRetryRef.current = null; }
         setIsVip(false);
+        setVipHint(false);
+        setVipCheckFailed(false);
         setVipResolved(!id);
         setShowWelcomeModal(false);
     }
@@ -65,19 +69,37 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     // False until a server answer (or an explicit signed-out state) has settled
     // the question. Gates treat unresolved as loading, never as not-VIP.
     const [vipResolved, setVipResolved] = useState(false);
+    // DISPLAY ONLY. What this device last heard from the server, for drawing a
+    // badge a moment early. Never read it to open a feature or skip a charge.
+    const [vipHint, setVipHint] = useState(false);
+    // True while the server has not been able to answer the VIP question.
+    const [vipCheckFailed, setVipCheckFailed] = useState(false);
     // CRITICAL: Track auth initialization to prevent race condition
     // This stays true until INITIAL_SESSION event fires from Supabase
     const [initializing, setInitializing] = useState(true);
     // NEW USER WELCOME: Track whether to show welcome modal
     const [showWelcomeModal, setShowWelcomeModal] = useState(false);
 
-    // Fetch VIP status from server-side API bridge (with fallbacks)
-    async function fetchVipStatus(userId) {
+    // Fetch VIP status from the server. ONLY THE SERVER'S ANSWER SETS isVip.
+    //
+    // 2026-12-22: until now a failed or refused request ended in
+    // `setIsVip(readVipProof(userId))`, and a proof younger than five minutes
+    // skipped the request altogether. `sp-vip-proof` is a localStorage value,
+    // so writing it in devtools (and, for the first path, blocking this one
+    // request) made the whole app treat the account as VIP with no server
+    // answer. The proof is now a display hint only (`vipHint`), and a request
+    // that fails leaves the question open: isVip stays false, vipResolved
+    // stays false ("unknown", which every gate treats as keep waiting, never
+    // as not-VIP), and the request is retried.
+    // Pinned by __tests__/no-gate-grants-from-the-device.law.test.mjs.
+    async function fetchVipStatus(userId, attempt = 0) {
         if (!userId || identityRef.current.id !== userId) return;
+        if (vipRetryRef.current) { clearTimeout(vipRetryRef.current); vipRetryRef.current = null; }
         const generation = identityRef.current.generation;
         const request = ++vipRequestRef.current;
         const current = () => identityRef.current.id === userId &&
             identityRef.current.generation === generation && vipRequestRef.current === request;
+        let answered = false;
         try {
             const token = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}').access_token;
             const data = await fetchJsonWithDeadline(`/api/vip/check-status?userId=${userId}`, {
@@ -85,25 +107,41 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             });
             if (!current()) return;
             if (data) {
+                answered = true;
                 const vipStatus = data.isVip === true;
                 setIsVip(vipStatus);
+                setVipHint(vipStatus);
                 writeVipProof(userId, vipStatus);
                 try {
                     if (typeof sessionStorage !== 'undefined') {
                         sessionStorage.removeItem('sp_vip_force_refresh');
                     }
                 } catch (_) { /* SSR / private-mode Safari */ }
-            } else {
-                // Only the user-bound, expiring server proof is an offline fallback.
-                setIsVip(readVipProof(userId));
             }
         } catch (err) {
             if (!current()) return;
             if (err?.name !== 'AbortError' && err?.name !== 'TimeoutError') console.warn('Error fetching VIP status:', err);
-            setIsVip(readVipProof(userId));
-        } finally {
-            if (current()) setVipResolved(true);
         }
+        if (!current()) return;
+        if (answered) {
+            setVipCheckFailed(false);
+            setVipResolved(true);
+        } else {
+            // No answer. Not VIP is not known and VIP is not known: say so and
+            // ask again. Never fall back to what the device remembers.
+            setVipCheckFailed(true);
+            scheduleVipRetry(userId, attempt);
+        }
+    }
+
+    const VIP_RETRY_WAITS_MS = [2000, 5000, 10000, 20000, 30000];
+    function scheduleVipRetry(userId, attempt) {
+        if (vipRetryRef.current) clearTimeout(vipRetryRef.current);
+        const wait = VIP_RETRY_WAITS_MS[Math.min(attempt, VIP_RETRY_WAITS_MS.length - 1)];
+        vipRetryRef.current = setTimeout(() => {
+            vipRetryRef.current = null;
+            fetchVipStatus(userId, attempt + 1);
+        }, wait);
     }
 
     // Refresh user session to get latest metadata
@@ -214,41 +252,13 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                     // run genuinely concurrently - the VIP fetch still updates
                     // context state when it lands, it just no longer gates the
                     // refresh.
-                    // Return handoff deduplication: if a fresh (<5 min) user-bound
-                    // server VIP proof already exists and no vip-status-changed event
-                    // forced a refresh, hydrate immediately without a redundant round-trip.
-                    const VIP_FRESH_TTL_MS = 5 * 60 * 1000;
-                    const VIP_PROOF_TTL_MS_FALLBACK = 24 * 60 * 60 * 1000;
-                    let hasFreshVipProof = false;
-                    let vipRefreshForced = false;
-                    try {
-                        if (typeof sessionStorage !== 'undefined') {
-                            vipRefreshForced = sessionStorage.getItem('sp_vip_force_refresh') === '1';
-                        }
-                    } catch (_) { /* SSR / private-mode Safari */ }
-                    if (!vipRefreshForced && readVipProof(session.user.id) === true) {
-                        try {
-                            if (typeof localStorage !== 'undefined') {
-                                const rawProof = localStorage.getItem('sp-vip-proof');
-                                if (rawProof) {
-                                    const parsedProof = JSON.parse(rawProof);
-                                    const writtenAt = Number.isFinite(parsedProof?.ts)
-                                        ? parsedProof.ts
-                                        : (Number.isFinite(parsedProof?.exp) ? parsedProof.exp - VIP_PROOF_TTL_MS_FALLBACK : 0);
-                                    if (writtenAt > 0 && (Date.now() - writtenAt) >= 0 && (Date.now() - writtenAt) < VIP_FRESH_TTL_MS) {
-                                        hasFreshVipProof = true;
-                                    }
-                                }
-                            }
-                        } catch (_) { /* ignore malformed proof */ }
-                    }
-                    if (hasFreshVipProof) {
-                        setIsVip(true);
-                        setVipResolved(true);
-                    } else {
-                        fetchVipStatus(session.user.id)
-                            .catch(e => console.warn('[AvatarContext] fetchVipStatus error:', e?.message || e));
-                    }
+                    // 2026-12-22: a "fresh" (<5 min) VIP proof in localStorage used
+                    // to be taken as the answer here, with no request at all.
+                    // It is device storage, so it only ever paints the hint;
+                    // the server is always asked.
+                    setVipHint(readVipProof(session.user.id) === true);
+                    fetchVipStatus(session.user.id)
+                        .catch(e => console.warn('[AvatarContext] fetchVipStatus error:', e?.message || e));
 
                     // AUTH (2026-09-01): a background `supabase.auth.refreshSession()`
                     // used to run here, and it is deliberately gone.
@@ -339,6 +349,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         return () => {
             identityRef.current = { ...identityRef.current, generation: identityRef.current.generation + 1 };
             vipRequestRef.current++;
+            if (vipRetryRef.current) { clearTimeout(vipRetryRef.current); vipRetryRef.current = null; }
             subscription.unsubscribe();
             clearTimeout(fallbackTimeout);
         };
@@ -425,7 +436,10 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             // Sourced from a Postgres realtime row change, not from the client.
             if (!sourceUserId || identityRef.current.id !== sourceUserId) return;
             vipRequestRef.current++; // An earlier HTTP answer must not undo this row change.
+            if (vipRetryRef.current) { clearTimeout(vipRetryRef.current); vipRetryRef.current = null; }
             setIsVip(vipStatus === true);
+            setVipHint(vipStatus === true);
+            setVipCheckFailed(false);
             setVipResolved(true);
             writeVipProof(sourceUserId, vipStatus === true);
         },
@@ -689,6 +703,12 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
         // "not VIP", so a paying member is never briefly paywalled — that need
         // is what the old devtools-writable localStorage seed was serving.
         vipResolved,
+        // DISPLAY ONLY: the device's memory of the last server answer. For a
+        // badge drawn a moment early. Never a reason to open a feature.
+        vipHint,
+        // The server could not answer the VIP question yet (it is being asked
+        // again). With vipResolved false this is the retry state.
+        vipCheckFailed,
         initializing, // CRITICAL: Consumers must check this before showing "not logged in" UI
         showWelcomeModal,
         dismissWelcomeModal,

@@ -85,7 +85,7 @@ test('the detector sees the shapes that used to ship', () => {
 test('the map fallbacks use a data attribute and one document listener', async () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/components/poker-near-me/mapPresentation.js'), 'utf8');
   assert.match(src, /data-pnm-fallback="logo"/);
-  assert.match(src, /data-pnm-fallback="tour-code"/);
+  assert.doesNotMatch(src, /data-pnm-fallback="tour-code"|smarter-poker-crest/);
   assert.match(src, /addEventListener\('error', handlePokerMapImageError, true\)/);
 });
 
@@ -95,7 +95,7 @@ test('enforced policy refuses inline handlers', () => {
   assert.ok(enforced && enforced[1].includes(`"script-src-attr 'none'"`));
 });
 
-test('the fallback listener swaps a broken logo once, and reveals the tour code', async () => {
+test('the fallback listener removes a broken logo once without substituting another identity', async () => {
   const listeners = [];
   globalThis.document = { addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }) };
   const mod = await import('../src/components/poker-near-me/mapPresentation.js');
@@ -103,13 +103,16 @@ test('the fallback listener swaps a broken logo once, and reveals the tour code'
   assert.ok(listeners.some((l) => l.type === 'error' && l.capture === true && l.fn === mod.handlePokerMapImageError));
 
   const attrs = new Map([['data-pnm-fallback', 'logo'], ['src', '/bad.webp']]);
+  let removed = 0;
   const img = {
+    remove() { removed++; },
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
     setAttribute: (k, v) => attrs.set(k, v),
     removeAttribute: (k) => attrs.delete(k),
   };
   assert.equal(mod.handlePokerMapImageError({ target: img }), true);
-  assert.equal(attrs.get('src'), '/brand/smarter-poker-crest.webp');
+  assert.equal(removed, 1);
+  assert.equal(attrs.get('src'), '/bad.webp');
   assert.equal(mod.handlePokerMapImageError({ target: img }), false, 'a second failure does not loop');
 
   const code = { style: { display: 'none' } };

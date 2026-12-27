@@ -80,14 +80,12 @@ test('diamond rails scroll by keyboard and all VIP plans use native controls', (
   assert.match(STORE, /className=\{vipStyles\.plans\} role="region" aria-label="VIP Membership Plans"/);
 });
 
-test('VIP headings no longer skip level two and store corners stay sharp without touching the header', () => {
-  assert.match(
-    STORE,
-    /<h2 id="vip-benefits-title">[\s\S]{0,100}Everything Included With[\s\S]{0,100}<\/h2>/
-  );
-  assert.match(STORE, /lifetimeSelected \? 'Lifetime VIP' : 'VIP'/);
+test('VIP headings no longer skip level two and store corners inherit Matte Silver V2 without touching the header', () => {
+  const wall = read('src/components/vip/VipWall.jsx');
+  assert.match(wall, /<h2 id=\{titleId\}>/);
+  assert.match(wall, /<h3>\{group\.title\}<\/h3>/);
   assert.doesNotMatch(STORE, /<h3 style=\{styles\.benefitsTitle\}>/);
-  assert.match(SHELL_CSS, /\.root :is\(article, button, a\[href\]/);
+  assert.doesNotMatch(SHELL_CSS, /\.root :is\(article, button, a\[href\]/);
   assert.match(SHELL_CSS, /border-radius:\s*0 !important/);
   assert.doesNotMatch(SHELL_CSS, /UniversalHeader|universal-header|header-left|header-right/);
 });
@@ -148,7 +146,16 @@ test('store purchase controls close synchronous double-submit gaps', () => {
     STORE,
     /if \(!purchaseTarget \|\| !targetClubId \|\| clubShopProcessingRef\.current\) return/
   );
-  assert.match(STORE, /purchaseRequestId\s*=\s*getOrCreateCommerceRequestId\(commerceIntent\)/);
+  // A canceled review never becomes a verification request. Reserve the
+  // durable key only under the synchronous submit lock and before transport.
+  const review = STORE.indexOf('const openClubPurchaseReview =');
+  const submit = STORE.indexOf('const handleClubPurchase = async', review);
+  const lock = STORE.indexOf('setClubProcessing(true)', submit);
+  const reserve = STORE.indexOf('getOrCreateCommerceRequestId(purchaseTarget.commerceIntent)', submit);
+  const send = STORE.indexOf("boundedCommerceFetch('/api/club-arena/marketplace-purchase'", submit);
+  assert.ok(review > 0 && submit > review && lock > submit && reserve > lock && send > reserve);
+  assert.doesNotMatch(STORE.slice(review, submit), /getOrCreateCommerceRequestId/);
+  assert.match(STORE.slice(reserve, send), /purchaseRequestId: idempotencyKey, purchaseWasResumed: true/);
   assert.match(
     STORE,
     /clearCommerceRequestId\(\{[\s\S]{0,140}\.\.\.purchaseTarget\.commerceIntent,[\s\S]{0,100}expectedRequestId: idempotencyKey/

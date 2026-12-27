@@ -437,7 +437,7 @@ export default function ShotClockPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Shot-Clock Presets & Manage Home Games Free"
-          description="Bookmark Action Clock Timers And Time-Bank Cards, Track Home Game Results, And Unlock 107 Free GTO Games."
+          description="Bookmark Action Clock Timers And Time-Bank Cards, Track Home Game Results, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/shot-clock&src=shot-clock"
           secondaryLabel="Sign In"

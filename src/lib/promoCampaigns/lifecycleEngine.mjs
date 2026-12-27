@@ -1,7 +1,7 @@
 /**
  * Automated Player Lifecycle Retention Engine (World Hub)
  *
- * Evaluates and dispatches three strict non-repeating player retention triggers
+ * Evaluates and dispatches strict non-repeating player retention triggers
  * while recording permanent deterministic UUID markers in
  * `public.newsletter_campaigns.article_ids` under `[Lifecycle] ...`:
  *
@@ -20,6 +20,11 @@
  *   3. `vip_diamond_nudge` (Max Once Per 60 Days):
  *      Human profiles whose `vip_expires_at` is within `[now - 3d, now + 3d]`
  *      OR who hold `diamonds >= 500` and have been inactive `14..20` days.
+ *
+ *   4. `low_chips` (Once Per Spell, Max One Per 7 Days, Two Per 30 Days):
+ *      Players out of chips, very low, or holding locked promo chips unplayed for
+ *      a week. Runs hourly from its own module
+ *      (`lowChipsNotice.mjs`) with its own receipts; copy in `lowChipsEmail.mjs`.
  *
  * Palette Law: Vanguard teal (#4fc1b3), blue (#60a5fa), white (#ffffff), and
  * dark slate (#05070a / #0b1118 / #101a25) ONLY. Zero yellow/purple hexes,
@@ -46,7 +51,11 @@ import {
     parseCampaignSectionClicks,
     parseCampaignTelemetrySummary,
 } from '../newsletter/campaignTelemetry.mjs';
+import { renderLowChipsEmail } from './lowChipsEmail.mjs';
+import { isSourceSuppressedForLifecycle } from './sendRules.mjs';
 import { appendNewsletterUtm } from '../newsletter/utmAttribution.mjs';
+
+export { isSourceSuppressedForLifecycle };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -80,13 +89,13 @@ export {
 
 export const LIFECYCLE_CAMPAIGN_SUBJECT = '[Lifecycle] Automated Retention Triggers';
 export const LIFECYCLE_SUBJECT_PREFIX = '[Lifecycle]';
-export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge'];
+export const LIFECYCLE_TRIGGERS = ['unverified_48h', 'welcome_back_21d', 'vip_diamond_nudge', 'low_chips'];
 
 const PAGE_SIZE = 1000;
 const IN_BATCH_SIZE = 100;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
+export const SYNTHETIC_USERNAME_RE = /^(?:deleted-|crest_cert_|postdeploy|reels_qa|trivia_canary|codex-)/i;
 const PERMANENT_SMS_ERROR_CODES = new Set([30004, 30005, 30006, 21211, 21610, 21614]);
 
 function escapeHtml(value) {
@@ -127,22 +136,6 @@ export function lifecycleMarkerUuid(trigger, userId) {
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${v4Nibble}-${variantNibble}-${hex.slice(20, 32)}`;
 }
 
-/**
- * Returns true if a `newsletter_subscribers.source` string opts the contact out
- * of promotional and lifecycle retention emails (`pref:wire_only` or active `snooze:<iso>`).
- */
-export function isSourceSuppressedForLifecycle(source, nowMs = Date.now()) {
-    const clean = String(source || '').trim();
-    if (!clean) return false;
-    if (clean === 'pref:wire_only') return true;
-    if (clean.toLowerCase().startsWith('snooze:')) {
-        const rawTs = clean.slice('snooze:'.length).trim();
-        const untilMs = parseTimestampMs(rawTs);
-        if (untilMs > nowMs) return true;
-    }
-    return false;
-}
-
 async function fetchPaged(queryBuilderFactory, maxRows = 25000) {
     const rows = [];
     for (let offset = 0; offset < maxRows; offset += PAGE_SIZE) {
@@ -156,7 +149,7 @@ async function fetchPaged(queryBuilderFactory, maxRows = 25000) {
     return rows;
 }
 
-async function defaultSendLifecycleEmail({
+export async function defaultSendLifecycleEmail({
     to,
     subject,
     html,
@@ -165,6 +158,7 @@ async function defaultSendLifecycleEmail({
     headers = null,
     tags = null,
     idempotencyKey = null,
+    replyTo = null,
     fetchImpl = fetch,
 }) {
     const apiKey = resendApiKey();
@@ -183,6 +177,7 @@ async function defaultSendLifecycleEmail({
                 html,
                 text,
                 ...(headers ? { headers } : {}),
+                ...(replyTo ? { reply_to: replyTo } : {}),
                 ...(Array.isArray(tags) && tags.length > 0 && attempt === 1 ? { tags } : {}),
             };
             const res = await fetchImpl('https://api.resend.com/emails', {
@@ -207,6 +202,7 @@ async function defaultSendLifecycleEmail({
 }
 
 export function renderLifecycleEmail({
+    lowChips = null,
     trigger,
     username = '',
     userId = '',
@@ -219,6 +215,12 @@ export function renderLifecycleEmail({
     subjectPrefix = '',
     nowMs = Date.now(),
 } = {}) {
+    if (trigger === 'low_chips') {
+        return renderLowChipsEmail({
+            lowChips, username, siteUrl: siteUrl || DEFAULT_SITE_URL, unsubscribeUrl, preferencesUrl, subjectPrefix,
+            link: (url) => appendNewsletterUtm(url, { source: 'lifecycle', medium: 'email', campaign: 'low_chips', content: 'cta' }),
+        });
+    }
     const cleanSite = String(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const cleanPostal = String(postalAddress || DEFAULT_POSTAL_ADDRESS).trim();
     const greeting = username ? `Hi @${username},` : 'Hi there,';
@@ -992,6 +994,7 @@ export async function runLifecycleRetention(
     let emailFailed = 0;
     let smsSent = 0;
     let smsFailed = 0;
+    let held = 0;
     let stoppedAtDeadline = false;
     const recordedMarkers = [];
     const errors = [];
@@ -1024,6 +1027,8 @@ export async function runLifecycleRetention(
             html: rendered.html,
             text: rendered.text,
             from: process.env.NEWS_DIGEST_FROM || DEFAULT_PROMO_FROM,
+            messageKey: `lifecycle:${candidate.trigger}:${candidate.userId}`,
+            userId: candidate.userId,
             idempotencyKey: `lifecycle-${candidate.markerUuid}-${new Date(nowMs).toISOString().slice(0, 10)}`,
             headers: {
                 'List-Unsubscribe': `<${unsubUrl}>`,
@@ -1032,7 +1037,15 @@ export async function runLifecycleRetention(
             tags: campaignId ? [{ name: 'campaign_id', value: String(campaignId) }] : undefined,
         });
 
-        if (emailRes?.ok) {
+        // One promotional message a day (promoLimit.mjs). No marker is kept, so
+        // tomorrow's run finds this player again.
+        if (emailRes?.held) {
+            held += 1;
+            continue;
+        }
+        if (emailRes?.blocked) {
+            // The player's own choice, not a failure. The text below has its own.
+        } else if (emailRes?.ok) {
             emailSent += 1;
             deliveredAny = true;
         } else {
@@ -1043,11 +1056,13 @@ export async function runLifecycleRetention(
         }
 
         if (candidate.trigger === 'welcome_back_21d' && candidate.phone && (smsConfigured || sendSmsFn !== defaultSendSms)) {
-            const smsRes = await sendSmsFn(smsText, { to: candidate.phone, sb: supabase });
+            const smsRes = await sendSmsFn(smsText, {
+                to: candidate.phone, sb: supabase, messageKey: `lifecycle:${candidate.trigger}:${candidate.userId}`, userId: candidate.userId,
+            });
             if (smsRes?.ok) {
                 smsSent += 1;
                 deliveredAny = true;
-            } else if (!smsRes?.suppressed) {
+            } else if (!smsRes?.suppressed && !smsRes?.held && !smsRes?.blocked) {
                 smsFailed += 1;
                 if (smsRes?.error && errors.length < 5) {
                     errors.push(`sms: ${smsRes.error}`);
@@ -1062,7 +1077,8 @@ export async function runLifecycleRetention(
 
     const totalSent = emailSent + smsSent;
     const totalFailed = emailFailed + smsFailed;
-    const finalStatus = totalFailed === 0 ? 'sent' : totalSent > 0 ? 'partial' : 'failed';
+    // Nothing went out because it was held: not a run, so the next one is not skipped as a repeat.
+    const finalStatus = totalSent === 0 && totalFailed === 0 && held > 0 ? 'cancelled' : totalFailed === 0 ? 'sent' : totalSent > 0 ? 'partial' : 'failed';
     const completedIso = new Date().toISOString();
 
     if (campaignId) {
@@ -1103,6 +1119,7 @@ export async function runLifecycleRetention(
         emailSent,
         smsSent,
         failed: totalFailed,
+        held,
         recordedMarkersCount: recordedMarkers.length,
         stoppedAtDeadline,
         errors: errors.length > 0 ? errors : undefined,

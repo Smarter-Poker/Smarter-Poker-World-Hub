@@ -11,7 +11,7 @@
  * (default 5000).
  */
 
-import { diamondsFromUsd, readShare } from '../money.mjs';
+import { diamondsFromProviderCurrency, diamondsFromUsd, readShare } from '../money.mjs';
 
 /** @typedef {'surveys'|'games'|'app-installs'|'videos'|'signups'|'shopping'|'quizzes'|'other'} OfferCategoryId */
 
@@ -37,7 +37,7 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
  * @property {string} image Absolute https URL, or empty.
  * @property {OfferCategoryId} category
  * @property {number} payoutDiamonds Whole Diamonds the player would receive. Must be > 0.
- * @property {number|null} estimatedMinutes
+ * @property {number|null} estimatedMinutes Stated by the partner. Null when it stated none.
  * @property {OfferDevice[]} devices
  * @property {boolean} repeatable
  * @property {string} clickUrl Must carry our stable user subid so the postback can credit.
@@ -57,6 +57,10 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
  * @property {object} [query] Present for verifyPostback.
  * @property {object} [body] Present for verifyPostback.
  * @property {string} [requestUrl] Present for verifyPostback.
+ * @property {string} [city]
+ * @property {string} [country] ISO 3166-1 alpha-2.
+ * @property {(reason: string) => void} [onIncomplete] Called when part of the
+ *   partner's answer is missing. Offers that are absent then prove nothing.
  */
 
 /**
@@ -83,6 +87,8 @@ import { diamondsFromUsd, readShare } from '../money.mjs';
  * @property {(ctx: OfferwallAdapterContext) => string|Promise<string>} buildClickUrl
  *   Must return a URL that carries ctx.userId (or the provider's documented subid form).
  * @property {(ctx: OfferwallAdapterContext) => OfferwallPostbackResult|Promise<OfferwallPostbackResult>} verifyPostback
+ * @property {(ctx: { offerId: string, env: object, fetchImpl?: typeof fetch, signal?: AbortSignal }) => Promise<boolean|null>} [stillListed]
+ *   Does the partner still list this one offer? null when it could not tell.
  * @property {(ctx: OfferwallAdapterContext) => NormalizedOffer|null|Promise<NormalizedOffer|null>} getFallbackTile
  *   Survey routers with no per-offer API return one repeatable wall tile. Others return null.
  */
@@ -105,23 +111,12 @@ const CATEGORY_SET = new Set(OFFER_CATEGORY_IDS);
 const CATEGORY_RULES = [
   ['surveys', /\bsurvey|questionnaire|poll\b/i],
   ['quizzes', /\bquiz|trivia\b/i],
-  ['videos', /\bvideo|watch|ptc|paid.?to.?click\b/i],
+  ['videos', /\bvideo\b(?!\s*(?:poker|game|slot))|watch|ptc|paid.?to.?click/i],
   ['shopping', /\bshop|cashback|purchase|buy|order|checkout|coupon\b/i],
   ['signups', /\bsign.?up|signup|trial|register|registration|subscribe|lead\b/i],
-  ['games', /\bgame|cpe|level|casino|puzzle\b/i],
+  ['games', /\bgame|cpe|level|casino|puzzle|poker\b/i],
   ['app-installs', /\binstall|cpi|\bapp\b/i],
 ];
-
-const DEFAULT_MINUTES = Object.freeze({
-  surveys: 8,
-  games: 20,
-  'app-installs': 3,
-  videos: 2,
-  signups: 4,
-  shopping: 10,
-  quizzes: 4,
-  other: 6,
-});
 
 const DEVICE_ALIASES = Object.freeze({
   ios: 'ios',
@@ -148,10 +143,75 @@ export function mapOfferCategory(raw) {
   return 'other';
 }
 
-export function estimateMinutes(category, explicit) {
-  const minutes = Number(explicit);
-  if (Number.isFinite(minutes) && minutes > 0) return Math.max(1, Math.round(minutes));
-  return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
+/**
+ * Normalize multi-step events / goals / milestones onto [{ id, title, payoutDiamonds }].
+ */
+export function normalizeMilestones(raw, env = process.env, provider = '') {
+  const list = Array.isArray(raw) ? raw : [];
+  if (!list.length) return [];
+  const share = readShare(env, String(provider || ''));
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+    if (!item || typeof item !== 'object') continue;
+    const title = String(
+      item.title ?? item.name ?? item.event_name ?? item.eventName ?? item.goal ?? item.requirement ?? item.description ?? '',
+    ).trim();
+    if (!title) continue;
+    let payoutDiamonds = 0;
+    const directDiamonds = Number(item.payoutDiamonds ?? item.diamonds);
+    if (Number.isFinite(directDiamonds) && directDiamonds > 0) {
+      payoutDiamonds = Math.floor(directDiamonds);
+    } else {
+      const usdRaw = item.payoutUsd ?? item.payout_usd ?? item.payout ?? item.usd ?? item.amount_usd ?? item.revenue;
+      const usdNum = usdRaw !== undefined && usdRaw !== null && usdRaw !== ''
+        ? Number(String(usdRaw).replace(/[$,\s]/g, ''))
+        : NaN;
+      if (Number.isFinite(usdNum) && usdNum > 0) {
+        payoutDiamonds = diamondsFromUsd(usdNum, share);
+      } else {
+        const currRaw = item.reward ?? item.points ?? item.currencyAmount ?? item.virtual_currency;
+        if (currRaw !== undefined && currRaw !== null && currRaw !== '') {
+          payoutDiamonds = diamondsFromProviderCurrency(currRaw, share);
+        }
+      }
+    }
+    const rawId = String(item.id ?? item.event_id ?? item.eventId ?? item.goal_id ?? item.goalId ?? `${i + 1}`).trim();
+    out.push({
+      ...(rawId ? { id: rawId } : {}),
+      title,
+      payoutDiamonds: Math.max(0, payoutDiamonds),
+      ...(item.optional === true ? { optional: true } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Minutes the partner stated for this offer, or null when it stated none.
+ * Nothing is guessed from the category or the payout: a player reads this
+ * number as a fact about the task, so an unknown time stays unknown.
+ */
+export function statedOfferMinutes(offer) {
+  if (!offer || typeof offer !== 'object') return null;
+  const candidates = [
+    offer.estimatedMinutes,
+    offer.estimated_minutes,
+    offer.lengthMinutes,
+    offer.length_minutes,
+    offer.loi,
+    offer.LOI,
+    offer.minutes,
+    offer.duration,
+    offer.timeToComplete,
+    offer.time_to_complete,
+  ];
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null || candidate === '') continue;
+    const n = Number(candidate);
+    if (Number.isFinite(n) && n > 0) return Math.max(1, Math.round(n));
+  }
+  return null;
 }
 
 export function categoryLabel(id) {
@@ -167,6 +227,55 @@ export function normalizeDevices(raw) {
     if (mapped && !devices.includes(mapped)) devices.push(mapped);
   }
   return devices;
+}
+
+export function normalizeGeo(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[,|/]/);
+  const geo = [];
+  for (const item of list) {
+    const code = String(item || '').trim().toUpperCase();
+    if (code && !geo.includes(code)) geo.push(code);
+  }
+  return geo;
+}
+
+const COUNTRY_ALIASES = Object.freeze({ USA: 'US', UK: 'GB', WORLDWIDE: '*', GLOBAL: '*', ALL: '*', WW: '*' });
+// AdMantum and OGAds end a title with the network's own code: "Rextrix - CPE - US,BR,MX".
+const TITLE_COUNTRIES = /\bCP[A-Z]\s*-\s*([A-Z]{2}(?:\s*,\s*[A-Z]{2})*)\s*$/;
+
+function countryCodes(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw ?? '').split(/[,|/;]/);
+  const codes = [];
+  for (const item of list) {
+    const text = String(item && typeof item === 'object' ? item.code ?? item.iso ?? item.country ?? '?' : item ?? '').trim().toUpperCase();
+    if (!text) continue;
+    const code = COUNTRY_ALIASES[text] || text;
+    // One name we cannot read makes the list incomplete, and an incomplete list hides people it should not.
+    if (code !== '*' && !/^[A-Z]{2}$/.test(code)) return [];
+    if (!codes.includes(code)) codes.push(code);
+  }
+  return codes;
+}
+
+/**
+ * The countries a partner says an offer is open in, from its raw row. `!DE` is a
+ * country it excludes. [] when it states none that we can read: unknown, never
+ * "nowhere".
+ */
+export function statedCountries(row) {
+  if (!row || typeof row !== 'object') return [];
+  const targeting = row.geo_targeting ?? row.geoTargeting ?? {};
+  const stated = [
+    targeting.allowed_countries, row.countries, row.country, row.offer_countries, row.offer_country, row.country_codes,
+    TITLE_COUNTRIES.exec(String(row.name ?? row.offer_title ?? row.title ?? '').trim())?.[1],
+  ];
+  let allowed = [];
+  for (const value of stated) {
+    allowed = countryCodes(value);
+    if (allowed.length) break;
+  }
+  const excluded = countryCodes(targeting.excluded_countries ?? row.excluded_countries);
+  return [...allowed, ...excluded.filter((code) => code !== '*').map((code) => `!${code}`)];
 }
 
 /**
@@ -215,11 +324,28 @@ export function normalizeOffer(input, env = process.env) {
   const payoutDiamonds = readPayoutDiamonds(input, env);
   if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
 
-  const category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
-  const estimatedMinutes = estimateMinutes(category, input.estimatedMinutes);
+  let category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
+  const milestones = normalizeMilestones(
+    input.milestones || input.events || input.offer_events || input.goals,
+    env,
+    provider,
+  );
+  // Apply to cached rows as well as the next provider import. Deal levels
+  // are advertiser milestones, not levels in an installed game.
+  const instruction = [input.description, input.requirements, ...milestones.map(m => m.title)].join(' ');
+  if (/\b(?:qualifying deal|deal completion)\b/i.test(instruction) ||
+      (category === 'games' && /\bgift\s*card\b/i.test(title) && /\bregister\b/i.test(instruction))) {
+    category = 'signups';
+    milestones.sort((a, b) => Number(/^register\b/i.test(b.title)) - Number(/^register\b/i.test(a.title)));
+  } else if (category === 'videos' && /\bopen the app\b/i.test(instruction) && !/\bwatch\b/i.test(instruction)) {
+    category = 'app-installs';
+  } else if (category === 'signups' && /\b(?:complete|finish|answer) (?:a |the |a short )?survey\b/i.test(instruction)) {
+    category = 'surveys';
+  }
+  const estimatedMinutes = statedOfferMinutes(input);
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
-  return {
+  const normalized = {
     id,
     provider,
     title,
@@ -229,10 +355,34 @@ export function normalizeOffer(input, env = process.env) {
     payoutDiamonds,
     estimatedMinutes,
     devices: normalizeDevices(input.devices),
+    geo: input.geo === undefined || input.geo === null ? statedCountries(input) : normalizeGeo(input.geo),
     repeatable: Boolean(input.repeatable),
     clickUrl,
     kind: input.kind === 'wall' ? 'wall' : 'offer',
   };
+  if (milestones.length > 0) normalized.milestones = milestones;
+  if (input.partnerImage) normalized.partnerImage = String(input.partnerImage).trim();
+  if (input.featured === true) normalized.featured = true;
+  if (input.recommended === true) normalized.recommended = true;
+  if (input.matchReason) normalized.matchReason = String(input.matchReason).trim();
+  if (input.rating !== undefined && input.rating !== null) normalized.rating = input.rating;
+  if (input.conversion !== undefined && input.conversion !== null) normalized.conversion = input.conversion;
+  if (input.epc !== undefined && input.epc !== null) normalized.epc = input.epc;
+  if (input.payoutUsd !== undefined && input.payoutUsd !== null) normalized.payoutUsd = input.payoutUsd;
+  if (input.requirements) normalized.requirements = String(input.requirements).trim();
+  if (Array.isArray(input.events) && input.events.length > 0) normalized.events = input.events;
+  if (input.externalOfferId) normalized.externalOfferId = String(input.externalOfferId).trim();
+  if (input.multiStep === true) normalized.multiStep = true;
+  if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
+  if (input.createdAt || input.created_at) normalized.createdAt = String(input.createdAt || input.created_at);
+  const rawExpiresAt = input.expiresAt ?? input.expires_at ?? input.endsAt ?? input.ends_at
+    ?? input.metadata?.expiresAt ?? input.metadata?.expires_at;
+  if (rawExpiresAt) {
+    const parsedExpiry = Date.parse(String(rawExpiresAt));
+    if (Number.isFinite(parsedExpiry)) normalized.expiresAt = new Date(parsedExpiry).toISOString();
+  }
+  if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;
+  return normalized;
 }
 
 /** Drop rows whose payout is missing, unreadable, or zero. */
@@ -265,7 +415,17 @@ export function dedupeOffersByHighestPayout(offers) {
   const best = new Map();
   for (const offer of Array.isArray(offers) ? offers : []) {
     if (!offer) continue;
-    const key = offer.kind === 'wall' ? offer.id : (dedupeKey(offer.title) || offer.id);
+    let key = '';
+    if (offer.kind === 'wall') {
+      key = offer.id;
+    } else if (offer.category === 'surveys' && offer.provider !== 'smarterpoker' && offer.provider !== 'smarter') {
+      key = offer.id || dedupeKey(offer.title);
+    } else {
+      const baseTitle = dedupeKey(offer.title) || offer.id;
+      const devices = Array.isArray(offer.devices) ? offer.devices : [];
+      const osKey = devices.length === 1 ? `:${String(devices[0]).toLowerCase()}` : '';
+      key = baseTitle ? `${baseTitle}${osKey}` : '';
+    }
     if (!key) continue;
     const current = best.get(key);
     if (!current || offer.payoutDiamonds > current.payoutDiamonds) best.set(key, offer);
@@ -291,7 +451,8 @@ export function providerEnabledFlagName(providerId) {
  * A provider is registered for the feed when its adapter exists and every
  * required env key is present. Optional `<PROVIDER>_ENABLED` hides a
  * configured partner when set to an off value. RapidoReach stays off unless
- * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule.
+ * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule. GemiAd
+ * stays off unless GEMIAD_ENABLED is on.
  *
  * @param {OfferwallAdapter} adapter
  * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
@@ -301,7 +462,16 @@ export function adapterEnabled(adapter, env = process.env) {
   if (!envReady(env, adapter.requiredEnv)) return false;
   const flagName = providerEnabledFlagName(adapter.id);
   const flag = env?.[flagName];
-  if (adapter.id === 'rapidoreach') return flagOn(flag);
+  if (
+    adapter.id === 'rapidoreach'
+    || adapter.id === 'gemiad'
+    || adapter.id === 'mylead'
+    || adapter.id === 'cpx'
+    || adapter.id === 'torox'
+    || adapter.id === 'primesurveys'
+    || adapter.id === 'bradium'
+    || adapter.id === 'perkox'
+  ) return flagOn(flag);
   if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
   return true;
 }

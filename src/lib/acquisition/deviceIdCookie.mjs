@@ -121,3 +121,32 @@ export function isVerifiedGoogleOAuthUser(authUser) {
   if (googleVerifiedFlag === false) return false;
   return Boolean(googleVerifiedFlag === true || authUser.email_confirmed_at);
 }
+
+/**
+ * True ONLY for Facebook OAuth accounts whose email Facebook explicitly
+ * confirmed (`email_verified === true` and Supabase `email_confirmed_at` set)
+ * and that are not on a disposable inbox domain. Allows verified 1-Click
+ * Facebook ad signups to unlock their KINGS CLUB offer immediately upon SMS
+ * OTP without a redundant second 6-digit email code challenge.
+ */
+export function isVerifiedFacebookOAuthUser(authUser) {
+  if (!authUser || typeof authUser !== 'object') return false;
+  const email = typeof authUser.email === 'string' ? authUser.email.trim().toLowerCase() : '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return false;
+  if (isDisposableEmail(email)) return false;
+
+  const provider = String(authUser.app_metadata?.provider || '').trim().toLowerCase();
+  const identities = Array.isArray(authUser.identities) ? authUser.identities : [];
+  const fbIdentity = identities.find((i) => String(i?.provider || '').trim().toLowerCase() === 'facebook');
+
+  if (provider !== 'facebook' && !fbIdentity) return false;
+  const idVerified = fbIdentity?.identity_data?.email_verified;
+  const metaVerified = authUser.user_metadata?.email_verified;
+  if (idVerified === false || metaVerified === false || String(metaVerified).toLowerCase() === 'false') {
+    return false;
+  }
+  const hasExplicitTrue = idVerified === true
+    || metaVerified === true
+    || String(metaVerified || '').trim().toLowerCase() === 'true';
+  return Boolean(hasExplicitTrue && authUser.email_confirmed_at);
+}

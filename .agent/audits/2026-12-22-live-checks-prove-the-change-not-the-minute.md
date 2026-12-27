@@ -17,8 +17,15 @@ one session in a step that alone holds the service credential.
 **The full Chromium and WebKit suite blocked nothing.** It caught the lost-draft
 defect in Safari and that change merged anyway. Of its last 37 finished pull
 request runs, 10 passed (about 23 minutes each), 25 were superseded and 2 failed
-within 6 minutes. It is now a required check and also runs in the merge queue.
+within 6 minutes. It now runs in the merge queue and is on this repository's
+expected list; the GitHub ruleset itself still has to name it, which only the
+owner's own GitHub session can do.
 
 **The live room camera was keyed by the whole address**, the pattern that
 rebuilt the social page mid-typing. Nothing changes that address today; it is
 now keyed by room and role, and the law scans every page and component.
+
+**The Academy walk could never pass (2026-12-23).** It recorded `passed` in its
+evidence file and returned nothing, so the nightly wrapper read "status unknown"
+and filed a defect. The wrapper's tests used a fake walk that did return a
+result. The walk now returns its report and the real file is pinned.

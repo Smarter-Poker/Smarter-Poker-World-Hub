@@ -33,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 
 import {
   AS_OF,
+  CARRIED_COMPARISONS,
+  RECHECKED,
   CHECKED_LABEL,
   COMPARE_BASE,
   COMPARE_INDEX_TITLE,
@@ -51,6 +53,7 @@ import {
   getComparePage,
   pageBlocks,
   pageSources,
+  relatedComparisons,
   sourceKeysOf,
 } from '../src/content/compare/pages.js';
 import { fitsInAResult } from '../src/lib/seo/titleFit.js';
@@ -67,18 +70,11 @@ const EXPECTED_SLUGS = [
   'poker-arena-vs-pokerbros',
   'poker-arena-vs-pppoker',
   'poker-arena-vs-clubgg',
-  'best-free-poker-apps-with-friends',
   'how-to-start-a-private-online-poker-club',
-  'best-poker-room-management-software',
-  'club-commander-vs-tablecaptain',
-  'club-commander-vs-bravo-poker-live',
-  'best-gto-poker-trainers',
-  'best-poker-bankroll-trackers',
   'bellagio-vs-aria-poker',
   'commerce-casino-vs-the-bicycle-hotel-poker',
   'best-poker-rooms-in-las-vegas',
   'best-poker-rooms-in-texas',
-  'best-poker-rooms-near-major-airports',
   'smarter-poker-vs-pokercoaching',
   'smarter-poker-vs-icmizer',
   'smarter-poker-vs-equilab',
@@ -107,6 +103,19 @@ const EXPECTED_SLUGS = [
   'smarter-poker-vs-plo-mastermind',
   'smarter-poker-vs-freebetrange',
 ];
+
+/** Merged into another page on 2026-12-23, which prints them (one-page-per-search.law). */
+const CARRIED_SLUGS = [
+  'best-free-poker-apps-with-friends',
+  'best-poker-room-management-software',
+  'club-commander-vs-tablecaptain',
+  'club-commander-vs-bravo-poker-live',
+  'best-gto-poker-trainers',
+  'best-poker-bankroll-trackers',
+  'best-poker-rooms-near-major-airports',
+];
+/** Every comparison we publish, whichever page prints it. */
+const ALL_COMPARISONS = [...COMPARE_PAGES, ...CARRIED_COMPARISONS];
 
 /** Other names a product goes by in running copy. */
 const ALIASES = {
@@ -139,12 +148,13 @@ const allFacts = () =>
     Object.entries(product.facts).map(([key, value]) => ({ productId, key, value }))
   );
 
-test('there are sixteen comparison pages, each with a unique slug, and no sweepstakes page', () => {
+test('every comparison page is listed, each with a unique slug, and no sweepstakes page', () => {
   assert.deepEqual(
     COMPARE_PAGES.map((page) => page.slug),
     EXPECTED_SLUGS,
-    'the sixteen pages of comparisons, in order'
+    'the comparison pages, in order'
   );
+  assert.deepEqual(CARRIED_COMPARISONS.map((page) => page.slug), CARRIED_SLUGS, 'the merged comparisons, in order');
   assert.equal(new Set(COMPARE_PAGES.map((page) => page.slug)).size, COMPARE_PAGES.length, 'slugs are unique');
   for (const page of COMPARE_PAGES) assert.match(page.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `${page.slug} is a clean slug`);
   assert.ok(
@@ -157,7 +167,7 @@ test('every known fact cites an https source that exists and the day it was read
   assert.match(AS_OF, ISO_DAY);
   for (const { productId, key, value } of allFacts()) {
     const where = `${productId}.${key}`;
-    assert.equal(value.asOf, AS_OF, `${where} carries the day it was read`);
+    assert.ok(value.asOf === AS_OF || value.asOf === RECHECKED, `${where} carries the day it was read`);
     if (value.unknown) continue;
     const keys = sourceKeysOf(value);
     assert.ok(keys.length > 0, `${where} names a source`);
@@ -185,7 +195,7 @@ test('an unknown value is shown as Not Published, never as a number', () => {
     assert.ok(value.why && value.why.length > 8, `${where} says why it is unknown`);
     assert.equal(value.source, undefined, `${where} cites nothing it did not read`);
   }
-  for (const page of COMPARE_PAGES) {
+  for (const page of ALL_COMPARISONS) {
     if (!page.table) continue;
     for (const productId of page.table.products) {
       assert.ok(PRODUCTS[productId], `${page.slug} lists ${productId}, a known product`);
@@ -206,7 +216,7 @@ test('a sentence that names a competitor carries a source that competitor was re
       sources: new Set(Object.values(product.facts).flatMap(sourceKeysOf)),
     }));
   const offenders = [];
-  for (const page of COMPARE_PAGES) {
+  for (const page of ALL_COMPARISONS) {
     for (const block of pageBlocks(page)) {
       for (const sourceKey of block.sources) {
         assert.ok(SOURCES[sourceKey], `${page.slug} cites ${sourceKey}, which is a known source`);
@@ -230,7 +240,7 @@ test('every page carries the Checked line, the disclosure, a table and a Sources
   assert.equal(CHECKED_LABEL, `Checked ${MONTHS[month - 1]} ${year}`, 'the Checked line is the month of AS_OF');
   assert.ok(SOURCES_NOTE.includes(`${MONTHS[month - 1]} ${Number(AS_OF.slice(8))}, ${year}`), 'the Sources note names the day of AS_OF');
 
-  for (const page of COMPARE_PAGES) {
+  for (const page of ALL_COMPARISONS) {
     const sources = pageSources(page);
     assert.ok(sources.length >= 2, `${page.slug} lists its sources`);
     for (const source of sources) assert.match(source.url, /^https:\/\//, `${page.slug} source ${source.key} is https`);
@@ -305,9 +315,10 @@ test('related pages, glossary terms and product links resolve', () => {
   for (const page of COMPARE_PAGES) {
     assert.ok(page.related.length >= 2, `${page.slug} links to other comparisons`);
     for (const slug of page.related) {
-      assert.ok(getComparePage(slug), `${page.slug} links to ${slug}, which exists`);
+      assert.ok(getComparePage(slug) || CARRIED_SLUGS.includes(slug), `${page.slug} links to ${slug}, which exists`);
       assert.notEqual(slug, page.slug, `${page.slug} does not link to itself`);
     }
+    assert.ok(relatedComparisons(page).length >= 2, `${page.slug} prints its related links`);
     for (const term of page.glossary) assert.ok(glossaryHref(term), `${page.slug} links the glossary term "${term}", which the glossary defines`);
     assert.ok(page.productLinks.length >= 1, `${page.slug} links to a Smarter.Poker product`);
   }

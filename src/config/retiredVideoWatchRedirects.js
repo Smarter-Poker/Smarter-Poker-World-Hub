@@ -10,7 +10,7 @@
  */
 
 const RETIRED_VIDEO_WATCH_CUSTOM_DESTINATIONS = Object.freeze({
-  gy5wNpDc_f4: '/learn/best-poker-players',
+  gy5wNpDc_f4: '/learn/best-poker-players-of-all-time',
   IGYA_OwBpYY: '/poker-rooms/first-time-guide',
 });
 

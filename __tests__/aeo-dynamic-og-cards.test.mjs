@@ -106,7 +106,7 @@ test('all interactive tools, glossary terms, and about pages pass dynamic ogImag
   assert.match(rangesCode, /ogImage=\{`\/api\/og\/tool-card\?tool=ranges/);
 
   const oddsCode = read('pages/hub/poker-tools.js');
-  assert.match(oddsCode, /ogImage="\/api\/og\/tool-card\?tool=odds/);
+  assert.match(oddsCode, /ogImage=.*"\/api\/og\/tool-card\?tool=odds/);
 
   const aboutCode = read('pages/about.js');
   assert.match(aboutCode, /ogImage="\/api\/og\/tool-card\?tool=about/);

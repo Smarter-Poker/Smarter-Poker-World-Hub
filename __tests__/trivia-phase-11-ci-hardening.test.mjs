@@ -196,11 +196,12 @@ test('the existing production-build browser job owns Trivia budgets and installe
     const triviaPerformanceStep = workflow.indexOf('name: Trivia Phase 11 mobile p75 performance budgets');
     const triviaPwaStep = workflow.indexOf('name: Trivia installed-PWA upgrade and rollback compatibility');
     const triviaRacesStep = workflow.indexOf('name: Trivia mounted-account and pending-result browser regressions');
-    const unrelatedFooterStep = workflow.indexOf('name: Verify footer routes and geometry');
+    // The footer matrix runs in another job (2026-12-24), so it cannot delay this evidence.
+    const trivia = workflow.slice(workflow.indexOf('\n  pnm-trivia-marketplace:\n'), workflow.indexOf('\n  video-library-phase5-live:\n'));
     assert.ok(
-        triviaPerformanceStep >= 0 && triviaPwaStep >= 0 && triviaRacesStep >= 0
-            && triviaPerformanceStep < unrelatedFooterStep && triviaPwaStep < unrelatedFooterStep
-            && triviaRacesStep < unrelatedFooterStep,
+        triviaPerformanceStep >= 0 && triviaPwaStep > triviaPerformanceStep && triviaRacesStep > triviaPwaStep
+            && trivia.includes('name: Trivia Phase 11 mobile p75 performance budgets')
+            && !trivia.includes('name: Verify footer routes and geometry'),
         'scoped Trivia release evidence must run before the unrelated footer matrix',
     );
     assert.match(workflow, /trivia-performance-budget\.spec\.ts --project=trivia-performance/);
@@ -219,6 +220,10 @@ test('the existing production-build browser job owns Trivia budgets and installe
     assert.doesNotMatch(pwa, /\.unregister\(\)/, 'unregister leaves the old controlling worker alive and cannot identify a new activation');
     assert.match(pwa, /activateRootWorker\(page, '\/sw\.js\?trivia-release=forward-candidate'/);
     assert.match(pwa, /activateRootWorker\(page, '\/sw\.js', ''\)/);
+    const upgrade = pwa.slice(pwa.indexOf("test('installed Trivia PWA upgrades and rolls back"));
+    assert.match(upgrade, /page\.goto\('\/manifest\.json'\)/, 'a worker with a page request in flight holds its replacement in "installed" for up to five minutes');
+    assert.doesNotMatch(upgrade, /goto\('\/hub/, 'the upgrade must not start on a page that makes requests');
+    assert.match(pwa, /was still "\$\{candidate\.state\}"/, 'a stuck worker names its state instead of hanging to the test limit');
     assert.match(pwa, /active\.state !== 'activated'/, 'cache assertions must wait for activate event.waitUntil to settle');
     assert.match(pwa, /trivia-art-prior-rejected/);
     assert.match(pwa, /trivia-art-forward-candidate/);

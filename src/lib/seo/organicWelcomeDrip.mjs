@@ -42,15 +42,15 @@ const TRACK_CONFIG = Object.freeze({
       'Your Smarter.Poker account is live and your GTO preflop range study session is saved. Pick up right where you left off with full 100bb cash, MTT, and 3-bet range charts.',
     day0SpotlightTitle: 'Saved Spot Ready: GTO Preflop Range Charts',
     day0SpotlightBody:
-      'Drill open-raise, 3-bet, and 4-bet frequencies across every seat, then verify your phone in one tap to unlock 500 Free Diamonds On Phone Verify.',
+      'Drill open-raise, 3-bet, and 4-bet frequencies across every seat, then verify your phone in one tap to claim 500 Free Diamonds On Phone Verify.',
     day0SecondaryLabel: 'Open Saved GTO Ranges',
     day1Intro:
       'You started sharpening your preflop ranges yesterday. Put that range discipline to the test in a 60-second solver decision.',
     day1SpotLine:
       '100bb Cash: CO opens 2.5bb, Hero 3-bets BTN with A5s, CO calls. Flop comes K-7-2 rainbow. What is the highest-EV solver play?',
-    day3BenefitTitle: 'Unlock Full GTO Preflop Ranges + 500 Free Diamonds',
+    day3BenefitTitle: 'Save Your Preflop Ranges + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock full 100bb cash, MTT, and 3-bet solver range charts with unlimited saved spots.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify. A 24-hour training pass costs 25 Diamonds and opens the vs 3-bet and big blind defense charts.',
     day7Title: 'Next GTO Challenge: 3-Bet Pot Preflop & Flop Frequencies',
     day7Body:
       'Build on your preflop range work with a quick solver rep focused on 100bb 3-bet pot continuation strategy across cash and MTT seats.',
@@ -76,9 +76,9 @@ const TRACK_CONFIG = Object.freeze({
       'Yesterday you ran equity numbers in the Smarter.Poker calculator. Now see if your intuition matches the solver in a real 3-bet pot.',
     day1SpotLine:
       '100bb Cash: Hero holds A5s on the BTN after a CO open and 3-bet. On K-7-2 rainbow, do you range c-bet small, size up, or check back?',
-    day3BenefitTitle: 'Unlock Unlimited Equity Studies + 500 Free Diamonds',
+    day3BenefitTitle: 'Save Your Equity Studies + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock saved hand-vs-range matchups, multi-street EV tracking, and full solver tools.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and keep saving hand-vs-range matchups to your account.',
     day7Title: 'Next GTO Challenge: Multi-Street Equity & Pot Odds Drill',
     day7Body:
       'Pair your hand-vs-range equity calculations with a 60-second GTO Hand Lab decision to test how raw equity translates into solver EV.',
@@ -104,9 +104,9 @@ const TRACK_CONFIG = Object.freeze({
       'Yesterday you ran a GTO Leak Finder check. One of the highest-EV leaks at 100bb is BTN 3-bet pot flop strategy - test your read in 60 seconds.',
     day1SpotLine:
       '100bb Cash: BTN 3-bet pot vs CO call on K-7-2 rainbow with A5s. Lock in your action and compare EV against the solver immediately.',
-    day3BenefitTitle: 'Unlock Full GTO Leak Finder Drills + 500 Free Diamonds',
+    day3BenefitTitle: 'Leak Finder Audits + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock full Personal Assistant leak audits, targeted drill playlists, and solver reviews.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify. A 24-hour Personal Assistant pass costs 100 Diamonds and opens leak audits and their drills.',
     day7Title: 'Next GTO Challenge: Targeted Turn & River Leak Repair',
     day7Body:
       'Jump back into Personal Assistant and GTO Hand Lab for a focused solver drill targeting the highest-EV postflop leaks.',
@@ -132,9 +132,9 @@ const TRACK_CONFIG = Object.freeze({
       'Before your next tournament flight starts, warm up your decision-making with a 1-minute solver challenge built for live grinders.',
     day1SpotLine:
       'BTN 3-Bet Spot: Facing a CO open and call on K-7-2 rainbow with A5s, pick the solver-approved line in under 60 seconds.',
-    day3BenefitTitle: 'Unlock Live Series Alerts & MTT Solver Tools + 500 Free Diamonds',
+    day3BenefitTitle: 'Live Series Alerts & ICM Practice + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock synced series alerts, ICM warmup drills, and full MTT solver access.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify. Series alerts and the first three levels of every tournament drill are free.',
     day7Title: 'Next GTO Challenge: Short-Stack ICM & Live MTT Warmup',
     day7Body:
       'Check your upcoming tournament series calendar and knock out a quick MTT solver challenge in GTO Hand Lab before your next flight.',
@@ -160,9 +160,9 @@ const TRACK_CONFIG = Object.freeze({
       'Heading to a live poker room soon? Sharpen your 3-bet pot instincts before you sit down with a quick 1-minute solver spot.',
     day1SpotLine:
       'Live Cash Warmup: You 3-bet A5s on the BTN against a CO open and see K-7-2 rainbow. Can you match the solver frequency?',
-    day3BenefitTitle: 'Unlock Live Room Alerts & Cash Solver Warmups + 500 Free Diamonds',
+    day3BenefitTitle: 'Live Room Alerts & Cash Warmups + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock live room alerts, bankroll tracking, and full cash-game GTO warmup packs.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify. Room alerts, session logging and the first three levels of every cash drill are free.',
     day7Title: 'Next GTO Challenge: Deep-Stack Live Cash Table Warmup',
     day7Body:
       'Review live room listings in Poker Near Me and run a quick 60-second cash-game solver challenge before you head to the felt.',
@@ -182,15 +182,15 @@ const TRACK_CONFIG = Object.freeze({
       'Your free Smarter.Poker account is active. You now have one-login access to GTO Hand Lab, Preflop Charts, 42+ Free Poker Calculators, Poker Near Me, and Live Series Schedules.',
     day0SpotlightTitle: 'Next Step: Unlock Your 500 Free Diamonds',
     day0SpotlightBody:
-      'Verify your phone number in one tap to claim 500 Free Diamonds On Phone Verify and unlock full solver training tools.',
+      'Verify your phone number in one tap to claim 500 Free Diamonds On Phone Verify.',
     day0SecondaryLabel: 'Explore Smarter.Poker Hub',
     day1Intro:
       'Ready for your first quick training rep? Spend 60 seconds in GTO Hand Lab and see how closely your instincts track the solver.',
     day1SpotLine:
       'BTN 3-Bet Spot: CO opens 2.5bb, Hero 3-bets A5s on the BTN, CO calls, flop is K-7-2 rainbow. Pick your play and inspect instant EV.',
-    day3BenefitTitle: 'Unlock Full Smarter.Poker Hub VIP + 500 Free Diamonds',
+    day3BenefitTitle: 'Keep Training + 500 Free Diamonds',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify and unlock GTO Hand Lab, Preflop Charts, 42+ Free Calculators, and Live Series Alerts.',
+      'Verify your phone in 15 seconds to claim 500 Free Diamonds On Phone Verify. The Hand Lab, opening charts, 52 calculators and series alerts are already free on your account.',
     day7Title: 'Next GTO Challenge: 60-Second Solver Decision Rep',
     day7Body:
       'Jump into GTO Hand Lab for a quick solver rep, inspect preflop charts, or open any of our 42+ free poker calculators in one tap.',
@@ -563,7 +563,7 @@ export function buildDay3VipUrgencyEmail({
     heading: 'Claim Your 500 Free Diamonds In 15 Seconds',
     greetingName,
     intro:
-      'your 500 free Diamonds are still waiting in your Smarter.Poker account. Phone verification takes 15 seconds and immediately unlocks your full toolkit.',
+      'your 500 free Diamonds are still waiting in your Smarter.Poker account. Phone verification takes 15 seconds.',
     cardEyebrow: `Day-3 VIP Reminder | ${cfg.label}`,
     cardTitle: cfg.day3BenefitTitle,
     cardBody: cfg.day3BenefitBody,
@@ -784,11 +784,11 @@ export function buildVipTrialGraduationEmail({
   const safeSavedCount = sanitizeSavedSpotCount(savedSpotCount);
   const savedSpotNoun = safeSavedCount === 1 ? 'saved spot' : 'saved spots';
 
-  const subject = 'Unlock Unlimited GTO & Live Tools With Smarter.Poker VIP';
+  const subject = 'Unlock Every GTO Level & Live Tools With Smarter.Poker VIP';
   const previewText = stripEmDashes(
     safeSavedCount > 0
-      ? `Make the most of your ${safeSavedCount} ${savedSpotNoun} with VIP: unlimited GTO and live tools.`
-      : 'VIP unlocks unlimited GTO training, solver tools, and live poker features.',
+      ? `Make the most of your ${safeSavedCount} ${savedSpotNoun} with VIP: every training level and live tools.`
+      : 'VIP unlocks every GTO training level, solver tools, and live poker features.',
   );
 
   const ctaUrl = `${origin}/hub/vip-membership?src=vip-trial-day25`;
@@ -800,18 +800,18 @@ export function buildVipTrialGraduationEmail({
       : 'VIP unlocks every GTO solver drill, calculator, and live poker tool inside Smarter.Poker.';
 
   const cardBody =
-    'Continue with unlimited GTO Hand Lab challenges, full Preflop Range Charts, Personal Assistant leak reviews, Bankroll Manager tracking, and synced live tournament series alerts without losing momentum.';
+    'Continue with every GTO training level, full Preflop Range Charts, Personal Assistant leak reviews, Bankroll Manager tracking, and synced live tournament series alerts without losing momentum.';
 
   const { html, text } = renderEmailShell({
     cleanSite: origin,
     subject,
     previewText,
     eyebrow: 'Smarter.Poker VIP Membership',
-    heading: 'Unlock Unlimited GTO & Live Tools With VIP',
+    heading: 'Unlock Every GTO Level & Live Tools With VIP',
     greetingName,
     intro,
     cardEyebrow: 'Day-25 VIP Access Check-In',
-    cardTitle: 'Keep Unlimited GTO Training & Live Poker Tools',
+    cardTitle: 'Keep Every GTO Training Level & Live Poker Tools',
     cardBody,
     primaryCtaLabel: 'Explore VIP Membership',
     primaryCtaUrl: ctaUrl,
@@ -819,7 +819,7 @@ export function buildVipTrialGraduationEmail({
     secondaryCtaUrl,
     rewardBannerEyebrow: 'Included With Smarter.Poker VIP',
     rewardBannerText:
-      'Unlimited GTO Hand Lab reps, full 100bb cash and MTT solver ranges, Personal Assistant leak audits, and live poker room alerts.',
+      'Every GTO training level, full 100bb cash and MTT solver ranges, Personal Assistant leak audits, and live poker room alerts.',
   });
 
   return {
