@@ -125,7 +125,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('The Rule Of 4 And 2', [
         { type: 'formula', lines: ['Nine Outs On The Flop: 9 x 4 = 36%', 'Nine Outs On The Turn: 9 x 2 = 18%'] },
       ], [
-        'Then Count Your Clean Outs And Multiply By Four On The Flop, Or By Two On The Turn.',
+        'For A Rough Percentage, Multiply Clean Outs By Four For Both Cards Or By Two For One.',
       ]),
       frame('Chance Against Price', [
         { type: 'tiles', items: [
@@ -310,13 +310,13 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         { type: 'tiles', items: [{ label: 'Ruling: A String Bet', value: 'Call 5 Only', tone: 'red' }] },
       ], [
         'You Drop Five Chips To Call, Then Reach Back To Your Stack For Ten More.',
-        'Without Saying Raise First, That Is A String Bet, And It Is Ruled A Call Only.',
+        'Without A Prior Declaration, That Is A String Bet. Only The Call Stands.',
       ]),
       frame('One Forward Motion', [
         { type: 'formula', lines: ['All Your Chips, One Motion', '5 + 10 = 15'] },
-        { type: 'list', done: 1, items: ['Or Say Raise First'] },
+        { type: 'list', done: 1, items: ['Or Announce Raise To 15'] },
       ], [
-        'Instead, Say Raise, Or Stack All Fifteen Chips And Push Them Forward In One Motion.',
+        'Announce A Raise To Fifteen First, Or Put All Fifteen Chips In Together.',
       ]),
     ],
   },
@@ -555,7 +555,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('One Full Orbit', [
         { type: 'table', pot: 'Six Hands, Six Seats', dealer: 'BTN', seats: sixSeats('UTG', { SB: { chips: 199, bet: 1 }, BB: { chips: 198, bet: 2 } }) },
       ], [
-        'Play A Full Six-Hand Orbit, From Under The Gun To The Button.',
+        'Play All Six Positions As The Button Moves One Seat Each Hand.',
       ]),
       frame('Your Range Widens', [
         { type: 'tiles', items: [
@@ -563,7 +563,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
           { label: 'Button', value: 'About 45%', tone: 'ice' },
         ] },
       ], [
-        'Watch How Your Opening Range Widens With Every Seat You Move Clockwise.',
+        'Compare Opening Under The Gun With Opening On The Button After Everyone Folds.',
       ]),
       frame('Review Your Score', [
         { type: 'list', done: 2, items: ['A Decision Score For All Six Seats', 'Late Position: Your Biggest Edge'] },
@@ -584,7 +584,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         { type: 'table', pot: 'Who Acts First?', dealer: 'BTN', seats: sixSeats('BTN', { SB: { chips: 199, bet: 1 }, BB: { chips: 198, bet: 2 } }) },
       ], [
         'Quick Quiz! At A Six-Player Table, Who Acts First Before The Flop?',
-        'And Who Acts First After The Flop?',
+        'If All Six Can Still Act, Who Goes First On The Flop?',
       ]),
       frame('The Answer', [
         { type: 'tiles', items: [
@@ -592,7 +592,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
           { label: 'First After The Flop', value: 'Small Blind', tone: 'cyan' },
         ] },
       ], [
-        'Under The Gun Acts First Before The Flop. The Small Blind Acts First After The Flop.',
+        'Under The Gun Acts First Before The Flop. Here The Small Blind Acts First On The Flop.',
       ]),
       frame('Train It', [
         { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Position Radar', tone: 'ice' }] },

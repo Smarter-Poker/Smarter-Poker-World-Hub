@@ -285,3 +285,13 @@ test('every opening film has a unique scene and follows the current recording cu
     assert.ok(readFileSync(new URL('../public/images/smarterdesign/headers/' + scenes[key] + '-scene.webp', import.meta.url)).length > 1000, key);
   }
 });
+
+test('the glossary separates odds from required equity and distinguishes an opening bet from a call', async () => {
+  const { getLingoBySlug } = await import('../src/content/academy/lingo.js');
+  const odds = getLingoBySlug('pot-odds');
+  assert.match(odds.example, /3 to 1.*25%/);
+  assert.match(getLingoBySlug('equity').example, /split equally.*45%/);
+  assert.match(getLingoBySlug('one-chip-rule').shortDef, /facing a bet or blind/);
+  assert.match(BILINGUAL_LINGO_MAP['one-chip-rule'].es.shortDef, /ante una apuesta o ciega/);
+  assert.match(BILINGUAL_LINGO_MAP['one-chip-rule'].pt.shortDef, /diante de uma aposta ou blind/);
+});
