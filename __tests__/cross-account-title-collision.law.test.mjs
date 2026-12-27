@@ -142,8 +142,13 @@ test('the four proven-different approvals stay published with recorded evidence'
     assert.ok(hits.length > 0, `${id} still collides by title`);
     for (const hit of hits) assert.ok(proven.against.includes(hit.id), `${id} vs ${hit.id}`);
   }
-  const feed = await playerFeed(CATALOG);
+  const iphone = await playerFeed(CATALOG);
+  const android = await playerFeed(CATALOG, {
+    req: { headers: { 'x-vercel-ip-country': 'US', 'user-agent': 'Mozilla/5.0 (Linux; Android 14)' } },
+  });
   for (const id of KEPT) {
+    const devices = (byId.get(id)?.devices || []).map((device) => String(device).toLowerCase());
+    const feed = devices.includes('android') && !devices.includes('ios') ? android : iphone;
     assert.equal(feed.offers.some((offer) => offer.id === id), true, id);
   }
   const spot = byId.get('offerwallgg:97');

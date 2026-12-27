@@ -156,7 +156,7 @@ test('the feed ranks by real value with the survey pinned, and every offer carri
     userId: USER,
     now: NOW,
     env: { GUIDE_KEY: '1' },
-    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone)' }, query: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone)', 'x-vercel-ip-country': 'US' }, query: {} },
     catalogRows: [
       row(1, { category: 'games', payout_diamonds: 9000, title: 'Whale Quest', description: 'Complete all steps listed.' }),
       row(2, { payout_diamonds: 60, title: 'Alpha' }),
@@ -171,12 +171,12 @@ test('the feed ranks by real value with the survey pinned, and every offer carri
   });
   // Default order is expected value (payout x likelihood) until our own starts exist.
   // Easy stays a filter key; it is no longer the default order.
-  assert.deepEqual(feed.offers.map((o) => o.title), ['Smarter.Poker Player Survey', 'Whale Quest', 'Delta', 'Alpha', 'Bravo', 'Charlie']);
+  assert.deepEqual(feed.offers.map((o) => o.title), ['Smarter.Poker Player Survey', 'Whale Quest', 'Delta', 'Alpha', 'Charlie']);
   const by = Object.fromEntries(feed.offers.map((o) => [o.title, o]));
   const said = ({ effort, firstPayout, warnings, moneyTask, holdDays, deviceMatch }) => ({ effort, firstPayout, warnings, moneyTask, holdDays, deviceMatch });
   assert.deepEqual(said(by.Delta), { effort: 'medium', firstPayout: { title: 'Reach level 3', diamonds: 20 }, warnings: ['New Users Only'], moneyTask: false, holdDays: null, deviceMatch: true });
   assert.deepEqual(said(by['Whale Quest']), { effort: 'long', firstPayout: null, warnings: [], moneyTask: false, holdDays: 7, deviceMatch: true });
-  assert.equal(by.Bravo.deviceMatch, false);
+  assert.equal(by.Bravo, undefined);
   assert.equal(by['Smarter.Poker Player Survey'].holdDays, null);
   assert.deepEqual(feedGuidance({ offers: feed.offers, balance: 0 }).starters, [`${P}:4`, `${P}:2`]);
 
@@ -286,7 +286,7 @@ async function feedRoute(db, { settle = async () => ({}), release = async () => 
       [`${dir}/postbackInbox.mjs`]: { settleUnfinishedFor: settle },
       [`${dir}/payoutHold.mjs`]: { releaseDueHolds: release },
     },
-    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, `${dir}/bigOfferAlerts.mjs`, `${dir}/campaignScreen.mjs`, `${dir}/earnConsent.mjs`, `${dir}/nativeAppMode.mjs`, `${dir}/missingCreditTicket.mjs`, `${dir}/holdLedger.mjs`, `${dir}/providerSupport.mjs`, `${dir}/listedTerms.mjs`, `${dir}/ratings.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
+    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, `${dir}/bigOfferAlerts.mjs`, `${dir}/campaignScreen.mjs`, `${dir}/earnConsent.mjs`, `${dir}/nativeAppMode.mjs`, `${dir}/deviceTestKit.mjs`, `${dir}/playerTargeting.mjs`, `${dir}/missingCreditTicket.mjs`, `${dir}/holdLedger.mjs`, `${dir}/providerSupport.mjs`, `${dir}/listedTerms.mjs`, `${dir}/ratings.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' }, query: {} }), res);

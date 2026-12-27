@@ -379,7 +379,7 @@ async function feedFor(country, { catalogRows, live = [], env = {}, adapterId = 
     const feed = await buildOfferFeed({
       userId: USER, env, catalogRows,
       activityRows: [{ provider: 'admantum', offer_id: 'us', event: 'start', title: 'Started Here', created_at: SEEN }],
-      req: { headers: { 'x-vercel-ip-country': country, 'x-forwarded-for': '93.184.216.34', ...headers } },
+      req: { headers: { 'x-vercel-ip-country': country, 'x-forwarded-for': '93.184.216.34', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', ...headers } },
     });
     return { feed, asked };
   } finally {
@@ -408,7 +408,7 @@ test('no path gives a player abroad a task stored for the United States', async 
   forgetTaskAnswers();
   const db = memoryDb({ micro_task_offers: catalogRows });
   const stand = (offerId, country) => taskStanding(db, { provider: 'admantum', offerId, country }, { env });
-  assert.deepEqual([await stand('us2', 'FR'), await stand('us2', 'US'), await stand('us2', ''), await stand('us', 'FR')], ['closed_here', 'open', 'open', 'open']);
+  assert.deepEqual([await stand('us2', 'FR'), await stand('us2', 'US'), await stand('us2', ''), await stand('us', 'FR')], ['closed_here', 'open', 'closed_here', 'open']);
 
   const us = await feedFor('US', { env, catalogRows: [...catalogRows, stored('de', { geo: ['DE'] })] });
   assert.deepEqual(us.feed.offers.map((offer) => offer.id).filter((id) => id.startsWith('admantum')).sort(), ['admantum:us', 'admantum:us2']);

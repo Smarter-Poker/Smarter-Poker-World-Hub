@@ -497,6 +497,7 @@ export function readFeedPayload(payload) {
     surveysPending: source.surveysPending === true,
     historyUnread: source.historyKnown === false,
     storeSafe: source.storeSafe === true,
+    deviceTestKit: source.deviceTestKit && source.deviceTestKit.visible === true ? source.deviceTestKit : null,
     diamondsTermsAccepted: source.diamondsTermsAccepted === true,
     surveyMatchOptIn: source.surveyMatchOptIn === true,
     bigOfferOptIn: source.bigOfferOptIn === true,

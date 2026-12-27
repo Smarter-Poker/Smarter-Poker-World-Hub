@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 967,
-  "liveVerifiedTableCount": 967,
+  "tableCount": 968,
+  "liveVerifiedTableCount": 968,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -7882,6 +7882,25 @@
         "phone_sha256",
         "welcome_email_id",
         "welcome_email_sent_at"
+      ]
+    },
+    "micro_task_device_test_evidence": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "country",
+        "created_at",
+        "device_class",
+        "id",
+        "kind",
+        "notes",
+        "offer_id",
+        "outcome",
+        "provider",
+        "real_device",
+        "simulated",
+        "spent",
+        "user_agent",
+        "user_id"
       ]
     },
     "micro_task_offers": {

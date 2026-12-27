@@ -1,0 +1,29 @@
+# Why Micro Tasks targeting, the device kit, and review pages needed a source fix
+
+## Targeting
+
+Country lists were stored and checked at launch only when the edge named a
+country. An unknown country fell through to the United States catalog. Device
+lists were a label. A player on Android could still see an iPhone task.
+
+The source fix is one targeting module used by the feed and the launch gate.
+A law test refuses a feed that still treats unknown country as the catalog
+country, and refuses launch or start that skip `targetingRefusal`.
+
+## Real-device kit
+
+No-spend and survey verification had no real-phone evidence table. A later
+agent could have marked the work certified from a unit test. Certification
+now reads only real-phone completed rows. Simulated rows cannot certify.
+
+## Review pages
+
+Privacy lived at `/privacy`, but Diamonds and offer tracking were split
+across terms tabs. Reviewers now have `/diamonds` and `/offerwall-disclosure`
+plus an App Review section on the privacy policy.
+
+## Test fixtures
+
+Several feed tests used User-Agent `test`. After device targeting, those
+requests hid iOS fixture offers. The fixtures now send a real User-Agent.
+That is a test input fix, not a timeout or a skipped assertion.

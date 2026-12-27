@@ -17,7 +17,7 @@ The signed-in player's Supabase user id is the stable offerwall user id. It is n
 ## Freshness
 
 - The full sync runs at 4 AM Chicago. A light refresh runs at 01:07, 05:07, 13:07, 17:07 and 21:07 UTC through the same route and updates what is listed, its price and its steps (`engine/refresh.mjs`).
-- `/api/offerwall/launch` and `/start` answer 410 `task_ended` when the partner no longer lists a task, and 403 `not_in_your_country` when it states other countries (`taskStanding.mjs`). A check that cannot be read never refuses.
+- `/api/offerwall/launch` and `/start` answer 410 `task_ended` when the partner no longer lists a task, and 403 `not_in_your_country` when it states other countries (`taskStanding.mjs`). A stated country list with an unknown player country is closed. Device mismatches answer 403 `not_on_your_device`. In store-safe mode, unknown country or device answers 403 `targeting_unknown`.
 - `/api/offerwall/art?id=` serves the app picture stored in `micro_task_offers.app_image` from our own address (`appArt.mjs`).
 
 ## Survey screen-out

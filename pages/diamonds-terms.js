@@ -41,6 +41,8 @@ export default function DiamondsTermsPage() {
               <p style={styles.paragraph}>
                 The Full Platform Agreement Is On The <Link href="/terms" style={styles.link}>Terms Of Service</Link> Page.
                 What We Collect Is On The <Link href="/privacy" style={styles.link}>Privacy Policy</Link> Page.
+                A Short Diamonds Explanation Is On The <Link href="/diamonds" style={styles.link}>Diamonds</Link> Page.
+                Partner Offer Tracking Is On The <Link href="/offerwall-disclosure" style={styles.link}>Offerwall Disclosure</Link> Page.
               </p>
             </div>
           </div>

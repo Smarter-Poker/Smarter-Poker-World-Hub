@@ -20,7 +20,7 @@ const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 
 const FEED_PARTS = [
   'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
-  'earnConsent', 'nativeAppMode', 'bigOfferAlerts',
+  'earnConsent', 'nativeAppMode', 'bigOfferAlerts', 'deviceTestKit', 'playerTargeting',
   'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
@@ -112,7 +112,7 @@ test('missing adapter files are skipped and invent no offers', async () => {
   const feed = await buildOfferFeed({
     userId: USER,
     env: {},
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.deepEqual(partnerOffers(feed), []);
   restoreAdapters(saved);
@@ -150,7 +150,7 @@ test('an adapter that implements the contract joins the feed once registered', a
     const feed = await buildOfferFeed({
       userId: USER,
       env: { FEED_FIXTURE_KEY: 'set' },
-      req: { headers: { 'user-agent': 'test', 'x-vercel-ip-country': 'US' } },
+      req: { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'x-vercel-ip-country': 'US' } },
     });
     assert.equal(partnerOffers(feed).length, 1);
     assert.equal(partnerOffers(feed)[0].id, 'feed-fixture:landed-1');
@@ -189,7 +189,7 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
   const feed = await buildOfferFeed({
     userId: USER,
     env: { ONE_KEY: '1', TWO_KEY: '1' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(partnerOffers(feed).length, 1);
   assert.equal(partnerOffers(feed)[0].payoutDiamonds, 90);
@@ -215,7 +215,7 @@ test('a failed provider is dropped and the rest of the feed still returns', asyn
   const feed = await buildOfferFeed({
     userId: USER,
     env: { GOOD_FEED_KEY: '1', BAD_FEED_KEY: '1' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(partnerOffers(feed).length, 1);
   assert.equal(partnerOffers(feed)[0].provider, 'good-feed');
@@ -242,7 +242,7 @@ test('the merged feed caches per user and geo for a few minutes', async () => {
     getFallbackTile: async () => null,
   });
 
-  const req = { headers: { 'x-vercel-ip-country': 'US', 'x-real-ip': '203.0.113.10', 'user-agent': 'ua' } };
+  const req = { headers: { 'x-vercel-ip-country': 'US', 'x-real-ip': '203.0.113.10', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } };
   const first = await buildOfferFeed({ userId: USER, env: { CACHE_FEED_KEY: '1' }, req, now: 1_000 });
   const second = await buildOfferFeed({ userId: USER, env: { CACHE_FEED_KEY: '1' }, req, now: 1_000 + 30_000 });
   assert.equal(first.cached, false);
@@ -306,7 +306,7 @@ test('AdMantum and RewardTym hosted walls stay hidden', async () => {
   const feed = await buildOfferFeed({
     userId: USER,
     env: { ADMANTUM_APP_ID: '1', REWARDTYM_PARTNER_ID: '1' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(feed.offers.some((offer) => offer.provider === 'admantum' && offer.kind === 'wall'), false);
   assert.equal(feed.offers.some((offer) => offer.provider === 'rewardtym'), false);
@@ -348,7 +348,7 @@ test('Offerwall.GG is served as native API offers, never a hosted wall tile', as
   const feed = await buildOfferFeed({
     userId: USER,
     env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(feed.offers.some((offer) => offer.provider === 'offerwallgg' && offer.kind === 'wall'), false);
   assert.equal(feed.offers.some((offer) => offer.id === 'offerwallgg:api-1'), true);
@@ -381,7 +381,7 @@ test('an empty Offerwall.GG API does not fall back to the hosted wall', async ()
   const feed = await buildOfferFeed({
     userId: USER,
     env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(partnerOffers(feed).length, 0);
   restoreAdapters(saved);
@@ -408,7 +408,7 @@ test('the featured Player Survey stays at the top of the feed', async () => {
   const feed = await buildOfferFeed({
     userId: USER,
     env: { ONE_KEY: '1' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(feed.featured?.id, 'smarterpoker:player-survey');
   assert.equal(feed.offers[0].id, 'smarterpoker:player-survey');
@@ -439,14 +439,14 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     RAPIDOREACH_APP_KEY: 'key',
     RAPIDOREACH_SECRET: 'secret',
   };
-  const hidden = await buildOfferFeed({ userId: USER, env: keys, req: { headers: {} } });
+  const hidden = await buildOfferFeed({ userId: USER, env: keys, req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } } });
   assert.equal(partnerOffers(hidden).length, 0);
 
   clearOfferFeedCache();
   const shown = await buildOfferFeed({
     userId: USER,
     env: { ...keys, RAPIDOREACH_ENABLED: '1' },
-    req: { headers: {} },
+    req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
   });
   assert.equal(partnerOffers(shown).length, 1);
   assert.equal(partnerOffers(shown)[0].provider, 'rapidoreach');
@@ -542,10 +542,10 @@ test('completed player surveys disappear from the feed and do not collide in the
       offerFeedCacheKey({ userId: USER, surveyCompleted: false }),
       offerFeedCacheKey({ userId: USER, surveyCompleted: true }),
     );
-    const open = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: false });
+    const open = await buildOfferFeed({ userId: USER, env: {}, req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } }, surveyCompleted: false });
     assert.equal(open.offers.some((offer) => offer.provider === 'smarterpoker'), true);
 
-    const done = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: true });
+    const done = await buildOfferFeed({ userId: USER, env: {}, req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } }, surveyCompleted: true });
     assert.equal(done.offers.some((offer) => offer.provider === 'smarterpoker'), false);
     assert.equal(done.featured, null);
 
@@ -626,7 +626,7 @@ test('buildOfferFeed stamps CSP-safe first-party WebP hero art onto third-party 
     const feed = await buildOfferFeed({
       userId: USER,
       env: { CSP_PARTNER_KEY: '1' },
-      req: { headers: {} },
+      req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' } },
       surveyCompleted: true,
     });
     const ext = feed.offers.find((row) => row.id === 'csp-partner:ext-img');

@@ -43,6 +43,29 @@ import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 import { loadEarnConsent } from '../../../src/lib/offerwall/earnConsent.mjs';
 import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs';
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
+import { DEVICE_TEST_TABLE, confirmDeviceTestAccount, publicDeviceTestKit } from '../../../src/lib/offerwall/deviceTestKit.mjs';
+import { playerCountryFromRequest, playerDeviceFromRequest } from '../../../src/lib/offerwall/playerTargeting.mjs';
+
+async function deviceTestKitFor(supabase, user, req, surveyRow) {
+  if (!(await confirmDeviceTestAccount(supabase, user))) return publicDeviceTestKit({ visible: false });
+  let evidence = [];
+  try {
+    const { data, error } = await supabase
+      .from(DEVICE_TEST_TABLE)
+      .select('id, kind, outcome, device_class, spent, real_device, simulated')
+      .eq('user_id', user.id)
+      .limit(50);
+    if (!error && Array.isArray(data)) evidence = data;
+  } catch {
+    evidence = [];
+  }
+  return publicDeviceTestKit({
+    visible: true,
+    evidence,
+    country: playerCountryFromRequest(req),
+    device: playerDeviceFromRequest(req, surveyRow),
+  });
+}
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -303,6 +326,7 @@ export default async function handler(req, res) {
     // A survey partner is still answering: ask once more in a few seconds.
     surveysPending: feed.surveysPending === true,
     storeSafe: feed.storeSafe === true || isNativeAppRequest(req),
+    deviceTestKit: await deviceTestKitFor(supabase, user, req, surveyRow),
     diamondsTermsAccepted: earnConsent?.diamondsTermsAccepted === true,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
     providers: feed.providers,

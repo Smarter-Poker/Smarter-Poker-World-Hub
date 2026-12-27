@@ -1,0 +1,46 @@
+# Micro Tasks country targeting, real-device kit, and app review pages (2026-12-27)
+
+Payment rules are unchanged: $1 = 100 Diamonds, a single reward of 5,000 or
+more waits 7 days, screen-out consolation stays 500 a day, Player Survey pays
+1,000 Diamonds. No postback is invented, replayed, or deduped off.
+
+## Country and device targeting
+
+The feed used to treat an unknown country as the United States catalog, and
+device lists only ranked or labelled a task. A player could be shown a task
+they could not finish.
+
+`src/lib/offerwall/playerTargeting.mjs` is now the one rule. Feed, launch,
+start, and activity ask it. A stated country or device the player cannot use
+is hidden. In app-store-safe mode, unknown country or device hides every
+partner offer.
+
+## Real-device test kit
+
+The designated account is `micro-tasks-device@probe.smarter.poker`. The
+checklist is on Earn Diamonds for that account and on
+`/admin/micro-task-device-test`. Evidence is stored in
+`micro_task_device_test_evidence`. Certification stays off until a real phone
+records one no-spend game and one survey. Simulated rows never certify.
+
+The account is created only by `scripts/ci/micro-task-device-qa-identity.mjs`
+with the service credential. This delivery did not create the Auth user,
+because that credential is not in this environment.
+
+## App review pages
+
+`/privacy` (via the shared Privacy section), `/diamonds`, `/diamonds-terms`,
+and `/offerwall-disclosure` are the reviewer pages. Screenshot steps are in
+`docs/app-store/SCREENSHOTS.md`.
+
+## Why earlier tests failed while this was built
+
+Feed fixtures used User-Agent `test` or empty headers. Device targeting then
+hid iOS-only fixture offers, which was the new rule working. Fixtures now
+send a real phone or desktop User-Agent and a country, matching production.
+
+`taskStanding` now closes a stated country list when the player country is
+unknown. Tests that asked standing with no country now pass `US`.
+
+The Title Case gate read `3.2.2(x)` as the word `x` and wanted `X`. The
+disclosure page writes `3.2.2`.
