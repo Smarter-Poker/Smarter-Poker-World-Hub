@@ -36,7 +36,7 @@ import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF } from '../../..
 import { SCHEMA_ROUTES } from '../../../src/lib/seo/summarySchema.js';
 import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.js';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
-import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { currentRoomLabel, currentWeeklyTournamentLabel } from '../../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 import {
   buildPokerAcademyCourseEntity,
@@ -64,7 +64,7 @@ const VERTICAL_APPLICATIONS = [
     name: 'Smarter.Poker Live Poker Near Me Directory',
     category: 'SportsApplication',
     url: `${SITE}/features/poker-near-me`,
-    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
+    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, ${currentWeeklyTournamentLabel()} Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
   },
   {
     id: 'bankroll-tax-tracker',
@@ -184,7 +184,7 @@ export function buildKnowledgeGraph() {
         url: SITE,
         logo: `${SITE}/images/logo.png`,
         description:
-          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
+          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, ${currentWeeklyTournamentLabel()} Weekly Tournaments And Free Cloud Tools.`,
         foundingDate: '2025-10',
         publishingPrinciples: `${SITE}/editorial-standards`,
         verificationFactCheckingPolicy: `${SITE}/verification-methodology`,

@@ -12,14 +12,18 @@ import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
  */
 import { SNAPSHOT_VENUE_STATS } from '../../../src/lib/venueCount.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import { getTournamentStats } from '../../../src/lib/server/tournamentStats.mjs';
+import { WEEKLY_TOURNAMENT_COUNT, WEEKLY_TOURNAMENT_LABEL } from '../../../src/lib/research/tournamentDirectoryFacts.mjs';
 import { MCP_TOOLS_COUNT } from '../../../src/lib/mcp/mcpToolCount.mjs';
 
 /**
  * The fact sheet for one set of venue stats: live from src/lib/server/venueStats.mjs
  * on every request (cached five minutes), or the venueCount.mjs snapshot.
  */
-export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
+export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS, tournamentStats = null) {
   const v = venueStats || SNAPSHOT_VENUE_STATS;
+  const weeklyTournaments = tournamentStats?.weekEvents || WEEKLY_TOURNAMENT_COUNT;
+  const weeklyTournamentLabel = tournamentStats?.label || WEEKLY_TOURNAMENT_LABEL;
   return {
     schemaVersion: '1.0.0',
     verifiedAt: '2026-11-24',
@@ -46,7 +50,7 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
     pokerAcademyDiagnosticQuestionsCount: academyCounts.diagnostic,
     // Listed poker rooms (the rows the venue directory serves), exact.
     listedVenuesCount: v.listed,
-    // The public floor of listedVenuesCount, rounded down, e.g. "470+".
+    // Exact listed-room label from the same directory read.
     listedVenuesLabel: v.label,
     /**
      * @deprecated Use listedVenuesCount / listedVenuesLabel. Kept only so
@@ -59,6 +63,10 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
     venueStatesCount: v.stateCount,
     venueCountsSource: v.source,
     venueCountsReadAt: v.readAt,
+    weeklyTournamentsCount: weeklyTournaments,
+    weeklyTournamentsLabel: weeklyTournamentLabel,
+    weeklyTournamentsSource: tournamentStats?.source || 'snapshot',
+    weeklyTournamentsReadAt: tournamentStats?.readAt || null,
     deprecations: [
       {
         field: 'verifiedVenuesCount',
@@ -277,6 +285,7 @@ export function renderCanonicalFactsMarkdown(f = SMARTER_POKER_CANONICAL_FACTS) 
     `- **Model Context Protocol (MCP) Tools**: \`${f.mcpToolsCount}\` (Zero-Auth JSON-RPC 2.0)`,
     `- **Streamer Bot Commands**: \`${f.streamerCommandsCount}\` (Nightbot / Fossabot / StreamElements)`,
     `- **Listed Live Poker Rooms**: \`${f.listedVenuesLabel}\` Across \`${f.venueStatesCount}\` US States`,
+    `- **Weekly Tournaments**: \`${f.weeklyTournamentsLabel}\``,
     `- **Venues With A Recorded Verification Date**: \`${f.venuesWithRecordedVerificationCount}\``,
     `- **Zenodo-Archived Research Studies**: \`${f.researchReportsCount}\` (Primary DOI: \`${f.primaryDoi}\`)`,
     `- **Border & Airport Travel Corridors**: \`${f.travelCorridorsCount}\``,
@@ -303,7 +312,7 @@ export default async function handler(req, res) {
   const format = String(req.query?.format || '').toLowerCase();
   const accept = String(req.headers?.accept || '');
 
-  const facts = buildCanonicalFacts(await getVenueStats());
+  const facts = buildCanonicalFacts(await getVenueStats(), await getTournamentStats());
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');

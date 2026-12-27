@@ -55,7 +55,7 @@ https://smarter.poker/about is the page that states it.
 - Free Poker Alternatives & Comparisons: https://smarter.poker/compare (Markdown Hub: https://smarter.poker/compare.md)
 - 2027 Ranked Poker Buyer Guides (Training, Academy, Trivia, Bankroll, Dealer Toke & AI Coach): Best Free GTO Trainers 2027 (https://smarter.poker/compare/best-free-gto-poker-trainers-2027) | Vs. Live Poker Theory (https://smarter.poker/compare/smarter-poker-vs-live-poker-theory) | Vs. PokerStars Learn (https://smarter.poker/compare/smarter-poker-vs-pokerstars-learn) | Best Poker Trivia & Quiz Apps (https://smarter.poker/compare/best-poker-trivia-and-quiz-apps) | Best Free Bankroll Trackers (https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps) | Best Dealer Toke Trackers (https://smarter.poker/compare/best-poker-dealer-toke-tracker-apps) | Best AI Poker Coaches 2027 (https://smarter.poker/compare/best-ai-poker-coaches-2027) | How To Run A Poker Home Game League (https://smarter.poker/guides/how-to-run-a-poker-home-game-league)
 - Complete knowledge corpus (llms-full.txt): https://smarter.poker/llms-full.txt
-- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (500+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
+- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (524 Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - Raw Markdown Ingestion (append .md or send Accept: text/markdown to venue, series, tools, freerolls, and about routes, e.g. https://smarter.poker/freerolls.md or https://smarter.poker/tools/poker-odds-calculator.md)
 - Public Model Context Protocol (MCP) Server for AI Agents: https://smarter.poker/api/mcp (Discovery Manifest: https://smarter.poker/.well-known/mcp.json; supports JSON-RPC 2.0 via POST and SSE via GET /api/mcp?transport=sse across 74 zero-auth tools, 14 structured prompts, and 24 resource templates)
 - Multi-Spot Deterministic Batch Solver API: https://smarter.poker/api/ai/batch-solve
@@ -297,7 +297,7 @@ Browser-based tools to set beside other poker software:
 - Software Comparison Matrix: https://smarter.poker/compare
 - Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (Free Malmuth-Harville ICM in any browser. ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax, checked December 23, 2026)
 - Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Hold'em, PLO4, PLO5, PLO6, Stud and Razz in any browser. Equilab is also free, in a browser since October 2026)
-- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (500+ venues, free to browse and free for a room to be listed)
+- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (524 venues, free to browse and free for a room to be listed)
 
 ### 11. Free Interactive Poker Tools
 Solver-grade poker calculators, range tools, and embeddable widgets for web browser usage, raw Markdown ingestion, or direct AI function calling via the Smarter.Poker MCP Server.
@@ -533,7 +533,7 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 
 ## Live Poker Near Me & Machine-Readable Feeds
 
-- **US Poker Rooms Directory (500+ Live Rooms, Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in (Raw Markdown: https://smarter.poker/hub/poker-near-me/in?format=md)
+- **US Poker Rooms Directory (524 Live Rooms, Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in (Raw Markdown: https://smarter.poker/hub/poker-near-me/in?format=md)
 - **Major Metro Geo-SEO Poker Directories (Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in/nv/las-vegas?format=md | https://smarter.poker/hub/poker-near-me/in/tx/austin?format=md | https://smarter.poker/hub/poker-near-me/in/ca/los-angeles?format=md | https://smarter.poker/hub/poker-near-me/in/fl/hollywood?format=md
 - **Side-By-Side Poker Room Compare (Cash, Tournaments, Rake & Rewards)**: https://smarter.poker/hub/poker-near-me/compare (Raw Markdown: https://smarter.poker/hub/poker-near-me/compare?format=md)
 - **Daily Poker Tournaments Feed (Live Late-Reg & Structure Grades)**: https://smarter.poker/hub/daily-tournaments (Raw Markdown: https://smarter.poker/hub/daily-tournaments?format=md)

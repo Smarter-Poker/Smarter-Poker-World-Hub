@@ -10,7 +10,7 @@ import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS, allAccessSentence } from '../../src/content/product/passes.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
-import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { currentRoomLabel, currentWeeklyTournamentLabel } from '../../src/lib/venueClaims.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const FEATURES_FAQS = [
@@ -147,7 +147,7 @@ export const ALL_FEATURES = [
     title: 'Live Poker Near Me & Cardroom Directory',
     // Read at render time: the page renders ALL_FEATURES inside its room-count read.
     get badge() { return `${currentRoomLabel()} Poker Rooms`; },
-    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
+    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, ${currentWeeklyTournamentLabel()} Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     href: '/features/poker-near-me',
     appHref: '/hub/poker-near-me/lobby',
     mdHref: '/features/poker-near-me.md',

@@ -92,8 +92,8 @@ test('the floor rule rounds down so a claim never exceeds the data', () => {
   for (const n of [0, 1, 9, 10, 19, 99, 473, 564, 1001]) {
     assert.ok(venueFloor(n) <= n, `floor of ${n} must not exceed it`);
   }
-  assert.equal(VENUE_COUNT, 500);
-  assert.equal(VENUE_COUNT_LABEL, '500+');
+  assert.equal(VENUE_COUNT, VERIFIED_LISTED_VENUES);
+  assert.equal(VENUE_COUNT_LABEL, String(VENUE_COUNT));
   assert.ok(VENUE_COUNT <= VERIFIED_LISTED_VENUES);
   assert.equal(SNAPSHOT_VENUE_STATS.label, VENUE_COUNT_LABEL);
   assert.equal(SNAPSHOT_VENUE_STATS.source, 'snapshot');
@@ -123,7 +123,7 @@ test('getVenueStats reads the listed set through the directory filter, paging pa
   const s = await getVenueStats({ client });
   assert.equal(s.source, 'live');
   assert.equal(s.listed, 1005);
-  assert.equal(s.label, '500+');
+  assert.equal(s.label, '1005');
   assert.deepEqual({ ...s.byState }, { CA: 503, TX: 502 });
   const c = client.calls;
   assert.ok(c.some((x) => x[0] === 'from' && x[1] === 'poker_venues'));
@@ -267,7 +267,7 @@ test('the build rewrites the static crawler files from live data, and only the s
   assert.equal(replaceRoomLabel('Venues (470+ Rooms) and 1470+ hands', '470+', '480+'), 'Venues (480+ Rooms) and 1470+ hands');
   const live = computeVenueStats(Array.from({ length: 487 }, (_, i) => room(i, i < 10 ? 'NV' : 'TX', { last_verified_at: i < 70 ? 'x' : null })));
   const facts = applyFactsKeys({ entity: { listedVenuesCount: 1, verifiedVenuesCount: 2, venueStatesCount: 3, deprecations: [{ field: 'verifiedVenuesCount' }] } }, live);
-  assert.deepEqual(facts.entity, { listedVenuesCount: 487, verifiedVenuesCount: 480, venueStatesCount: 2, deprecations: [{ field: 'verifiedVenuesCount' }] });
+  assert.deepEqual(facts.entity, { listedVenuesCount: 487, verifiedVenuesCount: 487, venueStatesCount: 2, deprecations: [{ field: 'verifiedVenuesCount' }] });
   assert.equal(refreshFileContent('public/x.json', '{"a": "470+ rooms"', live), null, 'invalid JSON is never written');
 
   // End to end against a temp copy of the real files.
@@ -280,11 +280,11 @@ test('the build rewrites the static crawler files from live data, and only the s
   const out = await refreshVenueClaims({ root: tmp, client: mockClient(rows), log: () => {} });
   assert.ok(out.written.includes('public/llms.txt'));
   assert.ok(out.written.includes('public/.well-known/ai-facts.json'));
-  assert.match(fs.readFileSync(path.join(tmp, 'public/llms.txt'), 'utf8'), /480\+ Rooms/);
+  assert.match(fs.readFileSync(path.join(tmp, 'public/llms.txt'), 'utf8'), /487 Rooms/);
   assert.doesNotMatch(fs.readFileSync(path.join(tmp, 'public/llms.txt'), 'utf8'), new RegExp(VENUE_COUNT_LABEL.replace('+', '\\+')));
   const af = JSON.parse(fs.readFileSync(path.join(tmp, 'public/.well-known/ai-facts.json'), 'utf8'));
   assert.equal(af.entity.listedVenuesCount, 487);
-  assert.equal(af.entity.listedVenuesLabel, '480+');
+  assert.equal(af.entity.listedVenuesLabel, '487');
   for (const rel of STATIC_CLAIM_FILES.filter((f) => f.endsWith('.json'))) {
     JSON.parse(fs.readFileSync(path.join(tmp, rel), 'utf8'));
   }

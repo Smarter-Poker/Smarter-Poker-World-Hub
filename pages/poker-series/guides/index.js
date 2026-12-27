@@ -18,6 +18,7 @@ import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterSchedule
 import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { WEEKLY_TOURNAMENT_LABEL } from '../../../src/lib/research/tournamentDirectoryFacts.mjs';
 import {
   SERIES_GUIDES,
   SERIES_GUIDES_AS_OF,
@@ -141,7 +142,7 @@ export default function PokerSeriesGuidesIndexPage() {
             lead="Complete Bankroll, Structure, Late-Reg & Satellite Strategy Guides For WSOP, WPT, WSOPC, MSPT, RGPS & SHRPO."
             stats={[
               { label: 'Major Series', value: `${SERIES_GUIDES.length} Guides` },
-              { label: 'Weekly MTTs', value: '800+ Events' },
+              { label: 'Weekly MTTs', value: `${WEEKLY_TOURNAMENT_LABEL} Events` },
               { label: 'Listed Venues', value: `${VENUE_COUNT_LABEL} Rooms` },
               { label: 'Schedule Sync', value: 'Free Account' },
             ]}

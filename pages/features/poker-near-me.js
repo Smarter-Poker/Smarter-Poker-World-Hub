@@ -11,16 +11,19 @@ import {
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { getTournamentStatsProps } from '../../src/lib/server/tournamentStats.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from '../../src/lib/research/tournamentDirectoryFacts.mjs';
 
-function PokerNearMeFeaturePage({ locationCoverage = null }) {
+function PokerNearMeFeaturePage({ locationCoverage = null, tournamentStats = null }) {
   const { label: roomLabel, stateCount } = useVenueStats();
+  const weeklyLabel = tournamentStats?.label || WEEKLY_TOURNAMENT_LABEL;
   const features = [
     {
       title: `${roomLabel} Poker Venues`,
       description: 'Directory Of Legal Casino Cardrooms And Poker Venues Across The United States With Contact Details And Hours.',
     },
     {
-      title: '800+ Weekly Tournaments',
+      title: `${weeklyLabel} Weekly Tournaments`,
       description: 'Start Times And Buy Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
     },
     {
@@ -66,11 +69,11 @@ function PokerNearMeFeaturePage({ locationCoverage = null }) {
     <FeatureLanderLayout
       title="Live Poker Rooms And Cardroom Directory"
       metaTitle="Live Poker Rooms And Cardroom Directory | Smarter.Poker"
-      description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments, With Cash Game Stakes, Series Dates, Hours And Phone Numbers.`}
+      description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And ${weeklyLabel} Weekly Tournaments, With Cash Game Stakes, Series Dates, Hours And Phone Numbers.`}
       intro={POKER_NEAR_ME_INTRO}
       canonical="/features/poker-near-me"
       gaps={gaps}
-      badgeText={`${roomLabel} Venues And 800+ Weekly Tournaments`}
+      badgeText={`${roomLabel} Venues And ${weeklyLabel} Weekly Tournaments`}
       primaryCtaText="Explore Poker Near Me"
       primaryCtaHref="/hub/poker-near-me/lobby"
       secondaryCtaText="View Plain Text Spec"
@@ -115,7 +118,11 @@ export async function getServerSideProps({ req, res, query }) {
     locationCoverage = { venueCount: 0, states: [], cities: [] };
   }
   return {
-    props: { venueStats: await getVenueStatsProps(), locationCoverage },
+    props: {
+      venueStats: await getVenueStatsProps(),
+      tournamentStats: await getTournamentStatsProps(),
+      locationCoverage,
+    },
   };
 }
 

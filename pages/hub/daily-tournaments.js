@@ -65,6 +65,7 @@ import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hu
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from '../../src/lib/research/tournamentDirectoryFacts.mjs';
 import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
 
 const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
@@ -72,7 +73,7 @@ const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
 const DAILY_TOURNAMENTS_FAQS = [
     {
         question: 'How Many Daily Poker Tournaments Are Tracked On Smarter.Poker?',
-        answer: `Smarter.Poker Tracks 800+ Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
+        answer: `Smarter.Poker Tracks ${WEEKLY_TOURNAMENT_LABEL} Live Poker Tournaments A Week Across ${VENUE_COUNT_LABEL} Casino Poker Rooms And Licensed Cardrooms In The United States.`,
     },
     {
         question: 'Can I Filter Daily Poker Tournaments By Day Of Week And Buy-In?',

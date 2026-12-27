@@ -58,7 +58,8 @@ test('the public room count never exceeds the verified count', () => {
   // The verified figure itself must be the one read on 2026-11-28 or a later
   // re-read; it can only move with a fresh query, recorded in the module.
   assert.ok(VERIFIED_LISTED_VENUES < 715, 'the directory has never held 715 listed rooms');
-  assert.equal(VENUE_COUNT_LABEL, `${VENUE_COUNT}+`);
+  assert.equal(VENUE_COUNT_LABEL, String(VENUE_COUNT));
+  assert.equal(VENUE_COUNT, VERIFIED_LISTED_VENUES);
   assert.match(VENUE_COUNT_VERIFIED_AT, /^\d{4}-\d{2}-\d{2}$/);
   const moduleSrc = fs.readFileSync(path.join(ROOT, CONSTANT_MODULE), 'utf8');
   assert.match(moduleSrc, /FROM poker_venues/, 'the module must record the query that verified the count');

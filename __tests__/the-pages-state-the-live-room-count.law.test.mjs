@@ -107,8 +107,8 @@ const liveDb = () => setVenueStatsClientForTests(mockClient(LIVE_ROWS));
 const downDb = () => setVenueStatsClientForTests(mockClient([], { error: { message: 'database down' } }));
 
 test('the fixture differs from the snapshot in every figure a surface states', () => {
-  assert.equal(LIVE.label, '500+');
-  assert.equal(SNAP.label, '500+');
+  assert.equal(LIVE.label, String(LIVE.listed));
+  assert.equal(SNAP.label, String(SNAP.listed));
   assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.verified, SNAP.verified);

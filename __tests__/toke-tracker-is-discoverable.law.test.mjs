@@ -114,10 +114,10 @@ test('Toke Tracker pricing copy no longer claims a blanket free forever offer', 
   }
 });
 
-test('the national venue total is 500+', () => {
-  assert.equal(VENUE_COUNT_LABEL, '500+');
-  assert.equal(publicVenueTotalLabel(524), '500+');
-  assert.equal(publicVenueTotalLabel(500), '500+');
+test('the national venue total is the exact listed directory count', () => {
+  assert.equal(VENUE_COUNT_LABEL, '524');
+  assert.equal(publicVenueTotalLabel(524), '524');
+  assert.equal(publicVenueTotalLabel(500), '500');
   const publicFiles = [
     'public/llms.txt',
     'public/.well-known/ai-facts.json',
@@ -129,9 +129,9 @@ test('the national venue total is 500+', () => {
     const src = read(rel);
     assert.doesNotMatch(src, /520\+/);
     if (rel.endsWith('ai-facts.json')) {
-      assert.match(src, /"listedVenuesLabel": "500\+"/);
+      assert.match(src, /"listedVenuesLabel": "524"/);
     } else {
-      assert.doesNotMatch(src, /\b524\b/);
+      assert.doesNotMatch(src, /\b500\+ (?:Live )?(?:Poker )?(?:Rooms|Venues)\b/);
     }
   }
 });

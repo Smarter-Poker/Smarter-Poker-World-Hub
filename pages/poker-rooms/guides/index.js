@@ -25,6 +25,7 @@ import {
 import { useRoomLabel, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
 import { getVenueStats, venueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
 import { withVenueStats, currentStateRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from '../../../src/lib/research/tournamentDirectoryFacts.mjs';
 
 export async function getStaticProps() {
   const stats = await getVenueStats();
@@ -61,7 +62,7 @@ function buildDirectoryFaqs(roomLabel, stateLabels) {
     },
     {
       q: 'Where Can I Check Live Poker Room Waitlists And Tournament Clocks Near Me?',
-      a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me/lobby To Browse ${roomLabel} US Poker Venues, Cash Game Listings, And 800+ Weekly Tournament Schedules.`,
+      a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me/lobby To Browse ${roomLabel} US Poker Venues, Cash Game Listings, And ${WEEKLY_TOURNAMENT_LABEL} Weekly Tournament Schedules.`,
     },
   ];
 }

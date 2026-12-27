@@ -6,6 +6,7 @@
  * House style: Title Case headings, no em dashes, no hyphens between words.
  * Public copy uses No Buy-In Necessary.
  */
+import { WEEKLY_TOURNAMENT_LABEL } from '../../lib/research/tournamentDirectoryFacts.mjs';
 
 export const POKER_NEAR_ME_INTRO =
   'Poker Near Me Is The Smarter.Poker Directory Of Live Poker Rooms In The United States. Players Use It To Find A Casino, Card Room Or Poker Club By State And City, Read The Cash Stakes And Tournament Times A Room Has Published, And Open Directions. Rooms Are Listed From The Live Directory. A City Page Appears Only When That Directory Holds At Least One Real Venue.';
@@ -30,7 +31,7 @@ export const POKER_NEAR_ME_FAQS = [
   {
     question: 'Are Tournament Schedules Updated In Real Time?',
     answer:
-      'Schedules Come From What Venues And Series Publish: 800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
+      `Schedules Come From What Venues And Series Publish: ${WEEKLY_TOURNAMENT_LABEL} Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.`,
   },
   {
     question: 'Does Smarter.Poker Charge Cardrooms Or Players For Listings?',

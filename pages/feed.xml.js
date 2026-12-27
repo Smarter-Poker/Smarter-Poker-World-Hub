@@ -18,7 +18,7 @@ import { HAND_MATCHUPS, matchupPath } from '../src/content/learn/matchups.js';
 import { SERIES_GUIDES, seriesGuidePath } from '../src/content/guides/seriesGuides.js';
 import { SITE_URL, sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
 import { xmlEscape } from '../src/lib/videoLibraryWatch.mjs';
-import { currentRoomLabel } from '../src/lib/venueClaims.mjs';
+import { currentRoomLabel, currentWeeklyTournamentLabel } from '../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../src/lib/server/venueStats.mjs';
 
 const FEATURE_ITEMS = [
@@ -90,7 +90,7 @@ const FEATURE_ITEMS = [
     {
         title: 'Live Poker Near Me & Cardroom Directory',
         link: `${SITE_URL}/features/poker-near-me`,
-        get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
+        get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, ${currentWeeklyTournamentLabel()} Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     },
     {
         title: clubs.name,

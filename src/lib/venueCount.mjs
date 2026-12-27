@@ -105,28 +105,27 @@ export function venueFloorLabel(n) {
 }
 
 /**
- * Owner instruction (2026-12-23): every user-facing total venue count is "500+".
- * Per-state and per-game counts keep their own figures. The listed snapshot
- * stays the exact directory total for internal reads.
+ * Owner instruction (2026-12-27): every user-facing room, state and
+ * tournament count is the exact figure computed from the listed directory.
+ * Marketing floors such as "500+" are retired. Per-state and per-game counts
+ * keep their own exact figures.
  */
-export const PUBLIC_VENUE_TOTAL = 500;
+export const PUBLIC_VENUE_TOTAL = VERIFIED_LISTED_VENUES;
 
-/** The public floor used in "500+" claims. Never above the listed snapshot. */
-export const VENUE_COUNT = PUBLIC_VENUE_TOTAL;
+/** The public listed-room total. Exact, never a rounded marketing floor. */
+export const VENUE_COUNT = VERIFIED_LISTED_VENUES;
 
 /** The label every page shows for the national venue total. */
-export const VENUE_COUNT_LABEL = `${VENUE_COUNT}+`;
+export const VENUE_COUNT_LABEL = String(VENUE_COUNT);
 
-/** "500+" when the directory holds at least 500 listed rooms; otherwise the old floor. */
+/** Exact listed-room label from a live or snapshot read. */
 export function publicVenueTotalLabel(listed) {
-  const n = Math.max(0, Math.floor(Number(listed) || 0));
-  return n >= PUBLIC_VENUE_TOTAL ? VENUE_COUNT_LABEL : venueFloorLabel(n);
+  return String(Math.max(0, Math.floor(Number(listed) || 0)));
 }
 
-/** 500 when the directory holds at least 500 listed rooms; otherwise the old floor. */
+/** Exact listed-room total from a live or snapshot read. */
 export function publicVenueTotalFloor(listed) {
-  const n = Math.max(0, Math.floor(Number(listed) || 0));
-  return n >= PUBLIC_VENUE_TOTAL ? PUBLIC_VENUE_TOTAL : venueFloor(n);
+  return Math.max(0, Math.floor(Number(listed) || 0));
 }
 
 /*

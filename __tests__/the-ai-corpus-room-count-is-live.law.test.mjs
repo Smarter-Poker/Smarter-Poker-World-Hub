@@ -97,8 +97,8 @@ const LIVE = computeVenueStats(LIVE_ROWS);
 const SNAP = SNAPSHOT_VENUE_STATS;
 
 test('the fixture differs from the snapshot in every figure the corpus states', () => {
-  assert.equal(LIVE.label, '500+');
-  assert.equal(SNAP.label, '500+');
+  assert.equal(LIVE.label, String(LIVE.listed));
+  assert.equal(SNAP.label, String(SNAP.listed));
   assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.stateCount, SNAP.stateCount);
   assert.notEqual(LIVE.gameLabels.plo, SNAP.gameLabels.plo);
@@ -174,10 +174,8 @@ function countBearing() {
     } catch {
       continue;
     }
-    // The public total is now "500+" for both the snapshot and a live read
-    // above 500, so a renderer that only states that total no longer changes
-    // text. It still counts as stating the scoped read. "500+" also appears in
-    // the Toke Tracker signup line and in quiz counts, which are not room totals.
+    // The public total is the exact listed count. A renderer that states it
+    // must follow the scoped read. "500+" in the Diamonds signup line is not a room total.
     if (a !== b || statesPublicRoomTotal(a)) out.push({ ...r, snapshotText: a, liveText: b });
   }
   return out;

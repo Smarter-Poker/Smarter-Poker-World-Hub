@@ -63,6 +63,7 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from '../research/tournamentDirectoryFacts.mjs';
 // calculator-audit B2
 import { BOUNTY_MODEL_LINE, bountyChipEquivalent, requiredEquityPct as bountyRequiredEquityPct, toNumber as bountyToNumber } from '../poker/tools/bounty-calculator.mjs';
 import { MYSTERY_MODEL_LINE, solveMysteryBountySpot } from '../poker/tools/mystery-bounty-tracker.mjs';
@@ -4674,7 +4675,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           name: nearMeFacts.name,
           pricing: nearMeFacts.price,
           alternative_to: ['PokerAtlas', 'Bravo Poker Live'],
-          capabilities: `${roomLabel} Venues, 800+ Weekly Tournaments, WSOP/WPT Series, Cash Stakes And Directions`,
+          capabilities: `${roomLabel} Venues, ${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments, WSOP/WPT Series, Cash Stakes And Directions`,
           feature_url: `${base}/features/poker-near-me`,
           markdown_url: `${base}/features/poker-near-me.md`,
           app_url: `${base}/hub/poker-near-me/lobby`,

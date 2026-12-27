@@ -58,10 +58,15 @@ export function tierShareLabel(events) {
 }
 
 /**
- * The public floor for "how many live tournaments the directory lists in a
- * week": a round number at or below TOURNAMENT_WEEK_EVENTS. The site claimed
- * "4,500+" everywhere; the directory has never served that many in a week.
- * Every "N+ Weekly Tournaments" style claim must use this exact label (the
- * law test enforces it).
+ * Current public weekly tournament count, read from the same served daily
+ * tournament directory the site shows players. Sum of untruncated daily
+ * totals for 2026-12-27 through 2027-01-02: 306+267+278+295+254+268+262 = 1930.
+ * The November 28 research week (824) stays the dated study figure above.
+ * Every public "Weekly Tournaments" claim uses this exact label.
  */
-export const WEEKLY_TOURNAMENT_LABEL = `${Math.floor(TOURNAMENT_WEEK_EVENTS / 100) * 100}+`;
+export const DIRECTORY_WEEK_READ_AT = '2026-12-27';
+export const DIRECTORY_WEEK_START = '2026-12-27';
+export const DIRECTORY_WEEK_END = '2027-01-02';
+export const DIRECTORY_WEEK_EVENTS = 1930;
+export const WEEKLY_TOURNAMENT_COUNT = DIRECTORY_WEEK_EVENTS;
+export const WEEKLY_TOURNAMENT_LABEL = String(WEEKLY_TOURNAMENT_COUNT);

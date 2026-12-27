@@ -208,8 +208,9 @@ test('directory figures are one dated read and agree with each other', () => {
   assert.equal(sum, TF.TOURNAMENT_WEEK_EVENTS, 'tier counts add up to the week');
   assert.ok(TF.TOURNAMENT_WEEK_MIN_BUY_IN <= TF.TOURNAMENT_WEEK_MEDIAN_BUY_IN);
   assert.ok(TF.TOURNAMENT_WEEK_MEDIAN_BUY_IN <= TF.TOURNAMENT_WEEK_MAX_BUY_IN);
-  const floor = Number(TF.WEEKLY_TOURNAMENT_LABEL.replace('+', ''));
-  assert.ok(floor > 0 && floor <= TF.TOURNAMENT_WEEK_EVENTS, 'the public weekly floor never exceeds the read');
+  const weekly = Number(TF.WEEKLY_TOURNAMENT_LABEL);
+  assert.equal(weekly, TF.DIRECTORY_WEEK_EVENTS, 'the public weekly label is the exact directory week count');
+  assert.ok(weekly > 0, 'the public weekly count is positive');
   const idx = RESEARCH_REPORTS.find((r) => r.basis === 'directory');
   const text = reportText(idx);
   assert.ok(text.includes(String(TF.TOURNAMENT_WEEK_EVENTS)) && text.includes(TF.TOURNAMENT_SNAPSHOT_WEEK_START));
@@ -217,12 +218,12 @@ test('directory figures are one dated read and agree with each other', () => {
 });
 
 test('every weekly tournament count on the site is the directory floor', () => {
-  const WEEKLY = /(\d[\d.,  ]*)\+\s+(?:Weekly|Listed Weekly|Live (?:Poker )?Tournaments A Week|Torneos Semanales|Wöchentlichen Turnieren|Tournois Hebdomadaires|Torneios Semanais|Tornei Settimanali)\b/g;
+  const WEEKLY = /(\d[\d.,  ]*)\+?\s+(?:Weekly Tournaments|Listed Weekly|Live (?:Poker )?Tournaments A Week|Torneos Semanales|Wöchentlichen Turnieren|Tournois Hebdomadaires|Torneios Semanais|Tornei Settimanali)\b/g;
   const bad = [];
   for (const rel of SCANNED) {
     const src = read(rel);
     for (const m of src.matchAll(WEEKLY)) {
-      if (`${m[1].replace(/[\s  ]/g, '')}+` !== TF.WEEKLY_TOURNAMENT_LABEL) bad.push(`${rel}: ${m[0]}`);
+      if (m[1].replace(/[\s  ]/g, '') !== TF.WEEKLY_TOURNAMENT_LABEL) bad.push(`${rel}: ${m[0]}`);
     }
   }
   assert.deepEqual(bad, [], `weekly tournament claims must read ${TF.WEEKLY_TOURNAMENT_LABEL}`);

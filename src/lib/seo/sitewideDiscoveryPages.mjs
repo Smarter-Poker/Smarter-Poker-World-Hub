@@ -270,10 +270,3 @@ export function discoveryPageFor(path) {
   return SITEWIDE_DISCOVERY_PAGES.find((page) => page.path === clean) || null;
 }
 
-export function discoverySitemapEntries() {
-  return SITEWIDE_DISCOVERY_PAGES.map((page) => ({
-    path: page.path,
-    priority: page.kind === 'trivia' ? '0.7' : '0.75',
-    changefreq: 'weekly',
-  }));
-}

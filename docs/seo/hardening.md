@@ -90,3 +90,25 @@ IndexNow job now runs `--sitewide` after Round 2.
 
 **CI guard.** The sitewide law fails if a discovery path is missing from
 either llms file, the sitemap sources, or the IndexNow workflow.
+
+## 6. Room And Tournament Counts Were Marketing Floors
+
+**Why it broke.** `/features/poker-near-me` rendered
+`500+ Legal Poker Rooms` and `800+ Weekly Tournaments` while the live
+directory held 524 listed rooms across 42 states. The same week the daily
+tournament directory served 1,930 events. The public label was a rounded
+floor, and the weekly figure was a November snapshot rounded down to 800+.
+
+**How it broke.** `publicVenueTotalLabel` forced every national room claim
+to `500+`, and many pages typed `800+` instead of reading the directory.
+
+**Repair.** The public room label is the exact listed count from
+`src/lib/server/venueStats.mjs`, with the `venueCount.mjs` snapshot when the
+database cannot answer. Weekly tournaments use
+`src/lib/server/tournamentStats.mjs`, which counts the same served week the
+daily tournaments API serves. Pages, llms files and `/api/ai/facts` read
+those figures.
+
+**CI guard.** `__tests__/directory-counts-come-from-one-source.law.test.mjs`
+fails if a page types `500+` rooms, `800+` weekly tournaments, or a state
+count that does not come from the shared read.

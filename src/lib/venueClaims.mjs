@@ -26,6 +26,7 @@
  * __tests__/the-ai-corpus-room-count-is-live.law.test.mjs pins this.
  */
 import { SNAPSHOT_VENUE_STATS, listedVenueLabel } from './venueCount.mjs';
+import { WEEKLY_TOURNAMENT_LABEL } from './research/tournamentDirectoryFacts.mjs';
 
 let scoped = null;
 
@@ -74,9 +75,15 @@ export function currentVenueStats() {
   return scoped || SNAPSHOT_VENUE_STATS;
 }
 
-/** "470+" style label for the listed-room total. */
+/** Exact listed-room label from the current read. */
 export function currentRoomLabel() {
   return currentVenueStats().label;
+}
+
+/** Exact weekly tournament label from the directory snapshot or a live read. */
+export function currentWeeklyTournamentLabel() {
+  const live = currentVenueStats().weeklyTournamentLabel;
+  return live || WEEKLY_TOURNAMENT_LABEL;
 }
 
 /** US states with at least one listed room. */

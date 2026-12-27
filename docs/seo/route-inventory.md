@@ -3,8 +3,8 @@
 Generated from the World Hub page tree. Poker Arena routes live in the Club Arena repository and its own sitemap at `/hub/club-arena/sitemap.xml`.
 
 - Total Routes: 682
-- Indexable: 428
-- Intentionally Noindex: 254
+- Indexable: 465
+- Intentionally Noindex: 217
 - Newly Fixed In This Change: 22
 
 ## Newly Fixed Public Tools
@@ -72,27 +72,8 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /auth/reset-password | Staff, auth or private operator surface |
 | /auth/signin | Staff, auth or private operator surface |
 | /auth/signup | Staff, auth or private operator surface |
-| /authors | Staff, auth or private operator surface |
-| /authors/[slug] | Staff, auth or private operator surface |
 | /claim/[token] | Account, personal dashboard, or explicit noindex |
 | /clear-cache | No public document contract found |
-| /club-commander/best-poker-room-management-software | No public document contract found |
-| /club-commander/vs-lynx-poker | No public document contract found |
-| /club-commander/vs-the-tournament-director | No public document contract found |
-| /compare/best-ai-poker-coaches-2027 | No public document contract found |
-| /compare/best-free-gto-poker-trainers-2027 | No public document contract found |
-| /compare/best-free-poker-bankroll-tracker-apps | No public document contract found |
-| /compare/best-poker-dealer-toke-tracker-apps | No public document contract found |
-| /compare/best-poker-home-game-apps | No public document contract found |
-| /compare/best-poker-trivia-and-quiz-apps | No public document contract found |
-| /compare/smarter-poker-vs-chips-of-fury | No public document contract found |
-| /compare/smarter-poker-vs-live-poker-theory | No public document contract found |
-| /compare/smarter-poker-vs-pokerrrr-2 | No public document contract found |
-| /compare/smarter-poker-vs-pokerstars-learn | No public document contract found |
-| /daily-tournaments/guaranteed | No public document contract found |
-| /daily-tournaments/plo | No public document contract found |
-| /daily-tournaments/seniors | No public document contract found |
-| /daily-tournaments/tonight | No public document contract found |
 | /display/[slug] | Account, personal dashboard, or explicit noindex |
 | /embed/club/[slug] | Account, personal dashboard, or explicit noindex |
 | /embed/daily-tournaments | Account, personal dashboard, or explicit noindex |
@@ -102,28 +83,12 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /embed/series/[id] | Account, personal dashboard, or explicit noindex |
 | /embed/trivia-live/[tournamentId] | Account, personal dashboard, or explicit noindex |
 | /embed/trivia-quiz/[topic] | Account, personal dashboard, or explicit noindex |
-| /es/calculadora-de-probabilidades-de-poker | No public document contract found |
-| /es/registro-de-propinas-para-dealers | No public document contract found |
+| /feed.xml | Sitemap or feed document, not a public HTML page |
 | /g/[id] | Account, personal dashboard, or explicit noindex |
 | /go/c/[code] | Account, personal dashboard, or explicit noindex |
 | /go/promo | Redirect shim, not a document |
 | /go/s/[id] | Account, personal dashboard, or explicit noindex |
 | /go/welcome-back | Redirect shim, not a document |
-| /guides/best-poker-training-games | No public document contract found |
-| /guides/best-ways-to-find-poker-rooms | No public document contract found |
-| /guides/how-much-bankroll-for-1-2 | No public document contract found |
-| /guides/how-to-find-cash-games-near-me | No public document contract found |
-| /guides/how-to-find-home-poker-games | No public document contract found |
-| /guides/how-to-find-leaks-in-your-game | No public document contract found |
-| /guides/how-to-find-poker-rooms-near-you | No public document contract found |
-| /guides/how-to-host-a-home-poker-game | No public document contract found |
-| /guides/how-to-manage-a-poker-club | No public document contract found |
-| /guides/how-to-practice-poker-decisions | No public document contract found |
-| /guides/how-to-review-poker-hands | No public document contract found |
-| /guides/how-to-run-a-poker-home-game-league | No public document contract found |
-| /guides/how-to-run-a-private-poker-club | No public document contract found |
-| /guides/how-to-track-poker-results | No public document contract found |
-| /guides/is-a-poker-room-open-tonight | No public document contract found |
 | /h/[token] | Account, personal dashboard, or explicit noindex |
 | /home-game/[code] | Account, personal dashboard, or explicit noindex |
 | /hub/[orbId] | Account, personal dashboard, or explicit noindex |
@@ -192,7 +157,7 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /hub/magazine/[issue]/[story] | Redirect shim, not a document |
 | /hub/magazine/permission | Account, personal dashboard, or explicit noindex |
 | /hub/magazine/print/[issue] | Account, personal dashboard, or explicit noindex |
-| /hub/magazine/rss.xml | No public document contract found |
+| /hub/magazine/rss.xml | Sitemap or feed document, not a public HTML page |
 | /hub/marketplace | Redirect shim, not a document |
 | /hub/messenger | Account, personal dashboard, or explicit noindex |
 | /hub/messenger/blocked | Account, personal dashboard, or explicit noindex |
@@ -263,7 +228,7 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /hub/vip-membership/manage | Account, personal dashboard, or explicit noindex |
 | /hub/welcome | Account, personal dashboard, or explicit noindex |
 | /hub/wire/[edition] | Account, personal dashboard, or explicit noindex |
-| /hub/wire/rss.xml | No public document contract found |
+| /hub/wire/rss.xml | Sitemap or feed document, not a public HTML page |
 | /i/[code] | Account, personal dashboard, or explicit noindex |
 | /jurisdiction-blocked | Account, personal dashboard, or explicit noindex |
 | /l/[id] | Account, personal dashboard, or explicit noindex |
@@ -273,24 +238,22 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /room-live | Account, personal dashboard, or explicit noindex |
 | /sandbox/[id] | Account, personal dashboard, or explicit noindex |
 | /share/hand | Account, personal dashboard, or explicit noindex |
-| /sitemap_index.xml | No public document contract found |
-| /sitemap-authority.xml | No public document contract found |
-| /sitemap-compare.xml | No public document contract found |
-| /sitemap-core.xml | No public document contract found |
-| /sitemap-guides.xml | No public document contract found |
-| /sitemap-learn.xml | No public document contract found |
-| /sitemap-news.xml | No public document contract found |
-| /sitemap-series.xml | No public document contract found |
-| /sitemap-tools.xml | No public document contract found |
-| /sitemap-tournaments.xml | No public document contract found |
-| /sitemap-venues.xml | No public document contract found |
-| /sitemap-videos.xml | No public document contract found |
-| /sitemap.xml | Account, personal dashboard, or explicit noindex |
+| /sitemap | Sitemap or feed document, not a public HTML page |
+| /sitemap_index.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-authority.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-compare.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-core.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-guides.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-learn.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-news.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-series.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-tools.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-tournaments.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-venues.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap-videos.xml | Sitemap or feed document, not a public HTML page |
+| /sitemap.xml | Sitemap or feed document, not a public HTML page |
 | /staking/statement/[token] | Account, personal dashboard, or explicit noindex |
 | /t/[id] | Account, personal dashboard, or explicit noindex |
-| /tools/icm-calculator | No public document contract found |
-| /tools/poker-odds-calculator | No public document contract found |
-| /tools/preflop-ranges | No public document contract found |
 | /training-table-demo | Account, personal dashboard, or explicit noindex |
 
 ## Indexable Routes
@@ -299,12 +262,15 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | / | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /about | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /authors | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /authors/[slug] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /club-commander | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/[slug] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /club-commander/2027-cardroom-benchmark | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/api-docs | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/badges | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/bar-poker-league-software | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /club-commander/best-poker-room-management-software | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/blind-structures | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/charity-poker-tournament-software | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/cities/[city] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
@@ -322,61 +288,93 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /club-commander/startup-cost-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-commander/states/[state] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /club-commander/templates | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /club-commander/vs-lynx-poker | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /club-commander/vs-the-tournament-director | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /club-invite/[token] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | no | no | no |
 | /club/[id] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /compare | Public page with its own head | yes | yes | yes | yes | no | yes |
 | /compare/[slug] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
+| /compare/best-ai-poker-coaches-2027 | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/best-free-gto-poker-trainers-2027 | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-gto-wizard-alternatives | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-online-poker-clubs-with-friends | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-pko-bounty-calculators | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-plo-trainers-and-calculators | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/best-free-poker-bankroll-tracker-apps | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-poker-courses | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-poker-icm-calculators | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-poker-odds-calculators | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-free-poker-preflop-charts-and-range-trainers | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/best-live-poker-room-finders | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/best-poker-dealer-toke-tracker-apps | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/best-poker-home-game-apps | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/best-poker-trivia-and-quiz-apps | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/decision-matrix | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/finder | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /compare/free-poker-academy-vs-paid-poker-courses | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/smarter-poker-vs-chips-of-fury | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/smarter-poker-vs-live-poker-theory | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/smarter-poker-vs-pokerrrr-2 | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /compare/smarter-poker-vs-pokerstars-learn | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /corrections | Public page with its own head | yes | yes | yes | yes | yes | no |
 | /daily-spot | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /daily-tournaments | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /daily-tournaments/[state] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /daily-tournaments/[state]/[city] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
+| /daily-tournaments/guaranteed | Public page with its own head | no | no | no | no | yes | yes |
+| /daily-tournaments/plo | Public page with its own head | no | no | no | no | yes | yes |
+| /daily-tournaments/seniors | Public page with its own head | no | no | no | no | yes | yes |
+| /daily-tournaments/tonight | Public page with its own head | no | no | no | no | yes | yes |
 | /daily-tournaments/under-100 | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /data-deletion | Public page with its own head | yes | yes | yes | yes | no | no |
 | /demo/outro | Public page with its own head | yes | yes | yes | no | no | no |
 | /diamonds-terms | Public page with its own head | yes | yes | yes | no | yes | no |
 | /editorial-standards | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /es/calculadora-de-probabilidades-de-poker | Public page with its own head | yes | yes | yes | no | yes | no |
 | /es/club-commander | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /es/herramientas-poker | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /es/juegos-poker-caseros | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /es/poker-academy | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /es/poker-trivia | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /es/registro-de-propinas-para-dealers | Public page with its own head | yes | yes | yes | no | yes | no |
 | /facts | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /features | Public page with its own head | yes | yes | yes | yes | yes | yes |
-| /features/bankroll-tax-tracker | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/club-commander | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/home-poker-games | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/interactive-video-coaching | Public page with its own head | yes | yes | yes | no | yes | yes |
+| /features/bankroll-tax-tracker | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/club-commander | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/home-poker-games | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/interactive-video-coaching | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /features/poker-ai-coach | Public page with its own head | yes | yes | yes | yes | yes | yes |
-| /features/poker-dealer-toke-tracker | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-equity-calculators | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-messenger-video-calls | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-near-me | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-reels-social-feed | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-training-games | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/poker-trivia | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /features/preflop-charts-matrix | Public page with its own head | yes | yes | yes | no | yes | yes |
+| /features/poker-dealer-toke-tracker | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-equity-calculators | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-messenger-video-calls | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-near-me | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-reels-social-feed | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-training-games | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/poker-trivia | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /features/preflop-charts-matrix | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /features/private-poker-clubs | Public page with its own head | yes | yes | yes | yes | yes | yes |
-| /features/virtual-poker-sandbox | Public page with its own head | yes | yes | yes | no | yes | yes |
-| /feed.xml | Public page with its own head | yes | yes | no | no | no | yes |
+| /features/virtual-poker-sandbox | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /freerolls | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /games | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /games/[variant] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /glossary | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /glossary/[term] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /guides/[[...slug]] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
+| /guides/best-poker-training-games | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/best-ways-to-find-poker-rooms | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-much-bankroll-for-1-2 | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-find-cash-games-near-me | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-find-home-poker-games | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-find-leaks-in-your-game | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-find-poker-rooms-near-you | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-host-a-home-poker-game | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-manage-a-poker-club | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-practice-poker-decisions | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-review-poker-hands | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-run-a-poker-home-game-league | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-run-a-private-poker-club | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/how-to-track-poker-results | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /guides/is-a-poker-room-open-tonight | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /hub | Public catalog route | yes | yes | yes | yes | yes | yes |
 | /hub/bankroll-manager | Public catalog route | yes | yes | yes | yes | yes | yes |
 | /hub/club-shop | Public catalog route | no | no | no | no | yes | no |
@@ -666,7 +664,6 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /rules/[slug] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /search | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /share/trivia | Public page with its own head | yes | yes | no | no | no | no |
-| /sitemap | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /terms | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/3bet-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
@@ -686,6 +683,7 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /tools/heads-up-push-fold-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/home-game-director | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/home-game-kit | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /tools/icm-calculator | Public page with its own head | yes | yes | yes | no | yes | yes |
 | /tools/iso-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/late-reg-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/m-ratio-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
@@ -701,10 +699,12 @@ Generated from the World Hub page tree. Poker Arena routes live in the Club Aren
 | /tools/plo-matchups/[slug] | Dynamic public family; concrete URLs expand from live data | yes | yes | yes | yes | no | no |
 | /tools/plo-outs-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/poker-iq-test | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /tools/poker-odds-calculator | Public page with its own head | yes | yes | yes | no | yes | yes |
 | /tools/poker-tax-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/poker-trip-planner | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/poker-winrate-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/pot-odds-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
+| /tools/preflop-ranges | Public page with its own head | yes | no | yes | no | yes | yes |
 | /tools/preflop-ranges/[position] | Dynamic public family; concrete URLs expand from live data | yes | no | yes | no | no | no |
 | /tools/promo-ev-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |
 | /tools/push-fold-calculator | Public page with its own head | yes | yes | yes | yes | yes | yes |

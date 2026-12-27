@@ -31,8 +31,16 @@ function fileToRoute(file) {
 }
 
 function classify(route, src) {
-  if (route.startsWith('/admin') || route.startsWith('/hub/admin') || route.startsWith('/auth') || route.startsWith('/commander')) {
+  if (
+    route === '/admin' || route.startsWith('/admin/')
+    || route === '/hub/admin' || route.startsWith('/hub/admin/')
+    || route === '/auth' || route.startsWith('/auth/')
+    || route === '/commander' || route.startsWith('/commander/')
+  ) {
     return { indexable: false, reason: 'Staff, auth or private operator surface' };
+  }
+  if (route.startsWith('/sitemap') || route.endsWith('.xml') || route.endsWith('rss.xml')) {
+    return { indexable: false, reason: 'Sitemap or feed document, not a public HTML page' };
   }
   if (NOINDEX_HUB_ROUTES.includes(route) || /noindex=\{true\}|noindex, nofollow|content="noindex/.test(src)) {
     return { indexable: false, reason: 'Account, personal dashboard, or explicit noindex' };
@@ -46,7 +54,7 @@ function classify(route, src) {
   if (PUBLIC_HUB_STATIC_ROUTES.some((item) => item.path === route) || SITEWIDE_DISCOVERY_PATHS.includes(route)) {
     return { indexable: true, reason: 'Public catalog route' };
   }
-  if (/SEOHead|FeatureLanderLayout|<title/.test(src)) {
+  if (/SEOHead|FeatureLanderLayout|AiFanOutGuidePage|DailyTournamentFilterHubPage|PokerToolsPage|ICMCalculatorPage|AiQuickAnswerBox|SpanishLanding|<title/.test(src)) {
     return { indexable: true, reason: 'Public page with its own head' };
   }
   return { indexable: false, reason: 'No public document contract found' };
@@ -68,10 +76,10 @@ const rows = walk(path.join(ROOT, 'pages')).map((file) => {
     route,
     file: path.relative(ROOT, file),
     ...verdict,
-    title: /title\s*[:=]|<title/.test(src) || /TrainingGameEntry/.test(src),
-    description: /description\s*[:=]/.test(src) || /TrainingGameEntry/.test(src),
-    canonical: /canonical/.test(src) || /TrainingGameEntry/.test(src),
-    jsonLd: /jsonLd|ld\+json|hubProductSchema|HubPageSummary/.test(src) || /TrainingGameEntry/.test(src),
+    title: /title\s*[:=]|<title/.test(src) || /TrainingGameEntry|AiFanOutGuidePage|FeatureLanderLayout|SpanishLanding|PokerToolsPage|ICMCalculatorPage/.test(src),
+    description: /description\s*[:=]/.test(src) || /TrainingGameEntry|AiFanOutGuidePage|FeatureLanderLayout|SpanishLanding|PokerToolsPage|ICMCalculatorPage/.test(src),
+    canonical: /canonical/.test(src) || /TrainingGameEntry|AiFanOutGuidePage|FeatureLanderLayout|SpanishLanding|PokerToolsPage|ICMCalculatorPage/.test(src),
+    jsonLd: /jsonLd|ld\+json|hubProductSchema|HubPageSummary|AiFanOutGuidePage|FeatureLanderLayout/.test(src) || /TrainingGameEntry/.test(src),
     sitemap: sitemapSrc.includes(`'${route}'`) || sitemapSrc.includes(`"${route}"`),
     llms: llms.includes(route),
     newlyFixed: SITEWIDE_DISCOVERY_PATHS.includes(route),
