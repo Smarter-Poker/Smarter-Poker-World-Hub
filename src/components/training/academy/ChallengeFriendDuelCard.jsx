@@ -175,7 +175,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Royal Flush (A-K-Q-J-T Of Spades)',
     villainHand: 'King-High Straight Flush (K-Q-J-T-9)',
     explanation:
-      'Hero holds the Ace of Spades to complete the unbeatable Royal Flush, outranking Opponent King-high Straight Flush.',
+      'The ace of spades gives Hero a royal flush. The opponent’s king-high straight flush falls one rank short.',
   },
   {
     id: 'duel-sd-2',
@@ -187,7 +187,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Four Queens, King Kicker',
     villainHand: 'Four Queens, Ace Kicker',
     explanation:
-      'Every poker hand is strictly 5 cards. With four Queens on board, only one kicker plays - Opponent single Ace beats Hero pocket Kings.',
+      'Four queens on the board leave room for just one kicker. The opponent’s ace beats the king Hero plays.',
   },
   {
     id: 'duel-sd-3',
@@ -199,7 +199,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Full House (Jacks Full Of Eights)',
     villainHand: 'Full House (Eights Full Of Jacks)',
     explanation:
-      'In Full House vs Full House, the three-of-a-kind rank decides first. Jacks full of Eights beats Eights full of Jacks.',
+      'Compare the three matching cards first. Jacks full of eights beats eights full of jacks.',
   },
   {
     id: 'duel-sd-4',
@@ -211,11 +211,11 @@ const SHOWDOWN_POOL = [
     heroHand: 'Jack-High Straight (J-T-9-8-7)',
     villainHand: 'Jack-High Flush (Diamonds)',
     explanation:
-      'Any Flush always outranks any Straight because five cards of one suit occur less often than five cards in sequence.',
+      'Hero makes a jack-high straight. The opponent uses both diamonds with the three diamonds on the board to make a flush, which ranks higher.',
   },
   {
     id: 'duel-sd-5',
-    tag: 'Counterfeited Two Pair Trap',
+    tag: 'Three Pairs On The River',
     heroCards: ['Qc', '2d'],
     villainCards: ['Ad', '3c'],
     board: ['Ks', 'Kh', '7d', '7c', '2s'],
@@ -223,7 +223,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Two Pair (Kings & Sevens, Queen Kicker)',
     villainHand: 'Two Pair (Kings & Sevens, Ace Kicker)',
     explanation:
-      'There is no three pair in Holdem. Hero pair of Twos is counterfeited by Kings and Sevens on the board, so Opponent Ace kicker wins.',
+      'Only two pairs fit into five cards. Both players use the kings and sevens on the board. The opponent’s ace beats Hero’s queen as the kicker.',
   },
   {
     id: 'duel-sd-6',
@@ -235,7 +235,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Ace-High Broadway Straight (Board)',
     villainHand: 'Ace-High Broadway Straight (Board)',
     explanation:
-      'Neither player can beat the A-K-Q-J-T Broadway Straight already on the board, so both players play the board and split the pot.',
+      'The board already makes an ace-high straight. Neither player can improve on it, so they split the pot.',
   },
   {
     id: 'duel-sd-7',
@@ -247,7 +247,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Five-High Wheel Straight (A-2-3-4-5)',
     villainHand: 'Six-High Straight (2-3-4-5-6)',
     explanation:
-      'Ace plays low in the A-2-3-4-5 Wheel, making it a 5-high straight. Opponent 6-high straight (2-3-4-5-6) wins.',
+      'The ace counts as one in the wheel, a five-high straight. The opponent’s six-high straight wins.',
   },
   {
     id: 'duel-sd-8',
@@ -259,7 +259,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Three Of A Kind (Set Of Sevens)',
     villainHand: 'Two Pair (Aces & Jacks)',
     explanation:
-      'Three of a Kind (a pocket Set of Sevens) always beats Two Pair, even Top Two Pair Aces and Jacks.',
+      'Hero’s pocket sevens and the seven on the board make a set. That beats the opponent’s two pair, aces and jacks.',
   },
   {
     id: 'duel-sd-9',
@@ -271,7 +271,7 @@ const SHOWDOWN_POOL = [
     heroHand: 'Pair Of Aces (K-Q-J Kickers)',
     villainHand: 'Pair Of Aces (K-Q-J Kickers)',
     explanation:
-      'Both players make Pair of Aces using K-Q-J from the board as their three kickers. Neither 9 nor 8 plays, so the pot splits evenly.',
+      'Both players have a pair of aces with king, queen and jack kickers. Neither the nine nor the eight plays, so they split the pot.',
   },
   {
     id: 'duel-sd-10',
@@ -283,14 +283,14 @@ const SHOWDOWN_POOL = [
     heroHand: 'Ace-King High Flush (Hearts)',
     villainHand: 'Ace-Queen High Flush (Hearts)',
     explanation:
-      'You can use 1 or 2 hole cards in Holdem. Hero single King of Hearts makes A-K-J-7-3 of Hearts, beating Opponent A-Q-J-T-7.',
+      'In Hold’em you can use zero, one or both hole cards. Both flushes start with the ace. Hero’s king of hearts beats the opponent’s queen at the second card.',
   },
 ];
 
 const FLOOR_POOL = [
   {
     id: 'duel-fl-1',
-    ruleRef: 'TDA Rule 45 · Oversized Chip',
+    ruleRef: 'TDA Rule 46 · Oversized Chip',
     title: 'Silent Single Oversized Chip',
     incident:
       'Facing a 15-chip flop bet, Seat 4 says nothing and drops one silent 100-value chip across the betting line.',
@@ -302,11 +302,11 @@ const FLOOR_POOL = [
     ],
     correctText: 'Call of 15 chips - dealer returns 85 in change',
     rationale:
-      'Under the universal One-Chip Rule (TDA Rule 45), tossing a single oversized chip silently facing a bet is always a call.',
+      'Under TDA Rule 46, one oversized chip placed silently facing this bet calls 15. The dealer returns 85.',
   },
   {
     id: 'duel-fl-2',
-    ruleRef: 'TDA Rule 42 · Forward Motion',
+    ruleRef: 'TDA Rule 44 · Forward Motion',
     title: 'The Two-Motion String Raise',
     incident:
       'Facing a 25-chip bet, Seat 6 says nothing, pushes 25 chips forward, pauses, and reaches back to grab 50 more.',
@@ -318,11 +318,11 @@ const FLOOR_POOL = [
     ],
     correctText: 'Only the first 25-chip call stands; the extra 50 chips must be pulled back',
     rationale:
-      'Without a prior verbal declaration of Raise, all chips must enter in one continuous forward motion.',
+      'To raise in no-limit play, put out the full amount in one motion or declare the total first. The first motion here was a call.',
   },
   {
     id: 'duel-fl-3',
-    ruleRef: 'TDA Rule 41 · Verbal Declarations',
+    ruleRef: 'TDA Rule 46 · Verbal Declarations',
     title: 'Verbal Raise Plus One Chip',
     incident:
       'Facing a 20-chip bet, Seat 3 clearly says "Raise" in turn and places a single 100-value chip forward without stating a smaller total.',
@@ -334,27 +334,27 @@ const FLOOR_POOL = [
     ],
     correctText: 'Raise to 100 chips - verbal Raise overrides the silent one-chip call rule',
     rationale:
-      'Verbal declarations in turn are binding. Saying Raise before dropping a single oversized chip makes the raise for the chip full value.',
+      'Seat 3 declared a raise without an amount. In no-limit play the single chip raises the total to 100.',
   },
   {
     id: 'duel-fl-4',
-    ruleRef: 'TDA Rule 53 · Action Out Of Turn',
+    ruleRef: 'TDA Rule 55 · Action Out Of Turn',
     title: 'Betting Out Of Turn Then Check',
     incident:
-      'Seat 5 jumps ahead of Seat 3 and announces "Bet 40." Action backs up to Seat 3, who checks.',
+      'Only Seats 3 and 5 remain. Seat 5 jumps ahead of Seat 3 and announces "Bet 40." Action backs up to Seat 3, who checks.',
     options: [
-      'Seat 5 40-chip bet stands because Seat 3 check did not change action',
+      'The bet of 40 stands because Seat 3 checked',
       'Seat 5 takes the 40 chips back and chooses freely again',
       'Seat 5 must fold immediately as a penalty',
       'The turn card is burned and replaced',
     ],
-    correctText: 'Seat 5 40-chip bet stands because Seat 3 check did not change action',
+    correctText: 'The bet of 40 stands because Seat 3 checked',
     rationale:
-      'Substantial action out of turn is binding when prior action does not change (checks and folds do not change action).',
+      'TDA Rule 55 makes this out-of-turn bet binding because the check did not change the action.',
   },
   {
     id: 'duel-fl-5',
-    ruleRef: 'TDA Rule 65 · Protecting Hands',
+    ruleRef: 'TDA Rule 67 · Protecting Hands',
     title: 'Unprotected Cards Swept Into Muck',
     incident:
       'Seat 1 leaves unprotected Pocket Aces near the betting line and the dealer sweeps them indistinguishably into the muck.',
@@ -366,11 +366,11 @@ const FLOOR_POOL = [
     ],
     correctText: 'The hand is dead - players are solely responsible for protecting their cards',
     rationale:
-      'Once unprotected cards mix unidentifiably into the muck, the hand is dead. Always place a chip guard on your cards.',
+      'The dealer cannot identify the cards with certainty. Keep live cards visible and protected, especially near the dealer.',
   },
   {
     id: 'duel-fl-6',
-    ruleRef: 'TDA Rule 16 · Showdown Order',
+    ruleRef: 'TDA Rule 18 · Showdown Order',
     title: 'Who Tables First At Showdown',
     incident:
       'On the river, Seat 7 bets 60 chips and Seat 2 calls. Both wait for the other to reveal cards first.',
@@ -402,10 +402,10 @@ const FLOOR_POOL = [
   },
   {
     id: 'duel-fl-8',
-    ruleRef: 'Standard Cardroom Rule · Show One Show All',
+    ruleRef: 'House Rule · Show One, Show All',
     title: 'Flashing Cards Privately To One Neighbor',
     incident:
-      'After winning an uncalled pot, Seat 8 privately flashes one hole card only to a friend sitting in Seat 9.',
+      'In a room with a show-one-show-all rule, after winning an uncalled pot, Seat 8 privately flashes one hole card only to a friend sitting in Seat 9.',
     options: [
       'The entire table is entitled to see the exposed card',
       'Allowed whenever the hand is already over',
@@ -418,7 +418,7 @@ const FLOOR_POOL = [
   },
   {
     id: 'duel-fl-9',
-    ruleRef: 'TDA Rule 25 · Visible Big Chips',
+    ruleRef: 'TDA Rule 27 · Visible Big Chips',
     title: 'Hiding High-Denomination Chips',
     incident:
       'Seat 5 hides two large-denomination chips behind tall stacks of small chips so opponents underestimate their stack.',
@@ -430,11 +430,11 @@ const FLOOR_POOL = [
     ],
     correctText: 'Rule violation - highest denomination chips must stay clearly visible',
     rationale:
-      'TDA Rule 25 requires large-denomination chips to remain clearly visible in front or on top of stacks at all times.',
+      'TDA Rule 27 requires high denominations to remain visible and identifiable. Putting them in front is one way to do that.',
   },
   {
     id: 'duel-fl-10',
-    ruleRef: 'TDA Rule 68 · One Player To A Hand',
+    ruleRef: 'TDA Rule 69 · One Player To A Hand',
     title: 'Asking A Railbird For River Advice',
     incident:
       'Facing a river all-in, Seat 2 shows live hole cards to a friend standing behind the table and asks whether to call.',
@@ -446,7 +446,7 @@ const FLOOR_POOL = [
     ],
     correctText: 'Violation of One Player To A Hand - railbirds may never advise on live hands',
     rationale:
-      'Under TDA Rule 68, every player must make decisions independently without viewing or discussing live hands with spectators.',
+      'Under TDA Rule 69, each player must decide independently. Asking a spectator how to play a live hand violates that rule.',
   },
 ];
 

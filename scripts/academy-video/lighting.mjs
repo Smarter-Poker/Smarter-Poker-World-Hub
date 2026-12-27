@@ -1,3 +1,4 @@
+import {instrument} from './instrument.mjs';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as T from 'three';
 import {blocking} from './direction.mjs';
@@ -39,7 +40,7 @@ export function lightStage(shot,beats,duration){
       shell.add(face);
       faces.push({face,pivot,angle:Math.atan2(a.y,a.x),speed:1+(j*17%19)/18});
     }
-    const shadow=own(new T.SpriteMaterial({map:lights,color:0x000000,transparent:true,opacity:.88,depthWrite:false}));
+    const shadow=own(new T.SpriteMaterial({map:lights,color:0x000000,transparent:true,opacity:.53,depthWrite:false}));
     const shadows=cards.map(()=>{
       const sprite=new T.Sprite(shadow);world.add(sprite);return sprite;
     });
@@ -51,7 +52,7 @@ export function lightStage(shot,beats,duration){
     // Product photography setup for the expected-value sequence. Each card
     // is mounted on a recessed enamel back with a milled steel perimeter.
     const macro=shot.optics;
-    if(macro){
+    if(cards.length){
       background.material.color.setHex(0x102447);
       edge.color.setHex(0x6ebfff);
       sweep.color.setHex(0x99ccff);
@@ -65,6 +66,67 @@ export function lightStage(shot,beats,duration){
         card.add(lip,recess);
       }
     }
+    // Optical cutaway. Deep concentric tracks and edge-lit crystal facets
+    // surround a clear projection area for the deal, chart or action.
+    const ring=new T.Group();
+    // Sightlines stay open down the middle for dense boards. Isolated
+    // objects get a closer, tilted rim and a moving highlight behind them.
+    const detail=shot.guard||shot.discard||codes.length===1;
+    const banking=shot.chart||shot.rack?-.28:detail?.52:.26;
+    const phase=spin*Math.atan2(tilt,truck);
+    const trim=shot.rack?0x3794cc:shot.chart?0x1c76eb:0x59baff;
+    world.add(ring);
+    const blue=own(new T.MeshPhysicalMaterial({color:0x0a377d,metalness:.82,roughness:.19,clearcoat:1}));
+    const fire=own(new T.MeshBasicMaterial({color:trim,toneMapped:false}));
+    const ribs=own(new T.InstancedMesh(own(new RoundedBoxGeometry(1,1,1,2,.07)),blue,168));
+    const cuts=own(new T.InstancedMesh(own(new T.OctahedronGeometry(1)),silver,112));
+    const ticks=own(new T.InstancedMesh(own(new T.BoxGeometry(1,1,1)),fire,168));
+    const dummy=new T.Object3D();
+    ring.add(ribs,cuts,ticks);
+    for(let n=0;n<168;n++){
+      const a=n*Math.PI/84;
+      const length=1.1+.85*Math.sin(n*12.2)+.32*Math.cos(n*.24);
+      dummy.rotation.set(0,.23*Math.sin(n*.5),a);
+      dummy.position.set(6.36*Math.cos(a),6.36*Math.sin(a),.6*Math.cos(n*.29));
+      dummy.scale.set(2.9+length,.204,.31);
+      dummy.updateMatrix();
+      ribs.setMatrixAt(n,dummy.matrix);
+      dummy.position.set(4.38*Math.cos(a),4.38*Math.sin(a),.86);
+      dummy.scale.set(n%7?.091:.36,.026,.017);
+      dummy.updateMatrix();
+      ticks.setMatrixAt(n,dummy.matrix);
+      if(n<112){
+        const angle=n*2.39996;
+        const r=4.9+n*1.37%3;
+        dummy.position.set(r*Math.cos(angle),r*Math.sin(angle),1.6+Math.sin(n*5.89));
+        dummy.rotation.set(n*.73,n*.27,angle);
+        dummy.scale.set(.06+(n%13)*.037,.033+(n%7)*.014,.13);
+        dummy.updateMatrix();
+        cuts.setMatrixAt(n,dummy.matrix);
+      }
+    }
+    for(const [r,t,m] of [[4.09,.024,silver],[4.17,.008,fire],[4.67,.071,dark],[4.78,.019,silver],[5.15,.042,blue]]){
+      const track=new T.Mesh(own(new T.TorusGeometry(r,t,10,192)),m);
+      track.position.z=.75;
+      ring.add(track);
+    }
+    const lamps=[];
+    for(let k=0;k<6;k++){
+      const spot=new T.Sprite(own(new T.SpriteMaterial({map:lights,color:k%3?0x1682ff:0xffb967,blending:T.AdditiveBlending,depthWrite:false})));
+      const a=k*Math.PI/3+.18+phase;
+      spot.position.set(4.46*Math.cos(a),4.46*Math.sin(a),1.7);
+      spot.scale.set(5.1,3.5,1);
+      ring.add(spot);lamps.push(spot);
+    }
+    const kick=new T.PointLight(0x147dff,68);
+    world.add(kick);
+    // Printed ink with a satin finish. Soft fill keeps suits legible.
+    for(const card of cards){
+      const face=card.children[1];
+      const map=face.material.map;
+      face.material=own(new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.88,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.78,envMapIntensity:.12}));
+    }
+
     const muck=[];
     if(shot.hands||shot.burn||shot.discard||shot.guard){
       const box=own(new RoundedBoxGeometry(.78,1.11,.043,3,.035));
@@ -282,8 +344,8 @@ export function lightStage(shot,beats,duration){
       for(const [value,color] of Object.entries(colors)){
         finishes.set(+value,own(new T.MeshPhysicalMaterial({color,clearcoat:.5,roughness:.44})));
       }
-      const markerBlock=macro&&own(new T.BoxGeometry(.093,.103,.078));
-      const medallion=macro&&own(new T.CylinderGeometry(.34,.34,.01,48));
+      const markerBlock=own(new T.BoxGeometry(.088,.091,.071));
+      const medallion=own(new T.CylinderGeometry(.34,.34,.01,48));
       const regular=beats.map((_,i)=>shot.rack(i));
       const layouts=shot.layouts??regular;
       const detailed=shot.stackTotals;
@@ -299,7 +361,7 @@ export function lightStage(shot,beats,duration){
           rim.rotation.x=Math.PI/2;
           rim.position.y=.052;
           cylinder.add(rim);
-          if(macro){
+          {
             const centre=new T.Mesh(medallion,dark);
             centre.position.y=.05;
             const mark=new T.Mesh(symbol,silver);
@@ -317,7 +379,7 @@ export function lightStage(shot,beats,duration){
             }
             for(let slot=0;slot<12;slot++){
               const theta=slot*Math.PI/6;
-              const insert=new T.Mesh(markerBlock,slot%3?dark:silver);
+              const insert=new T.Mesh(markerBlock,slot%3?blue:silver);
               insert.position.set(.485*Math.sin(theta),0,.485*Math.cos(theta));
               insert.rotation.y=theta;
               cylinder.add(insert);
@@ -364,7 +426,7 @@ export function lightStage(shot,beats,duration){
             const changed=!i||regular[i-1][n]?.[1]!==denom||j>=(regular[i-1][n]?.[0]||0);
             const lift=changed?Math.exp(-10*Math.max(0,age-j*.02)):0;
             chip.position.set(.012*Math.cos(23*j),j*.108+lift*3.42,.012*Math.sin(13*j));
-            chip.rotation.set(.08*lift,j*.21,.26*lift);
+            chip.rotation.set(.08*lift,j*.72+.17*Math.sin(j*17),.26*lift);
           }
         });
       }
@@ -415,11 +477,13 @@ export function lightStage(shot,beats,duration){
         }
       };
     }
+    const dial=shot.instrument&&instrument(world,own,silver,gold,dark,shot.instrument);
     return time=>{
       const {cards:layout,beat,i,p}=frame(time);
       const t=time/opening;
       const wave=Math.max(0,t-.18);
       const burst=1-Math.exp(-wave*4.5);
+      if(dial)dial(time,burst,i,p);
       const shine=Math.exp(-((t-.28)**2)*36);
       const orbit=spin*(.13*time+.11*Math.sin(time)+2.4*burst);
       const slide=Math.sin(time*.57)*.32;
@@ -469,6 +533,24 @@ export function lightStage(shot,beats,duration){
       bokeh.rotation.z=orbit*.41;
       shards.position.z=-3.7;
       for(const g of [bodies,inserts,rims])g.visible=false;
+      ring.position.set((shot.chart?-1:0)+.31*Math.sin(orbit),.24,-4.8);
+      ring.rotation.set(banking+.09*Math.sin(orbit),-.21+truck*.1,phase+spin*time*.044+spin*.41*burst);
+      ring.scale.setScalar((detail?.7:.82)+.23*burst);
+      cuts.rotation.z=spin*.08*time;
+      kick.position.set(4.2*Math.cos(orbit),3.2*Math.sin(orbit),-2.25);
+      lamps.forEach((l,k)=>{l.material.opacity=.48+.27*Math.cos(orbit+k)+shine*.22;});
+      halo.material.color.setHex(0x257cff);
+      glow.material.color.setHex(0x007cff);
+      bokeh.material.color.setHex(0x94ccff);
+      bokeh.material.opacity=.64;
+      arcs.visible=false;
+      streaks.visible=t<1.6;
+      background.material.color.setHex(0x081325);
+      edge.color.setHex(0x7ac6ff);
+      edge.intensity=30;
+      key.intensity=26;
+      sweep.intensity=4+shine*116;
+
       playTable(i,p,burst);
       drawPlot?.(time,burst);
       playChart?.(i,p,burst,time);

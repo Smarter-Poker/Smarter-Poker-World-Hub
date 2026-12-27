@@ -295,7 +295,7 @@ test('live-rules hands cover all six live cardroom rules and etiquette spots', (
     assert.deepEqual(hand.seats, ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
     assert.equal(hand.variant, 'nlh');
   }
-  // lr-3 models TDA Rule 47: Hero opened to 8 (+6), Sam jammed 11 (+3 < 6), so raising is closed.
+  // lr-3 models TDA Rule 49: Hero opened to 8 (+6), Sam jammed 11 (+3 < 6), so raising is closed.
   const lr3 = hands.find((h) => h.id === 'lr-3');
   const open3 = packOpening(lr3);
   const limits3 = packWagerLimits({

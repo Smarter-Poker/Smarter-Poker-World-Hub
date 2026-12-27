@@ -284,7 +284,6 @@ const CLEARED = new Set([
   'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
   'src/components/training/academy/AcademySeoGeoAeoSection.jsx',
   'src/components/training/academy/CourseSeoGeoAeoSection.jsx',
-  'src/components/training/academy/FirstNightCasinoWalkthrough.jsx',
   'src/content/guides/states.js',
   'src/content/learn/playerGuides.mjs',
   'src/content/learn/playerTypes.js',
