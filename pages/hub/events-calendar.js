@@ -1762,7 +1762,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             redirectPath="/hub/events-calendar"
           />
         </div>
-        <FaqSection faqs={EVENTS_CALENDAR_FAQS} />
+        <FaqSection faqs={EVENTS_CALENDAR_FAQS} disclosure />
       </main>
 
       {/* Location Modal */}

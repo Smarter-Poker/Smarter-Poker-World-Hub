@@ -909,3 +909,315 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     max-width: 100%;
   }
 }
+
+/* Interior depth */
+/* Scope to discovery content. Navigation, the image header, map markers and
+   the global footer own their own materials and hit targets. */
+:is(body.world-poker-near-me,body:has(.pnm-explore),body:has(.pnm-location-listing)) {
+  --pnm-silver: #d2e5fa;
+  --pnm-rim: linear-gradient(152deg,#d7eeff,#5279a1 19%,#274566 44%,#132842 72%,#749dc3);
+  --pnm-face: radial-gradient(ellipse at 9% 0%,#3470b647,transparent 62%),linear-gradient(162deg,#142f50,#08172c 48%,#050e1c 92%,#0e2641);
+  --pnm-lift: inset 0 1px 1px #dff4ff36,inset 0 -3px 5px #010714aa,0 7px 14px #0006;
+  --pnm-key: linear-gradient(180deg,#294a6d 0%,#142e4f 18%,#0b1e37 56%,#071629 88%,#193454 100%);
+  --pnm-on: radial-gradient(ellipse at 50% 115%,#65d7ff,transparent 36%),linear-gradient(#4ba0ff,#146ae2 25%,#074ab7 62%,#032b74);
+  --pnm-type: var(--font-inter,Inter),-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+@media screen {
+  body :is([data-pnm-guide],.pnm-location-listing,.pnm-claim-page,.pnm-cmp-page,.pnm-section,.pnm-question,.house-series,.venue-page,.series-page,.tour-page) {
+    font-family:var(--pnm-type);
+    font-variant-numeric:tabular-nums;
+  }
+  body :is(.pnm-section__title,.pnm-subsection__title,.pnm-cmp-heading,.pnm-cmp-room-name,.house-series-title,.pnm-location-listing__section-head h2,.faq-section:has(.pnm-question) .faq-title) {
+    font:800 clamp(19px,4.9vw,26px)/1.17 var(--pnm-type)!important;
+    color:#f8fbff!important;
+    letter-spacing:-.025em!important;
+    text-shadow:0 2px 4px #010819;
+    overflow-wrap:anywhere;
+  }
+  body :is(.pnm-section__hint,.pnm-cmp-sub,.pnm-cmp-room-loc,.house-series-note,.pnm-location-listing__summary,.pnm-question p) {
+    font:500 clamp(14px,3.8vw,16px)/1.48 var(--pnm-type)!important;
+    color:var(--pnm-silver)!important;
+    letter-spacing:normal!important;
+    overflow-wrap:anywhere;
+  }
+
+  body :is(.pnm-cmp-card,.pnm-cmp-empty,.pnm-cmp-picker-bar,.pnm-claim-page section,.house-series-link,.pnm-location-card,.pnm-location-index__link,.pnm-location-listing__state,.pnm-question,.pnm-empty-state,
+    .pnm-ssr-venue,
+    .tour-card-premium,.pnm-section .pnc-panel:not(.pnm-section__frame,.pnc-panel .pnc-panel),.pnm-section__frame:has(.pnm-section__head),
+    :is(.venue-page,.series-page,.tour-page,.pnm-location-listing__main) .pnc-panel:not(.pnc-panel .pnc-panel,.pnm-location-listing__section-head),
+    .venue-page :is(.activity-section,.promotions-section,.related-series-section,.nearby-venues-section),
+    [aria-labelledby="tour-summary-heading"],[data-testid="pnm-local-geo-action-bar"]) {
+    box-sizing:border-box;
+    min-width:0;
+    border:1px solid transparent!important;
+    border-image:none!important;
+    outline-offset:3px;
+    border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
+    color:#eff7ff;
+  }
+  body :is(.pnm-section__frame:has(.pnm-section__head),.pnm-cmp-topbar,.pnm-claim-page header) {
+    --scene:url('/images/smarterdesign/headers/pnm-lobby-scene.webp');
+    --pnm-face:linear-gradient(102deg,#081933 4%,#0a1b33f5 44%,#051128a3 82%,#06102587),var(--scene) right center/cover no-repeat;
+    padding:clamp(14px,3.8vw,24px)!important;
+  }
+  body :is(.pnm-cmp-topbar,.pnm-claim-page header) {
+    border:1px solid transparent!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift);
+    border-radius:18px;
+  }
+  body.world-poker-near-me .pnm-section--live .pnm-section__frame {--scene:url('/images/smarterdesign/headers/pnm-live-scene.webp')}
+  body.world-poker-near-me :is(.pnm-section--events .pnm-section__frame) {--scene:url('/images/smarterdesign/headers/pnm-series-scene.webp')}
+  body.world-poker-near-me :is(.pnm-section--venues .pnm-section__frame,.pnm-claim-page header) {--scene:url('/images/smarterdesign/headers/pnm-venues-scene.webp')}
+  body.world-poker-near-me .pnm-section--map .pnm-section__frame {--scene:url('/images/smarterdesign/headers/pnm-map-scene.webp')}
+  body.world-poker-near-me .pnm-section--saved .pnm-section__frame {--scene:url('/images/smarterdesign/headers/pnm-saved-scene.webp')}
+  body.world-poker-near-me :is(.pnm-section--more .pnm-section__frame,.pnm-cmp-topbar) {--scene:url('/images/smarterdesign/headers/pnm-more-scene.webp')}
+  body .pnm-section__frame .pnm-section__head {padding:0!important}
+  body :is(.pnm-section__head,.pnm-cmp-topbar) p {margin:7px 0 0}
+  body :is(.pnm-cmp-card,.pnm-cmp-topbar,.pnm-cmp-picker-bar,.pnm-claim-page,.house-series,.pnm-location-listing__main,.tour-card-premium,[data-pnm-guide],.pnm-section,.venue-page,.series-page,.tour-page) :is(.sd-button,.pnm-cmp-tool-btn,.pnm-cmp-back,.pnm-cmp-preset-btn,.pnm-cmp-jump-pill,.pnm-cmp-secondary-btn,.pnm-cmp-primary-btn,.pnm-cmp-remove,.tour-action-btn,.pnm-console-cta,.action-btn,.pnm-claim-page button,.pnm-cmp-page button,.pnm-anchor-well a) {
+    min-height:44px!important;
+    min-width:0!important;
+    max-width:100%;
+    box-sizing:border-box;
+    border-image:none!important;
+    border:1px solid transparent!important;
+    border-radius:12px!important;
+    background:var(--pnm-key) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
+    color:#f1f8ff!important;
+    text-align:center;
+    text-decoration:none!important;
+    text-shadow:0 1px 2px #000b;
+    font:700 14px/1.24 var(--pnm-type)!important;
+    letter-spacing:normal!important;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  body :is(.pnm-cmp-page,.pnm-claim-page,.pnm-section,.tour-card-premium,[data-pnm-guide],.pnm-location-listing,.venue-page,.series-page,.tour-page) :is(.pnm-cmp-primary-btn,.tour-action-btn.primary,.pnm-console-cta--primary,.sd-primary,.pnm-cmp-tool-btn.is-active,.pnm-claim-page button[type="submit"],.pnm-anchor-well [aria-current]) {
+    --pnm-key:var(--pnm-on);
+    border-color:#88c9ff!important;
+  }
+  body :is(.pnm-cmp-page,.pnm-claim-page,.pnm-section,.pnm-question,.tour-card-premium,[data-pnm-guide],.pnm-location-listing,.venue-page,.series-page,.tour-page) :is(a,button,summary,input,textarea,select):focus-visible {
+    outline:3px solid #87ddff!important;
+    outline-offset:2px!important;
+  }
+  body :is(.pnm-claim-page,.pnm-cmp-page,.pnm-section__body,.pnm-location-listing) :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="hidden"]),textarea,select) {
+    background:linear-gradient(#040f1d,#0d2036)!important;
+    color:#eff7ff!important;
+    border:1px solid #50779c!important;
+    box-shadow:inset 0 3px 6px #0008,0 1px #bbdeff47!important;
+    border-radius:12px!important;
+    font-size:16px!important;
+    min-height:44px;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  body .pnm-cmp-page :is(.pnm-cmp-picker-bar,.pnm-cmp-card) {padding:15px;gap:14px}
+  body .pnm-cmp-card-head {align-items:center;flex-wrap:wrap;gap:10px}
+  body .pnm-cmp-card-head > div {flex:1 1 142px;min-width:0}
+  body .pnm-cmp-card-head .pnm-identity-mark {flex:none;background:#fff;border-radius:12px;box-shadow:0 3px 9px #0009}
+  body .pnm-cmp-card-head img {object-fit:contain}
+  body .pnm-cmp-card .pnm-cmp-metric-row {
+    display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.3fr);gap:10px;
+    padding:12px 0;border-bottom:1px solid #8ecbff2e;align-items:baseline;
+  }
+  body .pnm-cmp-card .pnm-cmp-metric-row :is(dt,dd) {font:600 14px/1.42 var(--pnm-type);margin:0;overflow-wrap:anywhere;color:#c2d9f3}
+  body .pnm-cmp-card .pnm-cmp-metric-row dd {text-align:right;color:white}
+  body .pnm-cmp-page .pnm-cmp-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:8px}
+  body .pnm-cmp-top-actions {margin-top:14px}
+  body .pnm-cmp-page :is(.pnm-cmp-back,.pnm-cmp-jump-pill) {display:inline-flex;align-items:center;justify-content:center;padding:7px 12px}
+  body .pnm-cmp-page .pnm-cmp-back {margin-bottom:12px}
+  body .pnm-cmp-page .pnm-cmp-win-pill {background:#17406c;color:#c7ebff;border-color:#4384bd}
+  body .pnm-cmp-page .pnm-cmp-jump-bar {gap:8px}
+  body .pnm-claim-page :is(form,li) {flex-wrap:wrap}
+  body .pnm-claim-page form > input {flex:1 1 180px!important}
+  body .pnm-claim-page :is(form input,form textarea) {width:100%}
+  body .pnm-claim-page form input:is([type=radio],[type=checkbox]) {width:auto}
+  body .tour-card-premium :is(.tour-card-footer,.tour-card-actions,.tour-series-item) {flex-wrap:wrap;gap:8px;min-width:0}
+  body .tour-card-premium .tour-card-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,116px),1fr));width:100%}
+  body .tour-card-premium .tour-card-actions .tour-action-btn {padding:9px 6px;width:100%;min-width:0!important}
+  body .tour-card-premium .tour-card-actions > :last-child:nth-child(3) {grid-column:1/-1}
+  body .tour-card-premium .tour-series-item {padding:10px 0}
+  body .tour-card-premium :is(.tour-series-name,.tour-series-dates) {white-space:normal;overflow-wrap:anywhere;max-width:100%;font:600 14px/1.35 var(--pnm-type);color:#f2f8ff}
+  body .tour-card-premium .tour-series-dates {color:#b2ddff}
+  body .tour-card-premium .tour-card-established {white-space:nowrap}
+}
+
+@media screen {
+  body .faq-section:has(.pnm-question) {
+    width:min(100%,1060px);box-sizing:border-box;margin:24px auto!important;padding:0 12px!important;
+    background:none!important;box-shadow:none!important;border:0!important;outline:none!important;
+  }
+  body .faq-section:has(.pnm-question) .faq-title {padding-block:8px;margin:0 0 8px}
+  body details.pnm-question {padding:0!important;list-style:none;outline:none}
+  body details.pnm-question > summary {cursor:pointer;display:flex;align-items:center;gap:14px;min-height:54px;padding:12px 16px;list-style:none;box-sizing:border-box}
+  body .pnm-question > summary::-webkit-details-marker {display:none}
+  body .pnm-question summary h3 {margin:0!important;flex:1;color:#f1f7ff!important;font:700 16px/1.32 var(--pnm-type)!important;letter-spacing:-.01em}
+  body .pnm-question summary::after {
+    content:"";width:10px;height:10px;border:solid #bfe5ff;border-width:0 3px 3px 0;transform:rotate(45deg);
+    margin:0 3px 4px;filter:drop-shadow(0 2px 2px #3987e1);
+  }
+  body .pnm-question[open] summary::after {transform:rotate(225deg);margin-top:7px}
+  body .pnm-question[open] {--pnm-face:linear-gradient(155deg,#154883,#0c2445 36%,#07152d);--pnm-rim:linear-gradient(150deg,#94cfff,#2865a6)}
+  body details.pnm-question p {margin:0 16px!important;padding:12px 0 16px;border-top:1px solid #72baff55}
+
+  body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta,[data-smarter-conversion-cta]) {
+    --pnm-face:linear-gradient(115deg,#0b203bfa 18%,#071731ef 62%,#07172cb5),url('/images/smarterdesign/headers/pnm-roadtrip-scene.webp') right center/cover;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    border:1px solid transparent!important;border-image:none!important;border-radius:18px!important;
+    box-shadow:var(--pnm-lift)!important;padding:16px!important;min-width:0;box-sizing:border-box;
+  }
+  body.world-poker-near-me :is(.sd-alert-bar,[data-smarter-unlock-gate]) {--pnm-face:linear-gradient(110deg,#0b213dfc,#061527eb 64%,#07172cb3),url('/images/smarterdesign/headers/pnm-alerts-scene.webp') right center/cover}
+  body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(a,button) {
+    background:var(--pnm-key) padding-box,var(--pnm-rim) border-box!important;
+    border:1px solid transparent!important;border-radius:12px!important;min-height:44px;box-shadow:var(--pnm-lift)!important;
+    color:white!important;font:700 15px/1.28 var(--pnm-type)!important;
+  }
+  body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(.sd-primary,[data-testid^=unlock-gate-cta]) {--pnm-key:var(--pnm-on)}
+  body.world-poker-near-me :is([class*="unlockCheck"],[class*="unlockRibbonMark"],.sd-conv-cta__marker) {font-size:0!important;width:8px;height:8px;flex:none;margin:6px 4px;border-radius:3px;transform:rotate(45deg);background:linear-gradient(125deg,#fff,#2a93ff 58%,#123971);box-shadow:0 1px 5px #4dabff88}
+  @media(prefers-reduced-motion:no-preference){
+    body :is(.pnm-question,.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card) {transition:transform .16s ease,filter .16s ease}
+    body :is(.pnm-question,.house-series-link,.pnm-location-index__link,.pnm-cmp-tool-btn,.more-tool-card):active {transform:scale(.985);filter:brightness(1.22)}
+  }
+}
+
+/* Nested room, trip, event and account surfaces. */
+@media screen {
+  body.world-poker-near-me :is(.pnm-section .pnm-console-card,.daily-card,.tournament-card,.ec-event-card,.hgd-card,.series-index-link,.house-series-link,.pnm-cmp-container > section:not(.pnm-cmp-grid),.pnm-state-panel,.more-tool-card,.ta-match-card,.ta-prefs-panel,
+    .pnm-section--saved section:not(.pnc-panel section),.pnm-section--more .pnm-console-tool,.pnm-console-dialog,.tours-empty,
+    .venue-page :is([data-pre-session-warmup],[data-warmup-profile],.pnm-trust-card,.venue-quiet-group,.venue-paa-section,.related-series-card,.nearby-venue-card),
+    .series-paa-section,.notif-card,.pnm-filter-well,.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure,.pnm-subsection__head) {
+    border:1px solid transparent!important;
+    border-image:none!important;
+    border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  body.world-poker-near-me :is(.pnm-claim-page section,.pnm-cmp-container>section:not(.pnm-cmp-grid),.pnm-section--saved section,.venue-page [data-pre-session-warmup],.pnm-state-panel) {
+    padding:16px!important;
+  }
+  body.world-poker-near-me :is(.venue-page,.series-page,.tour-page,.pnm-section,.pnm-claim-page,.pnm-cmp-page,.pnm-location-listing__main,.series-index) :is(.section-title,.pnm-subsection__title,.more-tool-name,.series-index-title,.pnm-state-panel__title,.pnm-location-index__heading,.pnm-cmp-page h3,.pnm-section--saved section h3,.pnm-claim-page h2) {
+    font:800 clamp(17px,4.5vw,22px)/1.23 var(--pnm-type)!important;
+    color:#f7fbff!important;letter-spacing:-.015em!important;overflow-wrap:anywhere;
+  }
+  body.world-poker-near-me :is(.pnm-claim-page,.pnm-cmp-page,.venue-page,.series-page,.tour-page,.pnm-section,.pnm-location-listing__main) :is(.more-tool-desc,.pnm-state-panel__copy,.section-card__body>p,.pnm-subsection__hint,.pnm-location-listing__section-head p,.pnm-section--saved section p,[data-testid="road-trip-corridor-planner"] p) {
+    font:500 15px/1.48 var(--pnm-type)!important;color:var(--pnm-silver)!important;letter-spacing:normal;
+  }
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) {margin-block:12px;padding:0 14px!important}
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure,.venue-quiet-group) > summary {
+    display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;color:white!important;font:700 16px/1.2 var(--pnm-type);
+  }
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::before {
+    content:"";flex:none;width:32px;height:32px;background:url('/images/pnm-console/painted-controls-v1/icon-filter.png') center/contain no-repeat;filter:drop-shadow(0 3px 3px #0009);
+  }
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::-webkit-details-marker {display:none}
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure) > summary::after {content:"";margin-left:auto;width:8px;height:8px;border:solid #bbe5ff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure)[open] > summary::after {transform:rotate(225deg)}
+  body.world-poker-near-me :is(.pnm-discovery-controls,.pnm-map-directory-filters,.ec-map-filter-disclosure)[open] {padding-bottom:14px!important}
+  body.world-poker-near-me :is(.tours-search-bar,.pnm-map-directory .tours-results-sort select,.pnm-map-directory .pnm-filter-select,.pnm-filter-group select) {
+    min-height:46px;border-radius:12px!important;border:1px solid #5a83a8!important;
+    background:linear-gradient(#061020,#102743)!important;
+    box-shadow:inset 0 3px 5px #0007,0 1px #b2ddff40!important;color:#edf7ff!important;
+  }
+  body.world-poker-near-me .tours-search-bar-input {font:600 16px/1.3 var(--pnm-type)!important;min-width:0}
+  body.world-poker-near-me :is(.pnm-subsection__head,.pnm-location-listing__section-head) {padding:14px 16px!important}
+  body.world-poker-near-me :is(.more-tool-icon,.more-tool-icon .pnc-icon) {width:54px;height:54px;flex:none;filter:drop-shadow(0 4px 5px #0008)}
+  body.world-poker-near-me .more-tool-card .more-tool-info {min-width:0;text-align:left}
+  body.world-poker-near-me :is(.series-index,.house-series) {background:transparent!important;box-shadow:none;border:0;padding:12px}
+  body.world-poker-near-me :is(.series-index-list,.house-series-list,.pnm-location-index__list) {gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+  body.world-poker-near-me :is(.series-index-link,.house-series-link,.pnm-location-index__link) {padding:16px;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:72px}
+  body.world-poker-near-me :is(.series-index-name,.house-series-name,.pnm-location-index__name) {font:750 16px/1.28 var(--pnm-type)!important;color:white}
+  body.world-poker-near-me :is(.series-index-meta,.house-series-where,.pnm-location-index__where) {font:500 14px/1.32 var(--pnm-type)!important;color:#b8dafa}
+  body.world-poker-near-me :is(.series-page,.tour-page,.venue-page,.pnm-cmp-page,.pnm-section,.pnm-location-listing) :is(.back-link-btn,[data-testid^="pnm-geo-"],[data-pre-session-warmup]>div:first-child>a,[data-testid="rake-cost-calculator"] button,[data-testid="road-trip-corridor-planner"] button,.pnm-card-plate,.pnm-sub-tab,.ta-chip,.ta-push-btn) {
+    color:white!important;font:700 14px/1.3 var(--pnm-type)!important;min-height:44px;box-sizing:border-box;
+    background:var(--pnm-key) padding-box,var(--pnm-rim) border-box!important;
+    border-radius:12px!important;border:1px solid transparent!important;box-shadow:var(--pnm-lift)!important;
+    padding:9px 12px;white-space:normal;overflow-wrap:anywhere;
+  }
+  body.world-poker-near-me :is(.pnm-card-plate--primary,.ta-chip.active,.pnm-sub-tab.active,[aria-pressed="true"].ta-chip,[data-warmup-recommended="true"]) {--pnm-key:var(--pnm-on)}
+  body.world-poker-near-me .series-page .section-card__body:has(.back-link-btn) > div:has(>.back-link-btn) {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+  body.world-poker-near-me .series-page .back-link-btn {display:flex;align-items:center;gap:12px;text-align:left}
+  body.world-poker-near-me .series-page .back-link-btn::before,
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3::before,
+  body.world-poker-near-me :is([data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3::before {
+    content:"";flex:none;display:inline-block;width:44px;height:44px;
+    background:url('/images/pnm-redesign/controls.webp') var(--art,100% 66.667%) / 400% 400% no-repeat;
+    filter:drop-shadow(0 3px 3px #0009);
+  }
+  body.world-poker-near-me :is([aria-labelledby="pnm-location-compare-heading"],[data-testid="rake-cost-calculator"],[data-testid="poker-passport-card"],[data-testid="road-trip-corridor-planner"]) h3 {display:flex;align-items:center;gap:12px;line-height:1.2}
+  body.world-poker-near-me :is([data-testid="rake-cost-calculator"],.back-link-btn[href*="calculator"]) {--art:0% 0%}
+  body.world-poker-near-me :is([data-testid="road-trip-corridor-planner"],[aria-labelledby="pnm-location-compare-heading"] h3:has([href*="airport"])) {--art:0% 100%}
+  body.world-poker-near-me [data-testid="poker-passport-card"] {--art:100% 33.333%}
+  body.world-poker-near-me .back-link-btn[href*="poker-academy"] {--art:33.333% 0%}
+  body.world-poker-near-me .back-link-btn[href*="training"] {--art:33.333% 66.667%}
+  body.world-poker-near-me .back-link-btn[href*="poker-series"] {--art:66.667% 66.667%}
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] .pnc-panel:has(h3) {position:relative;--art:66.667% 100%;padding:14px!important}
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] .pnc-panel:has(h3) a::after {content:"";position:absolute;inset:0}
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3:has([href*="las-vegas"]) {--art:66.667% 0%}
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3:has([href*="texas"]) {--art:33.333% 33.333%}
+  body.world-poker-near-me [aria-labelledby="pnm-location-compare-heading"] h3:has([href*="commerce"]) {--art:0% 0%}
+  body.world-poker-near-me .venue-page [data-pre-session-warmup] > div:has([data-warmup-profile]) {grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
+  body.world-poker-near-me .venue-page [data-warmup-profile] {padding:14px!important}
+  body.world-poker-near-me .venue-page [data-warmup-profile] div {font-size:14px!important;line-height:1.35;flex-wrap:wrap}
+  body.world-poker-near-me .venue-page [data-warmup-recommended="true"] {--pnm-face:var(--pnm-on)}
+}
+
+@media screen {
+  /* Put the rim on the shell only. Interior rails keep their layout. */
+  body.world-poker-near-me :is(.pnm-section,.pnm-location-listing,.venue-page,.series-page,.tour-page,.pnm-cmp-page,.pnm-main,.ec-page,.dt-page) .pnc-panel > .pnc-panel__body {
+    background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;outline:none!important;
+  }
+  body.world-poker-near-me :is(.pnm-section,.pnm-location-listing,.venue-page,.series-page,.tour-page,.pnm-cmp-page,.pnm-main,.ec-page,.dt-page) .pnc-panel:not(.pnc-panel .pnc-panel,.pnm-section__frame),
+  body.world-poker-near-me :is([data-venue-academy-walkthrough]) {
+    box-sizing:border-box;border:1px solid transparent!important;border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;box-shadow:var(--pnm-lift)!important;
+  }
+  body.world-poker-near-me .pnm-section__frame:has(.pnm-subsection__head,.pnm-anchor-well) {border:0!important;background:none!important;box-shadow:none!important}
+  body.world-poker-near-me .pnm-section__frame .pnm-subsection__head {padding:12px 4px!important}
+  body.world-poker-near-me .pnm-section__frame .pnm-subsection__title {font-size:21px!important}
+  body.world-poker-near-me .pnm-location-listing section[aria-labelledby="pnm-location-compare-heading"] .pnc-panel__body {padding:0}
+  body.world-poker-near-me [data-venue-academy-walkthrough] {--pnm-face:linear-gradient(105deg,#082343,#061126db),url('/images/smarterdesign/headers/pnm-daily-scene.webp') center/cover}
+  body.world-poker-near-me [data-venue-academy-walkthrough]>span:last-child {
+    border-radius:12px!important;background:var(--pnm-on)!important;color:white!important;padding:12px!important;font-size:15px!important;
+  }
+  body.world-poker-near-me :is([data-testid="road-trip-corridor-planner"],[data-testid="rake-cost-calculator"]) :is(label,select,input) {font-size:15px!important;max-width:100%;min-width:0}
+  body.world-poker-near-me [data-testid="road-trip-corridor-planner"] label {display:grid;flex:1 1 120px;gap:5px}
+  body.world-poker-near-me [data-testid="road-trip-corridor-planner"] button[aria-pressed=true] {--pnm-key:var(--pnm-on)}
+  body.world-poker-near-me :is(.pnm-location-listing,.tour-page,.series-page,.venue-page) :is(.pnm-location-listing__section-head,.section-card) {padding:12px!important}
+  body.world-poker-near-me :is(.pnm-location-listing,.tour-page,.series-page,.venue-page) :is(.pnm-location-listing__section-head,.section-card) > .pnc-panel__body {padding:0!important}
+  body.world-poker-near-me .pnm-section .pnm-console-card :is(.card-actions,.tour-card-actions) {flex-wrap:wrap;gap:8px}
+  body.world-poker-near-me .pnm-section .pnm-console-card :is(.card-actions,.tour-card-actions) > :is(a,button) {min-width:0;flex:1 1 110px;min-height:44px}
+}
+
+@media screen {
+  body.world-poker-near-me :is(.series-page,.tour-page,.venue-page) .pnc-panel.section-card {padding:0!important}
+  body.world-poker-near-me :is(.series-page,.tour-page,.venue-page) .pnc-panel.section-card > .pnc-panel__body {padding:clamp(14px,4vw,22px)!important}
+  body.world-poker-near-me .pnm-main .tour-card-premium > .tour-card-premium__body {padding:16px!important}
+  body.world-poker-near-me :is([data-player-planning],.pnm-section--saved section) > .pnc-panel__body {padding:4px 0!important}
+  body.world-poker-near-me [data-player-planning] :is(button,a) {font:700 15px/1.32 var(--pnm-type)!important;min-height:44px;border-radius:12px!important}
+  body.world-poker-near-me [data-player-planning] h2 {font:800 20px/1.24 var(--pnm-type)!important;letter-spacing:-.02em;color:white!important}
+  body.world-poker-near-me .pnm-section--saved section [data-testid="share-passport-btn"] {background:var(--pnm-on)!important}
+  body.world-poker-near-me .pnm-cmp-container [data-testid="road-trip-corridor-planner"] a {display:inline-flex;align-items:center;min-height:44px;padding:7px 12px;border-radius:12px;background:var(--pnm-key);box-shadow:var(--pnm-lift);color:#eaf6ff!important}
+}
+
+@media screen {
+  body.world-poker-near-me .pnm-lobby-summary .pnm-lobby-summary__body {
+    background:none!important;border:0!important;box-shadow:none!important;padding:0!important;
+  }
+  body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__body {
+    border:1px solid transparent!important;border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;align-items:center;
+  }
+  body.world-poker-near-me:has(.pnm-lobby-toast--geofence) .pnm-lobby-summary {padding-bottom:170px}
+}
+@media screen {
+  body .pnm-location-faq__list article.pnm-question {padding:16px}
+  body .pnm-location-faq__list article.pnm-question h3 {font:750 17px/1.3 var(--pnm-type);color:#f4f9ff;margin:0 0 8px}
+  body .pnm-location-faq__list article.pnm-question p {margin:0}
+}

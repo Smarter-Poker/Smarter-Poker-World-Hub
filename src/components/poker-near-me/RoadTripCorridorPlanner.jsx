@@ -18,12 +18,12 @@ function cleanIcsLine(s) {
  * Pick an origin & destination hub and discover every poker room within X miles of the highway corridor.
  */
 export default function RoadTripCorridorPlanner({ venues = [] }) {
-  const [originId, setOriginId] = useState('dallas');
-  const [destId, setDestId] = useState('austin');
+  const [originId, setOriginId] = useState('');
+  const [destId, setDestId] = useState('');
   const [maxDetourMi, setMaxDetourMi] = useState(40);
   const [linkCopied, setLinkCopied] = useState(false);
   const [tripSavedOffline, setTripSavedOffline] = useState(false);
-  const [offlineStops, setOfflineStops] = useState([]);
+  const [savedRoute, setSavedRoute] = useState(null);
   const distanceUnit = useDistanceUnit();
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
     } catch { /* ignore */ }
     const saved = readPnmOfflineCache('corridor_trip_v1', { allowExpiredWhenOffline: true });
     if (Array.isArray(saved?.data?.stops) && saved.data.stops.length > 0) {
-      setOfflineStops(saved.data.stops);
+      setSavedRoute(saved.data);
       if (!hasQueryRoute) {
         if (saved.data.originId && US_HUBS.some((h) => h.id === saved.data.originId)) setOriginId(saved.data.originId);
         if (saved.data.destId && US_HUBS.some((h) => h.id === saved.data.destId)) setDestId(saved.data.destId);
@@ -49,19 +49,22 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
     }
   }, []);
 
-  const origin = US_HUBS.find((h) => h.id === originId) || US_HUBS[0];
-  const dest = US_HUBS.find((h) => h.id === destId) || US_HUBS[2];
+  const origin = US_HUBS.find((h) => h.id === originId);
+  const dest = US_HUBS.find((h) => h.id === destId);
 
   const routeMiles = useMemo(() => {
     if (!origin || !dest) return 0;
     return Math.round(haversineDistanceMi(origin.lat, origin.lng, dest.lat, dest.lng));
   }, [origin, dest]);
 
+  const routeReady = Boolean(origin && dest && originId !== destId);
+  const offlineStops = savedRoute?.originId === originId && savedRoute?.destId === destId &&
+    Number(savedRoute?.maxDetourMi) === maxDetourMi ? savedRoute.stops : [];
   const computedStops = useMemo(
-    () => findRoomsAlongCorridor(venues, origin, dest, maxDetourMi, 10),
-    [venues, origin, dest, maxDetourMi],
+    () => routeReady ? findRoomsAlongCorridor(venues, origin, dest, maxDetourMi, 10) : [],
+    [venues, origin, dest, maxDetourMi, routeReady],
   );
-  const stops = computedStops.length > 0 ? computedStops : (venues.length === 0 ? offlineStops : []);
+  const stops = computedStops.length > 0 ? computedStops : (routeReady && venues.length === 0 ? offlineStops : []);
 
   const handleCopyCorridorLink = () => {
     if (typeof window === 'undefined') return;
@@ -149,7 +152,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
     setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
   };
 
-  if ((!Array.isArray(venues) || venues.length === 0) && offlineStops.length === 0) return null;
+  if ((!Array.isArray(venues) || venues.length === 0) && !savedRoute) return null;
 
   return (
     <section
@@ -170,7 +173,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
             Poker Road-Trip Corridor Planner
           </h3>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#cbd5e1' }}>
-            Find Every Poker Room Along Your Drive ({formatDistance(routeMiles, distanceUnit) || `${routeMiles} mi`} Direct)
+            {routeReady ? `Rooms Along Your Route · ${formatDistance(routeMiles, distanceUnit)} Direct` : 'Choose Two Cities To Find Rooms Along Your Route.'}
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -190,6 +193,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
                 fontSize: '16px',
               }}
             >
+              <option value="">Select City</option>
               {US_HUBS.map((h) => (
                 <option key={h.id} value={h.id}>{h.label}</option>
               ))}
@@ -211,6 +215,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
                 fontSize: '16px',
               }}
             >
+              <option value="">Select City</option>
               {US_HUBS.map((h) => (
                 <option key={h.id} value={h.id}>{h.label}</option>
               ))}
@@ -240,7 +245,9 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
         </div>
       </div>
 
-      {stops.length === 0 ? (
+      {!routeReady ? (
+        originId && originId === destId ? <p role="status">Choose A Different Destination.</p> : null
+      ) : stops.length === 0 ? (
         <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>
           No Rooms Found Within ±{formatRadiusOption(maxDetourMi, distanceUnit)} Of This Route. Try Widening Detour Radius.
         </p>

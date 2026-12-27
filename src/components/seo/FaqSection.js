@@ -28,7 +28,7 @@
 /**
  * @param {{ faqs: Array<{ question: string, answer: string }>, title?: string, id?: string }} props
  */
-export default function FaqSection({ faqs, title = 'Frequently Asked Questions', id = 'faq' }) {
+export default function FaqSection({ faqs, title = 'Frequently Asked Questions', id = 'faq', disclosure = false }) {
   const items = (Array.isArray(faqs) ? faqs : []).filter(
     (item) => item && typeof item.question === 'string' && item.question.trim() && typeof item.answer === 'string' && item.answer.trim()
   );
@@ -38,7 +38,12 @@ export default function FaqSection({ faqs, title = 'Frequently Asked Questions',
     <section id={id} className="faq-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="faq-title">{title}</h2>
       <div className="faq-list">
-        {items.map((item, index) => (
+        {items.map((item, index) => disclosure ? (
+          <details key={index} className="faq-item pnm-question">
+            <summary><h3 className="faq-question">{item.question}</h3></summary>
+            <p className="faq-answer">{item.answer}</p>
+          </details>
+        ) : (
           <div key={index} className="faq-item">
             <h3 className="faq-question">{item.question}</h3>
             <p className="faq-answer">{item.answer}</p>

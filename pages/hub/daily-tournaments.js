@@ -2000,7 +2000,7 @@ export default function DailyTournaments() {
                         </div>
                     </div>
                 )}
-                <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} />
+                <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} disclosure />
                 </main>
 
                 <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `

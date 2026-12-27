@@ -181,7 +181,7 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
       />
       {/* "How many upcoming stops" counts the upcoming ones, the same list
           the page's FAQPage graph is built from. */}
-      <FaqSection faqs={tourFaqs({ code, name, stops: stopList.filter((stop) => stop.timing !== 'past') })} id="tour-faq" />
+      <FaqSection faqs={tourFaqs({ code, name, stops: stopList.filter((stop) => stop.timing !== 'past') })} id="tour-faq" disclosure />
       <p style={styles.compliance}>
         Schedules And Results Come From The Tour Operators And Can Change. 18+.{' '}
         <Link href="/terms" style={styles.inlineLink}>Terms</Link>

@@ -1340,7 +1340,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             running soonest, which is right for a reader and
                             left 67 of the 225 series pages reachable from
                             nowhere. This is the rest of them. */}
-                        {seriesIndex.length > 0 && (
+                        {activeFilterCount === 0 && seriesIndex.length > 0 && (
                             <section className="series-index" aria-labelledby="series-index-heading">
                                 <h2 id="series-index-heading" className="series-index-title">
                                     Every Series In The Directory
@@ -1387,7 +1387,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 redirectPath="/hub/poker-series"
                             />
                         </div>
-                        <FaqSection faqs={POKER_SERIES_FAQS} />
+                        <FaqSection faqs={POKER_SERIES_FAQS} disclosure />
                         <HubPageSummary page="poker-series" />
                 </main>
 

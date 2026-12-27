@@ -660,3 +660,77 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   align-items: center;
   color: #45adff !important;
 }
+
+/* Page endings: preserve the crawlable guide and full-tile links. The art
+   uses the same 4 by 4 sheet as Explore, never as a venue identity. */
+@media screen {
+  body.world-poker-near-me .sd-hub-summary {
+    width:min(100%,1060px);box-sizing:border-box;margin:20px auto;
+    padding:0 12px calc(42px + env(safe-area-inset-bottom));
+    display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__head {margin:0}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__title {margin:0 0 8px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile {
+    --art:33.333% 33.333%;
+    display:grid;grid-template-columns:clamp(56px,15vw,78px) minmax(0,1fr);
+    grid-template-rows:auto auto;align-content:center;
+    padding:14px 15px 14px 9px!important;gap:4px 12px;min-height:100px;
+    --pnm-face:radial-gradient(ellipse at 10% 110%,#176bd88c,transparent 46%),linear-gradient(170deg,#183759,#0b1d35 45%,#061122 87%,#102542);
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/live-games"],[href$="/club-arena"]) {--art:0% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/poker-tours"]) {--art:33.333% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/venues"]) {--art:66.667% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/home-games"],[href$="/home-games/in"]) {--art:100% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/lobby"]) {--art:0% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/daily-tournaments"]) {--art:66.667% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/saved"]) {--art:100% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/more"]) {--art:0% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/events-calendar"]) {--art:33.333% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/poker-series"]) {--art:66.667% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/in"]) {--art:100% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/roadtrip"]) {--art:0% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/alerts"]) {--art:33.333% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/commander"]) {--art:66.667% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile::before {
+    content:"";grid-row:1/3;align-self:center;width:100%;aspect-ratio:1;
+    background:url('/images/pnm-redesign/controls.webp') var(--art) / 400% 400% no-repeat;
+    filter:drop-shadow(0 6px 4px #010717cc);pointer-events:none;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {
+    font:800 18px/1.18 var(--pnm-type);letter-spacing:-.02em;color:white;
+    min-height:0;grid-column:2;text-shadow:0 2px 3px #020819;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__link::after {z-index:1;border-radius:16px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__text {grid-column:2;font-size:14px!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__terms {color:#bdd2eb;font-size:14px;padding-right:36px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__legal {display:inline-flex;align-items:center;min-height:44px;color:#b7e5ff}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__list {display:grid!important;gap:12px!important;padding:0!important;margin:0!important;list-style:none}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {color:white!important;font:800 18px/1.2 var(--pnm-type)!important;letter-spacing:-.02em!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__text {color:#d0e4fb!important;font:500 14px/1.42 var(--pnm-type)!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:focus-within {outline:3px solid #8edaff;outline-offset:2px}
+  body.world-poker-near-me .pnm-lobby-summary:has(.sd-hub-summary) {padding-inline:0}
+
+  body.world-poker-near-me .sd-hub-summary :is(.sd-hub-summary__head,.sd-hub-summary__tile) {
+    box-sizing:border-box;
+    border:1px solid transparent!important;
+    border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__head {
+    --pnm-face:linear-gradient(105deg,#081933 5%,#081831e8 52%,#061122b5),url('/images/smarterdesign/headers/pnm-lobby-scene.webp') right center/cover;
+    padding:clamp(16px,4vw,24px)!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__title {
+    font:800 clamp(19px,4.9vw,26px)/1.17 var(--pnm-type)!important;
+    color:#f8fbff!important;letter-spacing:-.025em!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__lead {
+    font:500 15px/1.5 var(--pnm-type)!important;color:var(--pnm-silver)!important;
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile {transition:transform .16s ease,filter .16s ease}
+    body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:active {transform:scale(.985);filter:brightness(1.22)}
+  }
+}
