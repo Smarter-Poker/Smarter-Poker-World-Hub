@@ -150,7 +150,7 @@ test('the goal is a real price the player cannot pay yet, and tasks that cover i
   assert.doesNotMatch(read('src/lib/offerwall/guidance.mjs'), /diamonds: (?!25\b)\d{2,}/);
 });
 
-test('the feed opens easy first with the survey pinned, and every offer carries its guidance', async () => {
+test('the feed ranks by real value with the survey pinned, and every offer carries its guidance', async () => {
   clearOfferFeedCache();
   const feed = await buildOfferFeed({
     userId: USER,
@@ -169,7 +169,9 @@ test('the feed opens easy first with the survey pinned, and every offer carries 
       { user_id: 'x', provider: P, offer_id: '3', event: 'credit', diamonds: 0 },
     ],
   });
-  assert.deepEqual(feed.offers.map((o) => o.title), ['Smarter.Poker Player Survey', 'Charlie', 'Alpha', 'Bravo', 'Delta', 'Whale Quest']);
+  // Default order is expected value (payout x likelihood) until our own starts exist.
+  // Easy stays a filter key; it is no longer the default order.
+  assert.deepEqual(feed.offers.map((o) => o.title), ['Smarter.Poker Player Survey', 'Whale Quest', 'Delta', 'Alpha', 'Bravo', 'Charlie']);
   const by = Object.fromEntries(feed.offers.map((o) => [o.title, o]));
   const said = ({ effort, firstPayout, warnings, moneyTask, holdDays, deviceMatch }) => ({ effort, firstPayout, warnings, moneyTask, holdDays, deviceMatch });
   assert.deepEqual(said(by.Delta), { effort: 'medium', firstPayout: { title: 'Reach level 3', diamonds: 20 }, warnings: ['New Users Only'], moneyTask: false, holdDays: null, deviceMatch: true });
@@ -178,9 +180,10 @@ test('the feed opens easy first with the survey pinned, and every offer carries 
   assert.equal(by['Smarter.Poker Player Survey'].holdDays, null);
   assert.deepEqual(feedGuidance({ offers: feed.offers, balance: 0 }).starters, [`${P}:4`, `${P}:2`]);
 
-  // World Hub's own list keeps that order, and Highest Pay is still a choice.
+  // World Hub's own list keeps that order, Easy still filters, and Highest Pay is still a choice.
   const client = readFeedPayload(feed);
   assert.deepEqual(client.offers.map((o) => o.title), feed.offers.map((o) => o.title));
+  assert.deepEqual(listTasks(client, { key: 'easy' }).tasks.map((o) => o.title), ['Smarter.Poker Player Survey', 'Alpha', 'Charlie']);
   assert.deepEqual(listTasks(client, { key: 'top' }).tasks.map((o) => o.title).slice(0, 3), ['Whale Quest', 'Smarter.Poker Player Survey', 'Delta']);
 });
 

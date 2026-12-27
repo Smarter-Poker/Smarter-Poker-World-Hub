@@ -18,4 +18,4 @@ Held by `__tests__/offer-quality-and-real-value.law.test.mjs`: fewer than ten ju
 
 `compareByEffort` broke ties by Diamonds. A task that paid a large advertised amount and almost never credited still sat above a smaller task that actually paid. Highest Pay is supposed to sort by advertised Diamonds; the default list was not.
 
-Held by the same law: default rank uses earnings per start once five starts exist, otherwise payout times likelihood, and `listTasks(..., { key: 'top' })` still sorts by advertised Diamonds.
+Held by the same law: default rank uses earnings per start once five starts exist, otherwise payout times likelihood, and `listTasks(..., { key: 'top' })` still sorts by advertised Diamonds. The December 25 easy-first default is replaced by that order; Easy remains a filter, and starters are still the easy tasks. `__tests__/a-task-says-what-it-takes.law.test.mjs` now expects the real-value order.
