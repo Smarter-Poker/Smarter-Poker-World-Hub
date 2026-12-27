@@ -2876,7 +2876,7 @@ export default function PersonalAssistantReviewPage() {
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title="Review My Play - Personal Assistant"
+        title="Review My Play Hand Replay"
         description="Review Your Saved Club Arena Hands, Step Through Streets, Keep Private Notes, And Launch Verified Hand Analysis Inside Personal Assistant."
         canonical="/hub/personal-assistant/review"
         jsonLd={hubWebPageSchema('/hub/personal-assistant/review', 'Review My Play')}

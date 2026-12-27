@@ -380,6 +380,13 @@ const staticPages = [
   { path: '/features/poker-reels-social-feed', priority: '0.9', changefreq: 'weekly' },
   { path: '/features/preflop-charts-matrix', priority: '0.9', changefreq: 'weekly' },
   { path: '/features/poker-equity-calculators', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-run-a-poker-home-game-league', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-much-bankroll-for-1-2', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/how-to-track-poker-results', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/best-poker-training-games', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/how-to-practice-poker-decisions', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/how-to-find-leaks-in-your-game', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/how-to-review-poker-hands', priority: '0.85', changefreq: 'weekly' },
 
   { path: '/hub/events-calendar', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/daily-tournaments', priority: '0.7', changefreq: 'daily' },

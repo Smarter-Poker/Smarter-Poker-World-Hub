@@ -83,6 +83,17 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
   const jsonLd = [
     {
       '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: guide.heading,
+      description: guide.description,
+      dateModified: updatedDate,
+      author: { '@type': 'Organization', name: 'Smarter.Poker', url: SITE },
+      publisher: { '@type': 'Organization', name: 'Smarter.Poker', url: SITE },
+      mainEntityOfPage: pageUrl,
+      url: pageUrl,
+    },
+    {
+      '@context': 'https://schema.org',
       '@type': 'ItemList',
       name: guide.heading,
       description: guide.description,

@@ -315,6 +315,8 @@ export default function FeatureLanderLayout({
   jsonLd = [],
   gaps = null,
   video = null,
+  intro = null,
+  relatedLinks = [],
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -444,6 +446,7 @@ export default function FeatureLanderLayout({
             <div style={styles.badge}>{badgeText}</div>
             <h1 style={styles.h1}>{title}</h1>
             <p style={styles.lead}>{description}</p>
+            {intro ? <p style={styles.lead}>{intro}</p> : null}
             <div style={styles.ctaGroup}>
               {isClubArenaHref(primaryCtaHref) ? (
                 <a href={primaryCtaHref} style={styles.primaryBtn}>
@@ -561,6 +564,19 @@ export default function FeatureLanderLayout({
                     <h3 style={styles.faqQuestion}>{faq.question}</h3>
                     <p style={styles.faqAnswer}>{faq.answer}</p>
                   </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {relatedLinks.length > 0 && (
+            <section style={styles.section}>
+              <h2 style={styles.h2}>Guides And Lessons</h2>
+              <div style={styles.footerLinks}>
+                {relatedLinks.map((link) => (
+                  <Link key={link.href} href={link.href} style={styles.footerLink}>
+                    {link.label}
+                  </Link>
                 ))}
               </div>
             </section>

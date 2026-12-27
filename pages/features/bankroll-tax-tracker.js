@@ -2,6 +2,12 @@ import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/bankroll-tax-tracker.mjs';
 import comparison from '../../src/content/compare/tables/bankroll-tax-tracker.mjs';
+import facts from '../../src/content/product/facts/bankroll-tax-tracker.mjs';
+import {
+  BANKROLL_FAQS,
+  BANKROLL_INTRO,
+  BANKROLL_RELATED_LINKS,
+} from '../../src/content/seo/studyFeatureCopy.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -17,7 +23,7 @@ function BankrollTaxTrackerPage() {
       description: 'Photograph A Receipt Or Upload A File And File It Under A Trip, A Session Or The Vault. Bankroll Pro.',
     },
     {
-      title: 'Hourly Win Rates & Analytics',
+      title: 'Hourly Win Rates And Analytics',
       description: 'See Win Rate, Hourly Results And Variance Across Your Logged Sessions. Bankroll Pro.',
     },
     {
@@ -25,23 +31,23 @@ function BankrollTaxTrackerPage() {
       description: 'Download Your Ledger As CSV, JSON Or PDF, Plus A Yearly Tax Packet PDF. These Are Records For Your Preparer, Not Tax Forms. Bankroll Pro.',
     },
     {
-      title: 'Multi-Currency Support',
+      title: 'Multi Currency Support',
       description: 'Log Sessions In USD, EUR, GBP, CAD Or AUD And See Them Converted.',
     },
     {
       title: 'Free Session Logging',
-      description: 'Logging Sessions, Tracking Wins And Losses, And The Profit Graph Are Free. Receipt Scanning, Tax Reports And Exports Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
+      description: facts.answer,
     },
   ];
 
   const howItWorks = [
     {
       title: 'Create Your Free Account',
-      description: 'Sign Up In 30 Seconds On Web, iOS, Or Android With Zero Credit Card Or Deposit Required.',
+      description: 'Sign Up On Web, iOS Or Android. No Buy-In Necessary.',
     },
     {
-      title: 'Log Sessions & Scan Receipts',
-      description: 'Input Buy-Ins, Cashouts, Duration, Locations, And Attach Receipt Photos Or Form W-2G Documents.',
+      title: 'Log Sessions And Scan Receipts',
+      description: 'Enter Buy Ins, Cash Outs, Duration, Locations, And Attach Receipt Photos Or Form W-2G Documents.',
     },
     {
       title: 'Export For Your Accountant',
@@ -49,38 +55,25 @@ function BankrollTaxTrackerPage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'How Does Smarter.Poker Track Form W-2G Poker Winnings?',
-      answer: 'Scan Or Enter A W-2G And It Is Kept In Your Vault With The Gross Amount And Tax Withheld. Your Yearly Tax Report Lists It. Both Are Bankroll Pro Tools.',
-    },
-    {
-      question: 'Can I Export My Records For My CPA At Tax Time?',
-      answer: 'Yes, With Bankroll Pro. Download Your Ledger As CSV, JSON Or PDF, Or A Tax Packet For The Year. We Do Not Fill In Schedule C Or Any Other Tax Form.',
-    },
-    {
-      question: 'Is Smarter.Poker Bankroll Manager Free?',
-      answer: 'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Trips, Staking, Receipt Scanning, Tax Reports, Exports And Leak Analysis Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
-    },
-  ];
-
   return (
     <FeatureLanderLayout
-      title="Poker Bankroll Manager & Form W-2G Tax Ledger"
-      metaTitle="Poker Bankroll Manager & Form W-2G Tax Ledger | Smarter.Poker"
+      title="Poker Bankroll Manager And Tax Ledger"
+      metaTitle="Poker Bankroll Manager And Tax Ledger"
       description="Poker Bankroll Manager With Free Session Logging, Plus Form W-2G Tax Tracking, Receipt Scanning, Hourly Analytics And CSV Or PDF Exports With Bankroll Pro."
       canonical="/features/bankroll-tax-tracker"
+      intro={BANKROLL_INTRO}
       gaps={gaps}
       badgeText="Free Bankroll Logging, Pro Tax Tools"
       primaryCtaText="Open Bankroll Manager"
       primaryCtaHref="/hub/bankroll-manager"
-      secondaryCtaText="View Plain-Text Spec"
+      secondaryCtaText="View Plain Text Spec"
       secondaryCtaHref="/features/bankroll-tax-tracker.md"
       markdownUrl="https://smarter.poker/features/bankroll-tax-tracker.md"
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}
-      faqs={faqs}
+      faqs={BANKROLL_FAQS}
+      relatedLinks={BANKROLL_RELATED_LINKS}
     />
   );
 }
