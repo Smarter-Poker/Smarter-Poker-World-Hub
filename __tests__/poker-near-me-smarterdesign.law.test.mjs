@@ -232,3 +232,10 @@ test('filtered directories and blank route planners never append unrelated desti
   assert.match(planner, /originId === originId && savedRoute\?\.destId === destId &&\s*Number\(savedRoute\?\.maxDetourMi\) === maxDetourMi/);
   assert.match(read('pages/hub/poker-near-me/compare.js'), /PokerIdentityMark src=\{getVenueLogoUrl\(v\)\}/);
 });
+
+test('comparison retains the verified mark and the expanded tour action has room for its label', () => {
+  const compact = read('pages/hub/poker-near-me/compare.js').split('function pickCompactVenue(v)')[1].split('\n}')[0];
+  assert.match(compact, /logo_url: getVenueLogoUrl\(v\)/);
+  assert.match(read('src/components/poker-near-me/TourCard.js'), /aria-label="Local Tour Stops"[\s\S]*?className="action-btn"[\s\S]*?label="All Locations"/);
+  assert.match(read(LAYER), /\[aria-label="Local Tour Stops"\] > \.action-btn\s*\{[^}]*width: 100%;[^}]*min-height: 44px/);
+});

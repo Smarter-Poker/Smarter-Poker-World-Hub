@@ -1233,3 +1233,12 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
   body .pnm-location-faq__list article.pnm-question h3 {font:750 17px/1.3 var(--pnm-type);color:#f4f9ff;margin:0 0 8px}
   body .pnm-location-faq__list article.pnm-question p {margin:0}
 }
+
+/* A standalone action has no flex siblings to size its fitted label. */
+body.world-poker-near-me .pnm-console-card--tour [aria-label="Local Tour Stops"] > .action-btn {
+  display: grid;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  margin-top: 10px;
+}
