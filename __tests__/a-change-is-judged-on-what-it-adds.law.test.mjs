@@ -1,7 +1,11 @@
 // LAW (2026-12-24): a pull request is held for the problems it adds, never for
 // one production already has, and a required check can fail.
 //
-// Why it broke, three ways:
+// Why it broke:
+//   - The comparison treated Node's module warning as a finding. The warning
+//     carries a process id and the checkout path, and main is checked in a
+//     temporary worktree, so an inherited catalog drift failed the pull request
+//     (2026-12-27, micro_task_streak_day installed by another change).
 //   - CHECK 9 compared the code with the live reward catalog and failed every
 //     open pull request whenever a row was installed before its code merged: 29
 //     runs in three days, none caused by the change they stopped.
@@ -63,6 +67,29 @@ test('a change is held only for what it adds', () => {
     assert.equal(both.status, 1);
     assert.match(both.text, /this change adds:\n\s+b: missing/);
     assert.equal(judge(['a: db=5 config=10'], ['a: db=5 config=12']).status, 1, 'a different wrong value is a new problem');
+});
+
+test('a Node warning and a changing age are not a new problem', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'judge-noise-'));
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });
+    try {
+        git('init', '-q', '-b', 'main');
+        writeFileSync(join(dir, 'check.mjs'), `console.error('(node:' + process.pid + ') [MODULE_TYPELESS_PACKAGE_JSON] Warning: ' + import.meta.url);
+console.error('Reparsing as ES module because module syntax was detected.');
+console.error('CATALOG DRIFT');
+console.error('  micro_task_streak_day: in diamond_reward_catalog, MISSING from the config (payable but undocumented) — the row changed 2026-12-27T10:45:58.738017+00:00 (' + (process.cwd().includes('before-this-change-') ? 'less than an hour ago' : '1 hour ago') + ')');
+process.exit(1);`);
+        git('add', '-A'); git('commit', '-qm', 'main');
+        git('checkout', '-qb', 'change'); writeFileSync(join(dir, 'x'), 'x'); git('add', '-A'); git('commit', '-qm', 'change');
+        git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '--no-edit', 'change');
+        const env = { ...process.env };
+        for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key];
+        const out = spawnSync(process.execPath, [WRAPPER, 'check.mjs'], { cwd: dir, encoding: 'utf8', env });
+        assert.equal(out.status, 0, out.stdout + out.stderr);
+        assert.match(out.stdout + out.stderr, /did not cause it/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('anything it cannot compare stands as a failure', () => {

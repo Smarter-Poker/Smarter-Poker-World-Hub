@@ -32,6 +32,14 @@ In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in
 
 The optional Suggested For You profile is stored in `offerwall_player_profile`. Authenticated players can read only their own row. The service role can read and save a profile. It cannot delete profile rows.
 
+Survey matching is a separate opt-in on `earn_diamonds_consent.survey_match_opt_in`. Without it, partner adapters receive no Player Survey attributes. CPX may receive gender (`m`/`f` only), country, and zip. BitLabs may receive gender and zip when `BITLABS_S2S_TOKEN` is set. Birth-year ranges are never turned into a birthday. AdMantum, including Ipsos iSay install offers, documents no demographic pre-qualification fields.
+
+`earn_diamonds_consent` revokes PUBLIC, anon, authenticated, and service_role, then grants authenticated SELECT and service_role SELECT, INSERT, UPDATE, DELETE. Account close deletes the row through the service role. The first draft granted ALL to service_role and left service_role out of the revoke, which the explicit table-access check refuses. The law test pins the revoke and the four service-role operations.
+
+The Terms page copy is JSX text, so the Title Case gate reads every word in it. A bare `/diamonds-terms` path was cased as words, `Account Id` was not the acronym `ID`, and the brand spelling `iSay` starts with a lowercase letter. The page now links the Diamonds Terms page, writes Account ID, and names Ipsos Install Offers. The law test pins those three.
+
+Diamonds terms (`/diamonds-terms`) must be accepted before the first partner offer. The Player Survey reward stays 1,000 Diamonds.
+
 ## Ratings and times
 
 A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.

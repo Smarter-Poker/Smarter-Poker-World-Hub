@@ -298,6 +298,7 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
     '../../../src/lib/offerwall/providers.mjs': { stableOfferwallUserId: (id) => id },
     '../../../src/lib/offerwall/listedTerms.mjs': { listedTermsFor: async () => ({ provider: 'offery', offerId: '1' }) },
     '../../../src/lib/offerwall/taskStanding.mjs': standing,
+    '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
   } });
   let partnerStatus = 200;
   const launch = await loadRoute('pages/api/offerwall/launch.js', {
@@ -310,6 +311,7 @@ test('Launch and Start answer 410 for an ended task and record nothing', async (
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
       '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       '../../../src/lib/offerwall/taskStanding.mjs': standing,
+      '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       '../../../src/lib/offerwall/launchInspect.mjs': {
         allowedStoreUrl: () => null, isAllowedPartnerClickHost: () => true, isSafePublicHttpUrl: () => true,
         inspectOfferLaunch: async () => ({ mode: 'frame', frameBlocked: false, partnerStatus }),

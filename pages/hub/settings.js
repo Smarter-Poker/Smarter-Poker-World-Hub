@@ -675,6 +675,14 @@ export default function SettingsPage() {
         }
         setExportLoading(true);
         try {
+            const token = typeof getAccessToken === 'function' ? getAccessToken() : '';
+            const serverExport = token
+                ? await fetch('/api/account/export-data', { headers: { Authorization: `Bearer ${token}` } }).then(async (response) => {
+                    const body = await response.json().catch(() => null);
+                    if (!response.ok || !body) throw new Error('server export failed');
+                    return body;
+                })
+                : null;
             const [profileRes, settingsData, promoRes, avatarRes, clubsRes, ordersRes, vipRes, blockedRes] = await Promise.allSettled([
                 // Use RPC because phone/email columns are blocked at the DB layer
                 // for direct table SELECTs. RPC returns the user's own full row
@@ -702,6 +710,12 @@ export default function SettingsPage() {
                 orders: ordersRes.status === 'fulfilled' ? ordersRes.value.data : [],
                 vip_subscription: vipRes.status === 'fulfilled' ? vipRes.value.data : null,
                 blocked_users: blockedRes.status === 'fulfilled' ? blockedRes.value.data : [],
+                player_survey: serverExport?.playerSurvey || [],
+                player_survey_attempts: serverExport?.playerSurveyAttempts || [],
+                earn_profile: serverExport?.earnProfile || [],
+                earn_consent: serverExport?.earnConsent || [],
+                offerwall_activity: serverExport?.offerwallActivity || [],
+                offerwall_ledger: serverExport?.offerwallLedger || [],
             };
 
             const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
@@ -2481,7 +2495,7 @@ export default function SettingsPage() {
 
                                 <div style={styles.settingGroup}>
                                     <p style={styles.infoText}>
-                                        Download A Copy Of Your Smarter.Poker Data Including Your Profile, Settings, Promo History, Avatars, Club Memberships, Orders, VIP Status, And Blocked Users.
+                                        Download A Copy Of Your Smarter.Poker Data Including Your Profile, Settings, Promo History, Avatars, Club Memberships, Orders, VIP Status, Blocked Users, Player Survey Answers, And Earn Diamonds Records.
                                     </p>
                                     <button
                                         onClick={exportData}

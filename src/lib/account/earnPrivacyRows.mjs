@@ -1,0 +1,33 @@
+/**
+ * Survey answers, Earn Diamonds profile, and consent rows are personal data.
+ * Closing an account soft-deletes Auth, so ON DELETE CASCADE never runs.
+ * These deletes are idempotent and run after the account is closed.
+ *
+ * Offerwall ledger and postback rows stay: they are payment records used for
+ * fraud and partner reconciliation, keyed by an id that no longer names a person.
+ */
+
+export const EARN_PRIVACY_TABLES = Object.freeze([
+  'player_profile_survey_attempts',
+  'player_profile_survey',
+  'offerwall_player_profile',
+  'earn_diamonds_consent',
+]);
+
+export async function eraseEarnPrivacyRows(supabase, userId) {
+  if (!supabase || !userId) return { ok: false, error: 'missing_user' };
+  const removed = {};
+  for (const table of EARN_PRIVACY_TABLES) {
+    const { error } = await supabase.from(table).delete().eq('user_id', userId);
+    if (error) {
+      const missing = error.code === '42P01' || error.code === 'PGRST205';
+      if (missing && table === 'earn_diamonds_consent') {
+        removed[table] = 0;
+        continue;
+      }
+      return { ok: false, error: error.message, table };
+    }
+    removed[table] = true;
+  }
+  return { ok: true, removed };
+}

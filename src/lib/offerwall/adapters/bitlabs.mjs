@@ -19,6 +19,7 @@
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
 import { clickUrlCarriesUserId, envReady } from './contract.mjs';
+import { bitlabsImportBody } from '../surveyPartnerMatch.mjs';
 
 const REQUIRED_ENV = Object.freeze(['BITLABS_API_TOKEN', 'BITLABS_APP_SECRET']);
 const SURVEYS_URL = 'https://api.bitlabs.ai/v2/client/surveys';
@@ -72,6 +73,20 @@ const adapter = {
     const userId = String(ctx?.userId || '').trim();
     const ip = String(ctx?.ip || '').trim();
     if (!envReady(env, REQUIRED_ENV) || !userId || !ip) return [];
+    const importBody = bitlabsImportBody(userId, ctx?.partnerMatch || null);
+    const s2s = String(env.BITLABS_S2S_TOKEN || '').trim();
+    if (importBody && s2s) {
+      try {
+        await (ctx.fetchImpl || fetch)('https://api.bitlabs.ai/v1/publishers/users', {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-S2S-Token': s2s },
+          body: JSON.stringify(importBody),
+          signal: AbortSignal.timeout(REQUEST_MS),
+        });
+      } catch {
+        // Matching is optional. A failed import still lists surveys without it.
+      }
+    }
     const url = new URL(SURVEYS_URL);
     url.search = new URLSearchParams({ client_ip: ip, client_useragent: String(ctx.userAgent || '') }).toString();
     const response = await (ctx.fetchImpl || fetch)(url.toString(), {

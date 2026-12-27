@@ -18,7 +18,10 @@ export function clearPlayerSurveys() {
 
 /** `{ offers, at, pending }`. A partner that failed throws, and is not asked again for KEEP_MS. */
 export async function playerSurveys(adapter, ctx, { graceMs = GRACE_MS } = {}) {
-  const key = [adapter.id, ctx.userId, ctx.ip, ctx.country, ctx.city].join('|');
+  const match = ctx?.partnerMatch
+    ? [ctx.partnerMatch.country, ctx.partnerMatch.zip, ctx.partnerMatch.genderCpx, ctx.partnerMatch.genderBitlabs].join(':')
+    : 'nomatch';
+  const key = [adapter.id, ctx.userId, ctx.ip, ctx.country, ctx.city, match].join('|');
   let entry = answers.get(key);
   if (!entry || (entry.at && Date.now() - entry.at >= KEEP_MS)) {
     const asked = { at: 0, offers: [], error: null };

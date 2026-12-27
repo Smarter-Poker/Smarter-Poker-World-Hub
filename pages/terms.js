@@ -168,8 +168,11 @@ function TermsSection() {
                 Gift Cards, Or Tournament Buy-Ins. A User May Transfer Diamonds To Another User. That Transfer Is
                 Not A Sale And Cannot Be A Purchase For Cash. Users May Not Sell Or Buy Diamonds From Each Other
                 For Money. The Platform May Sell Diamond Packages For In-Platform Use, And That Purchase Does Not
-                Give The Diamonds Cash Value. We Reserve The Right To Modify, Suspend, Or Discontinue Any Virtual
-                Currency Features At Any Time.
+                Give The Diamonds Cash Value. A Partner Reward Of 5,000 Diamonds Or More Is Held For 7 Days.
+                If A Partner Reverses A Reward, The Matching Diamonds Are Taken Back. Fraud, Duplicate Accounts,
+                And Chargebacks Can Restrict Offer Launch. Accept The Diamonds Terms In Earn Diamonds Before
+                Opening A Partner Offer. The Full Diamonds Terms Are On The <Link href="/diamonds-terms" style={styles.link}>Diamonds Terms</Link> Page. We Reserve The Right
+                To Modify, Suspend, Or Discontinue Any Virtual Currency Features At Any Time.
             </p>
 
             <h2 style={styles.heading}>6. User Conduct</h2>
@@ -241,7 +244,9 @@ export function PrivacySection() {
                 <li><strong>Account Data:</strong> Full Name, Email Address, Phone Number, City, State</li>
                 <li><strong>Profile Data:</strong> Poker Alias, Player Number, Skill Tier</li>
                 <li><strong>Usage Data:</strong> Training Progress, Quiz Scores, XP Earned</li>
-                <li><strong>Player Survey:</strong> Optional Answers You Give In The Smarter.Poker Player Survey, Including Age Range, Location, Devices, Interests, Spending Ranges, Poker Play, And Site Feedback. We Save Your Answers Privately With Your Account To Personalize Offers, Suggest Micro Tasks, And Guide Product Decisions. We Never Sell This Data. Once Submitted, Your Answers Are No Longer Visible In Your Account. This Survey Does Not Change Your Notification Preferences.</li>
+                <li><strong>Player Survey:</strong> Optional Answers You Give In The Smarter.Poker Player Survey, Including Age Range, Birth Year Range, Gender, Location, Postal Code, Devices, Interests, Spending Ranges, Poker Play, And Site Feedback. We Ask For Your Consent Before The Survey Starts. We Save Your Answers Privately With Your Account To Personalize Offers, Suggest Micro Tasks, And Guide Product Decisions. We Never Sell This Data. Once Submitted, Your Answers Are No Longer Visible In Your Account. This Survey Does Not Change Your Notification Preferences.</li>
+                <li><strong>Earn Diamonds And Offer Tracking:</strong> When You Open A Partner Offer Or Survey We Record The Task, Partner, Listed Diamonds, And Whether The Partner Later Confirms, Screens Out, Or Reverses It. Partners Receive A Stable Account ID, Your IP Address, And Your Browser User Agent So They Can Attribute The Task. We Do Not Send Player Survey Answers To A Survey Partner Unless You Turn On Survey Matching.</li>
+                <li><strong>Survey Matching:</strong> Optional. If You Opt In, We May Send Gender, Country, And Postal Code From Your Player Survey To Survey Partners That Document Pre-Qualification (CPX Research; BitLabs When Our Server Token Is Set). AdMantum, Including Ipsos Install Offers, Does Not Accept Those Fields. You Can Turn Matching Off At Any Time. Matching Never Changes The Player Survey Reward.</li>
             </ul>
 
             <h3 style={styles.subheading}>Automatically Collected Information</h3>
@@ -258,6 +263,8 @@ export function PrivacySection() {
                 <li>Provide And Improve Our Training Services</li>
                 <li>Personalize Your Learning Experience</li>
                 <li>Personalize Offers, Suggested Micro Tasks, And Product Decisions From Player Survey Answers</li>
+                <li>Match Surveys To Partners Only After You Opt In To Survey Matching</li>
+                <li>Track Offer Starts And Partner Confirmations So Diamonds Can Be Paid Or Reversed</li>
                 <li>Send Account-Related Communications</li>
                 <li>Process Transactions And Maintain Records</li>
                 <li>Analyze Usage Patterns To Enhance The Platform</li>
@@ -271,6 +278,7 @@ export function PrivacySection() {
             </p>
             <ul style={styles.list}>
                 <li><strong>Service Providers:</strong> Third Parties Who Help Us Operate The Platform</li>
+                <li><strong>Offer And Survey Partners:</strong> The Partner Whose Task You Open Receives Your Account ID, IP Address, And User Agent. Survey Partners Receive Matching Attributes Only After You Opt In. We Do Not Sell Personal Information.</li>
                 <li><strong>Legal Requirements:</strong> When Required By Law Or To Protect Our Rights</li>
                 <li><strong>Business Transfers:</strong> In Connection With A Merger Or Acquisition</li>
             </ul>
@@ -289,7 +297,8 @@ export function PrivacySection() {
                 <li>Correct Inaccurate Data</li>
                 <li>Request Deletion Of Your Data</li>
                 <li>Opt-Out Of Marketing Communications</li>
-                <li>Export Your Data In A Portable Format</li>
+                <li>Export Your Data In A Portable Format, Including Player Survey Answers And Earn Diamonds Records, From Settings</li>
+                <li>Ask Us Not To Share Survey Matching Attributes, By Turning Survey Matching Off</li>
             </ul>
 
             <h2 style={styles.heading}>6. Data Retention</h2>

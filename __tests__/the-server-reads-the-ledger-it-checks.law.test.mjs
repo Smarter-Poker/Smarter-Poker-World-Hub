@@ -58,6 +58,7 @@ async function launch(ledger) {
       // Isolate the ledger verdict with a task that has already passed review.
       '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
       '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
+      '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
     },
     real: [
       '../../../src/lib/offerwall/activity.mjs',

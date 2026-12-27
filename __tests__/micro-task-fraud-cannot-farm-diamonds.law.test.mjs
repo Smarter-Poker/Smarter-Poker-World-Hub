@@ -92,6 +92,15 @@ test('LAW: launch refuses a blocked start and records the reason in the answer',
               eq: () => ({
                 eq: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }), limit: async () => ({ data: [], error: null }) }),
                 limit: async () => ({ data: [], error: null }),
+                maybeSingle: async () => ({
+                  data: {
+                    diamonds_terms_accepted_at: '2026-12-27T00:00:00Z',
+                    diamonds_terms_version: '2026-12-27',
+                    survey_match_opt_in: false,
+                    privacy_acknowledged_at: null,
+                  },
+                  error: null,
+                }),
               }),
             }),
           }),
@@ -122,6 +131,9 @@ test('LAW: launch refuses a blocked start and records the reason in the answer',
       '../../../src/lib/offerwall/samePerson.mjs',
       '../../../src/lib/offerwall/listedTerms.mjs',
       '../../../src/lib/offerwall/launchFailures.mjs',
+      '../../../src/lib/offerwall/offerLaunchGate.mjs',
+      '../../../src/lib/offerwall/nativeAppMode.mjs',
+      '../../../src/lib/offerwall/earnConsent.mjs',
     ],
   });
   const res = fakeRes();

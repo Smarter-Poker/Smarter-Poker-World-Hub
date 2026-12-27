@@ -87,6 +87,7 @@ for (const file of ['start', 'activity']) {
           '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'k', sendServiceKeyMissing: () => {} },
           '../../../src/lib/rewards/auth': { requireAuth: async () => USER },
           '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
+          '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
         },
         real: [
           `../../../src/lib/offerwall/${helper}`,

@@ -442,6 +442,7 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
           reportLedgerUnreadable: async () => {},
         },
         '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
+        '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1496,6 +1497,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
         '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
         '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
         '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
+        '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1553,6 +1555,7 @@ test('LAW 16: P1/P2 audit hardening (shared cache invalidation, feed fields & in
           listedTermsFor: async (_sb, { provider, offerId }) => ({ provider, offerId, listedDiamonds: 100 }),
         },
         '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
+        '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       },
     });
     const startFailRes = fakeRes();
@@ -1736,6 +1739,7 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
           clearOfferFeedCache: () => {},
           stampCatalogRowClickUrl: () => '',
         },
+        '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       },
       real: [
         '../../../src/lib/offerwall/activity.mjs',
@@ -1806,6 +1810,7 @@ test('LAW 17: Pass-2 audit hardening (claim-resolve settlement/closure, survey m
           listedTermsFor: async () => ({ provider: '', offerId: '', listedDiamonds: null }),
         },
         '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: {}, CLOSED_HERE: {} },
+        '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
       },
     });
     const startSkippedRes = fakeRes();

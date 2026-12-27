@@ -63,6 +63,8 @@ import { holdDaysFor } from '../holdPolicy.mjs';
 import { holdRowsFromLedger } from '../holdLedger.mjs';
 import { ticketForOffer, ticketAnswer } from '../missingCreditTicket.mjs';
 import { whatToDo } from '../whatToDo.mjs';
+import { allowedInStoreSafeMode, filterStoreSafeOffers, isNativeAppRequest } from '../nativeAppMode.mjs';
+import { firstPartySurveyHints, matchCacheStamp, partnerMatchProfile } from '../surveyPartnerMatch.mjs';
 import { summarizeOfferActivity } from '../engine/learn.mjs';
 import {
   compareByRealValue,
@@ -77,14 +79,7 @@ const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;
 export const FAST_CREDIT_MAX_MINUTES = 15;
 
 export function buildSurveyTargetingParams(surveyRow, country = '') {
-  const params = {};
-  const ageRange = String(surveyRow?.age_range || surveyRow?.answers?.age_range || '').trim();
-  const phoneOs = String(surveyRow?.phone_os || surveyRow?.answers?.phone_os || '').trim();
-  const normCountry = String(country || '').trim().toUpperCase();
-  if (ageRange) params.age_range = ageRange;
-  if (phoneOs) params.phone_os = phoneOs;
-  if (/^[A-Z]{2}$/.test(normCountry)) params.country = normCountry;
-  return params;
+  return firstPartySurveyHints(surveyRow, country);
 }
 
 function medianMinutes(values) {
@@ -352,6 +347,8 @@ export function offerFeedCacheKey({
   userAgent,
   surveyCompleted = false,
   historyStamp = '',
+  storeSafe = false,
+  matchStamp = '',
 }) {
   return [
     String(userId || ''),
@@ -361,6 +358,8 @@ export function offerFeedCacheKey({
     String(userAgent || '').slice(0, 80),
     surveyCompleted ? '1' : '0',
     String(historyStamp || ''),
+    storeSafe ? 'store' : 'web',
+    String(matchStamp || 'nomatch'),
   ].join('|');
 }
 
@@ -977,6 +976,7 @@ export async function buildOfferFeed({
   globalOutcomeRows = [],
   recentSyncs = [],
   referralProgress = null,
+  surveyMatchOptIn = false,
   ticketRows = [],
 } = {}) {
   await ensureOfferwallAdaptersLoaded();
@@ -987,6 +987,8 @@ export async function buildOfferFeed({
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
   const country = countryOf(req);
   const forceLive = String(req?.query?.live || '') === '1';
+  const storeSafe = isNativeAppRequest(req);
+  const matchProfile = partnerMatchProfile(surveyRow, { optedIn: surveyMatchOptIn === true, country });
 
   const approved = reviewedOnly ? new Set(catalogRows.filter((row) => publishableTask(row)).map(row => row.id)) : null;
   // Approval still hashes the stored partner terms. Players only see the
@@ -1017,6 +1019,8 @@ export async function buildOfferFeed({
     userAgent,
     surveyCompleted: completedFlag,
     historyStamp,
+    storeSafe,
+    matchStamp: matchCacheStamp(matchProfile),
   });
   const cached = readOfferFeedCache(key, now);
   if (cached) {
@@ -1039,6 +1043,7 @@ export async function buildOfferFeed({
     }
   }
   const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
+  const partnerMatch = matchProfile;
 
   const completedList = [...history.completedOfferIds];
   const loaded = await loadRegisteredOffers({
@@ -1054,6 +1059,7 @@ export async function buildOfferFeed({
     completedOfferIds: completedList,
     skipProviders,
     surveyTargeting,
+    partnerMatch,
   });
 
   // Union live adapter offers with stocked catalog offers (preferring live on exact provider:offer_id collision,
@@ -1212,7 +1218,11 @@ export async function buildOfferFeed({
     };
   });
   const pinned = pinFeaturedOffers(ranked.sort(compareByRealValue));
-  const offers = pinned.offers.map((offer, index) => ({ ...offer, serverRank: index }));
+  const offers = filterStoreSafeOffers(pinned.offers, storeSafe)
+    .map((offer, index) => ({ ...offer, serverRank: index }));
+  if (storeSafe && pinned.featured && !allowedInStoreSafeMode(pinned.featured)) {
+    pinned.featured = offers.find((offer) => allowedInStoreSafeMode(offer)) || null;
+  }
 
   const offerById = new Map(offers.map((offer) => [offer.id, offer]));
   const catalogOfferById = new Map(
@@ -1319,6 +1329,7 @@ export async function buildOfferFeed({
     surveysPending: loaded.pending,
     cached: false,
     generatedAt: new Date(now).toISOString(),
+    storeSafe,
   };
 
   console.info('[offerwall] feed', {

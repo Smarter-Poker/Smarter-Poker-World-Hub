@@ -287,9 +287,11 @@ export default function PlayerSurveyApp() {
           <strong>{warning}</strong>
           <p>Read Each Question And Answer Honestly. Some Questions Check That You Are Reading. If You Fail, You Wait 24 Hours Before Your One Retake.</p>
         </div>
-        <p>Tell Us About Your Background, Devices, Interests, Spending Ranges And Poker Play. We Save Your Answers Privately On Your Account To Personalize Offers, Suggest Tasks And Improve Smarter.Poker. We Never Sell This Data.</p>
+        <p>Tell Us About Your Background, Devices, Interests, Spending Ranges And Poker Play. We Save Your Answers Privately On Your Account To Personalize Offers, Suggest Tasks And Improve Smarter.Poker. We Never Sell This Data. Survey Matching With Partners Is A Separate Choice In Earn Diamonds And Stays Off Unless You Turn It On.</p>
         <p>A Verified Phone Is Required. One Survey Reward Per Account, Device And Verified Phone Number. We Check Device Cookies And A Private Code Derived From Your Verified Number To Prevent Repeat Rewards. Pass The Quality Check To Earn The Reward Once. Diamonds Are Play Money With No Cash Value.</p>
         <a className={styles.link} href="/privacy">Read The Privacy Policy</a>
+        {' '}
+        <a className={styles.link} href="/diamonds-terms">Read The Diamonds Terms</a>
         {issue}
         <button type="button" className="sd-button sd-primary" disabled={busy} onClick={startSurvey}>
           {busy ? 'Starting...' : session ? 'Resume Survey' : 'Agree And Start'}
