@@ -50,7 +50,13 @@ const BROWSER_CODE = [...walk('pages'), ...walk('src'), ...walk('vendor/commande
  * client to. Asserted below to hold no browser client of its own, so the call
  * can only be made with the client the server gave it.
  */
-const SERVER_CLIENT_GIVEN = ['src/lib/promoCampaigns/welcomeBackOffer.mjs'];
+const SERVER_CLIENT_GIVEN = [
+    'src/lib/promoCampaigns/welcomeBackOffer.mjs',
+    // Earn Diamonds conversion and the featured-day bonus. API routes and the
+    // postback path hand these a service client. They import no browser client.
+    'src/lib/offerwall/convertChips.mjs',
+    'src/lib/offerwall/featuredOfferOfTheDay.mjs',
+];
 
 const DEBIT = /['"`](?:deduct_diamonds|add_diamonds_to_balance)['"`]/;
 const PASS_WRITE = /from\(\s*['"`]premium_feature_access['"`]\s*\)\s*\.\s*(?:insert|upsert|update|delete)\s*\(/;

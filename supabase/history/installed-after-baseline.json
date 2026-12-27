@@ -3303,6 +3303,12 @@
       "installedName": "earn_diamonds_consent"
     },
     {
+      "path": "supabase/migrations/20261227183000_earn_diamonds_player_experience.sql",
+      "sha256": "ef5190d2d1aaee29747313ed0083a91c03236989748cc00d4de85fcd713f0329",
+      "installedVersion": "20261227173739",
+      "installedName": "earn_diamonds_player_experience"
+    },
+    {
       "path": "supabase/migrations/20261227173917_micro_task_device_test_evidence.sql",
       "sha256": "579686f005dbe754b44aab288a0763b22485a3428f3eec0bc5d2e7084bae5953",
       "installedVersion": "20261227173917",

@@ -24,6 +24,22 @@
   color: #ff9aa5;
 }
 
+.leaderboard {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--sd-silver, #bdd0e2);
+}
+
+.problem {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #86daff;
+  font: 700 0.875rem / 1.3 Inter, Arial, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
 .streak {
   color: #86daff;
   font-size: 0.9375rem;

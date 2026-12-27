@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 968,
-  "liveVerifiedTableCount": 968,
+  "tableCount": 971,
+  "liveVerifiedTableCount": 971,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -5868,8 +5868,10 @@
     "earn_diamonds_consent": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "comeback_opt_out",
         "diamonds_terms_accepted_at",
         "diamonds_terms_version",
+        "leaderboard_opt_out",
         "privacy_acknowledged_at",
         "survey_match_opt_in",
         "survey_match_opt_in_at",
@@ -7940,6 +7942,39 @@
         "title",
         "tracking_url",
         "updated_at"
+      ]
+    },
+    "micro_task_chip_conversions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "chips",
+        "created_at",
+        "diamonds",
+        "id",
+        "kind",
+        "option_id",
+        "rate",
+        "request_id",
+        "user_id"
+      ]
+    },
+    "micro_task_comeback_nudges": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "channel",
+        "created_at",
+        "day",
+        "offer_key",
+        "user_id"
+      ]
+    },
+    "micro_task_featured_days": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "bonus_diamonds",
+        "day",
+        "offer_key",
+        "picked_at"
       ]
     },
     "micro_task_player_ratings": {

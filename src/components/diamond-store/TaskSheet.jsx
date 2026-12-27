@@ -111,7 +111,7 @@ const FOCUSABLE = 'button:not([disabled]), a[href]';
 
 /** One open task. Start stays on screen however long the partner's words are. */
 export default function TaskSheet({
-  offer, launch, inProgress, started, canRate, claimMessage, claiming, ratingBusy, ratingNotice, onClaim, onRate, onClose,
+  offer, launch, inProgress, started, canRate, claimMessage, claiming, ratingBusy, ratingNotice, onClaim, onRate, onProblem, onClose,
 }) {
   const sheetRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -188,6 +188,11 @@ export default function TaskSheet({
           {inProgress?.canClaimMissing && !inProgress.claimSubmitted ? (
             <button type="button" className={styles.button} disabled={claiming} onClick={() => onClaim(inProgress)}>
               {claiming ? 'Sending...' : "I Finished It But Didn't Get Paid"}
+            </button>
+          ) : null}
+          {onProblem ? (
+            <button type="button" className={styles.button} onClick={() => onProblem(offer)}>
+              Problem With This Offer?
             </button>
           ) : null}
           <button type="button" className={styles.button} onClick={onClose}>Close</button>

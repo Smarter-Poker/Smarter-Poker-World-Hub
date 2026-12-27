@@ -11,7 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAccess.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
-import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { buildOfferFeed, extractPaidMilestonesByOffer } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import { fillMissingStepsLater } from '../../../src/lib/offerwall/engine/missingSteps.mjs';
 import {
   applyForYouRanking,
@@ -45,6 +45,12 @@ import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
 import { DEVICE_TEST_TABLE, confirmDeviceTestAccount, publicDeviceTestKit } from '../../../src/lib/offerwall/deviceTestKit.mjs';
 import { playerCountryFromRequest, playerDeviceFromRequest } from '../../../src/lib/offerwall/playerTargeting.mjs';
+import { ensureFeaturedOfferOfTheDay } from '../../../src/lib/offerwall/featuredOfferOfTheDay.mjs';
+import { loadSpendOptions } from '../../../src/lib/offerwall/diamondSpendOptions.mjs';
+import {
+  lifetimeTaskDiamonds, milestoneState, loadClaimedMilestoneIds, readLiveChipRate,
+} from '../../../src/lib/offerwall/chipMilestones.mjs';
+import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
 
 async function deviceTestKitFor(supabase, user, req, surveyRow) {
   if (!(await confirmDeviceTestAccount(supabase, user))) return publicDeviceTestKit({ visible: false });
@@ -247,6 +253,9 @@ export default async function handler(req, res) {
   const [
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
     referralProgress, prices, recentPayouts, saved, earnConsent, ticketRows,
+    spendOptions,
+    claimedMilestones,
+    chipRate,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -260,7 +269,20 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
     loadEarnConsent(supabase, stableId),
     within(GUIDANCE_BUDGET_MS, () => readMissingCreditTickets(supabase, stableId), []),
+    within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
+    within(GUIDANCE_BUDGET_MS, () => loadClaimedMilestoneIds(supabase, stableId), []),
+    within(GUIDANCE_BUDGET_MS, () => readLiveChipRate(supabase), 100),
   ]);
+  const pricedSpend = await within(
+    GUIDANCE_BUDGET_MS,
+    () => loadSpendOptions(supabase, { rate: chipRate || 100 }),
+    spendOptions || [],
+  );
+  const featuredDay = await within(
+    GUIDANCE_BUDGET_MS,
+    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows, now: Date.now() }),
+    null,
+  );
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
   const loaded = Date.now();
@@ -329,6 +351,31 @@ export default async function handler(req, res) {
     deviceTestKit: await deviceTestKitFor(supabase, user, req, surveyRow),
     diamondsTermsAccepted: earnConsent?.diamondsTermsAccepted === true,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
+    leaderboardOptOut: earnConsent?.leaderboardOptOut === true,
+    comebackOptOut: earnConsent?.comebackOptOut === true,
+    featuredDaily: featuredDay && overlaid.find((offer) => offer.id === featuredDay.offer_key)
+      ? {
+        offer: overlaid.find((offer) => offer.id === featuredDay.offer_key),
+        bonusDiamonds: featuredDay.bonus_diamonds || 25,
+        day: featuredDay.day,
+      }
+      : null,
+    leaderboard: [],
+    leaderboardWeekStart: '',
+    spendOptions: pricedSpend || spendOptions || [],
+    chipMilestones: milestoneState({
+      earned: lifetimeTaskDiamonds(ledgerRows || []),
+      claimedIds: claimedMilestones || [],
+      rate: chipRate || 100,
+    }),
+    chipRate: chipRate || 100,
+    comebackNudge: earnConsent?.comebackOptOut === true
+      ? null
+      : inAppNudgeFromHistory({
+        inProgress: feed.inProgress,
+        offers: overlaid,
+        paid: extractPaidMilestonesByOffer(ledgerRows || []),
+      }),
     providers: feed.providers,
     beforeGate: feed.beforeGate,
     afterGate: feed.afterGate,
