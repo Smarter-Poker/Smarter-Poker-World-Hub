@@ -111,4 +111,7 @@ test('wired pages and the settlement path stay on the real ledger', () => {
     assert.match(read('src/config/diamondRewards.js'), /referrer: 500/);
     assert.match(read('src/config/diamondRewards.js'), /referee: 100/);
     assert.equal(read('public/start/lib/firstTouch.mjs'), read('src/lib/acquisition/firstTouch.mjs'));
+    const firstTouchTest = read('__tests__/first-touch-attribution.test.mjs');
+    assert.match(firstTouchTest, /acquisition_ref_code: '123'/);
+    assert.match(firstTouchTest, /acquisition_referrer: 'chatgpt.com'/);
 });

@@ -38,7 +38,8 @@ test('an untagged visit records no channel, only where it began, and a direct ta
   assert.equal(recordFirstTouch(w), null);
   assert.equal(w.store.has(FIRST_TOUCH_KEY), false);
   // 2026-12-23: the landing page itself is kept (every-signup-knows-where-it-landed.law).
-  assert.deepEqual(firstTouchMetadata(w), { acquisition_landing_path: '/freerolls' });
+  // 2026-12-27: a ?ref= visit still records no UTM channel, and now also keeps the invite code.
+  assert.deepEqual(firstTouchMetadata(w), { acquisition_landing_path: '/freerolls', acquisition_ref_code: '123' });
   const direct = fakeWindow('?utm_source=reddit', '/auth/signup');
   assert.equal(firstTouchMetadata(direct).acquisition_utm_source, 'reddit');
 });
@@ -214,5 +215,6 @@ test('organic search and AI referrers are attributed when utm_source is absent',
     acquisition_utm_medium: 'ai_referral',
     acquisition_landing_path: '/tools/poker-odds-calculator',
     acquisition_captured_at: '2026-11-27T12:00:00.000Z',
+    acquisition_referrer: 'chatgpt.com',
   });
 });
