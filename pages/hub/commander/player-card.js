@@ -32,6 +32,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { isSignedPlayerCardQr } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 
 const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while open
 
@@ -47,6 +48,7 @@ const TIER_COLORS = {
 
 export default function PlayerCard() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [selectedVenueId, setSelectedVenueId] = useState('');
   const qrTimerRef = useRef(null);
   const [qrImageUrl, setQrImageUrl] = useState(null);
@@ -265,6 +267,8 @@ export default function PlayerCard() {
         const probe = json?.data?.probe || json?.probe || json?.data || json || {};
         const liveUpdatesSupported = Boolean(
           probe.live_updates_supported
+          || probe.apns_live_push_configured
+          || probe.apns_configured
           || probe.apns_auto_update
           || probe.passkit_push_enabled
           || probe.apple?.live_updates_supported
@@ -272,6 +276,7 @@ export default function PlayerCard() {
         );
         const geofenceEnabled = Boolean(
           probe.geofence_enabled
+          || probe.geofence_configured
           || probe.lock_screen_geofence
           || probe.relevant_locations_configured
           || Number(probe.geofence_radius_meters) > 0
@@ -305,6 +310,7 @@ export default function PlayerCard() {
 
       const params = new URLSearchParams({ provider });
       if (recentVenueId) params.set('venue_id', String(recentVenueId));
+      if (provider === 'google') params.set('format', 'json');
       const res = await fetch(`/api/commander/public/member-pass-wallet?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -486,7 +492,7 @@ export default function PlayerCard() {
             <div className="cmd-icon-box w-11 h-11 flex items-center justify-center shrink-0">
               <QrCode size={22} aria-hidden="true" />
             </div>
-            <h1>Digital Player Card</h1>
+            <h1>{t('hub_my_card')}</h1>
           </div>
         </header>
 
@@ -657,7 +663,7 @@ export default function PlayerCard() {
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-bold"
                   >
                     <CheckCircle size={12} aria-hidden="true" />
-                    <span>PassKit APNs Auto-Update Active</span>
+                    <span>{t('wallet_live_push_ready')}</span>
                   </span>
                 )}
                 {walletProbe.geofenceEnabled && (
@@ -668,8 +674,8 @@ export default function PlayerCard() {
                     <MapPin size={12} aria-hidden="true" />
                     <span>
                       {walletProbe.radiusMeters
-                        ? `Parking-Lot Lock-Screen Geofence (${walletProbe.radiusMeters}m)`
-                        : 'Parking-Lot Lock-Screen Geofence Ready'}
+                        ? `${t('wallet_geofence_ready')} (${walletProbe.radiusMeters}m)`
+                        : t('wallet_geofence_ready')}
                     </span>
                   </span>
                 )}
@@ -689,7 +695,7 @@ export default function PlayerCard() {
                 ) : (
                   <Smartphone size={18} className="shrink-0" aria-hidden="true" />
                 )}
-                <span>Add To Apple Wallet (.Pkpass)</span>
+                <span>{`${t('wallet_apple_add')} (.Pkpass)`}</span>
               </button>
               <button
                 type="button"
@@ -703,7 +709,7 @@ export default function PlayerCard() {
                 ) : (
                   <Wallet size={18} color="#22D3EE" className="shrink-0" aria-hidden="true" />
                 )}
-                <span className="text-[#F2F7FF]">Save To Google Wallet</span>
+                <span className="text-[#F2F7FF]">{t('wallet_google_save')}</span>
               </button>
             </div>
 

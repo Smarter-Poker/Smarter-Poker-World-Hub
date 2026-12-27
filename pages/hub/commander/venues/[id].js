@@ -17,6 +17,7 @@ import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicRea
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
 
 const VENUE_WAIT_ALIASES = {
@@ -241,6 +242,7 @@ function VenueHead({ venue }) {
 export default function VenueDetailPage({ seoVenue = null }) {
   const router = useRouter();
   const { id } = router.query;
+  const { t: tLocale } = usePlayerLocale();
 
   const [venue, setVenue] = useState(seoVenue);
   const [games, setGames] = useState([]);
@@ -482,7 +484,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
             className="cmd-btn cmd-btn-primary w-full h-14 text-lg flex items-center justify-center gap-2"
           >
             <Users className="w-6 h-6" />
-            Check In
+            {tLocale('kiosk_check_in')}
           </button>
 
           {/* Today's Tournaments - taps into the public live clock */}
