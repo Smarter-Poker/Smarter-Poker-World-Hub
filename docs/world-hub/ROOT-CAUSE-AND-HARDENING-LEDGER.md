@@ -34,3 +34,7 @@ Room pins preferred profile photos over logos. The cache shortened names and
 the card clamped them to two lines. Pinning and refreshing now prefer local
 venue plates and logos, and the complete label wraps below the picture.
 The room pin test in hub-shortcuts.test.mjs covers refresh and long names.
+
+A 320px browser check showed that a fixed ratio still capped the card with a
+long name. HubPlaceCard now uses the rail width to set a minimum height so
+additional lines extend the frame. The same test guards this sizing rule.
