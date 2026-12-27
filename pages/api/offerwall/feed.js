@@ -55,7 +55,7 @@ async function loadSurveyRow(supabase, userId) {
   }
 }
 
-const CATALOG_COLUMNS = 'id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, first_seen_at, updated_at';
+const CATALOG_COLUMNS = 'id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, previous_payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, featured, hidden_reason, measured_success_rate, measured_median_minutes, first_seen_at, updated_at';
 
 function readCatalog(supabase, columns) {
   const query = supabase.from('micro_task_offers').select(columns);

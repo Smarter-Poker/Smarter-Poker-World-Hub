@@ -140,7 +140,13 @@ test('a launch is one start, and nobody is judged in the middle of a long game',
   assert.equal(decide({}, launches(people(10), 2)).hide, true);
   // Coming back later does not restart the clock, and new players do not hide old ones.
   assert.equal(decide(steps, [...launches(people(10), 8), ...launches(people(10), 1)]).hide, true);
-  const paid = decide(steps, [...launches(people(10), 8), { user_id: 'p1', provider: 'offerwallgg', offer_id: '9', event: 'credit', diamonds: 5 }]);
+  // One credit among ten judged starters is a 10% success rate, not a pass.
+  const onePaid = decide(steps, [...launches(people(10), 8), { user_id: 'p1', provider: 'offerwallgg', offer_id: '9', event: 'credit', diamonds: 5 }]);
+  assert.equal(onePaid.hide, true);
+  const paid = decide(steps, [
+    ...launches(people(10), 8),
+    ...people(9).map((user_id) => ({ user_id, provider: 'offerwallgg', offer_id: '9', event: 'credit', diamonds: 5 })),
+  ]);
   assert.deepEqual([paid.hide, paid.demote], [false, false]);
 });
 

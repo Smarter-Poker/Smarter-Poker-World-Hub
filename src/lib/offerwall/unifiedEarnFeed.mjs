@@ -61,10 +61,14 @@ export function minutesOf(offer) {
   return statedOfferMinutes(offer);
 }
 
-/** "8 Min", or an empty string when the time is unknown. */
+/** "8 Min", "Partner: 8 Min", or an empty string when the time is unknown. */
 export function minutesLabel(offer) {
+  const labeled = String(offer?.timeLabel || '').trim();
+  if (labeled) return labeled;
   const minutes = minutesOf(offer);
-  return minutes === null ? '' : `${Math.max(1, Math.round(minutes))} Min`;
+  if (minutes === null) return '';
+  const shown = `${Math.max(1, Math.round(minutes))} Min`;
+  return offer?.timeSource === 'partner' ? `Partner: ${shown}` : shown;
 }
 
 /** Average player stars, or null when no player has rated the task. */
@@ -330,6 +334,13 @@ export function normalizeOfferRow(input, providers = []) {
     category,
     payoutDiamonds: diamonds,
     estimatedMinutes,
+    timeSource: String(input.timeSource || (estimatedMinutes === null ? 'unknown' : 'partner')),
+    timeLabel: String(input.timeLabel || '').trim(),
+    successRate: finiteNumber(input.successRate),
+    successSource: String(input.successSource || 'unknown'),
+    successLabel: String(input.successLabel || '').trim(),
+    valueScore: finiteNumber(input.valueScore),
+    serverRank: finiteNumber(input.serverRank),
     devices: Array.isArray(input.devices) ? input.devices.map(String) : [],
     repeatable: Boolean(input.repeatable),
     clickUrl: String(input.clickUrl || '').trim(),
