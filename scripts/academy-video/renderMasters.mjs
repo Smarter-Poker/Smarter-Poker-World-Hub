@@ -14,10 +14,19 @@ import { authoredKeyFor } from '../../src/content/academy/activities/authoredKey
 import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
 import { filmPlan, usesMatrix } from '../../src/components/training/academy/filmPlan.mjs';
 import { voiceManifestUrl, pageVoiceUrl, pageVoiceTimings } from '../../src/lib/academy/lessonVoice.mjs';
+import {PLAY_LIMITS_PAGES,playLimitsPageNarration} from '../../src/content/academy/playWithinLimits.mjs';
+import {NARRATION_BASE,narrationHash,speakable} from '../../src/lib/academy/narrationScript.mjs';
 import scenes from '../../src/content/academy/openerScenes.json' with {type:'json'};
 
+// Invalidate cached shots when a cut, material or caption treatment changes.
+const edition=createHash('sha256');
+for(const name of ['instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
+  edition.update(await fs.readFile(new URL(name,import.meta.url)));
+}
+const renderEdition=edition.digest('hex');
+
 const command=promisify(execFile);
-const [output,first='0',limit='2497',step='1']=process.argv.slice(2);
+const [output,first='0',limit='2497',step='1',limitsTimings]=process.argv.slice(2);
 if(!output || !path.isAbsolute(output) || ![first,limit,step].every(x=>/^\d+$/.test(x)) || +step<1) throw Error('Expected absolute output directory, start, end, stride');
 const loader=createSpanishLoader();
 const topics={};
@@ -38,6 +47,21 @@ for(const lesson of [...c1,...c1.map(l=>lessonForCourseLang(l,'es',topics)),...O
   });
 }
 if(catalogue.length!==2497)throw Error('Review the new catalogue before rendering');
+// Optional fifth argument: render the five closing pages in a separate
+// directory using renderNarration.py --timings-out for the limits voices.
+if(limitsTimings){
+  const measured=JSON.parse(await fs.readFile(limitsTimings,'utf8'));
+  catalogue.length=0;
+  PLAY_LIMITS_PAGES.forEach((page,index)=>{
+    const hash=narrationHash(speakable(playLimitsPageNarration(page),'en'),'en');
+    const timings=measured[hash];
+    const lines=[page.heading,...page.paragraphs.flatMap(text=>text.split(/(?<=[.:]) +/))];
+    if(!timings||lines.length!==timings.length)throw Error('Check limits recording '+page.id);
+    const beats=lines.map((text,j)=>({text,start:j?timings[j][0]/1000:0,cards:[]}));
+    const url=NARRATION_BASE+'/en/'+hash+'.m4a';
+    catalogue.push({topic:'limits',index,lang:'en',page:{title:page.heading},url,beats});
+  });
+}
 await fs.mkdir(output,{recursive:true});
 const source=path.join(output,'audio');
 await fs.mkdir(source,{recursive:true});
@@ -69,9 +93,9 @@ async function prepare(n){
   }
   const [voice]=await probe(audio);
   const duration=Number(voice.duration);
-  const plan=filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
+  const plan=item.beats?{beats:item.beats,seed:147+item.index*158}:filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
   readingCards(plan,item.topic,item.index,item.lang);
-  const backdrop='/images/smarterdesign/headers/'+scenes[item.topic]+'-scene.webp';
+  const backdrop='/images/smarterdesign/headers/'+(item.beats?'tool-session-planner':scenes[item.topic])+'-scene.webp';
   return {n,item,audio,hash,duration,plan,backdrop};
 }
 async function render({n,item,audio,hash,duration,plan,backdrop}){
@@ -80,7 +104,7 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const result=base+'.json';
   if(await exists(result)){
     const prior=JSON.parse(await fs.readFile(result,'utf8'));
-    if(prior.direction===direction(item.topic,item.index)?.name && (prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
+    if(prior.renderEdition===renderEdition && prior.direction===direction(item.topic,item.index)?.name && (prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
   }
   const {topic,index,lang,page}=item;
   const frames=Math.ceil(duration*30);
@@ -105,7 +129,7 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const name=createHash('sha256').update(bytes).digest('hex')+'.mp4';
   await fs.rename(mp4,path.join(output,name));
   await fs.unlink(video);
-  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,renderEdition,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
   console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
 }
 try{
@@ -113,7 +137,7 @@ try{
     const receipt=path.join(output,String(n).padStart(4,'0')+'.json');
     if(await exists(receipt)){
       const prior=JSON.parse(await fs.readFile(receipt,'utf8'));
-      if(prior.direction===direction(catalogue[n].topic,catalogue[n].index)?.name && (prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
+      if(prior.renderEdition===renderEdition && prior.direction===direction(catalogue[n].topic,catalogue[n].index)?.name && (prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
     }
     try {
       await render(await prepare(n));

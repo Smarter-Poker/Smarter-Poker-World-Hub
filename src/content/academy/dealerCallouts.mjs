@@ -10,7 +10,7 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     number: 1,
     ruleTag: 'Verbal Protection & Raising',
     callout: 'Action is on Seat 4. Fifteen Chips to call.',
-    context: 'You are in Seat 4 holding Pocket Aces and want to raise to 45 Chips using a single 100-Chip disc.',
+    context: 'In this no-limit tournament, Seat 4 faces an opening bet of 15. You hold pocket aces and want to raise to 45 with one chip worth 100.',
     correctId: 'announce-raise-45',
     ruling:
       'Dealer Ruling: Saying "Raise to 45" clearly before touching chips locks your exact raise size and protects you from the One-Chip Rule.',
@@ -41,7 +41,7 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     context: 'Action is on you next and the opponent did not speak before dropping the single 25-Chip disc.',
     correctId: 'binding-call-10',
     ruling:
-      'Dealer Ruling: Under the universal One-Chip Rule (TDA Rule 45), a single silent oversized chip facing a bet is always a binding Call of 10 Chips, with 15 Chips change returned.',
+      'Dealer Ruling: TDA Rule 46 makes this a call of 10. The dealer returns 15 in change because the player put in one oversized chip without declaring a raise.',
     options: [
       {
         id: 'binding-call-10',
@@ -57,7 +57,7 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
       },
       {
         id: 'dead-hand',
-        label: 'Ask the dealer to kill the player hand for staying silent',
+        label: 'Ask the dealer to kill the hand because the player stayed silent',
       },
     ],
   },
@@ -66,14 +66,14 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     number: 3,
     ruleTag: 'String Bet & Forward Motion',
     callout: 'Seat 2 announces Raise and reaches back to their stack twice.',
-    context: 'Seat 2 said "Raise" without stating a dollar total, pushed out a min-raise stack, then reached back a second time for more chips.',
+    context: 'In a no-limit tournament, Seat 2 says “raise” without an amount, puts out a full minimum raise, then reaches back to add chips.',
     correctId: 'one-motion-ruling',
     ruling:
-      'Dealer Ruling: Announcing "Raise" without a number still requires all raise chips to enter in ONE continuous forward motion. Reaching back twice is a string bet, so only the first motion stands (or minimum legal raise).',
+      'Dealer Ruling: The minimum raise stands. Under TDA Rule 44, the player had to put out the whole raise in one motion or announce the total in advance.',
     options: [
       {
         id: 'one-motion-ruling',
-        label: 'Stop the second trip: without a stated dollar total, chips must enter in one single motion',
+        label: 'Stop the second motion and leave the first full raise in place',
       },
       {
         id: 'unlimited-trips',
@@ -92,16 +92,16 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
   {
     id: 'clock-4-river-nuts',
     number: 4,
-    ruleTag: 'River Etiquette & Nuts Rule',
+    ruleTag: 'River Value And Fair Play',
     callout: 'You hold the nuts on the river and it checks to you.',
-    context: 'You are last to act on the river with the unbeatable Royal Flush after your opponent checks.',
+    context: 'You hold A♠ K♠ on Q♠ J♠ 10♠ 4♦ 2♣. Your opponent checks and may call with a smaller flush. Which action can earn more chips?',
     correctId: 'value-bet-promptly',
     ruling:
-      'Dealer Ruling: Bet promptly for value without stalling. Checking back the absolute nuts last to act on the river triggers a soft-play penalty in tournaments (TDA Rule 55) and leaves free value behind.',
+      'Dealer Ruling: A value bet can earn a call from a smaller flush. Under TDA Rule 71, checking behind here carries no automatic penalty. The tournament director considers the circumstances when assessing possible soft play.',
     options: [
       {
         id: 'value-bet-promptly',
-        label: 'Announce a clear value bet promptly (never slowroll or check back the nuts last to act)',
+        label: 'Make a clear value bet without stalling',
       },
       {
         id: 'check-back-friendly',
@@ -122,10 +122,10 @@ export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
     number: 5,
     ruleTag: 'All-In Card Reveal',
     callout: 'Two players are all-in on the turn and the dealer asks to see cards.',
-    context: 'You and one opponent are all-in with no side action remaining before the river card is dealt.',
+    context: 'In a Hold’em tournament you and one opponent are all-in. No one can bet again, and the river has not been dealt.',
     correctId: 'table-both-cards',
     ruling:
-      'Dealer Ruling: Once all betting is complete in an all-in showdown, immediately table BOTH hole cards face-up flat on the felt so the dealer can verify hands and deal the river cleanly.',
+      'Dealer Ruling: Under TDA Rule 17, once a player is all-in and all betting is finished, every remaining hand must be shown. Turn both cards face-up before the dealer deals the river.',
     options: [
       {
         id: 'table-both-cards',

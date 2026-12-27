@@ -38,7 +38,7 @@ import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 const RULINGS = [
     {
         id: 'one-chip-rule',
-        ruleRef: 'TDA Rule 45 · Oversized Chip',
+        ruleRef: 'TDA Rule 46 · Oversized Chip',
         venue: '1/3 Chips Live Table',
         title: 'The Silent One-Chip Rule',
         incident:
@@ -51,13 +51,13 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Under the universal One-Chip Rule (TDA Rule 45 and virtually every live cardroom), tossing a single oversized chip without first announcing "raise" is ALWAYS a CALL.',
+            'Under TDA Rule 46, facing a bet and putting in one oversized chip silently means a call. Seat 4 calls 15 and receives 85 in change.',
         etiquette:
             'Always verbalize "Raise to 100" BEFORE dropping a single large chip so there is zero ambiguity.',
     },
     {
         id: 'string-bet',
-        ruleRef: 'TDA Rule 42 · Forward Motion',
+        ruleRef: 'TDA Rule 44 · Forward Motion',
         venue: '2/5 Chips Live Table',
         title: 'The String Raise',
         incident:
@@ -70,13 +70,13 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Without a clear prior verbal declaration ("Raise"), all chips for a bet or raise must enter the pot in ONE continuous forward motion. Going back for more chips is a string bet designed to gauge opponent reactions.',
+            'The first 25 completes a call. To raise in no-limit play, announce the full total first or put out the entire raise in one motion.',
         etiquette:
             'Either state the full amount out loud first ("Raise to 75") or cut out the entire chip stack behind the line and push it in one motion.',
     },
     {
         id: 'verbal-binding',
-        ruleRef: 'TDA Rule 41 · Verbal Declarations',
+        ruleRef: 'TDA Rule 46 · Verbal Declarations',
         venue: '1/2 Chips Live Table',
         title: 'Verbal Is Binding + Single Chip',
         incident:
@@ -95,11 +95,11 @@ const RULINGS = [
     },
     {
         id: 'out-of-turn',
-        ruleRef: 'TDA Rule 53 · Action Out of Turn',
+        ruleRef: 'TDA Rule 55 · Action Out of Turn',
         venue: 'Daily Live Tournament',
         title: 'Acting Out of Turn',
         incident:
-            'On the turn, it is Seat 3\'s turn to act, but Seat 5 jumps ahead and loudly announces "Bet 40." The dealer pauses and backs action up to Seat 3, who then CHECKS.',
+            'Only Seats 3 and 5 remain. Seat 3 is first on the turn, but Seat 5 announces “Bet 40” out of turn. The dealer returns action to Seat 3, who checks.',
         options: [
             'Seat 5\'s 40-Chip bet stands as binding because Seat 3\'s check did not change action',
             'Seat 5 gets to pull the 40 Chips back and choose freely since they spoke early',
@@ -108,13 +108,13 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Under TDA Rule 53, substantial action out of turn is BINDING if action to that player does not change (checks/folds do not change action). If Seat 3 had bet or raised instead, Seat 5\'s options would reopen.',
+            'Under TDA Rule 55, the check leaves the amount facing Seat 5 unchanged. The bet of 40 stands. If Seat 3 had bet, Seat 5 could choose a new action.',
         etiquette:
-            'Always verify the action has reached your seat before touching chips or speaking - acting early leaks information and locks you in.',
+            'Wait until it is your turn. Acting early can give away information and may lead to a penalty.',
     },
     {
         id: 'unprotected-muck',
-        ruleRef: 'TDA Rule 65 · Protecting Hands',
+        ruleRef: 'TDA Rule 67 · Protecting Hands',
         venue: '1/3 Chips Live Table',
         title: 'Unprotected Cards Touched the Muck',
         incident:
@@ -129,11 +129,11 @@ const RULINGS = [
         rationale:
             'Every player is solely responsible for protecting their own hand until the pot is pushed. Once unprotected cards mix unidentifiably into the muck, the hand is dead and cannot be reconstructed.',
         etiquette:
-            'Always keep a chip or card guard on top of your hole cards, keep them close to your rail, and never release them until the dealer pushes you the pot.',
+            'Keep your cards visible and protected. At showdown, table both cards and watch the dealer read your hand.',
     },
     {
         id: 'showdown-order',
-        ruleRef: 'TDA Rule 16 · Showdown Order',
+        ruleRef: 'TDA Rule 18 · Showdown Order',
         venue: '2/5 Chips Live Table',
         title: 'Who Shows First at Showdown?',
         incident:
@@ -156,7 +156,7 @@ const RULINGS = [
         venue: '1/2 Chips Live Table',
         title: '"Cards Speak" vs Misread Hand',
         incident:
-            'Board: 9♥ 8♥ 5♣ 2♥ K♦. At showdown, Seat 2 tables 7♥ 6♥ face-up and sighs "Just a missed draw, seven high." Seat 4 tables A♣ K♣ (Pair of Kings) and reaches for the pot - before the dealer spots Seat 2\'s Straight!',
+            'Board: 9♥ 8♥ 5♣ 2♥ K♦. Seat 2 tables 7♥ 6♥ but says “Seven high.” Seat 4 shows A♣ K♣ for a pair of kings. Which hand wins?',
         options: [
             'Seat 2 wins the pot - tabled cards speak for themselves regardless of misdeclaration',
             'Seat 4 wins because Seat 2 verbally declared "seven high"',
@@ -165,66 +165,66 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Once a hand is properly tabled face-up on the felt, "Cards Speak" - the dealer and floor MUST award the pot to the actual best 5-card hand, even if the player misread their own hand.',
+            'Seat 2 has a nine-high flush with 9♥ 8♥ 7♥ 6♥ 2♥. The straight uses the 5♣, so it is not a straight flush. The best tabled hand wins despite the misread.',
         etiquette:
             'Never muck your cards face-down at showdown if there is any doubt! Table both cards face-up and let the dealer read them.',
     },
     {
         id: 'show-one-show-all',
-        ruleRef: 'Standard Cardroom Rule · Show One, Show All',
+        ruleRef: 'House Rule · Show One, Show All',
         venue: '1/3 Chips Live Table',
         title: 'Show One, Show All',
         incident:
-            'Everyone folds to Seat 8\'s turn bet. Before sliding their cards to the muck, Seat 8 flashes the A♠ privately ONLY to their friend sitting in Seat 9.',
+            'This room uses “show one, show all.” Everyone folds to a turn bet from Seat 8, who then shows the A♠ privately to Seat 9.',
         options: [
-            'The entire table is entitled to see the exposed card(s) - dealer turns them over for all',
+            'The dealer shows the exposed ace to the rest of the table',
             'Allowed as long as Seat 8 already won the pot',
             'Seat 8 forfeits the pot to the last player who folded',
             'Only players sitting to the left of Seat 8 may inspect the card',
         ],
         answerIndex: 0,
         rationale:
-            'Poker is a game of asymmetric information, not team play. Showing a live or winning hand privately to one neighbor creates an unfair edge; "Show one, show all" equalizes table information.',
+            'Under this house rule, the other players can see the card shown to Seat 9. The second hole card stays private.',
         etiquette:
             'Either keep your folded/uncalled hand hidden from everyone, or table it cleanly for the whole table to see.',
     },
     {
         id: 'hidden-big-chips',
-        ruleRef: 'TDA Rule 25 · Visible High Denominations',
+        ruleRef: 'TDA Rule 27 · Visible High Denominations',
         venue: 'Weekend Live Tournament',
         title: 'Hidden Big Chips Behind Small Chips',
         incident:
             'Seat 5 stacks two 500-Chip purple chips hidden directly behind tall stacks of 25-Chip green chips. Seat 1 shoves thinking Seat 5 is short-stacked, only for Seat 5 to snap-call and pull out the hidden 1,000 Chips.',
         options: [
-            'Rule violation - highest denomination chips MUST remain clearly visible in front or on top',
+            'Rule violation. The largest chips must remain visible and identifiable.',
             'Legal strategy - opponents should ask for an exact count every hand',
             'Hidden chips are confiscated by the tournament director',
             'Only cash games require big chips to stay visible; tournaments allow hiding them',
         ],
         answerIndex: 0,
         rationale:
-            'TDA Rule 25 strictly mandates that highest-denomination chips be clearly visible and easily countable at all times. Hiding big chips behind small stacks is an illegal angle shoot.',
+            'TDA Rule 27 requires visible high denominations and countable stacks. Keep large chips in clear view so opponents can estimate your stack.',
         etiquette:
             'Stack chips in clean towers of 20 with your largest denominations front and center where every seat and the dealer can clearly see them.',
     },
     {
         id: 'angle-pump-check',
-        ruleRef: 'TDA Rule 70 · Ethical Play / Angle Shooting',
+        ruleRef: 'TDA Rule 73 · Ethical Play / Angle Shooting',
         venue: '2/5 Chips Live Table',
         title: 'The Forward-Motion Pump Fake',
         incident:
             'Heads-up on the river, Seat 4 thrusts a tall handful of 25-Chip green chips over the betting line, pauses to watch if Seat 6 flinches toward their cards, then pulls them back saying "Haha, just checking."',
         options: [
-            'Floor warning and possible binding bet ruling - deliberate forward-motion fakes are illegal angle shoots',
+            'Call the floor. A deceptive motion can draw a penalty and may count as a bet under local rules.',
             'Clever live-poker gamesmanship that is completely encouraged',
             'Automatic split pot whenever a player hesitates',
             'Seat 6 must show their cards first to prove they were not folding',
         ],
         answerIndex: 0,
         rationale:
-            'Forward motion with chips beyond the betting line can be ruled a binding bet, and repeated pump fakes are penalized as unethical angle shooting under TDA Rule 70.',
+            'The floor decides whether a wager stands under local betting rules. TDA Rule 73 prohibits deceptive actions intended to influence another player.',
         etiquette:
-            'Keep chip motions crisp, decisive, and honest. Winning through deceptive rules tricks ruins the game and gets players banned.',
+            'Make a clear decision before moving chips forward. If the action is unclear, wait for a ruling.',
     },
     {
         id: 'uncapped-rake',
@@ -234,33 +234,33 @@ const RULINGS = [
         incident:
             'You arrive at an unfamiliar 1/2-Chip private game and notice the host takes 10% out of EVERY pot with NO CAP - pulling 35 Chips out of a single 350-Chip all-in pot!',
         options: [
-            'Politely decline and leave - uncapped 10% rake makes the game mathematically unbeatable',
+            'Decline the game. A large uncapped rake can erase your advantage.',
             'Stay and play tighter; 10% uncapped is standard in casinos',
             'Ask the host to deal faster so you can play more hands per hour',
             'Limp every pot so the rake stays smaller',
         ],
         answerIndex: 0,
         rationale:
-            'Standard regulated rooms cap rake around 2.5 to 3.5 BB per hand (5-7 Chips at 1/2). An uncapped 10% rake pulls hundreds of chips off the table every hour, draining every player\'s stack faster than even a world-class pro can overcome.',
+            'At 10% without a cap, a pot of 350 costs the table 35 chips. With a five-chip cap, the same pot would cost five. Compare fees before joining.',
         etiquette:
             'Always ask the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
     },
     {
         id: 'one-player-hand',
-        ruleRef: 'TDA Rule 68 · One Player to a Hand',
+        ruleRef: 'TDA Rule 69 · One Player to a Hand',
         venue: '1/3 Chips Live Table',
         title: 'One Player to a Hand',
         incident:
             'Facing a massive river all-in, Seat 2 peels their cards up to show their friend standing on the rail behind them and whispers, "Should I call with Top Pair?"',
         options: [
-            'Violation of "One Player to a Hand" - railbirds may NEVER advise or view live cards during a hand',
+            'A player may not ask a spectator for advice during a live hand.',
             'Permitted as long as the friend is not seated at the same table',
             'Permitted once per hour as a "table timeout"',
             'Allowed only when facing an all-in bet on the river',
         ],
         answerIndex: 0,
         rationale:
-            'Every player must make their own independent decisions during a live hand without consulting spectators, friends, phones, or solvers. Violating "One Player to a Hand" can result in a dead hand or ejection.',
+            'Under TDA Rule 69, players must make their own decisions. Ask for a ruling if someone seeks or offers advice while the hand is live.',
         etiquette:
             'Save hand discussions with friends until AFTER the hand is completely finished and the pot is pushed.',
     },
@@ -269,11 +269,11 @@ const RULINGS = [
 const VERBAL_REHEARSAL_SPOTS = [
     {
         id: 'verbal-1',
-        ruleRef: 'TDA Rule 41 & 45 · Oversized Chip Raise',
+        ruleRef: 'TDA Rule 46 · Oversized Chip Raise',
         venue: '1/3 Chips Live · Flop',
         title: 'Raise To 45 Chips With A Single 100-Chip Black Chip',
         incident:
-            'Villain bets 15 Chips on the flop. You hold a single 100-Chip black chip in your hand and want to make the total raise 45 Chips. What MUST you say BEFORE touching or moving the chip?',
+            'An opponent bets 15 chips on the flop. You want to raise to 45 using one chip worth 100. What should you say before putting it in?',
         options: [
             '"Raise to 45" clearly BEFORE moving the 100-Chip black chip across the line',
             'Say nothing and toss the 100-Chip black chip in, then tell the dealer "45"',
@@ -288,7 +288,7 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-2',
-        ruleRef: 'TDA Rule 41 · Binding Call Declaration',
+        ruleRef: 'TDA Rule 53 · Binding Call Declaration',
         venue: '2/5 Chips Live · Turn',
         title: 'Clean Call Facing A 25-Chip Bet With Change Needed',
         incident:
@@ -307,7 +307,7 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-3',
-        ruleRef: 'TDA Rule 41 · All-In Declaration',
+        ruleRef: 'TDA Rule 42 · All-In Declaration',
         venue: '1/2 Chips Live · Turn',
         title: 'Moving Your Remaining 73-Chip Short Stack All-In',
         incident:
@@ -326,11 +326,11 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-4',
-        ruleRef: 'TDA Rule 42 · Avoiding Multi-Stack String Bets',
+        ruleRef: 'TDA Rule 44 · Avoiding Multi-Stack String Bets',
         venue: '1/2 Chips Live · Flop',
         title: 'Raising To 35 Chips Using Mixed Chip Denominations',
         incident:
-            'Villain bets 10 Chips on the flop. You want to raise to 35 Chips using one 25-Chip green chip and two 5-Chip red chips sitting in different stacks behind your rail.',
+            'Villain bets 10 Chips on the flop. You want to raise to 35 Chips using one 25-Chip green chip and two 5-Chip red chips sitting in different stacks in front of you.',
         options: [
             '"Raise to 35" BEFORE gathering the 25-Chip green and two 5-Chip red chips',
             'Push 10 Chips out first to match the bet, then go back for 25 Chips more',
@@ -345,7 +345,7 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-5',
-        ruleRef: 'TDA Rule 41 · First To Act Check',
+        ruleRef: 'TDA Rule 3 · First To Act Check',
         venue: '1/3 Chips Live · Flop',
         title: 'Checking Cleanly Out Of Position',
         incident:
@@ -360,11 +360,11 @@ const VERBAL_REHEARSAL_SPOTS = [
         rationale:
             'A clear spoken "Check" (or unmistakable double-tap on the felt) keeps the game moving smoothly and avoids any ambiguity with conditional talk or hand gestures.',
         etiquette:
-            'Never say "Call" when facing zero bet, and never make conditional statements like "check in the dark" unless you mean to bind your action.',
+            'When no bet is pending and you want to pass the action, say “check” in turn.',
     },
     {
         id: 'verbal-6',
-        ruleRef: 'TDA Rule 41 · Full Face-Value Oversized Raise',
+        ruleRef: 'TDA Rule 46 · Full Face-Value Oversized Raise',
         venue: '2/5 Chips Live · Preflop',
         title: '3-Betting To 100 Chips With One Black Chip',
         incident:
@@ -383,7 +383,7 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-7',
-        ruleRef: 'TDA Rule 41 & 65 · Clean Fold Release',
+        ruleRef: 'TDA Rule 70 · Clean Fold Release',
         venue: '1/3 Chips Live · River',
         title: 'Surrendering Facing A 40-Chip River Bet',
         incident:
@@ -402,7 +402,7 @@ const VERBAL_REHEARSAL_SPOTS = [
     },
     {
         id: 'verbal-8',
-        ruleRef: 'TDA Rule 41 · Opening Bet From Multiple Stacks',
+        ruleRef: 'TDA Rule 42 · Opening Bet From Multiple Stacks',
         venue: '2/5 Chips Live · River',
         title: 'Leading 65 Chips For Value On The River',
         incident:
@@ -411,7 +411,7 @@ const VERBAL_REHEARSAL_SPOTS = [
             '"Bet 65" clearly BEFORE cutting out the green and red chips',
             '"Raise 65" even though nobody has bet on the river yet',
             'Slide two 25-Chip green chips out first, pause, then add three 5-Chip red chips',
-            'Say "Sixty-five" while tossing a single 5-Chip red chip to hold your spot',
+            'Say “five” and add sixty more chips after the dealer accepts the bet',
         ],
         answerIndex: 0,
         rationale:
@@ -428,22 +428,22 @@ const ETIQUETTE_SPOTS = [
         venue: '1/3 Chips Live · River Showdown',
         title: 'Slow-Rolling The Nuts',
         incident:
-            'Seat 6 moves all-in on the river and turns over a King-high flush. Seat 2 holds the Ace-high nut flush, pauses for 20 seconds shaking their head and sighing "Nice hand, you got me," before smiling and tabling the winning Ace-high flush.',
+            'Seat 6 shoves on the river. Seat 2 calls with the nut flush. After Seat 6 shows a king-high flush, Seat 2 pretends to have lost for 20 seconds before showing the winner.',
         options: [
-            'Severe etiquette breach (slow-rolling): legal under rules, but always table the nuts promptly without faking defeat',
+            'Slowrolling. Seat 2 should show the winning hand promptly.',
             'Illegal fold: saying "you got me" automatically kills Seat 2 cards even though they never mucked',
             'Standard Hollywooding: players are encouraged to pretend they lost before tabling winning hands',
             'Automatic pot chop because Seat 2 delayed showdown beyond 10 seconds',
         ],
         answerIndex: 0,
         rationale:
-            'Slow-rolling (deliberately hesitating or feigning a loss with an unbeatable hand at showdown) does not forfeit the pot, but it is universally considered one of the worst etiquette violations in poker and drives recreational players out of the game.',
+            'Deliberately delaying the reveal of a clear winner is slowrolling. The winning hand still wins, but the floor may penalize stalling or deception.',
         etiquette:
             'When facing an all-in with the nuts or tabling a clear winner at showdown, turn your hand face-up smoothly and respectfully right away.',
     },
     {
         id: 'forward-motion-pump-fake',
-        ruleRef: 'TDA Rule 42 & Angle-Shoot Protection',
+        ruleRef: 'House Betting Rules · Deceptive Motion',
         venue: '2/5 Chips Live · Turn Action',
         title: 'The Forward-Motion Pump Fake',
         incident:
@@ -456,13 +456,13 @@ const ETIQUETTE_SPOTS = [
         ],
         answerIndex: 0,
         rationale:
-            'A forward-motion pump fake is a classic angle-shoot designed to trick an opponent into acting out of turn or folding. Floor directors have full authority to rule purposeful forward motion as a binding wager and penalize repeat angle-shooters.',
+            'A fake bet can induce a premature fold or call. Ask the floor whether the motion counts as a bet under this room’s rules.',
         etiquette:
             'Never react, flinch, or toss your cards until the dealer clearly confirms your opponent action is complete.',
     },
     {
         id: 'splashing-the-pot',
-        ruleRef: 'TDA Rule 48 · Clean Chip Placement',
+        ruleRef: 'Table Etiquette · Clean Chip Placement',
         venue: '1/2 Chips Live · Multiway Flop',
         title: 'Splashing The Pot',
         incident:
@@ -475,17 +475,17 @@ const ETIQUETTE_SPOTS = [
         ],
         answerIndex: 0,
         rationale:
-            'Splashing the pot makes it impossible for the dealer and other players to verify whether the full bet was paid. Dealers must pause the hand, reconstruct the pot, and warn the player to keep bets cleanly in front of their seat.',
+            'Mixing chips with the pot makes the wager difficult to verify. Stop and let the dealer establish how much was put in.',
         etiquette:
             'Always set your wager neatly in front of your cards and let the dealer verify and pull chips into the center pot.',
     },
     {
         id: 'folded-cards-multiway-talk',
-        ruleRef: 'TDA Rule 68 · One Player To A Hand',
+        ruleRef: 'TDA Rule 69 · One Player To A Hand',
         venue: '1/3 Chips Live · 3-Way Turn',
         title: 'Talking About Folded Cards Multiway',
         incident:
-            'Two players remain active on a 9-8-7-6 board while a third player has already folded preflop. The folded player blurts out, "Man, I folded a Ten! I would have flopped the nuts!" while the river bet is still pending.',
+            'Two players are still in on the turn with 9-8-7-6 on the board. A player who folded preflop says “I folded a ten. I would have made a straight!” What is wrong?',
         options: [
             'Major rule & etiquette breach: never mention folded cards or comment on live action while a hand is still in progress',
             'Allowed in cash games as long as the player already surrendered their cards to the muck',
@@ -494,36 +494,36 @@ const ETIQUETTE_SPOTS = [
         ],
         answerIndex: 0,
         rationale:
-            'Revealing folded cards during an active hand injects unfair dead-card information that changes the remaining players decisions and equity calculations. Wait silently until the pot is pushed.',
+            'Naming a folded card gives the remaining players information they should not have during the hand.',
         etiquette:
             'Once you fold, stay completely silent about your cards and the board until showdown is finished and the dealer awards the pot.',
     },
     {
         id: 'string-bet-angling',
-        ruleRef: 'TDA Rule 46 · Single Motion Or Verbal First',
+        ruleRef: 'TDA Rule 44 · Single Motion Or Verbal First',
         venue: '2/5 Chips Live · River Value Spot',
         title: 'String-Bet Angling For A Reaction',
         incident:
             'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7 face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
         options: [
-            'Illegal string bet / angle-shoot: without a prior verbal "Raise," the first silent motion locks in a Call of 40 Chips only',
+            'Only the call of 40 stands. The extra chips came in a separate motion.',
             'Legal raise to 160 Chips because Seat 1 still had chips in their hand',
             'Floor lets Seat 7 choose whether to face the 40-Chip call or 160-Chip raise',
             'Seat 1 is allowed one extra reach-back per orbit in cash games',
         ],
         answerIndex: 0,
         rationale:
-            'Reaching back to your stack after watching an opponent react is the exact reason the String Bet rule exists. Unless you declare "Raise" verbally BEFORE moving chips, your first silent forward motion is strictly a Call.',
+            'The first silent motion matched the bet. Reaching back after that call cannot turn it into a raise.',
         etiquette:
-            'Always announce "Raise" (or the exact total) cleanly before touching chips, or bring the entire raise forward in one single uninterrupted motion.',
+            'Declare “raise to 160” before moving chips, or put out the entire legal raise in one motion.',
     },
     {
         id: 'show-one-show-all-etiquette',
-        ruleRef: 'House & TDA Standard · Show One, Show All',
+        ruleRef: 'House Rule · Show One, Show All',
         venue: '1/2 Chips Live · Uncalled Bluff',
         title: 'Showing Your Hand To Just One Neighbor',
         incident:
-            'Everyone folds to Seat 8 river bluff. Before mucking, Seat 8 tilts their cards privately to show their friend in Seat 7, then tries to slide them face-down into the muck so nobody else at the table sees.',
+            'This room uses “show one, show all.” Everyone folds to a river bluff from Seat 8, who privately shows both cards to Seat 7.',
         options: [
             'Etiquette breach ("Show One, Show All"): if you reveal live cards to one seated player, every player at the table has the right to see them',
             'Allowed between friends as long as the cards never touch the felt face-up',
@@ -1178,7 +1178,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                 ? 'Speak The Exact Binding Casino Phrase Before Touching Your Chips.'
                                 : isEtiquette
                                 ? 'Spot Slow-Rolls, Pump Fakes, Pot Splashing, And Table Angle-Shoots Instantly.'
-                                : 'Make The Official TDA / Casino Ruling And Protect Yourself From Table Angles.'}
+                                : 'Apply Tournament Rules And Check Local Cardroom Procedures.'}
                         </p>
                     </div>
                 </div>
@@ -1230,7 +1230,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     }}
                 >
                     <Gavel size={15} />
-                    <span>TDA Rulings (12)</span>
+                    <span>Floor Rulings (12)</span>
                 </button>
                 <button
                     type="button"

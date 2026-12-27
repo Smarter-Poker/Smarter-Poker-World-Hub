@@ -24,7 +24,7 @@ export const PLAY_LIMITS_PAGES = Object.freeze([
     id: 'why-limits',
     heading: 'Why Limits Come First',
     paragraphs: Object.freeze([
-      'You finished the course, and the next step is a real table. Before you sit down, make three small decisions: how much you can spend, how long you will play, and how much you are willing to lose in one session.',
+      'You finished the course. You can keep practicing with play credits or stop here. If you choose to play, decide in advance how much you can afford to spend, how long you will play and how much you are willing to lose.',
       'Limits are not a sign that something is wrong. Strong players use them because the best time to decide is at home, when nothing is at stake yet.',
     ]),
   }),
@@ -40,8 +40,8 @@ export const PLAY_LIMITS_PAGES = Object.freeze([
     id: 'time-and-loss',
     heading: 'A Time Limit and a Loss Limit',
     paragraphs: Object.freeze([
-      'Pick a stop time before you start, such as one hour. Long sessions make tired decisions.',
-      'Pick a stop-loss too, such as one or two buy-ins. When you reach it, the session is over, whatever just happened. Winning it back is a decision for another day.',
+      'Pick a stop time before you start, such as one hour. Fatigue can make it harder to think clearly.',
+      'Pick a stop-loss too, such as one or two buy-ins. When you reach it, the session is over, whatever just happened. Leave the table. You never need to recover a loss by playing more.',
     ]),
   }),
   Object.freeze({
@@ -74,7 +74,7 @@ export const TILT_CHECK = Object.freeze({
     Object.freeze({ id: 'bigger', label: 'Move to a bigger game to recover faster' }),
   ]),
   answerId: 'pause',
-  feedback: 'Wanting to win back the last pot is a classic sign of tilt. A short break lets your judgment, not the last hand, make the next decision.',
+  feedback: 'Wanting to win back the last pot is a classic sign of tilt. Step away from the table. You can end the session here.',
 });
 
 /** Validates a limits submission. Returns { ok, value } or { ok: false, error }. */

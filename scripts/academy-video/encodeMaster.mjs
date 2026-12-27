@@ -45,7 +45,19 @@ function caption(beat,title,wide){
   }
 }
 
-export async function encode({plan,frames,backdrop,title,topic,index}){
+// Some hardware encoders discard frames on a high-motion cut. Rebuild
+// from frame zero at higher bitrate, draining the encoder once per second.
+// The same strict frame-count check also applies to the second pass.
+export async function encode(data){
+  try {
+    return await encodePass(data,false);
+  } catch(error) {
+    if(!/^Dropped frames /.test(error.message))throw error;
+    return encodePass(data,true);
+  }
+}
+
+async function encodePass({plan,frames,backdrop,title,topic,index},paced){
   const controller=new AbortController();
   const parts=[];
   let error;
@@ -60,7 +72,7 @@ export async function encode({plan,frames,backdrop,title,topic,index}){
   try{
     const shot=direction(topic,index);
     const draw=await studio(screen,plan,backdrop,controller.signal,shot&&lightStage(shot,plan.beats,frames/30));
-    encoder.configure({codec:'avc1.640028',width:1920,height:1080,framerate:30,bitrate:5400000,hardwareAcceleration:'prefer-hardware',latencyMode:'realtime',avc:{format:'annexb'}});
+    encoder.configure({codec:'avc1.640028',width:1920,height:1080,framerate:30,bitrate:paced?8200000:5400000,hardwareAcceleration:'prefer-hardware',latencyMode:'realtime',avc:{format:'annexb'}});
     let previous;
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
@@ -70,7 +82,8 @@ export async function encode({plan,frames,backdrop,title,topic,index}){
       ctx.drawImage(plate,0,0);
       const frame=new VideoFrame(film,{timestamp:Math.round(i*1e6/30),duration:33333});
       try{encoder.encode(frame,{keyFrame:i%60===0})}finally{frame.close()}
-      if(encoder.encodeQueueSize>8)await new Promise(resolve=>encoder.addEventListener('dequeue',resolve,{once:true}));
+      if(paced&&i%30===29)await encoder.flush();
+      if(encoder.encodeQueueSize>(paced?2:8))await new Promise(resolve=>encoder.addEventListener('dequeue',resolve,{once:true}));
       if(error)throw error;
     }
     await encoder.flush();

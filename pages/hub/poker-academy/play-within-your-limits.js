@@ -19,7 +19,9 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
-import { playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
+import films from '../../../src/content/academy/limitsFilms.json';
+import { masterUrl } from '../../../src/components/training/academy/masterUrl.mjs';
+import { PHRASE_VOICE_BASE, playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
 import {
   PLAY_LIMITS_PAGES,
   SESSION_MINUTE_CHOICES,
@@ -40,11 +42,21 @@ export default function PlayWithinYourLimitsPage() {
   const [saving, setSaving] = useState(false);
   const [speaking, setSpeaking] = useState('');
   const doneRef = useRef(null);
+  const currentFilm = useRef(null);
+  const [unavailable, setUnavailable] = useState({});
+
+  function startFilm(event) {
+    const film = event.currentTarget;
+    if (currentFilm.current !== film) currentFilm.current?.pause();
+    currentFilm.current = film;
+    stopPhrase();
+    setSpeaking('');
+  }
 
   useEffect(() => {
     const token = getAccessToken();
     setSignedIn(Boolean(token));
-    if (!token) return undefined;
+    if (!token) return () => stopPhrase();
     let live = true;
     authedFetch('/api/training/academy/play-limits')
       .then((res) => (res.ok ? res.json() : null))
@@ -59,6 +71,7 @@ export default function PlayWithinYourLimitsPage() {
   }, []);
 
   function listen(page) {
+    currentFilm.current?.pause();
     if (speaking === page.id) { stopPhrase(); setSpeaking(''); return; }
     setSpeaking(page.id);
     playPhrase({ key: `limits:${page.id}`, lang: 'en', text: playLimitsPageNarration(page), onEnd: () => setSpeaking('') });
@@ -101,7 +114,7 @@ export default function PlayWithinYourLimitsPage() {
         <main id="main" className="smarterdesign" data-academy-play-limits=""
           style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>
           <AcademyShellHeader activeTab="home" pageTitle="Play Within Your Limits"
-            helpContent={<p>Read The Five Short Pages, Press Listen To Hear Each One, Then Save A Time Limit And A Loss Limit. Your First Seat Opens On The Academy Home Once They Are Saved.</p>} />
+            helpContent={<p>Watch, Read Or Listen To Each Of The Five Pages. Then Save A Time Limit And A Loss Limit. Your First Seat Opens On The Academy Home Once They Are Saved.</p>} />
 
           <section className={`sd-panel ${ui.panel}`} aria-labelledby="limits-intro">
             <div className={ui.kicker}>Course 1 · Before Your First Seat</div>
@@ -116,6 +129,19 @@ export default function PlayWithinYourLimitsPage() {
                 <h2 id={`limits-${page.id}`}>{page.heading}</h2>
                 {page.paragraphs.map((text) => <p key={text.slice(0, 32)}>{text}</p>)}
               </div>
+              {!unavailable[page.id] ? (
+                <video
+                  aria-label={`Captioned Film · ${page.heading}`}
+                  controls
+                  playsInline
+                  preload="none"
+                  style={{display:'block',width:'100%',aspectRatio:'16 / 9',borderRadius:12,background:'#030912'}}
+                  poster={`/academy/limits/limit${index}.webp`}
+                  src={masterUrl(films, index, 'en', PHRASE_VOICE_BASE + '/en/' + films[index].en.voice + '.m4a')}
+                  onPlay={startFilm}
+                  onError={() => setUnavailable(prev => ({...prev, [page.id]:true}))}
+                />
+              ) : <p role="status">Film Unavailable. Listen Or Read Above.</p>}
               <div className={ui.actions}>
                 <button type="button" className="sd-button" aria-pressed={speaking === page.id} onClick={() => listen(page)}>
                   {speaking === page.id ? 'Stop' : 'Listen'}
