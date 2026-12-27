@@ -105,8 +105,9 @@ test('wired pages and the settlement path stay on the real ledger', () => {
     assert.match(read('pages/api/social/referral.js'), /playerInviteUrl/);
     assert.match(read('pages/api/growth/attribution.js'), /fn_growth_record_signup_attribution/);
     assert.match(read('pages/api/admin/signup-attribution.js'), /withAdminSecondFactor/);
-    assert.match(read('supabase/migrations/20261227184500_growth_referral_attribution_and_city.sql'), /fn_settle_signup_referral/);
-    assert.doesNotMatch(read('supabase/migrations/20261227184500_growth_referral_attribution_and_city.sql'), /CREATE OR REPLACE FUNCTION public\.fn_settle_signup_referral/);
+    assert.match(read('src/lib/growth/settleReferralWithFraud.mjs'), /fn_settle_signup_referral/);
+    assert.doesNotMatch(read('supabase/migrations/20261227191000_growth_referral_tables_rls.sql'), /CREATE OR REPLACE FUNCTION public\.fn_settle_signup_referral/);
+    assert.match(read('supabase/migrations/20261227191000_growth_referral_tables_rls.sql'), /ENABLE ROW LEVEL SECURITY/);
     assert.match(read('src/config/diamondRewards.js'), /referrer: 500/);
     assert.match(read('src/config/diamondRewards.js'), /referee: 100/);
     assert.equal(read('public/start/lib/firstTouch.mjs'), read('src/lib/acquisition/firstTouch.mjs'));

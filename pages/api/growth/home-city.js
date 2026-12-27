@@ -50,7 +50,7 @@ async function nearby(supabase, city, state) {
         const { data, error } = await supabase
             .from('venue_daily_tournaments')
             .select('id, venue_id, venue_name, tournament_name, start_time, buy_in, day_of_week')
-            .in('venue_id', venueIds)
+            .in('venue_id', venueIds.slice(0, 8)) // in-list: bounded by the nearby venue limit of 8
             .eq('is_active', true)
             .limit(12);
         if (error) throw error;

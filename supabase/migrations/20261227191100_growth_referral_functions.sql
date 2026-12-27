@@ -1,91 +1,35 @@
--- ═══════════════════════════════════════════════════════════════════════
--- 20261227184500_growth_referral_attribution_and_city.sql
--- ═══════════════════════════════════════════════════════════════════════
--- TIER:        2
--- AUTHOR:      World Hub growth loops
--- AFFECTS:     tables: signup_page_attributions, growth_referral_holds,
---                      growth_city_welcome
---              rpcs: fn_growth_referral_fraud_verdict,
---                    fn_growth_record_signup_attribution,
---                    fn_growth_signup_attribution_report,
---                    fn_growth_save_home_city
---              fraud: World Hub settle doors call fn_growth_referral_fraud_verdict
--- IRREVERSIBLE: no
---
--- WHY:
---   Personal invite links already settle through fn_settle_signup_referral
---   (Club Arena). That function already refuses a self referral and a blocked
---   club invite, but a same-phone, same-device or high-volume farm could still
---   be paid. First-touch landing and UTM lived only in auth metadata, so the
---   owner report could not group signups by landing page from a durable row.
---
--- HOW:
---   New World Hub tables and functions only. The live settlement function is
---   not replaced. profiles.city and profiles.state already exist, so the city
---   welcome writes those columns and records skip on growth_city_welcome.
---   World Hub settlement doors refuse to call fn_settle_signup_referral when
---   the verdict holds. A diamond_transactions trigger is left for the merged
---   applier because MCP cannot CREATE TRIGGER on that live table.
--- ═══════════════════════════════════════════════════════════════════════
-
+-- Keep the growth functions in source. Each replacement first proves the
+-- installed body is the one this repository installed.
 BEGIN;
-SET LOCAL lock_timeout = '3s';
-SET LOCAL statement_timeout = '30s';
-
 DO $$
 BEGIN
-    IF to_regclass('public.profiles') IS NULL THEN
-        RAISE EXCEPTION 'pre-flight failed: public.profiles not found';
-    END IF;
-    IF to_regclass('public.diamond_transactions') IS NULL THEN
-        RAISE EXCEPTION 'pre-flight failed: public.diamond_transactions not found';
-    END IF;
-    IF to_regprocedure('public.fn_growth_referral_fraud_verdict(uuid)') IS NOT NULL THEN
-        RAISE EXCEPTION 'pre-flight failed: fn_growth_referral_fraud_verdict already exists';
+    IF md5(pg_get_functiondef('public.fn_growth_referral_fraud_verdict(uuid)'::regprocedure)) IS DISTINCT FROM '07508029c0ff0bcbc4bd40f2f8bc7d96' THEN
+        RAISE EXCEPTION 'pinned body mismatch for public.fn_growth_referral_fraud_verdict(uuid)';
     END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS public.signup_page_attributions (
-    user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    landing_path text,
-    referrer_host text,
-    utm_source text,
-    utm_medium text,
-    utm_campaign text,
-    utm_term text,
-    utm_content text,
-    fbclid text,
-    gclid text,
-    rdt_cid text,
-    ref_code text,
-    captured_at timestamptz,
-    recorded_at timestamptz NOT NULL DEFAULT now()
-);
+DO $$
+BEGIN
+    IF md5(pg_get_functiondef('public.fn_growth_record_signup_attribution(uuid, text, text, text, text, text, text, text, text, text, text, text, timestamptz)'::regprocedure)) IS DISTINCT FROM '552fca52ff82a707042181239e7fc65b' THEN
+        RAISE EXCEPTION 'pinned body mismatch for public.fn_growth_record_signup_attribution(uuid, text, text, text, text, text, text, text, text, text, text, text, timestamptz)';
+    END IF;
+END $$;
 
-CREATE TABLE IF NOT EXISTS public.growth_referral_holds (
-    referee_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    referrer_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    reason text NOT NULL CHECK (reason IN ('self_referral', 'same_phone', 'same_device', 'daily_cap', 'invalid_input')),
-    held_at timestamptz NOT NULL DEFAULT now()
-);
+DO $$
+BEGIN
+    IF md5(pg_get_functiondef('public.fn_growth_signup_attribution_report(integer)'::regprocedure)) IS DISTINCT FROM '43ac7ab94be17f5be3ed266e4308ed12' THEN
+        RAISE EXCEPTION 'pinned body mismatch for public.fn_growth_signup_attribution_report(integer)';
+    END IF;
+END $$;
 
-CREATE TABLE IF NOT EXISTS public.growth_city_welcome (
-    user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    skipped_at timestamptz,
-    saved_at timestamptz
-);
+DO $$
+BEGIN
+    IF md5(pg_get_functiondef('public.fn_growth_save_home_city(uuid, text, text, boolean)'::regprocedure)) IS DISTINCT FROM '1465005955a2a9308665c51e99907bdd' THEN
+        RAISE EXCEPTION 'pinned body mismatch for public.fn_growth_save_home_city(uuid, text, text, boolean)';
+    END IF;
+END $$;
 
-REVOKE ALL ON TABLE public.signup_page_attributions FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON TABLE public.growth_referral_holds FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON TABLE public.growth_city_welcome FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.signup_page_attributions TO service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.growth_referral_holds TO service_role;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.growth_city_welcome TO service_role;
-
--- No authenticated policies: these tables are service-role only. CREATE POLICY
--- that reads public.profiles is live-table DDL and cannot install from MCP.
-
-CREATE FUNCTION public.fn_growth_referral_fraud_verdict(p_referee uuid)
+CREATE OR REPLACE FUNCTION public.fn_growth_referral_fraud_verdict(p_referee uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -153,7 +97,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.fn_growth_record_signup_attribution(
+CREATE OR REPLACE FUNCTION public.fn_growth_record_signup_attribution(
     p_user uuid,
     p_landing text,
     p_referrer text,
@@ -194,7 +138,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.fn_growth_signup_attribution_report(p_days integer DEFAULT 30)
+CREATE OR REPLACE FUNCTION public.fn_growth_signup_attribution_report(p_days integer DEFAULT 30)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -235,7 +179,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.fn_growth_save_home_city(
+CREATE OR REPLACE FUNCTION public.fn_growth_save_home_city(
     p_user uuid,
     p_city text,
     p_state text,
@@ -286,14 +230,5 @@ GRANT EXECUTE ON FUNCTION public.fn_growth_record_signup_attribution(uuid, text,
 GRANT EXECUTE ON FUNCTION public.fn_growth_signup_attribution_report(integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.fn_growth_save_home_city(uuid, text, text, boolean) TO service_role;
 
-DO $$
-BEGIN
-    IF to_regclass('public.signup_page_attributions') IS NULL THEN
-        RAISE EXCEPTION 'post-apply failed: signup_page_attributions missing';
-    END IF;
-    IF to_regprocedure('public.fn_growth_referral_fraud_verdict(uuid)') IS NULL THEN
-        RAISE EXCEPTION 'post-apply failed: fraud verdict missing';
-    END IF;
-END $$;
 
 COMMIT;

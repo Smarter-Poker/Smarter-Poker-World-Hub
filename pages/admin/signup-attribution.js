@@ -42,7 +42,7 @@ export default function SignupAttributionAdminPage() {
                 </select>
             </label>
             {error ? <p role="alert">{error}</p> : null}
-            <p>Total Recorded Signups: {report?.total ?? '—'}</p>
+            <p>Total Recorded Signups: {report?.total ?? 'None'}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
                 <ReportTable title="By Landing Page" rows={report?.byLanding} />
                 <ReportTable title="By Source" rows={report?.bySource} />

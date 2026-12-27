@@ -3327,16 +3327,16 @@
       "installedName": "micro_task_set_partner_kill"
     },
     {
-      "path": "supabase/migrations/20261227184500_growth_referral_attribution_and_city.sql",
-      "sha256": "baa52c091841b76d1f4f2e0b1d7e54286ab9c056310228d6842384ccfc02a9a2",
-      "installedVersion": "20261227183614",
-      "installedName": "growth_referral_attribution_and_city"
+      "path": "supabase/migrations/20261227191000_growth_referral_tables_rls.sql",
+      "sha256": "c2a307478c4eeaef5b68829aa343b4c703b4c153385a41df36f3db9647ba3a90",
+      "installedVersion": "20261227184552",
+      "installedName": "growth_referral_tables_rls"
     },
     {
-      "path": "supabase/migrations/20261227184600_growth_tables_enable_rls.sql",
-      "sha256": "50b0d57d99108e1b7530b835cdf307d8cef70d6f641cd302e6ea261e721cead0",
-      "installedVersion": "20261227183617",
-      "installedName": "growth_tables_enable_rls"
+      "path": "supabase/migrations/20261227191100_growth_referral_functions.sql",
+      "sha256": "69364255719abd54fd6e1438c6ecf41673b89818ea4ac0828f08f067e43c2459",
+      "installedVersion": "20261227184610",
+      "installedName": "growth_referral_functions"
     }
   ]
 }
