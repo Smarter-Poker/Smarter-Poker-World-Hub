@@ -26,7 +26,7 @@ export const PHASE_4_CHOICE_WHY = {
   'paired-and-single-suit-boards': {
     check: [
       'One club plus the three on the board makes only four. A flush needs five.',
-      'A pocket pair is about rank, not suit. It only makes a flush if both cards are clubs.',
+      'A pocket pair has two cards of the same rank in different suits. At most one can be a club, so you have at most four clubs on this flop.',
       null,
     ],
     practice: [
@@ -41,7 +41,7 @@ export const PHASE_4_CHOICE_WHY = {
       'Two sevens make three of a kind with the board’s seven, which is strong but not a straight.',
     ],
     practice: [
-      'Aces and kings are pairs. On four-seven-eight they stay one pair, never a straight.',
+      'Pocket aces and pocket kings are pairs. On four-seven-eight they stay one pair, never a straight.',
       null,
     ],
   },
@@ -118,7 +118,7 @@ export const PHASE_4_CHOICE_WHY = {
       null,
     ],
     practice: [
-      'No rule forces the raiser to bet again. You may always check.',
+      'No rule forces the raiser to bet again. You can check here because you face no bet.',
       null,
     ],
   },
@@ -141,7 +141,7 @@ export const PHASE_4_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'This player folds weak pairs to large bets, so going all-in gets calls only from better hands.',
+      'This player folds weak pairs to large bets. If you go all-in, you risk getting called only by better hands.',
     ],
   },
   'medium-hand-control': {

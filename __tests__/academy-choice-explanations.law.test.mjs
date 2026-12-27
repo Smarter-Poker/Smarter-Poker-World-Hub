@@ -126,3 +126,14 @@ test('the reader loads the notes after paint, shows the picked choice\u2019s not
   const loader = fs.readFileSync(new URL('../src/content/academy/choiceWhy/loadChoiceWhy.mjs', import.meta.url), 'utf8');
   assert.match(loader, /await import\('\.\/phase1\.mjs'\)/, 'each volume is its own deferred chunk');
 });
+
+test('feedback distinguishes the number of cards dealt from their identities and suits', () => {
+  const deal = PHASE_3_CHOICE_WHY['open-early-position'].check[0];
+  assert.match(deal, /each player receives two private cards/i);
+  assert.doesNotMatch(deal, /same two cards/i);
+  const pair = PHASE_4_CHOICE_WHY['paired-and-single-suit-boards'].check[1];
+  assert.match(pair, /same rank in different suits/i);
+  assert.match(pair, /at most four clubs/i);
+  assert.doesNotMatch(pair, /both cards are clubs/i);
+  assert.doesNotMatch(PHASE_2_CHOICE_WHY['call-with-one-chip'].check[0], /a raise must be announced/i);
+});
