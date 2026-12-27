@@ -23,9 +23,7 @@ function readRepoFile(relPath) {
 test('Phase 9: Vanity 308 redirects & Hub edge Cache-Control headers exist in next.config.js', () => {
   const cfg = readRepoFile('next.config.js');
   const requiredRedirects = [
-    ["'/poker-academy'", "'/hub/poker-academy'"],
-    ["'/academy'", "'/hub/poker-academy'"],
-    ["'/free-poker-course'", "'/hub/poker-academy'"],
+    ["'/:academyAlias(poker-academy|academy|free-poker-course|learn-poker|learn/poker)'", "'/hub/poker-academy'"],
     ["'/learn/texas-holdem'", "'/rules/texas-holdem'"],
     ["'/learn/omaha'", "'/games/pot-limit-omaha'"],
     ["'/poker-lingo'", "'/hub/poker-academy/lingo'"],

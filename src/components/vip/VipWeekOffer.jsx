@@ -4,7 +4,7 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { hasOpenModalDialog } from '../../lib/academy/readerShortcuts.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../lib/store/vipIntroPrompt.mjs';
-import { parseVipWeekOffer, vipWeekOfferCopy, vipWeekOfferMayOpen } from '../../lib/store/vipWeekOffer.mjs';
+import { VIP_WEEK_OFFER_SHOWS, parseVipWeekOffer, vipWeekOfferCopy, vipWeekOfferMayOpen } from '../../lib/store/vipWeekOffer.mjs';
 import { VipCta, VipDialog, VipGhost, VipPricePlate, VipWallRows, vipKitStyles as kit } from './VipKit';
 import { PaidToday, Recap } from './VipWall';
 import styles from './VipWeekOffer.module.css';
@@ -36,7 +36,8 @@ async function askForOffer(accountId) {
   if (!authorization) return null;
   const response = await fetch('/api/store/vip-week-offer', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${authorization.accessToken}` },
+    headers: { Authorization: `Bearer ${authorization.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shows: VIP_WEEK_OFFER_SHOWS }),
     cache: 'no-store',
   });
   return parseVipWeekOffer(response.ok, await response.json().catch(() => null));

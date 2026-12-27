@@ -17,7 +17,7 @@
  *      `x-real-ip` to the invite code so Commander's Postgres wrong-code
  *      limiter attributes guesses to the real client IP, never World Hub's IP
  *   5. Cross-origin credential isolation: forwards `Authorization` and
- *      `X-Idempotency-Key` ONLY — `Cookie` and `x-staff-session` are stripped.
+ *      `X-Idempotency-Key` ONLY - `Cookie` and `x-staff-session` are stripped.
  */
 import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit';
 import { joinRelayCaller } from '../../../src/lib/home-games/joinCodeRelayBudget.mjs';
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
 
   try {
     const headers = { 'Content-Type': 'application/json' };
-    // Player Authorization JWT only — Cookie and x-staff-session are stripped across origins.
+    // Player Authorization JWT only - Cookie and x-staff-session are stripped across origins.
     if (req.headers.authorization) headers.Authorization = req.headers.authorization;
 
     const realIp = typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'].trim() : '';

@@ -307,7 +307,7 @@ test('every lesson that discusses real-money play states the adult age rule', ()
   for (const id of ['lesson-5-3-1', 'lesson-5-3-4', 'lesson-5-4-5']) {
     assert.match(proseOf(getLessonContent(id)).join(' '), /play credits/, `${id} says the site is play credits only`);
   }
-  assert.match(proseOf(getLessonContent('lesson-5-3-4')).join(' '), /1-800-GAMBLER/);
+  assert.match(proseOf(getLessonContent('lesson-5-3-4')).join(' '), /1-800-MY-RESET/);
 });
 
 test('no lesson promises profit', () => {

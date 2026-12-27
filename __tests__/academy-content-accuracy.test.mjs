@@ -12,7 +12,7 @@ test('the pause lesson tells a learner where to get help with problem gambling',
   assert.ok(id);
   const { transferExample: _practice, ...authored } = getLessonContent(id);
   const lesson = JSON.stringify(authored);
-  assert.match(lesson, /1-800-GAMBLER/);
+  assert.match(lesson, /1-800-MY-RESET/);
   assert.match(lesson, /afford to lose/);
   assert.match(lesson, /self-exclusion/);
 });

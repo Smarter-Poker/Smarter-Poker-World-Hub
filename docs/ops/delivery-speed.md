@@ -110,3 +110,60 @@ an iPhone, so this is no evidence that a player's phone crashes. The two hosted 
 the same crash; their machines kept no such log. A build from before the Matte Silver
 frames (#4863) did not crash in 36 tries, a later one crashed 3 times in about 61: too few to blame the
 design. If it fails a third time, look at Playwright's WebKit version first.
+
+## 9. First tries failed on something the author's machine could have said
+
+**What happened.** From December 24 to 27, 67 runs of the Build Safety Gate failed on tests of this
+repository, one or two different tests on each branch. Eleven were refused for a missing security
+review, 6 for a conflict with main and 6 for a migration that was not installed.
+
+**Why.** The hook that runs before a push ran a fixed handful of tests. In 62 of the 67 runs every
+failing test named a file the change touched, or read a folder that held one. Nobody can know which of
+2,500 tests those are, and nothing told them.
+
+**Fix.** `scripts/ci/first-try-checks.mjs` runs before every push. It finds those tests by reading them,
+takes the change's own first, then those that refused somebody lately, then those that name a changed
+file, and stops at about 60 seconds of one worker (34 to 41 seconds on two processors). It says how many
+were left to CI. A test that also fails without the change does not stop the push.
+
+**How much it catches.** Tried on days it had not learned from, it would have stopped 40 of 61 failed
+runs (66%): 11 of 18 on December 25, 24 of 32 on the 26th, 5 of 11 on the 27th. With no limit it would
+have been 58. Half as much time again would give 48. It used today's tests for those days, so the figure
+is an estimate. On three merges replayed as they were it refused none.
+
+`--learn` reads the lately refused from GitHub and `--time` measures the tests; both write
+`scripts/ci/first-try-record.json`. A push asks GitHub nothing. An old record only catches less.
+
+**Guard.** `__tests__/what-ci-refuses-is-refused-before-the-push.law.test.mjs`.
+
+## 10. The security review was asked for by GitHub, ten minutes late
+
+**Why.** It counted only in the pull request's body, and the machine that opens pull requests writes that
+body. An agent that had written its review in the commit was refused.
+
+**Fix.** The review may stand in the body or in any commit of the pull request. The hook asks for it with
+the same function. **Guard.** The same law.
+
+## 11. Five errors that were advice hid the real one
+
+**Why.** The type check in "TypeScript Check" is advice, but the Node setup step paints every line of it
+as an error of the job. The same five lines came first on every failed run, above the test that failed.
+
+**Fix.** That step switches the painting off, and the two lines from the Bankroll header spec are fixed
+at their type.
+
+## 12. The required checks were written down six times
+
+**Why.** `scripts/check-branch-protection.mjs` named three of the ten and its `--fix` writes its list to
+GitHub. It had also answered "could not tell" every day since main moved to a ruleset, in a step whose
+failure is ignored.
+
+**Fix.** `scripts/ci/required-checks.json` is the one list. The daily run compares it with the live
+ruleset and names a check that stands on one side alone. It writes nothing there.
+**Guard.** `the-required-checks-are-listed-once.law.test.mjs`.
+
+## 13. A clone where git runs no hooks
+
+**Why.** The hooks are named by the `prepare` script, and `npm ci --ignore-scripts` skips it. Git then
+pushes without a word. **Fix.** `scripts/agent-push.sh` wires them in, and refuses a tree in which git
+would still run none. A plain `git push` from such a clone is not covered. **Guard.** The law of section 9.

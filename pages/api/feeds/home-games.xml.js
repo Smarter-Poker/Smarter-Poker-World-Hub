@@ -1,0 +1,127 @@
+/**
+ * GET /api/feeds/home-games.xml
+ *
+ * Edge-cached RSS 2.0 syndication feed for Smarter.Poker Home Games &
+ * Club Commander Home Game Software resources so poker blogs, aggregators,
+ * Meetup groups, and Discord bots can syndicate verified Home Games tools,
+ * templates, partner badges, and directories with canonical backlinks.
+ */
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+
+const SITE = 'https://smarter.poker';
+
+const FEED_ITEMS = [
+  {
+    title: 'Smarter.Poker Home Games Directory By State And City',
+    link: `${SITE}/hub/home-games/in`,
+    guid: 'sp-home-games-by-state',
+    description: 'Browse Active Local Poker Home Games Across US States Free For Hosts And Players With Zero Rake.',
+  },
+  {
+    title: 'Club Commander Home Game & League Software ($49/Mo After $1 First Month)',
+    link: `${SITE}/club-commander/home-game-and-league-software`,
+    guid: 'sp-club-commander-home-games',
+    description: 'Run Weekly Home Games And Poker Leagues With Smart TV Blind Clocks, Mobile Seat Requests, Waitlists, And Season Standings.',
+  },
+  {
+    title: 'Home Game Partner Badges & Backlink Embeds',
+    link: `${SITE}/club-commander/home-game-partners`,
+    guid: 'sp-home-game-partners',
+    description: 'Free Zero-Cookie HTML And Markdown Badges For Home Game Websites, Bar Poker Leagues, Reddit, Discord, And Meetup.',
+  },
+  {
+    title: 'Free Printable Poker Home Game Templates, Rules & Invite Scripts',
+    link: `${SITE}/club-commander/home-game-templates`,
+    guid: 'sp-home-game-templates',
+    description: 'Copy-Paste And Printable House Rules, Cash Bank Sheet, Season League Points Formula, Chip Breakdown Card, And Invite Scripts.',
+  },
+  {
+    title: 'Bar Poker League & Pub Poker Management Software',
+    link: `${SITE}/club-commander/bar-poker-league-software`,
+    guid: 'sp-bar-poker-league-software',
+    description: 'Replace Paper Sign-In Sheets And Spreadsheets With Browser-Based Smart TV Clocks, QR Check-In, And Season Standings.',
+  },
+  {
+    title: 'Charity Poker Tournament & Fundraiser Management Software',
+    link: `${SITE}/club-commander/charity-poker-tournament-software`,
+    guid: 'sp-charity-poker-tournament-software',
+    description: 'Multi-Table Smart TV Clocks, QR Check-In, And Automated Waitlists For Nonprofit Poker Nights And Licensed Charity Rooms.',
+  },
+  {
+    title: 'Printable Home Game QR Table Tent & Bar League Poster',
+    link: `${SITE}/club-commander/home-game-qr-poster`,
+    guid: 'sp-home-game-qr-poster',
+    description: 'Generate A Free 1-Page Printable Table Tent Or Bar Wall Poster Linking Directly To Your Smarter.Poker Seat Request Page.',
+  },
+  {
+    title: 'Migrate Your Home Game Or Poker League To Club Commander',
+    link: `${SITE}/club-commander/migrate-home-game-to-club-commander`,
+    guid: 'sp-migrate-home-game-to-club-commander',
+    description: '3-Step Migration Checklist For Hosts Switching From Spreadsheets, Group Texts, Blind Valet, Or Paper Clipboards.',
+  },
+  {
+    title: 'Free Home Game Tournament Director, Blind Clock & Payout Splitter',
+    link: `${SITE}/tools/home-game-director`,
+    guid: 'sp-tool-home-game-director',
+    description: 'Run Your Poker Night Free In Any Browser With A Tournament Blind Clock, Prize Pool Calculator, And Payout Splitter.',
+  },
+  {
+    title: 'Free Home Game Chip Set Denomination & Starting Stack Calculator',
+    link: `${SITE}/tools/home-game-kit`,
+    guid: 'sp-tool-home-game-kit',
+    description: 'Calculate Exact Chip Breakdowns, Color-Ups, And Starting Stacks For 6 To 30+ Home Game Players.',
+  },
+];
+
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function buildHomeGamesRssXml() {
+  const pubDate = new Date().toUTCString();
+  const itemsXml = FEED_ITEMS.map((item) => [
+    '    <item>',
+    `      <title>${escapeXml(item.title)}</title>`,
+    `      <link>${escapeXml(item.link)}</link>`,
+    `      <guid isPermaLink="false">${escapeXml(item.guid)}</guid>`,
+    `      <description>${escapeXml(item.description)}</description>`,
+    `      <pubDate>${escapeXml(pubDate)}</pubDate>`,
+    '    </item>',
+  ].join('\n')).join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '  <channel>',
+    '    <title>Smarter.Poker Home Games &amp; Club Commander Feed</title>',
+    `    <link>${SITE}/hub/home-games</link>`,
+    `    <atom:link href="${SITE}/api/feeds/home-games.xml" rel="self" type="application/rss+xml" />`,
+    '    <description>Verified Home Poker Game Directories, Free Host Tools, Printable Templates, Partner Badges, And Club Commander Home Game Software.</description>',
+    '    <language>en-us</language>',
+    `    <lastBuildDate>${escapeXml(pubDate)}</lastBuildDate>`,
+    itemsXml,
+    '  </channel>',
+    '</rss>',
+  ].join('\n');
+}
+
+export default function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(405).end('Method Not Allowed');
+  }
+  if (!applyRateLimit(req, res, LIMITS.read)) return undefined;
+
+  res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
+  if (req.method === 'HEAD') {
+    return res.status(200).end();
+  }
+  return res.status(200).send(buildHomeGamesRssXml());
+}

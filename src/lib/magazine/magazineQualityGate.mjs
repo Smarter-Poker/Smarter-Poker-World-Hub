@@ -120,6 +120,9 @@ const DECK_KINDS = new Set(['news_rail', 'final_table_live']);
 const NEVER_DROP_ROW_KINDS = new Set(['toc_left', 'toc_right']);
 
 /** Pages whose numbers must trace back to the source stories. */
+/** Story pages that must print the story itself, not only a headline and a photo. */
+const FEATURE_STORY_KINDS = new Set(['cover_feature', 'secondary_feature']);
+
 const SOURCED_KINDS = new Set(['news_rail', 'final_table_live', 'cover_feature', 'secondary_feature', 'capture_the_moment_left', 'capture_the_moment_right']);
 
 const SENTENCE_END_RE = /[.!?…]["'”)\]]?$/;
@@ -855,6 +858,11 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
         }
         if (SOURCED_KINDS.has(page?.kind) && opensOnPronoun(page?.paragraphs?.[0])) {
             warn(pn, 'pronoun_open', `Page ${pn} opens on a pronoun; name who the story is about.`);
+        }
+
+        // A story page with no story (Dec 26: page 12 printed a headline and a photo only).
+        if (FEATURE_STORY_KINDS.has(page?.kind) && pageParagraphChars(page) === 0 && !(Array.isArray(page?.items) && page.items.length)) {
+            block(pn, 'empty_story_page', `Page ${pn} is a story page with no story text.`);
         }
 
         // Fit.

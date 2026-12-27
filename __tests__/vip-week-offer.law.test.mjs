@@ -12,8 +12,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { loadRoute } from './helpers/route-harness.mjs';
+import { resolveVipIntroOffer } from '../src/lib/store/vipIntroEligibility.js';
+import { VIP_SIGNUP_PROMO } from '../src/lib/store/vipSignupPromo.mjs';
 import { vipWallHighlights } from '../src/data/vipWall.js';
 import { parseVipWeekOffer, vipWeekOfferCopy, vipWeekOfferMayOpen } from '../src/lib/store/vipWeekOffer.mjs';
 
@@ -22,7 +24,7 @@ const code = (path) => readFileSync(resolve(root, path), 'utf8').replace(/\/\*[\
 const HOST = 'src/components/vip/VipWeekOffer.jsx';
 const END = '2026-12-26T01:42:00Z';
 
-async function ask({ method = 'POST', token = 'Bearer good', user = { id: 'me' }, due = 'ended', dueError = null, decision = { eligible: true }, shows = true } = {}) {
+async function ask({ method = 'POST', token = 'Bearer good', user = { id: 'me' }, due = 'ended', dueError = null, decision = { eligible: true }, shows = true, draws = ['month_ended'] } = {}) {
   const calls = [];
   const db = {
     rpc: async (name, args) => {
@@ -43,7 +45,7 @@ async function ask({ method = 'POST', token = 'Bearer good', user = { id: 'me' }
   });
   const res = { code: 0, body: null, setHeader() {}, status(value) { this.code = value; return this; }, json(body) { this.body = body; return this; } };
   const handler = route.default || route.handler || route;
-  await handler({ method, headers: token ? { authorization: token } : {}, query: { userId: 'someone-else' }, body: { userId: 'someone-else', moment: 'day_5' } }, res);
+  await handler({ method, headers: token ? { authorization: token } : {}, query: { userId: 'someone-else' }, body: { userId: 'someone-else', moment: 'day_5', shows: draws } }, res);
   return { code: res.code, offer: res.body?.offer, calls };
 }
 const shownWith = ({ calls }) => calls.find(([name]) => name === 'fn_vip_week_offer_show')?.[1];
@@ -73,6 +75,53 @@ test('the price is the one checkout charges, and an unknown price shows and uses
   assert.equal(shownWith(unknown), undefined);
 });
 
+test('the end of a free month is shown only to a page that can draw it and a player the $1 is open to', async () => {
+  const month = (options) => ask({ due: 'month_ended', ...options });
+  assert.equal((await month()).offer.moment, 'month_ended');
+  assert.equal(shownWith(await month({ decision: { eligible: false, reason: 'verify_contact' } })).p_price, 'verify');
+  for (const [why, options] of [
+    ['a tab from before it', { draws: undefined }],
+    ['a page that draws something else', { draws: ['day_5'] }],
+    ['a body that is not a list', { draws: 'month_ended' }],
+    ['they took the $1 before', { decision: { eligible: false, reason: 'already_subscribed' } }],
+    ['the $1 is switched off', { decision: { eligible: false, reason: 'offer_off' } }],
+    ['the price is not known', { decision: { eligible: null, reason: 'term_unknown' } }],
+  ]) {
+    // `undefined` would take the default: an old tab sends no list at all.
+    const made = await month('draws' in options && options.draws === undefined ? { draws: null } : options);
+    assert.equal(made.offer, null, why);
+    assert.equal(shownWith(made), undefined, `${why}: the showing is not used up`);
+  }
+  assert.equal((await ask({ draws: null })).offer.moment, 'ended', 'the week does not depend on it');
+  assert.match(code(HOST), /body: JSON\.stringify\(\{ shows: VIP_WEEK_OFFER_SHOWS \}\)/);
+});
+
+test('the $1 card, its chips and its Diamonds have no end date (Dan, 2026-12-26: "the $1 offer never ends")', async () => {
+  // The free signup chips are another offer, with dates of their own. The last free month ends January 22,
+  // so the card is asked for after it, at the price the real rule gives that day.
+  const never = { select: () => never, eq: () => never, not: () => never, like: () => never, limit: async () => ({ data: [], error: null }) };
+  const db = { from: () => never, rpc: async () => ({ data: false, error: null }) };
+  const member = { id: 'me', email_confirmed_at: '2026-11-20T00:00:00Z' };
+  for (const day of ['2026-12-31T12:00:00Z', '2027-01-01T06:00:00Z', '2027-01-10T18:00:00Z', '2027-01-23T18:00:00Z']) {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(day) });
+    try {
+      const decision = await resolveVipIntroOffer(db, member, { env: {} });
+      assert.equal(decision.eligible, true, day);
+      const shown = await ask({ due: 'month_ended', decision });
+      assert.equal(shownWith(shown).p_price, 'intro', day);
+      const { plate, cta } = vipWeekOfferCopy(offer('month_ended', shown.offer.price), { timeZone: 'America/Chicago' });
+      assert.deepEqual([plate.amount, cta], [`$${VIP_SIGNUP_PROMO.priceUsd}`, 'Start VIP For $1'], day);
+      // Switched off by hand, the card is not shown and the showing is kept.
+      const off = await resolveVipIntroOffer(db, member, { env: { VIP_INTRO_OFFER_DISABLED: '1' } });
+      assert.equal((await ask({ due: 'month_ended', decision: off })).offer, null, day);
+    } finally { mock.timers.reset(); }
+  }
+  // The card's 25 and 500 are the paid signup's own figures, the ones the $1 page shows.
+  assert.match(code('src/components/vip/VipWall.jsx'), /value=\{VIP_SIGNUP_PROMO\.chips\}[\s\S]*value=\{VIP_SIGNUP_PROMO\.diamonds\}/);
+  for (const path of ['src/lib/store/vipSignupPromo.mjs', 'src/lib/store/vipIntroOffer.mjs', 'src/lib/store/vipIntroEligibility.js'])
+    assert.doesNotMatch(code(path), /Date\.now|new Date|2027/, `${path} has no end date`);
+});
+
 test('a visitor and a forged token are refused before the database is asked', async () => {
   for (const options of [{ token: null }, { user: null }]) {
     const { code: status, calls } = await ask(options);
@@ -92,7 +141,7 @@ const offer = (moment, price = 'intro') => parseVipWeekOffer(true, { success: tr
 const words = (moment, price, at) => vipWeekOfferCopy(offer(moment, price), { now: Date.parse(at), timeZone: 'America/Chicago' });
 
 test('the $1 offer says $1 today, then $20 a month, cancel anytime, beside the price', () => {
-  for (const moment of ['day_5', 'day_6', 'day_7', 'ended', 'day_14']) {
+  for (const moment of ['day_5', 'day_6', 'day_7', 'ended', 'day_14', 'month_ended']) {
     const { plate } = words(moment, 'intro', END);
     assert.equal(`${plate.amount} ${plate.unit}, ${plate.note}`, '$1 Today, Then $20 A Month, Cancel Anytime');
   }
@@ -108,7 +157,7 @@ test('the $1 offer says $1 today, then $20 a month, cancel anytime, beside the p
 
 test('it says word for word what Club Arena says', () => {
   const fixture = JSON.parse(readFileSync(resolve(root, '__tests__/fixtures/vip-week-offer-words.json'), 'utf8'));
-  assert.equal(fixture.cases.length, 15, 'every moment at every price');
+  assert.equal(fixture.cases.length, 17, 'every moment at every price; the month at the two that lead to $1');
   for (const want of fixture.cases) {
     const made = parseVipWeekOffer(true, { success: true, offer: { moment: want.moment, price: want.price, endsAt: fixture.endsAt } });
     const { plate, ...copy } = vipWeekOfferCopy(made, { now: Date.parse(want.now), timeZone: fixture.timeZone });

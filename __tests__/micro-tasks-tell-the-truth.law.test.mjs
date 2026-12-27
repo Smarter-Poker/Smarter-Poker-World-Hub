@@ -119,7 +119,7 @@ test('the card shows no stars and no time when there are none, and both when the
   assert.doesNotMatch(bare, /Player Rating|ratingBadge|\d+ Min\b|NaN|null/);
   const full = renderCard(normalizeOfferRow({ ...base, rating: 4, ratingCount: 1, estimatedMinutes: 12 }));
   assert.match(full, /Rated 4\.0 Out Of 5 From 1 Player Rating"/);
-  assert.match(full, /Sign-Ups · 12 Min/);
+  assert.match(full, /Sign-Ups · Partner: 12 Min/);
 });
 
 test('an unstated time stays unknown from the partner to the screen', async () => {

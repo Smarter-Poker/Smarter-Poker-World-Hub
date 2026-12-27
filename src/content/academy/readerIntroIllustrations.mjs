@@ -82,7 +82,7 @@ const situations = {
   'play-budget': ['Before The Session', 'Set A Play-Credit Limit', 'At The Limit', 'End The Session'],
   'record-a-hand': ['Who Acted?', 'Button Raised · Big Blind Called', 'How Much?', 'Both Put In 6'],
   'five-common-decisions': ['First', 'Name Your Best Five-Card Hand', 'Next', 'Read The Price To Continue'],
-  'five-new-situations': ['A Frequent Caller Bets', 'Compare With Their Earlier Actions', 'A Selective Player Raises', 'Reassess Their Plausible Hands'],
+  'five-new-situations': ['A Frequent Caller Checks', 'Compare With Their Earlier Actions', 'A Selective Player Raises', 'Reassess Their Plausible Hands'],
   'first-real-session': ['Before You Sit Down', 'Budget · Stop Time · Stop-Loss · One Focus', 'At The Table', 'Run Your Checklist Every Hand'],
 };
 

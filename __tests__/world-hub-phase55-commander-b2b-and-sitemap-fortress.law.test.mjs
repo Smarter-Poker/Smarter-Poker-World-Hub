@@ -47,7 +47,7 @@ test('Phase 55 Sitemap Fortress: static sitemapBuilders.mjs paths never collide 
 });
 
 test('Phase 55 Club Commander B2B Fortress: 13 sub-pages, 10 state markets, Room Audit, Embed Builder, ES/PT hreflang, dynamic OG & tournament cross-links', () => {
-  assert.equal(COMMANDER_PAGES.length, 13, 'Club Commander must have 13 sub-pages');
+  assert.equal(COMMANDER_PAGES.length, 14, 'Club Commander must have 14 sub-pages');
   assert.equal(COMMANDER_HUB_CARDS.length, COMMANDER_PAGES.length, 'hubMeta cards and seoCatalog pages must match 1:1');
   for (const p of COMMANDER_PAGES) {
     assert.ok(p.title.length <= 44, `${p.slug} title must be <= 44c, got ${p.title.length}`);

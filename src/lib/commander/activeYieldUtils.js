@@ -2,12 +2,12 @@
  * Shared normalizers for Empirical Waitlist Seat-Turnover ETA (#6) and
  * Dynamic Happy-Hour / Comp Multiplier Yield Windows (#17).
  *
- * Pure helpers with zero em-dashes (Rule 0).
+ * Pure helpers with zero em-dashes or en-dashes (Rule 0).
  */
 import { formatWaitlistEtaLabel } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 function stripEmDashes(value) {
-  return String(value || '').replace(/\u2014/g, '-').trim();
+  return String(value || '').replace(/[\u2012\u2013\u2014\u2015]/g, '-').trim();
 }
 
 function normalizeGameMatchToken(gameType, stakes) {
@@ -19,6 +19,8 @@ function normalizeGameMatchToken(gameType, stakes) {
 /**
  * Resolve an empirical waitlist ETA display label (e.g. "~12-18 min") for a
  * given game column from `/api/commander/waitlist/eta?venue_id=...`.
+ * Supports both nested `{ game_type, stakes, eta: { min_minutes, max_minutes, label } }`
+ * payloads and flat `{ game_type, stakes, min_minutes, max_minutes }` fixtures.
  */
 export function resolveWaitlistGameEtaLabel(etaPayload, gameType, stakes, queueCount = 0) {
   if (!etaPayload || typeof etaPayload !== 'object') return null;
@@ -69,7 +71,7 @@ export function resolveWaitlistGameEtaLabel(etaPayload, gameType, stakes, queueC
 
   if (!matched) {
     const fallback = root.default_eta || root.venue_eta || (
-      (root.min_minutes != null || root.eta_low_minutes != null || root.avg_seat_wait_minutes != null)
+      (root.min_minutes != null || root.eta_low_minutes != null || root.avg_seat_wait_minutes != null || (root.eta && typeof root.eta === 'object'))
         ? root
         : null
     );
@@ -80,10 +82,21 @@ export function resolveWaitlistGameEtaLabel(etaPayload, gameType, stakes, queueC
 
   if (!matched || typeof matched !== 'object') return null;
 
-  const formatted = formatWaitlistEtaLabel(matched);
+  const etaObj = (matched.eta && typeof matched.eta === 'object' && !Array.isArray(matched.eta))
+    ? matched.eta
+    : matched;
+
+  const formatted = formatWaitlistEtaLabel(etaObj) || (etaObj !== matched ? formatWaitlistEtaLabel(matched) : null);
   if (formatted) return stripEmDashes(formatted);
 
-  const perSpot = Number(matched.avg_seat_wait_minutes ?? matched.per_player_minutes ?? matched.turnover_minutes);
+  const perSpot = Number(
+    etaObj.avg_seat_wait_minutes
+    ?? etaObj.per_player_minutes
+    ?? etaObj.turnover_minutes
+    ?? matched.avg_seat_wait_minutes
+    ?? matched.per_player_minutes
+    ?? matched.turnover_minutes
+  );
   if (Number.isFinite(perSpot) && perSpot > 0) {
     const spots = Math.max(1, Number(queueCount) || 1);
     const low = Math.max(2, Math.round(perSpot * spots * 0.8));
@@ -91,11 +104,10 @@ export function resolveWaitlistGameEtaLabel(etaPayload, gameType, stakes, queueC
     return formatWaitlistEtaLabel({ min_minutes: low, max_minutes: high });
   }
 
-  if (typeof matched.eta_label === 'string' && matched.eta_label.trim()) {
-    return stripEmDashes(matched.eta_label);
-  }
-  if (typeof matched.label === 'string' && matched.label.trim()) {
-    return stripEmDashes(matched.label);
+  for (const labelCandidate of [etaObj.eta_label, etaObj.label, matched.eta_label, matched.label]) {
+    if (typeof labelCandidate === 'string' && labelCandidate.trim()) {
+      return stripEmDashes(labelCandidate);
+    }
   }
   return null;
 }
@@ -103,16 +115,30 @@ export function resolveWaitlistGameEtaLabel(etaPayload, gameType, stakes, queueC
 /**
  * Normalize `/api/commander/venues/[id]/active-yield` response into a safe
  * display model (or `null` when no yield promotion window is active).
+ * Supports real Commander `{ is_yield_active, effective_pricing, active_promotions }`
+ * envelopes as well as flat test fixtures.
  */
 export function normalizeActiveVenueYield(rawPayload) {
   if (!rawPayload || typeof rawPayload !== 'object') return null;
   const root = rawPayload.data && typeof rawPayload.data === 'object' ? rawPayload.data : rawPayload;
+
+  if (root.is_yield_active === false) return null;
+
+  const effectivePricing = (root.effective_pricing && typeof root.effective_pricing === 'object' && !Array.isArray(root.effective_pricing))
+    ? root.effective_pricing
+    : null;
+  const topPromotion = (Array.isArray(root.active_promotions) && root.active_promotions.length > 0 && typeof root.active_promotions[0] === 'object')
+    ? root.active_promotions[0]
+    : null;
+
   const candidate =
     root.active_yield
     || root.window
     || root.active_window
     || root.yield_window
     || root.promotion
+    || topPromotion
+    || effectivePricing
     || root;
 
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
@@ -120,16 +146,60 @@ export function normalizeActiveVenueYield(rawPayload) {
 
   const seatFeeDiscountPct = Math.max(
     0,
-    Math.round(Number(candidate.seat_fee_discount_pct ?? candidate.discount_pct ?? candidate.time_rake_discount_pct ?? 0) || 0)
+    Math.round(
+      Number(
+        effectivePricing?.seat_fee_discount_pct
+        ?? effectivePricing?.discount_pct
+        ?? topPromotion?.seat_fee_discount_pct
+        ?? topPromotion?.discount_pct
+        ?? candidate.seat_fee_discount_pct
+        ?? candidate.discount_pct
+        ?? candidate.time_rake_discount_pct
+        ?? 0
+      ) || 0
+    )
   );
-  const rawMult = Number(candidate.comp_multiplier ?? candidate.comps_multiplier ?? candidate.multiplier ?? 1);
+  const rawMult = Number(
+    effectivePricing?.comp_multiplier
+    ?? effectivePricing?.comps_multiplier
+    ?? topPromotion?.comp_multiplier
+    ?? topPromotion?.comps_multiplier
+    ?? candidate.comp_multiplier
+    ?? candidate.comps_multiplier
+    ?? candidate.multiplier
+    ?? 1
+  );
   const compMultiplier = Number.isFinite(rawMult) && rawMult > 1 ? Number(rawMult.toFixed(2)) : 1;
-  const badgeLabel = stripEmDashes(candidate.badge_label || candidate.label || candidate.title || candidate.name || '');
-  const description = stripEmDashes(candidate.description || candidate.summary || '');
-  const endsAt = candidate.ends_at || candidate.end_time || null;
+  const badgeLabel = stripEmDashes(
+    effectivePricing?.badge_label
+    || topPromotion?.badge_label
+    || topPromotion?.title
+    || topPromotion?.name
+    || candidate.badge_label
+    || candidate.label
+    || candidate.title
+    || candidate.name
+    || ''
+  );
+  const description = stripEmDashes(
+    topPromotion?.description
+    || topPromotion?.summary
+    || effectivePricing?.description
+    || candidate.description
+    || candidate.summary
+    || ''
+  );
+  const endsAt =
+    topPromotion?.ends_at
+    || topPromotion?.end_time
+    || effectivePricing?.ends_at
+    || candidate.ends_at
+    || candidate.end_time
+    || null;
 
   const hasActiveWindow =
-    candidate.active === true
+    root.is_yield_active === true
+    || candidate.active === true
     || candidate.is_active === true
     || seatFeeDiscountPct > 0
     || compMultiplier > 1

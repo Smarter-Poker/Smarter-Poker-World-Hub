@@ -115,7 +115,7 @@ test('the light refresh follows the partner and leaves the daily sync its work',
   assert.deepEqual([row(2).payout_diamonds, row(2).previous_payout_diamonds, row(1).featured, row(1).measured_success_rate], [150, 100, true, 0.9]);
   assert.deepEqual([result.added, result.returned, result.expired], [1, 2, 1]);
   assert.deepEqual([row(7).geo, row(7).app_image], [['US'], 'https://cdn.offerwall.gg/7.png']);
-  assert.deepEqual([...new Set(db.writes.map((item) => item.table))], ['micro_task_offers'], 'no sync log row, so no empty answer is counted twice');
+  assert.deepEqual([...new Set(db.writes.map((item) => item.table))].sort(), ['micro_task_offers', 'micro_task_providers'], 'the refresh records partners and writes no sync log row');
   const terms = db.writes.find((item) => item.kind === 'upsert');
   for (const ours of ['status', 'featured', 'hidden_reason', 'rating', 'measured_success_rate', 'estimated_minutes']) assert.ok(!(ours in terms.rows[0]), ours);
 });

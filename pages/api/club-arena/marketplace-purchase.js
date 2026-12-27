@@ -22,6 +22,7 @@ const {
   requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
 const { isUUID } = require('../../../src/lib/club-arena/validate');
+import { shopPackRefusal } from '../../../src/lib/club-arena/shopPackAccess.mjs';
 const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
 
 // Club Shop sales are platform-owned. The buyer's Diamonds are consumed by
@@ -179,19 +180,24 @@ export default async function handler(req, res) {
       .createHash('sha256')
       .update(`marketplace-purchase\u0000${user.id}\u0000${clientKey.trim()}`)
       .digest('hex')}`;
-    const { data: result, error: purchaseError } = await supabase.rpc(
-      'fn_purchase_club_shop_item_diamonds_v2',
-      {
-        p_club_id: clubId,
-        p_user_id: user.id,
-        p_item_id: itemId,
-        p_charge_reference: chargeReference,
-        p_expected_price: expectedPrice,
-      }
-    );
-    if (purchaseError) throw purchaseError;
-
-    let settledResult = result;
+    // A refusal still goes through the permanent receipt lookup below. A buyer
+    // may have upgraded after paying and before retrying a lost response.
+    const refusal = await shopPackRefusal(supabase, user.id);
+    let settledResult = { success: false, error: refusal };
+    if (!refusal) {
+      const { data: result, error: purchaseError } = await supabase.rpc(
+        'fn_purchase_club_shop_item_diamonds_v2',
+        {
+          p_club_id: clubId,
+          p_user_id: user.id,
+          p_item_id: itemId,
+          p_charge_reference: chargeReference,
+          p_expected_price: expectedPrice,
+        }
+      );
+      if (purchaseError) throw purchaseError;
+      settledResult = result;
+    }
     if (!settledResult?.success) {
       // A concurrent call can inspect the reference before the first call
       // commits, wait on the user/item lock, and then return an availability
@@ -260,6 +266,9 @@ export default async function handler(req, res) {
 
     if (!settledResult?.success) {
       const code = String(settledResult?.error || 'purchase_failed');
+      if (code === 'verification_unavailable') {
+        return sendBoundFailure(503, { reason: code, error: 'Membership Could Not Be Verified. Please Try Again.' });
+      }
       const [message, status] = PURCHASE_ERRORS[code] || ['Purchase failed', 500];
       if (status >= 500) {
         throw new Error(`Atomic Club Shop purchase failed: ${code}`);

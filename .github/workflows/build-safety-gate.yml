@@ -442,6 +442,7 @@ jobs:
           __tests__/world-hub-phase81-home-games-templates-and-tools.law.test.mjs
           __tests__/world-hub-phase82-bar-league-and-ai-home-games.law.test.mjs
           __tests__/world-hub-phase83-charity-qr-intl-home-games.law.test.mjs
+          __tests__/world-hub-phase84-home-games-rss-migration-crosslink-fortress.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -1898,7 +1899,10 @@ jobs:
             __tests__/third-party-scripts-are-inventoried.test.mjs \
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
+            __tests__/home-games-commander-pnm-seo-cannot-regress.law.test.mjs \
+            __tests__/home-games-commander-pnm-round2-seo-cannot-regress.law.test.mjs \
             __tests__/public-hub-seo-cannot-regress.law.test.mjs \
+            __tests__/bankroll-training-assistant-seo-cannot-regress.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/a-video-link-reaches-a-live-video.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
@@ -1976,6 +1980,8 @@ jobs:
             __tests__/priority-games-hide-unreachable-milestones.law.test.mjs \
             __tests__/cross-account-title-collision.law.test.mjs \
             __tests__/promotions-tasks-stay-honest.law.test.mjs \
+            __tests__/missing-credit-ticket-and-hold-screen.test.mjs \
+            __tests__/a-missing-credit-never-pays-itself.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
             __tests__/player-survey-celebration.test.mjs \
             __tests__/player-survey-experience.test.mjs \
@@ -2000,6 +2006,9 @@ jobs:
             __tests__/micro-task-fraud-cannot-farm-diamonds.law.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
+            __tests__/torox-uses-the-same-publication-path.law.test.mjs \
+            __tests__/offer-quality-and-real-value.law.test.mjs \
+            __tests__/micro-task-list-stays-true.law.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
@@ -2576,6 +2585,10 @@ jobs:
         continue-on-error: true
         run: |
           echo "Running TypeScript check (advisory — does not block deploy)..."
+          # setup-node paints every tsc line as an error of this job. These are
+          # advice: on December 25 to 27 they were the first thing shown on every
+          # failed run, above the test that had really failed.
+          echo "::remove-matcher owner=tsc::"
           npx tsc --noEmit 2>&1 | grep "error TS" > /tmp/ts-errors.txt || true
           TS_ERRORS=$(wc -l < /tmp/ts-errors.txt | tr -d ' ')
           if [ "$TS_ERRORS" -gt 0 ]; then

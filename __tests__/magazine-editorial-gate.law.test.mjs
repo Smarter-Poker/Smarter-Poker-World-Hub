@@ -99,3 +99,14 @@ test('E5: a story page that opens on a pronoun is flagged', () => {
     issue.pages[16].paragraphs = ['He fell in seventh when his ace-five ran into pocket aces.'];
     assert.ok(gate.auditMagazineManifest(issue).warnings.some((w) => w.code === 'pronoun_open' && w.pageNumber === 17));
 });
+
+test('E6: a cover or circuit story page with no story text holds the release (December 2026 page 12)', async () => {
+    const issue = miniIssue();
+    issue.pages[11] = { ...issue.pages[11], kind: 'cover_feature', subheadline: 'The series opened today in Nassau with a mystery bounty tournament.', paragraphs: [] };
+    assert.ok(gate.auditMagazineManifest(issue).blocking.some((b) => b.code === 'empty_story_page' && b.pageNumber === 12));
+    issue.pages[11].paragraphs = ['Cards went in the air for Flight A of the Super Main Event at Baha Mar Resort.'];
+    assert.ok(!gate.auditMagazineManifest(issue).blocking.some((b) => b.code === 'empty_story_page'), 'a page with its story passes');
+    const { explainBlocking } = await import('../src/lib/magazine/releasePreflight.mjs');
+    const [line] = explainBlocking([{ code: 'empty_story_page', pageNumber: 12, message: 'x' }]);
+    assert.match(JSON.stringify(line), /story page with no story text/i, 'the release alert says it in plain words');
+});

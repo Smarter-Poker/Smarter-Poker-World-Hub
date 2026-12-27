@@ -440,6 +440,8 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       if (name.endsWith('/safeExternalHttpUrl.mjs')) return { safeExternalHttpUrl: () => null };
       if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
+      if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
+      if (name.includes('playerApiContracts')) return playerApiContracts;
       if (name.endsWith('/activeYieldUtils')) return activeYieldExports;
       return require(name);
     },
@@ -528,6 +530,7 @@ test('Item #2: /hub/commander/player-card displays PassKit APNs Auto-Update & Pa
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
     if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
+    if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
     if (name.includes('playerApiContracts')) return playerApiContracts;
     return require(name);
   };
@@ -735,6 +738,11 @@ test('Items #7 & #16: TournamentLiveMediaCard renders chip leaders, bustouts, RF
       }
       if (name.endsWith('/TournamentCheckInCard')) return () => null;
       if (name.endsWith('/TournamentLiveMediaCard')) return { __esModule: true, default: MediaCard };
+      if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+      if (name.endsWith('/usePlayerLocale')) {
+        return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k, v) => playerApiContracts.tPlayer(k, 'en', v) }) };
+      }
+      if (name.includes('playerApiContracts')) return playerApiContracts;
       return require(name);
     },
     {

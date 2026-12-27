@@ -88,8 +88,7 @@ test('every check that can fail for production is wrapped, and every wrapped che
 });
 
 test('no required check may ignore its own failure', () => {
-    const required = ['No Conflict Markers', 'No New Undefined Identifiers', 'Audit-marker registry vs. tree', 'U4.2: No phantom tables', 'U4.3: Scheduled jobs actually succeed', 'U4.4: Policy functions are executable',
-        'TypeScript Check', 'Pre-Deploy Safety Checks', 'Top bars own their safe-area inset', 'Required browser gates'];
+    const required = JSON.parse(readFileSync(new URL('../scripts/ci/required-checks.json', import.meta.url), 'utf8'));
     const seen = new Set();
     for (const file of readdirSync('.github/workflows').filter((f) => /\.ya?ml$/.test(f))) {
         const { jobs = {} } = load(workflow(file)) ?? {};

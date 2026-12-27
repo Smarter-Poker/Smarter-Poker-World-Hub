@@ -23,6 +23,7 @@ import {
     buildMagazineManifestFromVault,
     headlineSubject,
     isPersonalDisputeStory,
+    featureBodyParagraphs,
     rankFeatureLeads,
     storiesDeck,
     storyPrizeSize,
@@ -150,4 +151,15 @@ test('DC 4: a personal dispute never fills a feature slot, and still prints as n
 
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
     assert.match(src, /!item\.weakHeadline && !isPersonalDisputeStory\(item\)/, 'A dispute never fills a feature page either');
+});
+
+test('DC 5: a feature lead has a story of its own, never only a deck (December 2026 page 12)', () => {
+    const deck = 'The 2026 WSOP Paradise opened today in Nassau with a mystery bounty tournament and a full schedule of bracelet events to follow over the next two weeks.';
+    const brief = { id: 'brief', section: 'news_brief', headline: 'WSOP Paradise Series Begins With Mystery Bounty Event', deck, summary: deck, body_text: '', editorial_score: 95 };
+    const story = { id: 'story', section: 'cover_candidate', headline: 'Super Main Event Begins At Baha Mar', deck: 'Flight A of the Super Main Event is underway.', body_text: 'Cards went in the air for Flight A of the $26,000 Super Main Event at Baha Mar Resort, the centerpiece of the series.\n\nThe event carries a $50 million guarantee and drew 2,891 entries last year.', editorial_score: 93 };
+    assert.deepEqual(featureBodyParagraphs(brief), [], 'a deck is not a body');
+    assert.equal(featureBodyParagraphs(story).length, 2);
+    assert.equal(rankFeatureLeads([brief, story], { hasPhoto: () => true })[0].id, 'story', 'the story with a body leads, though the brief rates higher');
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/magazine/magazineCompiler.mjs'), 'utf8');
+    assert.match(src, /hasCopy = \(it\) => featureBodyParagraphs\(it\)/);
 });

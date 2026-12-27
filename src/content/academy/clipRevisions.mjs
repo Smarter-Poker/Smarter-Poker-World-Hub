@@ -64,7 +64,7 @@ export const CLIP_REVISIONS = Object.freeze({
   'table-talk-decoded': 'd4801844d3',
   'ten-graduation-spot-rehearsals': 'cb0644344e',
   'three-kind': '5964dbf1ea',
-  'tilt-reset-and-session-ritual': 'e28a1ab2c5',
+  'tilt-reset-and-session-ritual': '93295e8d4c',
   'tournament-stacks-and-push-fold': '29d8549fe8',
   'two-pair': '2f696622cb',
   'value-betting-pot-control-and-raises': '4b713f3edc',

@@ -12,7 +12,7 @@
  *
  * Responsible play stays precise: real-money play is for adults (21 in most
  * US cardrooms, some 18, check local law), Smarter.Poker uses play credits
- * only, nothing promises profit, and the 1-800-GAMBLER helpline line is kept.
+ * only, nothing promises profit, and the 1-800-MY-RESET helpline line is kept.
  *
  * Parity is pinned by __tests__/academy-es-phase5.test.mjs.
  * ===========================================================================
@@ -40,34 +40,34 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Calling station o pagador (suelto y pasivo): juega muchas manos, limpea a menudo y paga apuestas con pares débiles y proyectos. Rara vez sube, salvo con una mano muy fuerte.',
-          'Nit, también llamado roca (cerrado y pasivo): se retira en la mayoría de las manos, espera cartas muy fuertes y se rinde con facilidad cuando el flop no lo ayuda.',
-          'Maniaco (muy suelto y agresivo): juega muchas manos y apuesta y sube a menudo, incluso con manos débiles y faroles. A una versión más moderada se le llama LAG, abreviatura de suelto-agresivo en inglés.',
+          'Nit (muy cerrado): juega muy pocas manos iniciales. A un jugador cerrado y pasivo se le suele llamar roca. Observa con qué frecuencia apuesta cuando entra.',
+          'Maniaco (extremadamente suelto y agresivo): juega muchas manos y sube sin parar, incluso con cartas débiles. LAG significa suelto y agresivo. Un buen LAG sabe cuándo presionar.',
           'TAG (cerrado y agresivo): juega un grupo bastante reducido de buenas manos y normalmente sube o apuesta con ellas. Es el estilo que te ha enseñado este curso.',
         ],
       },
       {
         heading: 'Observa mientras esperas',
         paragraphs: [
-          'Te retiras en la mayoría de las manos antes del flop, así que aprovecha ese tiempo. Observa quién entra, quién sube y quién llega al showdown con manos débiles. Escribe una nota breve o recuerda una palabra por jugador.',
+          'Si te retiras antes del flop, sigue observando. ¿Quién entra, quién sube y quién muestra manos débiles al final? Anota la acción y la posición para comprobar el patrón más adelante.',
         ],
         bullets: [
-          'Limpea tres manos seguidas y paga hasta el river con un par pequeño: probablemente es un calling station.',
-          'Se retira durante mucho tiempo y luego sube desde un asiento temprano: probablemente es un nit con una mano fuerte.',
-          'Sube y resube a varios jugadores en una sola vuelta de la mesa: probablemente es un maniaco.',
-          'Sube desde asientos tardíos, se retira con manos débiles y casi nunca limpea: probablemente es un TAG sólido.',
+          'Limpea tres manos seguidas y paga hasta el river con un par pequeño: observa si sigue jugando de forma suelta y pasiva.',
+          'Se retira una vuelta y luego sube en posición temprana: quizá tenga un rango fuerte o antes recibió malas cartas.',
+          'Sube varias veces en una vuelta: anota la agresividad y observa qué muestra al final.',
+          'Sube en posición tardía y casi nunca limpea: busca el patrón en más vueltas.',
         ],
       },
       {
         heading: 'Por qué importa',
         paragraphs: [
-          'Algunos jugadores estudian una estrategia diseñada para ser difícil de vencer sin importar quién se siente enfrente. Suele llamarse GTO, abreviatura de teoría de juegos óptima en inglés. En la mayoría de las mesas de principiantes y de límites bajos puedes ganar más si notas un hábito claro y te ajustas a él. Ajustarte a un jugador concreto se llama juego explotador.',
+          'Una estrategia equilibrada dificulta que tus rivales se aprovechen de tu juego. GTO son las siglas en inglés de estrategia óptima según la teoría de juegos. Cuando detectas un patrón fiable, puedes ajustar tu estrategia para aprovecharlo. A esto se le llama juego explotador.',
           'Las tres lecciones siguientes muestran el ajuste para cada tipo: calling stations, jugadores selectivos y jugadores que suben con frecuencia.',
         ],
       },
     ],
     keyTakeaways: [
       'Hazte dos preguntas sobre cada jugador: ¿cuántas manos juega?, ¿sobre todo paga, o sobre todo apuesta y sube?',
-      'Los cuatro tipos aproximados son calling station (suelto y pasivo), nit (cerrado y pasivo), maniaco (suelto y agresivo) y TAG (cerrado y agresivo).',
+      'Un calling station paga a menudo. Un nit entra en muy pocos botes. Un maniaco sube sin parar. Un TAG elige bien sus manos y las juega con agresividad.',
       'Usa las manos en las que te retiras para observar la mesa, y trata cada etiqueta como una pista que puedes corregir.',
     ],
     mythBuster: {
@@ -104,12 +104,12 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Apuesta tus buenas manos y farolea menos',
         paragraphs: [
-          'El error principal de un calling station es pagar demasiado. Aprovechas ese error apostando cuando tu mano es buena y pasando cuando no lo es.',
+          'Un calling station paga demasiado. Si puedes nombrar varias manos peores que pagarían, considera apostar por valor. Reduce los faroles contra este rival.',
         ],
         bullets: [
-          'Apuesta más por valor: apuesta en cada calle con par mayor y buen kicker, overpairs, doble par y mejores manos. Los pares más débiles con los que este jugador paga te están pagando a ti.',
-          'Apuesta un poco más grande: un calling station suele pagar una apuesta grande casi con la misma facilidad que una pequeña, así que una apuesta por valor mayor puede ganar más.',
-          'Farolea mucho menos: un farol solo funciona cuando el rival se retira lo suficiente, y este jugador casi nunca se retira. Cuando no ligas, pasa y renuncia al bote sin gastar de más.',
+          'Apuesta más por valor: en un flop seco, considera apostar con par mayor y buen kicker, una pareja superior al tablero o doble par. Nombra las manos peores que podrían pagar tu apuesta. Reevalúa al cambiar la mesa.',
+          'Observa el tamaño: si las manos peores pagan una apuesta grande casi tan a menudo como una pequeña, la grande puede ganar más.',
+          'Farolea menos: un farol puro requiere suficientes retiradas. Si no ligas y esperas que te paguen, considera pasar.',
           'Créele cuando sube: cuando un jugador pasivo sube de repente en el turn o el river, suele tener una mano muy fuerte. La Lección 4.3.5 mostró por qué un solo par puede retirarse aquí.',
         ],
       },
@@ -117,7 +117,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Una mano de ejemplo',
         paragraphs: [
           'Tienes A♥ K♦. La mesa es A♦ 7♥ 2♣. En manos anteriores, un calling station ya pagó hasta el river con ases más débiles y con pares pequeños.',
-          'Apuesta por valor en cada calle. Los ases más débiles y los pares de sietes o de doses pueden seguir pagando. Si el calling station sube de repente, frena, porque eso es raro en él.',
+          'Apuesta por valor en este flop. Ases más débiles y pares de sietes o doses pueden pagar. Reevalúa en el turn, sobre todo si este rival pasivo sube.',
         ],
       },
       {
@@ -128,12 +128,12 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           '¿No ligaste el flop contra un calling station? Pasar está bien. Tu farol rara vez lo haría retirarse.',
-          '¿Perdiste un bote por un pago débil? Ese pago es el error que te paga a lo largo de muchas manos. Mantén la calma y sigue apostando por valor.',
+          '¿Te ganó una mano más débil? Revisa la decisión. Si las manos peores pagan con suficiente frecuencia, sigue apostando por valor.',
         ],
       },
     ],
     keyTakeaways: [
-      'Contra un calling station, apuesta por valor más a menudo y un poco más grande con buenas manos.',
+      'Apuesta más por valor contra quien paga a menudo. Aumenta el tamaño si las manos peores siguen pagando lo suficiente.',
       'Farolea mucho menos, porque un farol necesita retiradas y este jugador rara vez se retira.',
       'Una subida repentina de un jugador pasivo suele indicar una mano muy fuerte. Un solo par puede retirarse.',
     ],
@@ -174,24 +174,24 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Un nit se retira mucho. Ese hábito te da botes pequeños que puedes ganar sin llegar al showdown.',
         ],
         bullets: [
-          'Róbale las ciegas: cuando un nit está en la ciega pequeña o en la grande y todos se retiran hasta ti en un asiento tardío, sube con más manos de lo habitual. A menudo se retirará.',
-          'Apuesta cuando no liga: si un nit paga tu subida y luego pasa en un flop que probablemente no lo ayudó, una apuesta de continuación pequeña suele ganar el bote.',
+          'Robar las ciegas: si todos se retiran hasta ti en el botón y ambas ciegas se retiran demasiado, considera subir con más manos.',
+          'Observa cómo responde: una apuesta de continuación pequeña puede funcionar contra quien se retira demasiado en el flop. Que pase no significa que no haya ligado.',
         ],
         mathBox: {
           formula: 'Precio de robar las ciegas',
-          inputs: 'Subes 2.5 ciegas grandes para ganar las 1.5 ciegas grandes ya puestas',
-          result: 'El robo queda en equilibrio si las ciegas se retiran el 62.5% de las veces (2.5 dividido entre 4), incluso antes de contar los botes que ganas tras un pago.',
+          inputs: 'Subes a 2.5 ciegas grandes para ganar las 1.5 ciegas grandes ya puestas',
+          result: 'Supón que pierdes tu subida si alguien continúa. Para quedar en equilibrio, ambas ciegas deben retirarse en la misma mano el 62.5% de las veces (2.5 dividido entre 4).',
         },
       },
       {
         heading: 'Respeta sus jugadas fuertes',
         paragraphs: [
-          'La otra mitad del plan importa igual. Cuando un nit por fin sube o resube, créele. La subida sobre una subida se llama 3-bet, y la subida sobre un 3-bet es un 4-bet. Viniendo de un jugador muy cerrado, suelen indicar pares altos o as-rey, y un 4-bet a menudo es solo ases o reyes.',
-          'Contra ese grupo tan reducido, incluso reinas o as-reina pueden retirarse. Después del flop, una subida repentina de un nit suele indicar doble par o mejor, así que un solo par puede retirarse.',
+          'Antes del flop, la primera resubida sobre una apertura es un 3-bet. La subida sobre ese 3-bet es un 4-bet. Si un rival muy cerrado rara vez resube, da más peso a los pares altos y a as-rey. Considera la posición y el tamaño antes de decidir.',
+          'Ante un 3-bet grande de alguien que solo resube con pares altos y as-rey, retirarte con as-dama de distinto palo puede ser correcto. Compara el precio con ese rango.',
         ],
         bullets: [
-          'No intentes farolear a un nit para que suelte una mano con la que ya subió. Su rango fuerte rara vez se retira.',
-          'Con un par de mano pequeño y stacks profundos, pagar la subida de un nit para intentar ligar un trío puede funcionar. Solo lo consigues en el flop alrededor de 1 vez de cada 8, así que necesitas muchas fichas detrás para ganar lo suficiente cuando ocurre.',
+          'Farolea menos si esperas pocas retiradas. Observa si cambia su juego.',
+          'Con un par de mano pequeño, en el flop sale al menos otra carta de tu rango aproximadamente una vez de cada ocho. Para pagar en busca de un trío necesitas buen precio, suficientes fichas detrás y opciones reales de cobrar.',
         ],
       },
     ],
@@ -238,9 +238,9 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Un plan más tranquilo funciona mejor:',
         ],
         bullets: [
-          'Juega manos más fuertes: entra en los botes con manos que forman buenos pares mayores, como as-jota o mejor, rey-reina y pares medianos o altos. El maniaco juega muchas manos más débiles, así que tu par mayor a menudo va por delante.',
+          'Elige manos iniciales fuertes: as-jota y rey-dama pueden formar par mayor con buen kicker. Los pares de mano medianos y altos ya tienen valor al mostrar las cartas. Considera tu posición y el tamaño de la subida.',
           'Pasa y paga con manos fuertes: contra alguien que apuesta casi cada vez que pasas, pasar con una mano fuerte le deja seguir apostando sus faroles contra ti.',
-          'Paga hasta el final con un poco menos: sus apuestas incluyen muchos faroles, así que un par decente puede valer la pena pagarlo más a menudo que contra un jugador cuidadoso. Aun así, compara el precio con las manos a las que les ganas.',
+          'Paga con algo menos de fuerza: si tu rival farolea a menudo con ese tamaño, considera pagar con un par algo más débil. Compara el precio con la frecuencia con la que esperas ganar.',
         ],
       },
       {
@@ -251,7 +251,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Elección de asiento: sentarte a la izquierda del maniaco significa que él actúa antes que tú en la mayoría de las manos, así que ves su subida antes de decidir.',
-          'Reduce tus propios faroles. A un jugador al que le encanta apostar también suele gustarle pagar y resubir.',
+          'Observa cómo responde a las apuestas. Farolea menos si casi nunca se retira.',
         ],
       },
     ],
@@ -301,12 +301,12 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Elige también a los jugadores',
         paragraphs: [
-          'Usa lo que aprendiste en este curso. Una mesa con varios jugadores sueltos y relajados que limpean y pagan mucho suele ser más fácil que una mesa llena de jugadores cerrados y concentrados. Elegir tu partida de esta manera se llama selección de mesa.',
+          'Para practicar apuestas por valor, busca jugadores que limpean y pagan con pares débiles. Una mesa donde los rivales se retiran con manos débiles ofrece menos oportunidades. Elegir una partida que encaje con tus objetivos se llama selección de mesa.',
           'En una sala de póker normalmente puedes pedirle al floor que te ponga en lista de espera para otra mesa.',
         ],
         bullets: [
-          'Elección de asiento: cuando puedas elegir, siéntate a la izquierda del jugador más agresivo para actuar después de él. Los jugadores cerrados y predecibles son un problema menor a tu izquierda.',
-          'Las salas de póker reales también cobran una comisión de la mayoría de los botes, llamada rake. Es una razón más para evitar pagar con manos con las que normalmente te retirarías.',
+          'Elección de asiento: si te sientas justo a la izquierda de un jugador agresivo, normalmente verás su acción primero. El botón y las ciegas pueden cambiar ese orden.',
+          'En muchas partidas de cash se cobra rake, una comisión que se descuenta de ciertos botes. Consulta cuándo se cobra y cuánto. La comisión reduce el bote que puedes ganar.',
         ],
       },
       {
@@ -360,21 +360,21 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Cinco diferencias de los torneos',
         paragraphs: [
-          'La Lección 1.3.5 presentó ambos formatos. En una partida de efectivo (cash), las fichas representan dinero, las ciegas no cambian y puedes comprar más fichas entre manos. En un torneo, todos pagan una inscripción a cambio de un stack inicial y juegan hasta quedarse sin fichas o hasta que termina el evento.',
+          'La Lección 1.3.5 presentó ambos formatos. En una partida de efectivo las fichas representan dinero, las ciegas suelen ser fijas y puedes añadir fichas entre manos dentro de los límites de la mesa. Cada entrada de torneo te da un stack inicial. Si pierdes todas las fichas, termina esa entrada. Algunos torneos permiten volver a entrar.',
         ],
         bullets: [
-          'Los stacks se encogen: las ciegas suben en cada nivel, así que un stack que empieza profundo se mide en cada vez menos ciegas grandes, a menos que crezca.',
+          'Profundidad del stack: si la ciega grande se duplica, el mismo número de fichas equivale a la mitad de ciegas grandes.',
           'Antes: muchos torneos añaden un ante, a menudo un ante de ciega grande, en el que el jugador de la ciega grande pone una ciega grande extra por toda la mesa. Hay más fichas en el centro antes de que nadie actúe, así que ganar las ciegas vale más.',
-          'Comisiones: los torneos normalmente cobran una sola comisión junto con la inscripción. Las partidas de efectivo suelen cobrar un poco de rake de cada bote.',
-          'Premios: solo los mejores clasificados ganan premios, a menudo alrededor del 10% al 15% superior. Quedarte sin fichas termina tu evento, así que las fichas de torneo no valen una cantidad fija de dinero.',
+          'Comisiones: los torneos suelen cobrar una comisión por entrada. En cash se puede descontar rake de ciertos botes.',
+          'Premios: revisa la tabla de pagos. Por ejemplo, un torneo podría premiar al 10% o al 15% mejor clasificado. Las fichas del torneo no tienen un valor fijo en efectivo.',
           'Tamaños de subida: a medida que los stacks se acortan, los jugadores de torneo suelen abrir más pequeño, alrededor de dos a dos ciegas grandes y media.',
         ],
       },
       {
         heading: 'Cambia de mentalidad',
         paragraphs: [
-          'En una partida de efectivo puedes juzgar cada decisión por las fichas ganadas o perdidas y retirarte cuando quieras.',
-          'En un torneo, juega póker sólido al principio, mientras las ciegas son pequeñas. A medida que crecen las ciegas y los antes, necesitas ganar botes más a menudo para mantener el ritmo. Cerca de los premios, sobrevivir empieza a importar, como explica la Lección 5.2.4.',
+          'En una partida de efectivo puedes irte entre manos. Evalúa las decisiones por las fichas que esperas ganar o perder en muchas situaciones similares.',
+          'Juega manos sólidas al inicio del torneo. Cuando suban las ciegas y los antes, busca oportunidades para ganarlos. Cerca de los premios, el coste de quedar eliminado puede cambiar tu decisión, como explica la Lección 5.2.4.',
         ],
       },
     ],
@@ -421,21 +421,21 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Profundo (unas 60 ciegas grandes o más): juega de forma parecida a una partida de efectivo. Los pares pequeños y los conectores del mismo palo pueden valer la pena porque una mano grande puede ganar un bote grande.',
-          'Mediano (unas 25 a 60 ciegas grandes): abre un poco más pequeño, alrededor de dos ciegas grandes. Las cartas altas fuertes ganan valor. Cerca de 25 ciegas grandes, ir all-in sobre la subida de un jugador que abre muy a menudo puede ganar el bote. Esto se llama re-steal (contrarrobo).',
-          'Corto (unas 10 a 25 ciegas grandes): los pares y las cartas altas fuertes son lo que más importa. Las manos que necesitan ayuda de la mesa pierden valor. Por debajo de unas 12 ciegas grandes (hasta unas 14 con antes), ir all-in o retirarte pasa a ser la decisión principal.',
-          'Peligro (menos de 10 ciegas grandes): no hay margen para subir y luego retirarte. Cuando todos se retiran hasta ti, ir all-in con una mano razonable suele ser mejor que esperar.',
+          'Mediano (unas 25 a 60 ciegas grandes): es común abrir a dos ciegas grandes. Si crees que alguien en posición tardía intenta robar las ciegas, resubir para llevarte el bote se llama contrarrobo o re-steal. No exige ir all-in.',
+          'Corto (unas 10 a 25 ciegas grandes): ganan importancia los pares y las cartas altas. Con unas 11 ciegas grandes, un plan sencillo si nadie ha entrado es ir all-in o retirarte. Importan la posición, los antes y los premios.',
+          'Peligro (menos de 10 ciegas grandes): incluso una subida pequeña arriesga gran parte del stack. Considera abrir all-in si tu mano y tu posición lo justifican.',
         ],
         mathBox: {
           formula: 'M = stack ÷ (ciega pequeña + ciega grande + todos los antes de una vuelta)',
           inputs: 'Ciegas de 500/1,000 con un ante de ciega grande de 1,000 cuestan 2,500 por vuelta: 15,000 fichas frente a 10,000 fichas',
-          result: '15,000 fichas dan M = 6. 10,000 fichas dan M = 4. Esa es la cantidad de vueltas de la mesa que puedes aguantar sin ganar un bote.',
+          result: '15,000 fichas dan M = 6. 10,000 fichas dan M = 4. La M estima cuántas vueltas cubre tu stack si solo pagas apuestas obligatorias y el nivel no cambia.',
         },
       },
       {
         heading: 'Por qué las manos especulativas pierden valor',
         paragraphs: [
-          'Tener 7♠ 6♠ con 100 ciegas grandes está bien porque, cuando ligas una escalera, quedan muchas fichas por ganar. Con 18 ciegas grandes normalmente no ligarás el flop y, aun cuando ligues, no hay suficientes fichas detrás para compensar las veces que fallaste.',
-          'Con stacks más cortos, prefiere manos como as-nueve, rey-jota o reina-diez, que forman pares mayores fuertes y se defienden bien cuando todas las fichas entran antes del flop.',
+          'Con 7♠ 6♠ y 100 ciegas grandes efectivas podrías ganar un bote grande si completas una escalera. Con 18 ciegas grandes queda menos por ganar. Pagar una subida solo para ligar una gran mano resulta menos atractivo.',
+          'Con un stack corto, as-nueve, rey-jota o dama-diez pueden servir para abrir desde posición tardía. Si un rival cerrado ya subió, esas manos pueden estar dominadas.',
         ],
         bullets: [
           'Revisa el stack efectivo: el menor entre tu stack y el de tu rival. Un stack grande que juega contra un jugador de 12 ciegas grandes en realidad está jugando una mano de 12 ciegas grandes.',
@@ -482,31 +482,31 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Por qué ir all-in suele superar a una subida pequeña',
         paragraphs: [
-          'Imagina 11 ciegas grandes en el botón, con un ante de ciega grande en juego. Las ciegas y el ante ya ponen 2.5 ciegas grandes en el centro. Si subes a 2.5 con A♣ 7♦ y te resuben all-in, tienes que retirarte dejando una gran parte de tu stack o pagar con una mano que no elegiste jugar por todo.',
-          'Ir all-in tú mismo, lo que se llama shove, evita ese problema y te ayuda de tres maneras:',
+          'Tienes 11 ciegas grandes en el botón. Ambas ciegas te cubren. Con el ante de una ciega grande hay 2.5 en el bote. Si subes a 2.5 con A♣ 7♦ y una ciega va all-in, retirarte te deja 8.5. Decide cómo responder antes de subir.',
+          'Ir all-in se llama hacer shove. Si lo haces, nadie podrá obligarte a retirarte después. Considera estos tres puntos antes de arriesgar tu stack.',
         ],
         bullets: [
-          'Se retiran: las ciegas tienen que arriesgar una gran parte de sus propios stacks para pagar, así que se retiran a menudo. Ganar las 2.5 ciegas grandes que ya están en el centro hace crecer un stack de 11 ciegas grandes alrededor de un 23% sin showdown.',
+          'Pueden retirarse: si ambas ciegas se retiran, ganas las 2.5 ciegas grandes del bote. Pasas de 11 a 13.5 ciegas grandes, un aumento de alrededor del 23% sin showdown.',
           'Ves todas las cartas: cuando alguien paga, ves las cinco cartas comunitarias y nadie puede sacarte de tu mano con una apuesta. Incluso K♠ 9♠ pagado por A♦ Q♣ todavía gana casi 4 veces de cada 10.',
-          'Pagan un precio: ante un shove de 12 ciegas grandes con 14.5 ciegas grandes ya en el centro, la ciega grande debe pagar 11 más y necesita ganar el 43.1% de las veces solo para quedar en equilibrio.',
+          'El precio de pagar: ante un shove de 12 ciegas grandes con 14.5 en el bote, la ciega grande paga 11 más. Para quedar en equilibrio en fichas necesita cerca del 43.1% de equity.',
         ],
         mathBox: {
           formula: 'Precio de la ciega grande para pagar un shove de 12 ciegas grandes desde el botón (con ante de ciega grande)',
           inputs: 'Pagar 11 más en un bote de 14.5 (shove de 12 + ciega pequeña de 0.5 + ciega grande de 1 + ante de 1). Bote final de 25.5.',
-          result: '11 dividido entre 25.5 es 43.1%. Muchas manos no pueden ganar tan a menudo, así que se retiran.',
+          result: '11 dividido entre 25.5 es 43.1%. Esa es la parte del bote final necesaria para quedar en equilibrio en fichas.',
         },
       },
       {
         heading: 'Con qué manos hacer shove con unas 10 ciegas grandes',
         paragraphs: [
-          'Las computadoras han calculado tablas de shove o retirada para stacks cortos. Aquí tienes una versión simplificada para unas 10 ciegas grandes con antes, cuando todos se retiran hasta ti. Cada lista es el rango completo de shove para ese asiento.',
+          'Practica con estos ejemplos de rangos de shove o retirada en una mesa de nueve con antes y unas 10 ciegas grandes. Suponen que nadie ha entrado y los premios aún quedan lejos. Ajusta según los stacks y la frecuencia con la que pagan tus rivales.',
           'Cómo leer las listas: un signo más significa esa mano y todas las mejores del mismo tipo. 33+ significa treses o cualquier par más alto. A7s+ significa as-siete del mismo palo hasta as-rey del mismo palo. ATo+ significa as-diez de distinto palo hasta as-rey.',
         ],
         bullets: [
           'Posición temprana (UTG, 8 jugadores detrás): cerrado (alrededor del 12%-16%): 33+, A7s+, ATo+, KTs+, KQo, QTs+, JTs.',
           'Hijack / Cutoff (3-4 jugadores detrás): de mediano a amplio (alrededor del 24%-34%): 22+, A2s+, A2o+, K5s+, KTo+, Q9s+, QTo+, J9s+, JTo, T9s.',
           'Botón (solo quedan las 2 ciegas): muy amplio (alrededor del 42%-52%): 22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q8o+, J5s+, J9o+, T7s+, T9o, 97s+, 86s+, 76s, 65s.',
-          'Ciega pequeña (solo queda 1 ciega): muy amplio (alrededor del 60%-75%): la mayoría de los ases, reyes, reinas, pares, cartas del mismo palo y manos conectadas de distinto palo.',
+          'Ciega pequeña: todos los pares y manos del mismo palo, ases, reyes y damas de distinto palo y conectores de distinto palo de 54o a JTo.',
         ],
         tableHighlight: {
           label: 'Haz Shove Con Más Manos Cuando Quedan Menos Jugadores',
@@ -516,15 +516,15 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Pagar no es lo mismo que hacer shove',
         paragraphs: [
-          'Cuando haces shove, los rivales pueden retirarse y darte el bote. Cuando pagas el shove de otro, nadie puede retirarse, así que solo ganas si tienes la mejor mano en el showdown. Por eso los rangos para pagar son mucho más cerrados que los rangos de shove.',
-          'Cerca de los premios, ambas listas se cierran. La siguiente lección explica por qué.',
+          'Si abres all-in, todos los demás podrían retirarse. Al pagar no puedes hacer que se retire quien ya está all-in. Compara tu equity contra su rango con el precio. Los jugadores que faltan por actuar también pueden entrar.',
+          'Cerca de los premios, un stack corto podría pagar menos. Un stack grande a veces puede ir all-in más a menudo. La siguiente lección explica por qué.',
         ],
       },
     ],
     keyTakeaways: [
       'Por debajo de unas 12 ciegas grandes (hasta unas 14 con antes), hacer shove suele ser mejor que una subida pequeña ante la que quizá tengas que retirarte.',
       'Un shove gana cuando todos se retiran y todavía tiene opciones de ganar cuando lo pagan. Ganar las ciegas y el ante hace crecer un stack de 10 ciegas grandes alrededor de un 25%.',
-      'Haz shove con más manos desde asientos tardíos, y paga shoves con muchas menos manos de las que usarías para hacer shove tú.',
+      'Considera ampliar el rango de apertura all-in en posición tardía. Para pagar, compara el precio con tu equity contra el rango de tu rival.',
     ],
     mythBuster: {
       myth: 'Hacer shove con rey-ocho o as-tres en el botón con 10 ciegas grandes es imprudente.',
@@ -561,13 +561,13 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Qué es la burbuja',
         paragraphs: [
           'La burbuja es el momento justo antes de que empiecen los premios. Si pagan cinco puestos y quedan seis jugadores, el siguiente eliminado no gana nada y todos los demás ganan un premio.',
-          'En una partida de efectivo, duplicar tus fichas duplica su valor. En un torneo, no. Duplicar tu stack no puede darte más que el primer premio, pero perder tu stack deja tu premio en nada.',
+          'En cash, duplicar tus fichas duplica su valor en efectivo. En esta burbuja de torneo, duplicar tu stack suele añadir menos valor en premios del que arriesgas. El sexto no cobra.',
         ],
       },
       {
         heading: 'Convertir fichas en valor de premio',
         paragraphs: [
-          'Los jugadores usan un modelo llamado ICM, siglas en inglés de Modelo Independiente de Fichas, para estimar cuánto vale cada stack en premios. Aquí tienes un ejemplo con cuatro jugadores, tres puestos pagados y una bolsa de premios de 100 unidades repartida en 50, 30 y 20.',
+          'El modelo independiente de fichas, o ICM por sus siglas en inglés, estima el valor de cada stack en premios. Quedan cuatro jugadores. Los premios son 50, 30 y 20 unidades. Para aislar el efecto de los premios, omitimos ciegas, antes y empates.',
         ],
         bullets: [
           'Hoy: tienes 3,000 fichas, que valen unas 30.8 unidades. Incluso el stack corto de 500 fichas vale unas 7.6 unidades solo por seguir vivo.',
@@ -587,7 +587,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'El porcentaje de victorias extra que necesitas a veces se llama prima de riesgo. Explica el plan para cada tamaño de stack.',
         ],
         bullets: [
-          'Stack grande: puede subir y hacer shove más a menudo, porque los stacks medianos no pueden permitirse pagar sin manos muy fuertes.',
+          'Stack grande: a veces puedes subir o ir all-in más a menudo si tus rivales arriesgan la eliminación. Observa con qué frecuencia pagan.',
           'Stack mediano: evita las peleas de all-in ajustadas con stacks que te cubren, sobre todo mientras un stack mucho más corto podría ser eliminado primero.',
           'Stack corto (menos de unas 8 ciegas grandes): no esperes a quedarte sin fichas. Busca un buen momento para hacer shove cuando todos se retiren hasta ti.',
         ],
@@ -633,18 +633,18 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Saltos de premio',
         paragraphs: [
           'La mesa final es la última mesa de un torneo. Los premios normalmente suben con cada puesto, así que cada eliminación es una pequeña burbuja. Los saltos crecen cerca de la cima, y el del segundo al primer puesto suele ser el mayor de todos.',
-          'Cuando todavía queda un stack muy corto, los stacks medianos deben evitar las peleas de all-in ajustadas con stacks más grandes hasta que ese stack corto sea eliminado.',
+          'Si a otro rival le quedan muy pocas fichas, un stack mediano puede perder mucho valor en premios al pagar una apuesta ajustada de un stack mayor.',
         ],
         bullets: [
-          'Chip leader (líder en fichas): presiona a los stacks medianos, que son los que más tienen que perder en una pelea ajustada.',
-          'Stack mediano con un stack corto todavía en juego: evita los all-in marginales contra stacks más grandes y vuelve a abrir tu juego cuando el stack corto quede fuera.',
-          'Heads-up (quedan dos jugadores): el efecto burbuja desaparece, porque la diferencia de premio restante se reparte solo según las fichas. Vuelve a jugar para ganar fichas.',
+          'Líder en fichas: considera presionar a los stacks medianos que arriesgan la eliminación si pagan.',
+          'Stack mediano: elige con cuidado cuándo pagar si arriesgas tu torneo. Después de una eliminación, revisa los stacks y los premios antes de cambiar tu rango.',
+          'Heads-up (dos jugadores): ambos ya tienen asegurado el premio del segundo puesto. El ganador recibe la diferencia entre el primero y el segundo. Según el ICM, tu parte esperada de esa diferencia es proporcional a tu parte de las fichas.',
         ],
       },
       {
         heading: 'Menos jugadores significa más manos',
         paragraphs: [
-          'A medida que eliminan jugadores, los asientos tempranos desaparecen primero. Con cuatro jugadores, el primero en actuar ocupa lo que sería el cutoff en una mesa completa, con solo tres jugadores detrás. La Lección 1.4.5 mostró que con menos jugadores detrás puedes jugar más manos.',
+          'Cuenta cuántos rivales quedan por actuar antes del flop. Con cuatro jugadores, el primero tiene a tres detrás, igual que el cutoff en una mesa completa. A menudo puedes abrir más manos que con ocho jugadores detrás.',
           'Además, las ciegas dan la vuelta mucho más rápido, así que esperar manos premium cuesta más.',
         ],
         bullets: [
@@ -654,7 +654,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Dos jugadores: el botón pone la ciega pequeña, actúa primero antes del flop y último después. Juega muchas manos.',
         ],
         tableHighlight: {
-          label: 'Con Cuatro Jugadores, Todo Asiento Es Tardío',
+          label: 'Orden Preflop Con Cuatro Jugadores',
           note: 'A medida que se van jugadores, quita asientos del principio del orden. El primero en actuar con cuatro jugadores juega como un cutoff.',
         },
       },
@@ -699,7 +699,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Empieza por lo que puedes permitirte perder',
         paragraphs: [
-          'Smarter.Poker usa solo créditos de juego, sin apuestas de dinero real, así que aquí puedes practicar sin riesgo económico. Los hábitos de esta lección son para el día en que juegues una partida con dinero real en una sala de póker o en línea. Las apuestas con dinero real son solo para adultos. La mayoría de las salas de póker y casinos de Estados Unidos exigen que los jugadores tengan 21 años, algunos permiten 18, y las reglas cambian según el estado y el país, así que revisa la ley local antes de jugar dinero en cualquier lugar.',
+          'En esta Academia se usan créditos de juego. Fija límites de tiempo y gasto antes de practicar. El póker con dinero real es un juego de azar reservado a adultos. Con 18 años no puedes jugar en los casinos de Nevada. La edad mínima es de 21 años. Consulta la ley local y las reglas de la sala.',
           'El póker con dinero real es una apuesta. Tu presupuesto de póker debe ser dinero que puedas permitirte perder, separado del dinero de la renta, las cuentas, la comida y los ahorros. Decide la cantidad antes de jugar, no durante una sesión.',
         ],
       },
@@ -714,16 +714,16 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Baja de límite cuando te quedes corto: si tu presupuesto cae por debajo de la guía, juega límites más bajos o toma un descanso. Nunca subas de límite para recuperar pérdidas.',
         ],
         mathBox: {
-          formula: 'Probabilidad de perder todo el bankroll, para un jugador ganador sólido',
-          inputs: 'Un jugador que gana en promedio 5 ciegas grandes cada 100 manos, con oscilaciones típicas, con 20 buy-ins frente a 30 buy-ins',
-          result: 'Alrededor del 4.4% con 20 buy-ins y del 0.9% con 30. Un jugador que todavía no es ganador perderá cualquier bankroll con el tiempo.',
+          formula: 'Riesgo estimado de perder todo el bankroll a límites fijos',
+          inputs: 'Supuestos del modelo por cada 100 manos: ganancia media de 5 ciegas grandes y desviación estándar de 80. Cada buy-in equivale a 100 ciegas grandes.',
+          result: 'Alrededor del 4.4% con 20 buy-ins y del 0.9% con 30. Estas estimaciones suponen que se sigue jugando al mismo límite. Si los supuestos cambian, el riesgo cambia.',
         },
       },
       {
         heading: 'Las guías no son garantías',
         paragraphs: [
-          'Esas cifras suponen un jugador ganador comprobado. Un jugador nuevo normalmente todavía no lo es, así que una guía de bankroll no puede prometer que tu dinero alcance. Trata lo que llevas como el costo del entretenimiento y del aprendizaje.',
-          'Un presupuesto cómodo tiene otra ventaja. Cuando un buy-in es una parte pequeña de él, puedes hacer el pago o la apuesta correcta sin miedo. Jugar con miedo a perder el dinero se llama jugar con dinero asustado (scared money).',
+          'Estas estimaciones suponen una ganancia media positiva a largo plazo. Nadie puede prometer ese resultado. Considera cualquier gasto como entretenimiento y deja de jugar al alcanzar tu límite.',
+          'El miedo a perder dinero puede afectar una decisión. A esto se le llama jugar con dinero asustado, o scared money. Si te preocupa perder un buy-in, deja de jugar.',
         ],
       },
     ],
@@ -766,33 +766,33 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Los favoritos pierden a menudo',
         paragraphs: [
-          'Las subidas y bajadas del póker a corto plazo se llaman varianza. Una moneda que cae cara el 55% de las veces es una buena apuesta, pero en diez lanzamientos podrías ver fácilmente más cruces que caras. El póker funciona igual.',
+          'La varianza mide cuánto se alejan los resultados del promedio. Imagina una moneda que sale cara el 55% de las veces. Con pagos iguales, la cara tiene ventaja, pero en diez lanzamientos pueden salir más cruces.',
         ],
         bullets: [
           'Ases contra reyes antes del flop: los reyes todavía ganan alrededor del 18% de las veces, un poco menos de 1 vez de cada 5.',
-          'Un proyecto de color en el flop: se completa para el river alrededor del 35% de las veces, así que tu par mayor pierde contra él alrededor de 1 vez de cada 3.',
+          'Proyecto de color en el flop: con nueve outs, completas el color para el river cerca del 35% de las veces. Completarlo no garantiza ganar.',
           'Perder una mano, por sí solo, no dice nada sobre si tu decisión fue correcta.',
         ],
       },
       {
         heading: 'Incluso a lo largo de muchas manos',
         paragraphs: [
-          'Los jugadores miden los resultados en ciegas grandes ganadas cada 100 manos. Esto es lo que le pasa a un jugador fuerte que gana en promedio 5 ciegas grandes cada 100 manos, con oscilaciones típicas.',
+          'Mide los resultados en ciegas grandes por cada 100 manos. Imagina bloques independientes de 100 manos con ganancia media de 5 ciegas grandes y desviación estándar de 80. Un modelo normal estima cómo se distribuyen los resultados.',
         ],
         bullets: [
-          'Después de 10,000 manos (unas 330 horas de juego en vivo): espera ir ganando 500 ciegas grandes, pero los resultados suelen ir desde 1,068 ciegas grandes perdidas hasta 2,068 ganadas. Todavía va perdiendo alrededor del 26.6% de las veces.',
+          'Tras 10,000 manos: la ganancia media del modelo es de 500 ciegas grandes. Cerca del 95% de los resultados quedan entre una pérdida de 1,068 y una ganancia de 2,068. Cerca del 26.6% termina con pérdidas.',
           'Después de 100,000 manos: la probabilidad de ir perdiendo baja a alrededor del 2.4%.',
         ],
         mathBox: {
           formula: 'Probabilidad de que un jugador ganador sólido todavía vaya perdiendo',
-          inputs: 'Gana en promedio 5 ciegas grandes cada 100 manos, con oscilaciones típicas',
+          inputs: 'Por cada 100 manos: ganancia media de 5 ciegas grandes y desviación estándar de 80',
           result: 'Después de 10,000 manos: alrededor del 26.6%. Después de 100,000 manos: alrededor del 2.4%.',
         },
       },
       {
         heading: 'Por qué la suerte mantiene vivas las partidas',
         paragraphs: [
-          'En el ajedrez, un principiante casi nunca le gana a un maestro, así que los principiantes rara vez siguen jugando contra maestros. En el póker, cualquiera puede ganar en una noche determinada. Esa suerte mantiene animadas las partidas, y es la razón por la que las buenas decisiones solo muestran su valor a largo plazo.',
+          'Un principiante puede ganar una sesión contra alguien mucho más experto. Una carta favorable en el river puede decidir el bote aunque ambos hayan tomado buenas decisiones. El resultado por sí solo no indica quién jugó mejor. Revisa qué sabía cada jugador cuando puso sus fichas.',
         ],
         bullets: [
           'No cambies un plan sólido por una mala noche.',
@@ -839,13 +839,13 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Decisiones y resultados son cosas distintas',
         paragraphs: [
-          'Cada mano tiene dos partes: la decisión que tomaste y el resultado que obtuviste. No siempre coinciden. Juzgar una decisión solo por su resultado se llama pensamiento orientado a resultados, y frena el aprendizaje.',
+          'Separa cada decisión del resultado de la mano. Puedes perder jugando bien o ganar por error. Juzgar una decisión solo por su desenlace se llama pensamiento orientado a resultados y frena el aprendizaje.',
         ],
         bullets: [
           'Buena decisión, buen resultado: ases contra reyes, all-in antes del flop, y los ases aguantan. Disfrútalo y sigue adelante.',
           'Buena decisión, mal resultado: el mismo all-in, pero llega un rey en el river. Sin arrepentimiento. Volverías a tomar la misma decisión.',
-          'Mala decisión, mal resultado: pagas una subida grande con una mano débil y pierdes. Anota el error y corrígelo.',
-          'Mala decisión, buen resultado: pagas una apuesta enorme con un proyecto de 4 outs a un precio terrible y ligas en el river. Esta es la casilla más peligrosa, porque ganar hace que el error parezca correcto.',
+          'Mala decisión, mal resultado: pagas una apuesta del tamaño del bote en el river con solo un 10% de probabilidad de ganar y sin opción de empate. Pierdes. Necesitabas ganar una de cada tres veces para quedar a la par.',
+          'Mala decisión, buen resultado: pagas un all-in del tamaño del bote en el turn con solo cuatro outs y aciertas en el river. Ganar puede hacer que un error costoso parezca un acierto.',
         ],
       },
       {
@@ -856,8 +856,8 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         bullets: [
           '¿Mi acción antes del flop encajaba con mi asiento y mis cartas?',
           '¿Leí la mesa y pensé en las manos que mi rival podía tener?',
-          '¿Mi apuesta tenía un propósito, valor o farol, y mi pago pasó la prueba del precio de la Lección 3.4.3?',
-          'Si las tres respuestas son sí, fue una buena decisión, trajera lo que trajera el river.',
+          '¿Qué quería conseguir con mi apuesta? Si pagué, ¿justificaban mis probabilidades el precio?',
+          'Usa esas preguntas como punto de partida. Compara otras jugadas antes de mirar el resultado.',
         ],
       },
     ],
@@ -915,20 +915,20 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'No puedes apagar las emociones, pero puedes prepararte para ellas:',
         ],
         bullets: [
-          'Stop-loss (límite de pérdidas): decide antes de sentarte cuánto estás dispuesto a perder en la sesión, por ejemplo dos o tres buy-ins. Cuando llegues a esa cantidad, para. Sin excepciones.',
-          'Reinicio: después de una mano dolorosa o de un error, deja pasar una mano o aléjate unos minutos. Respira despacio y recuérdate que las buenas decisiones dan fruto con el tiempo.',
+          'Stop-loss o límite de pérdidas: antes de jugar, fija un tope dentro de tu presupuesto de ocio. Nunca arriesgues dinero que necesitas. Para al llegar al límite o antes.',
+          'Pausa: después de una mano dolorosa o de un error, aléjate de la mesa. Respira despacio. Si sigues queriendo recuperar lo perdido, termina la sesión y busca apoyo.',
           'Señales de alerta: actuar más rápido de lo normal, murmurar contra los rivales, sentirte acalorado o tenso, o querer de repente jugar una mano débil. Cualquiera de ellas es una señal para hacer una pausa.',
         ],
       },
       {
         heading: 'Cuando jugar deja de ser divertido',
         paragraphs: [
-          'El póker con dinero real es una apuesta. Juega solo con dinero que puedas permitirte perder, y nunca con dinero destinado a la renta, las cuentas, la comida o los ahorros. Un límite solo funciona si lo fijas antes de sentarte y lo respetas cuando vas perdiendo. Además, las apuestas con dinero real son solo para adultos: la mayoría de las salas de póker y casinos de Estados Unidos exigen que los jugadores tengan 21 años, y algunos permiten 18, así que revisa la ley local. Smarter.Poker en sí usa solo créditos de juego.',
-          'Algunas señales de que el juego se ha convertido en un problema: perseguir pérdidas, ocultar cuánto juegas o gastas, pedir prestado para jugar o sentir que no puedes parar. Si alguna te resulta familiar, o te preocupa alguien cercano, habla con alguien. En Estados Unidos, la Línea Nacional de Ayuda para el Juego Problemático (National Problem Gambling Helpline) es gratuita y está abierta las 24 horas: llama al 1-800-GAMBLER, envía un mensaje de texto al 800GAM o chatea en ncpgambling.org/chat. Fuera de Estados Unidos, busca la línea de ayuda para el juego problemático de tu país.',
+          'Jugar al póker con dinero real es apostar. Juega solo con dinero que puedas permitirte perder. Reserva el alquiler, la comida, las facturas y los ahorros. Fija un límite antes de jugar y respétalo. El juego con dinero real es solo para adultos. Consulta las leyes locales y las normas de la sala. Con 18 años no puedes jugar en los casinos de Nevada. La edad mínima es de 21 años. En la Academia practicas con créditos de juego.',
+          'Presta atención a estas señales: intentar recuperar pérdidas, ocultar el tiempo o dinero que dedicas al juego, pedir prestado para jugar o sentir que no puedes parar. Si las reconoces en ti o en alguien cercano, busca apoyo. En Estados Unidos, la Línea Nacional de Ayuda para el Juego Problemático está disponible las 24 horas. Llama o envía un mensaje de texto al 1-800-MY-RESET o chatea en ncpgambling.org/chat. En otros países, busca un servicio local de ayuda para problemas de juego.',
         ],
         bullets: [
           'Fija un límite de dinero y un límite de tiempo antes de cada sesión, y para cuando llegues a cualquiera de los dos.',
-          'La mayoría de las salas de póker y de los reguladores de juego ofrecen la autoexclusión. Puedes pedir que se te prohíba jugar durante el periodo que elijas.',
+          'Pregunta por la autoexclusión en la sala o ante el regulador. Puedes solicitar que te impidan jugar. Comprueba cuánto dura y qué sitios y salas cubre.',
           'Tomarte un descanso largo, o decidir que jugar con dinero real no es para ti, siempre es una buena decisión.',
         ],
       },
@@ -937,7 +937,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       'Conoce los cuatro tipos de tilt: por bad beat, por error, por merecimiento y del ganador.',
       'No existe el “dinero de la casa”. Las fichas que ganaste son tan reales como las fichas con las que empezaste.',
       'Fija un stop-loss y un límite de tiempo antes de cada sesión y respétalos.',
-      'Juega solo con dinero que puedas permitirte perder. Si jugar deja de ser divertido o se vuelve difícil de controlar, hay ayuda gratuita en el 1-800-GAMBLER.',
+      'Juega solo con dinero que puedas permitirte perder. Si jugar deja de ser divertido o se vuelve difícil de controlar, hay ayuda gratuita en el 1-800-MY-RESET.',
     ],
     mythBuster: {
       myth: 'Debes quedarte en la mesa hasta recuperar tus pérdidas para terminar la noche sin perder.',
@@ -986,7 +986,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Durante y después de la sesión',
         paragraphs: [
           'Más o menos cada 30 minutos, pregúntate: “¿Sigo pensando cada decisión, o estoy jugando en piloto automático?”.',
-          'Cuando termines, dedica diez minutos a revisar antes de mirar el resultado en fichas:',
+          'Al terminar, dedica diez minutos a revisar tus decisiones sin juzgarlas por la cantidad de fichas que ganaste o perdiste.',
         ],
         bullets: [
           'Elige dos o tres manos en las que dudaste. Aprenderás a registrarlas en la Lección 5.4.2.',
@@ -1030,7 +1030,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
   'hand-checklist': {
     headline: 'Usa una lista de control para cada mano',
     summary: 'Antes de actuar, revisa tu asiento, el precio, el bote y las manos que podrían ganarte. Repite la revisión cada vez que llegue una nueva carta comunitaria.',
-    workedExample: 'En el flop, di en voz alta tu posición, tu mano y el precio. En el turn, repite la revisión con la nueva carta antes de actuar.',
+    workedExample: 'En el flop, repasa en silencio tu posición, tu mano y el precio. En el turn, repite la revisión con la nueva carta antes de actuar.',
     sections: [
       {
         heading: 'Antes del flop',
@@ -1040,7 +1040,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         bullets: [
           '¿Dónde estoy sentado? Los asientos tempranos necesitan manos más fuertes. Los asientos tardíos pueden jugar más (Curso 3.2).',
           '¿Qué pasó antes de mí? Las retiradas, los limps o una subida cambian lo que necesitas (Curso 3.3).',
-          '¿Mi mano es lo bastante buena para este asiento y esta acción? Si todos se retiraron hasta ti, sube o retírate en lugar de limpear. Evita las manos débiles que quedan dominadas con facilidad, como rey-ocho ante una subida.',
+          '¿Encaja mi mano con la posición y la acción? Como principiante fuera de las ciegas, suele convenir abrir subiendo o retirarte. En el cutoff, rey-ocho de distinto palo puede estar dominada ante una subida temprana.',
           '¿Qué tan profundos son los stacks? Cuenta tu stack y el de tu rival en ciegas grandes.',
         ],
       },
@@ -1051,20 +1051,20 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           '¿Qué tengo ahora y qué podría ganarme? Lee la mesa buscando pares, escaleras y colores (Curso 4.1).',
-          '¿Cuánto cuesta? Compara el pago con el bote. Números de referencia: una apuesta de un tercio del bote te obliga a ganar el 20% de las veces, la mitad del bote el 25%, dos tercios del bote el 28.6% y una apuesta del tamaño del bote el 33.3%.',
-          '¿Contra quién estoy jugando? Ajústate a los calling stations, los nits y los maniacos (Curso 5.1).',
-          '¿Por qué apostaría? Nombra una mano peor que pague (valor) o una mano mejor que se retire (farol). Si no puedes nombrar ninguna, pasa (Curso 4.2).',
+          '¿Cuánto cuesta pagar? Sin comisión ni apuestas posteriores, compara tu equidad con el punto de equilibrio. Ante un tercio del bote necesitas un 20%, medio bote un 25%, dos tercios un 28.6% y el bote entero un 33.3%.',
+          '¿Contra quién juego? Observa con qué frecuencia paga, se retira y sube (Curso 5.1).',
+          '¿Para qué apostar? En el river, piensa qué manos peores pagarían una apuesta por valor o qué manos mejores se retirarían ante un farol. Si ninguna parece probable, considera pasar.',
         ],
       },
       {
-        heading: 'Tres hábitos que más ganan',
+        heading: 'Tres hábitos para practicar',
         paragraphs: [
-          'La mayor parte de tus resultados a largo plazo viene de tres hábitos sencillos.',
+          'Usa estos tres hábitos como punto de partida para tu próxima sesión.',
         ],
         bullets: [
-          'Empieza con buenas manos: unas manos iniciales más cerradas te mantienen lejos de los problemas.',
-          'Apuesta tus manos fuertes: deja que las manos más débiles te paguen, sobre todo los calling stations.',
-          'Respeta las subidas grandes: cuando un jugador tranquilo sube fuerte de repente, un solo par a menudo va perdiendo (Lección 4.3.5).',
+          'Elige bien tus manos iniciales. Las manos fuertes ayudan a evitar decisiones difíciles más adelante.',
+          'Apuesta por valor cuando puedan pagarte manos peores, sobre todo ante rivales que pagan a menudo.',
+          'Toma en serio una subida grande si el rival rara vez sube. Con un solo par, compara el precio con sus manos probables (Lección 4.3.5).',
         ],
       },
     ],
@@ -1107,8 +1107,8 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Registra la acción en orden',
         paragraphs: [
-          'Una buena nota de una mano tarda unos 15 segundos en escribirse entre manos. Aquí tienes un ejemplo completo.',
-          'Las ciegas son de 1 y 3. Tú y la ciega grande empiezan con 300 fichas cada uno. Subes a 12 desde el cutoff con el as de corazones y la reina de diamantes. La ciega grande paga y todos los demás se retiran.',
+          'Entre manos, anota los detalles clave mientras los recuerdas. Aquí tienes un ejemplo de una partida sin comisión.',
+          'Las ciegas son de 1 y 3. La ciega grande y tú empiezan con 300 fichas cada uno. Todos se retiran hasta ti en el cutoff y subes a 12 con el as de corazones y la reina de diamantes. El botón y la ciega pequeña se retiran. La ciega grande paga.',
           'El bote es de 25 fichas, contando la ciega pequeña que se retiró. El flop es reina de picas, nueve de picas y cuatro de diamantes. La ciega grande pasa. Apuestas 18 y la ciega grande paga. El bote ahora es de 61.',
         ],
       },
@@ -1120,7 +1120,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         bullets: [
           'Incluye los límites, ambos stacks, los asientos, tus cartas, la mesa y la cantidad de cada apuesta.',
           'Escribe una subida por su total, como “sube a 135”.',
-          'Añade una nota breve sobre el rival, como “tranquilo, rara vez sube”.',
+          'Anota lo que observaste del rival, por ejemplo, “pagó en tres flops y subió una vez”.',
           'Pon el resultado al final para que primero consideres lo que sabías cuando actuaste.',
           'Guarda las notas en Session Notes, o sube historiales completos al Hand History Analyzer para una revisión más a fondo.',
         ],
@@ -1163,14 +1163,14 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
 
   'five-common-decisions': {
     headline: 'Practica cinco decisiones comunes',
-    summary: 'Resuelve cinco manos y elige una acción antes de leer la explicación. En cada una, nombra el precio o la mano más débil que podría pagarte.',
+    summary: 'Resuelve cinco decisiones y elige una acción antes de leer la explicación. En cada una, nombra el precio o la mano más débil que podría pagarte.',
     workedExample: 'Primero identifica la mano más fuerte que puedes formar con las cartas que se muestran. Luego compara el precio para continuar antes de elegir una acción de práctica.',
     sections: [
       {
         heading: 'Mano 1: un proyecto y un precio',
         paragraphs: [
           'Tienes A♥ 5♥ en K♥ 9♦ 4♥ 2♣. El bote era de 30 ciegas grandes y tu rival apuesta 10. Pagar 10 dejaría el bote en 50, así que necesitas ganar el 20% de las veces para quedar en equilibrio si no hay más apuestas.',
-          'Nueve corazones que no has visto forman color y tres treses que no son de corazones forman escalera. Alrededor del 26% supera el precio del 20%, así que paga, aunque algunas de estas cartas todavía podrían perder contra una mano más fuerte.',
+          'Nueve corazones completan color y otros tres treses completan escalera. Es alrededor de un 26% de completar un proyecto. Paga si estimas más del 20% de equidad tras considerar posibles derrotas y empates.',
         ],
         mathBox: {
           formula: 'Mano 1: cuenta las cartas que completan un color o una escalera',
@@ -1181,27 +1181,27 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Mano 2: una apuesta pequeña en un flop seco',
         paragraphs: [
-          'Subes con A♠ J♦ desde el hijack a 2.5 ciegas grandes y la ciega grande paga. El bote es de 5.5. El flop es K♦ 7♣ 2♠: sin proyecto de color y con pocos proyectos de escalera.',
-          'No ligaste, pero la ciega grande a menudo tampoco. Una apuesta pequeña de alrededor de un tercio del bote (1.8) solo necesita que se retire el 25% de las veces para quedar en equilibrio, y muchas de sus manos se retirarán.',
+          'Subes con A♠ J♦ desde el hijack a 2.5 ciegas grandes y la ciega grande paga. El bote es de 5.5. El flop es K♦ 7♣ 2♠: nadie puede completar color ni escalera en el turn.',
+          'Tienes as alto. Como farol puro, apostar 1.8 en un bote de 5.5 necesita aproximadamente un 25% de retiradas para quedar en equilibrio. Si te pagan, aún puedes ganar. Pasar también tiene valor.',
         ],
       },
       {
         heading: 'Mano 3: trío en una mesa con mucho movimiento',
         paragraphs: [
           'Pagas una subida en el botón con 8♥ 8♣. El flop es J♠ 9♠ 8♦, y tienes trío de ochos. El que subió apuesta 4 en un bote de 6.5.',
-          'Sube. El par mayor, un par de nueves, los proyectos de escalera y los proyectos de picas pueden pagar, y la siguiente carta podría completar un proyecto. Hacer crecer el bote ahora hace que esas manos te paguen. Algunas manos, como reina-diez, ya te ganan, así que observa cómo responde el rival.',
+          'Considera subir por valor si te pagan con el par mayor, el segundo par o proyectos. Una pica o un diez puede cambiar la acción. Reina-diez, diez-siete y los tríos más altos ya te ganan. Piensa con qué frecuencia volverían a subir esas manos.',
         ],
       },
       {
         heading: 'Manos 4 y 5: mantén el bote pequeño y luego apuesta en el river',
         paragraphs: [
           'Mano 4: abres con Q♠ T♠ en el botón y la ciega grande paga. El flop es Q♦ 8♣ 3♠. Apuestas pequeño y te pagan. El turn es el 4♥ y la ciega grande pasa. Pasar detrás mantiene el bote manejable con par mayor y kicker mediano, como enseñó la Lección 4.3.4.',
-          'Mano 5: el river es el 2♦ y la ciega grande vuelve a pasar. As-cinco y seis-cinco ahora forman escalera, pero las reinas más débiles, los ochos y los pares pequeños todavía pueden pagar. Una apuesta por valor mediana de alrededor de la mitad del bote es razonable. Si este jugador pasivo sube de repente, retírate.',
+          'Mano 5: el river es el 2♦ y la ciega grande vuelve a pasar. As-cinco y seis-cinco ahora forman escalera, pero las reinas más débiles, los ochos y los pares pequeños todavía pueden pagar. Una apuesta por valor mediana de alrededor de la mitad del bote es razonable. Considera retirarte ante una subida grande si el rival casi nunca va de farol.',
         ],
       },
     ],
     keyTakeaways: [
-      'Mano 1: cuenta solo las cartas no vistas que te ayudan y luego compara esa probabilidad con el precio.',
+      'Mano 1: estima tu equidad y compárala con el precio.',
       'Mano 2: en un flop seco, quien subió antes del flop a menudo puede ganar con una apuesta pequeña.',
       'Manos 3 a 5: haz crecer el bote con manos fuertes en mesas con mucho movimiento, mantenlo pequeño con manos medianas y busca una apuesta por valor en el river cuando manos peores puedan pagar.',
     ],
@@ -1234,7 +1234,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
   'five-new-situations': {
     headline: 'Practica cinco situaciones nuevas',
     summary: 'Compara cómo cambia tu decisión contra distintos rivales y tamaños de stack. Retirarte también es una decisión que puedes explicar.',
-    workedExample: 'En una mano de práctica apuesta un jugador que paga a menudo, y en otra sube un jugador selectivo. Explica qué información nueva te da cada acción.',
+    workedExample: 'En una mano de práctica un jugador que suele pagar pasa en el river, y en otra sube un jugador selectivo. Explica qué información nueva te da cada acción.',
     sections: [
       {
         heading: 'Manos 6 a 8: lee a los jugadores',
@@ -1242,9 +1242,9 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Estas manos usan juntas la Fase 4 y el Curso 5.1.',
         ],
         bullets: [
-          'Mano 6: subes con A♣ K♠ desde un asiento temprano y tres jugadores pagan. El flop es T♦ 8♥ 6♦ y todos pasan hasta ti. Pasa. Con tres rivales en una mesa conectada, probablemente alguien tiene un par o un proyecto fuerte, y un farol necesita que los tres se retiren.',
-          'Mano 7: contra un calling station, tienes A♦ J♣ en A♠ 9♣ 4♦ 6♥ 2♠. Pagó tus apuestas en el flop y el turn y pasa en el river. Apuesta fuerte por valor. Los ases más débiles y los nueves pagarán a menudo.',
-          'Mano 8: tienes K♠ K♥ en Q♦ 8♣ 5♠ 3♥ con stacks profundos. Un jugador cerrado y pasivo pagó tu apuesta en el flop y luego hace check-raise a tu apuesta en el turn. Retirarte suele ser lo correcto. Este jugador rara vez sube sin doble par o trío.',
+          'Mano 6: abres con A♣ K♠ desde la primera posición. Pagan el botón y ambas ciegas. Con T♦ 8♥ 6♦ las ciegas pasan. Pasa tú también. Tienes dos cartas altas sin proyecto inmediato. Para ganar ahora mismo con una apuesta tendrían que retirarse los tres.',
+          'Mano 7: tienes A♦ J♣ en A♠ 9♣ 4♦ 6♥ 2♠. Tu rival pagó dos veces y pasa en el river. Suele pagar apuestas grandes con un par. Considera apostar fuerte por valor contra ases peores y nueves.',
+          'Mano 8: tienes K♠ K♥ en Q♦ 8♣ 5♠ 3♥. Un rival que aquí solo sube con trío pasa y luego sube all-in. Pagar cuesta 80 para un bote final de 200. Retírate. Necesitas un 40% de equidad y solo te salvan los dos reyes restantes.',
         ],
       },
       {
@@ -1253,15 +1253,15 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Estas dos manos usan el Curso 5.2.',
         ],
         bullets: [
-          'Mano 9: en un torneo con ante de ciega grande, todos se retiran hasta ti en el botón con K♥ 8♥ y 10 ciegas grandes. Haz shove. Ganar las 2.5 ciegas grandes del centro hace crecer tu stack un 25%, y si te pagan todavía ves las cinco cartas.',
-          'Mano 10: quedan cuatro jugadores y cobran tres. Tienes 3,000 fichas en la ciega grande, otro jugador tiene 2,000, un stack corto tiene 500, y el chip leader, con 4,500 fichas, hace shove desde el botón. Tienes A♦ J♠. Retírate. As-jota sería un buen pago en una simple pelea de fichas, pero aquí necesitas ganar alrededor del 75.8% de las veces, y el stack corto podría ser eliminado primero.',
+          'Mano 9: lejos de la burbuja, todos se retiran hasta ti en el botón con K♥ 8♥ y 10 ciegas grandes. Según la tabla de shove o retirada, ve all-in. Con ante de una ciega grande y ciegas normales, ganar 2.5 ciegas grandes aumenta tu stack un 25%. Si te pagan, verás las cinco cartas comunitarias.',
+          'Mano 10: quedan cuatro jugadores. Los premios son 50, 30 y 20. Ignora ciegas, antes y empates en este modelo. Los stacks son 4,500, 3,000, 2,000 y 500. El líder va all-in. Tienes 3,000 y A♦ J♠ con un 55% estimado de ganar. Retírate. Según el modelo de premios necesitas cerca del 75.8% para pagar, aunque un 55% te daría fichas en promedio.',
         ],
       },
     ],
     keyTakeaways: [
-      'Manos 6 y 7: ríndete sin nada contra varios rivales, y apuesta fuerte por valor contra un calling station.',
+      'Manos 6 y 7: reduce los faroles contra varios rivales. Considera apuestas por valor mayores contra quienes pagan demasiado a menudo.',
       'Mano 8: una subida repentina de un jugador cerrado y pasivo puede significar que un solo par, incluso reyes, va perdiendo.',
-      'Manos 9 y 10: haz shove con stacks cortos desde asientos tardíos, y retírate en los pagos ajustados de la burbuja cuando necesiten alrededor del 75.8%.',
+      'Manos 9 y 10: los stacks y los premios influyen en tu decisión. El umbral del 75.8% corresponde a este ejemplo.',
     ],
     mythBuster: {
       myth: 'Ganar en el póker se trata sobre todo de grandes faroles y lecturas asombrosas.',
@@ -1297,7 +1297,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Todo el curso en una sesión',
         paragraphs: [
-          'Hace treinta días empezaste aprendiendo a leer una carta. Hoy puedes sentarte en una mesa real y jugar una sesión completa con un plan. Cada fase te dio una parte de ese plan:',
+          'Empezaste aprendiendo a leer una carta. Ahora combina las cinco fases en una sesión. Puedes ensayar el plan completo con créditos de juego.',
         ],
         bullets: [
           'Fase 1: las cartas, el valor de las manos, las ciegas, el reparto, las cinco acciones, las fichas en ciegas grandes y dónde te sientas.',
@@ -1314,10 +1314,10 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Presupuesto: usa el presupuesto de la Lección 5.3.1. Para una partida con dinero real, debe ser dinero que puedas permitirte perder, nunca dinero destinado a la renta, las cuentas, la comida o los ahorros.',
-          'Juego y límites: elige la partida más pequeña que tengas disponible, en la que un buy-in sea una parte pequeña de ese presupuesto. Una partida de efectivo te permite irte entre manos. Un torneo necesita varias horas libres.',
+          'Partida y apuestas: elige solo una partida que encaje con tu presupuesto y tu tiempo. En una partida de efectivo puedes irte entre manos. Un torneo puede durar horas.',
           'Límites: escribe una hora de parada y un stop-loss, como uno o dos buy-ins.',
           'Un enfoque: elige una habilidad para la sesión, como retirarte con manos débiles desde asientos tempranos.',
-          'Preparación: el póker con dinero real es solo para adultos. La mayoría de las salas de póker y casinos de Estados Unidos exigen que los jugadores tengan 21 años, y algunos permiten 18, así que revisa la ley local y lleva una identificación con foto. Todo lo que practicaste en Smarter.Poker usó créditos de juego, nunca dinero real. Si estás cansado, alterado o con prisa, espera a otro día.',
+          'Preparación: el póker con dinero real es solo para adultos. Consulta la ley local y las normas de la sala. Con 18 años no puedes jugar en los casinos de Nevada. El mínimo es de 21 años. Lleva identificación con foto. Puedes practicar con créditos de juego. Si tienes prisa o sientes cansancio o malestar, no juegues.',
         ],
       },
       {
@@ -1327,9 +1327,9 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Repasa la lista de control de la Lección 5.4.1 antes de cada acción.',
-          'Juega cerrado desde los asientos tempranos y abre más manos cerca del botón, donde actúas último después del flop.',
-          'Apuesta por valor tus buenas manos contra los calling stations, y no les hagas faroles.',
-          'Ante una agresión grande e inesperada sin una mano fuerte, retírate. La subida repentina de un jugador tranquilo suele indicar fuerza.',
+          'Elige con cuidado en posiciones tempranas. En el botón puedes abrir más manos porque actúas en último lugar después del flop.',
+          'Contra quienes pagan a menudo, busca apuestas por valor con manos fuertes y reduce los faroles.',
+          'Si alguien que rara vez sube hace una subida grande, piensa qué manos te ganan. Retírate si el precio es demasiado alto para tu equidad.',
           'Lleva la cuenta del bote para saber siempre el precio antes de pagar.',
           'Anuncia tu acción con claridad, mueve tus fichas en un solo movimiento y pregúntale al crupier siempre que dudes de una regla o de la cantidad (Fase 2).',
         ],
@@ -1361,7 +1361,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Sigue practicando en los juegos de entrenamiento de Smarter.Poker y en las mesas de Club Arena con créditos de juego.',
           'Revisa tus manos en Session Notes y en el Hand History Analyzer.',
           'Vuelve a la Pocket Cheat Sheet y relee cualquier lección que corresponda a un error que sigues cometiendo.',
-          'Sube de límite solo cuando tu presupuesto lo permita con holgura, y baja sin dudarlo cuando no sea así.',
+          'Si tu presupuesto ya no cubre las apuestas con holgura, baja de nivel o deja de jugar. Nunca es necesario subir.',
         ],
       },
     ],

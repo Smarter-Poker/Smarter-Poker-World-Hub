@@ -102,11 +102,11 @@ test('the scan is one pass, not one git grep per token', () => {
   );
 });
 
-test('check-branch-protection still names the check this file is about', () => {
-  const mjs = read('scripts/check-branch-protection.mjs');
+test('the list of required checks still names the check this file is about', () => {
+  const mjs = read('scripts/ci/required-checks.json');
   assert.match(
     mjs,
-    /REQUIRED_CHECKS?\s*=[\s\S]{0,400}?'Audit-marker registry vs\. tree'/,
+    /"Audit-marker registry vs\. tree"/,
     'if the required check is renamed or replaced, this law needs to follow it ' +
       'to whatever now gates main'
   );
@@ -127,10 +127,10 @@ test('check-branch-protection still names the check this file is about', () => {
 // ----------------------------------------------------------------------------
 
 test('the safe-area guard is named where main\'s gate is recorded', () => {
-  const mjs = read('scripts/check-branch-protection.mjs');
+  const mjs = read('scripts/ci/required-checks.json');
   assert.match(
     mjs,
-    /'Top bars own their safe-area inset'/,
+    /"Top bars own their safe-area inset"/,
     'scripts/check-safe-area-top.mjs gates main via the "main: no rewinds" ' +
       'ruleset. If it is renamed or retired, update this law and the ruleset ' +
       'together - do not leave a required context that never reports.'
