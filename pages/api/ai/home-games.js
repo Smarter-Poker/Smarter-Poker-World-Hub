@@ -56,6 +56,10 @@ export default function handler(req, res) {
     charity_software_url: `${SITE_ORIGIN}/club-commander/charity-poker-tournament-software`,
     qr_poster_url: `${SITE_ORIGIN}/club-commander/home-game-qr-poster`,
     migration_guide_url: `${SITE_ORIGIN}/club-commander/migrate-home-game-to-club-commander`,
+    comparisons: {
+      vs_blind_valet: `${SITE_ORIGIN}/club-commander/vs-blind-valet`,
+      vs_pokernow: `${SITE_ORIGIN}/club-commander/vs-pokernow`,
+    },
     rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     international_urls: {
       es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,

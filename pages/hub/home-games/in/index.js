@@ -165,6 +165,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(pageTitle)}&statLabel=STATES&statValue=${encodeURIComponent(`${states.length || 50} ACTIVE`)}`}
       />
       <Head>
+        <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Games Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

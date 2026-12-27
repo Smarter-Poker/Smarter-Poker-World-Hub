@@ -196,6 +196,13 @@ export default function BarPokerLeagueSoftwarePage() {
             >
               Free League Point &amp; Rule Templates
             </Link>
+            <Link
+              href="/tools/home-game-director?players=18&buyin=40&levelMins=15"
+              data-testid="preset-18p-bar-clock"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Launch 18-Player Bar League Clock
+            </Link>
           </div>
         </header>
 

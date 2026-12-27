@@ -4921,6 +4921,14 @@ const nextConfig = {
           destination: '/:lang/club-commander?format=md',
         },
         {
+          source: '/es/juegos-poker-caseros.md',
+          destination: '/es/juegos-poker-caseros?format=md',
+        },
+        {
+          source: '/pt/jogos-poker-caseiros.md',
+          destination: '/pt/jogos-poker-caseiros?format=md',
+        },
+        {
           source: '/daily-tournaments/:state.md',
           destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
         },

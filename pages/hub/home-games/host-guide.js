@@ -13,10 +13,24 @@ export default function HomeGameHostGuide() {
     '@context': 'https://schema.org', '@type': 'FAQPage',
     mainEntity: HOST_GUIDE_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
   };
+  const howTo = {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: HOST_GUIDE_TITLE,
+    description: HOST_GUIDE_DESCRIPTION,
+    step: HOST_GUIDE_SECTIONS.map((s, idx) => ({
+      '@type': 'HowToStep',
+      position: idx + 1,
+      name: s.heading,
+      text: s.points.join(' '),
+    })),
+  };
   return <>
     <SEOHead title={HOST_GUIDE_TITLE + ' | Smarter.Poker'} description={HOST_GUIDE_DESCRIPTION} canonical={'https://smarter.poker' + HOST_GUIDE_PATH} />
     <Head>
+      <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Games Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(howTo).replace(/</g, '\\u003c') }} />
     </Head>
     <div className="hg-guide">
       <UniversalHeader pageDepth={2} />
