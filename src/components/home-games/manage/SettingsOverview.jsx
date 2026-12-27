@@ -16,7 +16,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     ['favorites','Audience',socialPageId ? 'Connected' : 'Check Link','saves'],
   ];
   return <section className={styles.overview} aria-label="Group Overview">
-    <div className={styles.top}><h2>Home Game Settings</h2><a href="/hub/home-games/host-guide" target="_blank" rel="noopener noreferrer">Host Guide ↗</a></div>
+    <div className={styles.top}><h2>Home Game Settings</h2><a href="/hub/home-games/host-guide" target="_blank" rel="noopener noreferrer">Host Guide</a></div>
     <div className={styles.tiles}>
       {tiles.map(([asset,label,count,tab])=><button type="button" key={tab} onClick={()=>setActiveTab(tab)}>
         <img src={'/images/smarterdesign/pnm/tile-'+asset+'.webp'} alt="" width="80" height="60"/>
@@ -54,9 +54,9 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     <details className={styles.preview}>
       <summary>Host Resources</summary>
       <div className={styles.top}>
-        <a href="/tools/home-game-kit" target="_blank" rel="noopener noreferrer">Chip Distribution ↗</a>
-        <a href="/tools/home-game-director" target="_blank" rel="noopener noreferrer">Tournament Tools ↗</a>
-        <a href="/club-commander/home-game-templates" target="_blank" rel="noopener noreferrer">Rules And League Templates ↗</a>
+        <a href="/tools/home-game-kit" target="_blank" rel="noopener noreferrer">Chip Distribution</a>
+        <a href="/tools/home-game-director" target="_blank" rel="noopener noreferrer">Tournament Tools</a>
+        <a href="/club-commander/home-game-templates" target="_blank" rel="noopener noreferrer">Rules And League Templates</a>
       </div>
     </details>
   </section>;

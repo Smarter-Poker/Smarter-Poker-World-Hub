@@ -50,6 +50,13 @@ export function buildMatchmakerQueryParams({
  * Normalize matchmaker results while strictly stripping any private address fields
  * (`address`, `street`, `exact_address`, `location_notes`, `notes_for_attendees`).
  */
+export function matchDestination(match) {
+  const group = match.group_id;
+  if (!group || !/^[a-zA-Z0-9_-]+$/.test(group)) return '/hub/home-games';
+  const room = '/hub/commander/home-games/' + encodeURIComponent(group);
+  return match.type === 'game' ? room + '?lineupEvent=' + encodeURIComponent(match.id) : room;
+}
+
 export function normalizeMatchmakerMatches(payload, clientStakesFilter = '') {
   const root = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
   const rawMatches = Array.isArray(root?.matches) ? root.matches : [];
@@ -73,6 +80,7 @@ export function normalizeMatchmakerMatches(payload, clientStakesFilter = '') {
       return {
         type,
         id,
+        group_id: type === 'game' ? String(item.group_id || '').trim() : id,
         name,
         score,
         reason,
@@ -410,7 +418,7 @@ export default function HomeGameMatchmakerCard({
                   <span>General Area Only</span>
                 </span>
                 <Link
-                  href={`/hub/commander/home-games/${encodeURIComponent(match.id)}`}
+                  href={matchDestination(match)}
                   className="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D192E] hover:bg-[#1054AE] border border-[#445E77] hover:border-[#86DAFF] text-xs font-bold text-[#F2F7FF] inline-flex items-center gap-1 transition-colors"
                 >
                   <span>View &amp; Request Seat</span>

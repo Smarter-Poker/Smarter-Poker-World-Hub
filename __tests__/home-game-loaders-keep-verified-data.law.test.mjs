@@ -62,7 +62,12 @@ const NOT_LOADERS = {
 
 async function open(row) {
   const env = world({ server: row.server });
-  const screen = load(row.screen || row.file, env);
+  // The lineup view re-exports the real subscription. A generic JSX stub
+  // cannot return its unsubscribe function when the planner or desk closes.
+  const sub = load('src/components/home-games/listenToLineup.js', env);
+  const screen = load(row.screen || row.file, env, {
+    HomeGameLineup: {__esModule: true, default: () => null, listenToLineup: sub.listenToLineup},
+  });
   Object.assign(env.router.query, row.query);
   const view = await mount(screen.default, row.props || {}, env);
   const shows = () => (typeof row.marker === 'string' ? view.find(row.marker).length > 0 : row.marker.test(view.text()));

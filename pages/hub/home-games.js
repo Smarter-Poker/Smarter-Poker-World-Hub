@@ -58,8 +58,6 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import HomeGameMatchmakerCard from '../../src/components/commander/home-games/HomeGameMatchmakerCard';
-import HomeGameHostRsvpShieldPanel from '../../src/components/commander/home-games/HomeGameHostRsvpShieldPanel';
-import { submitHomeGameRsvpDecision } from '@smarter-poker/commander-shared/components/commander/home-games/RSVPManager';
 
 const PAGE_SIZE = 12;
 
@@ -847,10 +845,9 @@ export default function HomeGamesPage() {
                                 className="mb-4"
                             />
                             {userId && (
-                                <HomeGameHostRsvpShieldPanel
-                                    onDecision={submitHomeGameRsvpDecision}
-                                    className="mb-4"
-                                />
+                                <Link href="/hub/commander/home-games" className="cmd-btn min-h-[44px] inline-flex items-center mb-4">
+                                    Manage Seat Requests In Club Commander
+                                </Link>
                             )}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
