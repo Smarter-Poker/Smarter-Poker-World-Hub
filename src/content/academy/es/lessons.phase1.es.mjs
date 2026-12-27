@@ -186,15 +186,15 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'El botón del repartidor se mueve un asiento en sentido horario después de cada mano, así que todos se turnan para pagar las ciegas.',
-      'La ciega pequeña se sienta un asiento en sentido horario desde el botón y la ciega grande dos asientos. La ciega grande es la apuesta obligatoria mayor.',
+      'En una mesa completa sin cambios de jugadores, el botón se mueve un asiento en sentido horario después de cada mano, así que todos se turnan para pagar las ciegas.',
+      'Con tres o más jugadores, la ciega pequeña se sitúa un asiento en sentido horario desde el botón y la ciega grande dos asientos. La ciega grande es la apuesta obligatoria mayor.',
       'Una ciega puesta cuenta para el precio que debes igualar. Un ante no.',
     ],
     mythBuster: {
       myth: 'Una vez que puse mi ciega grande, tengo que seguir jugando la mano para protegerla.',
       truth: 'Las fichas que pusiste ya pertenecen al bote. Cada nueva decisión trata de las fichas que agregarías después, no de las que ya están dentro.',
     },
-    beginnerTrap: 'Olvidar poner tu ciega en una mesa en vivo. Vigila el botón: cuando está uno o dos asientos a tu derecha, te toca poner una ciega antes de que salgan las cartas.',
+    beginnerTrap: 'Olvidar poner tu ciega en una mesa en vivo. Con tres o más jugadores, vigila el botón. Cuando está uno o dos asientos a tu derecha, te toca poner una ciega antes de que salgan las cartas.',
     proTip: 'Antes de mirar tus cartas, encuentra el botón y di qué asientos ponen las ciegas. Toma dos segundos y te ayuda a saber cuándo llega tu turno.',
     quickCheck: {
       prompt: 'La ciega grande es 2. Ya la pusiste y alguien sube a 6. ¿Cuántas fichas más pondrías para igualar?',
@@ -320,7 +320,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     ],
     keyTakeaways: [
       'Nadie ha apostado en esta ronda: puedes pasar o apostar.',
-      'Frente a una apuesta: puedes retirarte, igualar o subir.',
+      'Frente a una apuesta, puedes retirarte o igualar. Puedes subir si aún tienes derecho a hacerlo y a un rival le quedan fichas para responder.',
       'Di tu acción con claridad antes de mover fichas. Lo que dices te obliga.',
     ],
     mythBuster: {
@@ -451,7 +451,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Una escalera le gana a un color porque cinco números seguidos parecen más difíciles de conseguir.',
-      truth: 'Una baraja de 52 cartas tiene 10,200 formas de formar una escalera, pero solo 5,108 formas de formar un color. El color es más raro, así que vale más.',
+      truth: 'Entre las manos de cinco cartas de una baraja de 52, sin contar las escaleras de color, hay 10,200 formas de formar una escalera, pero solo 5,108 formas de formar un color. El color es más raro, así que vale más.',
     },
     beginnerTrap: 'Tener color en una mesa emparejada como Q♥ 9♥ 9♣ 4♥ 2♠ y apostarlo todo sin notar que un jugador con Q-9 o 9-4 tiene full house, que le gana a todo color.',
     proTip: 'Practica decir toda la escalera desde arriba hasta que te salga sola: escalera real, escalera de color, póker, full house, color, escalera, trío, doble par, un par, carta alta.',
@@ -510,15 +510,15 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     ],
     keyTakeaways: [
       'Tu mano de Hold’em son las mejores cinco de siete cartas, usando dos, una o ninguna de tus cartas privadas.',
-      'Una carta en tu mano más cuatro cartas que encajan en la mesa forman un color o una escalera.',
+      'Una carta privada puede completar un color con cuatro comunitarias de su palo o una escalera si con otras cuatro forma cinco valores consecutivos.',
       'Si las cinco cartas de la mesa son tu mejor mano, juegas la mesa. Sigue en la mano y muestra para reclamar tu parte.',
     ],
     mythBuster: {
       myth: 'Tienes que usar al menos una de tus cartas privadas para formar una mano.',
       truth: 'En Hold’em puedes usar dos, una o ninguna de tus cartas privadas.',
     },
-    beginnerTrap: 'Tirar tus cartas en el showdown con una mesa como A-K-Q-J-T porque "solo tienes 4-2". La mesa es tu escalera, y acabas de renunciar a tu parte del bote.',
-    proTip: 'En cada river, señala tus cinco cartas exactas antes de apostar o igualar, para no leer mal nunca una mesa con cuatro del mismo palo o cuatro seguidas.',
+    beginnerTrap: 'Tirar tus cartas en el showdown con una mesa como A♣ K♦ Q♥ J♠ T♣ porque "solo tienes 4-2". La mesa es tu escalera, y acabas de renunciar a tu parte del bote.',
+    proTip: 'En cada river, identifica en silencio tus cinco mejores cartas antes de apostar o igualar, para no leer mal nunca una mesa con cuatro del mismo palo o cuatro seguidas.',
     quickCheck: {
       prompt: 'Las cinco cartas comunitarias forman una escalera al as de palos mezclados. Tus cartas privadas no la mejoran. ¿Qué puedes usar?',
       options: [
@@ -576,7 +576,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       truth: 'Los palos nunca rompen empates en Hold’em. Solo decide una carta más alta dentro de las mejores cinco; las manos de cinco cartas idénticas se reparten el bote.',
     },
     beginnerTrap: 'No compares solo el par; revisa también las cartas restantes.',
-    proTip: 'Di en voz alta las mejores cinco cartas de cada jugador, de la más alta a la más baja, y luego compáralas carta por carta.',
+    proTip: 'Al practicar, compara primero el par. Si hay empate, compara los tres kickers de mayor a menor.',
     quickCheck: {
       prompt: 'Los dos jugadores tienen un par de reinas. Uno tiene un as como carta lateral más alta y el otro un rey. ¿Quién gana?',
       options: [
@@ -754,7 +754,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Las columnas de 20 se cuentan rápido: 20 rojas = 100, 20 verdes = 500, 20 negras = 2,000.',
+      'Verifica las denominaciones de tu mesa. En este ejemplo, 20 rojas = 100, 20 verdes = 500, 20 negras = 2,000.',
       'Cuenta las columnas, multiplica por el valor de la columna y luego suma las fichas sueltas.',
       'Revisa los otros stacks de la mano antes de apostar.',
     ],
@@ -816,15 +816,15 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Después del flop, la apuesta más pequeña es una ciega grande.',
-      'Total de la subida mínima = apuesta actual + el último aumento. Con una ciega grande de 2 y una subida a 10, la resubida más pequeña es a 18, no a 20.',
+      'Después del flop, la apuesta completa más pequeña es una ciega grande.',
+      'Total de la subida mínima = apuesta actual + el importe de la última apuesta completa o del último incremento completo en esta calle. Con una ciega grande de 2 y una subida a 10, la resubida más pequeña es a 18, no a 20.',
       'Si puedes subir, puedes ir all-in por menos de una subida completa. Comprueba el aumento total que afronta cada jugador.',
     ],
     mythBuster: {
       myth: 'Una subida mínima siempre significa duplicar la apuesta anterior.',
-      truth: 'Duplicar solo funciona cuando la última apuesta fue la primera de la ronda (una apuesta de 10 se puede subir a 20). Una vez que hubo una subida, suma su aumento: después de que 2 se sube a 10, un aumento de 8, la resubida más pequeña es a 18.',
+      truth: 'Duplicar solo funciona cuando la última apuesta fue la primera de la ronda (una apuesta de 10 se puede subir a 20). Una vez que hubo una subida completa, suma su aumento: después de que 2 se sube a 10, un aumento de 8, la resubida más pequeña es a 18.',
     },
-    beginnerTrap: 'Poner una subida demasiado pequeña en una mesa en vivo. Según cuánto pongas, el repartidor te hará completar el mínimo legal o lo tratará como un igualar.',
+    beginnerTrap: 'Poner una subida demasiado pequeña en una mesa en vivo. Si te quedan fichas, según lo que anuncies y las fichas que muevas, el crupier te pedirá completar la subida mínima o considerará que igualaste.',
     proTip: 'En una mesa en vivo, si quieres la subida más pequeña y no estás seguro de la cantidad, di "subida mínima" con claridad. El repartidor calculará el total legal.',
     quickCheck: {
       prompt: 'La ciega grande es 2 y alguien sube a 6. ¿A cuánto es la resubida completa más pequeña?',
@@ -897,7 +897,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       truth: 'La regla de table stakes te protege: igualas all-in con lo que tienes y todavía puedes ganar el bote principal.',
     },
     beginnerTrap: 'Tirar tus cartas por frustración cuando el jugador all-in muestra una mano fuerte. Todavía podrías ganarle al otro jugador y llevarte el bote secundario.',
-    proTip: 'Cuando un stack corto ya está all-in, cualquier apuesta nueva entre los stacks más grandes va al bote secundario. Antes de apostar, pregúntate por cuál bote estás jugando.',
+    proTip: 'Cuando un stack corto ya está all-in, cualquier apuesta adicional igualada entre los stacks más grandes va al bote secundario. Antes de apostar, pregúntate por cuál bote estás jugando.',
     quickCheck: {
       prompt: 'Pones tus últimas 8 fichas. Dos rivales ponen 20 cada uno. ¿Qué fichas puedes ganar?',
       options: [
@@ -1077,16 +1077,16 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'Antes del flop, la acción empieza a la izquierda de la ciega grande, y la ciega grande actúa al final.',
-      'En el flop, el turn y el river, la acción empieza a la izquierda del botón, y el botón actúa al final.',
+      'En una partida normal con dos ciegas, la acción antes del flop empieza a la izquierda de la ciega grande. La ciega grande cierra la primera vuelta.',
+      'En el flop, el turn y el river, la acción empieza a la izquierda del botón, y el botón actúa al final de la primera vuelta si sigue en la mano con fichas.',
       'Encuentra el botón en cuanto cae el flop para nunca actuar fuera de turno.',
     ],
     mythBuster: {
       myth: 'Quien subió antes del flop tiene que actuar primero en el flop.',
-      truth: 'El orden de acción nunca depende de quién subió. Después del flop siempre empieza con el primer jugador que sigue en la mano a la izquierda del botón.',
+      truth: 'La subida preflop no determina el orden en el flop. Después del flop siempre empieza con el primer jugador que sigue en la mano a la izquierda del botón.',
     },
-    beginnerTrap: 'Subir desde el botón antes del flop, recibir el igualar de la ciega grande y luego apostar en el flop antes de que la ciega grande haya actuado. Después del flop, la ciega grande va primero.',
-    proTip: 'Cuando estás en el botón y cae el flop, mantén las manos quietas hasta que cada jugador anterior haya pasado o apostado.',
+    beginnerTrap: 'Subir desde el botón antes del flop, ver que la ciega grande iguala y luego apostar en el flop antes de que la ciega grande haya actuado. Después del flop, la ciega grande va primero.',
+    proTip: 'Cuando estás en el botón y cae el flop, mantén las manos quietas hasta que te toque actuar.',
     quickCheck: {
       prompt: 'En una mesa de seis jugadores, todos siguen en la mano para el flop. ¿Quién actúa primero en el flop?',
       options: [
@@ -1206,7 +1206,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       },
     ],
     keyTakeaways: [
-      'El botón es el asiento más rentable: no paga ciega y actúa al final después del flop.',
+      'Con tres o más jugadores, el botón suele ser el asiento más rentable porque no paga ciega y actúa al final después del flop.',
       'Incluso los jugadores fuertes pierden fichas con el tiempo en la ciega pequeña y la ciega grande por las apuestas obligatorias y por actuar pronto.',
       'Los jugadores ganadores ganan más desde el cutoff y el botón y pierden lo menos posible en las ciegas.',
     ],
@@ -1215,7 +1215,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       truth: 'Como empiezas media ciega grande abajo en la ciega pequeña y una ciega grande completa abajo en la ciega grande, incluso los jugadores fuertes pierden fichas ahí. Ganan perdiendo menos de lo que cuestan las ciegas y ganando en posición tardía.',
     },
     beginnerTrap: 'Pelear cada ciega grande con manos débiles como reina y cinco solo para protegerla, convirtiendo un costo de 1 ciega grande en una pérdida mucho mayor.',
-    proTip: 'En la ciega pequeña actuarás primero en cada calle después del flop. Como principiante, juega menos manos desde ahí que desde el botón.',
+    proTip: 'Con tres o más jugadores, en la ciega pequeña actuarás primero en cada calle después del flop. Como principiante, juega menos manos desde ahí que desde el botón.',
     quickCheck: {
       prompt: 'El botón y la ciega grande son los únicos jugadores que ven el flop. ¿Quién actúa al final?',
       options: [
@@ -1276,7 +1276,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     ],
     mythBuster: {
       myth: 'Si una mano es lo bastante buena para jugarla en el botón, es lo bastante buena para jugarla desde cualquier asiento.',
-      truth: 'Un as y un nueve de distinto palo pueden ser una buena subida en el botón con solo dos jugadores detrás, pero desde un asiento temprano a menudo chocan con ases más fuertes en manos de los jugadores que aún deben actuar.',
+      truth: 'Un rey y un nueve de distinto palo pueden ser una buena subida en el botón con solo dos jugadores detrás, pero desde un asiento temprano a menudo chocan con reyes más fuertes en manos de los jugadores que aún deben actuar.',
     },
     beginnerTrap: 'Mirar primero tus cartas, entusiasmarte con cualquier as o cualquier rey y subir desde un asiento temprano sin notar cuántos jugadores todavía actúan detrás de ti.',
     proTip: 'Crea un hábito desde el primer día: en cada mano, encuentra el botón y di el nombre de tu asiento ("estoy under the gun", "estoy en el cutoff") antes de mirar tus cartas.',

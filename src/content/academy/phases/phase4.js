@@ -182,7 +182,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Dry flops (K-7-2 rainbow, A-8-3) have few draws, so the hand that leads now usually still leads later.',
+      'Dry flops (K-7-2 rainbow, A-8-3 rainbow) have few draws, so the hand that leads now usually still leads later.',
       'Wet flops (J-10-8 two-tone, 9-8-6 two-tone) have many draws, so many turn cards can change who is ahead.',
       'Check suits and rank gaps on every flop to tell dry from wet.',
     ],
@@ -249,7 +249,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     keyTakeaways: [
       'Paired flops are hard to hit, but a big raise there often means three of a kind or a full house.',
       'On monotone flops, two cards of the suit already make a flush; one card of the suit is a draw.',
-      'Ace-high flops suit the preflop raiser, and they turn kings or queens into medium hands.',
+      'A dry ace-high flop like A-9-4 rainbow often favors the preflop raiser. Pocket kings or queens now lose to any ace.',
     ],
     mythBuster: {
       myth: 'On a monotone flop you must bet huge with an overpair to scare away flush draws.',
@@ -311,10 +311,10 @@ export const PHASE_4_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'The player who raised before the flop has the advantage on every flop.',
-      truth: 'On low connected flops like 8-7-5 or 6-5-4, the caller holds many straights and two pairs that a tight raiser folded before the flop.',
+      truth: 'On low connected flops like 8-7-5 or 6-5-4, the big blind can have straights and two pair with hands a tight opener would usually fold.',
     },
     beginnerTrap:
-      'Firing big bets with A-K or Q-Q on 7-6-5 or 8-7-4 after raising from early position, straight into the caller’s straights and two pairs.',
+      'Firing big bets with A-K or Q-Q on 7-6-5 or 8-7-4 after raising from early position, straight into the caller’s straights and two pair.',
     proTip:
       'Ask one question on every flop: “Who has more of the very strong hands here, the raiser or the caller?” If it is the caller, check more often.',
     lingoSlugs: ['range', 'range-advantage', 'nut-advantage', 'the-nuts'],
@@ -378,7 +378,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     beginnerTrap:
       'Deciding “they must have the set” and folding top pair with a top kicker against a range that holds far more weaker kings and missed draws.',
     proTip:
-      'When you review a hand, write the opponent’s river range in three parts: hands that beat me, hands I beat, missed draws.',
+      'Group river hands by whether you win, tie or lose. Which missed draws might your opponent bluff with?',
     lingoSlugs: ['range', 'combo', 'villain', 'showdown'],
     quickCheck: {
       prompt: 'A player raises before the flop and bets on king-seven-two. What can you reasonably conclude?',
@@ -440,7 +440,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       truth: 'You learn little and pay for it. A check keeps the pot small and lets your pair win at showdown against hands you beat.',
     },
     beginnerTrap:
-      'Betting the river with a medium hand that no worse hand will call and no better hand will fold, risking extra chips against stronger hands.',
+      'Betting the river when no worse hand calls and no better hand folds risks extra chips against stronger hands.',
     proTip:
       'Before clicking Bet, say “value” or “bluff” to yourself. If neither word fits, click Check.',
     lingoSlugs: ['value-bet', 'bluff', 'showdown', 'expected-value'],
@@ -497,7 +497,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Measure bets as a share of the pot: one-third, half, two-thirds or the whole pot.',
-      `A one-third-pot bluff needs folds ${BE_THIRD} of the time; a caller needs to win ${REQ_EQ_THIRD} of the time.`,
+      `Heads up on the river without rake, a pure bluff for one third of the pot breaks even at ${BE_THIRD} folds. The caller needs ${REQ_EQ_THIRD} equity.`,
       'On dry, high flops that suit your range, a small bet often wins the pot and keeps weaker pairs paying.',
     ],
     mythBuster: {
@@ -563,7 +563,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'Betting big on wet boards is risky because you might get raised.',
-      truth: 'Betting tiny on wet boards is riskier: it gives every draw a cheap look at the next card and invites cheap raises.',
+      truth: 'A small bet gives draws a better price. With a strong hand, consider betting more if weaker hands and draws will still call.',
     },
     beginnerTrap:
       'Betting three-quarters of the pot with nothing at all, like A♠ 3♣ on J♥ 10♥ 8♠, where your opponent connects often and rarely folds.',
@@ -738,7 +738,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     keyTakeaways: [
       'The last preflop raiser can open the flop betting with a c-bet. Missing both hole-card ranks does not mean a player must fold.',
       'C-bet more freely when you act last and on flops that suit your range; be more selective when you act first.',
-      'Never c-bet every flop. Check when the board suits your opponent or several players remain.',
+      'Never c-bet every flop. Check more often when the board suits your opponent or several players remain.',
     ],
     mythBuster: {
       myth: 'If you raised before the flop, you must always bet the flop so you do not look weak.',
@@ -851,7 +851,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Bet the river for thin value when your hand beats more than half of the hands that will call.',
+      'Heads up on the river, if raises are unlikely and you beat just over half the hands that will call, consider a thin value bet.',
       'Use a modest size, about one-third to one-half of the pot, so weaker pairs can still call.',
       'Bet-fold: make the small value bet and fold if a cautious opponent raises.',
     ],
@@ -913,7 +913,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'If you bet the flop with top pair and a weak kicker, you must keep betting the turn.',
-      truth: 'Betting every street with a weak top pair mostly gets called by better top pairs and two pairs. Checking the turn keeps the pot manageable.',
+      truth: 'Betting every street with a weak top pair mostly gets called by better top pairs and two pair. Checking the turn keeps the pot manageable.',
     },
     beginnerTrap:
       'Betting three times with Q-10 on Q-8-4-2-7 against a careful player who keeps calling with K-Q, A-Q and sets.',
@@ -1032,7 +1032,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     ],
     keyTakeaways: [
       'Sort every turn: blank, high card, draw-completing card or board-pairing card.',
-      'A high card on a low flop helps the preflop raiser and is a good card to keep betting.',
+      'A high turn card after a low flop often helps the preflop raiser and is a good card to keep betting.',
       'When the turn completes a flush or straight, check more with one pair to keep the pot small.',
     ],
     mythBuster: {
@@ -1090,7 +1090,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'A semi-bluff bets a draw: it wins when the opponent folds now or when the draw hits later.',
+      'A semi-bluff can win immediately if everyone folds. If called, the draw may still improve to the winning hand.',
       `With two cards to come, a flush draw hits about ${FLUSH_FLOP_EQ} of the time and an open-ended straight draw about ${OESD_FLOP_EQ}.`,
       'Semi-bluff strong draws against players who can fold; call with weaker draws that already have a pair.',
     ],
@@ -1159,7 +1159,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       truth: 'Missed hands differ. One with the right blocker gets more folds than a random one.',
     },
     beginnerTrap:
-      'Bluffing a missed diamond draw on a quiet river and forgetting that your two diamonds remove the missed diamond draws that would have folded.',
+      'Bluffing a missed diamond draw on a quiet river and forgetting that your two diamonds remove some missed diamond draws that would have folded.',
     proTip:
       'Before a river bluff, ask: “What strong hand am I representing, and would I have played it this way on the flop and turn?” If not, check.',
     lingoSlugs: ['blocker', 'bluff', 'fold-equity', 'range'],
@@ -1292,7 +1292,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     keyTakeaways: [
       'Your turn to bet: value-bet strong hands, thin value-bet close hands that worse hands will call, check medium hands, and bluff only when the story, the opponent and the checklist all agree.',
       `Facing a bet: price = call ÷ pot after the call. ${REQ_EQ_HALF} against a half-pot bet, ${REQ_EQ_FULL_POT} against a pot-sized bet.`,
-      'Call with a bluff-catcher when draws missed and the player bluffs; fold against cautious players or when the draws came in.',
+      'Call with a bluff-catcher if the estimated fraction of bluffs exceeds the equity your call needs. Missed draws are possible bluffs.',
     ],
     mythBuster: {
       myth: 'A huge river bet must be a bluff, because a strong hand would bet small to get called.',
@@ -1301,7 +1301,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     beginnerTrap:
       'Calling big river bets after the flush completes against a cautious player “just to keep them honest.”',
     proTip:
-      'Facing a tough river bet, name three realistic bluffs your opponent could hold. If you cannot name even two, fold.',
+      'Compare likely bluff combinations with value combinations. Against a pot-sized river bet, one bluff for every two value hands breaks even with no rake.',
     lingoSlugs: ['polarized-range', 'pot-odds', 'river', 'thin-value-bet'],
     quickCheck: {
       prompt: 'There are 60 chips in the pot after a river bet. Calling costs 20. Ignoring ties and fees, how often must you win to break even?',

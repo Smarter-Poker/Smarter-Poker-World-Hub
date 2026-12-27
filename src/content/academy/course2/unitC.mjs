@@ -106,7 +106,7 @@ export const UNIT_C_LESSONS = {
     ],
     mythBuster: {
       myth: 'You should play the same way all tournament long.',
-      truth: 'The same chips are worth fewer big blinds every level. The right play changes with the stack depth.',
+      truth: 'The same chips are worth fewer big blinds when the big blind rises. The right play changes with the stack depth.',
     },
     beginnerTrap:
       'Calling too much with small pairs when the stacks leave little to win if you flop a set.',
@@ -180,9 +180,9 @@ export const UNIT_C_LESSONS = {
       truth: 'Chips you lose can drop you places, and chips you win add less money. Many calls that gain chips on average lose prize money.',
     },
     beginnerTrap:
-      'Calling the chip leader’s all in with a medium hand because it would be a call in a cash game.',
+      'Calling the chip leader’s all-in with a medium hand because it would be a call in a cash game.',
     proTip:
-      'Practise final-table spots with an ICM calculator after each tournament. Enter the real stacks and payouts from a hand you played.',
+      'Practice final-table spots with an ICM calculator after each tournament. Enter the real stacks and payouts from a hand you played.',
     lingoSlugs: ['icm', 'all-in', 'effective-stack', 'fold-equity', 'mtt'],
     actionLinks: [
       { label: 'Open the ICM Calculator', href: '/tools/icm-calculator' },
@@ -263,7 +263,7 @@ export const UNIT_C_LESSONS = {
     beginnerTrap:
       'Calling all in near a satellite bubble because the hand is strong, without checking whether you would have won a seat by folding.',
     proTip:
-      'In bounty events, the bounty only helps when you cover the player. If they cover you, losing still ends your tournament.',
+      'In bounty events, count an immediate bounty only if you can eliminate the opponent. If they have more chips, they can survive losing the hand.',
     lingoSlugs: ['icm', 'mtt', 'sng', 'all-in', 'equity'],
     actionLinks: [
       { label: 'Open the Satellite Calculator', href: '/tools/satellite-calculator' },
@@ -415,7 +415,7 @@ export const UNIT_C_LESSONS = {
     beginnerTrap:
       'Using Hold’em card counts in Omaha. With four cards in your hand, there are 45 unseen cards after the flop, not 47.',
     proTip:
-      'Practise the pot-limit count with a calculator until you can do it in your head, so you never slow the game or misstate a raise.',
+      'Practice the pot-limit count with a calculator until you can do it in your head, so you never slow the game or misstate a raise.',
     lingoSlugs: ['outs', 'equity', 'pot-odds', 'the-nuts', 'semi-bluff'],
     actionLinks: [
       { label: 'Open the PLO Bet Calculator', href: '/tools/plo-bet-calculator' },

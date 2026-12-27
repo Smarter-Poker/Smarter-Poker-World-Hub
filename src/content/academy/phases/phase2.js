@@ -181,9 +181,9 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'A c-bet comes from the last raiser before the flop. A donk bet is the caller betting first into that raiser.',
+      'A flop c-bet comes from the last raiser before the flop. A donk bet is the caller betting first into that raiser.',
       'A check-raise means checking first, then raising a bet on the same round.',
-      'A float is a call planning to bet later, a probe bet comes after the raiser checked behind, and a barrel is betting round after round.',
+      'A float is a call planning to bet later, a probe bet comes from out of position after the raiser checked back, and a barrel is betting round after round.',
     ],
     mythBuster: {
       myth: 'Every donk bet is a beginner mistake.',
@@ -246,7 +246,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Rainbow means three suits, two-tone means two of one suit, and monotone means all three of one suit.',
+      'On the flop, rainbow means three suits, two-tone means two of one suit, and monotone means all three of one suit.',
       'Dry boards have few draws, such as K-7-2 rainbow. Wet boards have many, such as J-T-8 two-tone.',
       'A cooler is two strong hands colliding. A bad beat is losing after getting your chips in as a big favorite.',
     ],
@@ -374,18 +374,18 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Facing a bet, including the big blind before the flop, one chip put out silently is a call, never a raise.',
+      'Facing a bet, including the big blind before the flop, a single oversized chip put out silently with no earlier chips in front of you is a call.',
       'To raise with one large chip, say “raise to” and the amount before moving it.',
-      'When nobody has bet yet on a round, one silent chip is a bet of that chip’s full value.',
+      'When nobody has bet yet on a round, one silent chip worth at least the minimum is a bet of that chip’s full value.',
     ],
     mythBuster: {
-      myth: 'If you silently put out a 100 chip against a bet of 5, the chip’s size makes it obvious you meant to raise.',
-      truth: 'The chip’s size makes no difference. Facing a bet of 5, a single 100 chip put out silently is a call of 5.',
+      myth: 'If you silently put out a chip worth 100 against a bet of 5, the chip’s size makes it obvious you meant to raise.',
+      truth: 'The chip’s size makes no difference. Facing a bet of 5, a single chip worth 100 put out silently is a call of 5.',
     },
     beginnerTrap:
-      'Trying to raise to 5 before the flop in a 1/2 game by silently sliding one 5 chip forward. The dealer rules it a call of 2 and hands you 3 back.',
+      'Trying to raise to 5 before the flop in a 1/2 game by silently sliding one chip worth 5 forward. The dealer rules it a call of 2 and hands you 3 back.',
     proTip:
-      'The rule can help you too: when you do want to call a bet of 15, silently putting out one 25 chip is a clean call, and the dealer makes change.',
+      'The rule can help you too: when you do want to call a bet of 15, silently putting out one chip worth 25 is a clean call, and the dealer makes change.',
     lingoSlugs: ['one-chip-rule', 'verbal-is-binding', 'big-blind', 'limp'],
     quickCheck: {
       prompt: "You face a bet of 5 and silently put out one chip worth 25. Under the usual one-chip rule, what did you do?",
@@ -435,8 +435,8 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'A string bet is adding chips in separate trips without announcing a raise first. It is not allowed and is ruled a call.',
-      'Saying “I call and raise” or “I see your bet and raise” locks you into a call, because “call” came first.',
+      'A string bet adds chips in separate motions without declaring the total first. If the first motion only calls, the extra chips cannot turn it into a raise.',
+      'Saying “I call and raise” locks you into a call, because “call” came first.',
       'Say “raise to” and the total before touching chips, or move every chip forward in one motion.',
     ],
     mythBuster: {
@@ -444,7 +444,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       truth: 'That line comes from films. In a real cardroom your first clear action word, “call,” is your action, and the raise is not allowed.',
     },
     beginnerTrap:
-      'Grabbing a handful of chips, dropping 10 on the table and then going back for 15 more without speaking. The dealer pushes the second handful back and rules a call.',
+      'Facing 10, grabbing a handful of chips, dropping 10 on the table and then going back for 15 more without speaking. The dealer pushes the second handful back and rules a call.',
     proTip:
       'For your first live sessions, make “words first, chips second” your routine on every raise. It prevents both string bets and one-chip mistakes.',
     lingoSlugs: ['string-bet', 'verbal-is-binding', 'one-chip-rule', 'splashing-the-pot'],
@@ -564,7 +564,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'If the dealer accidentally sweeps my unprotected cards into the muck, the floor will rebuild my hand or refund my bets.',
-      truth: 'Cardroom rules make protecting your hand the player’s responsibility. Once your cards are mixed into the muck, the hand is dead and your chips stay in the pot.',
+      truth: 'Cardroom rules make protecting your hand the player’s responsibility. If your cards can no longer be identified, your hand is dead. Matched chips stay in the pot, and any uncalled portion of your bet comes back to you.',
     },
     beginnerTrap:
       'Sitting right next to the dealer with your cards pushed out toward the middle. A quick sweep between betting rounds can pick them up in half a second.',
@@ -633,7 +633,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'At showdown, the last river bettor or raiser shows first. If the river was checked through, the first player clockwise from the button shows first.',
+      'At a non-all-in showdown, the last river bettor or raiser shows first. If the river was checked through, the first remaining player clockwise from the button shows first.',
       'Cards speak: table both cards face up and let the dealer read them. Do not throw your hand away until you are sure it lost.',
       'Show one, show all means no private peeks. Big chips in front means your largest chips stay visible.',
     ],
@@ -764,7 +764,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       truth: 'Splashing the pot slows the game, because the dealer has to stop and recount the pot to confirm what you put in.',
     },
     beginnerTrap:
-      'Taking 20 seconds to call an all-in when you hold the nuts. Opponents will see it as a slowroll, even if you were only nervous.',
+      'Deliberately delaying a call with the nuts on the river when you are last to act and face an all-in. That delay creates false hope for your opponent.',
     proTip:
       'At showdown, turn your cards face up next to your chips with a friendly nod. Quick, gracious winners are welcome at any table.',
     lingoSlugs: ['slowroll', 'splashing-the-pot', 'rabbit-hunting', 'showdown'],
@@ -817,7 +817,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Never throw your cards away until an opponent actually shows a better hand or the pot is pushed to you.',
+      'At showdown, keep your cards for every pot you can contest. For a single pot, never throw your cards away until an opponent actually shows a better hand or the pot is pushed to you.',
       'When chip movements or words are unclear, wait for the dealer to confirm the action before reacting.',
       'Ask how the house fee works before playing in a private game, and calmly ask for the floor in any dispute.',
     ],
@@ -939,7 +939,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     keyTakeaways: [
       'Read the turn indicator and the amount before pressing a button.',
       'Save your time bank for genuinely hard decisions, and never type about live hands in chat.',
-      'Advance “Fold” is a safe shortcut. “Call Any” can call off your whole stack.',
+      'Use advance “Fold” only if you intend to fold regardless of the action. “Call Any” can call off your whole stack.',
     ],
     mythBuster: {
       myth: 'Letting the clock run down on every decision online makes you look clever.',
@@ -1230,13 +1230,13 @@ export const PHASE_2_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Straddling is optional, and it is fine to decline while you learn.',
+      'In a game with a voluntary straddle, posting it is optional, and it is fine to decline while you learn.',
       'When chopping the blinds, be consistent: always chop or never chop.',
-      'Running it twice splits the same pot across two runs. Bomb pots put every player in the flop, where one pair rarely holds up.',
+      'Running it twice splits the same pot across two runs. In a Hold’em bomb pot all participants see the flop. One pair is vulnerable against a large field.',
     ],
     mythBuster: {
       myth: 'Running it twice helps the player who is behind and hurts the player who is ahead.',
-      truth: 'Over many hands, running it twice gives each player the same average share of the pot as running it once. It only reduces the swings.',
+      truth: 'With no extra fees, running it twice gives each player the same average share of the pot as running it once. It only reduces the swings.',
     },
     beginnerTrap:
       'Putting your whole stack in with top pair in an eight-player bomb pot. Seven opponents hold 14 hidden cards, and one of them often has two pair, a set or a straight.',
@@ -1309,7 +1309,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'Facing a raise to 6 always costs 6 more to call.',
-      truth: 'Chips already posted on this round count toward the call.',
+      truth: 'Live blinds and bets already made on this street count toward the call.',
     },
     beginnerTrap:
       'Acting while the player ahead of you is still deciding can give away information.',
