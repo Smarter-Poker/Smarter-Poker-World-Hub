@@ -53,3 +53,10 @@ file hash. The history entry was added only after
 `SELECT version, name FROM supabase_migrations.schema_migrations WHERE version = '20261227173917'`
 returned that row. The kit law now refuses a tree that ships the migration
 without that record.
+
+The description-length law only scans pages the sitemap offers. Adding
+`/diamonds`, `/diamonds-terms`, and `/offerwall-disclosure` to the sitemap
+made three short descriptions fail. `/diamonds-terms` already shipped 82
+characters while it was absent from the sitemap. The three descriptions
+now meet the 110-character floor, and the review-page law refuses a
+shorter one.

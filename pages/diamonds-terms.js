@@ -11,7 +11,7 @@ export default function DiamondsTermsPage() {
     <>
       <SEOHead
         title="Diamonds Terms"
-        description="Diamonds Holds, Reversals, No Cash Value, And Fraud Enforcement For Earn Diamonds."
+        description="Diamonds Holds, Reversals, No Cash Value, And Fraud Enforcement For Earn Diamonds. A Reward Of 5,000 Or More Waits Seven Days."
         canonical="/diamonds-terms"
       />
       <div style={styles.container}>

@@ -34,3 +34,12 @@ The evidence table was installed, and CHECK 17 would have passed, but
 shared-schema lineage admits a new migration only after
 `installed-after-baseline.json` records the production version. The first
 push omitted that record. The history entry is now required by the kit law.
+
+## Sitemap descriptions
+
+The description-length law scans only sitemap pages. `/diamonds-terms`
+already had an 82-character description and was not in the sitemap, so
+the law never measured it. Adding the three review routes to the sitemap
+without lengthening those descriptions failed `Safety: tests 2/2`. The
+descriptions now meet the 110-character floor, and the review-page law
+measures them.

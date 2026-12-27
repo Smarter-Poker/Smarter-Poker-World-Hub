@@ -30,6 +30,14 @@ test('reviewer pages exist and name no cash value, tracking, and native-app hidi
   assert.match(read('pages/sitemap.xml.js'), /\/offerwall-disclosure/);
   assert.match(read('docs/app-store/REVIEW-PREP.md'), /smarter\.poker\/privacy/);
   assert.match(read('docs/app-store/SCREENSHOTS.md'), /Do not screenshot localhost/);
+  // Putting a review page in the sitemap makes the 110-character description
+  // law apply. /diamonds-terms already shipped 82 characters while it was
+  // absent from the sitemap, so adding the route without lengthening the
+  // description failed Safety: tests 2/2.
+  for (const file of ['pages/diamonds.js', 'pages/diamonds-terms.js', 'pages/offerwall-disclosure.js']) {
+    const description = read(file).match(/<SEOHead[\s\S]{0,900}?\bdescription="([^"]+)"/)?.[1] || '';
+    assert.ok(description.length >= 110, `${file} description is ${description.length} characters`);
+  }
 });
 
 test('store-safe mode still hides install offers, including when targeting is known', () => {

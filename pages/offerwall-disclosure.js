@@ -10,7 +10,7 @@ export default function OfferwallDisclosurePage() {
     <>
       <SEOHead
         title="Offerwall Disclosure"
-        description="How Smarter.Poker Lists Partner Offers, What Partners Receive, And What The Native App Hides."
+        description="How Smarter.Poker Lists Partner Offers, What Partners Receive, And What The Native App Hides. Unknown Country Or Device Stays Hidden."
         canonical="/offerwall-disclosure"
       />
       <div style={styles.container}>

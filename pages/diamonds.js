@@ -10,7 +10,7 @@ export default function DiamondsExplanationPage() {
     <>
       <SEOHead
         title="Diamonds"
-        description="Diamonds Are Play Money With No Cash Value. 100 Diamonds Equal $1.00 Of Partner Reward Accounting."
+        description="Diamonds Are Play Money With No Cash Value. 100 Diamonds Equal $1.00 Of Partner Reward Accounting, And They Cannot Be Cashed Out."
         canonical="/diamonds"
       />
       <div style={styles.container}>
