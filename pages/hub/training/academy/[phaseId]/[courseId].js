@@ -138,7 +138,7 @@ const PHASE5_GOAL_TRACK_COACHING = Object.freeze({
     badge: 'Live Casino Cash Focus · Days 26-30',
     headline: 'Apply Phase 5 Exploits & Table Discipline To Live 1/2 & 1/3 Cash',
     detail:
-      'Prioritize Exploiting Loose-Passive Calling Stations With Thick Value Bets, Protecting Your Cards At Showdown, And Honoring Your 3-Buy-In Session Stop-Loss.',
+      'Practice Value Betting Against Frequent Callers, Protect Your Cards And Stop At Your Personal Time Or Loss Limit.',
     ctaHref: '/hub/poker-near-me/lobby',
     ctaLabel: 'Explore Live Rooms Near Me',
   },

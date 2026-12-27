@@ -216,61 +216,40 @@ function describeHand(code, seatConfig) {
   let dominanceNote = '';
 
   if (type === 'pair') {
-    if (r1Idx <= 4) {
-      playability = 'Monster made hand preflop with top-pair or overpair dominance on most flops.';
-      dominanceNote = 'Low reverse implied odds - you dominate smaller pairs and single-pair hands.';
-    } else {
-      playability = 'Classic set-mining pocket pair. Flops a concealed three-of-a-kind about 1 in 8.5 times.';
-      dominanceNote = 'Play cautiously if you miss your set; avoid paying off three streets with an underpair.';
-    }
+    playability = r1Idx <= 4
+      ? 'You start with a high pair. It is an overpair when every board card is lower.'
+      : 'A pocket pair flops at least one more card of its rank about once in 8.5 flops.';
+    dominanceNote = 'A higher pocket pair starts ahead. Overcards on the board can also give an opponent a higher pair.';
   } else if (type === 'suited') {
     if (r1 === 'A') {
-      playability = 'Nut flush potential plus top-pair value. Suited wheel Aces (A5s-A2s) also make disguised straights.';
-      dominanceNote =
-        r2Idx <= 4
-          ? 'Strong kicker reduces domination risk even against tight ranges.'
-          : 'When you pair your Ace without a flush draw, exercise pot control against stronger Ace kickers.';
-    } else if (gap <= 2 && r1Idx <= 9) {
-      playability = 'High-visibility suited connector/gapper that makes disguised straights, flushes, and combo draws.';
-      dominanceNote = 'Rarely dominated when it hits strong two-pair+ hands; shines most in position.';
-    } else if (r1Idx <= 2) {
-      playability = 'Suited high card with flush equity and top-pair upside in late position.';
-      dominanceNote =
-        r2Idx >= 6
-          ? 'Watch for kicker domination if you flop top pair against early-position openers.'
-          : 'Solid broadway playability across dry and connected textures.';
+      playability = 'You can make the nut flush. A suited wheel ace (A5s through A2s) can also use both cards in a five-high straight.';
+      dominanceNote = r2 === 'K'
+        ? 'You have the best kicker when you pair your ace, but one pair can still lose.'
+        : 'Pairing your ace can be costly against a stronger ace.';
     } else {
-      playability = 'Speculative suited holding that relies heavily on fold equity and flush draws.';
-      dominanceNote = 'Weak high-card value means you mostly fold unless stealing from the Button.';
+      playability = gap <= 2
+        ? 'These suited ranks can work together in straights, flushes and combination draws.'
+        : 'These cards can make a flush. The gap between them limits the straights you can make using both.';
+      dominanceNote = 'A higher flush can beat you. If you make one pair, compare your kicker with the hands likely to call.';
     }
+  } else if (r2Idx <= 4) {
+    playability = 'Two high cards can make top pair or a Broadway straight. You need four cards of one suit on the board to make a flush using one hole card.';
+    dominanceNote = code === 'AKo'
+      ? 'Ace-king dominates weaker aces and kings but starts unpaired.'
+      : 'A tight reraiser may share one of your ranks and have a stronger kicker.';
+  } else if (r1 === 'A') {
+    playability = 'An offsuit ace can make an ace-high flush when four cards of its suit land on the board.';
+    dominanceNote = 'A stronger ace can win a big pot when you both flop top pair.';
   } else {
-    // Offsuit
-    if (r1Idx <= 1 && r2Idx <= 3) {
-      playability = 'Premium offsuit broadway that flops strong top pairs with commanding kickers.';
-      dominanceNote =
-        code === 'AKo'
-          ? 'Dominates AQ, AJ, KQ, and every weaker Ace or King.'
-          : 'Strong open everywhere, but tighten up when facing early-position 3-bets (AK/AQ domination).';
-    } else if (r1 === 'A' && r2Idx >= 5) {
-      playability = 'Offsuit weak Ace - zero flush potential and vulnerable kicker.';
-      dominanceNote =
-        'High Reverse Implied Odds! Hitting an Ace often loses big pots to AK, AQ, AJ, AT, or A9.';
-    } else if (r1Idx <= 3 && r2Idx >= 5) {
-      playability = 'Classic dominated offsuit trap hand (big card + weak kicker, no suitedness).';
-      dominanceNote =
-        'Severe Reverse Implied Odds: when you pair your high card, opponents who continue frequently hold a better kicker.';
-    } else if (gap === 1 && r1Idx <= 6) {
-      playability = 'Offsuit connector with straight potential, playable mainly in late position steals.';
-      dominanceNote = 'Without flush equity, realization drops steeply out of position.';
-    } else {
-      playability = 'Disconnected offsuit trash with poor equity realization and almost no nutted potential.';
-      dominanceNote = 'Instant disciplined fold from every seat - saving chips preflop is pure profit.';
-    }
+    playability = gap <= 4
+      ? 'Both hole cards can play in a straight. Making a flush with one requires four board cards of its suit.'
+      : 'These ranks are too far apart to play together in a straight. You can still make a straight using one hole card.';
+    dominanceNote = 'A weak kicker can leave you paying off a better pair even when you hit the flop.';
   }
 
   const openReason = isOpen
-    ? `OPENS from ${seatConfig.id}: Enough raw equity, playability, and fold equity against the remaining seats behind you.`
-    : `FOLDS from ${seatConfig.id}: Too many players left to act behind you, raising the risk of facing 3-bets or playing a dominated hand out of position.`;
+    ? `This chart opens ${code} from ${seatConfig.id}. A raise can win the blinds or build a pot if someone calls.`
+    : `This chart folds ${code} from ${seatConfig.id}. Consider how often a caller or reraiser could leave you with a second-best hand.`;
 
   return {
     code,
@@ -322,7 +301,7 @@ const QUIZ_HANDS = [
     ],
     context: '6-Max Cash · Folded to you - how playable is JTs?',
     correct: 'open',
-    dominatedBy: ['Rarely dominated when making straights & flushes'],
+    dominatedBy: ['Higher flushes and higher straights'],
     headline: 'Premier Suited Connector - Open From All Seats',
     explanation:
       'J-T suited can make straights using both cards and can flop a flush draw. A higher flush is still a risk when several players see the flop.',
@@ -350,7 +329,7 @@ const QUIZ_HANDS = [
     ],
     context: '6-Max Cash · Folded to you - classify pocket sevens.',
     correct: 'open',
-    dominatedBy: ['Overpairs (88-AA) if you miss your set'],
+    dominatedBy: ['Higher pocket pairs (88–AA)'],
     headline: 'Reliable Open & Set-Mining Powerhouse',
     explanation:
       'This chart opens sevens from every listed seat. Flopping a set can pay well against a strong pair, though most flops miss your set.',
@@ -364,8 +343,8 @@ const QUIZ_HANDS = [
     ],
     context: '6-Max Cash · Folded to you - classify Big Slick suited.',
     correct: 'open',
-    dominatedBy: ['None (only AA/KK are ahead preflop)'],
-    headline: 'Tier 1 Premium - You Are The Dominator',
+    dominatedBy: ['AA and KK dominate you. Other pocket pairs such as QQ can also be favorites.'],
+    headline: 'Premium Suited Broadway',
     explanation:
       'A-K suited can dominate A-Q and K-Q. It can also make Broadway or the nut flush. It starts as ace-high and can still miss the flop.',
   },
@@ -392,7 +371,7 @@ const QUIZ_HANDS = [
     ],
     context: '6-Max Cash · Folded to you - where does 87s shine best?',
     correct: 'late',
-    dominatedBy: ['Larger flushes if board runs out 4-to-a-suit'],
+    dominatedBy: ['Higher flushes, even with only three cards of your suit on the board'],
     headline: 'Middle-To-Late Speculative Gem (Fold UTG)',
     explanation:
       'This chart adds 8-7 suited in the hijack. Fewer players remain behind you than under the gun. You can make a straight or flush, but a higher flush can still beat you.',
@@ -421,7 +400,7 @@ const QUIZ_HANDS = [
     context: '6-Max Cash · Folded to you - classify 84 offsuit.',
     correct: 'fold',
     dominatedBy: ['Every stronger 8x, overpairs, and virtually any calling range'],
-    headline: 'Zero-Playability Trash - Instant Fold',
+    headline: 'Fold In Every Listed Seat',
     explanation:
       '8-4 offsuit needs all three missing ranks to make a straight using both cards. A single pair often has a weak kicker.',
   },
@@ -431,13 +410,13 @@ const QUIZ_OPTIONS = [
   {
     id: 'open',
     label: 'Open / Playable',
-    sub: 'Strong enough to open across seats',
+    sub: 'Open in every listed seat',
     color: '#4ADE80',
   },
   {
     id: 'late',
-    label: 'Late Position Only',
-    sub: 'Fold early; open CO / BTN',
+    label: 'Open From Selected Seats',
+    sub: 'Fold UTG, open from at least one other seat',
     color: '#38BDF8',
   },
   {
@@ -492,19 +471,19 @@ export function getSnapDrillOptions(seatId) {
   const openRaiseOpt = {
     id: 'open_raise',
     label: 'Open Raise 2.5x-3x',
-    sub: 'Profitable First-In Raise From This Seat',
+    sub: 'Open From This Seat In The Practice Chart',
     color: '#4ADE80',
   };
   const foldCleanlyOpt = {
     id: 'fold_cleanly',
     label: 'Fold Cleanly',
-    sub: 'Unprofitable Trash Or Dominated Trap From Every Seat',
+    sub: 'Fold From Every Seat In The Chart',
     color: '#F87171',
   };
   const limpTrapOpt = {
     id: 'limp_trap',
     label: 'Limp In (Trap!)',
-    sub: 'Call 1 Big Blind And Hope To Flop Well',
+    sub: seatId === 'SB' ? 'Complete To 1 BB' : 'Call 1 BB',
     color: '#60A5FA',
   };
 
@@ -516,8 +495,8 @@ export function getSnapDrillOptions(seatId) {
     seatId === 'CO'
       ? {
           id: 'late_only',
-          label: 'Button-Only Open - Fold From CO And Earlier',
-          sub: 'Playable On BTN / SB Only - Too Loose From CO And Earlier',
+          label: 'Fold Here And Open From The Button',
+          sub: 'May Also Open From The Small Blind',
           color: '#38BDF8',
         }
       : seatId === 'SB'
@@ -529,8 +508,8 @@ export function getSnapDrillOptions(seatId) {
         }
       : {
           id: 'late_only',
-          label: 'Open Raise Only In Late Position / Fold Here',
-          sub: 'Playable On CO, BTN, Or SB - Fold From Earlier Seats',
+          label: 'Fold Here And Open From Another Seat',
+          sub: 'At Least One Other Seat Opens This Hand',
           color: '#38BDF8',
         };
 
@@ -605,7 +584,7 @@ const FACING_RAISE_SPOTS = [
     ],
     context: '100 BB 6-Max Cash · BTN opens to 2.5 BB · SB folds · Action closes on you in the Big Blind.',
     correct: 'call',
-    headline: 'Profitable Big Blind Defense Call',
+    headline: 'Defend The Big Blind By Calling',
     explanation:
       'Calling 1.5 BB from the big blind closes the action and makes a 5.5 BB pot before rake. A suited connector can make straights and flushes against a wide button range.',
   },
@@ -717,7 +696,7 @@ const FACING_RAISE_SPOTS = [
     ],
     context: '100 BB 6-Max Cash · CO opens to 2.5 BB · BTN and SB fold · Action is on you in the Big Blind.',
     correct: '3bet',
-    headline: 'Never Slow-Play AKo Out Of Position',
+    headline: 'Three-Bet AKo Out Of Position Here',
     explanation:
       'Against this cutoff open, a three-bet to around 11 BB can build a pot with A-K offsuit while weaker aces and kings may still call.',
   },
@@ -793,7 +772,7 @@ function dealSnapDrillHand(roundNum = 1) {
     headline = `Clean Open Raise From ${seatCfg.id} (${details.tierInfo.tier})`;
   } else if (correct === 'late_only') {
     if (seatCfg.id === 'CO') {
-      headline = `Button-Only Open - Fold From CO And Earlier (Save ${code} For ${openSeats.join(' / ')})`;
+      headline = `Fold Here And Open From The Button (Save ${code} For ${openSeats.join(' / ')})`;
     } else if (seatCfg.id === 'SB') {
       headline = `Button-Only Open - Too Loose From SB Without Ante (Save ${code} For ${openSeats.join(' / ')})`;
     } else {
@@ -2383,7 +2362,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   style={{ color: '#00D4FF', borderColor: 'rgba(0, 212, 255, 0.4)' }}
                 >
                   <Zap size={14} />
-                  {countLabel(snapRound, 'Hand')} - All 169 Combos
+                  {countLabel(snapRound, 'Hand')} - All 169 Hand Classes
                 </span>
                 <span
                   className="sp-hm-stat-pill"
@@ -2443,7 +2422,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   letterSpacing: '0.06em',
                 }}
               >
-                6-Max Cash - Folded To You In {snapSpot.seatCfg.label} ({snapSpot.seatCfg.subtitle})
+                6-Max Cash · {snapSpot.seatCfg.id === 'UTG' ? 'First To Act' : 'Folded To You'} · {snapSpot.seatCfg.label} ({snapSpot.seatCfg.subtitle})
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
@@ -2473,7 +2452,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                 {snapSpot.code} From {snapSpot.seatCfg.label}
               </div>
               <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
-                Pick The Clean Beginner Preflop Decision Against Standard 6-Max Ranges:
+                Which Action Matches The Six-Max Practice Chart?
               </div>
             </div>
 
@@ -2567,7 +2546,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
 
                 <p style={{ margin: '0 0 8px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {snapChoice === 'limp_trap'
-                    ? `Never open-limp first in! Limping sacrifices fold equity and invites multiway pots out of position. ${snapSpot.details.openReason}`
+                    ? `This practice chart uses a raise-or-fold strategy. Limping gives up the chance to win the blinds immediately. ${snapSpot.details.openReason}`
                     : snapSpot.details.openReason}
                 </p>
 

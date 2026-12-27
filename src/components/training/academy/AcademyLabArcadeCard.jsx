@@ -29,7 +29,7 @@ const BONUS_VARIANT_LAB = Object.freeze({
   phaseLabel: 'Phase 5 · Course 5.4 Graduate Bonus',
   title: 'PLO 2-Card Trap & Bomb Pot Lab',
   description:
-    'Spot The Exact 2-From-Hand Omaha Rule, Avoid 1-Card Flush Hallucinations, And Navigate Double-Board Bomb Pot Traps.',
+    'Use Exactly Two Hole Cards And Three Board Cards In Omaha. Check Each Board Separately In A Double-Board Bomb Pot.',
   href: '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
 });
 

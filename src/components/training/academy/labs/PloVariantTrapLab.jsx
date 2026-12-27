@@ -128,7 +128,7 @@ export const PLO_TRAP_SPOTS = [
   },
   {
     id: 'plo-four-hearts-in-hand',
-    tag: '4-Suit Hand Trap',
+    tag: 'Four Cards Of One Suit',
     title: 'Four Hearts In Hand On A 2-Heart Board',
     hero: [
       { rank: 'A', suit: 'h' },
@@ -658,7 +658,7 @@ export default function PloVariantTrapLab({
                 PLO 2-Card Traps, Bomb Pots &amp; Straddles
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
-                Master The Exact 2-Card PLO Law And Club Arena Live Variants Before Stepping Into Action.
+                Learn The Two-Hole-Card Rule In Omaha And Club Arena Live Variants Before Stepping Into Action.
               </p>
             </div>
           </div>
@@ -1177,7 +1177,7 @@ export default function PloVariantTrapLab({
                     <XCircle size={18} color="#F87171" />
                   )}
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
-                    {varChoice === varSpot.correctId ? 'Optimal Variant Adjustment!' : 'Review The Variant Edge:'}
+                    {varChoice === varSpot.correctId ? 'Correct Variant Read!' : 'Review The Variant Edge:'}
                   </strong>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
@@ -1233,7 +1233,7 @@ export default function PloVariantTrapLab({
               Bomb Pots, Straddles &amp; Run-It-Twice Ready
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Recalculate Effective BB Depth Under Live Straddles, And Use Run-It-Twice To Smooth Variance.
+              You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Measure Stack Depth In Live Straddles, And Use Run-It-Twice To Smooth Variance.
             </p>
             <button
               type="button"

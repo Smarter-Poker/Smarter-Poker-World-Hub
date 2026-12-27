@@ -47,7 +47,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
             letterSpacing: '0.07em',
           }}
         >
-          Always Free · One-Of-A-Kind Interactive Curriculum · Play-Credit Only
+          Free Interactive Lessons · Play Credits Only
         </div>
         <h2
           id="academy-syllabus-directory-heading"
@@ -56,9 +56,8 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           Complete 30-Day Poker Academy Syllabus, Live Cardroom Guide &amp; Course Directory
         </h2>
         <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.6 }}>
-          Smarter.Poker Poker Academy Is A One-Of-A-Kind, 100% Always-Free Interactive 30-Day Texas
-          Holdem Course Available Nowhere Else Online. It Pairs 5 Progressive Phases, 20 Structured
-          Courses, 100 Bite-Sized Micro-Lessons, And 10 Hands-On Skill Labs With{' '}
+          Learn Texas Hold’em In The Free 30-Day Poker Academy. The Five Phases Include 20 Courses,
+          100 Lessons And 10 Practice Labs. You Can Also Explore{' '}
           <Link href="/hub/training/academy/felt-lab" style={{ color: '#38BDF8', fontWeight: 700 }}>
             The Felt Lab Playable 6-Max Coaching Table
           </Link>
@@ -66,12 +65,11 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           <Link href="/hub/poker-academy/lingo" style={{ color: '#38BDF8', fontWeight: 700 }}>
             {academyCounts.glossary}-Term Bilingual English And Spanish Poker Lingo Dictionary
           </Link>
-          , The{' '}
+          , And The{' '}
           <Link href="/hub/poker-academy/lessons" style={{ color: '#38BDF8', fontWeight: 700 }}>
             20 Free Beginner Lessons On How To Play Poker
           </Link>
-          , {academyCounts.official} Official Questions And {academyCounts.diagnostic} Optional Diagnostic Questions, And A Verifiable Graduate Diploma With Zero Paywalls
-          And Zero Real-Money Gambling.
+          . The Academy Includes {academyCounts.official} Official Questions And {academyCounts.diagnostic} Optional Diagnostic Questions. Graduates Can Share A Verifiable Diploma.
         </p>
       </div>
 
@@ -144,7 +142,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
             color: '#86DAFF',
           }}
         >
-          Why Poker Academy Is Unique Online, Sample Practice Problems, Regional Guides &amp; FAQ
+          Academy Features, Sample Practice Problems, Regional Guides &amp; FAQ
         </summary>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, paddingTop: 12 }}>
@@ -190,7 +188,7 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           {sampleProblems.length > 0 && (
             <div id="academy-practice-problems" style={{ display: 'grid', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
-                Sample Server-Graded Practice Problems (1 Per Phase)
+                Sample Questions With Answers (1 Per Phase)
               </h3>
               {sampleProblems.map((prob) => (
                 <div

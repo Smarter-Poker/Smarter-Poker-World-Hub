@@ -987,9 +987,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByRole('tab', { name: 'Showdown' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(equityTab).toBeFocused();
-    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator/i).first()).toBeVisible({
+    await expect(page.getByText(/Heads-Up Hold’em Equity Calculator/i).first()).toBeVisible({
       timeout: 10000,
     });
+    await expect(page.getByText('Exact (990 Runouts)', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Preflop (0)', exact: true }).click();
+    await expect(page.getByText('1,000-Runout Estimate', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /Pocket Cheat Sheet/i })).toBeFocused();
 
@@ -1612,10 +1615,10 @@ test.describe('First table touch path', () => {
     await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
     await expect(page.getByRole('article', { name: 'Assessment' })).toHaveCount(0);
     await gotoReady(page, BASE + '/hub/poker-academy');
-    const jump = page.getByRole('region', { name: 'Jump To Page' });
-    await jump.getByLabel('Page Number').fill('20');
+    const jump = page.getByRole('region', { name: 'Jump To Lesson' });
+    await jump.getByLabel('Lesson Number').fill('20');
     await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeDisabled();
-    await jump.getByLabel('Page Number').press('Enter');
+    await jump.getByLabel('Lesson Number').press('Enter');
     await expect(page).toHaveURL(BASE + '/hub/poker-academy');
     expect(completions).toEqual([]);
   });

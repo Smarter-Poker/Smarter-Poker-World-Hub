@@ -16,7 +16,7 @@ export const HAND_RANKINGS = Object.freeze([
   { rank: 7, name: 'Three Of A Kind', example: '9♠ 9♥ 9♦ A♣ J♠', note: 'Set (pocket pair) or Trips (board pair).' },
   { rank: 8, name: 'Two Pair', example: 'A♠ A♣ T♥ T♦ K♠', note: 'Highest pair wins; then 2nd pair; then kicker.' },
   { rank: 9, name: 'One Pair', example: 'J♥ J♣ A♠ 9♦ 4♣', note: '3 kickers play; never forget your kicker.' },
-  { rank: 10, name: 'High Card', example: 'A♠ K♦ 9♣ 6♥ 2♠', note: 'No pair; compare highest card down to 5th.' },
+  { rank: 10, name: 'High Card', example: 'A♠ K♦ 9♣ 6♥ 2♠', note: 'No pair, straight or flush. Compare ranks from highest to lowest.' },
 ]);
 
 export const HAND_LADDER = HAND_RANKINGS;
@@ -41,7 +41,7 @@ export const OUTS_ROWS = Object.freeze([
   { draw: 'Pocket Pair To Set', outs: 2 },
   { draw: 'Gutshot Straight Draw', outs: 4 },
   { draw: 'Two Overcards', outs: 6 },
-  { draw: 'Open-Ended Straight (OESD)', outs: 8 },
+  { draw: 'Open-Ended Straight Draw (OESD)', outs: 8 },
   { draw: 'Flush Draw', outs: 9 },
   { draw: 'Flush + Gutshot Combo', outs: 12 },
   { draw: 'Flush + OESD Monster Draw', outs: 15 },
@@ -54,15 +54,15 @@ export const MATH_SHORTCUTS = Object.freeze({
 });
 
 export const ETIQUETTE_RULES = Object.freeze([
-  'One-Chip Rule: Silently tossing ONE oversized chip facing a bet is ALWAYS a Call - say "Raise" first.',
+  'One-Chip Rule: Facing a bet with no chips already in this round, one silent oversized chip calls. Announce a raise first.',
   'No String Bets: Announce your raise amount verbally OR move all chips in ONE continuous motion.',
   'Verbal Is Binding: Saying "Call", "Raise", or "All-In" in turn locks your action immediately.',
   'Act In Turn: Never fold, check, or gesture before the action reaches your seat.',
   'Protect Your Cards: Keep your cards visible and protected. If swept away, they must be clearly identifiable to be recovered.',
   'One Player To A Hand: Never discuss folded cards, react to the board, or advise anyone mid-hand.',
-  'Showdown Order: Last river aggressor shows first; if checked down, left of the Button shows first.',
+  'Showdown Order: If nobody is all-in, the last river bettor or raiser shows first. If the river checks through, start with the first remaining player left of the button.',
   'No Slowrolling: Flip winning hands promptly at showdown - stalling to tease is bad form.',
-  'Big Chips In Front: Always keep your highest-denomination chips visible at the front of your stack.',
+  'Big Chips Visible: Keep large denominations clearly visible and identifiable, for example in front.',
   'When In Doubt, Call Floor: Stay calm and ask the dealer to call the Floor Director for any rule dispute.',
 ]);
 
@@ -70,7 +70,7 @@ export const ETIQUETTE_LAWS = ETIQUETTE_RULES;
 
 export const TOP_FIVE_TDA = Object.freeze([
   { title: '1. Verbal Is Binding', detail: 'In-turn words ("Call", "Raise", "All-In") lock your action immediately.' },
-  { title: '2. One-Chip Rule', detail: 'One silent oversized chip facing a bet is always a Call - announce "Raise" first.' },
+  { title: '2. One-Chip Rule', detail: 'Facing a bet with no chips in this round, a silent oversized chip calls. Announce a raise first.' },
   { title: '3. No String Bets', detail: 'Declare your total verbally OR push all chips in one single forward motion.' },
   { title: '4. Protect Your Cards', detail: 'Protect your cards with a chip. Call the floor immediately if they are swept away.' },
   { title: '5. One Player To A Hand', detail: 'Never coach, react to the board, or discuss folded cards during live action.' },
@@ -87,7 +87,7 @@ export const TRICKY_SHOWDOWNS = Object.freeze([
     id: 'two-pair-kicker',
     label: 'Two Pair Kicker',
     verdict: 'Best 5th Card Kicker Wins',
-    explanation: 'Holdem uses the best 5 cards. If both players share the same Two Pair (e.g. A-A-T-T), the highest 5th card breaks the tie - or splits if the board holds the highest 5th card.',
+    explanation: 'In Hold’em, compare the higher pair first, then the lower pair. If both pairs match, compare kickers. Equal kicker ranks split the pot.',
   },
   {
     id: 'wheel-straight',
@@ -194,7 +194,7 @@ export const POSITION_CHEAT_ROWS = Object.freeze([
   { seat: 'UTG (Under The Gun)', open: 'About 15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
   { seat: 'HJ / MP (Hijack / Middle)', open: 'About 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
   { seat: 'CO (Cutoff)', open: 'About 28%', note: 'Second-best seat. Only the Button has position on you.' },
-  { seat: 'BTN (Dealer Button)', open: 'About 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
+  { seat: 'BTN (Dealer Button)', open: 'About 42%+', note: 'Acts last on the first pass of each postflop street when still in the hand.' },
   { seat: 'SB (Small Blind)', open: 'Raise Or Fold', note: 'At a full table the small blind acts first after the flop if still in.' },
-  { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
+  { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Your posted blind counts toward a call. If everyone folds, you win a walk.' },
 ]);

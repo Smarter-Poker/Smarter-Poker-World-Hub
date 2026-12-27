@@ -2,7 +2,7 @@
  * VillainStoryLab.jsx
  * ===========================================================================
  * Interactive 3-Street Hand-Reading Lab:
- * "Does Villain Story Make Sense? 3-Street Range-Narrowing Lab"
+ * "Does The Opponent’s Story Make Sense? 3-Street Range-Narrowing Lab"
  *
  * Teaches beginners how to connect Preflop -> Flop -> Turn -> River into one
  * coherent story using a live Villain Range Funnel Bar on the 1:1 Club Arena
@@ -53,12 +53,12 @@ export const STORY_VERDICT_OPTIONS = Object.freeze([
   {
     id: 'hero_call',
     label: 'Story Does Not Add Up (Hero Call)',
-    shortHint: 'Villain capped strong value earlier and reps an inconsistent river bomb.',
+    shortHint: 'The price and past bluffs make a call worth considering.',
   },
   {
     id: 'value_raise',
     label: 'Capped Story (Value Bet / Raise)',
-    shortHint: 'Passive checks capped Villain at medium showdown hands you crush.',
+    shortHint: 'Weaker hands may call a value bet. A trap is still possible.',
   },
 ]);
 
@@ -192,7 +192,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     correctId: 'value_heavy',
     explanation:
       'The king improves A-K to top pair and K-Q to two pair. J-T and A-J can miss straight draws, but there was no flush draw on the turn. Against a tight opener who rarely bluffs the river, fold second pair.',
-    keyTell: 'Respect triple barrels from tight early-position ranges on dry boards where natural draws do not exist.',
+    keyTell: 'A tight player can miss a straight draw here. Weigh those bluffs against the strong hands that would bet all three streets.',
   },
   {
     id: 'story-capped-turn-checkback',
@@ -257,7 +257,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     correctId: 'value_raise',
     explanation:
       'The turn check makes a weaker king or a medium pair plausible. K-J, K-T and some pocket pairs may pay off a small river bet. A slow-played set is still possible.',
-    keyTell: 'When an aggressive opponent checks back a dry turn, their range is capped and ripe for a thin river value bet.',
+    keyTell: 'A turn check can make weaker hands more likely. Name a worse hand that might pay off a small bet.',
   },
   {
     id: 'story-turn-checkraise-paired-board',
@@ -296,7 +296,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'On As 8d 5c, the big blind checks. You bet 2 BB and get called.',
         funnelWidthPct: 54,
         funnelLabel: 'Flop Call: Ax, 8x Middle Pairs, 5x & 76s',
-        rangeBuckets: ['Weak Ax', '8x Middle Pairs', '55 / 5x Pairs', '76s Straight Draws'],
+        rangeBuckets: ['Weak Ax', '8x Middle Pairs', '55 Set Or 5x Pairs', '76s Straight Draws'],
       },
       {
         key: 'turn',
@@ -322,12 +322,12 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     correctId: 'value_heavy',
     explanation:
       'You have aces and eights with a queen kicker. The turn raise and large river shove from a passive player suggest trips or better. A-8 and 5-5 make full houses. Fold against that read.',
-    keyTell: 'A turn check-raise on a middle-card pairing card followed by a river jam is massively under-bluffed. Fold one pair.',
+    keyTell: 'You have two pair, but an opponent with just one eight has trips. Take this passive player’s raise and shove seriously.',
   },
   {
     id: 'story-sb-flat-brick-river-donk',
-    tag: 'Inconsistent River Donk Overbet',
-    title: 'Small Blind Flats Preflop Then Overbets Complete Brick',
+    tag: 'Inconsistent River Lead',
+    title: 'Small Blind Flats Preflop Then Overbets A Paired River',
     stakes: '6-Max 100 BB · Facing 1.6x Pot River Bet',
     heroPos: 'BTN',
     villainPos: 'SB',
@@ -351,7 +351,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'You open to 2.5 BB on the button. The small blind calls and the big blind folds.',
         funnelWidthPct: 68,
         funnelLabel: 'Preflop: Capped SB Flat (20% Range)',
-        rangeBuckets: ['Pocket Pairs 33-TT', 'Suited Broadways', 'Suited Connectors', 'No AA / KK'],
+        rangeBuckets: ['Pocket Pairs 33-TT', 'Suited Broadways', 'Suited Connectors', 'Fewer AA Or KK Combinations'],
       },
       {
         key: 'flop',
@@ -371,7 +371,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'On 2c, both players check.',
         funnelWidthPct: 36,
         funnelLabel: 'Turn Check: One-Pair Hands & Unimproved Hearts',
-        rangeBuckets: ['One-Pair Jx & 7x', 'Missed Heart Draws', 'Overcard Floats'],
+        rangeBuckets: ['One-Pair Jx & 7x', 'Heart Draws Still Live', 'Overcard Floats'],
       },
       {
         key: 'river',
@@ -386,13 +386,13 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'hero_call',
     explanation:
-      'The missed hearts give this opponent possible bluffs. Your queens beat a single pair of jacks, but a deuce can make trips and a set from the flop can make a full house. Calling 19 makes a 50 BB pot. You need to win more than 38% of the time. Use what you have seen this player do with missed draws.',
-    keyTell: 'Count the value combos Villain can actually hold before folding an overpair on a zero-straight, zero-flush brick river.',
+      'The missed hearts give this opponent possible bluffs. Your queens and deuces beat jacks and deuces, but a deuce can make trips and a set from the flop can make a full house. Calling 19 makes a 50 BB pot. You need to win more than 38% of the time. Use what you have seen this player do with missed draws.',
+    keyTell: 'The river pairs the board. Count the trip deuces and full houses that could bet this size, along with the missed heart draws.',
   },
   {
     id: 'story-double-check-call-capped-bb',
     tag: 'Double Check-Call Capped Line',
-    title: 'Big Blind Check-Calls Twice Then Checks Brick River',
+    title: 'Big Blind Check-Calls Twice Then Checks The River',
     stakes: '6-Max 100 BB · Pot 28 BB On River',
     heroPos: 'BTN',
     villainPos: 'BB',
@@ -517,7 +517,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     correctId: 'value_heavy',
     explanation:
       'With no club in hand you leave all the possible club flushes available. Your queen removes some missed Q-J draws. Against a player who seldom bluffs this line, fold top pair. Bet size alone cannot tell you what they hold.',
-    keyTell: 'Holding zero cards of the flush suit while blocking missed straight draws makes folding one pair to a 2-street flush story easy.',
+    keyTell: 'Holding no club leaves more flushes available. Compare them with plausible bluffs before calling.',
   },
   {
     id: 'story-co-brick-allin-zero-straights',
@@ -546,7 +546,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'You open to 2.5 BB in the hijack. The cutoff calls and both blinds fold.',
         funnelWidthPct: 70,
         funnelLabel: 'Preflop: CO Flat Range (Suited Clubs & Mid Pairs)',
-        rangeBuckets: ['Pairs 22-JJ', 'Suited Broadways (KQc-JTc)', 'Suited Connectors (76c-54c)'],
+        rangeBuckets: ['Pairs 22-JJ', 'Suited Broadways (K♣ Q♣, J♣ T♣)', 'Suited Connectors (7♣ 6♣, 5♣ 4♣)'],
       },
       {
         key: 'flop',
@@ -736,7 +736,7 @@ export default function VillainStoryLab({
 
   return (
     <section
-      aria-label="Does Villain Story Make Sense 3-Street Hand-Reading Lab"
+      aria-label="Does The Opponent’s Story Make Sense 3-Street Hand-Reading Lab"
       style={{
         width: '100%',
         maxWidth: 920,
@@ -802,7 +802,7 @@ export default function VillainStoryLab({
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
-                Does Villain Story Make Sense? 3-Street Range-Narrowing Lab
+                Does The Opponent’s Story Make Sense? 3-Street Range-Narrowing Lab
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
                 Connect Preflop, Flop, Turn, And River To Catch Busted Draws, Respect Value Stories, And Punish Capped Ranges.
@@ -1066,7 +1066,7 @@ export default function VillainStoryLab({
               </div>
             </div>
 
-            {/* Live Villain Range Funnel Bar (Preflop -> Flop -> Turn -> River) */}
+            {/* Illustrative Opponent Range Bar (Preflop -> Flop -> Turn -> River) */}
             <div
               style={{
                 padding: 14,
@@ -1089,7 +1089,7 @@ export default function VillainStoryLab({
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                   <Layers size={15} color="#00D4FF" aria-hidden="true" />
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Live Villain Range Funnel ({spot.villainPos})
+                    Illustrative Opponent Range ({spot.villainPos})
                   </strong>
                 </div>
                 <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', fontWeight: 700 }}>
@@ -1201,7 +1201,7 @@ export default function VillainStoryLab({
                 }}
               >
                 <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
-                  Final River Verdict: Does Villain 3-Street Story Hold Up?
+                  Final River Verdict: Does The Opponent’s Story Hold Up?
                 </div>
                 {activeStreetIdx < 3 && choiceId === null && (
                   <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#38BDF8' }}>
@@ -1347,7 +1347,7 @@ export default function VillainStoryLab({
                     }}
                   >
                     {choiceId === spot.correctId
-                      ? 'Sharp Hand Read! You Caught The Exact 3-Street Story.'
+                      ? 'Your Read Matches The Exercise.'
                       : `Correct Verdict: ${STORY_VERDICT_OPTIONS.find((o) => o.id === spot.correctId)?.label}`}
                   </strong>
                 </div>

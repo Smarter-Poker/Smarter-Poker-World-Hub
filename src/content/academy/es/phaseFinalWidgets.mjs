@@ -32,7 +32,7 @@ export const TALK = [
   { id: 'live-rules', label: 'Frase 2. Reglas de apuestas en vivo', parts: [
     { text: 'Después de ' }, { slug: 'limp', label: 'igualar la ciega' }, { text: ' desde ' }, { slug: 'under-the-gun', label: 'primera posición' },
     { text: ', el ' }, { slug: 'villain', label: 'rival' }, { text: ' intentó hacer una ' }, { slug: 'string-bet', label: 'apuesta en dos movimientos' },
-    { text: '. En la mano siguiente alguien puso una ficha grande sin anunciar una subida. Eso fue igualar, según la ' },
+    { text: '. En la mano siguiente, ante una apuesta, alguien puso una sola ficha de valor superior sin decir nada. Igualó la apuesta según la ' },
     { slug: 'one-chip-rule', label: 'regla de una sola ficha' }, { text: '.' },
   ] },
   { id: 'position-draws', label: 'Frase 3. Posición y proyectos', parts: [
@@ -57,7 +57,7 @@ export const EXAMPLES = {
   'c-bet': 'Subiste antes del flop y vuelves a apostar cuando el rival pasa en el flop.',
   'dry-board': 'En K♠ 7♥ 2♦ hay pocos proyectos inmediatos de escalera o color.',
   barrel: 'Apostaste en el flop y vuelves a apostar en el turn.',
-  brick: 'Esperabas un corazón para completar el color, pero salió un dos de tréboles.',
+  brick: 'En K♠ 9♥ 5♥ J♣, el 2♣ del river no completa ningún proyecto de escalera ni de color.',
   turn: 'Tras las primeras tres cartas comunes, el crupier descubre la cuarta.',
   limp: 'Con ciegas 1/2, nadie ha subido. Pones 2 para entrar.',
   'under-the-gun': 'En una mesa con seis jugadores, estás a la izquierda de la ciega grande y actúas primero antes del flop.',
@@ -72,16 +72,16 @@ export const EXAMPLES = {
   showdown: 'Tras la última apuesta igualada se muestran las cartas para decidir quién gana.',
   'the-nuts': 'Con A♠ J♠ sobre K♠ Q♠ 10♠ 4♦ 2♥ tienes escalera real, la mejor mano posible.',
   'side-pot': 'Una persona va all-in por 20. Las otras dos ponen 50 cada una: solo ellas dos pueden disputar los 60 adicionales.',
-  slowroll: 'En el river sabes que tienes la mejor mano. Muéstrala en cuanto corresponda.',
+  slowroll: 'Después de que te igualen en el river, demoras a propósito mostrar la mano ganadora. Eso es un slowroll.',
   muck: 'Si crees que has perdido, comprueba tu mano antes de tirarla boca abajo.',
   'cards-speak': 'Anuncias una pareja, pero tus cartas expuestas forman color. El crupier cuenta el color.',
 };
 export const ETIQUETTE = {
   'showdown-speed': { title: 'Mostrar la mano a tiempo', proMove: 'Cuando te paguen en el river, muestra tu mano sin demoras.', violationMove: 'Tienes la mejor mano, pero esperas a propósito para que el rival crea que ganó.', proVerdict: 'Buena práctica. La mano termina con claridad.', violationVerdict: 'Mala práctica. Estás haciendo esperar al rival a propósito.', explanation: 'Una pausa para leer tus cartas es normal. Demorar la revelación sabiendo que has ganado puede humillar a quien pagó.' },
   'multiway-talk': { title: 'Hablar en un bote entre varios', proMove: 'Guarda silencio sobre tus cartas descartadas mientras otros siguen jugando.', violationMove: 'Dices «¡Yo tiré un rey!» cuando dos personas todavía deben decidir.', proVerdict: 'Buena práctica. Cada jugador decide con la misma información.', violationVerdict: 'El responsable de sala puede intervenir.', explanation: 'Revelar una carta o sugerir una jugada en mitad de la mano influye en decisiones que les corresponden a otros.' },
-  'protect-cards': { title: 'Proteger tus cartas', proMove: 'Coloca una ficha o un protector encima de tus cartas.', violationMove: 'Deja tus cartas sin proteger junto a los descartes.', proVerdict: 'Buena práctica. El crupier ve que sigues en la mano.', violationVerdict: 'Corres el riesgo de que retiren tus cartas.', explanation: 'Mantén tus cartas protegidas durante la mano. Si se mezcla con los descartes, llama al responsable de sala para que aplique la regla correspondiente.' },
-  'out-of-turn': { title: 'Actuar fuera de turno', proMove: 'Sigue la acción y espera hasta que te toque.', violationMove: 'Igualas o te retiras cuando otras dos personas aún están pensando.', proVerdict: 'Buena práctica. Respetas el orden de decisión.', violationVerdict: 'Has revelado tu intención antes de tiempo.', explanation: 'Tu acción puede ser vinculante si nadie cambia la apuesta antes de que llegue tu turno.' },
-  'rabbit-hunting': { title: 'Pedir cartas tras finalizar la mano', proMove: 'Acepta el resultado y deja que el crupier prepare la mano siguiente.', violationMove: 'Insistes en ver el river que habría salido después de que todos se retiraran.', proVerdict: 'Buena práctica. La mesa sigue jugando.', violationVerdict: 'Retrasa el juego y puede contravenir las reglas de la sala.', explanation: 'Muchas salas prohíben revelar cartas que ya no hacen falta. Esa carta tampoco cambia el resultado de la mano.' },
+  'protect-cards': { title: 'Proteger tus cartas', proMove: 'Coloca una ficha o un protector encima de tus cartas.', violationMove: 'Deja tus cartas sin proteger junto a los descartes.', proVerdict: 'Buena práctica. El crupier ve que sigues en la mano.', violationVerdict: 'Corres el riesgo de que retiren tus cartas.', explanation: 'Mantén tus cartas protegidas durante la mano. Si tus cartas se mezclan con los descartes, llama al responsable de sala para que aplique la regla correspondiente.' },
+  'out-of-turn': { title: 'Actuar fuera de turno', proMove: 'Sigue la acción y espera hasta que te toque.', violationMove: 'Igualas o te retiras cuando otras dos personas aún están pensando.', proVerdict: 'Buena práctica. Respetas el orden de decisión.', violationVerdict: 'Has revelado tu intención antes de tiempo.', explanation: 'Si te retiras fuera de turno, la retirada es vinculante según la TDA. Si igualas fuera de turno, debes mantener la igualada si la acción no cambia.' },
+  'rabbit-hunting': { title: 'Pedir cartas tras finalizar la mano', proMove: 'Acepta el resultado y deja que el crupier prepare la mano siguiente.', violationMove: 'Insistes en ver el river que habría salido después de que todos menos un jugador se retiraran.', proVerdict: 'Buena práctica. La mesa sigue jugando.', violationVerdict: 'Retrasa el juego y puede contravenir las reglas de la sala.', explanation: 'Muchas salas prohíben revelar cartas que ya no hacen falta. Esa carta tampoco cambia el resultado de la mano.' },
   'tipping-dealer': { title: 'El trato al crupier', proMove: 'Agradece el servicio y, donde sea costumbre y esté permitido, considera una propina.', violationMove: 'Culpas al crupier de una carta desfavorable.', proVerdict: 'Buena práctica. Tratas al personal con respeto.', violationVerdict: 'No corresponde culpar al crupier del resultado.', explanation: 'El crupier no elige qué carta sale. Las costumbres sobre propinas varían según la sala.' },
 };
 export const OPENERS = {
