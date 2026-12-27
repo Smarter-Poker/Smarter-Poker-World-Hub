@@ -15,7 +15,7 @@
 
 import { hiddenMilestonesOf, publishedReviewedOffer } from '../reviewedTasks.mjs';
 import { publishableTask } from '../campaignScreen.mjs';
-import { dedupeOffersByReliability } from '../campaignIdentity.mjs';
+import { dedupeOffersByPayAndReliability } from '../offerIntelligence.mjs';
 import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
@@ -67,12 +67,21 @@ import { allowedInStoreSafeMode, filterStoreSafeOffers, isNativeAppRequest } fro
 import { firstPartySurveyHints, matchCacheStamp, partnerMatchProfile } from '../surveyPartnerMatch.mjs';
 import { summarizeOfferActivity } from '../engine/learn.mjs';
 import {
-  compareByRealValue,
   displayStats,
-  realValueScore,
   summariesByOfferKey,
   summaryForOffer,
 } from '../offerQuality.mjs';
+import {
+  compareByQuality,
+  funnelForOffer,
+  funnelsByOfferKey,
+  intelligenceHideDecision,
+  offerQualityScore,
+  shouldAutoHideDislikedOffer,
+  summarizeOfferFunnels,
+  thumbsFromRatings,
+} from '../offerIntelligence.mjs';
+import { realValueScore } from '../offerQuality.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;
@@ -1098,9 +1107,7 @@ export async function buildOfferFeed({
   const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
 
   const unpaidDropped = dropHiddenHostedWalls(
-    reviewedOnly
-      ? dedupeOffersByReliability(dropUnpaidOffers(unioned, env))
-      : dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), playerRatings),
+    dedupeOffersByPayAndReliability(dropUnpaidOffers(unioned, env)),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(
@@ -1192,8 +1199,12 @@ export async function buildOfferFeed({
     ? globalOutcomeRows
     : (Array.isArray(activityRows) ? activityRows : []);
   const summaries = summariesByOfferKey(summarizeOfferActivity(outcomeRows));
+  const funnels = funnelsByOfferKey(summarizeOfferFunnels(outcomeRows));
+  const thumbsByKey = thumbsFromRatings(playerRatingRows);
   const ranked = decorated.map((offer) => {
     const summary = summaryForOffer(summaries, offer);
+    const funnel = funnelForOffer(funnels, offer);
+    const thumbs = thumbsByKey.get(ratingKeyOf(offer));
     const catalogSummary = summary || {
       starts: 0,
       credits: 0,
@@ -1215,9 +1226,24 @@ export async function buildOfferFeed({
       ...offer,
       ...stats,
       valueScore: realValueScore(offer, summary),
+      qualityScore: offerQualityScore(offer, funnel, catalogSummary),
+      funnel: funnel ? {
+        viewed: funnel.viewed,
+        clicked: funnel.clicked,
+        started: funnel.started,
+        credited: funnel.credited,
+      } : null,
+      thumbsUp: thumbs?.up || 0,
+      thumbsDown: thumbs?.down || 0,
     };
+  }).filter((offer) => {
+    if (isFeaturedPlayerSurvey(offer)) return true;
+    if (shouldAutoHideDislikedOffer({ count: (offer.thumbsUp || 0) + (offer.thumbsDown || 0), down: offer.thumbsDown })) {
+      return false;
+    }
+    return !intelligenceHideDecision(offer, funnelForOffer(funnels, offer)).hide;
   });
-  const pinned = pinFeaturedOffers(ranked.sort(compareByRealValue));
+  const pinned = pinFeaturedOffers(ranked.sort(compareByQuality));
   const offers = filterStoreSafeOffers(pinned.offers, storeSafe)
     .map((offer, index) => ({ ...offer, serverRank: index }));
   if (storeSafe && pinned.featured && !allowedInStoreSafeMode(pinned.featured)) {

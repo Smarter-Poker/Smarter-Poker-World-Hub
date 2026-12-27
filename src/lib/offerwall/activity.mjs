@@ -9,6 +9,7 @@
  */
 
 const EVENTS = new Set([
+  'view',
   'start',
   'click',
   'credit',
@@ -226,6 +227,7 @@ export async function recordOfferwallActivity(supabase, row) {
 }
 
 export async function recordOfferwallClickOrStart(supabase, row) {
-  const event = row?.event === 'click' ? 'click' : 'start';
+  const requested = String(row?.event || '').trim();
+  const event = requested === 'click' || requested === 'view' ? requested : 'start';
   return recordOfferwallActivity(supabase, { ...row, event, transactionId: row?.transactionId || null });
 }

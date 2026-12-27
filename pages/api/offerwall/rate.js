@@ -77,7 +77,8 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const inputProvider = String(body.provider || '').trim().toLowerCase().slice(0, 64);
   const inputOfferId = cleanOfferId(inputProvider, body.offerId || body.offer_id || body.id);
-  const ratingNum = Number(body.rating);
+  const thumbRating = body.thumb === 'up' ? 5 : body.thumb === 'down' ? 1 : null;
+  const ratingNum = thumbRating !== null ? thumbRating : Number(body.rating);
 
   if (!inputProvider || !inputOfferId) {
     return res.status(400).json({ error: 'Missing provider or offerId' });
@@ -139,6 +140,7 @@ export default async function handler(req, res) {
     ok: true,
     offerKey,
     userRating: roundedRating,
+    userThumb: roundedRating >= 4 ? 'up' : roundedRating <= 2 ? 'down' : null,
     ...average,
   });
 }

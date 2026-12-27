@@ -4,6 +4,40 @@ import styles from './MicroTaskAdmin.module.css';
 
 const shown = (value) => (value === null || value === undefined ? 'Not Tracked' : Number(value).toLocaleString());
 
+function OfferFunnelTable({ windows, days }) {
+  const view = Array.isArray(windows) ? windows.find((row) => row.days === days) : null;
+  if (!view) return <p>Per-Offer Funnel Could Not Be Read.</p>;
+  if (!view.offers.length) return <p>No Offer Views, Clicks, Starts Or Credits In This Window.</p>;
+  return (
+    <div className={styles.scroll} tabIndex={0} role="region" aria-label="Each Offer Funnel">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Task</th>
+            <th scope="col">Partner</th>
+            <th scope="col">Viewed</th>
+            <th scope="col">Clicked</th>
+            <th scope="col">Started</th>
+            <th scope="col">Credited</th>
+          </tr>
+        </thead>
+        <tbody>
+          {view.offers.map((row) => (
+            <tr key={`${row.provider}:${row.offerId}`}>
+              <td>{row.title}</td>
+              <td>{row.provider}</td>
+              <td>{shown(row.viewed)}</td>
+              <td>{shown(row.clicked)}</td>
+              <td>{shown(row.started)}</td>
+              <td>{shown(row.credited)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function TaskTable({ rows, label, partners = false }) {
   return (
     <div className={styles.scroll} tabIndex={0} role="region" aria-label={label}>
@@ -162,6 +196,8 @@ export default function MicroTaskFunnel() {
           <TaskTable rows={view.partners} label="By Partner" partners />
           <h3>Most Started Tasks</h3>
           <TaskTable rows={view.topTasks} label="Most Started Tasks" />
+          <h3>Each Offer: View, Click, Start, Credit</h3>
+          <OfferFunnelTable windows={data.offerWindows} days={days} />
           <h3>Started But Never Paid Anybody ({shown(view.neverPaidCount)})</h3>
           <TaskTable rows={view.neverPaid} label="Started But Never Paid Anybody" />
           <ul className={styles.notes}>{(data.notes || []).map((note) => <li key={note}>{note}</li>)}</ul>

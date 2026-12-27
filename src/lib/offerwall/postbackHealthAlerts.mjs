@@ -11,6 +11,8 @@ export const SILENT_ALERT = 'OfferwallPostbacksSilent';
 export const RATE_DROP_ALERT = 'OfferwallPostbackRateDrop';
 export const OVERDUE_ALERT = 'OfferwallCreditOverdue';
 export const UNSETTLED_ALERT = 'OfferwallPostbackUnsettled';
+export const LATENCY_SLOW_ALERT = 'OfferwallCreditLatencySlow';
+export const CREDITS_STOPPED_ALERT = 'OfferwallCreditsStopped';
 
 async function closeIfOpen({ source, alertname, field, value, summary, record, openIds }) {
   const ids = await openIds({ source, alertname, field, value });
@@ -98,6 +100,40 @@ export async function recordPostbackHealthAlerts(health, {
     }
   }
 
+  const latencyRows = Array.isArray(health?.latency?.byProvider) ? health.latency.byProvider : [];
+  for (const row of latencyRows) {
+    if (row.status === 'slow') {
+      firing.push({
+        source: POSTBACK_HEALTH_SOURCE,
+        alertname: LATENCY_SLOW_ALERT,
+        event_key: alertEventKey({ alert: LATENCY_SLOW_ALERT, provider: row.provider }),
+        status: 'firing',
+        severity: 'warning',
+        payload: {
+          problem_key: `${LATENCY_SLOW_ALERT}:${row.provider}`,
+          provider: row.provider,
+          recentMedianMinutes: row.recentMedianMinutes,
+          baselineMedianMinutes: row.baselineMedianMinutes,
+          summary: `${row.provider} credits slowed to ${row.recentMedianMinutes} minutes against a baseline of ${row.baselineMedianMinutes}.`,
+        },
+      });
+    }
+    if (row.status === 'credits_stopped') {
+      firing.push({
+        source: POSTBACK_HEALTH_SOURCE,
+        alertname: CREDITS_STOPPED_ALERT,
+        event_key: alertEventKey({ alert: CREDITS_STOPPED_ALERT, provider: row.provider }),
+        status: 'firing',
+        severity: 'error',
+        payload: {
+          problem_key: `${CREDITS_STOPPED_ALERT}:${row.provider}`,
+          provider: row.provider,
+          summary: `${row.provider} has starts in the last 24 hours and no credits.`,
+        },
+      });
+    }
+  }
+
   if (firing.length) await record(firing);
 
   for (const row of rows) {
@@ -123,6 +159,21 @@ export async function recordPostbackHealthAlerts(health, {
       await closeIfOpen({
         source: POSTBACK_HEALTH_SOURCE, alertname: UNSETTLED_ALERT, field: 'provider', value: row.provider,
         summary: `${row.name} stored postbacks have settled`, record, openIds,
+      });
+    }
+  }
+
+  for (const row of latencyRows) {
+    if (row.status !== 'slow') {
+      await closeIfOpen({
+        source: POSTBACK_HEALTH_SOURCE, alertname: LATENCY_SLOW_ALERT, field: 'provider', value: row.provider,
+        summary: `${row.provider} credit latency is back within its baseline`, record, openIds,
+      });
+    }
+    if (row.status !== 'credits_stopped') {
+      await closeIfOpen({
+        source: POSTBACK_HEALTH_SOURCE, alertname: CREDITS_STOPPED_ALERT, field: 'provider', value: row.provider,
+        summary: `${row.provider} credits are arriving again`, record, openIds,
       });
     }
   }

@@ -89,7 +89,7 @@ test('displayed time and success use measured data when the sample is large enou
   assert.deepEqual([unknown.timeSource, unknown.timeLabel, unknown.successLabel], ['unknown', '', '']);
 });
 
-test('default rank uses earnings per start, and Highest Pay still sorts by advertised Diamonds', async () => {
+test('default rank uses quality, earnings break ties, and Highest Pay still sorts by advertised Diamonds', async () => {
   const cheapButPays = { id: 'a:1', payoutDiamonds: 50, valueScore: realValueScore({ payoutDiamonds: 50 }, { starts: 10, diamonds: 400 }) };
   const dearButQuiet = { id: 'a:2', payoutDiamonds: 900, valueScore: realValueScore({ payoutDiamonds: 900 }, { starts: 10, diamonds: 90 }) };
   assert.ok(cheapButPays.valueScore > dearButQuiet.valueScore);
@@ -105,7 +105,7 @@ test('default rank uses earnings per start, and Highest Pay still sorts by adver
   }, { key: 'top' });
   assert.deepEqual(listed.tasks.map((offer) => offer.id), ['a:2', 'a:1']);
 
-  assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /compareByRealValue/);
+  assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /compareByQuality/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /learningDecision/);
   assert.match(read('src/lib/offerwall/unifiedEarnFeed.mjs'), /key === 'top'/);
 });
@@ -134,7 +134,9 @@ test('the feed labels a partner time and ranks by real value', async () => {
       ...Array.from({ length: 10 }, (_, i) => ({ provider: 'truth-partner', offer_id: 'low', event: 'start', user_id: `l${i}`, diamonds: 0 })),
       ...Array.from({ length: 8 }, (_, i) => ({ provider: 'truth-partner', offer_id: 'low', event: 'credit', user_id: `l${i}`, diamonds: 40 })),
       ...Array.from({ length: 10 }, (_, i) => ({ provider: 'truth-partner', offer_id: 'high', event: 'start', user_id: `h${i}`, diamonds: 0 })),
-      { provider: 'truth-partner', offer_id: 'high', event: 'credit', user_id: 'h0', diamonds: 80 },
+      ...Array.from({ length: 3 }, (_, i) => ({
+        provider: 'truth-partner', offer_id: 'high', event: 'credit', user_id: `h${i}`, diamonds: 80,
+      })),
     ],
   });
   const low = feed.offers.find((offer) => offer.id === 'truth-partner:low');
@@ -142,6 +144,28 @@ test('the feed labels a partner time and ranks by real value', async () => {
   assert.ok(low && high, 'both catalog tasks must reach the feed');
   assert.equal(low.timeSource, 'partner');
   assert.match(low.timeLabel, /^Partner:/);
-  assert.ok(low.valueScore > high.valueScore);
+  assert.ok(low.qualityScore > high.qualityScore);
   assert.ok(feed.offers.findIndex((offer) => offer.id === 'truth-partner:low') < feed.offers.findIndex((offer) => offer.id === 'truth-partner:high'));
+});
+
+test('an offer that almost never credits is withheld from the feed', async () => {
+  clearOfferFeedCache();
+  const feed = await buildOfferFeed({
+    userId: '11111111-1111-4111-8111-111111111111',
+    env: {},
+    req: { headers: {}, query: {} },
+    catalogRows: [
+      {
+        id: 'truth-partner:high', provider: 'truth-partner', offer_id: 'high', title: 'High Pay No Return',
+        category: 'games', payout_diamonds: 800, claimed_minutes: 10, estimated_minutes: 10,
+        status: 'live', hidden_reason: null, conversion: 0.1,
+        tracking_url: 'https://offerwall.gg/wall/pub/click/high?userId=[USER_ID]',
+      },
+    ],
+    globalOutcomeRows: [
+      ...Array.from({ length: 10 }, (_, i) => ({ provider: 'truth-partner', offer_id: 'high', event: 'start', user_id: `h${i}`, diamonds: 0 })),
+      { provider: 'truth-partner', offer_id: 'high', event: 'credit', user_id: 'h0', diamonds: 80 },
+    ],
+  });
+  assert.equal(feed.offers.some((offer) => offer.id === 'truth-partner:high'), false);
 });

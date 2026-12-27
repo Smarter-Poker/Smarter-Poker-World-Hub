@@ -168,7 +168,7 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
     id: 'one',
     envName: 'ONE_KEY',
     offers: [
-      sampleOffer({ id: 'a', payoutDiamonds: 40, provider: 'one' }),
+      sampleOffer({ id: 'a', payoutDiamonds: 40, provider: 'one', appleAppId: '123456789' }),
       sampleOffer({ id: 'z', title: 'Zero Pay', payoutDiamonds: 0, provider: 'one' }),
       sampleOffer({ id: 'm', title: 'Missing Pay', payoutDiamonds: undefined, payoutUsd: undefined, provider: 'one' }),
     ],
@@ -183,6 +183,7 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
         payoutDiamonds: 90,
         provider: 'two',
         clickUrl: `https://two.example/click?uid=${USER}`,
+        appleAppId: '123456789',
       }),
     ],
   }));

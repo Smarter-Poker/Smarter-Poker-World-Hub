@@ -114,6 +114,10 @@
       "kind": "twin-event",
       "via": "src/lib/offerwall/postbackHealthAlerts.mjs (called by pages/api/cron/micro-task-sync.js on the daily sync and each light refresh) posts a resolved event naming every open firing row once that partner's postbacks, overdue credits or unsettled inbox rows recover"
     },
+    "worldhub.offerwall-daily-health": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/dailyMicroTaskHealth.mjs (called by pages/api/cron/micro-task-sync.js on the daily sync) posts a resolved event naming every open firing row once that partner's postback path, offer feed, credit latency, or the Diamond ledger recover"
+    },
     "worldhub.signup-funnel-health": {
       "kind": "twin-event",
       "via": "src/lib/acquisition/funnelHealthAlerts.mjs (called hourly by pages/api/cron/signup-welcome-back.js) posts a resolved event naming each open firing row whose problem was checked and has ended"

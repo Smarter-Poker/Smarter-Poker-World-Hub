@@ -12,6 +12,33 @@ import { microTaskArtSrc } from '../../lib/offerwall/microTaskArt.mjs';
 import { TaskFacts, TaskReward, TaskSteps } from './TournamentStyleOfferCard';
 import styles from './UnifiedEarnFeed.module.css';
 
+export function ThumbKeys({ label, value = '', busy, onThumb }) {
+  return (
+    <div className={styles.stars} role="group" aria-label={label}>
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={value === 'up'}
+        aria-label="Thumbs Up"
+        className={value === 'up' ? `${styles.star} ${styles.starOn}` : styles.star}
+        onClick={() => onThumb('up')}
+      >
+        Thumbs Up
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={value === 'down'}
+        aria-label="Thumbs Down"
+        className={value === 'down' ? `${styles.star} ${styles.starOn}` : styles.star}
+        onClick={() => onThumb('down')}
+      >
+        Thumbs Down
+      </button>
+    </div>
+  );
+}
+
 export function StarKeys({ label, value = 0, busy, onRate }) {
   return (
     <div className={styles.stars} role="group" aria-label={label}>
