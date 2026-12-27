@@ -12,6 +12,7 @@
 import { idBatches } from '../../inBatches.mjs';
 import { clearSharedFeedCaches, LAUNCH_FAILED_REASON, PARTNER_ENDED_REASON } from '../feedIntelligence.mjs';
 import { microTaskArtSrc } from './art.mjs';
+import { catalogHideReason } from '../campaignScreen.mjs';
 import {
   attachPartnerSteps,
   expireRows,
@@ -31,8 +32,9 @@ async function write(query) {
 
 /** A task that is back goes live, unless we had hidden it for a reason of our own. */
 async function bringBack(supabase, rows, { answersAgain, nowIso }) {
-  const free = rows.filter((row) => !row.hidden_reason || row.hidden_reason === PARTNER_ENDED_REASON
-    || (row.hidden_reason === LAUNCH_FAILED_REASON && answersAgain.has(row.id)));
+  const screened = (row) => catalogHideReason({ ...row, status: 'live' });
+  const free = rows.filter((row) => (!row.hidden_reason || row.hidden_reason === PARTNER_ENDED_REASON
+    || (row.hidden_reason === LAUNCH_FAILED_REASON && answersAgain.has(row.id))) && !screened(row));
   const ours = rows.filter((row) => !free.includes(row));
   for (const [group, patch] of [[free, { status: 'live', probation: false, hidden_reason: null, launch_failures: null }], [ours, { status: 'hidden' }]]) {
     for (const batch of idBatches(group.map((row) => row.id))) {
@@ -68,16 +70,21 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
       known.push(terms);
       if (existing.status === 'expired' || answersAgain.has(existing.id)) returned.push(existing);
     } else {
+      const hide = catalogHideReason({
+        ...offer,
+        ...terms,
+        status: 'live',
+      });
       added.push({
         ...terms,
         estimated_minutes: offer.estimatedMinutes,
         hero_image: microTaskArtSrc({ ...offer, id: key.id }),
         rating: offer.rating,
         conversion: offer.conversion,
-        status: 'probation',
+        status: hide ? 'hidden' : 'probation',
         featured: false,
-        probation: true,
-        hidden_reason: null,
+        probation: !hide,
+        hidden_reason: hide,
         first_seen_at: nowIso,
       });
     }
