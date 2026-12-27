@@ -2581,6 +2581,10 @@ jobs:
         continue-on-error: true
         run: |
           echo "Running TypeScript check (advisory — does not block deploy)..."
+          # setup-node paints every tsc line as an error of this job. These are
+          # advice: on December 25 to 27 they were the first thing shown on every
+          # failed run, above the test that had really failed.
+          echo "::remove-matcher owner=tsc::"
           npx tsc --noEmit 2>&1 | grep "error TS" > /tmp/ts-errors.txt || true
           TS_ERRORS=$(wc -l < /tmp/ts-errors.txt | tr -d ' ')
           if [ "$TS_ERRORS" -gt 0 ]; then
