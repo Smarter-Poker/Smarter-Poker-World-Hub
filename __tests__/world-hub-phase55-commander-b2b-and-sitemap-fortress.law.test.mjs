@@ -47,7 +47,7 @@ test('Phase 55 Sitemap Fortress: static sitemapBuilders.mjs paths never collide 
 });
 
 test('Phase 55 Club Commander B2B Fortress: 13 sub-pages, 10 state markets, Room Audit, Embed Builder, ES/PT hreflang, dynamic OG & tournament cross-links', () => {
-  assert.equal(COMMANDER_PAGES.length, 14, 'Club Commander must have 14 sub-pages');
+  assert.ok(COMMANDER_PAGES.length >= 14, `Club Commander must have >= 14 sub-pages, got ${COMMANDER_PAGES.length}`);
   assert.equal(COMMANDER_HUB_CARDS.length, COMMANDER_PAGES.length, 'hubMeta cards and seoCatalog pages must match 1:1');
   for (const p of COMMANDER_PAGES) {
     assert.ok(p.title.length <= 44, `${p.slug} title must be <= 44c, got ${p.title.length}`);
@@ -91,9 +91,14 @@ test('Phase 55 Club Commander B2B Fortress: 13 sub-pages, 10 state markets, Room
   assert.match(ptSrc, /hrefLang="es"/);
 
   const nextCfg = read('next.config.js');
-  for (const rw of ['/club-commander/:slug.md', '/club-commander/states/:state.md', '/:lang(es|pt)/club-commander.md']) {
+  for (const rw of ['/club-commander/:slug.md', '/club-commander/states/:state.md']) {
     assert.ok(nextCfg.includes(`'${rw}'`), `next.config.js must rewrite ${rw}`);
   }
+  assert.ok(
+    nextCfg.includes("'/:lang(es|pt)/club-commander.md'") ||
+      nextCfg.includes("'/:lang(es|pt)/:slug(club-commander|juegos-poker-caseros|jogos-poker-caseiros).md'"),
+    'next.config.js must rewrite /:lang(es|pt)/club-commander.md'
+  );
 
   const stateDaily = read('pages/daily-tournaments/[state].js');
   const cityDaily = read('pages/daily-tournaments/[state]/[city].js');

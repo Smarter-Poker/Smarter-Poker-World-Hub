@@ -236,6 +236,7 @@ export default function HomeGameTemplatesPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=TEMPLATES&statValue=5+FREE+SHEETS`}
       />
       <Head>
+        <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Templates RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -286,6 +287,20 @@ export default function HomeGameTemplatesPage() {
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
               List Your Home Game Free
+            </Link>
+            <Link
+              href="/tools/home-game-director?players=9&buyin=20&levelMins=15"
+              data-testid="preset-9p-clock"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Launch 9-Player Blind Clock
+            </Link>
+            <Link
+              href="/tools/home-game-kit?players=9"
+              data-testid="preset-9p-chips"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Load 9-Player Chip Breakdown
             </Link>
           </div>
         </header>

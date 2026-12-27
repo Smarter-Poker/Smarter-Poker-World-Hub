@@ -155,4 +155,18 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Move A Weekly Home Game Or Bar League Off Spreadsheets And Group Texts In 3 Steps, With A Free Directory Listing Or The Home Game Plan.',
   },
+  {
+    slug: 'vs-blind-valet',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Blind Valet (2027)',
+    summary:
+      'Compare Club Commander And Blind Valet For Home Poker Games And Bar Leagues: Smart TV Blind Clocks, Public Local Discovery, Mobile Waitlists, And Printable Host Tools.',
+  },
+  {
+    slug: 'vs-pokernow',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. PokerNow (Live Home Games)',
+    summary:
+      'Compare Club Commander And PokerNow: Purpose-Built Live In-Person Home Game Waitlists, Smart TV Blind Clocks, Privacy-First RSVPs, And Local Discovery.',
+  },
 ];

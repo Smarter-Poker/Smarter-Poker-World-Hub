@@ -1,0 +1,74 @@
+# TEMPORARY, branch only (2026-12-27): repeats one browser test on the build it crashed on. Never merged.
+name: Safari crash hunt
+on:
+  push:
+    branches: ['agent/claude/wip/safari-crash-hunt']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Browser
+        run: |
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
+          npx playwright install webkit
+          sudo apt-get install -y -q gdb zstd >/dev/null
+      - name: The build it crashed on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52062331399 -n browser-build -D "$RUNNER_TEMP/b" -R "$GITHUB_REPOSITORY"
+          zstd -dc "$RUNNER_TEMP/b/build.tar" | tar xf -
+      - name: Hunt
+        timeout-minutes: 30
+        env:
+          CI: true
+          TR: retain-on-failure
+          SUPABASE_URL: http://127.0.0.1:9
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_SERVICE_ROLE_KEY: local-fixture-only
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: local-fixture-only
+        run: |
+          mkdir -p cores hunt-out; echo "$PWD/cores/core.%e.%p.%s" | sudo tee /proc/sys/kernel/core_pattern
+          ulimit -c unlimited
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4100 > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:4100/hub/personal-assistant && break; sleep 1; done
+          (while :; do for p in $(pgrep -f WPEWebProcess); do echo "$(date +%T.%N | cut -c1-12) $p $(awk '/VmRSS/{r=$2}/VmSize/{v=$2}/Threads/{t=$2}END{print int(r/1024), int(v/1024), t}' /proc/$p/status 2>/dev/null) cpu $(awk '{print $14+$15}' /proc/$p/stat 2>/dev/null)"; done; sleep 0.5; done) > rss.log 2>/dev/null &
+          if [ $(( ${{ matrix.n }} % 2 )) = 0 ]; then
+            timeout 1700 npx playwright test --config scripts/hunt/cfg.cjs --repeat-each 12 || true
+          else
+            SPEC=zz-fresh.spec.ts timeout 1700 npx playwright test --config scripts/hunt/cfg.cjs --repeat-each 110 || true
+          fi
+      - name: What was left behind
+        if: always()
+        run: |
+          sudo dmesg -T | grep -iE "segfault|oom|killed|trap|WPE" | tail -20 || true
+          ls -la cores || true
+          sudo chmod -R a+r cores || true
+          for c in $(ls cores/* 2>/dev/null | head -3); do
+            exe=$(find ~/.cache/ms-playwright -name WPEWebProcess -type f | head -1)
+            echo "== $c"; timeout 300 gdb -batch -ex "bt 40" -ex "info threads" "$exe" "$c" 2>/dev/null | cut -c1-220 | tail -90
+          done
+          awk '$3>m[$2]{m[$2]=$3} END{for(p in m)print m[p],p}' rss.log | sort -rn | head -5
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hunt-${{ matrix.n }}
+          path: |
+            hunt-out/
+            rss.log
+            server.log
+          retention-days: 3
