@@ -306,7 +306,7 @@ const examples = {
     retryExample: "With 8♣ 7♣ on 6♦ 5♠ 4♥, the ranks 4 through 8 are consecutive. Substituting a queen for the four leaves only four in sequence.",
   },
   'second-best-pair': {
-    prompt: "A-Q faces A-8 on A-9-6-3-2, with no flush. Whose kicker plays?",
+    prompt: "A-Q faces A-8 on A-9-6-3-2, with no flush. Which kicker decides the winner?",
     options: ["Eight", "Queen"],
     answerIndex: 1,
     explanation: "Both have a pair of aces. The queen is the highest side card.",

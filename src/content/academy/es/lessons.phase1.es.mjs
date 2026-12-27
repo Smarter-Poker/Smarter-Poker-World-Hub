@@ -370,7 +370,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Set O Trips: Dos Nombres Para El Trío',
         paragraphs: [
           'Con una pareja de mano (dos cartas privadas del mismo valor) como 8♠ 8♦, un tercer ocho en la mesa te da un set. La mesa muestra un solo ocho, así que a los demás jugadores les cuesta ver tu mano.',
-          'Cuando la mesa ya muestra un par, como 8♥ 8♣, y tú tienes un ocho, como A♠ 8♦, tienes trips. Es la misma categoría de mano, pero todos pueden ver el par en la mesa, y otro jugador con el último ocho también tendría trips. Entonces deciden los kickers.',
+          'Tienes A♠ 8♦ y el flop es 8♥ 8♣ 5♠. Tu rival tiene K♣ 8♠. Ambos tienen trips. Por ahora ganas porque tu kicker es un as y el suyo es un rey. El turn y el river aún pueden cambiar el resultado.',
         ],
         bullets: [
           'Set: un par en tu mano más una carta igual en la mesa.',
@@ -413,12 +413,12 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     summary:
       'Una escalera usa cinco valores seguidos. Un color usa cinco cartas del mismo palo. Un full house combina tres de un valor con dos de otro.',
     workedExample:
-      'Un jugador tiene cinco corazones. Otro tiene cinco valores seguidos de distintos palos. El color le gana a la escalera.',
+      'Un jugador tiene cinco corazones. Otro tiene cinco valores consecutivos de palos mezclados. El color le gana a la escalera.',
     sections: [
       {
         heading: 'Las Seis Manos Más Fuertes',
         paragraphs: [
-          'Por encima del trío hay seis manos más fuertes. Cada una es más difícil de formar que la de abajo, y por eso vale más.',
+          'Por encima del trío hay seis manos más fuertes. La última es un caso especial. La escalera real es la escalera de color más alta posible.',
         ],
         bullets: [
           'Escalera: cinco valores seguidos de palos mezclados. 9♠ 8♦ 7♣ 6♥ 5♠ es una escalera al nueve. Gana la de carta más alta.',
@@ -559,7 +559,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Cuando Las Dos Manos Son Iguales',
         paragraphs: [
-          'Compara los cinco valores. Si coinciden exactamente, los jugadores se reparten el bote. Los palos nunca rompen un empate.',
+          'Compara primero las categorías. Si la categoría y los cinco valores coinciden, los jugadores se reparten el bote. Los palos nunca rompen un empate.',
           'Si un bote repartido no se puede dividir en partes iguales, la ficha sobrante va al primer jugador empatado en sentido horario desde el botón.',
         ],
         cards: {
@@ -605,7 +605,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'La Escalera Más Alta Y La Más Baja',
         paragraphs: [
-          'El as es la única carta que puede ir en cualquiera de los dos extremos de una escalera, pero nunca en el medio.',
+          'En una escalera, el as puede ir por encima del rey o por debajo del dos. Nunca puede conectar el rey con el dos.',
           'Arriba está A-K-Q-J-T, la escalera más alta, a menudo llamada Broadway. Abajo está 5-4-3-2-A, llamada escalera al cinco (wheel), donde el as vale uno. La wheel es una escalera al cinco, no una escalera al as, así que 6-5-4-3-2 (escalera al seis) le gana.',
         ],
         bullets: [
@@ -620,7 +620,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Dos Preguntas Más Sobre Escaleras',
         paragraphs: [
-          '¿Una wheel de picas le gana a una wheel de corazones? No. Los palos nunca rompen empates, así que dos escaleras idénticas se reparten el bote. La única excepción es cuando las cinco cartas de un jugador son todas del mismo palo, porque esa mano es una escalera de color.',
+          'Compara una wheel de picas con una de corazones de otro reparto. Ambas son escaleras de color al cinco. Valen lo mismo porque los palos nunca rompen empates. Las dos superan a una escalera al cinco de palos mezclados.',
           '¿Seis cartas seguidas le ganan a una escalera de cinco? Una mano siempre tiene solo cinco cartas, así que usa las cinco más altas de la serie. Con 8-7-6-5-2 en la mesa y 9-4 en tu mano, tu mano es una escalera al nueve, 9-8-7-6-5.',
           'Una wheel más que debes conocer. Cuando las cinco cartas de una wheel son del mismo palo, la mano ya no es solo una escalera. Es una escalera de color, que le gana al póker y a todas las manos por debajo.',
         ],
@@ -722,7 +722,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
     summary:
       'Cuenta una columna de fichas, multiplica por el número de columnas iguales y suma las fichas sueltas. Revisa primero el valor impreso de cada ficha.',
     workedExample:
-      'Una pila tiene veinte fichas de 5 cada una. Una pila igual y dos fichas sueltas de 5 cada una llevan el total a 210 fichas.',
+      'Una pila tiene veinte fichas de 5 cada una. Una pila igual y dos fichas sueltas de 5 cada una suman 42 fichas con un valor total de 210.',
     sections: [
       {
         heading: 'Pilas De Veinte',
@@ -749,7 +749,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         ],
         bullets: [
           'Mantén tus fichas de mayor valor visibles al frente de tu stack cuando juegues en vivo.',
-          'Si no puedes ver con claridad el stack de otro jugador, puedes pedir que lo cuenten.',
+          'Pide que las fichas queden a la vista. En torneos, puedes solicitar un recuento exacto cuando te toca actuar y te enfrentas a un all-in.',
         ],
       },
     ],
@@ -787,11 +787,11 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'La Subida Legal Más Pequeña',
         paragraphs: [
-          'En Hold’em sin límite puedes subir hasta todas las fichas que tienes, pero hay un piso para la subida más pequeña. La regla: una subida debe agregar al menos tanto como agregó la última apuesta o subida.',
-          'Así que encuentra el último aumento y súmalo al precio actual. Total de la subida mínima = apuesta actual + tamaño del último aumento. No es simplemente el doble de la apuesta actual.',
+          'En Hold’em sin límite puedes subir hasta todas las fichas que tienes, pero hay un piso para la subida más pequeña. Una subida completa debe añadir al menos el importe de la última apuesta o subida completa de la ronda.',
+          'Para calcular la subida mínima completa, suma el último aumento completo a la apuesta actual. Doblar la apuesta actual puede dar un resultado incorrecto.',
         ],
         bullets: [
-          'La apuesta más pequeña después del flop es una ciega grande: 2 fichas en una partida 1/2.',
+          'La apuesta mínima después del flop es una ciega grande, o 2 en una partida 1/2. Quien tenga menos puede ir all-in.',
           'Antes del flop, con ciegas de 1/2, el primero en subir la pone en 10. Esa subida agregó 8 a la ciega grande de 2.',
           'Así que la resubida más pequeña es a 10 + 8 = 18 fichas, no a 20.',
           'Después del flop, el jugador A apuesta 10 y el jugador B sube a 35, un aumento de 25. La resubida más pequeña del jugador C es a 35 + 25 = 60, no a 70.',
@@ -805,20 +805,20 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Cuando Un Jugador Va All-In Por Menos',
         paragraphs: [
-          'Ir all-in significa poner todas las fichas que te quedan, y la siguiente lección lo explica por completo. Siempre puedes ir all-in, aunque sea por menos que una subida completa. Supón que un jugador tiene solo 13 fichas y va all-in sobre la subida de 10 fichas. Eso agrega solo 3, no 8 completas.',
+          'Ir all-in significa poner todas las fichas que te quedan, y la siguiente lección lo explica por completo. Si puedes subir pero te faltan fichas para una subida completa, puedes ir all-in. Supón que un jugador tiene solo 13 fichas y va all-in sobre la subida de 10 fichas. Eso agrega solo 3, no 8 completas.',
           'Con las reglas estándar de las salas, un all-in menor que una subida completa no reabre las apuestas para los jugadores que ya actuaron. Si todos los demás solo igualan los 13, el jugador que subió a 10 puede igualar los 3 extra o retirarse, pero no puede volver a subir.',
         ],
         bullets: [
-          'Ir all-in siempre está permitido, por cualquier cantidad de fichas.',
-          'Un all-in menor que una subida completa no permite volver a subir a los jugadores que ya actuaron.',
-          'En las mesas de Smarter.Poker el botón de subida mínima calcula por ti la cantidad legal, así que puedes ver la regla en acción.',
+          'Para ir all-in por más de lo que cuesta igualar, debes tener derecho a subir.',
+          'Varios all-ins cortos pueden reabrir la acción si el aumento total desde tu última acción alcanza una subida completa.',
+          'El botón de subida mínima muestra el total legal.',
         ],
       },
     ],
     keyTakeaways: [
       'Después del flop, la apuesta más pequeña es una ciega grande.',
       'Total de la subida mínima = apuesta actual + el último aumento. Con una ciega grande de 2 y una subida a 10, la resubida más pequeña es a 18, no a 20.',
-      'Un all-in por menos que una subida completa siempre está permitido, pero no reabre las subidas para los jugadores que ya actuaron.',
+      'Si puedes subir, puedes ir all-in por menos de una subida completa. Comprueba el aumento total que afronta cada jugador.',
     ],
     mythBuster: {
       myth: 'Una subida mínima siempre significa duplicar la apuesta anterior.',
@@ -1043,7 +1043,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
   'whose-turn-is-it': {
     headline: '¿De Quién Es El Turno?',
     summary:
-      'Antes del flop, la acción empieza a la izquierda de la ciega grande. Después del flop, actúa primero el primer jugador que sigue en la mano en sentido horario desde el botón.',
+      'Antes del flop empieza a la izquierda de la ciega grande. Después, avanza en sentido horario desde el botón. Salta a quienes se retiraron o están all-in.',
     workedExample:
       'En una mesa de seis jugadores, el jugador que sigue a la ciega grande actúa primero antes del flop. Si todos siguen en la mano, la ciega pequeña actúa primero en el flop.',
     sections: [
@@ -1057,7 +1057,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         bullets: [
           'Antes del flop: UTG, HJ, CO, BTN, SB, BB.',
           'Flop, turn y river: SB, BB, UTG, HJ, CO, BTN.',
-          'Salta a quien se haya retirado. Si la ciega pequeña se retiró, la ciega grande actúa primero después del flop.',
+          'Salta a quien se retiró o está all-in. Si la ciega pequeña se retira, empieza la grande si puede actuar.',
           'Con solo dos jugadores, el botón pone la ciega pequeña, actúa primero antes del flop y actúa al final después del flop.',
         ],
         tableHighlight: {
@@ -1067,12 +1067,12 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Cómo Evitar Actuar Fuera De Turno',
         paragraphs: [
-          'Cuando sale el flop, encuentra el botón y avanza en sentido horario hasta el primer jugador que todavía tiene cartas. Ese jugador actúa primero. Espera tu turno antes de pasar, apostar o incluso acercar la mano a tus fichas.',
+          'En el flop, avanza en sentido horario desde el botón hasta el primer jugador con cartas y fichas para apostar. Espera tu turno antes de pasar, apostar o incluso acercar la mano a tus fichas.',
         ],
         bullets: [
           'Antes del flop, empieza a contar desde la ciega grande.',
           'Después del flop, empieza a contar desde el botón.',
-          'Si el botón sigue en la mano, siempre actúa al final después del flop.',
+          'Si puede actuar, el botón juega al final de la primera vuelta. Una subida puede dar lugar a otra vuelta.',
         ],
       },
     ],
@@ -1131,7 +1131,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Mismas Cartas, Distinto Asiento',
         paragraphs: [
-          'Q♠ J♠ son las mismas dos cartas en cualquier asiento. Son más fáciles de jugar en el botón, donde actúas al final después del flop, que en la ciega pequeña, donde actúas primero en cada calle.',
+          'Q♠ J♠ son las mismas dos cartas en cualquier asiento. Son más fáciles de jugar en el botón, donde actúas al final después del flop, que en la ciega pequeña, donde actúas primero en el flop, el turn y el river en una mesa de seis.',
           'Así que la pregunta nunca es solo "¿cuáles son mis cartas?". Es "¿cuáles son mis cartas, y voy a actuar antes o después de los demás jugadores?".',
         ],
         bullets: [
@@ -1180,23 +1180,23 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Qué Asientos Ganan Más',
         paragraphs: [
-          'Mira los resultados de jugadores ganadores a lo largo de muchos miles de manos y aparece el mismo patrón: el botón es el que más gana, le sigue el cutoff, y las dos ciegas pierden fichas.',
-          '¿Cómo pueden los buenos jugadores perder en las ciegas? Cada mano en la ciega grande empieza con 1 ciega grande ya pagada. Un jugador que se retirara en cada ciega grande perdería 100 ciegas grandes por cada 100 manos en ese asiento. Los buenos jugadores también pierden en las ciegas, pero mucho menos que eso, y lo recuperan con creces desde el botón y el cutoff.',
+          'En una mesa de seis, el botón tiene la mejor posición después del flop. Le sigue el cutoff. Incluso los jugadores ganadores suelen perder fichas en las ciegas.',
+          '¿Cómo pueden los buenos jugadores perder en las ciegas? Cada mano en la ciega grande empieza con 1 ciega grande ya pagada. Un jugador que se retirara en cada ciega grande perdería 100 ciegas grandes por cada 100 manos en ese asiento. Elegir cuándo defender puede reducir esa pérdida.',
         ],
         bullets: [
           'Botón: no paga ciega y actúa al final en cada calle después del flop. El mejor asiento.',
           'Cutoff: después del flop, solo el botón puede actuar después de él. El segundo mejor asiento.',
-          'Ciega pequeña: paga media ciega grande y actúa primero en cada calle después del flop. El asiento más difícil.',
+          'Ciega pequeña: paga 1 en una partida 1/2 y actúa primero en el flop, el turn y el river.',
           'Ciega grande: paga una ciega grande completa y actúa antes que todos excepto la ciega pequeña después del flop, pero actúa al final antes del flop.',
         ],
         tableHighlight: {
-          note: 'El botón es el que más gana. Las ciegas pierden fichas porque pagan apuestas obligatorias y actúan pronto después del flop.',
+          note: 'El botón actúa al final después del flop. Las ciegas pagan apuestas obligatorias y actúan antes.',
         },
       },
       {
         heading: 'Por Qué Esto Te Quita Presión',
         paragraphs: [
-          'Retirarte de tu ciega grande varias veces seguidas puede sentirse como perder. No es un error: todos pagan las mismas ciegas a medida que el botón da la vuelta a la mesa.',
+          'Retirarte de tu ciega grande varias veces seguidas puede sentirse como perder. La racha por sí sola dice poco. Evalúa cada decisión según tus cartas, el precio y los rivales que quedan.',
           'Tu ventaja viene de jugar más manos desde el cutoff y el botón, tener cuidado en los asientos tempranos y no meter más fichas desde las ciegas solo porque ya pagaste.',
         ],
         bullets: [
@@ -1246,7 +1246,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         paragraphs: [
           'Antes del flop, los jugadores que actúan después de ti todavía pueden igualar o subir. Dos cosas mejoran a medida que tu asiento se acerca al botón.',
           'Primero, quedan menos jugadores detrás de ti. Desde el primer asiento de una mesa de seis jugadores, cinco jugadores todavía tienen cartas por mirar, y cualquiera de ellos puede tener una mano fuerte. En el botón, solo quedan las dos ciegas.',
-          'Segundo, si un jugador iguala tu subida desde el botón, actuarás al final después del flop. Desde un asiento temprano, la mayoría de quienes igualen actuarán después de ti.',
+          'Segundo, si subes en el botón y la ciega grande iguala, actúas al final en el flop. Si subes en posición temprana y el botón iguala, el botón actúa después de ti.',
         ],
         bullets: [
           'Asientos tempranos: juega menos manos, y solo las más fuertes.',
