@@ -64,12 +64,7 @@ export function diagnose(topic, facts = {}) {
       return result('ok', 'Open Manage Seating, Choose The Player And Pick The New Seat.', link('Manage Seating', base + '?tab=night#game-desk-seating'));
     }
     case 'address': {
-      if (!game) return result('unknown', 'Schedule A Game To Set Who Sees Its Address.', link('Schedule A Game', base + '?tab=events&action=schedule'));
-      const rule = game.address_visible_to;
-      if (rule === 'all' || rule === 'public') return result('action', 'Anyone Who Can See ' + (game.title || 'The Next Game') + ' Can See Its Address.', link('Edit The Game', base + '?tab=events'));
-      if (rule === 'approved' || rule === 'members') return result('ok', 'Only Approved Members See The Address. Choose Confirmed Players To Limit It Further.', link('Edit The Game', base + '?tab=events'));
-      if (rule === 'rsvp' || rule === 'rsvpd') return result('ok', 'Only Players Who Said Yes See The Address.', null);
-      return result('unknown', 'No Address Rule Is Recorded For This Game.', link('Edit The Game', base + '?tab=events'));
+      return result('ok', 'Maps Show A General Location. Players Must Contact You Directly For The Address, Even After Approval.', null);
     }
     case 'stream': {
       if (!staff) return result('action', 'Only The Owner And Co-Hosts Can Start The Room Camera.', null);

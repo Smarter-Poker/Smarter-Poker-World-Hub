@@ -705,7 +705,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                             color: '#38BDF8',
                           }}
                         >
-                          Address Access Set By Host
+                          General Location · Contact The Host Directly For The Address
                         </span>
                         <Link
                           href={`/hub/commander/home-games/${encodeURIComponent(String(g.id))}`}

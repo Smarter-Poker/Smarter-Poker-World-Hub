@@ -123,7 +123,7 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
 
     // ── Derived values ──────────────────────────────────────────────
     const stakesLine = [
-        venue.default_game_type ? venue.default_game_type.toUpperCase() : '',
+        venue.games_offered?.length ? venue.games_offered.join(' · ') : venue.default_game_type ? venue.default_game_type.toUpperCase() : '',
         venue.default_stakes || '',
     ].filter(Boolean).join(' ');
     const buyinLine = formatBuyin();
@@ -701,9 +701,20 @@ export default function HomeGamesPage() {
                     <div className="smarterdesign pnm-sd-top">
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
+                    <nav className="hgd-quick" aria-label="Home Game Shortcuts">
+                        <Link href="/hub/home-games/near-me"><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
+                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
+                    </nav>
+                    <style jsx global>{`
+                      .hgd-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.5vw,14px);margin:12px auto;max-width:740px}
+                      .hgd-quick a{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 2px 9px;border-radius:13px;border:1px solid #527299;border-top-color:#a8cced;background:radial-gradient(ellipse at top,#17467966,transparent 70%),linear-gradient(#10233b,#030d1d 68%,#091c36);box-shadow:inset 0 1px 6px #71bdff40,0 5px 12px #0009;color:white;font-size:clamp(13px,3.6vw,16px);font-weight:800;text-align:center;text-shadow:0 2px 4px #000}
+                      .hgd-quick img{height:clamp(50px,14vw,80px);max-width:96%;object-fit:contain;filter:drop-shadow(0 3px 4px #0009)}
+                      .hgd-quick a:is(:hover,:focus-visible,:active){border-color:#92dfff;box-shadow:inset 0 -5px 14px #006bdb9c,0 0 10px #318cff77}
+                    `}</style>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -846,24 +857,12 @@ export default function HomeGamesPage() {
                                     </div>
                                 </div>
 
-                                <div className="hgd-filter-field">
-                                    <span>Browse Directories</span>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                                        <Link href="/hub/home-games/in" className="hgd-painted-button hgd-painted-button--secondary">
-                                            Browse By State
-                                        </Link>
-                                        <Link href="/hub/home-games/near-me" className="hgd-painted-button hgd-painted-button--secondary">
-                                            Near Me Finder
-                                        </Link>
-                                    </div>
-                                </div>
-                            </div>
+                                                            </div>
 
                             <HostHomeGameButton className="hgd-host-action" />
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
-                            {userId && <a className="sd-button mb-2 inline-flex items-center" href="/hub/my-poker-nights">My Poker Nights</a>}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}

@@ -124,6 +124,13 @@ export default function EventsTab({
     && String(event.scheduled_date || '').slice(0, 10) < getLocalDateKey(event.timezone || group?.timezone));
   const upcoming = cashEvents.filter((event) => !isPast(event));
   const past = cashEvents.filter(isPast);
+  const liveDates = upcoming.filter(e => ['scheduled','confirmed','in_progress'].includes(e.status));
+  const yes = e => Number(e.rsvp_yes ?? e.rsvp_count ?? 0);
+  const summary = [
+    ['calendar','Active Dates',liveDates.length],
+    ['social','Yes RSVPs',liveDates.reduce((n,e)=>n+yes(e),0)],
+    ['alerts','Waitlisted',liveDates.reduce((n,e)=>n+Number(e.waitlist_count || 0),0)]
+  ];
 
   const card = (event) => {
     const eventDate = gameClock(event);
@@ -250,6 +257,12 @@ export default function EventsTab({
 
   return (
     <div className="space-y-4">
+      {isGroupStaff && <section aria-label="Cash Game Overview" className="grid grid-cols-3 gap-2">
+        {summary.map(([image,label,value]) => <div className={layout.summaryTile} key={label}>
+          <img alt="" src={'/images/smarterdesign/pnm/tile-'+image+'.webp'}/>
+          <strong>{value}</strong><span>{label}</span>
+        </div>)}
+      </section>}
       {upcoming.length === 0 ? (
         <div className="cmd-panel p-8 text-center">
           <Calendar className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />

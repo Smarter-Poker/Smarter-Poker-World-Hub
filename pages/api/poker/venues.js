@@ -744,7 +744,7 @@ export default async function handler(req, res) {
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
-                      member_count, games_hosted, is_active, is_private, settings, owner_id, timezone
+                      member_count, games_hosted, is_active, is_private, settings, timezone
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
                       res.setHeader('Cache-Control', 'no-store');
@@ -811,7 +811,6 @@ export default async function handler(req, res) {
                           slug: page?.slug || null,
                           social_page_slug: page?.slug || null,
                           settings: hgSettings,
-                          owner_id: homeGroup.owner_id,
                           social_page_id: page?.id || null,
                           address: null,
                           address_redacted: true,

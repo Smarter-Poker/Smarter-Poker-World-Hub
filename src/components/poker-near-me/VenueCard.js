@@ -783,7 +783,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                         )}
                         {venue.venue_type === 'home_game' && (
                             <span className="pnm-commander-badge pnm-commander-badge--privacy">
-                                Address Revealed After Host Approval
+                                General Location · Contact The Host Directly For The Address
                             </span>
                         )}
                         {isCommanderLiveCard && venue.venue_type !== 'home_game' && (

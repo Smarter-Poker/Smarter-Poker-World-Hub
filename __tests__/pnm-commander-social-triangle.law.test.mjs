@@ -441,7 +441,7 @@ test('/api/social/calendar-ics emits valid RFC 5545 calendar data and never leak
   assert.ok(res.text.includes('END:VEVENT'));
   assert.ok(res.text.includes('END:VCALENDAR'));
   assert.ok(res.text.includes('DTSTART:20261213T013000Z'), '7:30 PM in Oak Park, not 7:30 PM UTC');
-  assert.ok(res.text.includes('Exact Address Revealed After Host Approval'));
+  assert.ok(res.text.includes('Contact The Host Directly For The Address'));
   assert.ok(!res.text.includes('999 Secret Street'));
   assert.ok(!res.text.includes('#1234'));
 });
@@ -606,7 +606,7 @@ test('cross-surface wiring contracts across LiveClubFloorPanel, ClubWaitlistModa
   assert.match(socialPage, /<ActiveWaitlistPill/);
 
   const homeNearMe = maskComments(read('pages/hub/home-games/near-me.js'));
-  assert.match(homeNearMe, /Address Access Set By Host/);
+  assert.match(homeNearMe, /General Location · Contact The Host Directly For The Address/);
   assert.doesNotMatch(homeNearMe, /Address Revealed After Host Approval/);
   assert.doesNotMatch(homeNearMe, /\bg\.(?:address\b|location_notes\b)/);
   assert.match(homeNearMe, /\/api\/social\/calendar-ics/);
@@ -614,7 +614,7 @@ test('cross-surface wiring contracts across LiveClubFloorPanel, ClubWaitlistModa
 
   const cmdHomeDetail = maskComments(read('pages/hub/commander/home-games/[id].js'));
   assert.match(cmdHomeDetail, /\/api\/social\/calendar-ics/);
-  assert.match(cmdHomeDetail, /Address Revealed After Host Approval/);
+  assert.match(cmdHomeDetail, /Contact The Host Directly For The Address/);
 });
 
 // 10. Zero prohibited palette hues across all new & upgraded social/embed components

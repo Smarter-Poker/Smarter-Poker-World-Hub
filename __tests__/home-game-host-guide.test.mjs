@@ -11,6 +11,12 @@ test('the guide covers every topic hosts ask about and states the rules plainly'
   assert.match(text, /May Not Take A Rake/);
   assert.match(text, /Not Legal Advice/);
   assert.match(text, /Call 911 First/);
+  assert.match(text, /Contact You Directly For The Address/);
+  const form = readFileSync(new URL('../src/components/commander/home-games/CreateGameForm.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(form, /name="address"|name="zip"|address:|address_visible_to/);
+  const planner = readFileSync(new URL('../src/components/home-games/HomePlanner.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(planner, /row\.arrival|maps\.apple|Reveal To/);
+  assert.match(planner, /row\.owner && row\.active && <Arrival/);
   assert.doesNotMatch(text, /[\u2013\u2014]/);
 });
 

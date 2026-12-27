@@ -1386,6 +1386,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               );
             })()}
           </div>
+          <p className="hgs-next-note">The Map Shows A General Location. Contact The Host Directly For The Address.</p>
           <div className="hgs-cta-row" id="home-actions">
             {/* Host Dashboard had no entry point anywhere in the app — a host
                 could only reach their own dashboard by typing the /dashboard
