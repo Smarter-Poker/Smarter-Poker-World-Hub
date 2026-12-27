@@ -9,6 +9,10 @@
 # production build the merge triggered may still be running when the ping
 # lands; Bing fetches on its own schedule, so that is fine.
 #
+# A successful Production deployment also submits the Round 2 discovery URLs,
+# including the Chicago metro page, so Bing hears about those pages after they
+# are live.
+#
 # No secrets: the IndexNow key is public by design (served at
 # https://smarter.poker/<key>.txt).
 name: IndexNow Submit
@@ -19,6 +23,14 @@ on:
     paths:
       - 'pages/**'
       - 'src/components/landing/**'
+      - 'src/lib/seo/**'
+      - 'src/lib/poker-near-me/**'
+      - 'src/content/seo/**'
+      - 'public/llms.txt'
+      - 'public/llms-full.txt'
+      - 'scripts/indexnow-submit.mjs'
+      - 'scripts/seo/ping-indexnow.mjs'
+  deployment_status:
 
 permissions:
   contents: read
@@ -36,6 +48,10 @@ env:
 jobs:
   submit:
     name: Submit changed public URLs
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment_status.environment, 'Production'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -50,9 +66,14 @@ jobs:
           node-version: 22
 
       - name: Submit URLs whose source changed in this push
+        if: github.event_name == 'push'
         # main only ever receives one squash or merge commit per pull request,
         # so HEAD~1..HEAD (first parent) is exactly that pull request's change.
         # The first version compared github.event.before..sha and fell back to
         # this on every run anyway (the before sha was reported unavailable
         # after the checkout); one range, no fallback, same answer.
         run: node scripts/indexnow-submit.mjs --range "HEAD~1..HEAD"
+
+      - name: Submit Round 2 URLs after production is live
+        if: github.event_name == 'deployment_status'
+        run: node scripts/indexnow-submit.mjs --round2

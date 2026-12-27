@@ -354,6 +354,34 @@ back to Smarter.Poker.
 **CI guard.** The round 2 law requires the three snippets and forbids
 nofollow on the badges page.
 
+## 14. Chicago City Page Returned 404
+
+**Why it broke.** `/hub/poker-near-me/in/il/chicago` returned 404. The
+directory has no venue whose city is Chicago. Nearby rooms were measured
+only from a city's own mapped rooms, so Chicago also had no nearby list.
+
+**How it broke.** The city route treated a missing city proper row as a
+missing page. Searchers looking for Chicago poker never reached Hammond,
+Des Plaines, Elgin or Rockford.
+
+**Repair.** Major metros with nearby directory rooms keep their city URL
+and list those real rooms. The intro says the directory lists no room in
+the city itself.
+
+**CI guard.** The round 2 law requires Chicago metro rooms from the
+snapshot, including Rivers, Horseshoe Hammond and Hard Rock, and requires
+the city page to call the metro helper.
+
+## 15. Private Club FAQ Used Banned Real Money Wording
+
+**Why it broke.** `/features/private-poker-clubs` asked "Are Club Chips
+Worth Real Money?"
+
+**Repair.** That question is gone. Round 2 copy uses No Buy-In Necessary.
+
+**CI guard.** The round 2 law bans "real money", "play chips" and "18+"
+on the Round 2 surfaces, including the private club FAQ module.
+
 ## 13. Round 2 Lists Rendered Outside The Page Chrome
 
 **Why it broke.** Live browser checks on 2026-12-27 found the public club
@@ -373,10 +401,11 @@ pages also receive neighboring states that currently hold rooms.
 
 ## Data gaps
 
-Chicago is a search example, not a directory city. On 2026-12-27 Illinois
-listed rooms in Rosemont, Joliet and other cities, and
-`/hub/poker-near-me/in/il/chicago` correctly returned 404. A city page
-appears only when the live directory holds at least one real venue.
+Chicago has no directory row whose city is Chicago. The city page used to
+404 for that reason, even though Chicagoland rooms sit in Des Plaines,
+Hammond, Elgin, Rockford and nearby towns. `/hub/poker-near-me/in/il/chicago`
+now lists those real nearby rooms and says the directory holds no room in
+Chicago itself.
 
 Public home games on that date: Saturday Night Poker Club and The Midway
 Club. Private games stay noindex.

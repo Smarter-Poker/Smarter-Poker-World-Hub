@@ -23,11 +23,22 @@ import { ROUND2_DISCOVERY_PATHS, SIGNUP_DIAMONDS_SENTENCE } from '../src/lib/seo
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const BANNED = ['play chips', '18+', 'no real money', 'no real-money'];
+const BANNED = ['play chips', '18+', 'real money', 'real-money', 'no real money', 'no real-money'];
 
 test('state and city pages build answer first intros from real venue rows only', () => {
   const empty = pokerNearMeLocationIntro({ city: 'Chicago', stateName: 'Illinois', stateCode: 'IL', venues: [] });
   assert.match(empty.intro, /Lists No Poker Rooms/);
+  const metroIntro = pokerNearMeLocationIntro({
+    city: 'Chicago',
+    stateName: 'Illinois',
+    stateCode: 'IL',
+    metro: true,
+    radiusMiles: 90,
+    venues: [{ name: 'Rivers Casino Des Plaines', city: 'Des Plaines', state: 'IL', games_offered: ['NLH'], stakes_cash: ['$1/$3'] }],
+  });
+  assert.match(metroIntro.heading, /Poker Rooms Near Chicago, IL/);
+  assert.match(metroIntro.intro, /No Poker Room In Chicago Itself/);
+  assert.doesNotMatch(metroIntro.intro, /Lists 1 Poker Room In Chicago/);
   const intro = pokerNearMeLocationIntro({
     city: 'Las Vegas',
     stateName: 'Nevada',
@@ -147,6 +158,10 @@ test('round 2 public copy avoids banned phrases and dash characters', () => {
     'pages/features/private-poker-clubs.js',
     'pages/club-commander/compare.js',
     'src/lib/seo/pokerNearMeLocationIntro.mjs',
+    'src/content/seo/pageOneGaps/private-poker-clubs.mjs',
+    'pages/hub/poker-near-me/in/[state]/[city].js',
+    'pages/hub/poker-near-me/in/[state]/index.js',
+    'pages/hub/venues/[id].js',
   ];
   const offenders = [];
   for (const file of files) {
@@ -155,9 +170,45 @@ test('round 2 public copy avoids banned phrases and dash characters', () => {
     for (const phrase of BANNED) {
       if (lower.includes(phrase)) offenders.push(`${file}: ${phrase}`);
     }
-    if (src.includes('\u2014') || src.includes('\u2013')) offenders.push(`${file}: dash`);
+    // The venue profile is a large existing page. Scan its Round 2 claim copy
+    // for banned phrases; dash characters already on that page are out of scope.
+    if (file !== 'pages/hub/venues/[id].js' && (src.includes('\u2014') || src.includes('\u2013'))) {
+      offenders.push(`${file}: dash`);
+    }
   }
   assert.deepEqual(offenders, []);
+});
+
+test('major metros with nearby directory rooms do not 404', async () => {
+  const { findMajorMetro, majorMetroRooms, MAJOR_METRO_PAGES } = await import('../src/lib/seo/majorMetroPages.mjs');
+  const snapshot = JSON.parse(read('data/poker-venue-directory-snapshot.json'));
+  const venues = snapshot.venues || [];
+  const chicago = findMajorMetro('IL', 'Chicago');
+  assert.ok(chicago);
+  assert.equal(venues.filter((venue) => String(venue.city || '').trim().toLowerCase() === 'chicago').length, 0);
+  const rooms = majorMetroRooms(chicago, venues);
+  assert.ok(rooms.length >= 8, `Chicago metro listed ${rooms.length} rooms`);
+  assert.ok(rooms.some((room) => /Rivers Casino/i.test(room.name)));
+  assert.ok(rooms.some((room) => /Horseshoe Hammond/i.test(room.name)));
+  assert.ok(rooms.some((room) => /Hard Rock/i.test(room.name)));
+  assert.ok(rooms.every((room) => room.id && room.name && room.city));
+  const cityPage = read('pages/hub/poker-near-me/in/[state]/[city].js');
+  assert.match(cityPage, /findMajorMetro/);
+  assert.match(cityPage, /majorMetroRooms/);
+  assert.match(cityPage, /Poker Rooms Near/);
+  for (const metro of MAJOR_METRO_PAGES) {
+    const nearby = majorMetroRooms(metro, venues);
+    assert.ok(nearby.length > 0, `${metro.city} has no nearby directory rooms`);
+  }
+});
+
+test('IndexNow submits Round 2 URLs after a production deploy', () => {
+  const workflow = read('.github/workflows/indexnow-submit.yml');
+  const script = read('scripts/indexnow-submit.mjs');
+  assert.match(workflow, /deployment_status/);
+  assert.match(workflow, /--round2/);
+  assert.match(script, /urlsForRound2/);
+  assert.match(script, /\/hub\/poker-near-me\/in\/il\/chicago/);
 });
 
 test('round 2 adds no new page files that would spend the route budget', () => {
