@@ -49,9 +49,9 @@
  * THE DATABASE SECTION NEEDS A KEY, AND SAYS SO WHEN IT HAS NONE.
  * fn_diamond_wallet_summary and fn_diamond_flow_by_kind refuse any caller
  * that is neither the subject nor service_role (`..._is_own_only`, 42501),
- * so section 3 uses the Hub server key (or legacy SUPABASE_KEY) from the
- * ENVIRONMENT. It never reads a .env file, never prints a key, and never
- * guesses an identity. With no key in the environment, section 3 is
+ * so section 3 uses the Hub server key. On a local production Mac the
+ * project-specific Keychain item takes precedence over legacy variables. It never reads a .env file, never prints a key, and never
+ * guesses an identity. With no usable key, section 3 is
  * UNKNOWN with that as its stated reason - not skipped, not green.
  *
  * WHAT IT IS NOT
@@ -67,6 +67,7 @@
  *     is a change at the root of whatever it found, not a job that patches
  *     the symptom afterwards.
  */
+import { spawnSync } from 'node:child_process';
 import serverKeys from '../../src/lib/supabaseSecretKey.js';
 import {
   SNAPSHOT_TAKEN,
@@ -86,12 +87,28 @@ const EXIT = { [PASS]: 0, [FAIL]: 1, [UNKNOWN]: 3 };
 
 const ORIGIN = 'https://ca-static.smarter.poker';
 const SITE = 'https://smarter.poker';
+const PROJECT = 'kuklfnapbkmacvwxktbh';
+const PRODUCTION_URL = `https://${PROJECT}.supabase.co`;
 const SUPABASE_URL = (
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   process.env.SUPABASE_URL ||
-  'https://kuklfnapbkmacvwxktbh.supabase.co'
+  PRODUCTION_URL
 ).replace(/\/+$/, '');
-const candidate = serverKeys.resolveSupabaseSecretKey().key || process.env.SUPABASE_KEY?.trim() || '';
+// Never load the local production credential for a URL override, CI or a
+// machine with an explicit Hub secret. Do not expose the key to other tools.
+function walletKey() {
+  const hub = serverKeys.resolveSupabaseSecretKey();
+  if (hub.source === 'secret') return hub.key;
+  if (process.platform === 'darwin' && process.env.HOME && !process.env.CI && SUPABASE_URL === PRODUCTION_URL) {
+    const item = spawnSync('/usr/bin/security', [
+      'find-generic-password', '-s', 'Smarter.Poker Diamond Wallet Smoke', '-a', PROJECT, '-w',
+    ], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] });
+    if (item.status === 0) return serverKeys.isSupabaseSecretKey(item.stdout) ? item.stdout.trim() : '';
+    if (item.status !== 44) return ''; // Only item-not-found permits legacy configuration.
+  }
+  return hub.key || process.env.SUPABASE_KEY?.trim() || '';
+}
+const candidate = walletKey();
 const namedKey = serverKeys.isSupabaseSecretKey(candidate);
 // Reject public tokens before making a request. Supabase verifies the signature.
 function isServiceJwt(key) {
