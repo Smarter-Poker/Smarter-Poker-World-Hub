@@ -15,6 +15,10 @@ import { getAccessToken } from '../../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../../src/lib/poker-near-me/attribution';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
+import {
+  normalizeWaitTimePredictions,
+  matchWaitTimePrediction,
+} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
 
 function PersonalStatus({ entry }) {
   if (!entry?.id) return null;
@@ -51,6 +55,7 @@ export default function PlayerWaitlistPage() {
   const [venue, setVenue] = useState(null);
   const [liveGamesList, setLiveGamesList] = useState([]);
   const [waitlistColumns, setWaitlistColumns] = useState([]);
+  const [waitPredictions, setWaitPredictions] = useState({});
   const [myEntries, setMyEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState('unavailable');
@@ -85,15 +90,18 @@ export default function PlayerWaitlistPage() {
     const sequence = ++requestId.current;
     try {
       const fetchOpts = { cache: 'no-store', ...(signal instanceof AbortSignal ? { signal } : {}) };
-      const [publicRes, waitlistRes] = await Promise.all([
+      const [publicRes, waitlistRes, waitTimeRes] = await Promise.all([
         fetch(`/api/public/venue/${venueId}`, fetchOpts).catch(() => null),
-        fetch(`/api/commander/waitlist/venue/${venueId}?mobile_access=1`, fetchOpts).catch(() => null)
+        fetch(`/api/commander/waitlist/venue/${venueId}?mobile_access=1`, fetchOpts).catch(() => null),
+        fetch(`/api/commander/ai/wait-time/${encodeURIComponent(venueId)}`, fetchOpts).catch(() => null),
       ]);
 
       const publicData = publicRes?.ok ? await publicRes.json().catch(() => ({})) : {};
       const waitlistData = waitlistRes?.ok ? await waitlistRes.json().catch(() => ({})) : {};
+      const waitTimeData = waitTimeRes?.ok ? await waitTimeRes.json().catch(() => null) : null;
 
       if (signal?.aborted || sequence !== requestId.current || activeVenue.current !== venueId) return;
+      setWaitPredictions(waitTimeData ? normalizeWaitTimePredictions(waitTimeData) : {});
       const room = publicData.success ? publicData.data : null;
       const feed = waitlistData.success ? waitlistData.data : null;
       const board = playerBoard(room, feed, venueId);
@@ -154,7 +162,7 @@ export default function PlayerWaitlistPage() {
     if (!router.isReady) return;
 
     if (venueId) {
-      setLoading(true); setResults([]); setWaitlistColumns([]); setMyEntries([]); setVenue(null); setArrived(false);
+      setLoading(true); setResults([]); setWaitlistColumns([]); setWaitPredictions({}); setMyEntries([]); setVenue(null); setArrived(false);
       setGeofenceVerified(false); setGeofenceBusy(false); setCallActionBusy(null);
       setSuccess(null); setError(null); setJoiningAll(false); joiningRef.current = false;
       pendingAction.current = null; setActionBusy(false);
@@ -609,20 +617,31 @@ export default function PlayerWaitlistPage() {
                 </span>
               </div>
               <div style={S.myEntriesList}>
-                {activeEntries.map(entry => (
-                  <div key={entry.id} style={{
-                    ...S.myEntryChip, flexWrap: 'wrap',
-                    ...(entry.status === 'called' ? S.myEntryChipCalled : {})
-                  }}>
-                    <span style={{ fontWeight: 700, color: entry.status === 'called' ? '#86DAFF' : '#F2F7FF' }}>
-                      {GAME_LABELS[entry.game_type] || entry.game_type} {entry.stakes}
-                    </span>
-                    <span style={{ fontSize: 11, color: entry.status === 'called' ? '#86DAFF' : '#9FB3C8' }}>
-                      {entry.status === 'called' ? 'CALLED' : `#${entry.position || '?'}`}
-                    </span>
-                    <PersonalStatus entry={entry} />
-                  </div>
-                ))}
+                {activeEntries.map(entry => {
+                  const entryPred = matchWaitTimePrediction(waitPredictions, entry.game_type, entry.stakes);
+                  return (
+                    <div key={entry.id} style={{
+                      ...S.myEntryChip, flexWrap: 'wrap',
+                      ...(entry.status === 'called' ? S.myEntryChipCalled : {})
+                    }}>
+                      <span style={{ fontWeight: 700, color: entry.status === 'called' ? '#86DAFF' : '#F2F7FF' }}>
+                        {GAME_LABELS[entry.game_type] || entry.game_type} {entry.stakes}
+                      </span>
+                      <span style={{ fontSize: 11, color: entry.status === 'called' ? '#86DAFF' : '#9FB3C8' }}>
+                        {entry.status === 'called' ? 'CALLED' : `#${entry.position || '?'}`}
+                      </span>
+                      {entry.status !== 'called' && entryPred?.range_label && (
+                        <span
+                          data-testid={`my-wait-range-${entry.id}`}
+                          style={{ fontSize: 11, fontWeight: 700, color: '#22D3EE' }}
+                        >
+                          Est. {entryPred.range_label}
+                        </span>
+                      )}
+                      <PersonalStatus entry={entry} />
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Actionable 1-Tap Seat-Call Response Panel */}
@@ -816,11 +835,38 @@ export default function PlayerWaitlistPage() {
                 const myEntry = isMyEntry(col.gameType, col.stakes);
                 const isJoining = joiningAll;
                 const isPreselected = preselectedColumn === col;
+                const colWaitPred = matchWaitTimePrediction(waitPredictions, col.gameType, col.stakes);
 
                 return (
                   <div key={col.label} style={{ ...S.column, ...(isPreselected ? { borderColor: '#86DAFF', boxShadow: '0 0 18px rgba(134, 218, 255, 0.25)' } : {}) }}>
-                    {/* Gold gradient header */}
+                    {/* Column header */}
                     <div style={S.columnHeader}>{col.label}{col.kind === 'interest' && <span style={{ display: 'block', fontSize: 13 }}>Interest List</span>}</div>
+
+                    {colWaitPred?.range_label && (col.players.length > 0 || (colWaitPred.p80_minutes ?? 0) > 0) && (
+                      <div
+                        data-testid={`column-wait-range-${queueKey(col.gameType, col.stakes)}`}
+                        style={{
+                          padding: '6px 8px',
+                          background: '#071420',
+                          borderBottom: '1px solid #1D3550',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#86DAFF' }}>
+                          <Clock style={{ width: 12, height: 12, color: '#22D3EE' }} />
+                          <span>Est. {colWaitPred.range_label}</span>
+                        </span>
+                        {colWaitPred.confidence_label && (
+                          <span style={{ fontSize: 10, fontWeight: 700, color: '#BDD0E2', padding: '1px 6px', borderRadius: 4, border: '1px solid rgba(34, 211, 238, 0.35)', background: 'rgba(10, 21, 37, 0.9)' }}>
+                            {colWaitPred.confidence_label}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Player names - fills remaining height */}
                     <div style={S.columnBody}>

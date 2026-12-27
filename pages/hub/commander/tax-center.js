@@ -26,6 +26,7 @@ import {
 import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import { normalizeW2gTaxEvent } from '../../../src/lib/commander/ecosystemHelpers.mjs';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const AVAILABLE_YEARS = [
@@ -50,47 +51,70 @@ function formatUsd(amount, signed = false) {
 
 function normalizeTaxStatement(raw, fallbackYear) {
   const root = raw?.data && typeof raw.data === 'object' ? raw.data : (raw || {});
-  const summary = root.summary && typeof root.summary === 'object' ? root.summary : root;
+  const summary = (root.summary && typeof root.summary === 'object')
+    ? root.summary
+    : (root.totals && typeof root.totals === 'object' ? root.totals : root);
 
-  const cashBuyins = Number(summary.cash_buyins ?? summary.cash_game_buyins ?? root.cash_buyins ?? 0) || 0;
-  const cashCashouts = Number(summary.cash_cashouts ?? summary.cash_game_cashouts ?? root.cash_cashouts ?? 0) || 0;
-  const cashNet = Number.isFinite(Number(summary.cash_net))
-    ? Number(summary.cash_net)
+  const readMoney = (dollarVal, centsVal) => {
+    if (centsVal != null && Number.isFinite(Number(centsVal))) return Number(centsVal) / 100;
+    if (dollarVal != null && Number.isFinite(Number(dollarVal))) return Number(dollarVal);
+    return 0;
+  };
+
+  const cashBuyins = readMoney(
+    summary.cash_buyins ?? summary.cash_game_buyins ?? root.cash_buyins,
+    summary.cash_buyin_cents ?? root.cash_buyin_cents
+  );
+  const cashCashouts = readMoney(
+    summary.cash_cashouts ?? summary.cash_game_cashouts ?? root.cash_cashouts,
+    summary.cash_out_cents ?? root.cash_out_cents
+  );
+  const cashNet = (summary.cash_net_cents != null || Number.isFinite(Number(summary.cash_net)))
+    ? readMoney(summary.cash_net, summary.cash_net_cents)
     : cashCashouts - cashBuyins;
 
-  const tournamentBuyins = Number(summary.tournament_buyins ?? root.tournament_buyins ?? 0) || 0;
-  const tournamentPayouts = Number(
-    summary.tournament_payouts ?? summary.tournament_cashouts ?? root.tournament_payouts ?? 0
-  ) || 0;
-  const tournamentNet = Number.isFinite(Number(summary.tournament_net))
-    ? Number(summary.tournament_net)
+  const tournamentBuyins = readMoney(
+    summary.tournament_buyins ?? root.tournament_buyins,
+    summary.tournament_buyin_cents ?? root.tournament_buyin_cents
+  );
+  const tournamentPayouts = readMoney(
+    summary.tournament_payouts ?? summary.tournament_cashouts ?? root.tournament_payouts,
+    summary.tournament_payout_cents ?? root.tournament_payout_cents
+  );
+  const tournamentNet = (summary.tournament_net_cents != null || Number.isFinite(Number(summary.tournament_net)))
+    ? readMoney(summary.tournament_net, summary.tournament_net_cents)
     : tournamentPayouts - tournamentBuyins;
 
-  const totalBuyins = Number.isFinite(Number(summary.total_buyins))
-    ? Number(summary.total_buyins)
+  const totalBuyins = (summary.total_buyin_cents != null || Number.isFinite(Number(summary.total_buyins)))
+    ? readMoney(summary.total_buyins, summary.total_buyin_cents)
     : cashBuyins + tournamentBuyins;
-  const totalPayouts = Number.isFinite(Number(summary.total_cashouts ?? summary.total_payouts))
-    ? Number(summary.total_cashouts ?? summary.total_payouts)
+  const totalPayouts = (summary.total_payout_cents != null || Number.isFinite(Number(summary.total_cashouts ?? summary.total_payouts)))
+    ? readMoney(summary.total_cashouts ?? summary.total_payouts, summary.total_payout_cents)
     : cashCashouts + tournamentPayouts;
-  const netWinLoss = Number.isFinite(Number(summary.net_win_loss ?? summary.total_net))
-    ? Number(summary.net_win_loss ?? summary.total_net)
+  const netWinLoss = (summary.net_cents != null || Number.isFinite(Number(summary.net_win_loss ?? summary.total_net ?? summary.net_usd)))
+    ? readMoney(summary.net_win_loss ?? summary.total_net ?? summary.net_usd, summary.net_cents)
     : cashNet + tournamentNet;
 
   const rawVenues = root.venues || root.venue_breakdown || root.by_venue || [];
   const venues = Array.isArray(rawVenues)
     ? rawVenues.map((v, idx) => {
-        const vCashIn = Number(v.cash_buyins ?? v.cash_in ?? 0) || 0;
-        const vCashOut = Number(v.cash_cashouts ?? v.cash_out ?? 0) || 0;
-        const vTournIn = Number(v.tournament_buyins ?? v.tourn_in ?? 0) || 0;
-        const vTournOut = Number(v.tournament_payouts ?? v.tourn_out ?? 0) || 0;
-        const vNet = Number.isFinite(Number(v.net_win_loss ?? v.net))
-          ? Number(v.net_win_loss ?? v.net)
+        const vCashIn = readMoney(v.cash_buyins ?? v.cash_in, v.cash_buyin_cents);
+        const vCashOut = readMoney(v.cash_cashouts ?? v.cash_out, v.cash_out_cents);
+        const vTournIn = readMoney(v.tournament_buyins ?? v.tourn_in, v.tournament_buyin_cents);
+        const vTournOut = readMoney(v.tournament_payouts ?? v.tourn_out, v.tournament_payout_cents);
+        const vNet = (v.net_cents != null || Number.isFinite(Number(v.net_win_loss ?? v.net)))
+          ? readMoney(v.net_win_loss ?? v.net, v.net_cents)
           : (vCashOut - vCashIn) + (vTournOut - vTournIn);
+        const totalSessionsCount = Number(
+          v.sessions_count
+          ?? v.sessions
+          ?? ((Number(v.cash_sessions_count) || 0) + (Number(v.tournament_entries_count) || 0))
+        ) || 0;
         return {
           id: v.venue_id || v.id || `venue-${idx}`,
           venue_name: v.venue_name || v.name || 'Poker Room',
           location: [v.city, v.state].filter(Boolean).join(', '),
-          sessions_count: Number(v.sessions_count ?? v.sessions ?? 0) || 0,
+          sessions_count: totalSessionsCount,
           cash_buyins: vCashIn,
           cash_cashouts: vCashOut,
           tournament_buyins: vTournIn,
@@ -102,33 +126,33 @@ function normalizeTaxStatement(raw, fallbackYear) {
 
   const rawW2g = root.w2g_events || root.w2g_forms || root.tax_events || [];
   const w2gEvents = Array.isArray(rawW2g)
-    ? rawW2g.map((ev, idx) => ({
-        id: ev.id || `w2g-${idx}`,
-        event_name: ev.event_name || ev.tournament_name || ev.description || 'Reportable W-2G Event',
-        venue_name: ev.venue_name || ev.poker_venues?.name || 'Poker Venue',
-        event_date: ev.event_date || ev.reported_at || ev.created_at || null,
-        gross_winnings: Number(ev.gross_winnings ?? ev.payout_amount ?? ev.amount ?? 0) || 0,
-        buyin_amount: Number(ev.buyin_amount ?? ev.wager_amount ?? 0) || 0,
-        net_reportable: Number(
-          ev.net_reportable ?? ev.net_winnings ?? ((Number(ev.gross_winnings || 0) - Number(ev.buyin_amount || 0)))
-        ) || 0,
-        federal_withholding: Number(ev.federal_withholding ?? ev.tax_withheld ?? 0) || 0,
-        form_reference: ev.form_reference || ev.form_id || ev.receipt_code || null,
-      }))
+    ? rawW2g.map((ev, idx) => normalizeW2gTaxEvent(ev, idx)).filter(Boolean)
     : [];
 
-  const rawVouchers = root.satellite_vouchers || root.vouchers || root.arena_vouchers || [];
+  const rawVouchers =
+    root.satellite_vouchers
+    || root.active_satellite_vouchers
+    || root.vouchers
+    || root.arena_vouchers
+    || [];
   const vouchers = Array.isArray(rawVouchers)
     ? rawVouchers.map((vc, idx) => {
         const code = String(vc.voucher_code || vc.code || `SAT-${idx + 1}`).toUpperCase();
-        const isArenaOnline = code.startsWith('SAT-ARENA-') || vc.source === 'club_arena' || vc.origin === 'online';
+        const isArenaOnline =
+          code.startsWith('SAT-ARENA-')
+          || vc.is_arena_bridge === true
+          || vc.source === 'club_arena'
+          || vc.origin === 'online';
+        const valUsd = vc.ticket_value_cents != null
+          ? Number(vc.ticket_value_cents) / 100
+          : (Number(vc.value_amount ?? vc.seat_value ?? vc.amount ?? 0) || 0);
         return {
           id: vc.id || code,
           code,
           is_arena_online: isArenaOnline,
           target_event: vc.target_event || vc.tournament_name || vc.event_name || 'Live Target Event Seat',
           venue_name: vc.venue_name || vc.poker_venues?.name || 'Participating Live Poker Room',
-          value_amount: Number(vc.value_amount ?? vc.seat_value ?? vc.amount ?? 0) || 0,
+          value_amount: valUsd,
           status: String(vc.status || 'active').toLowerCase(),
           expires_at: vc.expires_at || null,
           issued_at: vc.issued_at || vc.created_at || null,
@@ -140,7 +164,12 @@ function normalizeTaxStatement(raw, fallbackYear) {
     year: Number(root.year ?? fallbackYear) || fallbackYear,
     player_name: root.player_name || root.display_name || null,
     generated_at: root.generated_at || null,
-    verification_code: root.verification_code || root.cpa_verification_code || root.hmac_code || null,
+    verification_code:
+      root.verification_code
+      || root.verify_code
+      || root.cpa_verification_code
+      || root.hmac_code
+      || null,
     signature_digest: root.signature_hmac || root.digest || root.statement_hash || null,
     cash_buyins: cashBuyins,
     cash_cashouts: cashCashouts,
@@ -634,8 +663,8 @@ export default function PlayerTaxCenterPage() {
                   ) : (
                     <div className="divide-y divide-[#445E77]">
                       {activeStatement.w2g_events.map((ev) => (
-                        <div key={ev.id} className="p-4 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
+                        <div key={ev.id} data-testid={`w2g-event-card-${ev.id}`} className="p-4 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2 flex-wrap">
                             <div>
                               <div className="font-bold text-[#F2F7FF]">{ev.event_name}</div>
                               <div className="text-xs text-[#9FB3C8]">
@@ -654,6 +683,39 @@ export default function PlayerTaxCenterPage() {
                               {formatUsd(ev.net_reportable)} Net W-2G
                             </span>
                           </div>
+
+                          {/* Masked W-2G Tax Vault Compliance Badges (Zero Raw TIN / Ciphertext Exposure) */}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {ev.w2g_certified && (
+                              <span
+                                data-testid={`w2g-certified-badge-${ev.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>IRS Form W-2G Certified</span>
+                              </span>
+                            )}
+
+                            {ev.tin_last4 && (
+                              <span
+                                data-testid={`w2g-masked-tin-${ev.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-[#0A1525] border border-[#22D3EE]/40 text-[#86DAFF]"
+                              >
+                                <span>TIN On File: ***-**-{ev.tin_last4}</span>
+                              </span>
+                            )}
+
+                            {ev.signed_date_label && (
+                              <span
+                                data-testid={`w2g-signed-badge-${ev.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#0C55C0]/25 border border-[#86DAFF]/40 text-[#BDD0E2]"
+                              >
+                                <CheckCircle className="w-3 h-3 text-[#10B981]" aria-hidden="true" />
+                                <span>{ev.signed_date_label}</span>
+                              </span>
+                            )}
+                          </div>
+
                           <div className="grid grid-cols-3 gap-2 text-xs">
                             <div className="cmd-inset rounded p-2">
                               <span className="text-[#9FB3C8] block">Gross Payout</span>

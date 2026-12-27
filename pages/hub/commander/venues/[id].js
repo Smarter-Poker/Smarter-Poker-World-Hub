@@ -16,31 +16,56 @@ import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueAc
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
+import {
+  normalizeWaitTimePredictions,
+  matchWaitTimePrediction,
+} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
 
-function GameRow({ game, onJoinWaitlist }) {
+function GameRow({ game, waitPrediction, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
   const waitlistCount = game.waitlist_count || 0;
+  const showCalibratedWait = Boolean(
+    waitPrediction?.range_label
+    && (isFull || waitlistCount > 0 || (waitPrediction.p80_minutes ?? 0) > 0)
+  );
 
   return (
-    <div className="flex items-center justify-between p-4 border-b border-[#445E77] last:border-b-0">
-      <div>
+    <div className="flex items-center justify-between gap-3 p-4 border-b border-[#445E77] last:border-b-0">
+      <div className="space-y-1 min-w-0">
         <p className="font-medium text-white">
           {game.stakes} {game.game_type?.toUpperCase() || 'NLHE'}
         </p>
-        <div className="flex items-center gap-3 text-sm text-[#9FB3C8]">
+        <div className="flex items-center gap-3 flex-wrap text-sm text-[#9FB3C8]">
           <span>Table {game.table_number}</span>
           <span>{game.player_count || 0}/{game.max_players || 9} Players</span>
           {waitlistCount > 0 && (
             <span className="text-[#22D3EE]">{waitlistCount} Waiting</span>
           )}
         </div>
+        {showCalibratedWait && (
+          <div
+            data-testid={`venue-calibrated-wait-${game.id}`}
+            className="flex items-center gap-2 flex-wrap pt-0.5"
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#86DAFF]">
+              <Clock className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+              <span>Est. Wait {waitPrediction.range_label}</span>
+            </span>
+            {waitPrediction.confidence_label && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0A1525] border border-[#22D3EE]/40 text-[#BDD0E2]">
+                {waitPrediction.confidence_label}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <button
+        type="button"
         onClick={() => onJoinWaitlist?.(game)}
         className={
           isFull
-            ? 'bg-[#22D3EE] text-white hover:bg-[#0EA5C6] px-4 py-2 rounded-lg text-sm font-medium transition-colors'
-            : 'cmd-btn cmd-btn-primary px-4 py-2 text-sm transition-colors'
+            ? 'bg-[#22D3EE] text-white hover:bg-[#0EA5C6] px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0'
+            : 'cmd-btn cmd-btn-primary px-4 py-2 text-sm transition-colors shrink-0'
         }
       >
         {isFull ? 'Join Waitlist' : 'Sit Now'}
@@ -138,6 +163,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [venueTournaments, setVenueTournaments] = useState([]); // today's tournaments (from enriched venue payload)
   const [socialPageSlug, setSocialPageSlug] = useState(null); // linked social page slug/id
   const [viewerUserId, setViewerUserId] = useState(null);
+  const [waitPredictions, setWaitPredictions] = useState({});
 
   useEffect(() => {
     const authUser = getAuthUser();
@@ -151,17 +177,26 @@ export default function VenueDetailPage({ seoVenue = null }) {
     if (!id) return;
 
     try {
-      const [publicRes, venueRes, promosRes, reviewsRes] = await Promise.all([
+      const [publicRes, venueRes, promosRes, reviewsRes, waitTimeRes] = await Promise.all([
+        // public-api: public venue room snapshot
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
+        // public-api: public Commander venue metadata
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
+        // public-api: public active venue promotions
         fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false }))
+        // public-api: public venue player reviews
+        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false })),
+        // public-api: public calibrated P50-P80 wait-time predictions
+        fetch(`/api/commander/ai/wait-time/${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
       ]);
 
       const publicData = publicRes.ok ? await publicRes.json() : null;
       const venueData = venueRes.ok ? await venueRes.json() : null;
       const promosData = promosRes.ok ? await promosRes.json() : null;
       const reviewsData = reviewsRes.ok ? await reviewsRes.json() : null;
+      const waitTimeData = waitTimeRes.ok ? await waitTimeRes.json().catch(() => null) : null;
+
+      setWaitPredictions(waitTimeData ? normalizeWaitTimePredictions(waitTimeData) : {});
 
       if (venueData?.success || venueData?.venue) {
         setVenue(venueData.venue || venueData.data?.venue);
@@ -198,6 +233,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
 
     // Fetch linked social page (best-effort, non-blocking)
     try {
+      // public-api: public linked club social page lookup
       const spRes = await fetch(`/api/social/pages?linked_venue_id=${id}&limit=1`);
       if (spRes.ok) {
         const spJson = await spRes.json();
@@ -430,6 +466,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   <GameRow
                     key={game.id}
                     game={game}
+                    waitPrediction={matchWaitTimePrediction(waitPredictions, game.game_type, game.stakes)}
                     onJoinWaitlist={handleJoinWaitlist}
                   />
                 ))}

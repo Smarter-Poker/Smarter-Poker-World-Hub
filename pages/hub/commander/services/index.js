@@ -20,6 +20,11 @@ import {
   buildServiceRequestPayload,
 } from '../../../../src/lib/commander/serviceRequestFormat.mjs';
 import {
+  DINNER_PICKUP_WAVES,
+  DINNER_PAYMENT_METHODS,
+  buildDinnerPreorderPayload,
+} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
+import {
   Coffee,
   Coins,
   ArrowRightLeft,
@@ -29,6 +34,8 @@ import {
   X,
   Loader2,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   AlertCircle,
   MapPin,
   Plus,
@@ -36,6 +43,7 @@ import {
   ShoppingBag,
   CheckCircle,
   Utensils,
+  Trophy,
 } from 'lucide-react';
 
 const SERVICE_TYPES = [
@@ -565,6 +573,380 @@ function InSeatMenuBrowser({
   );
 }
 
+function TournamentDinnerPreOrderPanel({
+  menuItems,
+  menuLoading,
+  activeVenueId,
+  initialTournamentId,
+  activeTournaments = [],
+  resolveBearer,
+}) {
+  const [expanded, setExpanded] = useState(Boolean(initialTournamentId));
+  const [tournamentId, setTournamentId] = useState(initialTournamentId || '');
+  const [dinnerCart, setDinnerCart] = useState({});
+  const [pickupWave, setPickupWave] = useState('Wave 1');
+  const [paymentMethod, setPaymentMethod] = useState('comps');
+  const [dinnerNote, setDinnerNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [dinnerError, setDinnerError] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
+
+  useEffect(() => {
+    if (initialTournamentId) {
+      setTournamentId(initialTournamentId);
+      setExpanded(true);
+    }
+  }, [initialTournamentId]);
+
+  useEffect(() => {
+    if (!tournamentId && activeTournaments.length > 0) {
+      setTournamentId(String(activeTournaments[0].id));
+    }
+  }, [activeTournaments, tournamentId]);
+
+  const availableFoodItems = useMemo(
+    () => menuItems.filter((item) => item.available),
+    [menuItems]
+  );
+
+  const dinnerCartEntries = useMemo(
+    () =>
+      availableFoodItems
+        .filter((item) => (dinnerCart[item.id] || 0) > 0)
+        .map((item) => ({ item, qty: dinnerCart[item.id] })),
+    [availableFoodItems, dinnerCart]
+  );
+
+  const itemCount = dinnerCartEntries.reduce((sum, e) => sum + e.qty, 0);
+  const subtotal = dinnerCartEntries.reduce((sum, e) => sum + e.item.price * e.qty, 0);
+
+  const adjustDinnerQty = (itemId, delta) => {
+    setDinnerCart((prev) => {
+      const next = Math.max(0, Math.min(20, (prev[itemId] || 0) + delta));
+      const copy = { ...prev };
+      if (next === 0) delete copy[itemId];
+      else copy[itemId] = next;
+      return copy;
+    });
+  };
+
+  const handleSubmitDinnerPreorder = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    setDinnerError(null);
+
+    const built = buildDinnerPreorderPayload({
+      tournamentId,
+      venueId: activeVenueId,
+      pickupWave,
+      paymentMethod,
+      notes: dinnerNote,
+      cartEntries: dinnerCartEntries,
+    });
+    if (!built.ok) {
+      setDinnerError(built.error);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const token = await resolveBearer();
+      if (!token) {
+        setDinnerError('Sign In Required To Place A Tournament Dinner Pre-Order');
+        return;
+      }
+
+      const res = await fetch(built.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(built.payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        throw new Error(
+          json?.error?.message
+          || (typeof json?.error === 'string' ? json.error : '')
+          || `Dinner Pre-Order Failed (${res.status})`
+        );
+      }
+
+      const orderData = json?.data?.preorder || json?.data?.order || json?.data || {};
+      const paymentLabel =
+        DINNER_PAYMENT_METHODS.find((p) => p.value === paymentMethod)?.label || paymentMethod;
+
+      setConfirmation({
+        orderId: orderData.id || orderData.order_id || `DNR-${Date.now().toString(36).toUpperCase()}`,
+        pickupWave: orderData.pickup_wave || orderData.wave || pickupWave,
+        paymentLabel,
+        subtotal,
+        summary: dinnerCartEntries.map(({ item, qty }) => `${qty}x ${item.name}`).join(', '),
+      });
+      setDinnerCart({});
+      setDinnerNote('');
+      busEmit.dataMutated('services');
+    } catch (err) {
+      setDinnerError(err?.message || 'Could Not Submit Tournament Dinner Pre-Order');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section
+      className="cmd-panel overflow-hidden"
+      data-testid="tournament-dinner-preorder-panel"
+      aria-labelledby="dinner-preorder-heading"
+    >
+      <button
+        type="button"
+        data-testid="toggle-dinner-preorder-btn"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[#0F1C32] transition-colors"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#22D3EE]/40 flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 id="dinner-preorder-heading" className="font-semibold text-[#F2F7FF]">
+              Tournament Dinner Pre-Order
+            </h2>
+            <p className="text-xs text-[#9FB3C8]">
+              Reserve Your Dinner Break Meal By Pickup Wave To Skip The Line
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {confirmation && (
+            <span className="cmd-badge cmd-badge-live text-xs">
+              {confirmation.pickupWave}
+            </span>
+          )}
+          {expanded ? (
+            <ChevronUp className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+          )}
+        </div>
+      </button>
+
+      {expanded && (
+        <form onSubmit={handleSubmitDinnerPreorder} className="p-4 border-t border-[#445E77] space-y-4">
+          {confirmation && (
+            <div
+              role="status"
+              data-testid="dinner-preorder-confirmation"
+              className="rounded-xl p-3.5 bg-[#10B981]/12 border border-[#10B981]/40 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#10B981]">
+                  <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Dinner Break Pre-Order Confirmed</span>
+                </div>
+                <span
+                  data-testid="dinner-preorder-wave-badge"
+                  className="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[#0A1525] border border-[#22D3EE] text-[#86DAFF]"
+                >
+                  Pickup {confirmation.pickupWave}
+                </span>
+              </div>
+              <p className="text-xs text-[#F2F7FF] font-semibold">
+                {confirmation.summary}
+              </p>
+              <p className="text-[11px] text-[#9FB3C8]">
+                Order Ref: {confirmation.orderId} · Payment: {confirmation.paymentLabel} · Total: ${confirmation.subtotal.toFixed(2)}
+              </p>
+            </div>
+          )}
+
+          {/* Active Tournament Selector / ID Input */}
+          <div className="space-y-1.5">
+            <label htmlFor="dinner-tournament-select" className="block text-xs font-bold text-[#BDD0E2]">
+              Active Tournament
+            </label>
+            {activeTournaments.length > 0 ? (
+              <select
+                id="dinner-tournament-select"
+                value={tournamentId}
+                onChange={(e) => setTournamentId(e.target.value)}
+                data-testid="dinner-tournament-select"
+                className="cmd-input h-10 w-full text-sm"
+              >
+                <option value="">Select Active Tournament...</option>
+                {activeTournaments.map((t) => (
+                  <option key={t.id} value={String(t.id)}>
+                    {t.name || `Tournament ${t.id}`}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id="dinner-tournament-select"
+                type="text"
+                value={tournamentId}
+                onChange={(e) => setTournamentId(e.target.value)}
+                placeholder="Enter Active Tournament ID"
+                aria-label="Active Tournament ID"
+                data-testid="dinner-tournament-input"
+                className="cmd-input h-10 w-full text-sm font-mono"
+              />
+            )}
+          </div>
+
+          {/* Menu Items For Dinner Break */}
+          <div className="space-y-2">
+            <span className="block text-xs font-bold text-[#BDD0E2]">
+              Select Dinner Break Menu Items
+            </span>
+            {menuLoading ? (
+              <div className="p-4 flex items-center justify-center gap-2 text-xs text-[#9FB3C8]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#22D3EE]" aria-hidden="true" />
+                <span>Loading Dinner Break Menu...</span>
+              </div>
+            ) : availableFoodItems.length === 0 ? (
+              <div className="cmd-inset rounded-lg p-3 text-xs text-[#9FB3C8]">
+                Select A Venue With Published Menu Items Above To Build Your Dinner Break Pre-Order.
+              </div>
+            ) : (
+              <div className="max-h-60 overflow-y-auto divide-y divide-[#2A4560] rounded-xl border border-[#2A4560] bg-[#0A1525]">
+                {availableFoodItems.map((item) => {
+                  const qty = dinnerCart[item.id] || 0;
+                  return (
+                    <div
+                      key={`dinner-${item.id}`}
+                      data-testid={`dinner-item-row-${item.id}`}
+                      className="px-3 py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#F2F7FF] truncate">{item.name}</p>
+                        <p className="text-[11px] font-semibold text-[#86DAFF] tabular-nums">
+                          {item.price === 0 ? 'Complimentary' : `$${item.price.toFixed(2)}`}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Decrease Dinner Item Quantity"
+                          data-testid={`dinner-qty-minus-${item.id}`}
+                          onClick={() => adjustDinnerQty(item.id, -1)}
+                          disabled={qty === 0}
+                          className="w-7 h-7 rounded bg-[#0F1C32] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] disabled:opacity-40"
+                        >
+                          <Minus className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                        <span className="w-5 text-center text-xs font-bold text-[#F2F7FF] tabular-nums">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Increase Dinner Item Quantity"
+                          data-testid={`dinner-qty-plus-${item.id}`}
+                          onClick={() => adjustDinnerQty(item.id, 1)}
+                          className="w-7 h-7 rounded bg-[#0C55C0] border border-[#86DAFF] flex items-center justify-center text-[#F2F7FF]"
+                        >
+                          <Plus className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Pickup Wave Selector */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-[#BDD0E2]">
+              Select Dinner Break Pickup Wave
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {DINNER_PICKUP_WAVES.map((w) => (
+                <button
+                  key={w.value}
+                  type="button"
+                  data-testid={`dinner-wave-btn-${w.value.toLowerCase().replace(/\s+/g, '-')}`}
+                  onClick={() => setPickupWave(w.value)}
+                  className={`py-2 px-2 rounded-lg text-xs font-extrabold border transition-colors ${
+                    pickupWave === w.value
+                      ? 'bg-[#0C55C0]/40 border-[#86DAFF] text-[#F2F7FF]'
+                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#86DAFF]'
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Payment Method Selector */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-[#BDD0E2]">
+              Payment Method
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {DINNER_PAYMENT_METHODS.map((pm) => (
+                <button
+                  key={pm.value}
+                  type="button"
+                  data-testid={`dinner-payment-btn-${pm.value}`}
+                  onClick={() => setPaymentMethod(pm.value)}
+                  className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition-colors ${
+                    paymentMethod === pm.value
+                      ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#86DAFF]'
+                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#22D3EE]'
+                  }`}
+                >
+                  {pm.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <input
+            type="text"
+            value={dinnerNote}
+            onChange={(e) => setDinnerNote(e.target.value)}
+            placeholder="Optional Allergies Or Prep Instructions"
+            aria-label="Optional Dinner Prep Instructions"
+            maxLength={140}
+            className="cmd-input h-10 w-full text-xs"
+          />
+
+          {dinnerError && (
+            <div
+              role="alert"
+              className="rounded-lg p-2.5 flex items-center gap-2 text-xs font-semibold bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#EF4444]"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{dinnerError}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            data-testid="submit-dinner-preorder-btn"
+            disabled={submitting || itemCount === 0}
+            className="cmd-btn cmd-btn-primary w-full h-11 text-xs font-extrabold flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {submitting ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>
+              Reserve Dinner Pre-Order ({pickupWave}) · ${subtotal.toFixed(2)}
+            </span>
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function RequestModal({ type, session, onSubmit, onClose }) {
   const [details, setDetails] = useState('');
   const [chipAmount, setChipAmount] = useState('');
@@ -718,6 +1100,7 @@ export default function ServicesPage() {
 
   const [selectedType, setSelectedType] = useState(null);
   const [selectedPreviewVenueId, setSelectedPreviewVenueId] = useState('');
+  const [queryTournamentId, setQueryTournamentId] = useState('');
   const [errorMessage, setErrorMessage] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
@@ -730,7 +1113,11 @@ export default function ServicesPage() {
     if (typeof qVenue === 'string' && qVenue.trim()) {
       setSelectedPreviewVenueId(qVenue.trim());
     }
-  }, [router.isReady, router.query?.venue_id]);
+    const qTourn = router.query?.tournament_id;
+    if (typeof qTourn === 'string' && qTourn.trim()) {
+      setQueryTournamentId(qTourn.trim());
+    }
+  }, [router.isReady, router.query?.venue_id, router.query?.tournament_id]);
 
   const resolveBearer = async () => {
     try {
@@ -749,30 +1136,47 @@ export default function ServicesPage() {
       const token = await resolveBearer();
       if (!token) return null;
       const h = { Authorization: `Bearer ${token}` };
-      const [sessRes, reqRes, venuesRes] = await Promise.all([
+      const [sessRes, reqRes, venuesRes, tournRes] = await Promise.all([
         fetch('/api/commander/sessions/current', { headers: h }).catch(() => null),
         fetch('/api/commander/services/my', { headers: h }).catch(() => null),
         fetch('/api/commander/venues?limit=40', { headers: h }).catch(() => null),
+        fetch('/api/commander/tournaments?status=active', { headers: h }).catch(() => null),
       ]);
       if (!sessRes || !sessRes.ok) throw new Error(`Request failed (${sessRes?.status || 'network'})`);
-      const [sd, rd, vd] = await Promise.all([
+      const [sd, rd, vd, td] = await Promise.all([
         sessRes.json().catch(() => ({})),
         reqRes?.ok ? reqRes.json().catch(() => ({})) : Promise.resolve({}),
         venuesRes?.ok ? venuesRes.json().catch(() => ({})) : Promise.resolve({}),
+        tournRes?.ok ? tournRes.json().catch(() => ({})) : Promise.resolve({}),
       ]);
       const rawVenues = vd?.data?.venues || vd?.venues || [];
+      const rawTournaments = td?.data?.tournaments || td?.tournaments || [];
       return {
         session: sd?.success ? sd.data?.session : null,
         requests: rd?.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : [],
         venues: Array.isArray(rawVenues) ? rawVenues : [],
+        tournaments: Array.isArray(rawTournaments) ? rawTournaments : [],
       };
     }
   );
   const session = swrData?.session || null;
   const requests = swrData?.requests || [];
   const availableVenues = swrData?.venues || [];
+  const allActiveTournaments = swrData?.tournaments || [];
 
-  const activeVenueId = session?.venue_id || selectedPreviewVenueId || null;
+  const matchedQueryTournament = queryTournamentId
+    ? allActiveTournaments.find((t) => String(t?.id) === queryTournamentId)
+    : null;
+
+  const activeVenueId =
+    session?.venue_id
+    || selectedPreviewVenueId
+    || matchedQueryTournament?.venue_id
+    || null;
+
+  const venueTournaments = activeVenueId
+    ? allActiveTournaments.filter((t) => !t?.venue_id || String(t.venue_id) === String(activeVenueId))
+    : allActiveTournaments;
 
   // Hydration-gated F&B Menu fetch with Bearer auth whenever seated or venue selected
   const { data: menuItems = [], isLoading: menuLoading } = useSWR(
@@ -961,6 +1365,17 @@ export default function ServicesPage() {
                   onOrderSubmit={async () => false}
                 />
               )}
+
+              {(activeVenueId || queryTournamentId) && (
+                <TournamentDinnerPreOrderPanel
+                  menuItems={menuItems}
+                  menuLoading={menuLoading}
+                  activeVenueId={activeVenueId}
+                  initialTournamentId={queryTournamentId}
+                  activeTournaments={venueTournaments}
+                  resolveBearer={resolveBearer}
+                />
+              )}
             </main>
           </div>
         </>
@@ -1024,6 +1439,16 @@ export default function ServicesPage() {
               menuLoading={menuLoading}
               isSeated={true}
               onOrderSubmit={handleSubmitRequest}
+            />
+
+            {/* Tournament Dinner-Break Pre-Order Panel */}
+            <TournamentDinnerPreOrderPanel
+              menuItems={menuItems}
+              menuLoading={menuLoading}
+              activeVenueId={activeVenueId}
+              initialTournamentId={queryTournamentId}
+              activeTournaments={venueTournaments}
+              resolveBearer={resolveBearer}
             />
 
             {/* Quick Service Actions */}
