@@ -23,11 +23,55 @@ export const HIDDEN_MILESTONE_REASON =
 export const UNCERTAIN_IDENTITY_REASON =
   'uncertain identity: Offerwall.GG 296429 has no store link in the repo or evidence and may duplicate OneShot Pool Elite (offerwallgg:1431)';
 
+export const WOODOKU_WITHHELD_REASON =
+  'same campaign as withheld ogads:79609: identical description and icon, both iOS';
+export const GOODS_PUZZLE_WITHHELD_REASON =
+  'same campaign as withheld ogads:77461: identical description and near-identical icon, both iOS';
+export const FUSION_BLOCKS_WITHHELD_REASON =
+  'uncertain identity vs withheld admantum:97265: same Android icon, same Complete Level 10 goal, same AdMantum placement app=53700';
+export const SKINCARE_WITHHELD_REASON =
+  'uncertain identity vs withheld ogads:78380: identical description and icon, both Android; stay unpublished if renewed';
+
 // Publication only. Stored partner terms, settlement, holds and claims stay on
 // the reviewed digest above. A hidden milestone is withheld, not deleted.
 const WITHHELD = new Map([
   ['offerwallgg:296429', UNCERTAIN_IDENTITY_REASON], // OneShot Pool iOS
+  ['admantum:101483', WOODOKU_WITHHELD_REASON], // Woodoku Blast
+  ['admantum:99940', GOODS_PUZZLE_WITHHELD_REASON], // Goods Puzzle: Sort Challenge
+  ['admantum:100129', FUSION_BLOCKS_WITHHELD_REASON], // Fusion Blocks
+  ['admantum:100615', SKINCARE_WITHHELD_REASON], // Skincare Time
 ]);
+
+// Approvals whose normalized title collides with a rejected or withheld
+// registry entry, kept because the December 26 title-collision review proved
+// they are different campaigns. Evidence is recorded per listing.
+export const PROVEN_DIFFERENT_CAMPAIGNS = new Map([
+  ['admantum:19670967', {
+    against: ['admantum:100661', 'admantum:100662', 'admantum:98958', 'ogads:76284'],
+    evidence: 'Ipsos iSay iOS pays for registration plus 2 completed surveys (90). The withheld copies pay for profile registration and mobile verification, are categorized as signups, and use the Ipsos iSay wordmark rather than the approved blue-star icon.',
+  }],
+  ['admantum:19670968', {
+    against: ['admantum:100661', 'admantum:100662', 'admantum:98958', 'ogads:76284'],
+    evidence: 'Ipsos iSay Android pays for registration plus 2 completed surveys (90). The withheld copies pay for profile registration and mobile verification, are categorized as signups, and use the Ipsos iSay wordmark rather than the approved blue-star icon.',
+  }],
+  ['offerwallgg:1706', {
+    against: ['offerwallgg:1705'],
+    evidence: 'Unscrew Frenzy 3D iOS 1706 is the platform sibling of rejected Android 1705. Same 14 level steps, consecutive upstream IDs 32-21164 vs 32-21163, different amounts on every step. 1706 milestones sum to 3,751 = payout 3,751; 1705 is off by 1.',
+  }],
+  ['offerwallgg:471386', {
+    against: ['offerwallgg:452251'],
+    evidence: 'Solitaire Deluxe 2 Android 471386 is the platform sibling of withheld iOS 452251. Consecutive upstream IDs 96-1946 vs 96-1947, different amounts from Level 10 on. 471386 milestones sum to 9,288 = payout 9,288.',
+  }],
+]);
+
+export function provenDifferentCampaign(listingId) {
+  return PROVEN_DIFFERENT_CAMPAIGNS.get(String(listingId || '').trim()) || null;
+}
+
+export function provenDifferentFrom(listingId, matchId) {
+  const proven = provenDifferentCampaign(listingId);
+  return Boolean(proven && Array.isArray(proven.against) && proven.against.includes(String(matchId || '').trim()) && proven.evidence);
+}
 
 const KEEP_MILESTONES = new Map([
   ['offerwallgg:122', ['Collect 50 Coins.', 'Collect 500 Coins.', 'Collect 2,500 Coins.']],

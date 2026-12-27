@@ -19,7 +19,7 @@
  */
 import { offerOpenIn } from './feedIntelligence.mjs';
 import { warningsOf, isMoneyTask } from './guidance.mjs';
-import { reviewedTask } from './reviewedTasks.mjs';
+import { provenDifferentFrom, reviewedTask } from './reviewedTasks.mjs';
 import {
   campaignIdentity,
   funnelTraitsOf,
@@ -28,7 +28,7 @@ import {
   purchaseConditionsOf,
   rewardStructureOf,
 } from './campaignIdentity.mjs';
-import { matchRegistry, registryEntry } from './rejectionRegistry.mjs';
+import { matchRegistry, registryEntry, registryTitleMatches } from './rejectionRegistry.mjs';
 
 export const SCREEN_HIDDEN = Object.freeze({
   rejected: 'rejected_campaign',
@@ -133,20 +133,35 @@ export function screenCampaign(offer, context = {}) {
   }
 
   // 4. Rejected-campaign equivalents. A rejection beats approval elsewhere.
+  // Title matches compare real normalized campaign names, not listing IDs.
+  // A withheld title match from another account stays unpublished unless this
+  // approval is marked as a proven-different campaign with recorded evidence.
+  const titleHits = registryTitleMatches(row);
+  const uncoveredRejected = titleHits.find((hit) => hit.standing === 'rejected' && !provenDifferentFrom(identity.listingId, hit.id));
+  if (uncoveredRejected) {
+    return unpublished(4, 'rejected_equivalent', { identity, match: uncoveredRejected });
+  }
+  const uncoveredWithheld = titleHits.find((hit) => hit.standing === 'withheld' && !provenDifferentFrom(identity.listingId, hit.id));
+  if (uncoveredWithheld) {
+    return unpublished(4, 'withheld_equivalent', {
+      state: 'withheld',
+      hiddenReason: SCREEN_HIDDEN.withheld,
+      identity,
+      match: uncoveredWithheld,
+    });
+  }
   const matched = matchRegistry(row);
-  if (matched?.entry?.standing === 'rejected') {
+  if (matched?.entry?.standing === 'rejected' && !provenDifferentFrom(identity.listingId, matched.entry.id)) {
     return unpublished(4, 'rejected_equivalent', { identity, match: matched.entry });
   }
-  if (matched?.entry?.standing === 'withheld' && exact?.standing !== 'approved') {
-    const reviewed = reviewedTask({ ...row, status: row.status || 'live' });
-    if (!reviewed) {
-      return unpublished(4, 'withheld_equivalent', {
-        state: 'withheld',
-        hiddenReason: SCREEN_HIDDEN.withheld,
-        identity,
-        match: matched.entry,
-      });
-    }
+  if (matched?.entry?.standing === 'withheld' && matched.entry.id !== identity.listingId
+      && !provenDifferentFrom(identity.listingId, matched.entry.id)) {
+    return unpublished(4, 'withheld_equivalent', {
+      state: 'withheld',
+      hiddenReason: SCREEN_HIDDEN.withheld,
+      identity,
+      match: matched.entry,
+    });
   }
   if (exact?.standing === 'withheld') {
     return unpublished(4, 'withheld_pending_review', {
@@ -218,13 +233,27 @@ export function catalogHideReason(offer) {
   return decision.hiddenReason;
 }
 
-export function approvedListCollisions(reviewedIds) {
+export function approvedListCollisions(reviewed) {
   const hits = [];
-  for (const id of reviewedIds) {
-    const [provider, ...rest] = String(id).split(':');
-    const offer = { id, provider, offer_id: rest.join(':'), title: id, status: 'live' };
+  for (const item of Array.isArray(reviewed) ? reviewed : []) {
+    if (!item || typeof item === 'string' || !item.title) continue;
+    const id = String(item.id || '').trim();
+    const [provider, ...rest] = id.split(':');
+    const offer = {
+      ...item,
+      id,
+      provider: item.provider || provider,
+      offer_id: item.offer_id || rest.join(':'),
+      title: item.title,
+      status: item.status || 'live',
+    };
+    for (const hit of registryTitleMatches(offer)) {
+      hits.push({ id, title: offer.title, match: hit, how: 'normalized_title' });
+    }
     const match = matchRegistry(offer);
-    if (match?.entry?.standing === 'rejected') hits.push({ id, match: match.entry, how: match.how });
+    if (match?.entry && match.how !== 'listing_id' && !hits.some((row) => row.id === id && row.match.id === match.entry.id)) {
+      hits.push({ id, title: offer.title, match: match.entry, how: match.how });
+    }
   }
   return hits;
 }

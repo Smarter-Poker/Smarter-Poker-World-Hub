@@ -33,9 +33,21 @@ export function registryCounts() {
 }
 
 /**
+ * Registry rows whose normalized campaign title matches this offer.
+ * Comparison uses real titles, never listing IDs.
+ */
+export function registryTitleMatches(offer) {
+  const identity = campaignIdentity(offer);
+  const name = identity.appName || normalizeCampaignName(offer?.title || offer?.name || '');
+  if (!name) return [];
+  return INDEX.filter((row) => row.id !== identity.listingId && row.name && row.name === name);
+}
+
+/**
  * Find a rejected or withheld equivalent. Rejection beats withheld when both
- * match. Name-only withheld matches are not used: withheld is pending review,
- * not a finding that every listing of that app is the same campaign.
+ * match. A normalized-title match against another listing is an identity
+ * signal: rejection beats approval from another account, and a withheld
+ * title match stays unpublished unless the approval is marked proven-different.
  */
 export function matchRegistry(offer) {
   const identity = campaignIdentity(offer);
@@ -44,10 +56,11 @@ export function matchRegistry(offer) {
   }
   let withheld = null;
   for (const row of INDEX) {
-    const matched = identitiesMatch(identity, row.identity, { withheld: row.standing === 'withheld' });
+    const sameTitle = Boolean(identity.appName && row.name && identity.appName === row.name && row.id !== identity.listingId);
+    const matched = sameTitle || identitiesMatch(identity, row.identity, { withheld: row.standing === 'withheld' });
     if (!matched) continue;
-    if (row.standing === 'rejected') return { entry: row, how: 'equivalent', identity };
-    if (!withheld) withheld = { entry: row, how: 'equivalent_withheld', identity };
+    if (row.standing === 'rejected') return { entry: row, how: sameTitle ? 'normalized_title' : 'equivalent', identity };
+    if (!withheld) withheld = { entry: row, how: sameTitle ? 'normalized_title_withheld' : 'equivalent_withheld', identity };
   }
   return withheld;
 }

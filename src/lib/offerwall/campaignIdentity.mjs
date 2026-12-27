@@ -20,7 +20,12 @@ const TRACKING_PARAMS = new Set([
   'app_id', 'appid', 'idfa', 'gaid', 'device_id', 'ip', 'ua', 'useragent',
 ]);
 
-const PLATFORM_TAIL = /\s+[-–—]\s+(?:iphone(?:\/ipad)?|ipad|android|desktop(?:\/windows\/mac os)?|windows|ios|cpe|cpi|soi|us|intl|de|br|mx)(?:\s*,\s*[a-z]{2})*$/i;
+const PLATFORM_TAIL = /(?:\s+[-–—|]\s+(?:(?:iphone|ipad|ios|android|desktop|windows|mac(?:\s*os)?|web|mobile)(?:\/(?:iphone|ipad|ios|android|desktop|windows|mac(?:\s*os)?))*|cpi|cpa|cpe|soi|doi|cpl|cpc|us|usa|uk|ca|au|de|br|mx|intl|global|[a-z]{2}(?:,\s*[a-z]{2})+))+\s*$/i;
+const PLATFORM_TOKENS = new Set(['iphone', 'ipad', 'ios', 'android', 'desktop', 'windows', 'mac', 'macos', 'web', 'mobile']);
+const PRICING_TOKENS = new Set(['cpi', 'cpa', 'cpe', 'soi', 'doi', 'cpl', 'cpc']);
+// Conservative geo suffixes used by partner titles. Do not strip every ISO
+// code: "Spot It" ends in Italy's code and is part of the game name.
+const GEO_TOKENS = new Set(['us', 'usa', 'uk', 'ca', 'au', 'de', 'br', 'mx', 'intl', 'global']);
 
 const GIFT_CARD_BAIT = /\b(?:gift\s*cards?|giftcards?|vouchers?)\b/i;
 const PRIZE_BAIT = /(?:\$\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*\s*(?:dollar|usd)\b).{0,40}\b(?:gift\s*cards?|giftcards?|vouchers?|cash|rewarded)\b|\b(?:win|claim|get)\b.{0,30}(?:\$\s*\d|\bgift\s*cards?|\bvouchers?|\bcash\b)/i;
@@ -48,15 +53,31 @@ export function listingIdOf(offer) {
 }
 
 export function normalizeCampaignName(value) {
+  // Strip trademark marks before NFKD: compatibility decomposition turns ™
+  // into the letters "tm" and would glue them onto the campaign name.
   let text = String(value || '')
+    .replace(/[®™⁎©]/g, ' ')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/&amp;/gi, '&')
-    .replace(/[®™⁎*]/g, '')
+    .replace(/[*]/g, '')
     .toLowerCase();
-  text = text.replace(PLATFORM_TAIL, '');
-  text = text.replace(/\b(?:cpe|cpi|soi|cpa)\b/g, ' ');
-  return text.replace(/[^a-z0-9]+/g, ' ').trim();
+  for (let pass = 0; pass < 8; pass += 1) {
+    const next = text.replace(PLATFORM_TAIL, '').trim();
+    if (!next || next === text) break;
+    text = next;
+  }
+  text = text.replace(/\b(?:cpe|cpi|soi|cpa|cpc|cpl|doi)\b/g, ' ');
+  const parts = text.replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  while (parts.length > 1) {
+    const last = parts[parts.length - 1];
+    if (PLATFORM_TOKENS.has(last) || PRICING_TOKENS.has(last) || GEO_TOKENS.has(last)) {
+      parts.pop();
+      continue;
+    }
+    break;
+  }
+  return parts.join(' ');
 }
 
 export function destinationKey(raw) {

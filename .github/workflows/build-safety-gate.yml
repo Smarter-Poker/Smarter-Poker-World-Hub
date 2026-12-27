@@ -1955,6 +1955,10 @@ jobs:
             __tests__/a-partner-payout-is-never-lost.law.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
+            __tests__/rejected-campaign-cannot-return.law.test.mjs \
+            __tests__/priority-games-hide-unreachable-milestones.law.test.mjs \
+            __tests__/cross-account-title-collision.law.test.mjs \
+            __tests__/promotions-tasks-stay-honest.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
             __tests__/player-survey-celebration.test.mjs \
             __tests__/player-survey-experience.test.mjs \
