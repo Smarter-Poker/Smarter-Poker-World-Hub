@@ -322,7 +322,7 @@ linked host-guide, in and near-me, and not
 never received the public game anchors.
 
 **Repair.** `getServerSideProps` now reads the public discover API and
-prints crawlable links. `/hub/home-games/host` is the Host A Game funnel.
+prints crawlable links. Host A Game stays on `/hub/home-games/host-guide`.
 
 **CI guard.** The round 2 law requires server props, public links and the
 Host A Game page.
@@ -334,12 +334,13 @@ World Hub directory or Organization profile for those clubs.
 
 **How it broke.** Club Arena discovery stayed inside the arena client.
 
-**Repair.** `/club-commander/clubs` lists opted in clubs. Fixture names
-such as Audit Club and auto named one member Poker Club rows stay off the
-directory. Profiles use Organization schema.
+**Repair.** `/features/private-poker-clubs` lists opted in clubs inside the
+feature lander. Fixture names such as Audit Club and auto named one member
+Poker Club rows stay off the directory. Each listed club emits Organization
+schema and a crawlable link.
 
 **CI guard.** The round 2 law refuses fixture clubs and requires
-Organization schema plus `.maybeSingle()`.
+Organization schema plus the lander `afterContent` slot.
 
 ## 12. Rooms Had No Copy Paste Find Us Badge Page
 
@@ -347,11 +348,28 @@ Organization schema plus `.maybeSingle()`.
 a Find Us On Smarter.Poker badge, a venue embed and a home game invite
 embed, each with a follow link back.
 
-**Repair.** `/widgets` ships those snippets. `/embed/home-game/[slug]`
-serves the invite card and stays noindex, follow.
+**Repair.** `/club-commander/badges` ships those snippets with follow links
+back to Smarter.Poker.
 
 **CI guard.** The round 2 law requires the three snippets and forbids
-nofollow on the widgets page.
+nofollow on the badges page.
+
+## 13. Round 2 Lists Rendered Outside The Page Chrome
+
+**Why it broke.** Live browser checks on 2026-12-27 found the public club
+list below the feature footer in default serif type, and the nearby city
+and state links as unstyled lists flush to the left edge.
+
+**How it broke.** The club section was mounted after `FeatureLanderLayout`
+closed, so it sat outside the lander article. The location lists used a
+bare `ul` instead of the existing `DirectoryIndex` rows.
+
+**Repair.** The lander accepts `afterContent` and draws the club directory
+inside the article. Nearby cities and states use `DirectoryIndex`. City
+pages also receive neighboring states that currently hold rooms.
+
+**CI guard.** The round 2 law requires `afterContent`, Organization schema,
+`DirectoryIndex`, and `nearbyStatesWithRooms` on the city page.
 
 ## Data gaps
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/private-poker-clubs.mjs';
 import comparison from '../../src/content/compare/tables/private-poker-clubs.mjs';
@@ -6,6 +7,78 @@ import facts from '../../src/content/product/facts/private-poker-clubs.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+
+const CLUB_LIST_STYLE = {
+  marginTop: 44,
+  paddingTop: 32,
+  borderTop: '1px solid #243c56',
+};
+
+const CLUB_CARD_STYLE = {
+  display: 'block',
+  padding: '14px 16px',
+  marginBottom: 10,
+  background: '#0a1a2b',
+  border: '1px solid rgba(56, 189, 248, 0.28)',
+  color: '#e2e8f0',
+  textDecoration: 'none',
+};
+
+function clubOrganizationJsonLd(clubs) {
+  return (Array.isArray(clubs) ? clubs : []).map((club) => ({
+    '@type': 'Organization',
+    '@id': `https://smarter.poker/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`,
+    name: club.name,
+    url: `https://smarter.poker${club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`}`,
+    ...(club.description ? { description: club.description } : {}),
+  }));
+}
+
+function PublicClubDirectory({ publicClubs = [], clubsDegraded = false }) {
+  return (
+    <section style={CLUB_LIST_STYLE} aria-labelledby="public-poker-clubs-heading">
+      <h2 id="public-poker-clubs-heading" style={{ fontSize: 26, fontWeight: 800, color: '#f2f7ff', margin: '0 0 16px' }}>
+        Public Poker Clubs
+      </h2>
+      <p style={{ color: '#bdd0e2', lineHeight: 1.6, margin: '0 0 18px' }}>
+        {clubsDegraded
+          ? 'The Public Club Directory Is Temporarily Unavailable. No Club Is Invented While The Read Is Down.'
+          : `Smarter.Poker Lists ${publicClubs.length} Public ${publicClubs.length === 1 ? 'Club' : 'Clubs'} That Opted Into This Directory.`}
+      </p>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {publicClubs.map((club) => (
+          <li key={club.clubId} id={`club-${club.clubId}`}>
+            <Link href={club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`} style={CLUB_CARD_STYLE}>
+              <strong style={{ color: '#f8fafc' }}>{club.name}</strong>
+              {club.memberCount ? ` · ${club.memberCount} Members` : ''}
+              {club.description ? <p style={{ margin: '8px 0 0', color: '#bdd0e2' }}>{club.description}</p> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p style={{ marginTop: 18 }}>
+        <Link
+          href="/hub/commander"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            minHeight: 44,
+            padding: '10px 18px',
+            background: 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
+            border: '1px solid #5bc0ff',
+            color: '#ffffff',
+            fontWeight: 800,
+            textDecoration: 'none',
+          }}
+        >
+          Add Your Club
+        </Link>
+        {' · '}
+        Every Player Gets 500+ Free Diamonds When They Sign Up.
+      </p>
+    </section>
+  );
+}
 
 function PrivatePokerClubsFeaturePage({ publicClubs = [], clubsDegraded = false }) {
   // Product claims come from the shared facts, checked against the gates.
@@ -45,7 +118,6 @@ function PrivatePokerClubsFeaturePage({ publicClubs = [], clubsDegraded = false 
   ];
 
   return (
-    <>
     <FeatureLanderLayout
       title="Private Poker Clubs and Union Hosting"
       metaTitle="Private Poker Clubs and Union Hosting | Smarter.Poker"
@@ -62,30 +134,9 @@ function PrivatePokerClubsFeaturePage({ publicClubs = [], clubsDegraded = false 
       comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
+      jsonLd={clubOrganizationJsonLd(publicClubs)}
+      afterContent={<PublicClubDirectory publicClubs={publicClubs} clubsDegraded={clubsDegraded} />}
     />
-    <section style={{ maxWidth: 920, margin: '0 auto', padding: '0 20px 64px' }}>
-      <h2>Public Poker Clubs</h2>
-      <p>
-        {clubsDegraded
-          ? 'The Public Club Directory Is Temporarily Unavailable. No Club Is Invented While The Read Is Down.'
-          : `Smarter.Poker Lists ${publicClubs.length} Public ${publicClubs.length === 1 ? 'Club' : 'Clubs'} That Opted Into This Directory.`}
-      </p>
-      <ul>
-        {publicClubs.map((club) => (
-          <li key={club.clubId} id={`club-${club.clubId}`}>
-            <strong>{club.name}</strong>
-            {club.memberCount ? ` · ${club.memberCount} Members` : ''}
-            {club.description ? <p>{club.description}</p> : null}
-          </li>
-        ))}
-      </ul>
-      <p>
-        <a href="/hub/commander">Add Your Club</a>
-        {' · '}
-        Every Player Gets 500+ Free Diamonds When They Sign Up.
-      </p>
-    </section>
-    </>
   );
 }
 

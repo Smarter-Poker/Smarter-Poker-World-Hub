@@ -7,6 +7,7 @@ import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } fro
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
+import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
@@ -74,7 +75,9 @@ export async function getServerSideProps({ params, req, res, query }) {
       stateCode: state.code,
       venues: result.venues,
     });
-    return { props: { ...result, state, city: canonicalCity, locationIntro, searchLinks } };
+    const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
+    const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
+    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');

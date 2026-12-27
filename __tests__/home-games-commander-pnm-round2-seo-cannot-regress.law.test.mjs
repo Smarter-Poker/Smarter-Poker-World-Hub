@@ -50,6 +50,9 @@ test('state and city pages build answer first intros from real venue rows only',
   assert.match(layout, /Claim Or Update This Room/);
   assert.match(layout, /Other Cities With Poker Rooms/);
   assert.match(layout, /Nearby States With Poker Rooms/);
+  assert.match(layout, /DirectoryIndex/);
+  assert.match(layout, /pnm-location-listing__claim-link/);
+  assert.match(cityPage, /nearbyStatesWithRooms/);
 });
 
 test('nearby place links invent no city or state', () => {
@@ -100,6 +103,10 @@ test('public club directory lists only opted in clubs on an existing route', () 
   assert.match(page, /fetchPublicDirectoryClubs/);
   assert.match(page, /Public Poker Clubs/);
   assert.match(page, /Add Your Club/);
+  assert.match(page, /afterContent/);
+  assert.match(page, /'@type': 'Organization'/);
+  assert.match(page, /club\.href/);
+  assert.match(read('src/components/features/FeatureLanderLayout.js'), /afterContent/);
   assert.match(read('pages/club-commander/compare.js'), /Spreadsheets And Group Chats/);
   assert.match(read('src/content/commander/seoCatalog.mjs'), /Is There A Free Tier/);
 });

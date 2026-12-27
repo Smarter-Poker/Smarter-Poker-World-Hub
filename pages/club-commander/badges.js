@@ -110,7 +110,7 @@ export default function ClubCommanderBadgesPage() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#040b16', color: '#e2e8f0' }}>
+    <div style={{ minHeight: '100vh', background: '#040b16', color: '#e2e8f0', fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif" }}>
       <SEOHead
         title={PAGE_TITLE}
         description={PAGE_DESC}
