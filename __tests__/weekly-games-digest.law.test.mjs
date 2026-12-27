@@ -32,4 +32,6 @@ test('the public page captures city, radius, and logged-out email', () => {
     assert.match(page, /Send Confirmation/);
     assert.match(page, /weekly-games-email/);
     assert.match(page, /\/api\/retention\/weekly-games-subscribe/);
+    assert.match(read('__tests__/global-header-approved.test.mjs'), /files\.length, 341/);
+    assert.match(read('__tests__/global-header-approved.test.mjs'), /\/hub\/weekly-games/);
 });
