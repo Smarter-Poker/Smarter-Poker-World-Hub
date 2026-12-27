@@ -1518,6 +1518,8 @@ test('Club Shop shows the entire catalog and checks out Lifetime artwork at zero
   await button(/^Store$/).click();
   await ace.click();
   await page.getByLabel('Initials For These Avatars').fill('QA');
+  await expect(button(/Check Out.*\$0\.00/)).toBeDisabled();
+  await button(/^Preview Initials$/).click();
   expect(orders).toHaveLength(0);
   await button(/Check Out.*\$0\.00/).click();
   await expect(button(/Ace Of Ice, Download PNG/)).toBeVisible();

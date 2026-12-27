@@ -95,34 +95,27 @@ function Collection({ account, query = '', balance, onRefresh }) {
     };
   }, [account, revision, slot]);
 
-  useEffect(() => {
-    if (!isEngraving(letters) || !items.length) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await request(
-          account,
-          '?preview=' + encodeURIComponent(letters),
-          null,
-          ctrl.signal
-        );
-        const sample = await response.json();
-        if (
-          !response.ok ||
-          sample.account !== account ||
-          !designs.every((k) => sample.previews?.[k])
-        )
-          throw Error('No Preview');
-        if (!ctrl.signal.aborted) setPreview({ letters, images: sample.previews });
-      } catch {
-        if (!ctrl.signal.aborted) setPreview({ letters, error: true });
-      }
-    }, 300);
-    return () => {
-      ctrl.abort();
-      clearTimeout(timer);
-    };
-  }, [account, letters, items.length, revision]);
+  async function previewInitials() {
+    if (lock.current || !isEngraving(letters) || !items.length) return;
+    lock.current = true;
+    setBusy('preview');
+    try {
+      const response = await request(account, '?preview=' + encodeURIComponent(letters));
+      const sample = await response.json();
+      if (
+        !response.ok ||
+        sample.account !== account ||
+        !designs.every((k) => sample.previews?.[k])
+      )
+        throw Error('No Preview');
+      if (alive.current) setPreview({ letters, images: sample.previews });
+    } catch {
+      if (alive.current) setPreview({ letters, error: true });
+    } finally {
+      lock.current = false;
+      if (alive.current) setBusy('');
+    }
+  }
 
   function edit(next, initials = letters) {
     setItems(next);
@@ -349,12 +342,14 @@ function Collection({ account, query = '', balance, onRefresh }) {
                   'Enter Your Initials To See A Preview.'
                 ) : previewReady ? (
                   'Check The Engraving. Initials Are Permanent After Checkout.'
-                ) : preview?.error && preview.letters === letters ? (
-                  <button type="button" onClick={reload}>
-                    Retry Preview
-                  </button>
                 ) : (
-                  'Preparing Your Preview...'
+                  <button type="button" onClick={previewInitials} disabled={!!busy}>
+                    {busy === 'preview'
+                      ? 'Preparing Your Preview...'
+                      : preview?.error && preview.letters === letters
+                        ? 'Retry Preview'
+                        : 'Preview Initials'}
+                  </button>
                 )}
               </p>
               <div className={css.summary}>
