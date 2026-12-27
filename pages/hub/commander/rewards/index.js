@@ -7,7 +7,7 @@ import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { Gift, Clock, TrendingUp, History, Star, ChevronRight, Utensils, CreditCard } from 'lucide-react';
+import { Gift, Clock, TrendingUp, History, Star, ChevronRight, Utensils, CreditCard, ShieldCheck, CheckCircle } from 'lucide-react';
 import CompBalanceCard from '../../../../src/components/commander/comps/CompBalanceCard';
 import CompTransactionList from '../../../../src/components/commander/comps/CompTransactionList';
 import { supabase } from '../../../../src/lib/supabase';
@@ -17,15 +17,20 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import FreerollQualificationCard from '../../../../src/components/commander/player/FreerollQualificationCard';
+import {
+  FLYWHEEL_VIP_TIERS,
+  STATUTORY_RING_FENCE_BADGE,
+  normalizeArenaLoyaltyFlywheel,
+} from '../../../../src/lib/commander/arenaFlywheelHelpers';
 
 const REWARD_CATEGORIES = [
-  { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#22D3EE' },
+  { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#3B82F6' },
   { id: 'merchandise', label: 'Merchandise', icon: Gift, color: '#5AA9FF' },
   { id: 'freeplay', label: 'Free Play', icon: CreditCard, color: '#10B981' },
-  { id: 'tournament', label: 'Tournament Entry', icon: Star, color: '#22D3EE' }
+  { id: 'tournament', label: 'Tournament Entry', icon: Star, color: '#2563EB' }
 ];
 
-function StatCard({ icon: Icon, label, value, subtext, color = '#22D3EE' }) {
+function StatCard({ icon: Icon, label, value, subtext, color = '#3B82F6' }) {
   return (
     <div className="cmd-panel p-4">
       <div className="flex items-start gap-3">
@@ -119,6 +124,27 @@ function Rewards({ playerId }) {
     };
   }, { shouldRetryOnError: false });
   const { balance, balances = [], lifetime_earned: lifetimeEarned = 0, total_hours: hoursPlayed = 0, transactions, earnRate } = swrData || {};
+
+  // Unified Online-To-Live Club Arena <-> Club Commander Loyalty Flywheel (P3-24)
+  const { data: flywheelRaw } = useSWR(
+    playerId ? ['/api/commander/loyalty/arena-flywheel', playerId] : null,
+    async () => {
+      try {
+        const token = getAccessToken();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch('/api/commander/loyalty/arena-flywheel', {
+          headers,
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        return await res.json().catch(() => null);
+      } catch {
+        return null;
+      }
+    },
+    { shouldRetryOnError: false }
+  );
+  const flywheel = normalizeArenaLoyaltyFlywheel(flywheelRaw, hoursPlayed);
   const options = balances.filter(row => row?.venue_id && Number(row.current_balance) > 0);
   const target = options.find(row => String(row.venue_id) === venue);
   const maximum = Number(target?.current_balance);
@@ -249,6 +275,131 @@ function Rewards({ playerId }) {
           {/* Live Freeroll Qualification Progress Tracker */}
           <FreerollQualificationCard />
 
+          {/* Unified Online-To-Live Club Arena <-> Club Commander Loyalty Flywheel */}
+          <section
+            data-testid="online-to-live-loyalty-flywheel"
+            aria-labelledby="loyalty-flywheel-heading"
+            className="rounded-2xl bg-[#111827] border border-[#334155] p-4 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h2 id="loyalty-flywheel-heading" className="text-base font-extrabold text-[#F8FAFC]">
+                  Online-To-Live Loyalty Flywheel
+                </h2>
+                <p className="text-xs text-[#A9BDD1] mt-0.5">
+                  Combined Club Arena Volume Points &amp; Live Club Commander Table Hours
+                </p>
+              </div>
+              <span
+                data-testid="flywheel-current-vip-tier"
+                className="px-3 py-1 rounded-full bg-[#2563EB]/25 border border-[#3B82F6] text-xs font-extrabold text-[#F8FAFC]"
+              >
+                {`${flywheel.current_tier} VIP Tier`}
+              </span>
+            </div>
+
+            {/* Combined Volume Points + Live Table Hours */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3">
+                <p className="text-xs font-semibold text-[#A9BDD1]">Online Arena Volume</p>
+                <p
+                  data-testid="flywheel-online-volume-points"
+                  className="text-lg font-extrabold text-[#F8FAFC] tabular-nums mt-0.5"
+                >
+                  {`${flywheel.online_volume_points.toLocaleString('en-US')} Pts`}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3">
+                <p className="text-xs font-semibold text-[#A9BDD1]">Live Commander Hours</p>
+                <p
+                  data-testid="flywheel-live-table-hours"
+                  className="text-lg font-extrabold text-[#F8FAFC] tabular-nums mt-0.5"
+                >
+                  {`${flywheel.live_table_hours} Hrs`}
+                </p>
+              </div>
+            </div>
+
+            {/* 5-Stage VIP Tier Progress Bar: Bronze -> Silver -> Gold -> Platinum -> Diamond */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold text-[#CBD5E1]">
+                <span>{`Tier Score: ${flywheel.combined_tier_score.toLocaleString('en-US')} Pts`}</span>
+                <span>
+                  {flywheel.next_tier
+                    ? `${flywheel.points_to_next_tier.toLocaleString('en-US')} Pts To ${flywheel.next_tier}`
+                    : 'Top Diamond Tier Unlocked'}
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Online-To-Live VIP Tier Progress"
+                aria-valuenow={flywheel.progress_pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="w-full h-2.5 rounded-full bg-[#0B1120] border border-[#1E293B] overflow-hidden"
+              >
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${flywheel.progress_pct}%`,
+                    background: 'linear-gradient(90deg, #2563EB, #10B981)',
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-5 gap-1 pt-0.5" data-testid="flywheel-vip-tier-ladder">
+                {FLYWHEEL_VIP_TIERS.map((tier, idx) => {
+                  const isCurrent = idx === flywheel.tier_index;
+                  const isUnlocked = idx <= flywheel.tier_index;
+                  return (
+                    <div
+                      key={tier.key}
+                      data-testid={`flywheel-tier-pill-${tier.key}`}
+                      className={`rounded-md py-1 px-1 text-center text-[10px] font-extrabold border ${
+                        isCurrent
+                          ? 'bg-[#2563EB]/30 border-[#3B82F6] text-[#F8FAFC]'
+                          : isUnlocked
+                            ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                            : 'bg-[#0B1120] border-[#1E293B] text-[#A9BDD1]'
+                      }`}
+                    >
+                      {tier.label}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Unlocked Cross-Platform Perks */}
+            {flywheel.unlocked_perks.length > 0 && (
+              <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3 space-y-1.5">
+                <p className="text-xs font-extrabold text-[#F8FAFC]">
+                  Unlocked Cross-Platform Perks
+                </p>
+                <ul className="space-y-1">
+                  {flywheel.unlocked_perks.map((perk) => (
+                    <li key={perk} className="text-xs text-[#CBD5E1] flex items-center gap-1.5">
+                      <CheckCircle className="w-3.5 h-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Statutory Real-Money Cage Ring-Fence Invariant Badge */}
+            <div
+              data-testid="statutory-cage-ring-fence-badge"
+              className="rounded-xl bg-[#0B1120] border border-[#10B981]/50 p-3 flex items-start gap-2.5"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-xs font-bold text-[#F8FAFC] leading-snug">
+                {STATUTORY_RING_FENCE_BADGE || 'VIP Tier Progression Only: Real-Money Cage Funds Remain Strictly Ring-Fenced Per Venue'}
+              </p>
+            </div>
+          </section>
+
           {/* Redeem Options */}
           <div>
             <h2 className="font-bold text-white mb-3 uppercase tracking-wide text-sm">Redeem Rewards</h2>
@@ -329,7 +480,7 @@ function Rewards({ playerId }) {
 
           {/* Info */}
           <div className="cmd-inset rounded-xl p-5">
-            <h3 className="font-bold text-[#22D3EE] mb-3 uppercase tracking-wide text-sm">How It Works</h3>
+            <h3 className="font-bold text-[#5AA9FF] mb-3 uppercase tracking-wide text-sm">How It Works</h3>
             <ul className="text-sm text-[#CBD5E1] space-y-2">
               {earnRate != null && <li>Earn ${earnRate} For Every Hour You Play</li>}
               <li>Bonus Rewards During Promotional Hours</li>

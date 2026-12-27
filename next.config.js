@@ -2678,8 +2678,9 @@ const nextConfig = {
       { source: '/hub/club-arena/lobby', destination: '/hub/club-arena', permanent: true },
       // Push producers still emit /table/<id>; keep their seat alert click live.
       { source: '/table/:id', destination: '/hub/club-arena/table/:id', permanent: true },
-      // Redirect legacy/broken Club Arena share links to the correct SPA mount point
-      { source: '/clubs/:slug*', destination: '/hub/club-arena/clubs/:slug*', permanent: true },
+      // Redirect legacy/broken Club Arena sub-route share links to the correct SPA mount point
+      // while single-segment /clubs/:slug serves SEO-indexed public live club microsites (pages/clubs/[slug].js).
+      { source: '/clubs/:slug/:subpath+', destination: '/hub/club-arena/clubs/:slug/:subpath+', permanent: true },
       { source: '/tournaments/:id*', destination: '/hub/club-arena/tournaments/:id*', permanent: true },
       { source: '/invite/:id*', destination: '/hub/club-arena/invite/:id*', permanent: true },
       { source: '/profile/:id*', destination: '/hub/club-arena/profile/:id*', permanent: true },

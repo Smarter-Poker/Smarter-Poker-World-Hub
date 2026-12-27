@@ -15,6 +15,7 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
@@ -114,14 +115,14 @@ const SERVICE_TYPES = [
     label: 'Food & Drinks',
     description: 'Custom Order Note For Staff',
     icon: Coffee,
-    color: '#22D3EE',
+    color: '#3B82F6',
   },
   {
     type: 'chips',
     label: 'Chips',
     description: 'Request A Chip Runner',
     icon: Coins,
-    color: '#22D3EE',
+    color: '#2563EB',
   },
   {
     type: 'table_change',
@@ -255,7 +256,7 @@ function ServiceTypeCard({ service, onSelect, disabled }) {
       type="button"
       onClick={() => onSelect(service.type)}
       disabled={disabled}
-      className="w-full cmd-panel p-4 text-left hover:border-[#22D3EE] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-full cmd-panel p-4 text-left hover:border-[#2563EB] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
     >
       <div className="flex items-center gap-4">
         <div
@@ -331,12 +332,12 @@ function ActiveRequestCard({ request, onCancel }) {
                 className="rounded-md py-1.5 px-1 text-center text-[11px] font-bold border transition-colors"
                 style={{
                   background: current
-                    ? 'rgba(34, 211, 238, 0.18)'
+                    ? 'rgba(37, 99, 235, 0.22)'
                     : reached
                       ? 'rgba(16, 185, 129, 0.14)'
                       : 'rgba(10, 21, 37, 0.8)',
-                  borderColor: current ? '#22D3EE' : reached ? '#10B981' : '#2A4560',
-                  color: current ? '#86DAFF' : reached ? '#10B981' : '#5A7590',
+                  borderColor: current ? '#3B82F6' : reached ? '#10B981' : '#2A4560',
+                  color: current ? '#F8FAFC' : reached ? '#10B981' : '#5A7590',
                 }}
               >
                 {stage.label}
@@ -371,7 +372,7 @@ function ActiveRequestCard({ request, onCancel }) {
           </div>
           <div>
             <span className="text-[#9FB3C8] block">Cash Due</span>
-            <span className="font-bold text-[#86DAFF] tabular-nums">${billing.cashDue.toFixed(2)}</span>
+            <span className="font-bold text-[#F8FAFC] tabular-nums">${billing.cashDue.toFixed(2)}</span>
           </div>
         </div>
       )}
@@ -467,8 +468,8 @@ function InSeatMenuBrowser({
     <section className="cmd-panel overflow-hidden" data-testid="in-seat-fnb-menu" aria-labelledby="fnb-menu-heading">
       <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#22D3EE]/40 flex items-center justify-center">
-            <Utensils className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#2563EB]/40 flex items-center justify-center">
+            <Utensils className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
           </div>
           <div>
             <h2 id="fnb-menu-heading" className="font-semibold text-[#F2F7FF]">
@@ -506,7 +507,7 @@ function InSeatMenuBrowser({
       {/* Menu Items */}
       {menuLoading ? (
         <div className="p-6 flex items-center justify-center gap-2 text-sm text-[#9FB3C8]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" aria-hidden="true" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#3B82F6]" aria-hidden="true" />
           <span>Loading Venue Menu...</span>
         </div>
       ) : filteredItems.length === 0 ? (
@@ -540,7 +541,7 @@ function InSeatMenuBrowser({
                   {item.description && (
                     <p className="text-xs text-[#9FB3C8] line-clamp-2">{item.description}</p>
                   )}
-                  <div className="text-xs font-extrabold text-[#86DAFF] tabular-nums">
+                  <div className="text-xs font-extrabold text-[#5AA9FF] tabular-nums">
                     {item.price === 0 ? 'Complimentary' : `$${item.price.toFixed(2)}`}
                   </div>
                 </div>
@@ -553,7 +554,7 @@ function InSeatMenuBrowser({
                     data-testid={`menu-qty-minus-${item.id}`}
                     onClick={() => adjustQty(item.id, -1)}
                     disabled={qty === 0 || !isSeated}
-                    className="w-8 h-8 rounded-lg bg-[#0A1525] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] hover:border-[#86DAFF] disabled:opacity-40"
+                    className="w-8 h-8 rounded-lg bg-[#0A1525] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] hover:border-[#3B82F6] disabled:opacity-40"
                   >
                     <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -569,7 +570,7 @@ function InSeatMenuBrowser({
                     data-testid={`menu-qty-plus-${item.id}`}
                     onClick={() => adjustQty(item.id, 1)}
                     disabled={!isSeated}
-                    className="w-8 h-8 rounded-lg bg-[#0C55C0] border border-[#86DAFF] flex items-center justify-center text-[#F2F7FF] hover:bg-[#1981EC] disabled:opacity-40"
+                    className="w-8 h-8 rounded-lg bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF] hover:bg-[#1D4ED8] disabled:opacity-40"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -582,7 +583,7 @@ function InSeatMenuBrowser({
 
       {/* Cart Checkout Footer */}
       {totalCount > 0 && isSeated && (
-        <div className="p-4 border-t-2 border-[#22D3EE]/40 bg-[#0A1525] space-y-3" data-testid="menu-cart-summary">
+        <div className="p-4 border-t-2 border-[#2563EB]/40 bg-[#0A1525] space-y-3" data-testid="menu-cart-summary">
           <div className="flex items-center justify-between text-sm">
             <span className="font-semibold text-[#BDD0E2]">
               Cart Subtotal ({totalCount} {totalCount === 1 ? 'Item' : 'Items'})
@@ -601,7 +602,7 @@ function InSeatMenuBrowser({
               data-testid="apply-comps-first-toggle"
               checked={applyCompsFirst}
               onChange={(e) => setApplyCompsFirst(e.target.checked)}
-              className="w-4 h-4 accent-[#22D3EE]"
+              className="w-4 h-4 accent-[#2563EB]"
             />
           </label>
 
@@ -803,8 +804,8 @@ function TournamentDinnerPreOrderPanel({
         className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[#0F1C32] transition-colors"
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#22D3EE]/40 flex items-center justify-center shrink-0">
-            <Trophy className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+          <div className="w-9 h-9 rounded-lg bg-[#0A1525] border border-[#2563EB]/40 flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5 text-[#5AA9FF]" aria-hidden="true" />
           </div>
           <div>
             <h2 id="dinner-preorder-heading" className="font-semibold text-[#F2F7FF]">
@@ -822,9 +823,9 @@ function TournamentDinnerPreOrderPanel({
             </span>
           )}
           {expanded ? (
-            <ChevronUp className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+            <ChevronUp className="w-5 h-5 text-[#5AA9FF]" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+            <ChevronDown className="w-5 h-5 text-[#5AA9FF]" aria-hidden="true" />
           )}
         </div>
       </button>
@@ -844,7 +845,7 @@ function TournamentDinnerPreOrderPanel({
                 </div>
                 <span
                   data-testid="dinner-preorder-wave-badge"
-                  className="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[#0A1525] border border-[#22D3EE] text-[#86DAFF]"
+                  className="px-2.5 py-0.5 rounded text-xs font-extrabold bg-[#0A1525] border border-[#2563EB] text-[#F8FAFC]"
                 >
                   Pickup {confirmation.pickupWave}
                 </span>
@@ -899,7 +900,7 @@ function TournamentDinnerPreOrderPanel({
             </span>
             {menuLoading ? (
               <div className="p-4 flex items-center justify-center gap-2 text-xs text-[#9FB3C8]">
-                <Loader2 className="w-4 h-4 animate-spin text-[#22D3EE]" aria-hidden="true" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#3B82F6]" aria-hidden="true" />
                 <span>Loading Dinner Break Menu...</span>
               </div>
             ) : availableFoodItems.length === 0 ? (
@@ -918,7 +919,7 @@ function TournamentDinnerPreOrderPanel({
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-[#F2F7FF] truncate">{item.name}</p>
-                        <p className="text-[11px] font-semibold text-[#86DAFF] tabular-nums">
+                        <p className="text-[11px] font-semibold text-[#5AA9FF] tabular-nums">
                           {item.price === 0 ? 'Complimentary' : `$${item.price.toFixed(2)}`}
                         </p>
                       </div>
@@ -941,7 +942,7 @@ function TournamentDinnerPreOrderPanel({
                           aria-label="Increase Dinner Item Quantity"
                           data-testid={`dinner-qty-plus-${item.id}`}
                           onClick={() => adjustDinnerQty(item.id, 1)}
-                          className="w-7 h-7 rounded bg-[#0C55C0] border border-[#86DAFF] flex items-center justify-center text-[#F2F7FF]"
+                          className="w-7 h-7 rounded bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF]"
                         >
                           <Plus className="w-3 h-3" aria-hidden="true" />
                         </button>
@@ -967,8 +968,8 @@ function TournamentDinnerPreOrderPanel({
                   onClick={() => setPickupWave(w.value)}
                   className={`py-2 px-2 rounded-lg text-xs font-extrabold border transition-colors ${
                     pickupWave === w.value
-                      ? 'bg-[#0C55C0]/40 border-[#86DAFF] text-[#F2F7FF]'
-                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#86DAFF]'
+                      ? 'bg-[#2563EB]/40 border-[#3B82F6] text-[#F2F7FF]'
+                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#3B82F6]'
                   }`}
                 >
                   {w.label}
@@ -991,8 +992,8 @@ function TournamentDinnerPreOrderPanel({
                   onClick={() => setPaymentMethod(pm.value)}
                   className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition-colors ${
                     paymentMethod === pm.value
-                      ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#86DAFF]'
-                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#22D3EE]'
+                      ? 'bg-[#2563EB]/25 border-[#3B82F6] text-[#F8FAFC]'
+                      : 'bg-[#0A1525] border-[#445E77] text-[#9FB3C8] hover:border-[#3B82F6]'
                   }`}
                 >
                   {pm.label}
@@ -1099,8 +1100,8 @@ function RequestModal({ type, session, onSubmit, onClose }) {
                     onClick={() => setChipAmount(amt)}
                     className={`py-3 rounded-lg border-2 text-sm font-medium transition-colors ${
                       chipAmount === amt
-                        ? 'border-[#22D3EE] bg-[#22D3EE]/5 text-[#22D3EE]'
-                        : 'border-[#445E77] text-[#9FB3C8] hover:border-[#22D3EE]'
+                        ? 'border-[#2563EB] bg-[#2563EB]/15 text-[#F8FAFC]'
+                        : 'border-[#445E77] text-[#9FB3C8] hover:border-[#2563EB]'
                     }`}
                   >
                     ${amt}
@@ -1126,9 +1127,9 @@ function RequestModal({ type, session, onSubmit, onClose }) {
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                placeholder="e.g., Coffee, Black. Burger With Fries."
+                placeholder="Example: Coffee, Black. Burger With Fries."
                 rows={3}
-                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#22D3EE] resize-none transition-colors"
+                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#2563EB] resize-none transition-colors"
               />
             </div>
           )}
@@ -1141,9 +1142,9 @@ function RequestModal({ type, session, onSubmit, onClose }) {
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                placeholder="e.g., Prefer Table Near Window, Quieter Table"
+                placeholder="Example: Prefer Table Near Window, Quieter Table"
                 rows={2}
-                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#22D3EE] resize-none transition-colors"
+                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#2563EB] resize-none transition-colors"
               />
             </div>
           )}
@@ -1158,7 +1159,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="Briefly Describe The Issue"
                 rows={3}
-                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#22D3EE] resize-none transition-colors"
+                className="w-full px-4 py-3 bg-[#0A1525] border-2 border-[#445E77] rounded-xl text-white placeholder-[#9FB3C8] focus:outline-none focus:border-[#2563EB] resize-none transition-colors"
               />
             </div>
           )}
@@ -1403,7 +1404,7 @@ export default function ServicesPage() {
               </div>
               <div className="cmd-panel p-6 text-center">
                 <div className="cmd-icon-box mx-auto mb-4">
-                  <AlertCircle className="w-7 h-7 text-[#22D3EE]" />
+                  <AlertCircle className="w-7 h-7 text-[#3B82F6]" />
                 </div>
                 <h2 className="text-xl font-bold text-white mb-2">Not Currently Seated</h2>
                 <p className="text-[#9FB3C8] mb-5">
@@ -1417,6 +1418,11 @@ export default function ServicesPage() {
                   Find A Game
                 </button>
               </div>
+
+              <InSeatServiceAndTransferPanel
+                venueId={activeVenueId}
+                initialRequests={requests}
+              />
 
               {availableVenues.length > 0 && (
                 <div className="cmd-panel p-4 space-y-2">
@@ -1501,6 +1507,15 @@ export default function ServicesPage() {
             <div className="flex justify-end">
               <PlayerLocaleSwitcher />
             </div>
+
+            {/* In-Seat Mobile Table-Transfer Queue & Live Runner Order Tracker */}
+            <InSeatServiceAndTransferPanel
+              venueId={session.venue_id}
+              venueName={session.venue_name}
+              defaultTableNumber={session.table_number}
+              defaultSeatNumber={session.seat_number}
+              initialRequests={requests}
+            />
             {/* Active Requests + Live KDS Pipeline */}
             {activeRequests.length > 0 && (
               <section>
