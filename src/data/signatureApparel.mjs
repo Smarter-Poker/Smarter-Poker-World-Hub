@@ -11,6 +11,8 @@ const colorways = [
   ['Forest Green', 'White'],
 ];
 
+const rightSleeve = ' One-line Smarter.Poker embroidery low on the wearer’s right sleeve.';
+
 export const signatureApparel = ['Hoodie', 'Tee'].flatMap((style) =>
   colorways.map(([fabric, thread]) => {
     const key = ['signature', style, fabric, thread].join('-').toLowerCase().replace(/[^a-z]+/g, '-');
@@ -19,9 +21,26 @@ export const signatureApparel = ['Hoodie', 'Tee'].flatMap((style) =>
       name: `Signature ${style} · ${fabric} / ${thread}`,
       category: 'apparel',
       image: `/images/merch/neural-steel/mockups/${key}.webp`,
-      description: `${fabric} unisex ${style.toLowerCase()} with Smarter.Poker embroidered in ${thread === 'Gunmetal' ? 'Printful 1718 Grey (lighter than the gunmetal rendering)' : thread.toLowerCase()} across the chest. The wordmark measures approximately 9.9 inches wide on every size. Artwork shown is a concept rendering.`,
+      description: `${fabric} unisex ${style.toLowerCase()} with Smarter.Poker embroidered in ${thread === 'Gunmetal' ? 'Printful 1718 Grey (lighter than the gunmetal rendering)' : thread.toLowerCase()} across the chest. The wordmark measures approximately 9.9 inches wide on every size.${style === 'Tee' ? rightSleeve : ''} Artwork shown is a concept rendering.`,
       preview: true,
       launchUsd: style === 'Hoodie' ? 79 : 39,
     };
   })
 );
+
+export const premiumPolos = [
+  ['Sapphire Black', 'Black', 'blue', 'white and blue'],
+  ['Onyx White', 'White', 'black and grey', 'black'],
+  ['Platinum Navy', 'Navy', 'silver-tone', 'white and grey'],
+].map(([finish, fabric, spade, lettering]) => {
+  const key = 'polo-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Premium Polo · ' + finish,
+    category: 'apparel',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: `${fabric} polo with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Port Authority K500.${rightSleeve} Illustrated preview. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 59,
+  };
+});

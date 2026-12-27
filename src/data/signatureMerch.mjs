@@ -1,6 +1,6 @@
 import { spadeDeskMats } from './spadeDeskMats.mjs';
 import { spadeTumblers } from './spadeTumblers.mjs';
-import { signatureApparel } from './signatureApparel.mjs';
+import { signatureApparel, premiumPolos } from './signatureApparel.mjs';
 import { facetedSnapbacks } from './facetedSnapbacks.mjs';
 
 export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [false, true].map((wordmark) => {
@@ -55,5 +55,5 @@ const fullZipHoodies = [
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

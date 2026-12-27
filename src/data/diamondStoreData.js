@@ -416,7 +416,7 @@ export const MERCHANDISE = [
   {
     id: 'tshirt-gto',
     name: 'Royal Circuit Tee',
-    description: 'Premium Black Tee With The Royal Circuit Poker Graphic',
+    description: 'Black tee with the Royal Circuit poker graphic and Smarter.Poker printed on one line low on the wearer’s right sleeve.',
     price: 30,
     image: '/images/merch/neural-steel/mockups/royal-circuit-tee.webp',
     category: 'apparel',
