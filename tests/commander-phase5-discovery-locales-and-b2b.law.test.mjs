@@ -623,7 +623,7 @@ test('P5-23: club-commander product facts, features lander, and compare matrix c
     [/15-Minute Security Embargo/i, '15-Minute Security Embargo'],
     [/EN\/ES\/VI\/ZH\/KO/i, '5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk'],
     [/250m Geofence/i, 'Apple/Google Wallet Live Push & 250m Geofence Passes'],
-    [/\.tdt/i, '10-Minute Bravo / PokerAtlas / Tournament Director .tdt Switchover Importer'],
+    [/(?:\.tdt|\bTDT\b)/i, '10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer'],
   ];
 
   for (const rel of B2B_FILES) {

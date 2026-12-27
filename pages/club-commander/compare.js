@@ -88,9 +88,9 @@ const SHIPPED_ENTERPRISE_CAPABILITIES = [
       'Patrons Check In Across English, Spanish, Vietnamese, Chinese, And Korean Walk-Up Kiosks And Carry Apple Wallet Or Google Wallet Passes With Live Push Queue Updates And 250m Geofence Arrival Prompts.',
   },
   {
-    title: '10-Minute Bravo / PokerAtlas / Tournament Director .tdt Switchover Importer',
+    title: '10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer',
     detail:
-      'Operators Migrate Existing Player Rosters, Blind Ladders, And .tdt Tournament Files Into Club Commander In 10 Minutes Without Re-Entering Member Cards By Hand.',
+      'Operators Migrate Existing Player Rosters, Blind Ladders, And TDT Tournament Files Into Club Commander In 10 Minutes Without Re-Entering Member Cards By Hand.',
   },
 ];
 
@@ -104,8 +104,8 @@ const FAQS = [
     a: 'Yes. Operators Launch Live Waitlists, Synced Tournament Clocks, And High-Hand Boards Directly In Any Modern Tablet Or Smart TV Browser With Zero Proprietary Hardware CapEx.',
   },
   {
-    q: 'How Fast Can A Cardroom Migrate Existing Rosters And .tdt Structures Into Club Commander?',
-    a: 'Club Commander Includes A 10-Minute Switchover Importer For Member CSVs, Blind Structures, And .tdt Tournament Templates, Alongside 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosks And Apple/Google Wallet Live Push Passes.',
+    q: 'How Fast Can A Cardroom Migrate Existing Rosters And TDT Structures Into Club Commander?',
+    a: 'Club Commander Includes A 10-Minute Switchover Importer For Member CSVs, Blind Structures, And TDT Tournament Templates, Alongside 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosks And Apple/Google Wallet Live Push Passes.',
   },
   {
     q: 'Does Club Commander Support Cage Compliance, Offline Continuity, And RFID Feature Streams?',

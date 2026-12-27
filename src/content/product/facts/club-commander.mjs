@@ -24,7 +24,7 @@ export default Object.freeze({
     { title: '4-Hour LAN Offline Relay And IndexedDB Cryptographic Queue', description: 'Keep Brush Desks, Waitlists And Tournament Clocks Running During A Venue Internet Outage With A 4-Hour LAN Offline Relay And Tamper-Evident IndexedDB Cryptographic Queue.' },
     { title: 'Signed 1920x1080 RFID OBS Stream Overlay And 15-Minute Security Embargo', description: 'Drive A Cryptographically Signed 1920x1080 RFID OBS Broadcast Overlay For Feature Tables While Enforcing A 15-Minute Security Embargo Before Publishing Hole-Card Replays.' },
     { title: '5-Locale Walk-Up Kiosk And Apple/Google Wallet Live Geofence Passes', description: 'Serve Players In English, Spanish, Vietnamese, Chinese And Korean (EN/ES/VI/ZH/KO) At Walk-Up Kiosks, With Apple Wallet And Google Wallet Live Push Updates And 250m Geofence Arrival Alerts.' },
-    { title: '10-Minute Bravo, PokerAtlas And Tournament Director .tdt Switchover Importer', description: 'Import Existing Member Lists, Blind Structures And .tdt Tournament Templates From Bravo Poker Live, PokerAtlas TableCaptain Or The Tournament Director In 10 Minutes.' },
+    { title: '10-Minute Bravo, PokerAtlas And Tournament Director TDT Switchover Importer', description: 'Import Existing Member Lists, Blind Structures And TDT Tournament Templates From Bravo Poker Live, PokerAtlas TableCaptain Or The Tournament Director In 10 Minutes.' },
     { title: `First Month ${usd(FIRST_MONTH_CENTS)}`, description: `${LIST} A Month After That. Players Never Pay To Join A List.` },
   ]),
 });
