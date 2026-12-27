@@ -15,7 +15,7 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
-import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel';
+import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {

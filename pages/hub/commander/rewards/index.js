@@ -21,7 +21,7 @@ import {
   FLYWHEEL_VIP_TIERS,
   STATUTORY_RING_FENCE_BADGE,
   normalizeArenaLoyaltyFlywheel,
-} from '../../../../src/lib/commander/arenaFlywheelHelpers';
+} from '../../../../src/lib/commander/arenaFlywheelHelpers.js';
 
 const REWARD_CATEGORIES = [
   { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#3B82F6' },

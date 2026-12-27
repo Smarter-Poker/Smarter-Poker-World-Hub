@@ -16,7 +16,7 @@ import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueAc
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
-import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel';
+import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';

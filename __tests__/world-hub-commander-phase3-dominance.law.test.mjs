@@ -155,7 +155,7 @@ function loadTranspiledReactModule(relPath, customMocks = {}) {
           getFreshAccessToken: customMocks.getFreshAccessToken || (async () => 'jwt-phase3-player'),
         };
       }
-      if (spec.endsWith('/inSeatPresenceClient')) {
+      if (spec.endsWith('/inSeatPresenceClient') || spec.endsWith('/inSeatPresenceClient.js')) {
         return {
           TABLE_PRESENCE_PREFIX: 'TBLPRES1',
           RUNNER_TRACKER_STAGES,

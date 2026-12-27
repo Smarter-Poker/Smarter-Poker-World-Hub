@@ -33,7 +33,7 @@ import {
   buildTableTransferPayload,
   normalizeTableTransferQueueRows,
   normalizeRunnerOrderTrackerRows,
-} from '../../../lib/commander/inSeatPresenceClient';
+} from '../../../lib/commander/inSeatPresenceClient.js';
 
 const SEAT_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
