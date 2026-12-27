@@ -39,6 +39,8 @@ import { settleUnfinishedFor } from '../../../src/lib/offerwall/postbackInbox.mj
 import { readSavedTasks } from '../../../src/lib/offerwall/savedTasks.mjs';
 import { publishableTask } from '../../../src/lib/offerwall/campaignScreen.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
+import { loadEarnConsent } from '../../../src/lib/offerwall/earnConsent.mjs';
+import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -219,7 +221,7 @@ export default async function handler(req, res) {
 
   const [
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
-    referralProgress, prices, recentPayouts, saved,
+    referralProgress, prices, recentPayouts, saved, earnConsent,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -231,6 +233,7 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => readGoalPrices(supabase, stableId), []),
     within(GUIDANCE_BUDGET_MS, () => readRecentPayouts(supabase), []),
     within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
+    loadEarnConsent(supabase, stableId),
   ]);
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
@@ -251,6 +254,7 @@ export default async function handler(req, res) {
     playerRatingRows,
     globalOutcomeRows,
     referralProgress,
+    surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
   });
 
   // After the answer: a few tasks learn their goals, for the next player too.
@@ -292,6 +296,9 @@ export default async function handler(req, res) {
     failures: feed.failures,
     // A survey partner is still answering: ask once more in a few seconds.
     surveysPending: feed.surveysPending === true,
+    storeSafe: feed.storeSafe === true || isNativeAppRequest(req),
+    diamondsTermsAccepted: earnConsent?.diamondsTermsAccepted === true,
+    surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
     providers: feed.providers,
     beforeGate: feed.beforeGate,
     afterGate: feed.afterGate,

@@ -32,6 +32,10 @@ In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in
 
 The optional Suggested For You profile is stored in `offerwall_player_profile`. Authenticated players can read only their own row. The service role can read and save a profile. It cannot delete profile rows.
 
+Survey matching is a separate opt-in on `earn_diamonds_consent.survey_match_opt_in`. Without it, partner adapters receive no Player Survey attributes. CPX may receive gender (`m`/`f` only), country, and zip. BitLabs may receive gender and zip when `BITLABS_S2S_TOKEN` is set. Birth-year ranges are never turned into a birthday. AdMantum, including Ipsos iSay install offers, documents no demographic pre-qualification fields.
+
+Diamonds terms (`/diamonds-terms`) must be accepted before the first partner offer. The Player Survey reward stays 1,000 Diamonds.
+
 ## Ratings and times
 
 A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.

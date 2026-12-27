@@ -37,6 +37,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { rateLimit } from "../../../src/lib/apiRateLimit";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireAccountClosureProof } from '../../../src/lib/accountClosureProof.mjs';
+import { eraseEarnPrivacyRows } from '../../../src/lib/account/earnPrivacyRows.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -153,6 +154,14 @@ export default async function handler(req, res) {
         }
 
         const requestId = summary.request_id || null;
+
+        const earnPrivacy = await eraseEarnPrivacyRows(supabase, user.id);
+        if (!earnPrivacy.ok) {
+            return res.status(500).json({
+                success: false,
+                error: 'Account data was anonymised, but survey and Earn Diamonds rows could not be removed yet.',
+            });
+        }
 
         // ─────────────────────────────────────────────────────────────
         // STAGE 2 — Delete the auth.users row. This cascades every

@@ -54,6 +54,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { recentSignIn, bearerTokenOf } from '../../../src/lib/recentSignIn.mjs';
 import { sendTransactionalEmail, isDeliverableAddress } from '../../../src/lib/email/transactionalEmail.mjs';
 import { theirPictures, removeTheirPictures } from '../../../src/lib/account/theirPictures.mjs';
+import { eraseEarnPrivacyRows } from '../../../src/lib/account/earnPrivacyRows.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -207,6 +208,17 @@ export default async function handler(req, res) {
           return res.status(500).json({
               success: false,
               error: 'Your account was closed, but some of your assistant and sandbox data could not be removed yet. Please try again, or contact support.',
+          });
+      }
+
+      // Survey answers, the Earn Diamonds profile, and consent rows stay after
+      // a close: Auth is only soft-deleted, so CASCADE never runs.
+      const earnPrivacy = await eraseEarnPrivacyRows(getSupabase(), userId);
+      if (!earnPrivacy.ok) {
+          console.error('[delete-account] CRITICAL: earn privacy rows not removed:', earnPrivacy.error);
+          return res.status(500).json({
+              success: false,
+              error: 'Your account was closed, but some of your survey and Earn Diamonds data could not be removed yet. Please try again, or contact support.',
           });
       }
 

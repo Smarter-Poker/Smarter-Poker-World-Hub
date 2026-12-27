@@ -103,6 +103,7 @@ async function invoke(route, options = {}) {
         ? { ok: false, status: 403, body: { success: false, requiresMfa: true } }
         : { ok: true },
     },
+    'earnPrivacyRows.mjs': { eraseEarnPrivacyRows: async () => ({ ok: true }) },
     apiErrorHandler: { reportApiError: error => unexpected(`Unexpected handler error: ${error.message}`) },
   };
   const context = vm.createContext({

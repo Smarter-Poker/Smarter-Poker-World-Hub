@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 964,
-  "liveVerifiedTableCount": 964,
+  "tableCount": 965,
+  "liveVerifiedTableCount": 965,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -5863,6 +5863,18 @@
         "target_id",
         "target_type",
         "updated_at"
+      ]
+    },
+    "earn_diamonds_consent": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "diamonds_terms_accepted_at",
+        "diamonds_terms_version",
+        "privacy_acknowledged_at",
+        "survey_match_opt_in",
+        "survey_match_opt_in_at",
+        "updated_at",
+        "user_id"
       ]
     },
     "email_preferences": {

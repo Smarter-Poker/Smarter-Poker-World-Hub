@@ -12,8 +12,9 @@
  * it, and App Review 5.1.1(v) requires it to work. The database now closes the
  * account (public.fn_close_account, Club Arena migration 20260929051751) and
  * this handler soft-deletes the Auth user. These pin what made it work:
- *   - the handler changes NO table itself - its one table read is the MFA
- *     probe, and every change goes through fn_close_account in one transaction;
+ *   - the handler's only table read before close is the MFA probe. After close
+ *     it deletes survey, Earn Diamonds profile, and consent rows, because Auth
+ *     is soft-deleted and CASCADE never runs;
  *   - the Auth delete is SOFT, deleteUser(id, true) - a hard delete cascades
  *     into the journals and is refused;
  *   - a refusal closes nothing and says, in `error`, exactly what to settle,
@@ -174,23 +175,39 @@ async function invoke(options = {}) {
     },
     from(table) {
       calls.tables.push(table);
-      if (table !== 'user_mfa_factors') return unexpected(`Unexpected table: ${table}`);
-      return {
-        select(columns) {
-          assert.equal(columns, 'enabled');
-          return {
-            eq(column, id) {
-              assert.equal(column, 'user_id');
-              assert.equal(id, ACTOR);
-              return {
-                maybeSingle: async () => (options.factorError
-                  ? { data: null, error: { message: 'factor read refused' } }
-                  : { data: options.mfaEnabled ? { enabled: true } : null, error: null }),
-              };
-            },
-          };
-        },
-      };
+      if (table === 'user_mfa_factors') {
+        return {
+          select(columns) {
+            assert.equal(columns, 'enabled');
+            return {
+              eq(column, id) {
+                assert.equal(column, 'user_id');
+                assert.equal(id, ACTOR);
+                return {
+                  maybeSingle: async () => (options.factorError
+                    ? { data: null, error: { message: 'factor read refused' } }
+                    : { data: options.mfaEnabled ? { enabled: true } : null, error: null }),
+                };
+              },
+            };
+          },
+        };
+      }
+      if (['player_profile_survey_attempts', 'player_profile_survey', 'offerwall_player_profile', 'earn_diamonds_consent'].includes(table)) {
+        return {
+          delete() {
+            return {
+              eq(column, id) {
+                assert.equal(column, 'user_id');
+                assert.equal(id, ACTOR);
+                calls.sequence.push(`erase.${table}`);
+                return Promise.resolve({ error: options.earnPrivacyError ? { message: 'erase refused' } : null });
+              },
+            };
+          },
+        };
+      }
+      return unexpected(`Unexpected table: ${table}`);
     },
     async rpc(name, args) {
       calls.rpc.push({ name, args: plain(args) });
@@ -227,6 +244,16 @@ async function invoke(options = {}) {
     },
     'recentSignIn.mjs': realRecentSignIn,
     'theirPictures.mjs': realTheirPictures,
+    'earnPrivacyRows.mjs': {
+      eraseEarnPrivacyRows: async (supabase, userId) => {
+        const tables = ['player_profile_survey_attempts', 'player_profile_survey', 'offerwall_player_profile', 'earn_diamonds_consent'];
+        for (const table of tables) {
+          const { error } = await supabase.from(table).delete().eq('user_id', userId);
+          if (error) return { ok: false, error: error.message, table };
+        }
+        return { ok: true };
+      },
+    },
     'transactionalEmail.mjs': {
       isDeliverableAddress: (value) => typeof value === 'string' && value.includes('@'),
       sendTransactionalEmail: async (message) => {
@@ -288,7 +315,13 @@ test('closes the account: one RPC, a SOFT Auth delete, the erasure marked comple
     { name: 'fn_mark_gdpr_completed', args: { p_request_id: REQUEST } },
   ]);
   assert.deepEqual(calls.provider, [[ACTOR, true]], 'deleteUser(id, true): a hard delete cascades into the journals');
-  assert.deepEqual(calls.tables, ['user_mfa_factors'], 'The handler reads the MFA probe and changes no table itself');
+  assert.deepEqual(calls.tables, [
+    'user_mfa_factors',
+    'player_profile_survey_attempts',
+    'player_profile_survey',
+    'offerwall_player_profile',
+    'earn_diamonds_consent',
+  ], 'The handler reads the MFA probe, then erases survey and Earn Diamonds rows');
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.success, true);
 });
@@ -458,7 +491,8 @@ test('the Personal Assistant purge runs after the database closes the account an
   const { calls } = await invoke();
   const first = (step) => calls.sequence.indexOf(step);
   assert.ok(first('rpc.fn_close_account') < first('rpc.purge_personal_assistant_data'));
-  assert.ok(first('rpc.purge_personal_assistant_data') < first('storage'));
+  assert.ok(first('rpc.purge_personal_assistant_data') < first('erase.player_profile_survey'));
+  assert.ok(first('erase.earn_diamonds_consent') < first('storage'));
   assert.ok(first('rpc.purge_personal_assistant_data') < first('auth.deleteUser'));
 });
 

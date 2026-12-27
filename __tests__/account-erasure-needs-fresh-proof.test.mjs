@@ -32,13 +32,19 @@ async function invoke({ token, factor = null, factorError = null, recentMfa = fa
   const calls = { rpc: [], deleted: [], mfaChecks: 0 };
   const supabase = {
     from(table) {
-      assert.equal(table, 'user_mfa_factors', 'the only table this route reads directly');
-      const q = {
-        select: () => q,
-        eq: (column, value) => { assert.equal(column, 'user_id'); assert.equal(value, USER); return q; },
-        maybeSingle: async () => ({ data: factor, error: factorError }),
+      if (table === 'user_mfa_factors') {
+        const q = {
+          select: () => q,
+          eq: (column, value) => { assert.equal(column, 'user_id'); assert.equal(value, USER); return q; },
+          maybeSingle: async () => ({ data: factor, error: factorError }),
+        };
+        return q;
+      }
+      return {
+        delete() {
+          return { eq: async () => ({ error: null }) };
+        },
       };
-      return q;
     },
     async rpc(name, args) {
       calls.rpc.push(JSON.parse(JSON.stringify({ name, args })));
@@ -64,6 +70,7 @@ async function invoke({ token, factor = null, factorError = null, recentMfa = fa
       apiRateLimit: { rateLimit: () => ({ ok: true }) },
       apiErrorHandler: { reportApiError() {} },
       accountClosureProof: { requireAccountClosureProof: proof.namespace.requireAccountClosureProof },
+      earnPrivacyRows: { eraseEarnPrivacyRows: async () => ({ ok: true }) },
     },
   });
   const res = fakeRes();

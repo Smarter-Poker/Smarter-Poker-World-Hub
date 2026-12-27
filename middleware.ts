@@ -198,6 +198,9 @@ const NATIVE_APP_API_PREFIXES = [
   '/api/avatars',
   '/api/auth/delete-account',
   '/api/poker/saved-hands',
+  '/api/offerwall/',
+  '/api/player-survey/',
+  '/api/account/',
 ];
 
 function isNativeAppApiPath(pathname: string): boolean {
@@ -211,7 +214,7 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
   res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.headers.set(
     'Access-Control-Allow-Headers',
-    'Authorization, Content-Type, Accept, X-Idempotency-Key, X-Request-ID, X-Requested-With'
+    'Authorization, Content-Type, Accept, X-Idempotency-Key, X-Request-ID, X-Requested-With, X-Smarter-Native-App'
   );
   res.headers.set('Access-Control-Max-Age', '600');
   res.headers.append('Vary', 'Origin');
@@ -705,6 +708,9 @@ export const config = {
     '/api/avatars',
     '/api/auth/delete-account',
     '/api/poker/saved-hands',
+    '/api/offerwall/:path*',
+    '/api/player-survey/:path*',
+    '/api/account/:path*',
     // Admin guard routes
     '/api/admin/:path*',
     '/api/debug/:path*',

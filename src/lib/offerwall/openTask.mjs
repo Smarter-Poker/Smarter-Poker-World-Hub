@@ -51,7 +51,7 @@ export async function openTask(offer, { token, outboundPath, fetchImpl = fetch }
   });
   const ask = async (path, init = {}) => {
     const response = await fetchImpl(path, {
-      ...init, headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...init.headers },
+      ...init, headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(typeof window !== 'undefined' && window.Capacitor ? { 'X-Smarter-Native-App': '1' } : {}), ...init.headers },
     });
     const body = (await response.json().catch(() => null)) || {};
     if (response.ok) return { body };
@@ -113,7 +113,7 @@ export async function sendTaskToPhone(offer, { token, origin, fetchImpl = fetch 
   try {
     const response = await fetchImpl(SEND_TO_PHONE_PATH, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(typeof window !== 'undefined' && window.Capacitor ? { 'X-Smarter-Native-App': '1' } : {}) },
       body: JSON.stringify({ offerId: offer.id }),
     });
     status = response.status;

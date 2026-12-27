@@ -109,6 +109,7 @@ async function launch(db, { provider = 'offery', offerId = '1', url = `https://o
       '../../../src/lib/offerwall/ledgerReadAlert.mjs': { reportLedgerUnreadable: async () => {} },
       '../../../src/lib/offerwall/feed/aggregate.mjs': { clearOfferFeedCache: () => {}, stampCatalogRowClickUrl },
       '../../../src/lib/offerwall/taskStanding.mjs': { taskStanding: async () => 'open', TASK_ENDED: { ok: false, code: 'task_ended' }, CLOSED_HERE: {} },
+      '../../../src/lib/offerwall/offerLaunchGate.mjs': { refuseOfferLaunch: async () => null },
     },
     real: ['activity', 'feedIntelligence', 'crypto', 'adapters/contract', 'adapters/offery', 'providers', 'launchInspect', 'launchFailures', 'samePerson', 'listedTerms']
       .map((name) => `../../../src/lib/offerwall/${name}.mjs`),

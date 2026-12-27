@@ -13,6 +13,7 @@ import { cpxWallHash } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import { getProvider } from '../providers.mjs';
 import { clickUrlCarriesUserId, envReady, flagOn } from './contract.mjs';
+import { applyCpxMatchParams } from '../surveyPartnerMatch.mjs';
 
 const REQUIRED_ENV = Object.freeze(['CPX_APP_ID', 'CPX_SECURE_HASH']);
 const SURVEYS_URL = 'https://live-api.cpx-research.com/api/get-surveys.php';
@@ -72,7 +73,9 @@ const adapter = {
       user_agent: String(ctx.userAgent || ''),
       limit: String(SURVEY_LIMIT),
       secure_hash: cpxWallHash(userId, String(env.CPX_SECURE_HASH).trim()),
-    }).toString();
+    });
+    applyCpxMatchParams(url.searchParams, ctx?.partnerMatch || null);
+    url.search = url.searchParams.toString();
     const response = await (ctx.fetchImpl || fetch)(url.toString(), {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_MS),

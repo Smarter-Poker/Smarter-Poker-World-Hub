@@ -36,6 +36,9 @@ const PREFIXES = [
   '/api/avatars',
   '/api/auth/delete-account',
   '/api/poker/saved-hands',
+  '/api/offerwall/',
+  '/api/player-survey/',
+  '/api/account/',
 ];
 
 test('only the two app origins, never a wildcard', () => {

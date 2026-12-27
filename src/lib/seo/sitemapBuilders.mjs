@@ -290,6 +290,7 @@ export const STATIC_PAGES = [
   ...SERIES_GUIDE_PAGES,
   { path: '/terms', priority: '0.3', changefreq: 'yearly' },
   { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
+  { path: '/diamonds-terms', priority: '0.3', changefreq: 'yearly' },
   { path: '/legal/official-rules', priority: '0.3', changefreq: 'yearly' },
 
   // Hub — Core
