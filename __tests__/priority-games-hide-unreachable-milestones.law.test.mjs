@@ -221,3 +221,24 @@ test('a player already mid-offer keeps credit already earned, including a hidden
   assert.equal(HOLD_THRESHOLD_DIAMONDS, 5000);
   assert.equal(HOLD_DAYS, 7);
 });
+
+test('desktop can inspect only open reviewed phone goals, without a launch or a second survey', async () => {
+  const desktop = { 'x-vercel-ip-country': 'US', 'user-agent': 'Mozilla/5.0 (Macintosh)' };
+  const read = (headers) => playerFeed(CATALOG, { req: { headers }, surveyCompleted: true });
+  const feed = await read(desktop);
+  const preview = feed.phonePreviews?.find((row) => row.id === 'offerwallgg:122');
+  assert.ok(preview);
+  assert.equal(preview.deviceMatch, false);
+  assert.equal(preview.clickUrl, undefined);
+  assert.equal(preview.startUrl, undefined);
+  assert.deepEqual(titlesOf(preview), KEEP[preview.id]);
+  assert.ok(!feed.phonePreviews.some((row) => row.id === 'offerwallgg:296429'));
+  assert.ok(!feed.offers.some((row) => row.id === preview.id));
+  assert.equal(feed.featured, null);
+  for (const headers of [
+    { ...desktop, 'x-smarter-native-app': '1' },
+    { ...desktop, 'x-vercel-ip-country': 'FR' },
+    { ...desktop, 'x-vercel-ip-country': '' },
+    { ...desktop, 'user-agent': 'Android' },
+  ]) assert.deepEqual((await read(headers)).phonePreviews, []);
+});

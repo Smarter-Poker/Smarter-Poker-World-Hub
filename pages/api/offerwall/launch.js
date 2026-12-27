@@ -220,7 +220,7 @@ async function isOurLink(supabase, { auth, provider, offerId, clickUrl }) {
     .eq('id', id)
     .maybeSingle();
   if (error || !data) return false;
-  const ours = stampCatalogRowClickUrl(data, { userId: auth.userId, env: process.env });
+  const ours = stampCatalogRowClickUrl(data, { userId: auth.userId, env: process.env, issuedUrl: clickUrl });
   return Boolean(ours) && new URL(ours).href === new URL(clickUrl).href;
 }
 
@@ -313,7 +313,7 @@ export default async function handler(req, res) {
     countConfirmedReversals(supabase, auth.userId),
     linkedAccountFinished(supabase, { userId: auth.userId, provider, offerId }),
     taskStanding(supabase, { provider, offerId, country, review: (row) => {
-      const expected = stampCatalogRowClickUrl(row, { userId: auth.userId, env: process.env });
+      const expected = stampCatalogRowClickUrl(row, { userId: auth.userId, env: process.env, issuedUrl: clickUrl });
       return Boolean(expected) && expected === clickUrl;
     } }),
   ]);
