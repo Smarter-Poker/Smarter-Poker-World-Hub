@@ -15,6 +15,11 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function HomePokerGamesPage() {
   const { features } = facts;
+  const faqs = HOME_GAMES_FAQS.map((faq) => (
+    faq.question === 'Is There Any Fee To List Or Join A Home Game?'
+      ? { ...faq, answer: facts.answer }
+      : faq
+  ));
 
   const howItWorks = [
     {
@@ -52,7 +57,7 @@ function HomePokerGamesPage() {
         video={<ProductVideo slug="home-poker-games" />}
         features={features}
         howItWorks={howItWorks}
-        faqs={HOME_GAMES_FAQS}
+        faqs={faqs}
         relatedLinks={HOME_GAMES_RELATED}
       />
       <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 20px 64px' }}>
