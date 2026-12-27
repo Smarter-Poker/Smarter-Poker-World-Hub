@@ -50,7 +50,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     }
     console.log(`Running ${run.length} test files no workflow lists (${postgres.length} need PostgreSQL 17 and are not run here)`);
     const done = spawnSync(process.execPath, ['--experimental-vm-modules', '--experimental-test-module-mocks', '--test',
-        '--test-reporter=dot', `--test-concurrency=${availableParallelism()}`, ...run],
+        '--test-reporter=dot', '--test-reporter-destination=stdout',
+        '--test-reporter=./scripts/ci/name-the-failing-test.mjs', '--test-reporter-destination=stdout',
+        `--test-concurrency=${availableParallelism()}`, ...run],
     { stdio: 'inherit', cwd: fileURLToPath(ROOT), env: { ...process.env, PROMO_SIGNUP_SECRET: 'test-only' } });
     process.exit(done.status ?? 1);
 }
