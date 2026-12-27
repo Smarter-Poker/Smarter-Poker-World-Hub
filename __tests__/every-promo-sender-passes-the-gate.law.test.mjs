@@ -31,7 +31,7 @@ const SENDERS = {
         'src/lib/acquisition/kingsClubInviteOffers.mjs', 'src/lib/acquisition/step2Recovery.mjs', 'src/lib/referrals/verificationEmail.mjs', 'src/lib/promoCampaigns/lifecycleEngine.mjs'],
     opensTheGate: ['pages/api/cron/signup-welcome-back.js', 'pages/api/news/lifecycle.js', 'pages/api/admin/host-ticket-action.js', 'src/lib/acquisition/kingsClubAdOfferPayout.mjs'],
     // Same rules, its own claim under the same lock.
-    ownClaim: ['src/lib/promoCampaigns/lowChipsNotice.mjs', 'src/lib/promoCampaigns/dispatch.mjs'],
+    ownClaim: ['src/lib/promoCampaigns/lowChipsNotice.mjs', 'src/lib/promoCampaigns/dispatch.mjs', 'src/lib/offerwall/comebackNudges.mjs'],
     // Follow-ups a person asked for by sending us a form; they have no account yet.
     leads: ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js'],
     // Subscriptions with their own list and their own unsubscribe.

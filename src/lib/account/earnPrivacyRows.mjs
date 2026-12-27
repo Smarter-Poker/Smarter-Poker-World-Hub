@@ -12,6 +12,8 @@ export const EARN_PRIVACY_TABLES = Object.freeze([
   'player_profile_survey',
   'offerwall_player_profile',
   'earn_diamonds_consent',
+  'micro_task_comeback_nudges',
+  'micro_task_chip_conversions',
 ]);
 
 export async function eraseEarnPrivacyRows(supabase, userId) {
@@ -21,7 +23,7 @@ export async function eraseEarnPrivacyRows(supabase, userId) {
     const { error } = await supabase.from(table).delete().eq('user_id', userId);
     if (error) {
       const missing = error.code === '42P01' || error.code === 'PGRST205';
-      if (missing && table === 'earn_diamonds_consent') {
+      if (missing && (table === 'earn_diamonds_consent' || table === 'micro_task_comeback_nudges' || table === 'micro_task_chip_conversions')) {
         removed[table] = 0;
         continue;
       }

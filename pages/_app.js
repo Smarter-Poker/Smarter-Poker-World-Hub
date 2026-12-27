@@ -1051,6 +1051,18 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
   useEffect(() => {
+    let cancelled = false;
+    import('../src/lib/offerwall/preloadEarnFeed.mjs')
+      .then((m) => {
+        if (!cancelled) return m.preloadEarnDiamondsFeed();
+        return false;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
     let cleanup = null;
     let cancelled = false;
     import('../src/lib/searchInputHardening.mjs')

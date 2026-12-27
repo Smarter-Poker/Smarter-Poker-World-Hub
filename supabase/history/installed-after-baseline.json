@@ -3301,6 +3301,12 @@
       "sha256": "6e9053b6b47ef0fcc807555c376174e01a9869045305e5b3943a14363834c327",
       "installedVersion": "20261227104606",
       "installedName": "earn_diamonds_consent"
+    },
+    {
+      "path": "supabase/migrations/20261227183000_earn_diamonds_player_experience.sql",
+      "sha256": "ef5190d2d1aaee29747313ed0083a91c03236989748cc00d4de85fcd713f0329",
+      "installedVersion": "20261227173739",
+      "installedName": "earn_diamonds_player_experience"
     }
   ]
 }

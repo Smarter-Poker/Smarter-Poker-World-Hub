@@ -18,6 +18,7 @@ import { stableOfferwallUserId } from './providers.mjs';
 import { settleWithDatabase } from './settle.mjs';
 import { reportHeldConversion, reportSettlement, reportStreakBonusFailure } from './settlementAlert.mjs';
 import { payStreakBonuses } from './streakBonus.mjs';
+import { payFeaturedDayBonus } from './featuredOfferOfTheDay.mjs';
 
 const TABLE = 'offerwall_postback_inbox';
 const BATCH = 20;
@@ -99,6 +100,7 @@ const LIVE = {
   reportStreakFailure: reportStreakBonusFailure,
   record: recordOfferwallActivity,
   payStreak: payStreakBonuses,
+  payFeatured: payFeaturedDayBonus,
   notify: notifyTaskPaid,
 };
 
@@ -163,6 +165,12 @@ export async function settlePartnerMessage(supabase, message, env = process.env,
       await act.payStreak(supabase, { userId });
     } catch (error) {
       await act.reportStreakFailure({ provider: event.provider, transactionId: event.transactionId, userId }, error);
+    }
+    try {
+      const offerKey = `${String(event.provider || '').toLowerCase()}:${event.offerId || ''}`;
+      await act.payFeatured(supabase, { userId, offerKey });
+    } catch (error) {
+      console.error('[offerwall] featured day bonus not paid', error?.message || error);
     }
   }
   if (event.kind === 'credit' && result.status === 'credited') {
