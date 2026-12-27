@@ -26,3 +26,20 @@ export function nextTourSchedule(tour, today = discoveryDate()) {
   const schedules = orderDiscoverySchedules(rows, today);
   return schedules.find(row => scheduleDateBucket(row, today).group === 0) || null;
 }
+
+// Consume only the stops already admitted by localTours. Headquarters and
+// regions describe the operator, not where a player can enter a tournament.
+export function tourStopsInArea(tour, state = 'all') {
+  const rows = Object.entries(tour).flatMap(([key, value]) =>
+    /^(?:(?:stops|series)(?:_\d{4})?|upcoming_series)$/.test(key) && Array.isArray(value) ? value : []);
+  const seen = new Set();
+  return orderDiscoverySchedules(rows.filter(row => {
+    if (!row) return false;
+    const region = String(row.state || row.location?.split(',').pop() || '').trim().toUpperCase();
+    if (state !== 'all' && region !== state) return false;
+    const key = JSON.stringify([row.venue_id, row.venue, row.name, row.city, region, row.start_date || row.event_date, row.end_date, row.location]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }));
+}

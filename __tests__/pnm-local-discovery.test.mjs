@@ -121,3 +121,14 @@ test('phone venue sheet stays centered within the bottom of the map', () => {
     assert.deepEqual(events,{});
   } finally { if (savedWindow === undefined) delete globalThis.window; else globalThis.window = savedWindow; }
 });
+
+test('tour details are limited to filtered venues and states regardless of headquarters', async () => {
+  const { tourStopsInArea } = await import('../src/lib/poker-near-me/scheduleDiscovery.mjs');
+  const local = { venue: 'Victoria', location: 'Elgin, IL', latitude: 42.03, longitude: -88.28 };
+  const other = { venue: 'Hammond', state: 'IN', latitude: 41.69, longitude: -87.5 };
+  const far = { location: 'Las Vegas, NV', latitude: 36, longitude: -115 };
+  const [tour] = localTours([{ headquarters: far.location, regions:['NV'], stops_2026:[local, far], series_2027:[other], upcoming_series:[local] }], {lat:41.71,lng:-87.75}, 50, []);
+  assert.deepEqual(tourStopsInArea(tour), [local, other]);
+  assert.deepEqual(tourStopsInArea(tour, 'IL'), [local]);
+  assert.deepEqual(tourStopsInArea(tour, 'NV'), []);
+});

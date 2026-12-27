@@ -10,6 +10,7 @@
  * and the whole diagnostic is worthless. They are still gated by mute_all and
  * push_enabled, because those are the user saying "stop" outright.
  */
+import { waitUntil } from '@vercel/functions';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
@@ -64,6 +65,33 @@ export default async function handler(req, res) {
     // account accepted it" (Dan's Mac answered for his dead iPhone).
     const deviceEndpoint = targetId === user.id && typeof body.endpoint === 'string' && body.endpoint.length <= 4096
         ? body.endpoint : null;
+    // One user-initiated test remains bound to the requesting enrollment.
+    // Return before dispatch so closing the app cannot cancel the request.
+    if (body.lockScreen === true) {
+        if (event !== 'self_test' || !deviceEndpoint) {
+            return res.status(400).json({ error: 'This test requires the current device.' });
+        }
+        const { data: device, error } = await supabase.from('push_subscriptions')
+            .select('is_active').eq('user_id', user.id).eq('endpoint', deviceEndpoint)
+            .eq('is_active', true).maybeSingle();
+        if (error || !device?.is_active) {
+            return res.status(error ? 503 : 409).json({ error: 'Device enrollment could not be confirmed.' });
+        }
+        const testId = String(Date.now()).slice(-5);
+        const delaySeconds = 40;
+        waitUntil((async () => {
+            await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000));
+            // The normal sender checks preferences and ownership again at send time.
+            const outcome = await enqueuePush(supabase, {
+                userId: user.id, event: 'self_test', testEndpoint: deviceEndpoint,
+                title: 'Smarter Poker', body: 'Lock Screen Test ' + testId,
+                tag: 'lock-test-' + testId, url: '/hub/settings/notifications',
+            });
+            console.info('[push-lock-test]', testId, outcome.sent ? 'provider accepted' : 'unconfirmed');
+        })());
+        return res.status(202).json({ testId, delaySeconds, deviceReceiptUnknown: true, presentationUnknown: true });
+    }
+
     const startedAt = new Date(Date.now() - 1000).toISOString();
 
     const result = await enqueuePush(supabase, {

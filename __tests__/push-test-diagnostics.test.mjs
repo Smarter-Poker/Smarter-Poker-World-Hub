@@ -39,7 +39,9 @@ async function route({
             const query = {
                 select(columns) { state.selected.push(columns); return query; },
                 eq(column, value) { state.scopes.push([table, column, value]); return query; },
-                async maybeSingle() { return { data: role ? { role } : null, error: null }; },
+                async maybeSingle() {
+                    if (table === 'push_subscriptions') return {data: rows.find(r => r.endpoint === body.endpoint && r.is_active), error: queryError};
+                    return { data: role ? { role } : null, error: null }; },
                 then(resolve, reject) {
                     state.lookups += 1;
                     const result = queryThrows
@@ -56,10 +58,12 @@ async function route({
         static now() { return NOW; }
     }
     const context = {
+        waitUntil: promise => { state.task = promise; },
+        setTimeout: (resolve, ms) => { state.delay = ms; state.release = resolve; },
         Date: FixedDate,
         createClient: () => supabase,
         getServerUserWithFallback: async () => ({ user: user ? { id: user } : null }),
-        applyRateLimit: () => !limited,
+        applyRateLimit: (_req, res) => { if (limited) res.status(429); return !limited; },
         isPushConfigured: () => configured,
         enqueuePush: async (_db, args) => { state.sends.push(copy(args)); return delivery; },
     };
@@ -319,4 +323,49 @@ test('busy and unmounted settings do not send duplicate tests or update a depart
     assert.equal(departed.calls, 1);
     assert.equal(departed.toasts.length, 0);
     assert.equal(departed.loaded, 0);
+});
+
+test('lock-screen test acknowledges first and then sends once to this enrollment only', async () => {
+    const body = { lockScreen: true, endpoint: ENDPOINT, title: 'ignored', delaySeconds: 0 };
+    const state = await route({ body });
+    assert.equal(state.status, 202);
+    assert.equal(state.body.deviceReceiptUnknown, true);
+    assert.equal(state.body.presentationUnknown, true);
+    assert.equal(state.sends.length, 0);
+    assert.equal(state.delay, 40000);
+    assert.ok(state.scopes.some(([t,k,v]) => t === 'push_subscriptions' && k === 'user_id' && v === USER));
+    state.release();
+    await state.task;
+    assert.equal(state.sends.length, 1);
+    assert.equal(state.sends[0].event, 'self_test');
+    assert.equal(state.sends[0].userId, USER);
+    assert.equal(state.sends[0].testEndpoint, ENDPOINT);
+    assert.equal(state.sends[0].body, 'Lock Screen Test ' + state.body.testId);
+    for (const request of [{ rows: [] }, { user: null }, { limited: true }, { queryError: {} },
+        { body: { lockScreen: true } }, { role: 'admin', body: { ...body, user_id: OTHER } }]) {
+        const refused = await route({ body, ...request });
+        assert.ok(refused.status >= 400);
+        assert.equal(refused.task, undefined);
+        assert.equal(refused.sends.length, 0);
+    }
+});
+
+test('lock test client requests just the active endpoint and never reenrolls an opted-out device', async () => {
+    const start = CLIENT.indexOf('export async function requestLockScreenTest()');
+    const end = CLIENT.indexOf('\n}', start) + 2;
+    const requests = [];
+    const context = {
+        isOptedOut: () => false, notificationPermission: () => 'granted',
+        getLocalSubscriptionEndpoint: async () => ENDPOINT,
+        authHeaders: () => ({}), withTimeout: async p => p,
+        fetch: async (url, init) => {
+            requests.push([url, JSON.parse(init.body)]);
+            return {status: 202, json: async () => ({testId:'12345'})};
+        },
+    };
+    vm.runInNewContext(CLIENT.slice(start,end).replace('export ', '') + '\nglobalThis.run = requestLockScreenTest;',context);
+    assert.equal((await context.run()).testId, '12345');
+    context.isOptedOut = () => true;
+    assert.equal(await context.run(), null);
+    assert.deepEqual(requests, [['/api/push/test', {endpoint:ENDPOINT, lockScreen:true}]]);
 });
