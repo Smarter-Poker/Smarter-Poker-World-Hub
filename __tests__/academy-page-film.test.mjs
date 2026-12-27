@@ -132,15 +132,15 @@ test('domination and voluntary preflop actions agree with both answer keys',()=>
 test('the fallback studio is browser-only and still loads the film planner and renderer', async () => {
   const { loadFilmStudio } = await import('../src/components/training/academy/loadFilmStudio.mjs');
   assert.equal(loadFilmStudio, null);
-  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  try {
-    Object.defineProperty(globalThis, 'window', { configurable:true, value:{} });
-    const browser = await import('../src/components/training/academy/loadFilmStudio.mjs?browser');
+  // A separate module cache lets the browser and server evaluate the
+  // environment branch independently without mutating this test process.
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    globalThis.window = {};
+    const browser = await import('./src/components/training/academy/loadFilmStudio.mjs');
     const fallback = await browser.loadFilmStudio();
-    assert.equal(fallback.filmPlan, filmPlan);
+    assert.equal(typeof fallback.filmPlan, 'function');
     assert.equal(typeof fallback.studio, 'function');
-  } finally {
-    if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow);
-    else delete globalThis.window;
-  }
+  `], { cwd:new URL('../',import.meta.url), stdio:'pipe' });
 });
