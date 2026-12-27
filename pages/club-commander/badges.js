@@ -110,7 +110,7 @@ export default function ClubCommanderBadgesPage() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#040b16', color: '#e2e8f0' }}>
+    <div style={{ minHeight: '100vh', background: '#040b16', color: '#e2e8f0', fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif" }}>
       <SEOHead
         title={PAGE_TITLE}
         description={PAGE_DESC}
@@ -298,6 +298,17 @@ export default function ClubCommanderBadgesPage() {
               Get Live Waitlist Iframe Embeds
             </Link>
           </div>
+        </section>
+
+        <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
+          <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Find Us On Smarter.Poker Widgets</h2>
+          <p style={{ color: '#cbd5e1', lineHeight: 1.55 }}>Copy These Snippets Onto A Room, Club Or Host Site. Each One Includes A Follow Link Back To Smarter.Poker.</p>
+          <h3>Find Us On Smarter.Poker Badge</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', background: '#040b16', padding: 12 }}>{'<a href="https://smarter.poker/hub/poker-near-me/lobby">Find Us On Smarter.Poker</a>'}</pre>
+          <h3>Poker Room Embed</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', background: '#040b16', padding: 12 }}>{'<iframe src="https://smarter.poker/embed/poker-venue/2499" width="100%" height="460" style="border:0" loading="lazy" title="Poker Room Schedule On Smarter.Poker"></iframe>\n<p><a href="https://smarter.poker/hub/venues/2499">Find Us On Smarter.Poker</a></p>'}</pre>
+          <h3>Home Game Invite Embed</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', background: '#040b16', padding: 12 }}>{'<p><a href="https://smarter.poker/hub/home-games/saturday-night-poker-club">Find Us On Smarter.Poker</a></p>'}</pre>
         </section>
 
         <ClubCommanderSeoFooterKit

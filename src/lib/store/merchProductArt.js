@@ -1,7 +1,4 @@
-import { spadeDeskMats } from '../../data/spadeDeskMats.mjs';
-import { spadeTumblers } from '../../data/spadeTumblers.mjs';
-import { signatureApparel } from '../../data/signatureApparel.mjs';
-import { facetedSnapbacks } from '../../data/facetedSnapbacks.mjs';
+import { signatureMerch } from '../../data/signatureMerch.mjs';
 import { MERCHANDISE } from '../../data/diamondStoreData';
 
 const UNSHIPPED_MERCH_IMAGES = new Set([
@@ -31,7 +28,7 @@ const REVIEWED_MERCH_IMAGES = new Map(
   ).map((item) => [String(item.id), String(item.image)])
 );
 
-for (const { key, image } of [...facetedSnapbacks, ...signatureApparel, ...spadeDeskMats, ...spadeTumblers]) REVIEWED_MERCH_IMAGES.set(key, image);
+for (const { key, image } of signatureMerch) REVIEWED_MERCH_IMAGES.set(key, image);
 
 /**
  * Resolve only art reviewed for this exact catalog id. Catalog-supplied URLs

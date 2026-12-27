@@ -30,49 +30,49 @@ const FAQ_CATEGORIES = [
     icon: Users,
     faqs: [
       {
-        question: 'How do I join a waitlist?',
-        answer: `You can join a waitlist in several ways:
+        question: 'How Do I Join A Waitlist?',
+        answer: `You Can Join A Waitlist In Several Ways:
 
-1. **Through the app**: Navigate to a venue page and tap "Join Waitlist" for your desired game
-2. **Via QR code**: Scan the QR code at the poker room to join instantly
-3. **Walk-up**: Ask the brush to add you manually
+1. Through The App: Navigate To A Venue Page And Tap "Join Waitlist" For Your Desired Game
+2. Via QR Code: Scan The QR Code At The Poker Room To Join Instantly
+3. Walk-Up: Ask The Brush To Add You Manually
 
-Your position is determined by when you sign up, so joining early gets you a better spot.`,
+Your Position Is Determined By When You Sign Up, So Joining Early Gets You A Better Spot.`,
       },
       {
-        question: 'Can I be on multiple waitlists at once?',
-        answer: `Yes! You can join waitlists for multiple games at the same venue. For example, you can be on both the 1/3 NLH and 2/5 NLH waitlists simultaneously.
+        question: 'Can I Be On Multiple Waitlists At Once?',
+        answer: `Yes! You Can Join Waitlists For Multiple Games At The Same Venue. For Example, You Can Be On Both The 1/3 NLH And 2/5 NLH Waitlists Simultaneously.
 
-When you get seated in one game, you'll automatically be removed from other waitlists at that venue unless you choose to stay on them.`,
+When You Get Seated In One Game, You Will Automatically Be Removed From Other Waitlists At That Venue Unless You Choose To Stay On Them.`,
       },
       {
-        question: 'How accurate are the wait time predictions?',
-        answer: `Our AI-powered predictions are based on historical data including:
-- Time of day and day of week
-- Current table turnover rate
-- Typical session lengths for that game
+        question: 'How Accurate Are The Wait Time Predictions?',
+        answer: `Our AI-Powered Predictions Are Based On Historical Data Including:
+- Time Of Day And Day Of Week
+- Current Table Turnover Rate
+- Typical Session Lengths For That Game
 
-Predictions are typically accurate within 10-15 minutes. They update in real-time as conditions change.`,
+Predictions Are Typically Accurate Within 10-15 Minutes. They Update In Real-Time As Conditions Change.`,
       },
       {
-        question: 'What happens if I miss my call?',
-        answer: `When it's your turn, you'll receive a notification. You have 5 minutes to respond or check in with the floor.
+        question: 'What Happens If I Miss My Call?',
+        answer: `When It Is Your Turn, You Will Receive A Notification. You Have 5 Minutes To Respond Or Check In With The Floor.
 
-If you miss the call:
-- First miss: You may be moved to the bottom of the list or removed (depends on venue policy)
-- Some venues give a second call if you respond within a few minutes
+If You Miss The Call:
+- First Miss: You May Be Moved To The Bottom Of The List Or Removed (Depends On Venue Policy)
+- Some Venues Give A Second Call If You Respond Within A Few Minutes
 
-Tip: Make sure your phone notifications are enabled to avoid missing your call!`,
+Tip: Make Sure Your Phone Notifications Are Enabled To Avoid Missing Your Call!`,
       },
       {
-        question: 'Can I leave the casino while on the waitlist?',
-        answer: `Absolutely! That's one of the best features. You can:
-- Grab food at a nearby restaurant
-- Play in the tournament room
-- Run errands
-- Wait at home if you live nearby
+        question: 'Can I Leave The Casino While On The Waitlist?',
+        answer: `Absolutely! That Is One Of The Best Features. You Can:
+- Grab Food At A Nearby Restaurant
+- Play In The Tournament Room
+- Run Errands
+- Wait At Home If You Live Nearby
 
-Just make sure your notifications are enabled and you can get back to the poker room within 5-10 minutes of being called.`,
+Just Make Sure Your Notifications Are Enabled And You Can Get Back To The Poker Room Within 5-10 Minutes Of Being Called.`,
       },
     ],
   },
@@ -82,43 +82,43 @@ Just make sure your notifications are enabled and you can get back to the poker 
     icon: Bell,
     faqs: [
       {
-        question: 'What notifications will I receive?',
-        answer: `You'll be notified for:
-- **Seat available**: When it's your turn to be seated
-- **Position updates**: When your waitlist position changes significantly
-- **Tournament reminders**: 30 minutes and 5 minutes before start
-- **Promotions**: High hand wins, jackpots (if you've opted in)
+        question: 'What Notifications Will I Receive?',
+        answer: `You Will Be Notified For:
+- Seat Available: When It Is Your Turn To Be Seated
+- Position Updates: When Your Waitlist Position Changes Significantly
+- Tournament Reminders: 30 Minutes And 5 Minutes Before Start
+- Promotions: High Hand Wins And Jackpots (If You Have Opted In)
 
-You can customize which notifications you receive in Settings.`,
+You Can Customize Which Notifications You Receive In Settings.`,
       },
       {
-        question: "Why didn't I receive my notification?",
-        answer: `Common reasons:
-1. **Phone settings**: Ensure app notifications are enabled in your phone's settings
-2. **Do Not Disturb**: Check that DND isn't blocking notifications
-3. **SMS issues**: Verify your phone number is correct
-4. **Opt-out**: You may have previously disabled notifications
+        question: 'Why Did I Not Receive My Notification?',
+        answer: `Common Reasons:
+1. Phone Settings: Ensure App Notifications Are Enabled In Your Phone Settings
+2. Do Not Disturb: Check That DND Is Not Blocking Notifications
+3. SMS Issues: Verify Your Phone Number Is Correct
+4. Opt-Out: You May Have Previously Disabled Notifications
 
-To fix: Go to Profile > Settings > Notifications and verify your preferences.`,
+To Fix: Go To Profile > Settings > Notifications And Verify Your Preferences.`,
       },
       {
-        question: 'How do I change my phone number?',
-        answer: `To update your phone number:
-1. Go to Profile > Edit Profile
-2. Update your phone number
-3. You'll receive a verification code via SMS
-4. Enter the code to confirm
+        question: 'How Do I Change My Phone Number?',
+        answer: `To Update Your Phone Number:
+1. Go To Profile > Edit Profile
+2. Update Your Phone Number
+3. You Will Receive A Verification Code Via SMS
+4. Enter The Code To Confirm
 
-All future notifications will go to your new number.`,
+All Future Notifications Will Go To Your New Number.`,
       },
       {
-        question: 'Can I receive notifications via text instead of push?',
-        answer: `Yes! You can choose your notification method:
-- **Push notifications**: Fastest, requires app to be installed
-- **SMS (text)**: Works without the app, may have carrier delays
-- **Both**: Get notifications through both channels
+        question: 'Can I Receive Notifications Via Text Instead Of Push?',
+        answer: `Yes! You Can Choose Your Notification Method:
+- Push Notifications: Fastest, Requires App To Be Installed
+- SMS (Text): Works Without The App, May Have Carrier Delays
+- Both: Get Notifications Through Both Channels
 
-Configure your preference in Settings > Notifications.`,
+Configure Your Preference In Settings > Notifications.`,
       },
     ],
   },
@@ -128,44 +128,44 @@ Configure your preference in Settings > Notifications.`,
     icon: Trophy,
     faqs: [
       {
-        question: 'How do I register for a tournament?',
-        answer: `To register:
-1. Find the tournament in the app (Browse > Tournaments or at a venue page)
+        question: 'How Do I Register For A Tournament?',
+        answer: `To Register:
+1. Find The Tournament In The App (Browse > Tournaments Or At A Venue Page)
 2. Tap "Register"
-3. Confirm your registration
-4. Pay the buy-in (at the cage or online if available)
+3. Confirm Your Registration
+4. Pay The Buy-In (At The Cage Or Online If Available)
 
-You'll receive confirmation and reminders before the tournament starts.`,
+You Will Receive Confirmation And Reminders Before The Tournament Starts.`,
       },
       {
-        question: 'Can I unregister from a tournament?',
-        answer: `Cancellation policies vary by venue:
-- **Before registration closes**: Usually free cancellation
-- **After registration closes**: May forfeit buy-in or incur a fee
+        question: 'Can I Unregister From A Tournament?',
+        answer: `Cancellation Policies Vary By Venue:
+- Before Registration Closes: Usually Free Cancellation
+- After Registration Closes: May Forfeit Buy-In Or Incur A Fee
 
-Check the specific tournament details for the cancellation policy, or contact the poker room directly.`,
+Check The Specific Tournament Details For The Cancellation Policy, Or Contact The Poker Room Directly.`,
       },
       {
-        question: 'How do I view the tournament clock?',
-        answer: `Once a tournament starts, you can view the live clock at:
-- In the app: Tournament Details > Live Clock
-- In the room: Display screens showing current level
+        question: 'How Do I View The Tournament Clock?',
+        answer: `Once A Tournament Starts, You Can View The Live Clock At:
+- In The App: Tournament Details > Live Clock
+- In The Room: Display Screens Showing Current Level
 
-The clock shows:
-- Current blinds and antes
-- Time remaining in level
-- Next level preview
-- Players remaining
-- Average stack`,
+The Clock Shows:
+- Current Blinds And Antes
+- Time Remaining In Level
+- Next Level Preview
+- Players Remaining
+- Average Stack`,
       },
       {
-        question: 'How are payouts calculated?',
-        answer: `Payouts are determined by:
-1. **Prize pool**: Total buy-ins minus house fee
-2. **Payout structure**: Percentage or fixed amounts per place
-3. **Players remaining**: Who finishes in the money
+        question: 'How Are Payouts Calculated?',
+        answer: `Payouts Are Determined By:
+1. Prize Pool: Total Buy-Ins Minus House Fee
+2. Payout Structure: Percentage Or Fixed Amounts Per Place
+3. Players Remaining: Who Finishes In The Money
 
-Final results and your payout (if you cashed) will be shown in your tournament history.`,
+Final Results And Your Payout (If You Cashed) Will Be Shown In Your Tournament History.`,
       },
     ],
   },
@@ -175,39 +175,39 @@ Final results and your payout (if you cashed) will be shown in your tournament h
     icon: Home,
     faqs: [
       {
-        question: 'How do I find home games near me?',
-        answer: `To discover home games:
-1. Go to Home Games in the app
-2. Allow location access or enter your city
-3. Browse public games or use an invite code for private games
-4. Filter by game type, stakes, and date
+        question: 'How Do I Find Home Games Near Me?',
+        answer: `To Discover Home Games:
+1. Go To Home Games In The App
+2. Allow Location Access Or Enter Your City
+3. Browse Public Games Or Use An Invite Code For Private Games
+4. Filter By Game Type, Stakes, And Date
 
-Note: Some games are friends-only or require an invite code for privacy.`,
+Note: Some Games Are Friends-Only Or Require An Invite Code For Privacy.`,
       },
       {
-        question: 'How do I join a private home game?',
-        answer: `For private games, you need an invite code or club code from the host:
-1. Get the code or invite link from the host
-2. Go to Home Games > Join By Code
-3. Enter the code and confirm you meet the adult age requirement
-4. Submit your membership request
-5. Wait for host approval (if approval is required)
+        question: 'How Do I Join A Private Home Game?',
+        answer: `For Private Games, You Need An Invite Code Or Club Code From The Host:
+1. Get The Code Or Invite Link From The Host
+2. Go To Home Games > Join By Code
+3. Enter The Code And Confirm You Meet The Adult Age Requirement
+4. Submit Your Membership Request
+5. Wait For Host Approval (If Approval Is Required)
 
-Once approved, you can RSVP to upcoming games and view private arrival instructions.`,
+Once Approved, You Can RSVP To Upcoming Games And View Private Arrival Instructions.`,
       },
       {
-        question: 'Is my address visible to everyone?',
-        answer: `Only the general area appears on the map. Players must contact you directly for the address. Seat approval never sends it. You control who attends through the approval process.`,
+        question: 'Is My Address Visible To Everyone?',
+        answer: `Only The General Area Appears On The Map. Players Must Contact You Directly For The Address. Seat Approval Never Sends It. You Control Who Attends Through The Approval Process.`,
       },
       {
-        question: 'What if a player no-shows at my game?',
-        answer: `To prevent no-shows:
-1. **Reviews**: Leave honest feedback that affects their reputation score
-2. **Blocking**: Block problematic players from future games
+        question: 'What If A Player No-Shows At My Game?',
+        answer: `To Prevent No-Shows:
+1. Reviews: Leave Honest Feedback That Affects Their Reputation Score
+2. Blocking: Block Problematic Players From Future Games
 
-Smarter.Poker does not hold or process money for Home Games. Buy-ins and any deposit are strictly between the host and the players.
+Smarter.Poker Does Not Hold Or Process Money For Home Games. Buy-Ins And Any Deposit Are Strictly Between The Host And The Players.
 
-Players with low reliability scores are flagged for hosts.`,
+Players With Low Reliability Scores Are Flagged For Hosts.`,
       },
     ],
   },
@@ -217,36 +217,36 @@ Players with low reliability scores are flagged for hosts.`,
     icon: CreditCard,
     faqs: [
       {
-        question: 'How do I earn comp dollars?',
-        answer: `Comp dollars are earned automatically:
-- **Cash games**: Based on time played (rate set by venue)
-- **Tournaments**: Based on buy-in amount
-- **Promotions**: Bonus comps for high hands, jackpots, etc.
+        question: 'How Do I Earn Comp Dollars?',
+        answer: `Comp Dollars Are Earned Automatically:
+- Cash Games: Based On Time Played (Rate Set By Venue)
+- Tournaments: Based On Buy-In Amount
+- Promotions: Bonus Comps For High Hands, Jackpots, Etc.
 
-Your current balance is shown in the app under Rewards.`,
+Your Current Balance Is Shown In The App Under Rewards.`,
       },
       {
-        question: 'How do I redeem my comps?',
-        answer: `To redeem:
-1. Go to My Rewards (/hub/commander/rewards)
-2. Select a reward category (Food & Beverage, Merchandise, Free Play, or Tournament Entry)
-3. Choose the venue where you hold a comp balance and enter your redemption amount
-4. Submit your redemption and confirm with the poker room staff
+        question: 'How Do I Redeem My Comps?',
+        answer: `To Redeem:
+1. Go To My Rewards (/hub/commander/rewards)
+2. Select A Reward Category (Food & Beverage, Merchandise, Free Play, Or Tournament Entry)
+3. Choose The Venue Where You Hold A Comp Balance And Enter Your Redemption Amount
+4. Submit Your Redemption And Confirm With The Poker Room Staff
 
-Redemption options and earn rates are set by each participating venue.`,
+Redemption Options And Earn Rates Are Set By Each Participating Venue.`,
       },
       {
-        question: 'Do comps expire?',
-        answer: `Expiration policies vary:
-- Some venues have no expiration
-- Others expire comps after 6-12 months of inactivity
-- Check the venue's comp policy in their settings page
+        question: 'Do Comps Expire?',
+        answer: `Expiration Policies Vary:
+- Some Venues Have No Expiration
+- Others Expire Comps After 6-12 Months Of Inactivity
+- Check The Venue Comp Policy In Their Settings Page
 
-Using your account regularly keeps your comps active.`,
+Using Your Account Regularly Keeps Your Comps Active.`,
       },
       {
-        question: 'Can I transfer comps to another player?',
-        answer: `Generally, comps are non-transferable and tied to your account. However, some venues may allow exceptions for special circumstances. Contact the poker room directly to inquire.`,
+        question: 'Can I Transfer Comps To Another Player?',
+        answer: `Generally, Comps Are Non-Transferable And Tied To Your Account. However, Some Venues May Allow Exceptions For Special Circumstances. Contact The Poker Room Directly To Inquire.`,
       },
     ],
   },
@@ -256,39 +256,39 @@ Using your account regularly keeps your comps active.`,
     icon: Shield,
     faqs: [
       {
-        question: 'How do I set spending or time limits?',
-        answer: `To set limits:
-1. Go to Profile > Responsible Gaming
-2. Set your desired limits:
-   - Daily/weekly/monthly spending
-   - Session time limits
-   - Loss limits
-3. You'll receive alerts when approaching limits
+        question: 'How Do I Set Spending Or Time Limits?',
+        answer: `To Set Limits:
+1. Go To Profile > Responsible Gaming
+2. Set Your Desired Limits:
+   - Daily/Weekly/Monthly Spending
+   - Session Time Limits
+   - Loss Limits
+3. You Will Receive Alerts When Approaching Limits
 
-These limits help you stay in control of your play.`,
+These Limits Help You Stay In Control Of Your Play.`,
       },
       {
-        question: 'How does self-exclusion work?',
-        answer: `Self-exclusion prevents you from playing across Club Commander venues:
-1. Go to Responsible Gaming (/hub/commander/responsible-gaming)
-2. Choose a cool-off or exclusion duration (24-Hour, 7-Day, 30-Day, 90-Day, or Permanent Self-Exclusion)
-3. Review the terms and confirm your decision
+        question: 'How Does Self-Exclusion Work?',
+        answer: `Self-Exclusion Prevents You From Playing Across Club Commander Venues:
+1. Go To Responsible Gaming (/hub/commander/responsible-gaming)
+2. Choose A Cool-Off Or Exclusion Duration (24-Hour, 7-Day, 30-Day, 90-Day, Or Permanent Self-Exclusion)
+3. Review The Terms And Confirm Your Decision
 
-Once active, you cannot:
-- Join waitlists
-- Register for tournaments
-- Check in at participating Club Commander venues
+Once Active, You Cannot:
+- Join Waitlists
+- Register For Tournaments
+- Check In At Participating Club Commander Venues
 
-This cannot be undone early - take it seriously.`,
+This Cannot Be Undone Early - Take It Seriously.`,
       },
       {
-        question: 'Where can I get help for problem gambling?',
-        answer: `Resources are available:
-- **National Problem Gambling Helpline**: call or text 1-800-MY-RESET (1-800-697-3738), 24/7, or chat at www.1800myreset.org. The older number, 1-800-522-4700, still reaches the same helpline.
-- **Gamblers Anonymous**: www.gamblersanonymous.org
-- **Local resources**: Check your state's gaming commission website
+        question: 'Where Can I Get Help For Problem Gambling?',
+        answer: `Resources Are Available:
+- National Problem Gambling Helpline: Call Or Text 1-800-MY-RESET (1-800-697-3738), 24/7, Or Chat At www.1800myreset.org. The Older Number, 1-800-522-4700, Still Reaches The Same Helpline.
+- Gamblers Anonymous: www.gamblersanonymous.org
+- Local Resources: Check Your State Gaming Commission Website
 
-You can access these resources anytime from the app under Profile > Responsible Gaming > Get Help.`,
+You Can Access These Resources Anytime From The App Under Profile > Responsible Gaming > Get Help.`,
       },
     ],
   },
@@ -298,48 +298,48 @@ You can access these resources anytime from the app under Profile > Responsible 
     icon: Smartphone,
     faqs: [
       {
-        question: 'How do I create an account?',
-        answer: `To sign up:
-1. Download the Smarter.Poker app or visit smarter.poker
+        question: 'How Do I Create An Account?',
+        answer: `To Sign Up:
+1. Download The Smarter.Poker App Or Visit smarter.poker
 2. Click "Sign Up"
-3. Enter your email and create a password
-4. Verify your email
-5. Complete your profile with name and phone number
+3. Enter Your Email And Create A Password
+4. Verify Your Email
+5. Complete Your Profile With Name And Phone Number
 
-Your account works across all Club Commander venues.`,
+Your Account Works Across All Club Commander Venues.`,
       },
       {
-        question: "I forgot my password. How do I reset it?",
-        answer: `To reset your password:
-1. On the login page, tap "Forgot Password"
-2. Enter your email address
-3. Check your email for a reset link
-4. Click the link and create a new password
+        question: 'I Forgot My Password. How Do I Reset It?',
+        answer: `To Reset Your Password:
+1. On The Login Page, Tap "Forgot Password"
+2. Enter Your Email Address
+3. Check Your Email For A Reset Link
+4. Click The Link And Create A New Password
 
-If you don't receive the email, check your spam folder.`,
+If You Do Not Receive The Email, Check Your Spam Folder.`,
       },
       {
-        question: 'How do I update my profile picture?',
-        answer: `Your Club Commander avatar is synced directly from your main Smarter.Poker World Hub profile:
-1. Open your main Smarter.Poker Profile (/hub/profile)
-2. Update or upload your profile photo there
-3. Save your changes
+        question: 'How Do I Update My Profile Picture?',
+        answer: `Your Club Commander Avatar Is Synced Directly From Your Main Smarter.Poker World Hub Profile:
+1. Open Your Main Smarter.Poker Profile (/hub/profile)
+2. Update Or Upload Your Profile Photo There
+3. Save Your Changes
 
-Your updated photo automatically appears across your Digital Player Card, Squads, and participating Club Commander venues. To edit your display name, contact info, or bio, visit Commander Profile > Edit Profile.`,
+Your Updated Photo Automatically Appears Across Your Digital Player Card, Squads, And Participating Club Commander Venues. To Edit Your Display Name, Contact Info, Or Bio, Visit Commander Profile > Edit Profile.`,
       },
       {
-        question: 'How do I delete my account?',
-        answer: `To delete your account:
-1. Go to Profile > Settings > Account
-2. Scroll to "Delete Account"
-3. Confirm your decision
+        question: 'How Do I Delete My Account?',
+        answer: `To Delete Your Account:
+1. Go To Profile > Settings > Account
+2. Scroll To "Delete Account"
+3. Confirm Your Decision
 
-Warning: This permanently deletes:
-- Your play history
-- Comp balances
-- All personal data
+Warning: This Permanently Deletes:
+- Your Play History
+- Comp Balances
+- All Personal Data
 
-This action cannot be undone.`,
+This Action Cannot Be Undone.`,
       },
     ],
   },
@@ -412,7 +412,7 @@ export default function PlayerFAQPage() {
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 <HelpCircle className="w-6 h-6 text-[#22D3EE]" />
-                <h1 className="text-xl font-bold text-white">FAQ</h1>
+                <h1 className="text-xl font-bold text-white">Club Commander FAQ</h1>
               </div>
             </div>
             <div className="relative w-full sm:w-64">
@@ -462,27 +462,15 @@ export default function PlayerFAQPage() {
           {searchTerm && (
             <div className="mb-6">
               <p className="text-[#9FB3C8]">
-                {filteredCategories.reduce((sum, cat) => sum + cat.faqs.length, 0)} Results For "
-                {searchTerm}"
+                {filteredCategories.reduce((sum, cat) => sum + cat.faqs.length, 0)} Results For &quot;
+                {searchTerm}&quot;
               </p>
             </div>
           )}
 
           {/* FAQ List.
-
-              EVERY question and EVERY answer is in the DOM, always. Until
-              2026-09-19 this rendered one category's questions and unmounted
-              every answer until it was clicked, so the served HTML carried
-              five questions, no answers, and 124 words of text - while the
-              FAQPage JSON-LD above declared the full set. Google requires the
-              answers a FAQPage markup claims to be present on the page, so
-              that markup was both unsupported and the page had nothing to
-              index.
-
-              Categories and answers are now shown and hidden with CSS rather
-              than by mounting, which is the ordinary tab-and-accordion
-              pattern: the reader sees exactly what they saw before, and a
-              crawler sees the whole FAQ. */}
+              EVERY question and EVERY answer is in the DOM, always, shown and
+              hidden with CSS rather than by mounting so crawlers see the full FAQ. */}
           <div className="space-y-4">
             {(searchTerm ? filteredCategories : FAQ_CATEGORIES).map((category) => {
               const visible = Boolean(searchTerm) || category.id === activeCategory;
@@ -493,9 +481,6 @@ export default function PlayerFAQPage() {
                   style={visible ? undefined : { display: 'none' }}
                 >
                   {category.faqs.map((faq) => {
-                    // Keyed by category and question, not by list index: the
-                    // index collided across categories once every category
-                    // started rendering at the same time.
                     const key = `${category.id}::${faq.question}`;
                     const open = expandedFAQ === key;
                     return (
@@ -536,7 +521,7 @@ export default function PlayerFAQPage() {
           {searchTerm && filteredCategories.length === 0 && (
             <div className="text-center py-12">
               <HelpCircle className="w-12 h-12 text-[#8FA6BE] mx-auto mb-4" />
-              <p className="text-[#9FB3C8]">No Questions Found Matching "{searchTerm}"</p>
+              <p className="text-[#9FB3C8]">No Questions Found Matching &quot;{searchTerm}&quot;</p>
               <button
                 onClick={() => setSearchTerm('')}
                 className="text-[#22D3EE] hover:underline mt-2"

@@ -888,6 +888,11 @@ test('Item #27: /hub/commander/tax-center renders multi-venue Win/Loss, W-2G eve
     if (name.endsWith('/CommanderPageShell')) {
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
+    if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.endsWith('/usePlayerLocale')) {
+      return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k, v) => playerApiContracts.tPlayer(k, 'en', v) }) };
+    }
+    if (name.includes('playerApiContracts')) return playerApiContracts;
     return require(name);
   };
 
@@ -900,6 +905,7 @@ test('Item #27: /hub/commander/tax-center renders multi-venue Win/Loss, W-2G eve
     window: { print: () => { printCount += 1; } },
     navigator: { clipboard: { writeText: async () => {} } },
     URL: { createObjectURL: () => 'blob:csv-1', revokeObjectURL: () => {} },
+    URLSearchParams,
     Blob,
     console,
     setTimeout,

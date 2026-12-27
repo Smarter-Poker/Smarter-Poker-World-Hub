@@ -263,3 +263,9 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
 test('Spanish lesson numbers keep uno before a verb while card quantities agree', () => {
   assert.equal(speakable('En la lección 1 viste 1 carta.', 'es'), 'En la lección uno viste una carta.');
 });
+
+test('the two-card draw formula speaks both divisors in either language', () => {
+  const formula = '1 − ((47 − outs)/47 × (46 − outs)/46)';
+  assert.equal(speakable(formula, 'en').match(/divided by/g)?.length, 2);
+  assert.equal(speakable(formula, 'es').match(/dividido entre/g)?.length, 2);
+});

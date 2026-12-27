@@ -243,12 +243,12 @@ export default async function handler(req, res) {
                 ? null
                 : Number(item.stock);
             const variantStock = variants.reduce((sum, v) => sum + v.stock, 0);
-            // If the variant table could not be read, do NOT infer "no variants,
-            // zero stock" — that would render every apparel row as sold out
-            // during a partial outage. Fall back to the item's own columns.
-            const hasVariants = variantsAvailable ? variants.length > 0 : !!item.has_variants;
-            const effectiveStock = (variantsAvailable && hasVariants) ? variantStock : itemStock;
-            const effectiveInStock = (variantsAvailable && hasVariants)
+            // An active parent may precede its options or outlive their availability.
+            // Never convert a required selection into unlimited parent stock, even
+            // when the option query succeeds with no active rows or fails entirely.
+            const hasVariants = item.has_variants === true || variants.length > 0;
+            const effectiveStock = hasVariants ? variantStock : itemStock;
+            const effectiveInStock = hasVariants
                 ? variantStock > 0
                 : (itemStock === null || itemStock > 0);
             const itemMapping = fulfillmentProvider === 'printful'
@@ -299,7 +299,7 @@ export default async function handler(req, res) {
         // Catalog is public and slow-moving — safe to cache at the edge.
         res.setHeader(
             'Cache-Control',
-            strict ? 'no-store, max-age=0' : 'public, s-maxage=300, stale-while-revalidate=600'
+            strict || !variantsAvailable ? 'no-store, max-age=0' : 'public, s-maxage=300, stale-while-revalidate=600'
         );
         res.setHeader('Vary', 'Accept-Encoding');
 

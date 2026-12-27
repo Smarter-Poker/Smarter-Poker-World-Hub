@@ -115,7 +115,7 @@ test('the light refresh follows the partner and leaves the daily sync its work',
   assert.deepEqual([row(2).payout_diamonds, row(2).previous_payout_diamonds, row(1).featured, row(1).measured_success_rate], [150, 100, true, 0.9]);
   assert.deepEqual([result.added, result.returned, result.expired], [1, 2, 1]);
   assert.deepEqual([row(7).geo, row(7).app_image], [['US'], 'https://cdn.offerwall.gg/7.png']);
-  assert.deepEqual([...new Set(db.writes.map((item) => item.table))], ['micro_task_offers'], 'no sync log row, so no empty answer is counted twice');
+  assert.deepEqual([...new Set(db.writes.map((item) => item.table))].sort(), ['micro_task_offers', 'micro_task_providers'], 'the refresh records partners and writes no sync log row');
   const terms = db.writes.find((item) => item.kind === 'upsert');
   for (const ours of ['status', 'featured', 'hidden_reason', 'rating', 'measured_success_rate', 'estimated_minutes']) assert.ok(!(ours in terms.rows[0]), ours);
 });
@@ -227,6 +227,7 @@ test('one schedule entry runs both jobs, away from the engine break', async () =
     '../../../src/lib/offerwall/providers.mjs': { enabledProviders: () => [] },
     '../../../src/lib/offerwall/postbackCanary.mjs': { runLivePostbackCanary: async () => { ran.push('canary'); return { results: [] }; } },
     '../../../src/lib/offerwall/ledgerReadAlert.mjs': { checkLedgerReadable: async () => {} },
+    '../../../src/lib/offerwall/runPostbackHealthCheck.mjs': { runPostbackHealthCheck: async () => { ran.push('health'); return { ok: true }; } },
   } });
   let clock = 'day';
   let broken = false;
@@ -236,16 +237,16 @@ test('one schedule entry runs both jobs, away from the engine break', async () =
     await withEnv({ SUPABASE_SERVICE_ROLE_KEY: 'k' }, () => cron.default(fakeReq({ method: 'GET', headers: { authorization: 'yes' }, query }), res));
     return [res.statusCode, ...ran];
   };
-  assert.deepEqual(await fire(), [200, 'light']);
+  assert.deepEqual(await fire(), [200, 'light', 'health']);
   broken = true;
   assert.deepEqual(await fire(), [500, 'light'], 'the light run pages nobody');
   broken = false;
   clock = 'daily';
-  assert.deepEqual(await fire(), [200, 'canary', 'alerts', 'full', 'alerts']);
-  assert.deepEqual(await fire({ mode: 'light' }), [200, 'light']);
+  assert.deepEqual(await fire(), [200, 'canary', 'alerts', 'full', 'alerts', 'health']);
+  assert.deepEqual(await fire({ mode: 'light' }), [200, 'light', 'health']);
   clock = 'the other of the pair';
   assert.deepEqual(await fire(), [200]);
-  assert.deepEqual(await fire({ force: '1' }), [200, 'canary', 'alerts', 'full', 'alerts']);
+  assert.deepEqual(await fire({ force: '1' }), [200, 'canary', 'alerts', 'full', 'alerts', 'health']);
 });
 
 test('Start asks the partner, fast, and only a clear No stops a player', async () => {

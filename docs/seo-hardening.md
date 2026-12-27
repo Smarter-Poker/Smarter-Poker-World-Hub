@@ -276,7 +276,141 @@ defaults and SoftwareApplication description use the same sentence.
 "real money" or "real-money" returns in either llms file. The llms-full
 standards test and the homepage description law require the new sentence.
 
+## Round 2: location intros, claim flow, crawlable home games, public clubs
+
+Root cause notes for the 2026-12-27 round 2 discovery work.
+
+## 8. City And State Descriptions Did Not Answer The Search
+
+**Why it broke.** `/hub/poker-near-me/in/nv/las-vegas` already had a unique
+title, ItemList schema and breadcrumbs. The meta description and the first
+summary line stayed generic, so an answer engine could not quote a venue
+count, games or stakes from the first sentence.
+
+**How it broke.** Round 1 linked the directory. It did not rebuild the
+location template.
+
+**Repair.** `pokerNearMeLocationIntro` builds the visible intro from the
+venue rows on that page. The meta description now states the live count.
+Empty data invents nothing.
+
+**CI guard.** `__tests__/home-games-commander-pnm-round2-seo-cannot-regress.law.test.mjs`
+builds an intro from sample rows, refuses invention, and requires both
+location pages to call the helper.
+
+## 9. Venue Claim CTA Missed The Claim Flow
+
+**Why it broke.** Venue pages showed "Claim Listing & Get Free Embed" and
+sent the owner to `/tools/embeds`. The real claim form lives at
+`/hub/poker-near-me/claim-venue?venue_id=`.
+
+**How it broke.** The embed programme and the claim programme shipped on
+different pages. The venue CTA pointed at the embed page.
+
+**Repair.** The venue CTA now says Claim Or Update This Room and opens the
+existing claim flow with that venue id. The embed link stays beside it.
+
+**CI guard.** The round 2 law requires the claim URL and the venue id query.
+
+## 10. Public Home Games Were Missing From The Directory HTML
+
+**Why it broke.** `/hub/home-games` loaded groups in the browser. Live HTML
+linked host-guide, in and near-me, and not
+`/hub/home-games/saturday-night-poker-club`.
+
+**How it broke.** The directory was built as a signed in finder. Crawlers
+never received the public game anchors.
+
+**Repair.** `getServerSideProps` now reads the public discover API and
+prints crawlable links. Host A Game stays on `/hub/home-games/host-guide`.
+
+**CI guard.** The round 2 law requires server props, public links and the
+Host A Game page.
+
+## 11. Opted In Clubs Had No Public Directory
+
+**Why it broke.** Fifteen clubs have `is_public = true`. There was no
+World Hub directory or Organization profile for those clubs.
+
+**How it broke.** Club Arena discovery stayed inside the arena client.
+
+**Repair.** `/features/private-poker-clubs` lists opted in clubs inside the
+feature lander. Fixture names such as Audit Club and auto named one member
+Poker Club rows stay off the directory. Each listed club emits Organization
+schema and a crawlable link.
+
+**CI guard.** The round 2 law refuses fixture clubs and requires
+Organization schema plus the lander `afterContent` slot.
+
+## 12. Rooms Had No Copy Paste Find Us Badge Page
+
+**Why it broke.** Embeds existed, but there was no single widgets page with
+a Find Us On Smarter.Poker badge, a venue embed and a home game invite
+embed, each with a follow link back.
+
+**Repair.** `/club-commander/badges` ships those snippets with follow links
+back to Smarter.Poker.
+
+**CI guard.** The round 2 law requires the three snippets and forbids
+nofollow on the badges page.
+
+## 14. Chicago City Page Returned 404
+
+**Why it broke.** `/hub/poker-near-me/in/il/chicago` returned 404. The
+directory has no venue whose city is Chicago. Nearby rooms were measured
+only from a city's own mapped rooms, so Chicago also had no nearby list.
+
+**How it broke.** The city route treated a missing city proper row as a
+missing page. Searchers looking for Chicago poker never reached Hammond,
+Des Plaines, Elgin or Rockford.
+
+**Repair.** Major metros with nearby directory rooms keep their city URL
+and list those real rooms. The intro says the directory lists no room in
+the city itself.
+
+**CI guard.** The round 2 law requires Chicago metro rooms from the
+snapshot, including Rivers, Horseshoe Hammond and Hard Rock, and requires
+the city page to call the metro helper.
+
+## 15. Private Club FAQ Used Banned Real Money Wording
+
+**Why it broke.** `/features/private-poker-clubs` asked "Are Club Chips
+Worth Real Money?"
+
+**Repair.** That question is gone. Round 2 copy uses No Buy-In Necessary.
+
+**CI guard.** The round 2 law bans "real money", "play chips" and "18+"
+on the Round 2 surfaces, including the private club FAQ module.
+
+## 13. Round 2 Lists Rendered Outside The Page Chrome
+
+**Why it broke.** Live browser checks on 2026-12-27 found the public club
+list below the feature footer in default serif type, and the nearby city
+and state links as unstyled lists flush to the left edge.
+
+**How it broke.** The club section was mounted after `FeatureLanderLayout`
+closed, so it sat outside the lander article. The location lists used a
+bare `ul` instead of the existing `DirectoryIndex` rows.
+
+**Repair.** The lander accepts `afterContent` and draws the club directory
+inside the article. Nearby cities and states use `DirectoryIndex`. City
+pages also receive neighboring states that currently hold rooms.
+
+**CI guard.** The round 2 law requires `afterContent`, Organization schema,
+`DirectoryIndex`, and `nearbyStatesWithRooms` on the city page.
+
 ## Data gaps
+
+Chicago has no directory row whose city is Chicago. The city page used to
+404 for that reason, even though Chicagoland rooms sit in Des Plaines,
+Hammond, Elgin, Rockford and nearby towns. `/hub/poker-near-me/in/il/chicago`
+now lists those real nearby rooms and says the directory holds no room in
+Chicago itself.
+
+Public home games on that date: Saturday Night Poker Club and The Midway
+Club. Private games stay noindex.
+
+Public clubs include fixture rows. Those stay off the directory.
 
 Poker Near Me city pages already exist for cities the live directory holds.
 On 2026-12-27 production listed 524 venues across 42 states. A city with no

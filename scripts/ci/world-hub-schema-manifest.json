@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 965,
-  "liveVerifiedTableCount": 965,
+  "tableCount": 967,
+  "liveVerifiedTableCount": 967,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -8163,6 +8163,20 @@
         "user_id"
       ]
     },
+    "offerwall_partner_statements": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "entered_at",
+        "entered_by",
+        "id",
+        "month",
+        "notes",
+        "provider",
+        "reported_diamonds",
+        "reported_reversals_usd",
+        "reported_revenue_usd"
+      ]
+    },
     "offerwall_player_profile": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -8176,6 +8190,22 @@
         "state",
         "time_available_minutes",
         "updated_at",
+        "user_id"
+      ]
+    },
+    "offerwall_postback_inbox": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "attempts",
+        "event",
+        "id",
+        "kind",
+        "last_error",
+        "outcome",
+        "provider",
+        "received_at",
+        "settled_at",
+        "transaction_id",
         "user_id"
       ]
     },

@@ -121,7 +121,10 @@ function response(headersSent = false) {
 
 test('shared local wrapper preserves success, safe errors and already-sent responses without a network transport', async () => {
   const rows = [];
-  const api = await load('vendor/commander-shared/src/lib/apiErrorHandler.js', {}, {
+  const logRedaction = await import('../vendor/commander-shared/src/lib/commander/logRedaction.js');
+  const api = await load('vendor/commander-shared/src/lib/apiErrorHandler.js', {
+    './commander/logRedaction.js': logRedaction,
+  }, {
     console: { error(...args) { rows.push(args); } },
     fetch() { throw new Error('unexpected network call'); },
   });
@@ -129,7 +132,7 @@ test('shared local wrapper preserves success, safe errors and already-sent respo
   const res = response();
   await api.withApiErrorHandler(async () => { throw 'deliberate failure'; })({ url: '/api/test?secret=hidden', method: 'POST', body: { private: true } }, res);
   assert.equal(res.statusCode, 500);
-  assert.deepEqual(res.body, { success: false, error: 'Internal server error' });
+  assert.deepEqual(res.body, { success: false, error: 'Internal Server Error' });
   assert.equal(rows[0][1].route, '/api/test');
   assert.equal(JSON.stringify(rows).includes('secret'), false);
   assert.equal(JSON.stringify(rows).includes('private'), false);

@@ -110,6 +110,10 @@
       "kind": "twin-event",
       "via": "src/lib/offerwall/ledgerReadAlert.mjs (checkLedgerReadable, called daily by pages/api/cron/micro-task-sync.js) posts a resolved event naming every open firing row once the server reads offerwall_ledger again"
     },
+    "worldhub.offerwall-postback-health": {
+      "kind": "twin-event",
+      "via": "src/lib/offerwall/postbackHealthAlerts.mjs (called by pages/api/cron/micro-task-sync.js on the daily sync and each light refresh) posts a resolved event naming every open firing row once that partner's postbacks, overdue credits or unsettled inbox rows recover"
+    },
     "worldhub.signup-funnel-health": {
       "kind": "twin-event",
       "via": "src/lib/acquisition/funnelHealthAlerts.mjs (called hourly by pages/api/cron/signup-welcome-back.js) posts a resolved event naming each open firing row whose problem was checked and has ended"

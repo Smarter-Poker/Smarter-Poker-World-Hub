@@ -147,6 +147,13 @@ export default function MicroTaskHealthPage() {
       <main className={consoleStyles.surface}>
         <h1>Micro Task Health</h1>
         <p>Daily Catalog Sync At 4:00 AM America/Chicago. Currency Label Is Diamonds.</p>
+        <p>
+          <a href="/admin/micro-task-postback-health">Postback Health</a>
+          {' · '}
+          <a href="/admin/micro-task-revenue">Owner Revenue</a>
+          {' · '}
+          <a href="/admin/micro-task-reconciliation">Monthly Reconciliation</a>
+        </p>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '28px' }}>
           <button type="button" className={adminStyles.button} disabled={syncing} onClick={triggerSyncNow}>
             {syncing ? 'Syncing Catalog...' : 'Sync Catalog Now'}

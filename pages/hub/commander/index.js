@@ -8,9 +8,12 @@ import LocationEnableModal from '../../../src/components/ui/LocationEnableModal'
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import Link from 'next/link';
-import { MapPin, Search, RefreshCw, AlertCircle, Trophy, FileText, Shield, Zap, Radio, Users, Clock, CreditCard, Globe } from 'lucide-react';
+import { MapPin, Search, RefreshCw, AlertCircle, Trophy, FileText, Shield, Zap, Radio, Users, Clock, CreditCard, Globe, Utensils, Gift, Receipt, Home } from 'lucide-react';
 import VenueCard from '../../../src/components/commander/player/VenueCard';
 import WaitlistCard from '../../../src/components/commander/player/WaitlistCard';
+import FreerollQualificationCard from '../../../src/components/commander/player/FreerollQualificationCard';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { supabase } from '../../../src/lib/supabase';
 import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
@@ -19,6 +22,7 @@ import { CLUB_COMMANDER_LISTINGS } from '../../../src/lib/seo/listingProfiles.mj
 // NOTE: PushNotificationProvider removed - _app.js OneSignalProvider covers all pages globally
 
 export default function CommanderHub() {
+  const { t } = usePlayerLocale();
   const [venues, setVenues] = useState([]);
   const [confirmLeaveId, setConfirmLeaveId] = useState(null);
   const [myWaitlists, setMyWaitlists] = useState([]);
@@ -279,45 +283,56 @@ export default function CommanderHub() {
                 <Zap className="w-7 h-7" />
               </div>
               <div>
-                <h1 className="text-2xl font-extrabold text-white tracking-wider cmd-text-glow">Live Poker</h1>
+                <h1 className="text-2xl font-extrabold text-white tracking-wider cmd-text-glow">{t('hub_title')}</h1>
               </div>
             </div>
           </div>
         </header>
 
         <main className="max-w-3xl mx-auto px-4 py-8 space-y-8">
-          {/* Quick Links - Metallic framed panels */}
-          <section className="grid grid-cols-3 gap-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <Link
+              href={hasClubPage ? `/hub/social-media?viewPage=${hasClubPage}` : '/hub/social-media?createPage=true'}
+              className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0A192F] hover:bg-[#1054AE]/25 border border-[#445E77] hover:border-[#86DAFF] text-xs font-bold text-[#D7E5F8] transition-colors"
+            >
+              <Globe className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+              <span>{hasClubPage ? 'Manage Club Page' : 'Create Club Page'}</span>
+            </Link>
+            <PlayerLocaleSwitcher />
+          </div>
+
+          {/* 12-Tile #SMARTERDESIGN Club Commander Player Launcher Grid */}
+          <section data-testid="commander-hub-12-tile-launcher" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
             {[
-              { href: '/hub/commander/player-card', icon: CreditCard, label: 'My Card', sub: 'Check In' },
-              { href: '/hub/commander/leagues', icon: Trophy, label: 'Leagues', sub: 'Compete' },
-              { href: '/hub/commander/hand-history', icon: FileText, label: 'Hands', sub: 'Review' },
-              { href: '/hub/commander/responsible-gaming', icon: Shield, label: 'Limits', sub: 'Settings' },
-              { href: hasClubPage ? `/hub/social-media?viewPage=${hasClubPage}` : '/hub/social-media?createPage=true', icon: Globe, label: hasClubPage ? 'Club Page' : 'Create Page', sub: hasClubPage ? 'Edit' : 'Build' },
+              { href: '/hub/commander/player-card', icon: CreditCard, label: t('hub_my_card'), sub: 'Check In' },
+              { href: '/hub/commander/venues', icon: MapPin, label: t('hub_venues'), sub: 'Live Waitlists' },
+              { href: '/hub/commander/tournaments', icon: Trophy, label: t('hub_tournaments'), sub: 'Clocks & Seats' },
+              { href: '/hub/commander/services', icon: Utensils, label: t('hub_services'), sub: 'Menu & Comps' },
+              { href: '/hub/commander/rewards', icon: Gift, label: t('hub_rewards'), sub: 'Redeem Points' },
+              { href: '/hub/commander/history', icon: Clock, label: t('hub_history'), sub: 'Bankroll Sync' },
+              { href: '/hub/commander/hand-history', icon: FileText, label: t('hub_hand_history'), sub: 'GTO Review' },
+              { href: '/hub/commander/tax-center', icon: Receipt, label: t('hub_tax_center'), sub: 'W-2G & Seats' },
+              { href: '/hub/commander/leagues', icon: Trophy, label: t('hub_leagues'), sub: 'Standings' },
+              { href: '/hub/commander/squads', icon: Users, label: t('hub_squads'), sub: 'Group Queue' },
+              { href: '/hub/commander/home-games', icon: Home, label: t('hub_home_games'), sub: 'Private Clubs' },
+              { href: '/hub/commander/responsible-gaming', icon: Shield, label: t('hub_rg_faq'), sub: 'Safety & Help' },
             ].map(({ href, icon: Icon, label, sub }) => (
               <Link
                 key={href}
                 href={href}
-                className="cmd-panel cmd-corner-lights p-5 hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] transition-all group text-center block"
+                className="min-h-[112px] cmd-panel p-4 hover:border-[#86DAFF] transition-all group text-center flex flex-col items-center justify-center"
               >
-                {/* Corner glow lights */}
-                <span className="cmd-light cmd-light-tl" />
-                <span className="cmd-light cmd-light-br" />
-
-                {/* Rivets */}
-                <div className="absolute top-3 left-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
-                <div className="absolute top-3 right-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
-                <div className="absolute bottom-3 left-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
-                <div className="absolute bottom-3 right-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
-
-                <div className="cmd-icon-box w-14 h-14 mx-auto mb-4 group-hover:cmd-icon-box-glow transition-all">
-                  <Icon className="w-7 h-7" />
+                <div className="cmd-icon-box w-12 h-12 mx-auto mb-3">
+                  <Icon className="w-6 h-6 text-[#86DAFF]" aria-hidden="true" />
                 </div>
-                <p className="font-bold text-white text-lg group-hover:text-[#22D3EE] transition-colors">{label}</p>
-                <p className="text-xs text-[#9FB3C8] font-semibold uppercase tracking-widest mt-1">{sub}</p>
+                <p className="font-bold text-[#F2F7FF] text-sm group-hover:text-[#86DAFF] transition-colors leading-snug">{label}</p>
+                <p className="text-xs text-[#D7E5F8]/75 font-semibold mt-1">{sub}</p>
               </Link>
             ))}
           </section>
+
+          {/* Live Freeroll Qualification Progress Tracker */}
+          <FreerollQualificationCard />
 
           {/* My Active Leagues */}
           {Array.isArray(myActiveLeagues) && myActiveLeagues.length > 0 && (
@@ -436,12 +451,12 @@ export default function CommanderHub() {
                         </div>
                       </div>
                       {game.poker_venues?.id && (
-                        <a
+                        <Link
                           href={`/hub/commander/venues/${game.poker_venues.id}`}
                           className="cmd-btn cmd-btn-secondary px-3 py-2 text-sm"
                         >
                           View
-                        </a>
+                        </Link>
                       )}
                     </div>
                   </div>

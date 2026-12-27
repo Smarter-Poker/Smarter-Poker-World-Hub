@@ -41,9 +41,11 @@ test('Phase 39 Daily GTO Spot Law 3: pages/daily-spot.js exists with SSR cache, 
   assert.match(src, /<SmarterScheduleEmbedBox\b/);
 });
 
-test('Phase 40 B2B Venue Badge Law 4: venues/[id].js renders Claim Listing & Free Embed CTA and tools/embeds.js ships poker-room-schedule-badge', () => {
+test('Phase 40 B2B Venue Badge Law 4: venues/[id].js renders Claim Or Update This Room CTA and tools/embeds.js ships poker-room-schedule-badge', () => {
   const venueSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/venues/[id].js'), 'utf8');
   assert.match(venueSrc, /data-testid="venue-claim-embed-cta"/);
+  assert.match(venueSrc, /Claim Or Update This Room/);
+  assert.match(venueSrc, /claim-venue\?venue_id=/);
   assert.match(venueSrc, /#poker-room-schedule-badge/);
   const embedsSrc = fs.readFileSync(path.join(ROOT, 'pages/tools/embeds.js'), 'utf8');
   assert.match(embedsSrc, /id="poker-room-schedule-badge"/);

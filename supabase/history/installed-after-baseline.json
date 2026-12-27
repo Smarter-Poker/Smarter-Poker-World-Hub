@@ -3279,6 +3279,12 @@
       "installedName": "academy_page_films"
     },
     {
+      "path": "supabase/migrations/20261227070000_offerwall_partner_statements.sql",
+      "sha256": "223ddde386e7a4b42b57c72041f45020ed84efc6bb58e389eb4ed57a71d7a3b1",
+      "installedVersion": "20261227101946",
+      "installedName": "offerwall_partner_statements"
+    },
+    {
       "path": "supabase/migrations/20261227104606_earn_diamonds_consent.sql",
       "sha256": "6e9053b6b47ef0fcc807555c376174e01a9869045305e5b3943a14363834c327",
       "installedVersion": "20261227104606",

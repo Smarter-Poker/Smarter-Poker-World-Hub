@@ -3,7 +3,7 @@
  *
  * Smarter.Poker → Club Commander single-sign-on bridge.
  *
- * The Club Commander lives at commander.smarter.poker — a different origin from
+ * The Club Commander lives at commander.smarter.poker - a different origin from
  * smarter.poker. Because localStorage and cookies are origin-scoped, a user
  * already authenticated on smarter.poker cannot silently access Commander.
  *
@@ -21,7 +21,7 @@
  *
  * Security:
  *   - Token is 32 bytes (256-bit) of crypto-random data
- *   - TTL is 5 minutes — single-use window (raised from 60s on 2026-08-20;
+ *   - TTL is 5 minutes - single-use window (raised from 60s on 2026-08-20;
  *     commander's exchange endpoint cold starts were outliving the token)
  *   - Token is hashed in the DB; raw value only exists in-transit and in the URL
  *   - Only users with a valid Supabase JWT can create tokens
@@ -36,7 +36,7 @@ import { waitUntil } from '@vercel/functions';
 import { bearerToken } from '../../../src/lib/security/signInDevice.mjs';
 import { recordSignInDevice } from '../../../src/lib/security/recordSignInDevice.mjs';
 
-// Admin client (service-role) — module-scoped, created once
+// Admin client (service-role) - module-scoped, created once
 let _adminClient = null;
 function getAdminClient() {
   if (!_adminClient) {
@@ -83,7 +83,7 @@ export default async function handler(req, res) {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); // 5 min TTL
 
     // Store the hashed token in Supabase
-    // Table: sso_bridge_tokens — created by supabase/migrations/20260819_sso_bridge_tokens.sql
+    // Table: sso_bridge_tokens - created by supabase/migrations/20260819_sso_bridge_tokens.sql
     const { error: insertError } = await admin
       .from('sso_bridge_tokens')
       .insert({

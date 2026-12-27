@@ -50,7 +50,6 @@ import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engin
 import { offerOpenIn, registerSharedFeedCacheClearer } from '../feedIntelligence.mjs';
 import {
   WAITING_AFTER_HOURS,
-  compareByEffort,
   deviceMatchOf,
   effortOf,
   firstPayoutOf,
@@ -65,6 +64,14 @@ import { ticketForOffer, ticketAnswer } from '../missingCreditTicket.mjs';
 import { whatToDo } from '../whatToDo.mjs';
 import { allowedInStoreSafeMode, filterStoreSafeOffers, isNativeAppRequest } from '../nativeAppMode.mjs';
 import { firstPartySurveyHints, matchCacheStamp, partnerMatchProfile } from '../surveyPartnerMatch.mjs';
+import { summarizeOfferActivity } from '../engine/learn.mjs';
+import {
+  compareByRealValue,
+  displayStats,
+  realValueScore,
+  summariesByOfferKey,
+  summaryForOffer,
+} from '../offerQuality.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = WAITING_AFTER_HOURS;
@@ -875,6 +882,9 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
       payoutDiamonds: published.payout_diamonds,
       payoutUsd: published.payout_usd,
       estimatedMinutes: published.estimated_minutes ?? published.claimed_minutes,
+      claimedMinutes: published.claimed_minutes,
+      measuredMedianMinutes: published.measured_median_minutes,
+      measuredSuccessRate: published.measured_success_rate,
       devices: Array.isArray(published.devices) ? published.devices : [],
       geo: Array.isArray(published.geo) ? published.geo : [],
       repeatable: false,
@@ -1174,8 +1184,38 @@ export async function buildOfferFeed({
       surveyRow,
     },
   );
-  const pinned = pinFeaturedOffers(decorated.sort(compareByEffort));
-  const offers = filterStoreSafeOffers(pinned.offers, storeSafe);
+  const outcomeRows = Array.isArray(globalOutcomeRows) && globalOutcomeRows.length
+    ? globalOutcomeRows
+    : (Array.isArray(activityRows) ? activityRows : []);
+  const summaries = summariesByOfferKey(summarizeOfferActivity(outcomeRows));
+  const ranked = decorated.map((offer) => {
+    const summary = summaryForOffer(summaries, offer);
+    const catalogSummary = summary || {
+      starts: 0,
+      credits: 0,
+      creditedPlayers: 0,
+      diamonds: 0,
+      durations: offer.measuredMedianMinutes ? Array(5).fill(offer.measuredMedianMinutes) : [],
+      medianMinutes: offer.measuredMedianMinutes ?? null,
+    };
+    const stats = displayStats({
+      ...offer,
+      claimedMinutes: offer.claimedMinutes ?? offer.estimatedMinutes,
+      conversion: offer.conversion,
+    }, catalogSummary);
+    if (isFeaturedPlayerSurvey(offer) && stats.timeSource === 'partner') {
+      stats.timeSource = 'measured';
+      stats.timeLabel = stats.estimatedMinutes ? `${Math.max(1, Math.round(stats.estimatedMinutes))} Min` : '';
+    }
+    return {
+      ...offer,
+      ...stats,
+      valueScore: realValueScore(offer, summary),
+    };
+  });
+  const pinned = pinFeaturedOffers(ranked.sort(compareByRealValue));
+  const offers = filterStoreSafeOffers(pinned.offers, storeSafe)
+    .map((offer, index) => ({ ...offer, serverRank: index }));
   if (storeSafe && pinned.featured && !allowedInStoreSafeMode(pinned.featured)) {
     pinned.featured = offers.find((offer) => allowedInStoreSafeMode(offer)) || null;
   }

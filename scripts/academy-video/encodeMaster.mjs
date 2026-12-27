@@ -1,3 +1,5 @@
+import { direction } from './direction.mjs';
+import { lightStage } from './lighting.mjs';
 import { studio } from '../../src/components/training/academy/filmStudio.mjs';
 const screen = document.createElement('canvas');
 const film = document.createElement('canvas');
@@ -9,9 +11,9 @@ plate.width=1920;
 plate.height=1080;
 const c=plate.getContext('2d');
 
-function caption(beat,title){
+function caption(beat,title,wide){
   c.clearRect(0,0,1920,1080);
-  const side=!beat.cards.length;
+  const side=!wide&&!beat.cards.length;
   const width=side?810:1740;
   const x=side?1370:960;
   let lines, size=side?70:58;
@@ -43,7 +45,7 @@ function caption(beat,title){
   }
 }
 
-export async function encode({plan,frames,backdrop,title}){
+export async function encode({plan,frames,backdrop,title,topic,index}){
   const controller=new AbortController();
   const parts=[];
   let error;
@@ -56,12 +58,13 @@ export async function encode({plan,frames,backdrop,title}){
     error(e){error=e}
   });
   try{
-    const draw=await studio(screen,plan,backdrop,controller.signal);
+    const shot=direction(topic,index);
+    const draw=await studio(screen,plan,backdrop,controller.signal,shot&&lightStage(shot,plan.beats,frames/30));
     encoder.configure({codec:'avc1.640028',width:1920,height:1080,framerate:30,bitrate:5400000,hardwareAcceleration:'prefer-hardware',latencyMode:'realtime',avc:{format:'annexb'}});
     let previous;
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
-      if(previous!==beat)caption(beat,title);
+      if(previous!==beat)caption(beat,title,shot);
       previous=beat;
       ctx.drawImage(screen,0,0);
       ctx.drawImage(plate,0,0);

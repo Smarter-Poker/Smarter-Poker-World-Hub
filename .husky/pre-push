@@ -93,6 +93,10 @@ bash "$ROOT/scripts/guard-merged-branch.sh" || exit 1
 
 bash "$ROOT/scripts/hooks/pre-push-js-safety.sh"   "$@" || FAIL=1
 
+# The tests that name a file this push changes or list its folder, and the
+# security review GitHub would ask for ten minutes from now (2026-12-27).
+node "$ROOT/scripts/ci/first-try-checks.mjs" || FAIL=1
+
 # Dan, 2026-08-31: "REMOVE ANY AND ALL M BARS AS THEY ARE BANNED FROM USE."
 # Club Arena has had this gate since 2026-08-27; the apex site never did, so
 # every page it serves was unchecked. Comments are stripped before scanning, so

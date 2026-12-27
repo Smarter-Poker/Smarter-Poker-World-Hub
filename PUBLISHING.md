@@ -14,7 +14,7 @@ Use an owned worktree and branch. Recover the existing PR, unmerged work, applie
 
 ## Push and protected merge
 
-1. Commit the intended files with the normal repository hooks and configured Git identity. Never force-push main, bypass hooks or disable required checks.
+1. Commit the intended files with the normal repository hooks and configured Git identity. A change to a path in `.github/CODEOWNERS` needs a paragraph that begins `Security review:` in one of its commits or in the pull request body; the pre-push hook asks for it. Never force-push main, bypass hooks or disable required checks.
 2. Push the owned branch through the configured authenticated Git transport. If the exact commit is already on its remote branch, reuse it.
 3. Find the existing PR for that branch. Create one only if absent. Do not assume a PR helper is enabled, and do not depend on disabled autopilot or release-repair workflows.
 4. As soon as the finished work is pushed and its PR exists, tell GitHub to merge it when it is ready: `gh pr merge <number> --squash --auto`. GitHub then merges the moment the last required check passes; if they already passed, it merges at once. Do this only when nothing more will be pushed. To hold the PR again: `gh pr merge <number> --disable-auto`. If the exported token is refused, use `gh`'s own login: `env -u GH_TOKEN -u GITHUB_TOKEN gh pr merge <number> --squash --auto`. Where a session has no way to arm it, hand the PR number to the session that can. This is GitHub's own setting on one pull request, chosen by the agent that owns it. It is not a watcher or the retired autopilot, and no workflow may do it.

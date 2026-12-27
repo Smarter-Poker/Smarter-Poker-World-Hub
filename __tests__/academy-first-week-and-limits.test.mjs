@@ -222,7 +222,7 @@ test('the responsible-play page covers bankroll, time and loss limits, tilt and 
   const ids = PLAY_LIMITS_PAGES.map((p) => p.id);
   assert.deepEqual(ids, ['why-limits', 'bankroll', 'time-and-loss', 'tilt', 'when-to-stop']);
   const text = JSON.stringify(PLAY_LIMITS_PAGES);
-  for (const phrase of [/afford to lose/, /stop time/, /stop-loss/, /Tilt/, /1-800-GAMBLER/]) assert.match(text, phrase);
+  for (const phrase of [/afford to lose/, /stop time/, /stop-loss/, /Tilt/, /1-800-MY-RESET/]) assert.match(text, phrase);
   const manifest = JSON.parse(read('public/academy/voice/phrases.json'));
   for (const id of ids) {
     const key = phraseKey('limits', id);

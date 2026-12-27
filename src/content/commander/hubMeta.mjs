@@ -148,4 +148,11 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Run Private Poker Leagues, Bar Poker Series, And Home Games With Synced Blind Clocks, Seat Reservations, Standings, And Mobile Alerts.',
   },
+  {
+    slug: 'migrate-home-game-to-club-commander',
+    category: 'Feature',
+    cardHeading: 'Migrate A Home Game To Club Commander',
+    summary:
+      'Move A Weekly Home Game Or Bar League Off Spreadsheets And Group Texts In 3 Steps, With A Free Directory Listing Or The Home Game Plan.',
+  },
 ];
