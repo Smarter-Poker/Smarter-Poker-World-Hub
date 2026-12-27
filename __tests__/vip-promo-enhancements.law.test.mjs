@@ -56,7 +56,8 @@ test('diamond-store FAQ uses plural Diamonds and mentions 20 Promo Chips on rene
     // VIP is bought with money only (Dan, 2026-12-22): the FAQ quotes no Diamond price for a term.
     assert.doesNotMatch(src, /2,000 Diamonds Monthly/);
     assert.match(src, /VIP Is Bought With Money Only\. Diamonds Cannot Buy VIP\./);
-    assert.match(src, /500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
+    assert.match(src, /a: VIP_RENEWAL_BONUS_ANSWER,/);
+    assert.match(read('src/lib/promo/promoChipRules.mjs'), /500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 
 test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal invoices', () => {
