@@ -29,7 +29,7 @@ export async function addPublicHomeGameSeatCounts(supabase, games) {
  * Reads the complete schedule before choosing, so a group with a dense schedule
  * cannot hide another group's game. Throws when it cannot be read whole.
  */
-export async function readNextHomeGames(supabase, groups, { select = '', now = Date.now() } = {}) {
+export async function readNextHomeGames(supabase, groups, { select = '', now = Date.now(), format = null } = {}) {
   const zones = new Map((groups || []).filter((g) => g?.id != null).map((g) => [String(g.id), g.timezone]));
   const ids = [...zones.keys()];
   // Two days back is earlier than "now" in every time zone; nextGame decides.
@@ -52,6 +52,7 @@ export async function readNextHomeGames(supabase, groups, { select = '', now = D
     if (result.error || !result.complete) throw result.error || new Error('Incomplete Upcoming Schedule');
     for (const row of result.rows) {
       const key = String(row.group_id);
+      if (format && row.format !== format) continue;
       if (!byGroup.has(key)) byGroup.set(key, []);
       byGroup.get(key).push(row);
     }

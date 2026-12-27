@@ -29,6 +29,12 @@ import { VENUE_SEARCH, countedCaller } from '../../../src/lib/requestPace/pacedR
 // a home group's lat/lng is a person's home address and must never be
 // emitted raw from this (public, unauthenticated) endpoint.
 import { jitterCoord, publicDistanceToGroup } from '../../../src/lib/home-games/geoPrivacy';
+import { readNextHomeGames } from '../../../src/lib/home-games/publicScheduleServer.mjs';
+import { offeredGames, tournamentCard } from '../../../src/lib/home-games/venueSchedule.mjs';
+
+async function venueTournaments(db, groups) {
+    return readNextHomeGames(db, groups, { format: 'tournament', select: 'title, format, buyin_min' });
+}
 import { homeGameUrl } from '../../../src/lib/home-games/urls';
 import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../../../src/lib/home-games/publicVenueProjection.mjs';
 import { redactPublicVenue, redactPublicVenues } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
@@ -152,7 +158,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             typical_buyin_max,
             frequency,
             typical_day,
-            typical_time,
+            typical_time, timezone,
             member_count,
             games_hosted,
             profile_photo_url,
@@ -189,7 +195,16 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
         if (s) q = q.or(`name.ilike.%${s}%,city.ilike.%${s}%,state.ilike.%${s}%`);
     }
 
-    q = q.order('member_count', { ascending: false }).limit(500);
+    if (lat && lng && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+        const miles = Math.min(150, Math.max(0, Number(radius) || 150)) + 2;
+        const north = miles / 68;
+        const east = north / Math.cos(Math.min(90, Math.abs(Number(lat)) + north) * Math.PI / 180);
+        q = q.gte('latitude', Number(lat) - north).lte('latitude', Number(lat) + north);
+        if (Math.abs(Number(lng)) + east < 180) {
+            q = q.gte('longitude', Number(lng) - east).lte('longitude', Number(lng) + east);
+        }
+    }
+    q = q.order('member_count', { ascending: false }).order('id').limit(500);
 
     const { data, error } = await q;
     if (error) {
@@ -284,16 +299,15 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
     // Final shape — add venue_type discriminator and normalize fields
     // so the frontend map/list components can render home groups alongside
     // regular venues.
+    const scheduled = await venueTournaments(sb, rows);
     return rows.map((g) => {
         const settings = publicHomeGameSettings(g.settings);
         let stakes = [];
-        let games = [];
-        let tournaments = [];
+        const games = offeredGames(g);
+        const tournaments = tournamentCard(g, scheduled.get(String(g.id)));
         
         if (Array.isArray(settings.tables)) {
             settings.tables.forEach(t => {
-                const gameName = t.game_type ? t.game_type.toUpperCase() : 'POKER';
-                if (!games.includes(gameName)) games.push(gameName);
                 if (t.stakes) {
                     const stakeStr = `${t.stakes}`;
                     if (!stakes.includes(stakeStr)) stakes.push(stakeStr);
@@ -301,19 +315,6 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             });
         }
         
-        if (Array.isArray(settings.tournaments)) {
-            settings.tournaments.forEach((t, i) => {
-                tournaments.push({
-                    id: 'hg-t-' + i,
-                    tournament_name: (t.buy_in ? `$${t.buy_in} ` : '') + (t.tournament_name || 'Bounty Tournament'),
-                    start_time: g.typical_time || '',
-                    buy_in: t.buy_in || 0,
-                    guaranteed: null,
-                    _is_today: true // Display always if it's rendered
-                });
-            });
-        }
-
         // PRIVACY (audit 2026-08-12, finding C-1): never emit a home group's
         // real coordinate. Snap to the shared privacy grid — the SAME helper
         // discover.js uses, so the two endpoints can no longer drift apart and
@@ -743,7 +744,7 @@ export default async function handler(req, res) {
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
-                      member_count, games_hosted, is_active, is_private, settings, owner_id
+                      member_count, games_hosted, is_active, is_private, settings, owner_id, timezone
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
                       res.setHeader('Cache-Control', 'no-store');
@@ -771,37 +772,18 @@ export default async function handler(req, res) {
 
                       // Derive stakes / games / tournaments from `settings`, the
                       // same way fetchPublicHomeGroups does for the list. This
-                      // branch used to hardcode has_tournaments:false and never
-                      // read settings.tournaments, so a home game showing
-                      // "$40 Bounty Tournament" on Poker Near Me rendered
-                      // "schedule not yet published" on its own detail page.
                       const hgSettings = publicHomeGameSettings(homeGroup.settings);
                       const hgStakes = [];
-                      const hgGames = [];
-                      const hgTournaments = [];
+                      const hgGames = offeredGames(homeGroup);
+                      const hgTournaments = tournamentCard(homeGroup, (await venueTournaments(sb, [homeGroup])).get(String(homeGroup.id)));
                       if (Array.isArray(hgSettings.tables)) {
                           hgSettings.tables.forEach(t => {
-                              const gameName = t.game_type ? String(t.game_type).toUpperCase() : 'POKER';
-                              if (!hgGames.includes(gameName)) hgGames.push(gameName);
                               if (t.stakes) {
                                   const stakeStr = `${t.stakes}`;
                                   if (!hgStakes.includes(stakeStr)) hgStakes.push(stakeStr);
                               }
                           });
                       }
-                      if (Array.isArray(hgSettings.tournaments)) {
-                          hgSettings.tournaments.forEach((t, i) => {
-                              hgTournaments.push({
-                                  id: 'hg-t-' + i,
-                                  tournament_name: (t.buy_in ? `$${t.buy_in} ` : '') + (t.tournament_name || t.name || 'Bounty Tournament'),
-                                  start_time: t.scheduled_time || t.time || homeGroup.typical_time || '',
-                                  buy_in: t.buy_in || 0,
-                                  guaranteed: null,
-                                  _is_today: true,
-                              });
-                          });
-                      }
-
                       venues = [{
                           id: homeGroup.id,
                           name: homeGroup.name,
@@ -1534,48 +1516,10 @@ export default async function handler(req, res) {
                                       const hg = homeGroupMap.get(String(sp.linked_entity_id));
                                       if (hg) {
                                           if (hg.settings) {
-                                              if (Array.isArray(hg.settings.tables)) {
-                                                  hg.settings.tables.forEach(t => {
-                                                      const gName = t.game_type ? t.game_type.toUpperCase() : 'POKER';
-                                                      if (!finalGames.includes(gName)) finalGames.push(gName);
-                                                      if (t.stakes && !finalStakes.includes(t.stakes)) finalStakes.push(t.stakes);
-                                                  });
-                                              } else if (hg.default_game_type && hg.default_stakes) {
-                                                  finalGames = [hg.default_game_type.toUpperCase()];
-                                                  finalStakes = [hg.default_stakes];
-                                              }
-                                              if (Array.isArray(hg.settings.tournaments) && hg.settings.tournaments.length > 0) {
-                                                  finalHasTourneys = true;
-                                                  const localTodayStr = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-                                                  const todayDow = new Date(localTodayStr).getDay();
-                                                  const dowMap = { sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6 };
-                                                  hg.settings.tournaments.forEach((t, i) => {
-                                                      // Prefer tournament-specific day(s), fall back to group's typical_day
-                                                      const tDay = t.day || t.days || t.typical_day || null;
-                                                      const daySource = tDay || hg.typical_day || '';
-                                                      const runDays = daySource.split(',').map(d => d.trim().toLowerCase()).filter(d => dowMap[d] !== undefined).map(d => dowMap[d]);
-                                                      let isToday = false;
-                                                      let daysAway = null;
-                                                      if (runDays.length > 0) {
-                                                          let minDays = 8;
-                                                          runDays.forEach(d => {
-                                                              let diff = (d - todayDow + 7) % 7;
-                                                              if (diff === 0) isToday = true;
-                                                              if (diff < minDays) minDays = diff;
-                                                          });
-                                                          daysAway = minDays;
-                                                      }
-                                                      finalDailyTournaments.push({
-                                                          id: 'hg-t-' + i,
-                                                          tournament_name: t.name || t.tournament_name || 'Bounty Tournament',
-                                                          buy_in: t.buy_in || 0,
-                                                          start_time: t.scheduled_time || t.time || null,
-                                                          _tournament_day: tDay || null,
-                                                          _is_today: isToday,
-                                                          _days_away: daysAway,
-                                                      });
-                                                  });
-                                              }
+                                              finalGames = hg.games_offered;
+                                              finalStakes = hg.stakes_cash;
+                                              finalDailyTournaments = hg.daily_tournaments;
+                                              finalHasTourneys = finalDailyTournaments.length > 0;
                                               if (hg.settings.schedule_description) {
                                                   finalScheduleString = hg.settings.schedule_description;
                                               }
@@ -1623,7 +1567,7 @@ export default async function handler(req, res) {
                                       venue_type: sp.page_type === 'club' ? 'poker_club' : sp.page_type,
                                       profile_photo_url: sp.avatar_url || (sp.metadata && sp.metadata.logo_url) || null,
                                       about: sp.description,
-                                      trust_score: trustScore,
+                                      trust_score: sp.page_type === 'home_game' ? null : trustScore,
                                       is_social_page: true,
                                       social_page_id: sp.id,
                                       follower_count: sp.follower_count || 0,
@@ -1983,7 +1927,7 @@ export default async function handler(req, res) {
               venues = venues.filter(v => v.games_offered && v.games_offered.includes('PLO'));
           }
           if (hasMixed === 'true') {
-              venues = venues.filter(v => v.games_offered && v.games_offered.includes('Mixed'));
+              venues = venues.filter(v => v.games_offered && (v.games_offered.includes('Mixed') || v.games_offered.includes('MIXED')));
           }
 
           // --- Calculate Charity Open/Next Event Status from Scraped Tournaments ---
@@ -2299,6 +2243,13 @@ export default async function handler(req, res) {
               venues = sortVenuesByLiveMetric(venues, sort);
           }
 
+          if (hasMixed === 'true') homeGroups = homeGroups.filter(g => g.games_offered.includes('MIXED'));
+          if (tournaments === 'true') {
+              homeGroups = homeGroups.filter(g => g.has_tournaments);
+              venues = venues.filter(v => v.venue_type !== 'home_game' || v.has_tournaments);
+          }
+          if (hasNLH === 'true') homeGroups = homeGroups.filter(g => g.games_offered.includes('NLH'));
+          if (hasPLO === 'true') homeGroups = homeGroups.filter(g => g.games_offered.some(game => game.startsWith('PLO')));
           // --- Apply limit and return ---
           // `total` is the real number of listed rooms the filters match, not
           // the size of this page (measured 2026-11-29: limit=200 reported 203,

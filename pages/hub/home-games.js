@@ -249,8 +249,8 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
             <NightBadges game={game} compact onCamera={onCamera} />
             <footer className="hgd-card__footer">
                 <div className="hgd-card__stats">
-                    <span><strong>{venue.member_count || 0}</strong> Members</span>
-                    <span><strong>{venue.saves_count || 0}</strong> Followers</span>
+                    <span><strong>{venue.member_count || 0}</strong> {venue.member_count === 1 ? 'Member' : 'Members'}</span>
+                    <span><strong>{venue.saves_count || 0}</strong> {venue.saves_count === 1 ? 'Follower' : 'Followers'}</span>
                     {venue.games_hosted > 0 ? <span><strong>{venue.games_hosted}</strong> Hosted</span> : null}
                 </div>
                 <button
@@ -933,7 +933,7 @@ export default function HomeGamesPage() {
                                     >
                                         <div className="hgd-results-count">
                                             <PokerNearMeConsoleIcon name="community" />
-                                            <span>{sortedVenues.length} Home Game{sortedVenues.length !== 1 ? 's' : ''} Found</span>
+                                            <span>{sortedVenues.length} {sortedVenues.length === 1 ? 'Home Game' : 'Home Games'} Found</span>
                                         </div>
                                         <div className="hgd-sort-control">
                                             <label htmlFor="home-games-sort">Sort</label>

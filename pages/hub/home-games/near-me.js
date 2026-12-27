@@ -1,3 +1,4 @@
+import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
 // ═══════════════════════════════════════════════════════════════════════
@@ -244,6 +245,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       const token = await Promise.resolve(getAccessToken()).catch(() => null);
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
+      const found = await discoverPages(async offset => {
+      params.set('offset', String(offset));
       const res = await fetch(`/api/public/home-games/discover?${params.toString()}`, {
         signal: ac.signal,
         headers,
@@ -260,8 +263,10 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       if (!isJson) throw new Error('Home Games Could Not Be Loaded Right Now. Please Try Again.');
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Discover Failed');
+      return json;
+      });
       if (seq !== searchSeqRef.current) return; // superseded by a newer search
-      setGroups((json.groups || []).map(row => ({ ...row, ...listingFields(row),
+      setGroups(found.map(row => ({ ...row, ...listingFields(row),
         default_game_type: row.next_game_type || row.default_game_type, default_stakes: row.next_game_stakes || row.default_stakes })));
       setStatus('ready');
     } catch (e) {

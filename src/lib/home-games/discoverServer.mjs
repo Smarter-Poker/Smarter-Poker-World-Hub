@@ -1,3 +1,4 @@
+import { offeredGames, gameMatches } from './venueSchedule.mjs';
 // The core of public Home Games discovery: what is publicly listed right now.
 //
 // GET /api/public/home-games/discover (pages/api/public/home-games/discover.js)
@@ -150,7 +151,7 @@ export async function discoverHomeGames(db, params = {}) {
       state,
       latitude,
       longitude,
-      default_game_type,
+      default_game_type, settings,
       default_stakes,
       typical_buyin_min,
       typical_buyin_max,
@@ -276,7 +277,7 @@ export async function discoverHomeGames(db, params = {}) {
     }
     if (state) query = query.eq('state', state);
     if (city) query = query.ilike('city', `%${escapeIlike(city)}%`);
-    if (game_type) query = query.eq('default_game_type', game_type);
+
     if (frequency) query = query.eq('frequency', frequency);
     if (escapedSearch) {
       query = query.or(
@@ -464,6 +465,8 @@ export async function discoverHomeGames(db, params = {}) {
       _rawDistanceMiles: rawDistanceMiles,
       avatar_url: page?.avatar_url || g.profile_photo_url || null,
       cover_url: page?.cover_url || g.cover_photo_url || null,
+      games_offered: offeredGames(g, next),
+      next_game_id: next?.id || null,
       default_game_type: g.default_game_type || null,
       default_stakes: g.default_stakes || null,
       typical_buyin_min: g.typical_buyin_min || null,
@@ -523,6 +526,7 @@ export async function discoverHomeGames(db, params = {}) {
     out = out.filter((g) => matchesListingFilters(g.amenities, listingFilter));
   }
 
+  if (game_type) out = out.filter(g => gameMatches(g.games_offered, game_type));
   // Strip the internal field before returning so clients can't recover
   // sub-mile precision. Must run AFTER filter/sort.
   for (const g of out) {

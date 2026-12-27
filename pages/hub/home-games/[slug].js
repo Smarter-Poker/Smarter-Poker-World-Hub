@@ -362,6 +362,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [copyState, setCopyState] = useState('');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const shareLock = useRef(false);
+  const [sharing, setSharing] = useState(false);
   const [sharePosted, setSharePosted] = useState(false);
   const initialFollowerCount = data?.page?.follower_count || 0;
   const [isFollowing, setIsFollowing] = useState(false);
@@ -1013,9 +1015,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const handleShareToFeed = async () => {
     const token = await getAccessToken();
     if (!token) {
-      router.push('/auth/login');
+      router.push('/auth/login?redirect=' + encodeURIComponent(canonical));
       return;
     }
+    if (shareLock.current || sharePosted) return;
+    shareLock.current = true;
+    setSharing(true);
     try {
       // WIRING FIX: '/api/social/posts' has no handler (verified against the full repo),
       // so "Share to feed" 404'd every time and the caller's `if (res.ok)` silently
@@ -1049,6 +1054,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
     } catch (err) {
       console.warn('Share to feed error:', err);
       toast.error('Could Not Post To Your Feed.');
+    } finally {
+      shareLock.current = false;
+      setSharing(false);
     }
   };
 
@@ -1352,8 +1360,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
               {host?.display_name ? ` · Hosted By ${host.display_name}` : ''}
             </p>
             <div className="hgs-stats">
-              <span><strong>{group.member_count}</strong> Members</span>
-              <span><strong>{followerCount}</strong> Followers</span>
+              <span><strong>{group.member_count}</strong> {group.member_count === 1 ? 'Member' : 'Members'}</span>
+              <span><strong>{followerCount}</strong> {followerCount === 1 ? 'Follower' : 'Followers'}</span>
               <span><strong>{group.games_hosted}</strong> Games Hosted</span>
               {vouchCount > 0 && (
                 <button
@@ -1378,7 +1386,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               );
             })()}
           </div>
-          <div className="hgs-cta-row">
+          <div className="hgs-cta-row" id="home-actions">
             {/* Host Dashboard had no entry point anywhere in the app — a host
                 could only reach their own dashboard by typing the /dashboard
                 suffix. Owners and co-hosts get it as the primary action. */}
@@ -1485,15 +1493,18 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 only when `hostHref || onView`, so without it every tournament
                 card was informational with no button at all — cash games got
                 "Pick a Seat" and tournaments got a dead end. */}
+            <div id="upcoming-tournaments" style={{scrollMarginTop:96}}>
             <TournamentList
               tournaments={(upcoming_games || []).filter((g) => g.format === 'tournament')}
               mode="public"
               title="Upcoming Tournaments"
               onView={openRequestSeatForTournament}
             />
+            </div>
 
             <section className="hgs-section">
               <h2>Upcoming Games</h2>
+              {upcoming_games.length === 0 && <p className="hgs-next-note">No Confirmed Date Yet. {isFollowing ? 'Following This Group' : followPending ? 'Follow Request Pending' : <a href="#home-actions">Follow This Group For Updates</a>}</p>}
               {(upcoming_games || []).filter((g) => g.format !== 'tournament').length === 0 ? (
                 (group.settings?.tables?.length > 0 || group.settings?.tournaments?.length > 0) ? (
                   <div className="hgs-empty" style={{ textAlign: 'left', padding: '24px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px' }}>
@@ -1534,7 +1545,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="hgs-empty">No Upcoming Games Scheduled. Check Back Soon.</div>
+                  <div className="hgs-empty">Ask The Host About The Next Game.</div>
                 )
               ) : (
                 <div className="hgs-games-list">
@@ -1544,7 +1555,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                       : null;
                     const dparts = formatDate(g.scheduled_date).split(' ');
                     return (
-                      <div key={g.id} className="hgs-game-card">
+                      <div key={g.id} className="hgs-game-card" id={'event-' + g.id}>
                         <div className="hgs-game-date">
                           <div className="hgs-game-mon">{dparts[1] || ''}</div>
                           <div className="hgs-game-day">{dparts[2] || ''}</div>
@@ -1558,6 +1569,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                             {seatsLeft !== null && <span>· {seatsLeft} seat{seatsLeft === 1 ? '' : 's'} Left</span>}
                             {g.neighborhood && <span>· {g.neighborhood}</span>}
                           </div>
+                          <button type="button" className="hgs-ghost-btn" onClick={async () => {
+                            const copied = await safeCopyToClipboard(shareUrl + '?seatEvent=' + encodeURIComponent(g.id));
+                            if (copied) toast.success('Game Link Copied');
+                            else toast.error('Could Not Copy Game Link');
+                          }}>Copy Game Link</button>
                           {g.description && <p className="hgs-game-desc">{g.description}</p>}
                         </div>
                         <button
@@ -1787,12 +1803,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px 0 0' }}>
                 {/* Share to Smarter.Poker Feed */}
                 <button
-                  onClick={handleShareToFeed}
+                  disabled={sharing || sharePosted} onClick={handleShareToFeed}
                   style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(34,211,238,0.08)', border: '1px solid rgba(34,211,238,0.25)', borderRadius: '10px', padding: '12px 16px', color: '#e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', textAlign: 'left' }}
                 >
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                   <div>
-                    <div>{sharePosted ? '✓ Posted To Feed!' : 'Post To Smarter.Poker Feed'}</div>
+                    <div>{sharePosted ? '✓ Posted To Feed!' : sharing ? 'Posting…' : 'Post Publicly To Smarter.Poker'}</div>
                     <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 400 }}>Share With The Community</div>
                   </div>
                 </button>
@@ -2001,6 +2017,9 @@ const pageStyles = `
 .hgs-meta{color:rgba(255,255,255,.65);font-size:14px;margin:0 0 10px}
 .hgs-stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:rgba(255,255,255,.5)}
 .hgs-stats strong{color:#fff;font-weight:700;margin-right:4px}
+#home-actions{scroll-margin-top:100px}
+.hgs-next-note{padding:14px 16px;color:#edf6ff;background:linear-gradient(#123461,#061733);border:1px solid #7296b7;border-radius:14px;box-shadow:inset 0 1px #d6edff52,0 4px 12px #0007}
+.hgs-next-note a{color:#baddff;text-decoration:underline}
 .hgs-cta-row{display:flex;gap:8px;flex-wrap:wrap}
 .hgs-primary-btn{padding:10px 18px;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:800;letter-spacing:.5px;cursor:pointer;box-shadow:0 4px 14px rgba(14,165,233,.3);display:inline-block;text-decoration:none;transition:transform .15s}
 .hgs-primary-btn:active{filter:brightness(1.18)}

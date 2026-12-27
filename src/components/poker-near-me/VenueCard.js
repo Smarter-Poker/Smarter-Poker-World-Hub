@@ -396,6 +396,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
         ? '' : venuePlateUrl(venue.id);
 
     const handleCheckinOpen = (e) => {
+        if (venue.venue_type === 'home_game') return;
         e.stopPropagation();
         if (!requireOnlineNow(toast)) return;
         triggerHaptic('light');
@@ -407,6 +408,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
     };
 
     const handleCheckinSubmit = async () => {
+        if (venue.venue_type === 'home_game') return;
         if (checkinBusy || !checkinMsg.trim()) return;
         if (!requireOnlineNow(toast)) return;
         triggerHaptic('success');
@@ -1068,7 +1070,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                                         </div>
                                                     ))}
                                                     {extraCount > 0 && (
-                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + '?tab=tournaments'); }}>
+                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }}>
                                                             +{extraCount} More Today
                                                         </button>
                                                     )}
@@ -1117,7 +1119,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                                         </div>
                                                     ))}
                                                     {extraCount > 0 && (
-                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + '?tab=tournaments'); }}>
+                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }}>
                                                             +{extraCount} More
                                                         </button>
                                                     )}
@@ -1167,7 +1169,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                             );
                                         })}
                                         {visibleTourneys.length > 3 && (
-                                            <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + '?tab=tournaments'); }}>
+                                            <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }}>
                                                 +{visibleTourneys.length - 3} More Today
                                             </button>
                                         )}
@@ -1202,7 +1204,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                                         <span className="pnm-console-card__when" data-tone="blue">Next: {dayLabel}</span>
                                                     </div>
                                                     {ntp.total_that_day > 1 && (
-                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + '?tab=tournaments'); }}>
+                                                        <button type="button" className="vc3-more-badge pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }}>
                                                             +{ntp.total_that_day - 1} More That Day
                                                         </button>
                                                     )}
@@ -1241,13 +1243,13 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                             <PokerNearMeConsoleIcon name="phone" />
                         </a>
                     )}
-                    <button type="button" className="vc3-icon-btn" aria-label={`Get directions to ${venue.name || 'venue'}`} onClick={e => {
+                    {venue.venue_type !== 'home_game' && <button type="button" className="vc3-icon-btn" aria-label={`Get directions to ${venue.name || 'venue'}`} onClick={e => {
                             e.stopPropagation();
                             e.preventDefault();
                             openNativeMaps({ address: [venue.address, venue.name, venue.city, venue.state].filter(Boolean).join(' '), lat: parseFloat(venue.latitude), lng: parseFloat(venue.longitude), mode: 'directions' });
                         }} title="Directions">
                         <PokerNearMeConsoleIcon name="directions" />
-                    </button>
+                    </button>}
                 </div>
 
                 {/* Message Host button for home games replaces Review */}
@@ -1257,7 +1259,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                     </button>
                 ) : (
                     venue.has_tournaments ? (
-                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + '?tab=tournaments'); }} title="Tournament Schedule">
+                        <button type="button" className="vc3-pill-schedule pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl + (venue.venue_type === 'home_game' ? '#upcoming-tournaments' : '?tab=tournaments')); }} title="Tournament Schedule">
                             Tournament Schedule
                         </button>
                     ) : null
@@ -1265,9 +1267,11 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
 
                 {/* Primary actions: two plates, steel then blue glass */}
                 <div className="vc3-actions-primary">
-                    <button type="button" className="pnm-card-plate pnm-card-plate--secondary pnm-console-card__checkin-plate" onClick={handleCheckinOpen} title="Check In">
+                    {venue.venue_type === 'home_game' ? (
+                        <button type="button" className="pnm-card-plate pnm-card-plate--secondary" onClick={e => { e.stopPropagation(); onNavigate?.(detailUrl + '#home-actions'); }}>Join / Follow</button>
+                    ) : <button type="button" className="pnm-card-plate pnm-card-plate--secondary pnm-console-card__checkin-plate" onClick={handleCheckinOpen} title="Check In">
                         <PnmPlateLabel label="Check In" />
-                    </button>
+                    </button>}
                     <button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl); }} title="Details">
                         <PnmPlateLabel label="Details" />
                     </button>
@@ -1275,7 +1279,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
             </div>
 
             {/* === TRUST SCORE / PLAYER RATING — not shown for tour cards === */}
-            {!['tour_stop', 'poker_tour', 'tour', 'series'].includes(venue.venue_type) && (
+            {venue.venue_type !== 'home_game' && !['tour_stop', 'poker_tour', 'tour', 'series'].includes(venue.venue_type) && (
             <div className="vc3-trust" data-tone={reviewStats && reviewStats.total_reviews > 0 ? (reviewStats.avg_rating >= 4 ? 'green' : reviewStats.avg_rating >= 3 ? 'silver' : 'muted') : trust.tone}>
                 {reviewStats && reviewStats.total_reviews > 0 ? (
                     <>

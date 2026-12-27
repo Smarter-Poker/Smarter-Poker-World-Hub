@@ -1,3 +1,4 @@
+import { tournamentCard, offeredGames } from '../src/lib/home-games/venueSchedule.mjs';
 import {cameraHealth} from '../src/lib/home-games/cameraHealth.mjs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -145,7 +146,7 @@ test('actual venue UUID branch withholds private/unlisted groups and projects el
   assert.ok(start > 0 && end > start);
   // Execute the actual UUID branch in isolation, preserving its DB predicates,
   // response decisions and complete public projection. No rewritten adapter.
-  const execute = new Function('sb', 'req', 'res', 'id', 'jitterCoord', 'publicHomeGameSettings', 'venues',
+  const execute = new Function('sb', 'req', 'res', 'id', 'jitterCoord', 'publicHomeGameSettings', 'venues', 'offeredGames', 'tournamentCard', 'venueTournaments',
     `return (async () => { ${venueSource.slice(start, end)}; return venues; })();`);
   for (const [isPrivate, listed, expected] of [[true, true, 404], [false, false, 404], [false, true, 200]]) {
     const group = { id: 'group', is_active: true, is_private: isPrivate, settings: { full_address: 'Secret', tables: [{ game_type: 'NLH', stakes: '1/2' }] } };
@@ -156,12 +157,13 @@ test('actual venue UUID branch withholds private/unlisted groups and projects el
       return q;
     } };
     const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, status(n) { this.statusCode = n; return this; }, json(body) { this.body = body; return this; } };
-    const value = await execute(sb, {}, res, 'group', () => ({ lat: 10, lng: 20 }), publicHomeGameSettings, []);
+    const value = await execute(sb, {}, res, 'group', () => ({ lat: 10, lng: 20 }), publicHomeGameSettings, [], offeredGames, tournamentCard, async () => new Map());
     assert.equal(res.statusCode || 200, expected);
     if (expected === 200) {
       assert.equal(value.length, 1);
       assert.equal(value[0].settings.full_address, undefined);
       assert.equal(value[0].latitude, 10);
+      assert.deepEqual(value[0].daily_tournaments, []);
     }
   }
   // Revocable mixed lists are cached no longer than the public Home Games

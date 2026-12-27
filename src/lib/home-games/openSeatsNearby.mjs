@@ -40,7 +40,7 @@ export function nearbyOpenSeats(groups, { exclude = [], limit = NEARBY_LIMIT } =
       && g.next_game_date && !g.next_game_rsvp_closed && Number(g.next_game_seats_left) > 0)
     .map(g => ({
       id: g.id,
-      href: '/hub/home-games/' + g.slug,
+      href: '/hub/home-games/' + g.slug + (g.next_game_id ? '?seatEvent=' + encodeURIComponent(g.next_game_id) : ''),
       name: g.name || 'Home Game',
       title: g.next_game_title || '',
       place: [g.city, g.state].filter(Boolean).join(', '),
