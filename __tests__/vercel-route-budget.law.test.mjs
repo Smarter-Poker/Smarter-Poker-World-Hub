@@ -134,3 +134,21 @@ test('the rules that ship list exact pages only and fit the source limit', async
   }
   assert.ok(pages >= 180, `expected at least 180 page rules, got ${pages}`);
 });
+
+test('the five Academy aliases share an exact permanent redirect without catching nested pages', async () => {
+  const { pathToRegexp } = require('next/dist/compiled/path-to-regexp');
+  const redirects = await loadNextConfig().redirects();
+  const aliases = ['/poker-academy', '/academy', '/free-poker-course', '/learn-poker', '/learn/poker'];
+  const matching = redirects.filter(rule => !rule.has && !rule.missing && aliases.some(alias => pathToRegexp(rule.source).test(alias)));
+  assert.equal(matching.length, 1);
+  const [rule] = matching;
+  assert.equal(rule.destination, '/hub/poker-academy');
+  assert.equal(rule.permanent, true);
+  const pattern = pathToRegexp(rule.source);
+  for (const alias of aliases) {
+    assert.match(alias, pattern);
+    assert.doesNotMatch(alias + '/other', pattern);
+    assert.doesNotMatch(alias + '-other', pattern);
+  }
+  assert.doesNotMatch(rule.destination, pattern);
+});
