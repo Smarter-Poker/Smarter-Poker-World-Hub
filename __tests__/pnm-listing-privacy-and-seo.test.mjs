@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import * as venueCount from '../src/lib/venueCount.mjs';
 
 import {
   applyListedRoomFilter,
@@ -436,7 +437,9 @@ test('event tabs do not server-render a room list as their content, and the rail
   assert.match(page, /serverTabContent\.kind === 'directory' && initialVenues\.length > 0/);
   assert.match(page, /tournaments: null,/);
 
-  const rail = compile('src/components/poker-near-me/DiscoveryStatusRail.jsx', {});
+  const rail = compile('src/components/poker-near-me/DiscoveryStatusRail.jsx', {
+    '../../lib/venueCount.mjs': venueCount,
+  });
   assert.equal(rail.scheduleLabel({ tournamentCount: null }), 'Loading');
   assert.equal(rail.scheduleLabel({ tournamentCount: null, tournamentsUnavailable: true }), 'Unavailable');
   assert.equal(rail.scheduleLabel({ tournamentCount: 0 }), 'No events reported');

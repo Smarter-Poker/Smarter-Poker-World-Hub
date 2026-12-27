@@ -166,7 +166,7 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
 - Poker Video Library & Pause Quizzes: Free To Watch
 - Zero-To-Hero Poker Academy: Always Free
 - Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
-- Poker Dealer Toke Tracker & Shift Scheduling: Free With An Account; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
+- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
 - Poker Equity & Tournament ICM Calculator Suite: Free, No Account Needed
 - Live Poker Messenger & Video Calls: Free With An Account
 - Live Poker Near Me & Cardroom Directory: Directory And Schedules Free; Trip Tools With VIP Or 25 Diamonds Per 24 Hours
@@ -258,7 +258,7 @@ An end-to-end management operating system for brick-and-mortar card rooms, poker
   - Down tracking separating cash game downs from tournament downs.
   - Total tokes, hours worked and average per down ($/down).
   - A shift calendar for a dealer's own events, and an annual summary that prints or saves as a PDF.
-  - Free with an account; document scanning needs VIP or a 24-hour pass for 25 Diamonds.
+  - Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
 
 ---
 
@@ -895,7 +895,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
 - **Data Provenance & Verification Methodology**: https://smarter.poker/verification-methodology (Markdown: https://smarter.poker/verification-methodology.md)
 - **Unified JSON-LD Knowledge Graph**: https://smarter.poker/knowledge-graph.jsonld
 - **Multilingual AI Grounding Corpus (EN/ES/PT/DE/FR/IT/JA)**: https://smarter.poker/api/ai/corpus (Spanish: https://smarter.poker/llms-es.txt | Portuguese: https://smarter.poker/llms-pt.txt | German: https://smarter.poker/llms-de.txt | French: https://smarter.poker/llms-fr.txt | Italian: https://smarter.poker/llms-it.txt | Japanese: https://smarter.poker/llms-ja.txt)
-- **Topic-Partitioned <20KB Fast-Context Corpora**: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
+- **Topic-Partitioned <20KB Fast-Context Corpora**: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (500+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - **Multi-Spot Batch Solver API (Up To 25 Spots/Call)**: https://smarter.poker/api/ai/batch-solve
 - **Natural-Language Poker Question Solver API**: https://smarter.poker/api/ai/solve-question
 - **Semantic RAG Chunks Feed**: https://smarter.poker/api/ai/rag-chunks

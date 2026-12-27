@@ -1,6 +1,6 @@
 /**
- * TOKE TRACKER — Landing Page
- * 4 clickable icon cards routing to dedicated sub-pages
+ * TOKE TRACKER: public landing for logged-out visitors, workspace when signed in.
+ * Private shift, analytics, vault and venue pages stay noindex.
  */
 
 import { useState, useEffect } from 'react';
@@ -12,6 +12,13 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { useTokePrefs } from '../../../src/components/bankroll/toke/useTokePrefs';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import { TokeDestinations, TokeWorkspace } from '../../../src/components/bankroll/toke/TokeWorkspace';
+import TokePublicLanding from '../../../src/components/bankroll/toke/TokePublicLanding';
+import {
+  TOKE_PUBLIC_DESCRIPTION,
+  TOKE_PUBLIC_PATH,
+  TOKE_PUBLIC_TITLE,
+  tokePublicSchema,
+} from '../../../src/lib/bankroll/tokePublicPage.mjs';
 
 export default function TokeTrackerLanding() {
     const { user } = useAvatar();
@@ -23,28 +30,16 @@ export default function TokeTrackerLanding() {
 
     const { prefs: tokePrefs, handlers: prefHandlers } = useTokePrefs(userId);
     const menuConfig = getMenuConfig('toke-tracker', user, tokePrefs, prefHandlers);
+    const signedIn = mounted && Boolean(userId);
 
-    // AEO phase 3 (2026-09-18): the head used to sit below this guard.
-    // The guard is true on the server, so the branch a crawler always
-    // takes returned nothing and the page served a 200 with no title and
-    // zero words. The head is hoisted above it and returned from it, so
-    // the page says what it is before it says it is still loading.
-    // Toke Tracker is a dealer's own income record, kept behind an account.
-    // There is no public half of it: with the head hoisted it still serves
-    // eight words to a crawler. A named page that asks not to be indexed is
-    // the honest description of that; an indexable eight word page is not.
-    // A public Toke Tracker page, if there is ever a reason for one, is a
-    // page with content on it, not this one.
     const pageHead = (
       <SEOHead
-          title="Toke Tracker - Dealer Income Management"
-          description="Track shifts, analyze earnings, store documents, and monitor venue performance."
-          canonical="/hub/toke-tracker"
-          noindex
+          title={TOKE_PUBLIC_TITLE}
+          description={TOKE_PUBLIC_DESCRIPTION}
+          canonical={TOKE_PUBLIC_PATH}
+          jsonLd={tokePublicSchema()}
       />
     );
-
-    if (!mounted) return pageHead;
 
     return (
         <PageTransition>
@@ -63,9 +58,13 @@ export default function TokeTrackerLanding() {
                     bottomLinks={menuConfig.bottomLinks}
                 />
 
-                <TokeWorkspace>
-                    <TokeDestinations />
-                </TokeWorkspace>
+                {signedIn ? (
+                  <TokeWorkspace>
+                      <TokeDestinations />
+                  </TokeWorkspace>
+                ) : (
+                  <TokePublicLanding />
+                )}
             </div>
         </PageTransition>
     );

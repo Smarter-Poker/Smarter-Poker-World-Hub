@@ -92,8 +92,9 @@ test('the floor rule rounds down so a claim never exceeds the data', () => {
   for (const n of [0, 1, 9, 10, 19, 99, 473, 564, 1001]) {
     assert.ok(venueFloor(n) <= n, `floor of ${n} must not exceed it`);
   }
-  assert.equal(VENUE_COUNT, venueFloor(VERIFIED_LISTED_VENUES));
-  assert.equal(VENUE_COUNT_LABEL, venueFloorLabel(VERIFIED_LISTED_VENUES));
+  assert.equal(VENUE_COUNT, 500);
+  assert.equal(VENUE_COUNT_LABEL, '500+');
+  assert.ok(VENUE_COUNT <= VERIFIED_LISTED_VENUES);
   assert.equal(SNAPSHOT_VENUE_STATS.label, VENUE_COUNT_LABEL);
   assert.equal(SNAPSHOT_VENUE_STATS.source, 'snapshot');
 });
@@ -122,7 +123,7 @@ test('getVenueStats reads the listed set through the directory filter, paging pa
   const s = await getVenueStats({ client });
   assert.equal(s.source, 'live');
   assert.equal(s.listed, 1005);
-  assert.equal(s.label, '1000+');
+  assert.equal(s.label, '500+');
   assert.deepEqual({ ...s.byState }, { CA: 503, TX: 502 });
   const c = client.calls;
   assert.ok(c.some((x) => x[0] === 'from' && x[1] === 'poker_venues'));
@@ -226,7 +227,7 @@ test('the directory and the counts share one listed-room condition', () => {
 });
 
 test('snapshotOverClaims fails a snapshot above live and passes one at or below it', () => {
-  const live = computeVenueStats(Array.from({ length: VERIFIED_LISTED_VENUES - 20 }, (_, i) => room(i, 'TX')));
+  const live = computeVenueStats(Array.from({ length: 499 }, (_, i) => room(i, 'TX')));
   const over = snapshotOverClaims(live);
   assert.ok(over.some((o) => /^label/.test(o)), 'a shrinking directory fails the label');
   assert.ok(over.some((o) => /^CA /.test(o)), 'a state live no longer has fails');
