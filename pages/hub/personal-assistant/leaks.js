@@ -3688,7 +3688,7 @@ export default function LeakFinderPage() {
     return (
       <div style={styles.page}>
         <SEOHead
-          title="Leak Finder · Fix Your Game"
+          title="Leak Finder For Poker Mistakes"
           description="Identify And Fix Repeated Expected Value Leaks In Your Poker Game With Deterministic Solver Audits And Spaced-Repetition Drills On Smarter.Poker."
           canonical="/hub/personal-assistant/leaks"
         />
@@ -3854,7 +3854,7 @@ export default function LeakFinderPage() {
     <PageTransition>
       <PersonalAssistantCopyPolicy />
       <SEOHead
-        title="Leak Finder · Fix Your Game"
+        title="Leak Finder For Poker Mistakes"
         description="Identify And Fix Repeated Expected Value Leaks In Your Poker Game With Deterministic Solver Audits And Spaced-Repetition Drills On Smarter.Poker."
         canonical="/hub/personal-assistant/leaks"
       />

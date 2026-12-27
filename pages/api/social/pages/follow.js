@@ -109,7 +109,7 @@ export default async function handler(req, res) {
               page_id = pageLookup.id;
           }
           const pageResult = await getSupabase().from('social_pages')
-              .select('id, owner_id, page_type, is_public, linked_entity_type, linked_entity_id').eq('id', page_id).maybeSingle();
+              .select('id, owner_id, name, page_type, is_public, linked_entity_type, linked_entity_id, metadata').eq('id', page_id).maybeSingle();
           if (pageResult.error) throw pageResult.error;
           if (!pageResult.data) return res.status(404).json({ success: false, error: 'Social page not found' });
           const homeContext = await homeGameFollowContext(getSupabase(), pageResult.data, user_id);
@@ -176,18 +176,11 @@ export default async function handler(req, res) {
               return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
           }
 
-          // Determine if page requires approval (home_game type)
-          let requiresApproval = false;
-          // 2026-08-15 audit: page_type is a top-level column (the metadata
-          // read was always undefined, so home-game approval was bypassed).
-          const { data: pageData } = await getSupabase()
-              .from('social_pages').select('page_type, is_public, metadata').eq('id', page_id).maybeSingle();
-          if (pageData?.page_type === 'home_game'
-              || pageData?.metadata?.page_type === 'home_game'
-              || pageData?.is_public === false) {
-              requiresApproval = true;
-          }
-
+          // The checked page and its authoritative Home Game link must drive the
+          // decision. A second, failed metadata lookup used to approve by default.
+          const ownerPage = pageResult.data;
+          const requiresApproval = homeContext.homeGame || ownerPage.page_type === 'home_game'
+              || ownerPage.metadata?.page_type === 'home_game' || ownerPage.is_public === false;
           const followStatus = requiresApproval ? 'pending' : 'approved';
 
           // Follow
@@ -199,23 +192,35 @@ export default async function handler(req, res) {
                   role: 'follower',
                   status: followStatus,
                   notifications_enabled: true
-              }, { onConflict: 'page_id,user_id' })
+              }, { onConflict: 'page_id,user_id', ignoreDuplicates: true })
               .select()
               .maybeSingle();
 
           if (error) return res.status(500).json({ success: false, error: 'Internal server error' });
 
-          // Send push notification to page owner about new follower
+          // ON CONFLICT DO NOTHING keeps a concurrent approval, role and
+          // notification opt-out intact. Only the winning insert notifies.
+          if (!data) {
+              const existing = await getSupabase().from('social_page_followers')
+                  .select().eq('page_id', page_id).eq('user_id', user_id).maybeSingle();
+              if (existing.error) throw existing.error;
+              if (!existing.data) return res.status(409).json({ success: false, error: 'Follow Status Changed' });
+              const { status } = existing.data;
+              return res.status(200).json({ success: true, following: status === 'approved',
+                  status, pending: status === 'pending', data: existing.data });
+          }
+
           try {
-              const { data: ownerPage } = await getSupabase()
-                  .from('social_pages').select('owner_id, name').eq('id', page_id).maybeSingle();
               if (ownerPage && ownerPage.owner_id !== user_id) {
                   const { data: followerProfile } = await getSupabase()
                       .from('profiles').select('username').eq('id', user_id).maybeSingle();
                   const followerName = followerProfile?.username || 'Someone';
                   const notifTitle = requiresApproval ? '🔔 New Follow Request' : '🎉 New Follower';
+                  const reviewPath = homeContext.homeGame && ownerPage.linked_entity_id
+                      ? `/hub/commander/home-games/${encodeURIComponent(ownerPage.linked_entity_id)}/manage?tab=saves`
+                      : '/hub/social-media';
                   const notifMsg = requiresApproval
-                      ? `${followerName} wants to follow your page "${ownerPage.name}". Approve or reject in your Live Games tab.`
+                      ? `${followerName} wants to follow your page "${ownerPage.name}". Review The Follow Request.`
                       : `${followerName} is now following your page "${ownerPage.name}"!`;
                   await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || 'https://smarter.poker'}/api/notifications/send`, {
                       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-secret': process.env.ADMIN_ROUTE_SECRET || '' },
@@ -223,7 +228,7 @@ export default async function handler(req, res) {
                           title: notifTitle,
                           message: notifMsg,
                           externalUserIds: [ownerPage.owner_id],
-                          url: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://smarter.poker'}/hub/social-media`,
+                          url: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://smarter.poker'}${reviewPath}`,
                           data: { type: 'follow_request', page_id, follower_id: user_id }
                       }),
                   });
@@ -231,9 +236,9 @@ export default async function handler(req, res) {
           } catch (notifErr) { console.warn('Follow notification error:', notifErr); }
 
           // Reverse bridge: sync follow to venue system
-          syncToVenueFollowers(user_id, page_id, 'follow');
+          if (!requiresApproval) syncToVenueFollowers(user_id, page_id, 'follow');
 
-          return res.status(201).json({ success: true, following: true, status: followStatus, pending: requiresApproval, data });
+          return res.status(201).json({ success: true, following: !requiresApproval, status: followStatus, pending: requiresApproval, data });
 
       } else if (req.method === 'GET') {
           const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
@@ -301,7 +306,7 @@ export default async function handler(req, res) {
                       success: true,
                       data: enriched,
                       count: enriched.length,
-                      is_following: !!myFollow,
+                      is_following: myFollow?.status === 'approved',
                       my_status: myFollow ? myFollow.status : null
                   });
               } else {
@@ -311,7 +316,7 @@ export default async function handler(req, res) {
                       success: true,
                       count: (data || []).filter(f => f.status === 'approved').length,
                       my_status: myFollow ? myFollow.status : null,
-                      is_following: !!myFollow,
+                      is_following: myFollow?.status === 'approved',
                   });
               }
           }

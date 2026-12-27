@@ -373,7 +373,7 @@ export default function PersonalAssistantPage() {
     <PageTransition disableInitialAnimation>
       <Head><link rel="preload" as="image" href={APPROVED_LANDING_SPRITE} fetchPriority="high" /></Head>
       <SEOHead
-        title="Personal Assistant - Smarter.Poker"
+        title="Personal Poker Assistant Home"
         description="Review Your Saved Hands, Explore Scenarios In Virtual Sandbox, And Fix Leaks Inside Personal Assistant On Smarter.Poker."
         canonical="/hub/personal-assistant"
         jsonLd={{

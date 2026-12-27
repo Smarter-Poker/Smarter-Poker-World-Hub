@@ -684,7 +684,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                             <span className="pnc-data-row__label">Next Game</span>
                             <span className="pnc-data-row__value">
                               {formatDate(g.next_game_date)}{g.next_game_time ? ` · ${formatTime(g.next_game_time)}` : ''}
-                              {rsvpTaken != null ? ` · ${rsvpTaken}/${maxSeats} Seats` : ''}
+                              {g.next_game_rsvp_closed ? ' · Seat Requests Closed' : rsvpTaken != null ? ` · ${rsvpTaken}/${maxSeats} Seats` : ''}
                             </span>
                           </div>
                         )}

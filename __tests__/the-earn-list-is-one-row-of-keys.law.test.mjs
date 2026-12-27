@@ -52,7 +52,7 @@ test('Saved appears only once something listed is saved, and Easy only when the 
   assert.deepEqual(keys(FEED.offers, ['p:not-listed']), ['easy', 'top', 'games', 'surveys']);
   assert.deepEqual(keys(FEED.offers, ['p:c']), ['easy', 'top', 'games', 'surveys', 'saved']);
   assert.deepEqual(keys([{ id: 'x' }]), ['top', 'games', 'surveys']);
-  assert.match(PAGE, /const hasStarted = inProgressItems\.length \+ completedRows\.length > 0;/);
+  assert.match(PAGE, /const hasStarted = inProgressItems\.length \+ completedRows\.length \+ holdRows\.length > 0;/);
   assert.match(PAGE, /\{hasStarted \? \(\s*<div className=\{styles\.keys\} role="group" aria-label="Your Tasks">/);
 });
 

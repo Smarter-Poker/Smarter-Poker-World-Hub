@@ -52,6 +52,7 @@ function normalizeTournament(t) {
         ? `${t.scheduled_date}T${String(t.start_time).slice(0,8) || '00:00:00'}`
         : null),
     entries_cap: t.entries_cap ?? t.max_players ?? null,
+    rsvp_closed: t.rsvp_closed === true || (!!t.rsvp_closes_at && Date.parse(t.rsvp_closes_at) <= Date.now()),
     rsvp_yes: typeof t.rsvp_seats === 'number' ? t.rsvp_seats : typeof t.rsvp_yes === 'number' ? t.rsvp_yes : 0,
     status: t.status || 'scheduled',
     neighborhood: t.neighborhood || null,
@@ -236,10 +237,11 @@ function TournamentCard({ tournament, mode, onEdit, onCancel, onView, hostHref }
             ) : (
               <button
                 type="button"
+                disabled={t.rsvp_closed}
                 onClick={() => onView(t)}
                 className="cmd-btn cmd-btn-primary w-full h-9 text-sm"
               >
-                View Details
+                {t.rsvp_closed ? 'Seat Requests Closed' : 'View Details'}
               </button>
             )}
           </div>

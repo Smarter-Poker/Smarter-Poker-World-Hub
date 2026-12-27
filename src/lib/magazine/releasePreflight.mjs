@@ -86,6 +86,7 @@ function pageList(pages) {
 
 const PLAIN = {
     copied_text: (n) => `copied text on ${n} page${n === 1 ? '' : 's'}`,
+    empty_story_page: (n) => `${n} story page${n === 1 ? '' : 's'} with no story text`,
     cover_art: () => 'the cover has no real picture',
     cover_hotlink: () => 'the cover picture loads from another site',
     plate_art: (n) => `${n} placeholder plate${n === 1 ? '' : 's'} where a real photo belongs`,
@@ -99,6 +100,7 @@ const PLAIN = {
 };
 
 const FIX = {
+    empty_story_page: 'the next daily refresh picks a lead story that has its own text; if it does not, pin one in the newsletter studio',
     cover_art: 'pick a real cover photo in the newsletter studio',
     cover_hotlink: 'pick a vaulted cover photo in the newsletter studio',
     plate_art: 'swap in real photos in the newsletter studio, or let the vault harvester find them',

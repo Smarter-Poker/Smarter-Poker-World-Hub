@@ -1100,3 +1100,30 @@ test('directory admits only explicitly advertised amenities and current host con
   listing.paused=true;
   assert.equal(await result(),undefined);
 });
+
+test('closed games remain listed without bookable seats and partial pins are removed', async () => {
+  for (const [fields, closed] of [[{rsvps_closed:true},true], [{rsvp_closes_at:'2020-01-01T00:00:00Z'},true], [{rsvp_closes_at:'2099-01-01T00:00:00Z'},false]]) {
+    const tables = {
+      commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
+      commander_home_games: [{id:'ev',group_id:'group-a',status:'scheduled',max_players:8,
+        scheduled_date:new Date(Date.now()+3*86400000).toISOString().slice(0,10),...fields}],
+    };
+    const directory = (await runPublicHomeGameHandler(DISCOVER_API,tables)).body.groups[0];
+    assert.equal(directory.next_game_rsvp_closed,closed);
+    assert.equal(directory.next_game_seats_left,closed ? null : 8);
+    const byCode = await runPublicHomeGameHandler('pages/api/public/home-game/[code].js',tables,{code:'SHARE1'});
+    assert.equal(byCode.body.data.upcoming_games[0].rsvp_closed,closed);
+    for (const pin of [{approximate_lat:41.67321},{approximate_lng:-87.51234}]) {
+      tables.commander_home_games[0] = {...tables.commander_home_games[0],approximate_lat:null,approximate_lng:null,...pin};
+      const profile = await runPublicHomeGameHandler('pages/api/public/home-games/[slug].js',tables,{slug:'scoped-game'});
+      const game = profile.body.data.upcoming_games[0];
+      assert.equal(game.rsvp_closed,closed);
+      assert.equal(game.approximate_lat,null);
+      assert.equal(game.approximate_lng,null);
+    }
+  }
+  const profile = read(PUBLIC_SLUG);
+  assert.match(profile,/if \(seatRequestsClosed\(match\)\)[^;]+;\s*else setSeatEvent\(match\)/);
+  assert.match(profile,/disabled=\{closed\}/);
+  assert.match(read('src/components/home-games/TournamentList.jsx'),/disabled=\{t.rsvp_closed\}/);
+});

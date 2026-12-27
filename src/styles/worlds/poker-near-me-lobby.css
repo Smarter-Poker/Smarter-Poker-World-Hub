@@ -1,14 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   POKER NEAR ME — LOBBY
-   The lobby is document flow inside HubPageShell. Its controls sit on the
-   painted #ClubArenaConsole art (search well, action plates, icon holders,
-   result panel); every count, label and status is live DOM text.
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* POKER NEAR ME */
 
-/* ─── BASE PAGE ───
-   Mobile phase 3: the lobby is document flow inside HubPageShell. It used to
-   be a 100vw x 100vh stage with overflow:hidden and an inner scroller; the
-   page scrolls normally now and the shell owns the viewport clamp. */
+/* BASE PAGE ─── Mobile phase 3 */
 .pnm-lobby-page {
   position: relative;
   width: 100%;
@@ -303,10 +295,7 @@ body.world-poker-near-me .pnm-lobby-page .lobby-location-prompts .lobby-location
   width: min(520px, 100%);
 }
 
-/* ─── FEATURE GRID ───
-   The grid bitmap is its own framed, painted master: no CSS border, shadow,
-   radius or colour filter on top of it. Its width and height attributes keep
-   the CLS reservation; nothing here delays its first paint. */
+/* FEATURE GRID ─── The grid bitmap is its own framed, painted master */
 .pnm-lobby-page .lobby-card-scroll {
   align-items: flex-end !important;
   padding: 10px clamp(18px, 5vw, 72px) 28px !important;
@@ -459,10 +448,6 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
     max-width: 100% !important;
   }
 
-  /* Mobile phase 3: the grid bitmap keeps its own aspect ratio. The old
-     min-height: 420px + object-fit: cover cropped both side columns at 375px
-     ("Trip Planner" and "Tournament Alerts" were cut off) and shifted the
-     percentage-positioned hotspots off their icons. */
 }
 
 /* ─── REDUCED MOTION ─── */
@@ -473,29 +458,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   LOBBY: FULL-BLEED CINEMATIC BACKDROP (desktop)
-   ═══════════════════════════════════════════════════════════════════════════
-   HubPageShell clamps `.pnm-feed-column` to `maxWidth` (1080 for this route)
-   and clips its overflow. The cinematic plate is a child of that column, so
-   above 1080px the backdrop stopped at the column edge and the page painted
-   flat `#020406` bars beside it: 180px each side at 1440, 420px each side at
-   1920. It read as a letterboxed image, not as a room the console sits in.
-   (The release rides the house 901px boundary; below 1080 the column is
-   already the viewport width, so nothing changes until it matters.)
-
-   The column releases its clamp on this route only, so the plate reaches the
-   viewport edge. Everything the reader aims at - the console overlay, the
-   pod deck, the search well - is clamped straight back to the same 1080px
-   measure, so nothing moves and the deck bitmap is untouched.
-
-   The plate keeps `background-size: cover` (LobbyCanvas sets it inline), so
-   the art is never stretched. casino-command-map-v1.webp is 1915x821 and the
-   holographic map table sits between 28% and 72% of its width; covering a
-   wider box widens the visible crop window (about 34%-66% of the source at
-   1080, 29%-71% at 1440, 22%-78% at 1920), so the table comes further into
-   frame at every step rather than being cut.
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* Desktop command band */
 
 @media (min-width: 901px) {
   .pnm-feed-column:has(> .pnm-lobby-page) {
@@ -510,23 +473,14 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
     max-width: none;
   }
 
-  /* The reading measure the console kept before the plate was released.
-     The command row is left-aligned and the pod deck is right-aligned inside
-     it on purpose, so the overlay keeps the 1080px column rather than
-     spreading those two apart across a 1920px screen. Every child of the
-     overlay therefore lands on exactly the pixel it did before. */
+  /* The reading measure the console kept before the plate was released */
   .pnm-lobby-page .pnm-lobby-stage > .lobby-overlay,
   .pnm-lobby-page .pnm-lobby-stage > div > .lobby-overlay {
     width: min(1080px, 100%);
     margin-inline: auto;
   }
 
-  /* The command band's scrim reads as part of the plate, not as a panel.
-     At 1080 it was the full stage width and invisible; released, it became a
-     1080px slab of rgba(2, 5, 8, .92) sitting in the middle of the room. The
-     same scrim now spans the stage while its instruments keep the column.
-     Nothing new is drawn here: the fill, the rule and the drop are the
-     command layer's own, moved onto the element that spans. */
+  /* The command band's scrim reads as part of the plate, not as a panel */
   .pnm-lobby-page .pnm-lobby-stage .lobby-overlay > .lobby-topbar {
     position: relative;
     border-bottom-color: transparent;
@@ -550,21 +504,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   LOBBY: ABOUT POKER NEAR ME
-   ═══════════════════════════════════════════════════════════════════════════
-   HubPageSummary is shared by about thirty hub routes and dresses itself with
-   inline styles, so this block arrived on the lobby as bare copy over three
-   1px rounded rectangles - the only unframed thing under a heavily framed
-   console. lobby.js now prints it inside PokerNearMePanelShell, the painted
-   three-slice chassis (painted-panels-v1 head / mid / foot) every other Poker
-   Near Me panel already uses. These rules only stand the shared inline dress
-   down so the painted art is what the reader sees; no frame is built here.
-
-   A row is separated from the next by an engraved rule, never a drawn card -
-   the same answer the approved Trivia console dress gives this component.
-   Scoped to `.pnm-lobby-summary`, which exists on this route alone.
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* Lobby summary */
 
 .pnm-lobby-summary {
   width: min(1120px, 100%);
@@ -614,11 +554,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   row-gap: 0 !important;
 }
 
-/* The shared list asks for `auto-fit, minmax(280px, 1fr)`. Inside the painted
-   rails the glass is narrower than the bare page was, and three 280px tracks
-   no longer fit, so the third row dropped to its own line and left a hole.
-   The three routes are a fixed set: name the three tracks once there is room
-   for them, and leave the phone stack to auto-fit. */
+/* The shared list asks for `auto-fit, minmax(280px, 1fr)` */
 @media (min-width: 901px) {
   .pnm-lobby-summary .pnm-lobby-summary__body ul {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -659,4 +595,78 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   min-height: 44px;
   align-items: center;
   color: #45adff !important;
+}
+
+/* Page endings: preserve the crawlable guide and full-tile links. The art
+   uses the same 4 by 4 sheet as Explore, never as a venue identity. */
+@media screen {
+  body.world-poker-near-me .sd-hub-summary {
+    width:min(100%,1060px);box-sizing:border-box;margin:20px auto;
+    padding:0 12px calc(42px + env(safe-area-inset-bottom));
+    display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__head {margin:0}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__title {margin:0 0 8px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile {
+    --art:33.333% 33.333%;
+    display:grid;grid-template-columns:clamp(56px,15vw,78px) minmax(0,1fr);
+    grid-template-rows:auto auto;align-content:center;
+    padding:14px 15px 14px 9px!important;gap:4px 12px;min-height:100px;
+    --pnm-face:radial-gradient(ellipse at 10% 110%,#176bd88c,transparent 46%),linear-gradient(170deg,#183759,#0b1d35 45%,#061122 87%,#102542);
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/live-games"],[href$="/club-arena"]) {--art:0% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/poker-tours"]) {--art:33.333% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/venues"]) {--art:66.667% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/home-games"],[href$="/home-games/in"]) {--art:100% 0%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/lobby"]) {--art:0% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/daily-tournaments"]) {--art:66.667% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/saved"]) {--art:100% 33.333%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/more"]) {--art:0% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/events-calendar"]) {--art:33.333% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/poker-series"]) {--art:66.667% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/in"]) {--art:100% 66.667%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/roadtrip"]) {--art:0% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/alerts"]) {--art:33.333% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:has([href$="/commander"]) {--art:66.667% 100%}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile::before {
+    content:"";grid-row:1/3;align-self:center;width:100%;aspect-ratio:1;
+    background:url('/images/pnm-redesign/controls.webp') var(--art) / 400% 400% no-repeat;
+    filter:drop-shadow(0 6px 4px #010717cc);pointer-events:none;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {
+    font:800 18px/1.18 var(--pnm-type);letter-spacing:-.02em;color:white;
+    min-height:0;grid-column:2;text-shadow:0 2px 3px #020819;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__link::after {z-index:1;border-radius:16px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__text {grid-column:2;font-size:14px!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__terms {color:#bdd2eb;font-size:14px;padding-right:36px}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__legal {display:inline-flex;align-items:center;min-height:44px;color:#b7e5ff}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__list {display:grid!important;gap:12px!important;padding:0!important;margin:0!important;list-style:none}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__link {color:white!important;font:800 18px/1.2 var(--pnm-type)!important;letter-spacing:-.02em!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile .sd-hub-summary__text {color:#d0e4fb!important;font:500 14px/1.42 var(--pnm-type)!important}
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:focus-within {outline:3px solid #8edaff;outline-offset:2px}
+  body.world-poker-near-me .pnm-lobby-summary:has(.sd-hub-summary) {padding-inline:0}
+
+  body.world-poker-near-me .sd-hub-summary :is(.sd-hub-summary__head,.sd-hub-summary__tile) {
+    box-sizing:border-box;
+    border:1px solid transparent!important;
+    border-radius:16px!important;
+    background:var(--pnm-face) padding-box,var(--pnm-rim) border-box!important;
+    box-shadow:var(--pnm-lift)!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__head {
+    --pnm-face:linear-gradient(105deg,#081933 5%,#081831e8 52%,#061122b5),url('/images/smarterdesign/headers/pnm-lobby-scene.webp') right center/cover;
+    padding:clamp(16px,4vw,24px)!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__title {
+    font:800 clamp(19px,4.9vw,26px)/1.17 var(--pnm-type)!important;
+    color:#f8fbff!important;letter-spacing:-.025em!important;
+  }
+  body.world-poker-near-me .sd-hub-summary .sd-hub-summary__lead {
+    font:500 15px/1.5 var(--pnm-type)!important;color:var(--pnm-silver)!important;
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile {transition:transform .16s ease,filter .16s ease}
+    body.world-poker-near-me .sd-hub-summary .sd-hub-summary__tile:active {transform:scale(.985);filter:brightness(1.22)}
+  }
 }

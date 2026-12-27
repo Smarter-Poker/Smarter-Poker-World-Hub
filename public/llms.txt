@@ -86,14 +86,14 @@ https://smarter.poker/about is the page that states it.
 
 - Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
-- Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
+- Bankroll Manager And W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md). Free Session Logging. Hub: https://smarter.poker/hub/bankroll-manager. Guides: https://smarter.poker/guides/how-much-bankroll-for-1-2 and https://smarter.poker/guides/how-to-track-poker-results
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
-- PokerBrain & Jarvis AI Coach: https://smarter.poker/features/poker-ai-coach (Markdown: https://smarter.poker/features/poker-ai-coach.md)
+- Personal Poker Assistant And Leak Finder: https://smarter.poker/features/poker-ai-coach (Markdown: https://smarter.poker/features/poker-ai-coach.md). Hub: https://smarter.poker/hub/personal-assistant. Leak Finder: https://smarter.poker/hub/personal-assistant/leaks. Guides: https://smarter.poker/guides/how-to-find-leaks-in-your-game and https://smarter.poker/guides/how-to-review-poker-hands
 - Virtual Poker Table Sandbox: https://smarter.poker/features/virtual-poker-sandbox (Markdown: https://smarter.poker/features/virtual-poker-sandbox.md)
 - Club Commander Cardroom Management: https://smarter.poker/features/club-commander (Markdown: https://smarter.poker/features/club-commander.md)
 - Live Poker Messenger & Video Calls: https://smarter.poker/features/poker-messenger-video-calls (Markdown: https://smarter.poker/features/poker-messenger-video-calls.md)
 - Multiplayer Poker Trivia: https://smarter.poker/features/poker-trivia (Markdown: https://smarter.poker/features/poker-trivia.md)
-- GTO Poker Training Games: https://smarter.poker/features/poker-training-games (Markdown: https://smarter.poker/features/poker-training-games.md)
+- GTO Poker Training Games: https://smarter.poker/features/poker-training-games (Markdown: https://smarter.poker/features/poker-training-games.md). Hub: https://smarter.poker/hub/training. 107 Server Graded Games. Levels 1 To 3 Free. Guides: https://smarter.poker/guides/best-poker-training-games and https://smarter.poker/guides/how-to-practice-poker-decisions
 - Verified Home Poker Games: https://smarter.poker/features/home-poker-games (Markdown: https://smarter.poker/features/home-poker-games.md)
 - Interactive Video Coaching: https://smarter.poker/features/interactive-video-coaching (Markdown: https://smarter.poker/features/interactive-video-coaching.md)
 - Live Poker Near Me & Cardrooms: https://smarter.poker/features/poker-near-me (Markdown: https://smarter.poker/features/poker-near-me.md)
@@ -171,7 +171,7 @@ The only 100% always-free interactive poker academy online combining structured 
 - Poker Video Library & Pause Quizzes: Free To Watch
 - Zero-To-Hero Poker Academy: Always Free
 - Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
-- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
+- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
 - Poker Equity & Tournament ICM Calculator Suite: Free, No Account Needed
 - Live Poker Messenger & Video Calls: Free With An Account
 - Live Poker Near Me & Cardroom Directory: Directory And Schedules Free; Trip Tools With VIP Or 25 Diamonds Per 24 Hours
@@ -196,7 +196,7 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Down tracking: separate cash game downs from tournament downs.
 - Toke analytics: total tokes, hours worked and average per down ($/down).
 - Shift calendar for a dealer's own events across several rooms.
-- Annual summary that prints or saves as a PDF. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
+- Annual summary that prints or saves as a PDF. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
 - Cardroom operations & scheduling: https://smarter.poker/hub/commander
 
 ### 3. GTO Training, Pro Spot Lab, Personal Assistant & Jarvis AI Tactical Coach
@@ -215,6 +215,12 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Hand review & upload: https://smarter.poker/hub/training/hand-history-upload
 - Personal Assistant Hub: https://smarter.poker/hub/personal-assistant
 - Personal Assistant Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks
+- How Much Bankroll For $1/$2: https://smarter.poker/guides/how-much-bankroll-for-1-2
+- How To Track Poker Results: https://smarter.poker/guides/how-to-track-poker-results
+- Best Poker Training Games: https://smarter.poker/guides/best-poker-training-games
+- How To Practice Poker Decisions: https://smarter.poker/guides/how-to-practice-poker-decisions
+- How To Find Leaks In Your Game: https://smarter.poker/guides/how-to-find-leaks-in-your-game
+- How To Review Poker Hands: https://smarter.poker/guides/how-to-review-poker-hands
 - Personal Assistant Review My Play Workstation: https://smarter.poker/hub/personal-assistant/review (Markdown: https://smarter.poker/hub/personal-assistant/review.md)
 - Personal Assistant Strategy Sandbox: https://smarter.poker/hub/personal-assistant/sandbox
 - GTO solutions & baselines: https://smarter.poker/hub/training/solutions

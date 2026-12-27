@@ -8,7 +8,7 @@
 // used to stop an agent's pull request from changing one of those paths with
 // no word about what was checked. This check is that stop, and it needs no
 // human: a pull request that touches a registered path must carry a filled
-// "Security review:" section in its body naming what was checked.
+// "Security review:" section in its body or in one of its commits, naming what was checked.
 //
 // It cannot judge the review. It makes the author write one, in the record
 // every later reader sees, and it says which sensitive paths were touched.
@@ -105,7 +105,7 @@ export function securityReviewText(body) {
 const PLACEHOLDER = /^(?:n\/?a|none|no|todo|tbd|tba|not applicable|nothing|-+|\.+|x|\[ \]|see above)\.?$/i;
 
 export function reviewIsFilled(text) {
-  if (text == null) return { ok: false, why: 'the pull request body has no "Security review:" section' };
+  if (text == null) return { ok: false, why: 'neither the pull request body nor a commit has a "Security review:" section' };
   const compact = text.replace(/[\s*_`>-]+/g, ' ').trim();
   if (!compact || PLACEHOLDER.test(compact)) {
     return { ok: false, why: 'the "Security review:" section is empty or a placeholder' };
@@ -120,12 +120,18 @@ export function reviewIsFilled(text) {
   return { ok: true };
 }
 
-export function evaluate({ files, body, codeowners }) {
+/**
+ * The review may stand in the pull request's body or in any of its commits
+ * (2026-12-27). A pull request the machine opens has a body nobody wrote, so an
+ * agent that had reviewed the change and said so in the commit was refused.
+ */
+export function evaluate({ files, body, commits = [], codeowners }) {
   const patterns = parseCodeowners(codeowners);
   if (!patterns.length) return { verdict: 'unknown', why: 'CODEOWNERS lists no sensitive paths' };
   const hits = sensitiveTouches(files, patterns);
   if (!hits.length) return { verdict: 'pass', hits, why: 'no sensitive path touched' };
-  const r = reviewIsFilled(securityReviewText(body));
+  const inBody = reviewIsFilled(securityReviewText(body));
+  const r = commits.some((text) => reviewIsFilled(securityReviewText(text)).ok) ? { ok: true } : inBody;
   return r.ok ? { verdict: 'pass', hits, why: 'security review present' } : { verdict: 'fail', hits, why: r.why };
 }
 
@@ -184,6 +190,11 @@ function changedFiles(base, head) {
   return [...files];
 }
 
+/** The messages of the commits a pull request adds. */
+export function commitMessages(base, head) {
+  return execFileSync('git', ['log', '--no-merges', '--format=%B%x00', `${base}..${head}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0');
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = process.argv.slice(2);
@@ -204,6 +215,7 @@ if (isMain) {
   }
   let files;
   let body;
+  let commits = [];
   try {
     if (local) {
       files = readFileSync(opt('--files'), 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
@@ -216,6 +228,7 @@ if (isMain) {
         process.exit(2);
       }
       files = changedFiles(PR_BASE_SHA, PR_HEAD_SHA);
+      commits = commitMessages(PR_BASE_SHA, PR_HEAD_SHA);
       const b = await readBody(ctx);
       if (!b) {
         console.error('UNKNOWN: could not read the pull request body');
@@ -229,7 +242,7 @@ if (isMain) {
     process.exit(2);
   }
   const codeowners = readFileSync(codeownersPath, 'utf8');
-  const r = evaluate({ files, body, codeowners });
+  const r = evaluate({ files, body, commits, codeowners });
   if (r.verdict === 'unknown') {
     console.error(`UNKNOWN: ${r.why}`);
     process.exit(2);
@@ -241,7 +254,7 @@ if (isMain) {
   if (failures.includes('body')) {
     console.error(
       `::error::sensitive-paths-reviewed: ${r.why}.\n` +
-        'This pull request touches the sensitive paths listed above. Add to its body:\n\n' +
+        'This pull request touches the sensitive paths listed above. Add to its body, or to a commit message:\n\n' +
         '## Security review:\n' +
         'What you checked: who can call the changed code, what it can move or expose, which grants,\n' +
         'policies or guards apply, and which test proves the refusal.\n\n' +

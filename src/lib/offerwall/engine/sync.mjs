@@ -26,6 +26,7 @@ import {
 } from '../feedIntelligence.mjs';
 import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../playerSurvey/constants.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
+import { displayStats } from '../offerQuality.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
@@ -440,7 +441,8 @@ export async function runMicroTaskSync({
       ? { provider: SURVEY_PROVIDER, offerId: SURVEY_FEATURED_ID, id: FEATURED_SURVEY_ID }
       : offerKey(offer);
     const summary = summariesByKey.get(key.id) || summariesByKey.get(`${key.provider}:${key.offerId}`);
-    const learned = learningDecision(offer, summary, { now: now.getTime() });
+    const learned = learningDecision({ ...offer, conversion: offer.conversion, claimedMinutes: offer.estimatedMinutes }, summary, { now: now.getTime() });
+    const shown = displayStats({ ...offer, claimedMinutes: offer.estimatedMinutes }, summary);
     const lowPlayerRating = !isSurvey
       && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
     if (learned.demote && !isSurvey) demotedIds.add(key.id);
@@ -481,7 +483,7 @@ export async function runMicroTaskSync({
     keptIds.add(key.id);
     upserts.push({
       ...offerTerms(offer, key, existing, now),
-      estimated_minutes: summary?.medianMinutes || offer.estimatedMinutes,
+      estimated_minutes: shown.timeSource === 'measured' ? shown.estimatedMinutes : offer.estimatedMinutes,
       hero_image: microTaskArtSrc({ ...offer, id: key.id }),
       rating: offer.rating,
       conversion: offer.conversion,
@@ -489,9 +491,9 @@ export async function runMicroTaskSync({
       featured: false,
       probation: status === 'probation',
       hidden_reason: shouldHide ? hiddenReasons.join(',') : null,
-      measured_success_rate: summary?.successRate ?? (learned.reasons.includes('no_payout') ? 0 : null),
+      measured_success_rate: shown.successSource === 'measured' ? shown.successRate : (learned.reasons.includes('no_payout') ? 0 : null),
       measured_screenout_rate: summary?.screenoutRate ?? null,
-      measured_median_minutes: summary?.medianMinutes ?? null,
+      measured_median_minutes: shown.timeSource === 'measured' ? shown.estimatedMinutes : null,
       diamonds_per_minute: summary?.diamondsPerMinute ?? null,
       first_seen_at: existing?.first_seen_at || nowIso,
     });
@@ -535,24 +537,7 @@ export async function runMicroTaskSync({
   const expiring = rowsToExpire({ stored: existingRows, keptIds, providerReports, now });
   await expireRows(supabase, expiring, { partnerIds: new Set(pulled.map((offer) => offerKey(offer).id)), nowIso });
 
-  for (const report of providerReports) {
-    const proof = canary?.results?.find((row) => row.id === report.id);
-    if (proof) report.canary = proof;
-    report.gatedCount = upserts.filter((row) => row.provider === report.id && row.status !== 'hidden' && row.status !== 'expired').length;
-    await supabase.from('micro_task_providers').upsert({
-      id: report.id,
-      name: report.name,
-      enabled: report.enabled,
-      adapter: `${report.id}.mjs`,
-      health: report.health,
-      last_error: report.error,
-      last_sync_at: nowIso,
-      last_raw_count: report.rawCount,
-      last_gated_count: report.gatedCount,
-      kept_last_good: report.keptLastGood,
-      updated_at: nowIso,
-    }, { onConflict: 'id' });
-  }
+  await recordProviderReports(supabase, providerReports, { canary, upserts, nowIso });
 
   const afterGate = upserts.filter((row) => !isSurveyProvider(row.provider) && row.status !== 'hidden' && row.status !== 'expired').length;
   const failed = providerReports.filter((item) => item.ok === false);
@@ -620,6 +605,28 @@ export async function runMicroTaskSync({
     referralSweep,
     heldRewards: { released: holds.released.length, failed: holds.failed },
   };
+}
+
+/** Write every partner the sync asked, including one that was off yesterday. */
+export async function recordProviderReports(supabase, providerReports, { canary = null, upserts = [], nowIso } = {}) {
+  for (const report of Array.isArray(providerReports) ? providerReports : []) {
+    const proof = canary?.results?.find((row) => row.id === report.id);
+    if (proof) report.canary = proof;
+    report.gatedCount = upserts.filter((row) => row.provider === report.id && row.status !== 'hidden' && row.status !== 'expired').length;
+    await supabase.from('micro_task_providers').upsert({
+      id: report.id,
+      name: report.name,
+      enabled: report.enabled,
+      adapter: `${report.id}.mjs`,
+      health: report.health,
+      last_error: report.error,
+      last_sync_at: nowIso,
+      last_raw_count: report.rawCount,
+      last_gated_count: report.gatedCount,
+      kept_last_good: report.keptLastGood,
+      updated_at: nowIso,
+    }, { onConflict: 'id' });
+  }
 }
 
 export { FEATURED_SURVEY, dedupeKey };

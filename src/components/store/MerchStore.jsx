@@ -1,6 +1,5 @@
-import { spadeDeskMats } from '../../data/spadeDeskMats.mjs';
-import { spadeTumblers } from '../../data/spadeTumblers.mjs';
-import { signatureApparel } from '../../data/signatureApparel.mjs';
+import { sortMerch } from '../../lib/store/sortMerch.mjs';
+import { signatureMerch } from '../../data/signatureMerch.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -38,7 +37,6 @@ import React, {
 import Link from 'next/link';
 
 import merchStyles from './MerchStore.module.css';
-import { facetedSnapbacks } from '../../data/facetedSnapbacks.mjs';
 import { MERCHANDISE } from '../../data/diamondStoreData';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
@@ -355,7 +353,7 @@ const concepts = previewOrder
     return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
   });
 
-const previews = [...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks, ...concepts];
+const previews = [...signatureMerch, ...concepts];
 
 function PreviewCollection({ items }) {
   const dialog = useRef(null);
@@ -983,10 +981,7 @@ export default function MerchStore({
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
-    if (sortMode === 'price-low') filtered.sort((a, b) => (a.priceUsd ?? 0) - (b.priceUsd ?? 0));
-    if (sortMode === 'price-high') filtered.sort((a, b) => (b.priceUsd ?? 0) - (a.priceUsd ?? 0));
-    if (sortMode === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
-    return filtered.sort((a, b) => Number(!!a.preview) - Number(!!b.preview));
+    return sortMerch(filtered, sortMode);
   }, [categoryFilter, focusProductId, lineup, searchQuery, sortMode]);
 
   useEffect(() => {

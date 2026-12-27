@@ -80,7 +80,7 @@ export const HUB_PAGE_SUMMARIES = {
   'poker-tours': {
     heading: 'About The Poker Tours Directory',
     lead:
-      'Poker Tours Is The Smarter Poker Directory Of Travelling Tournament Circuits. Each Tour Has Its Own Page With The Stops It Is Playing, The Events At Each Stop, Buy Ins, Start Times And Results As They Land. House Series That Run At A Single Property Are Listed Separately Further Up This Page. Everything Here Is Free To Read And Nothing On Smarter Poker Is Real-Money Gambling.',
+      'Poker Tours Is The Smarter Poker Directory Of Travelling Tournament Circuits. Each Tour Has Its Own Page With The Stops It Is Playing, The Events At Each Stop, Buy Ins, Start Times And Results As They Land. Clear Your Filters To Browse House Series At A Single Venue. Everything Here Is Free To Read And Nothing On Smarter Poker Is Real-Money Gambling.',
     links: [
       { name: 'Poker Series', href: '/hub/poker-series', text: 'Every Individual Tournament Series Running Now Or Coming Up, With Schedules.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Single Tournaments And Dailies Across Every Venue In The Directory.' },
@@ -1724,12 +1724,14 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
   const entry = withPageStats(() => ({ ...found }));
   const Heading = as === 'h1' ? 'h1' : 'h2';
   const headingId = `hub-summary-${page}`;
+  const isDiscovery = String(page).startsWith('pnm-') || ['poker-near-me', 'poker-tours', 'poker-series', 'home-games'].includes(page);
   const schema = summarySchema(page, entry);
 
   return (
     <section
       className={`${HUB_SUMMARY_KIT_CLASSES.scope} sd-hub-summary`}
       data-hub-summary={page}
+      data-pnm-guide={isDiscovery || undefined}
       aria-labelledby={headingId}
     >
       {/* Built from the heading and the lead just below, so the page cannot
@@ -1760,8 +1762,8 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <SmarterConversionCta
         compact
         eyebrow="Free Smarter.Poker Account"
-        title="Save Progress, Track Sessions & Try 107 GTO Games"
-        description="Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards."
+        title={isDiscovery ? 'Save Your Poker Rooms' : 'Save Progress, Track Sessions & Try 107 GTO Games'}
+        description={isDiscovery ? 'Keep Your Favorite Venues And Trip Plans Together Across Devices.' : 'Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards.'}
         primaryLabel="Create Free Account"
         primaryHref={`/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}&src=hub-summary`}
         secondaryLabel="Sign In"
