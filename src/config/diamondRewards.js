@@ -712,6 +712,21 @@ export const REWARDS = {
     verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
   },
 
+  micro_task_streak_day: {
+    key: 'micro_task_streak_day',
+    label: 'Daily Micro Task Streak',
+    description: 'Complete a paid Micro Task on consecutive days. 5 Diamonds from day 2, at most 35 in seven days. Diamonds have no cash value.',
+    diamonds: 5,
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per Chicago day. Never claimable from the browser.',
+  },
+
   micro_task_streak_7: {
     key: 'micro_task_streak_7',
     label: '7 Day Micro Task Streak',

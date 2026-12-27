@@ -20,7 +20,7 @@ const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 
 const FEED_PARTS = [
   'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
-  'earnConsent', 'nativeAppMode',
+  'earnConsent', 'nativeAppMode', 'bigOfferAlerts',
   'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 

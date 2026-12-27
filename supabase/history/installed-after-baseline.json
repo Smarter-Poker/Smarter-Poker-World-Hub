@@ -3285,6 +3285,12 @@
       "installedName": "offerwall_partner_statements"
     },
     {
+      "path": "supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql",
+      "sha256": "f18e9a12c13c459807d37038275f557d3fb29af8107fdcd08f3cdc075f71cae4",
+      "installedVersion": "20261227104558",
+      "installedName": "micro_task_progress_alerts_and_daily_streak"
+    },
+    {
       "path": "supabase/migrations/20261227104606_earn_diamonds_consent.sql",
       "sha256": "6e9053b6b47ef0fcc807555c376174e01a9869045305e5b3943a14363834c327",
       "installedVersion": "20261227104606",

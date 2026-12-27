@@ -444,6 +444,10 @@ export function readFeedPayload(payload) {
       paidMilestonesCount: finiteNumber(row?.paidMilestonesCount ?? row?.paidMilestones)
         ?? matchedOffer?.paidMilestonesCount
         ?? 0,
+      creditedDiamonds: Math.max(0, Math.floor(finiteNumber(row?.creditedDiamonds) || 0)),
+      deadlineAt: row?.deadlineAt || null,
+      timeLeftWords: String(row?.timeLeftWords || ''),
+      deadlineListed: row?.deadlineListed === true,
       image: String(row?.image || matchedOffer?.image || '').trim(),
       startUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
       clickUrl: String(row?.startUrl || row?.clickUrl || matchedOffer?.clickUrl || '').trim(),
@@ -470,6 +474,8 @@ export function readFeedPayload(payload) {
     nextMilestoneDays: Math.max(0, Math.floor(finiteNumber(streakSource?.nextMilestoneDays) || 0)),
     nextBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextBonusDiamonds) || 0)),
     earnedTodayCount: Math.max(0, Math.floor(finiteNumber(streakSource?.earnedTodayCount) || 0)),
+    nextDailyDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.nextDailyDiamonds) || 0)),
+    dailyBonusDiamonds: Math.max(0, Math.floor(finiteNumber(streakSource?.dailyBonusDiamonds) || 0)),
   };
   const refSource = source.referralProgress && typeof source.referralProgress === 'object' ? source.referralProgress : null;
   const referralProgress = {
@@ -493,6 +499,7 @@ export function readFeedPayload(payload) {
     storeSafe: source.storeSafe === true,
     diamondsTermsAccepted: source.diamondsTermsAccepted === true,
     surveyMatchOptIn: source.surveyMatchOptIn === true,
+    bigOfferOptIn: source.bigOfferOptIn === true,
     pending,
     inProgress,
     completed,
