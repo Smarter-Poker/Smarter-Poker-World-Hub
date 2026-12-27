@@ -178,7 +178,7 @@ const SECTION_DEFS = [
             { label: 'Lifetime VIP', path: 'sales.vip_lifetime.count', fmt: fmtInt, extra: 'sales.vip_lifetime.usd' },
             { label: 'Merch Orders', path: 'sales.merch.count', fmt: fmtInt, extra: 'sales.merch.usd' },
             { label: 'VIP Cancellations', path: 'sales.vip_cancelled', fmt: fmtInt },
-            { label: 'VIP Past-Due / Payment Failed', path: 'sales.vip_past_due', fmt: fmtInt, extraRaw: 'sales.vip_payment_failed_events', naIfMissing: true, redIf: (v) => Number(v) > 0 },
+            // Owner direction 2026-12-27: never show declined cards / payment failures in the daily digest.
             { label: 'VIP Renewal Rewards Pending / Failed', path: 'sales.vip_renewal_rewards_open.pending', fmt: fmtInt, extraRaw: 'sales.vip_renewal_rewards_open.failed', naIfMissing: true, redIf: (v) => Number(v) > 0 },
             { label: 'Estimated Active VIP MRR', path: 'sales.vip_active_breakdown.mrr_usd', fmt: fmtUsd, naIfMissing: true },
             { label: 'Upcoming 7d VIP Renewals', path: 'sales.vip_upcoming_7d.renewing_count', fmt: fmtInt, extra: 'sales.vip_upcoming_7d.renewing_usd', naIfMissing: true },
@@ -793,10 +793,10 @@ export function vipSignupsRenewalsRow(m) {
 }
 
 export function vipRenewalWatchRow(m) {
+    // Owner direction 2026-12-27: never notify or report declined cards /
+    // failed payments (vip_payment_failed_events, vip_past_due) on the daily digest.
     const sales = m?.sales || {};
     const upcoming = sales.vip_upcoming_7d;
-    const pastDue = Number(sales.vip_past_due) || 0;
-    const payFailed = Number(sales.vip_payment_failed_events) || 0;
     const openRewards = sales.vip_renewal_rewards_open;
     const openPending = Number(openRewards?.pending) || 0;
     const openFailed = Number(openRewards?.failed) || 0;
@@ -806,12 +806,11 @@ export function vipRenewalWatchRow(m) {
     const renewingUsd = Number(upcoming?.renewing_usd) || 0;
     const canceling = Number(upcoming?.canceling_count) || 0;
 
-    if (!renewing && !canceling && !pastDue && !payFailed && !openPending && !openFailed && !matured) {
+    if (!renewing && !canceling && !openPending && !openFailed && !matured) {
         return null;
     }
     const valueParts = [];
     if (renewing > 0 || canceling > 0) valueParts.push(`${fmtInt(renewing)} Due 7d (${fmtUsd(renewingUsd)})`);
-    if (pastDue > 0 || payFailed > 0) valueParts.push(`${fmtInt(pastDue)} Past-Due / ${fmtInt(payFailed)} Failed`);
     if (!valueParts.length && matured > 0) valueParts.push(`${fmtShare(conv.rate)} $1 To $20`);
     if (!valueParts.length) valueParts.push(`${fmtInt(openPending + openFailed)} Reward Issue${openPending + openFailed === 1 ? '' : 's'}`);
 
