@@ -56,7 +56,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Ir all-in para que un proyecto de escalera fallido pague',
       d: 'Apostar por valor para que paguen pares peores',
     },
-    explanation: 'Contra un calling station, pasar detrás con KQ en K-9-4-2-7 regala fichas fáciles. Rara vez farolea cuando pasas, y a menudo paga apuestas en el river con reyes peores y con 9-x.',
+    explanation: 'Contra un calling station, pasar detrás con KQ en K-9-4-2-7 regala fichas fáciles. Si pasas detrás, se acaban las apuestas. Este jugador a menudo paga apuestas en el river con reyes peores y con 9-x.',
     caption: 'Par mayor con buen kicker en un river seguro contra un calling station',
   },
   'c51-q5': {
@@ -91,15 +91,15 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     explanation: 'No intentes superar en faroles a un maniaco. Juega manos más fuertes, pasa para que siga faroleando cuando tengas un par fuerte o mejor, y paga más a menudo con manos que le ganan a un farol.',
   },
   'c51-q8': {
-    prompt: 'Contra un jugador que a menudo apuesta en el flop, el turn y el river con proyectos fallidos, tienes Ah Qd en Qs 8c 4d 2s 6c. ¿Por qué pagar su all-in en el river puede ser más atractivo que pagar el mismo tamaño de un rival cerrado-pasivo?',
+    prompt: 'Contra un jugador que a menudo apuesta en el flop, el turn y el river con proyectos fallidos, tienes Ah Qd en Qs 8c 4d 2s 6c. ¿Por qué pagar su all-in del tamaño del bote en el river puede ser más atractivo que pagar el mismo tamaño de un rival cerrado-pasivo?',
     options: {
       a: 'Llega a este river con más faroles que un jugador cerrado',
       b: 'Tu mano tiene más outs cuando el rival es agresivo',
       c: 'Un all-in de este jugador en el river garantiza un proyecto fallido',
       d: 'El precio de pagar baja cuando un jugador farolea a menudo',
     },
-    explanation: 'Ajústate a la frecuencia real con la que farolea cada jugador. Contra un nit que farolea el 5% de las veces en el river, retírate. Contra un maniaco que farolea más de la mitad de las veces cuando el turn y el river no cambian nada, paga con AQ.',
-    caption: 'Turn y river tranquilos con AQ contra un maniaco que apuesta en las tres calles',
+    explanation: 'Ajústate a la frecuencia real con la que farolea cada jugador. Contra un nit que farolea el 5% de las veces en el river, retírate. Contra un maniaco que farolea más de la mitad de las veces para ese tamaño, paga con AQ.',
+    caption: 'Decisión en el river con AQ contra un maniaco que apuesta en las tres calles',
   },
   'c51-q9': {
     prompt: 'Al elegir tu asiento en una mesa (selección de asiento), ¿cuál es el mejor lugar respecto a un maniaco desatado y agresivo o a un jugador suelto que salpica fichas?',
@@ -109,7 +109,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Lo más lejos posible del botón',
       d: 'Justo a su izquierda',
     },
-    explanation: 'Siéntate con los jugadores sueltos y agresivos a tu derecha (así actúas después de ellos) y con los nits cerrados y predecibles a tu izquierda (rara vez te molestan cuando subes).',
+    explanation: 'Siéntate con los jugadores sueltos y agresivos a tu derecha (así sueles actuar después de ellos) y con los nits cerrados y predecibles a tu izquierda (rara vez te molestan cuando subes).',
     caption: 'Selección de asiento: sentarte justo a la izquierda del jugador agresivo',
   },
   'c51-q10': {
@@ -132,7 +132,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'En cash las ciegas suben cada vez que alguien pierde un buy-in',
       d: 'En torneo las ciegas suben y caer puede acabar tu opción de premio',
     },
-    explanation: 'En una partida de efectivo, cada ficha conserva el mismo valor y los stacks se mantienen profundos. En los torneos, las ciegas que suben y los antes de ciega grande siguen encogiendo los stacks, y sobrevivir hacia los puestos pagados cambia cuánto riesgo vale la pena asumir.',
+    explanation: 'En una partida de efectivo, cada ficha conserva el mismo valor y normalmente se puede recargar entre manos dentro de los límites de la mesa. En los torneos, las ciegas que suben y los antes de ciega grande siguen encogiendo los stacks, y sobrevivir hacia los puestos pagados cambia cuánto riesgo vale la pena asumir.',
   },
   'c52-q2': {
     prompt: '¿Por qué un ante de ciega grande en un torneo invita a abrir algo más amplio y a pagar más desde la ciega grande que en una partida de efectivo sin antes?',
@@ -162,14 +162,14 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'M de 10, stack profundo',
       d: 'M de 3, stack en peligro',
     },
-    explanation: 'M = stack / (SB + BB + antes de una vuelta) = 1,500 / 250 = 6. 15BB suena cómodo, pero con un ante de ciega grande solo alcanza para 6 vueltas de la mesa sin ganar un bote, y 15 ciegas grandes es un stack corto: busca buenos momentos para ir all-in.',
+    explanation: 'M = stack / (SB + BB + antes de una vuelta) = 1,500 / 250 = 6. 15BB suena cómodo, pero con un ante de ciega grande en este nivel alcanza para 6 vueltas de la mesa sin ganar un bote, y 15 ciegas grandes es un stack corto: busca buenos momentos para ir all-in.',
     caption: 'Stack = 1,500 | Una vuelta cuesta (50+100+100) = 250 -> M = 6',
   },
   'c52-q5': {
-    prompt: 'Te quedan 11BB en un torneo con ante de ciega grande, y todos se retiran hasta ti en el botón con Kh 9d. ¿Por qué ir all-in de entrada (open-shove) es mucho mejor que subir a 2.5BB y retirarte ante un 3-bet?',
+    prompt: 'Te quedan 11BB en un torneo con ante de ciega grande, y todos se retiran hasta ti en el botón con Kh 9d. ¿Qué ventaja puede tener ir all-in de entrada frente a subir a 2.5BB y retirarte ante un 3-bet?',
     options: {
       a: 'El shove garantiza que ambas ciegas suelten todo rey mejor',
-      b: 'Mantienes valor de retirada y ves todo si te pagan',
+      b: 'Puedes ganar sin que te paguen y ves toda la mesa si te pagan',
       c: 'Conservas fichas para retirarte si el botón resube',
       d: 'El shove hace más probable que las manos débiles ganen',
     },
@@ -177,7 +177,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     caption: 'Stack efectivo de 11BB: todos se retiran hasta el botón con K9o (con BBA en juego)',
   },
   'c52-q6': {
-    prompt: 'Cuando tienes 12BB en un torneo, ¿por qué es mucho mejor ser el primero en ir all-in que pagar el all-in de 12BB de otro con una mano marginal como K9o?',
+    prompt: 'Cuando tienes 12BB en un torneo, ¿qué ventaja tiene ir all-in primero en lugar de pagar el all-in de 12BB de otro con una mano marginal como K9o?',
     options: {
       a: 'Quien va all-in primero siempre tiene mejor equidad en el showdown',
       b: 'Quien paga arriesga más fichas con el mismo tamaño de stack',
@@ -225,7 +225,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Cerrar todos los rangos porque las ciegas llegan antes',
       d: 'Esperar un par de mano siempre que estés en UTG con cuatro',
     },
-    explanation: 'En una mesa de cuatro jugadores, todo asiento es tardío (CO, BTN, SB, BB). Con menos rivales, la mejor mano de la mesa es en promedio más débil, así que abrir más manos mantiene tu stack creciendo.',
+    explanation: 'En una mesa de cuatro jugadores, el cutoff (CO) actúa primero antes del flop. Le siguen BTN, SB y BB. En el CO normalmente puedes abrir más manos que en posición temprana en una mesa completa. Considera también los saltos de premio.',
   },
 
   // Course 5.3 quiz
@@ -237,7 +237,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'En torneo recuperas tu buy-in con cada eliminación que haces',
       d: 'Los premios concentrados arriba causan oscilaciones mayores',
     },
-    explanation: 'Los premios de los torneos se concentran arriba: la mayor parte del dinero va a los últimos jugadores de entre cientos de inscritos, así que las rachas largas sin un gran resultado son normales. Un colchón más grande te permite aguantar esas oscilaciones normales sin quedarte sin fondos.',
+    explanation: 'Los premios de los torneos se concentran arriba: la mayor parte del dinero va a los últimos jugadores de entre cientos de inscritos, así que las rachas largas sin un gran resultado son normales. Ninguna cifra garantiza que te duren los fondos. Fija un límite de pérdidas que puedas permitirte y para cuando lo alcances.',
   },
   'c53-q2': {
     prompt: '¿Cuál es la regla principal que mantiene un bankroll de póker separado del dinero para el día a día?',
@@ -250,14 +250,14 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     explanation: 'Mantén un presupuesto de póker separado, formado solo por dinero que puedas permitirte perder, y nunca lo completes con dinero destinado a la renta, las cuentas, la comida o los ahorros. Si el presupuesto se reduce, baja de límite o toma un descanso en lugar de añadir más.',
   },
   'c53-q3': {
-    prompt: 'Antes del flop, ¿con qué frecuencia aproximada pierden los ases contra los reyes?',
+    prompt: 'Si dos jugadores van all-in antes del flop, ¿con qué frecuencia aproximada pierden los ases contra los reyes?',
     options: {
       a: 'Alrededor de una vez cada cincuenta repartos',
       b: 'Aproximadamente una vez cada dos repartos',
       c: 'Aproximadamente una vez cada tres repartos',
       d: 'Alrededor de una vez cada cinco repartos',
     },
-    explanation: 'Incluso los favoritos del 80%-82% pierden casi 1 vez de cada 5, y los favoritos del 65%-70% pierden alrededor de 1 vez de cada 3. Estas oscilaciones también son la razón por la que los jugadores más débiles siguen volviendo, así que aceptarlas te ayuda a mantener la calma.',
+    explanation: 'Incluso los favoritos del 80%-82% pierden casi 1 vez de cada 5, y los favoritos del 65%-70% pierden alrededor de 1 vez de cada 3. Incluso un gran favorito puede perder. Evalúa tu decisión según la información que tenías en ese momento.',
     caption: 'AA contra KK all-in antes del flop: favorito de alrededor del 82% que aun así pierde alrededor del 18% de las veces',
   },
   'c53-q4': {
@@ -268,7 +268,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Perder cuatro sesiones demuestra que la estrategia de fondo cambió',
       d: 'Solo el número de sesiones decide cuándo son fiables los resultados',
     },
-    explanation: 'Incluso los jugadores ganadores fuertes pueden pasar muchos miles de manos sin ganar y pueden perder varias sesiones seguidas. No reacciones de más a unas pocas sesiones; juzga tus decisiones.',
+    explanation: 'Incluso los jugadores ganadores fuertes pueden pasar miles de manos sin obtener una ganancia neta y pueden perder varias sesiones seguidas. No reacciones de más a unas pocas sesiones; juzga tus decisiones.',
   },
   'c53-q5': {
     prompt: '¿Qué es el “pensamiento orientado a resultados” y por qué frena la mejora de un principiante?',
@@ -291,14 +291,14 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     explanation: 'Las victorias con suerte pueden enseñar malos hábitos. Revísalas con honestidad: el pago fue malo aunque esta vez ganó.',
   },
   'c53-q7': {
-    prompt: 'Acabas de ganar tres botes enormes seguidos y te sientes invencible, así que empiezas a abrir 73o desde UTG y a lanzar faroles imprudentes “porque juegas con fichas de la casa”. ¿Cuál de los cuatro tipos de tilt es este?',
+    prompt: 'Acabas de ganar tres botes enormes seguidos y te sientes invencible, así que empiezas a abrir 73o desde UTG y a lanzar faroles imprudentes “porque juegas con fichas de la casa”. ¿Qué tipo de tilt es este?',
     options: {
       a: 'Tilt por perseguir pérdidas',
       b: 'Tilt del ganador',
       c: 'Tilt de venganza',
       d: 'Tilt por cansancio',
     },
-    explanation: 'El tilt no es solo enojo. Los cuatro tipos son: 1) tilt por bad beat (enojo con la suerte), 2) tilt por error (caer en espiral después de un error), 3) tilt por merecimiento (“estudié más, merezco ganar”) y 4) tilt del ganador (descuidarte después de una gran ganancia). Las fichas que ganaste hace una hora son tan reales como las que tenías al empezar.',
+    explanation: 'El tilt no es solo enojo. Cuatro ejemplos son: 1) tilt por bad beat (enojo con la suerte), 2) tilt por error (caer en espiral después de un error), 3) tilt por merecimiento (“estudié más, merezco ganar”) y 4) tilt del ganador (descuidarte después de una gran ganancia). Las fichas que ganaste hace una hora son tan reales como las que tenías al empezar.',
   },
   'c53-q8': {
     prompt: '¿Qué es una regla de stop-loss y por qué los jugadores ganadores la fijan antes de sentarse a jugar?',
@@ -306,9 +306,9 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       a: 'Una meta que termina la sesión solo después de recuperar las pérdidas',
       b: 'Un plan para volver a comprar fichas por más después de cada pérdida',
       c: 'Una garantía de que el bankroll no bajará del buy-in original',
-      d: 'Un límite previo para terminar una sesión perdedora o en mal estado',
+      d: 'Un límite de pérdidas fijado de antemano para saber cuándo parar',
     },
-    explanation: 'Decidir si dejar de jugar mientras estás enojado y vas perdiendo 3 buy-ins es muy difícil, porque una mente en tilt quiere “recuperarlo”. Fijar un stop-loss de 2-3 buy-ins antes de la sesión protege tu presupuesto.',
+    explanation: 'Decidir si dejar de jugar mientras estás enojado y vas perdiendo 3 buy-ins es muy difícil, porque una mente en tilt quiere “recuperarlo”. Fija un límite de pérdidas dentro de tu presupuesto antes de empezar. Para cuando lo alcances o antes si pierdes la concentración.',
   },
   'c53-q9': {
     prompt: '¿Qué incluye un calentamiento de cinco minutos antes de jugar tu primera mano?',
@@ -328,12 +328,12 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Tomar un descanso y terminar la sesión si no vuelve la concentración',
       d: 'Añadir mesas para tener menos tiempo de pensar en las pérdidas',
     },
-    explanation: 'Los jugadores fuertes ganan tanto con las malas horas que se saltan como con las buenas horas que juegan. Detectar el cansancio a tiempo y retirarte es parte de ganar.',
+    explanation: 'Pagar con prisa y sentir irritación son señales para tomar un descanso. Si no recuperas la concentración, termina la sesión.',
   },
 
   // Course 5.4 quiz
   'c54-q1': {
-    prompt: '¿Qué lista coincide mejor con la lista de control de la Lección 5.4.1 que repasas en cada mano?',
+    prompt: '¿Qué lista coincide mejor con la lista de control que repasas en cada mano?',
     options: {
       a: 'Buy-in, crupier, último ganador, ganancia de la sesión actual',
       b: 'Tamaño del bote, número de asiento, pérdidas previas, próximo nivel',
@@ -370,7 +370,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Solo las manos en las que la mesa causó un bad beat',
       d: 'Toda mano que habrías ganado si hubieras pagado',
     },
-    explanation: 'Revisar “mis AA perdieron contra KK” no te enseña nada nuevo, porque ya sabes que la jugaste bien. Anotar las 3-5 situaciones realmente confusas de cada sesión corrige errores reales rápidamente.',
+    explanation: 'Que AA haya perdido contra KK dice poco sobre tus decisiones. Anota 3-5 situaciones difíciles con el precio, los stacks y la acción para revisarlas.',
   },
   'c54-q5': {
     prompt: 'Mano de práctica: abres en el BTN (100BB) con Ks Qs y la BB (un calling station suelto) paga. El flop es Kd 8c 3s (bote = 18). Apuestas 6 (1/3 del bote) y la BB paga. El turn es 5d (bote = 30) y la BB pasa. Apuestas 20 (2/3 del bote) y la BB paga. El river es 2h (bote = 70) y la BB pasa. ¿Cuál es la mejor jugada en el river?',
@@ -381,18 +381,18 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       d: 'Apostar alrededor de 40-45 por valor',
     },
     explanation: 'Esta es una situación para una tercera apuesta por valor. El proyecto de diamantes falló, las manos con las que paga la BB están llenas de reyes peores y de 8-x, y una apuesta de alrededor del 60% del bote gana fichas contra un jugador suelto que paga.',
-    caption: 'Turn y river tranquilos contra una BB calling station suelta: KQ para una tercera apuesta por valor',
+    caption: 'Decisión en el river contra una BB calling station suelta: KQ para una tercera apuesta por valor',
   },
   'c54-q6': {
-    prompt: 'Mano de práctica: en el turn tienes Jh Th en 9h 4h 2c Ad (9 outs limpios de color, 19.6% de probabilidad exacta en el river). El bote es de 80 y un rival cerrado apuesta 80 (bote completo -> se necesita un 33.3% de equidad) y solo quedan 25 fichas detrás (casi sin probabilidades implícitas). ¿Cuál es la jugada disciplinada?',
+    prompt: 'Mano de práctica: en el turn tienes Jh Th en 9h 4h 2c Ad (9 outs limpios de color, 19.6% de probabilidad aproximada en el river). El bote es de 80 y un rival cerrado apuesta 80 (bote completo -> se necesita un 33.3% de equidad) y solo quedan 25 fichas detrás (casi sin probabilidades implícitas). ¿Cuál es la jugada disciplinada?',
     options: {
       a: 'Pagar solo por las probabilidades directas',
       b: 'Retirarte con el proyecto a este precio',
       c: 'Ir all-in como favorito si te pagan',
       d: 'Pagar porque el river garantiza cobrar 150 más',
     },
-    explanation: 'En el turn, usa la regla del 2 (18% aproximado / 19.6% exacto), no la regla del 4. Pagar un precio que necesita un 33.3% con un proyecto del 19.6% y casi sin fichas que ganar después pierde fichas con el tiempo, así que retírate.',
-    caption: 'Apuesta del tamaño del bote en el turn (se necesita 33.3%) contra 9 outs (19.6% exacto) y solo 25 fichas detrás',
+    explanation: 'En el turn, usa la regla del 2 (18% aproximado / 19.6% redondeado), no la regla del 4. Pagar un precio que necesita un 33.3% con un proyecto del 19.6% y casi sin fichas que ganar después pierde fichas con el tiempo, así que retírate.',
+    caption: 'Apuesta del tamaño del bote en el turn (se necesita 33.3%) contra 9 outs (19.6% redondeado) y solo 25 fichas detrás',
   },
   'c54-q7': {
     prompt: 'En el ejercicio de shove o retirada del curso, tienes 14 BB y eres el primero en entrar desde el cutoff con As 7d, con ante de ciega grande y sin presión de premios. ¿Qué jugada como primero en entrar encaja con ese modelo?',
@@ -402,7 +402,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Ir all-in como primer jugador en entrar',
       d: 'Pasar porque la ciega grande ya puso su ciega',
     },
-    explanation: 'Con 14BB en el cutoff y un ante de ciega grande, A7o es un shove rentable estándar. Tener un as hace menos probable que el BTN, la SB o la BB tengan AA, AK, AQ o AJ, y ganar las 2.5BB del centro hace crecer tu stack alrededor de un 18%.',
+    explanation: 'Con 14BB en el cutoff y un ante de ciega grande, este modelo de shove o retirada elige ir all-in con A7o. Su rentabilidad depende de los rangos con que paguen los rivales. Tener un as hace menos probable que el BTN, la SB o la BB tengan AA, AK, AQ o AJ, y ganar las 2.5BB del centro hace crecer tu stack alrededor de un 18%.',
     caption: 'Stack de torneo de 14BB con ante de ciega grande: todos se retiran hasta el cutoff con A7o',
   },
   'c54-q8': {
@@ -488,7 +488,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
       c: 'Limpear para que el as vea las cinco cartas comunitarias',
       d: 'Retirarte porque un as de distinto palo no puede formar color',
     },
-    explanation: 'Por debajo de 10BB con antes, necesitas ganar las fichas que ya están en el centro mientras tu all-in todavía puede hacer que los jugadores se retiren. Si esperas hasta tener 3BB, nadie se retirará ante tu shove.',
+    explanation: 'Con 9 BB puedes ganar las ciegas y el ante de inmediato. Si te igualan, tu as aún puede ganar en el showdown. Con solo 3 BB le das un precio mucho mejor a la ciega grande para igualar.',
     caption: 'Stack de 9BB con ante de ciega grande: todos se retiran hasta el hijack con A5o',
   },
   'ex5-q6': {
@@ -513,7 +513,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     caption: 'Stacks [45, 25, 22, 8], premios [50, 30, 20]: tú (22) contra el chip leader (45) -> equidad necesaria según ICM = 72.8%',
   },
   'ex5-q8': {
-    prompt: 'En una mesa final con 5 jugadores y enormes saltos de premio, un stack corto de 5BB estará en la ciega grande en la próxima mano. Tienes un stack mediano de 24BB en el cutoff con 8h 8c y el chip leader de 60BB abre desde UTG. ¿Qué sugiere el ICM aquí?',
+    prompt: 'En una mesa final con 5 jugadores y enormes saltos de premio, un stack corto de 5BB está en la ciega grande en esta mano. Tienes un stack mediano de 24BB en el cutoff con 8h 8c y el chip leader de 60BB abre desde UTG. ¿Qué sugiere el ICM aquí?',
     options: {
       a: 'Evitar un all-in marginal contra el stack que te cubre',
       b: 'Buscar un flip porque igual EV en fichas es igual EV en premios',
@@ -564,7 +564,7 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
     explanation: 'A nadie le deben una victoria en ninguna mano ni sesión. Las buenas decisiones rinden en promedio a lo largo de muchos miles de manos, y mantener la humildad aleja el tilt por merecimiento.',
   },
   'ex5-q13': {
-    prompt: 'Haces una revisión de cinco minutos después de jugar. ¿Qué hábito hace que tu póker mejore más rápido en 30 días?',
+    prompt: 'Haces una revisión de cinco minutos después de jugar. ¿Qué hábito te ayuda a identificar decisiones que puedes practicar en los próximos 30 días?',
     options: {
       a: 'Revisar solo las manos perdidas y anotar la mayor pérdida',
       b: 'Revisar solo las manos ganadas para repetir las mismas líneas',
@@ -650,12 +650,12 @@ export const QUESTIONS_ES_PHASE_5 = Object.freeze({
   'cap-q24': {
     prompt: '¿Qué conjunto de datos hace que un registro rápido de una mano sirva para reconstruir una decisión difícil en el river?',
     options: {
-      a: 'Límites/stacks, asientos, cartas, mesa completa, apuestas y lectura',
+      a: 'Límites/stacks, asientos, cartas, mesa completa, acciones, tamaños y lectura',
       b: 'Límites/stacks, asientos, mesa completa, resultado y total de sesión',
       c: 'Límites, asientos, bote final, última acción, ganador y hora',
       d: 'Límites/stacks, cartas, flop, primera apuesta, bote final y resultado',
     },
-    explanation: 'Una nota breve con los límites y los stacks, los asientos, una línea sobre el rival, tus cartas exactas, la mesa completa y cada tamaño de apuesta toma unos 15 segundos entre manos, y basta para que tú o un entrenador revisen la decisión después.',
+    explanation: 'Una nota breve con los límites y los stacks, los asientos, una línea sobre el rival, tus cartas exactas, la mesa completa y cada acción con su tamaño de apuesta toma unos 15 segundos entre manos, y basta para que tú o un entrenador revisen la decisión después.',
   },
   'cap-q25': {
     prompt: 'Revisión final de graduación: ¿qué conjunto de hábitos describe mejor una primera sesión real bien llevada?',

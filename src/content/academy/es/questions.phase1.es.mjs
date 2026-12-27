@@ -25,7 +25,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Gana el rival: las picas valen más que corazones y diamantes en Texas Hold’em',
       d: 'Bote repartido: el 4c de la mesa juega como quinta carta compartida',
     },
-    explanation: 'En Hold’em siempre formas la mejor mano de 5 cartas. Los dos jugadores tienen Ac-A-8d-8s, así que decide la quinta carta (el kicker): tu Kd le gana a Js. Los palos nunca rompen empates, y el 4c es más bajo que los dos kickers.',
+    explanation: 'En Hold’em siempre formas la mejor mano de 5 cartas. Cada jugador combina su as con Ac y usa 8d y 8s, así que decide la quinta carta (el kicker): tu Kd le gana a Js. Los palos nunca rompen empates, y el 4c es más bajo que los dos kickers.',
     caption: 'Los dos jugadores forman doble par (ases y ochos): compara la 5.ª carta',
   },
   'pl-2': {
@@ -36,13 +36,13 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'El botón del repartidor (asiento 4), porque controla la acción',
       d: 'La ciega pequeña (asiento 5): primer jugador activo a la izquierda del botón',
     },
-    explanation: 'El preflop empieza a la izquierda de la ciega grande (UTG), pero en cada calle después del flop (flop, turn, river) la acción empieza con el primer jugador activo a la izquierda del botón del repartidor, comenzando por la ciega pequeña. Por eso el botón actúa al final y ve primero lo que hacen todos los demás.',
+    explanation: 'El preflop empieza a la izquierda de la ciega grande (UTG), pero desde el flop en adelante (flop, turn, river) la acción empieza con el primer jugador activo a la izquierda del botón del repartidor, comenzando por la ciega pequeña. Por eso el botón actúa al final y ve primero lo que hacen todos los demás.',
     caption: 'Orden de acción 6-max después del flop: asiento 4 = BTN, asiento 5 = SB, asiento 6 = BB',
   },
   'pl-3': {
     prompt: 'En una partida en vivo de 1/3, un jugador apuesta 15 fichas. Sin decir nada, lanzas una sola ficha de 100 al otro lado de la línea. Según las reglas estándar de las salas, ¿cuál es tu acción obligatoria?',
     options: {
-      a: 'Un igualar de 15: una sola ficha grande sin declaración verbal es igualar',
+      a: 'Igualas 15 al poner una sola ficha de mayor valor sin anunciar una subida',
       b: 'Una subida a 100 porque empujaste 100 en fichas',
       c: 'Una subida mínima a 30 y el repartidor te da 70 de cambio',
       d: 'Una apuesta inválida que puedes retirar y repetir',
@@ -55,21 +55,21 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     options: {
       a: 'Entrar limpeando por 1BB para ver un flop barato y disimular tu mano',
       b: 'Retirarte porque KQ queda dominada fácilmente por manos con as',
-      c: 'Abrir subiendo (RFI) a unas 2.5BB-3BB para ganar las ciegas o crecer el bote en posición',
+      c: 'Abrir subiendo (RFI) a unas 2.5BB-3BB para ganar las ciegas o aumentar el bote en posición',
       d: 'Ir all-in por 100BB para negar equity de inmediato',
     },
-    explanation: 'Entrar limpeando renuncia a tu oportunidad de ganar las ciegas de inmediato, deja que la ciega grande vea un flop gratis y mantiene pequeño el bote cuando tienes una mano fuerte. Kh Qh en el botón es un claro abrir subiendo (RFI), y actúas al final después del flop.',
+    explanation: 'Si solo igualas, pierdes la oportunidad de llevarte las ciegas de inmediato y la ciega grande puede pasar para ver el flop. Con Kh Qh en el botón conviene abrir con una subida (RFI). Desde el flop actúas en último lugar.',
     caption: 'Todos se retiran hasta ti en el botón: 100BB efectivas',
   },
   'pl-5': {
-    prompt: 'En el turn tienes As 9s con Ks 7s 2d 4c (proyecto de color con 9 outs limpios). El bote es de 60 fichas y tu rival apuesta 30 fichas (medio bote). Con las probabilidades del bote (se necesita 25%) frente a la regla del 2 (18% aproximado / 19.6% exacto), ¿las probabilidades directas del bote justifican por sí solas igualar?',
+    prompt: 'En el turn tienes As 9s con Ks 7s 2d 4c (proyecto de color con 9 outs limpios). El bote es de 60 fichas y tu rival apuesta 30 fichas (medio bote). Con las probabilidades del bote (se necesita 25%) frente a la regla del 2 (18% aproximado / 19.6% redondeado), ¿las probabilidades directas del bote justifican por sí solas igualar?',
     options: {
       a: 'Sí: necesitas 25% de equity y un proyecto de 9 outs en el turn tiene 36%',
       b: 'Sí: igualar medio bote solo exige 15% de equity para no perder',
-      c: 'No: necesitas 25% de equity, y 9 outs con 1 carta por salir es solo cerca de 18% (19.6% exacto)',
+      c: 'No: necesitas 25% de equity, y 9 outs con 1 carta por salir es solo cerca de 18% (19.6% redondeado)',
       d: 'No: un proyecto de color solo tiene 4 outs limpios en el turn',
     },
-    explanation: 'Frente a una apuesta de medio bote (30 en 60), arriesgas 30 para ganar un bote final de 120, lo que exige 25% de equity. Con una sola carta por salir (el river), usa la regla del 2 (no la regla del 4): 9 x 2 = 18% (19.6% exacto). Las probabilidades directas no alcanzan, así que necesitarías probabilidades implícitas u outs vivos de sobrecartas para igualar.',
+    explanation: 'Frente a una apuesta de medio bote (30 en 60), arriesgas 30 para ganar un bote final de 120, lo que exige 25% de equity. Con una sola carta por salir (el river), usa la regla del 2 (no la regla del 4): 9 x 2 = 18% (19.6% redondeado). Las probabilidades directas no alcanzan, así que necesitarías probabilidades implícitas u outs vivos de sobrecartas para igualar.',
     caption: 'Apuesta de medio bote en el turn: igualas 30 para ganar 90 (bote total de 120)',
   },
   'pl-6': {
@@ -104,7 +104,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Solo tus dos cartas privadas',
       d: 'Solo las cinco cartas comunitarias',
     },
-    explanation: 'Eliges entre siete cartas: tus dos cartas privadas y las cinco cartas comunitarias. Tu mano siempre son las mejores cinco de ellas.',
+    explanation: 'Eliges entre siete cartas: tus dos cartas privadas y las cinco cartas comunitarias. Tu mano se forma con las cinco mejores.',
     caption: 'Forma tus mejores cinco cartas.',
   },
   'c11-q3': {
@@ -189,7 +189,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Apostar es solo después del flop y subir es solo preflop',
       d: 'Apostar fija una cantidad y subir duplica esa cantidad',
     },
-    explanation: 'En cualquier calle después del flop, el primer jugador que pone fichas hace una apuesta; quien la aumenta hace una subida. En el preflop, la ciega grande funciona como la primera apuesta viva, así que el primer aumento voluntario es una subida.',
+    explanation: 'En el flop, el turn o el river, el primer jugador que pone fichas hace una apuesta; quien la aumenta hace una subida. En el preflop, la ciega grande funciona como la primera apuesta viva, así que el primer aumento voluntario es una subida.',
   },
 
   // ─── Curso 1.2 ─────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Una escalera al as (Broadway)',
       d: 'Doble par con kicker de as',
     },
-    explanation: 'Cualquier full house le gana a cualquier color, y cualquier color le gana a cualquier escalera. De abajo hacia arriba: escalera, color, full house, póker, escalera de color, escalera real.',
+    explanation: 'Cualquier full house le gana a cualquier color, y cualquier color le gana a cualquier escalera. De abajo hacia arriba: escalera, color, full house, póker, escalera de color. La escalera real es la escalera de color más alta.',
   },
   'c12-q3': {
     prompt: 'En el showdown, el jugador A tiene 6h 6d y el jugador B tiene Ah Ks con una mesa de Ac Kh 6s Kc 6c. Compara las mejores cinco cartas de cada jugador. ¿Quién gana?',
@@ -276,7 +276,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Bote repartido con kicker de rey',
       d: 'Ganas tú con reyes y seises',
     },
-    explanation: 'En el póker no existe el "tres pares". Los dos jugadores usan los dos mejores pares (K-K-9-9) más un kicker. Tu 6h queda reducido a un kicker de 6, que pierde contra el kicker as del rival (K-K-9-9-A).',
+    explanation: 'En el póker no existe el "tres pares". Los dos jugadores usan los dos mejores pares (K-K-9-9) más un kicker. Tu mejor kicker es un 6, ya sea 6c o 6h, que pierde contra el kicker as del rival (K-K-9-9-A).',
     caption: 'Mesa con dos pares (reyes y nueves) contra tu par de seises',
   },
   'c12-q9': {
@@ -304,7 +304,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
 
   // ─── Curso 1.3 ─────────────────────────────────────────────────────────────
   'c11-q5': {
-    prompt: 'En una partida 1/2, tienes 160 fichas frente a ti. ¿Cuántas ciegas grandes (BB) es tu stack?',
+    prompt: 'En una partida 1/2, tienes 160 fichas frente a ti. ¿A cuántas ciegas grandes (BB) equivale tu stack?',
     options: {
       a: '160 BB',
       b: '80 BB',
@@ -332,7 +332,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Estimar por el número de fichas de la fila delantera',
       d: 'Usar la entrada original como stack actual',
     },
-    explanation: 'La mayoría de los jugadores apila las fichas en columnas de 20 y deja visibles al frente las fichas de mayor valor. No toques las fichas de otro jugador; si no puedes ver un stack con claridad, pide que lo cuenten.',
+    explanation: 'La mayoría de los jugadores apila las fichas en columnas de 20 y deja visibles al frente las fichas de mayor valor. No toques las fichas de otro jugador; si no puedes ver un stack con claridad, pide que dejen las fichas a la vista. En torneos, por lo general solo puedes pedir un recuento exacto si te enfrentas a un all-in.',
   },
   'c11-q10': {
     prompt: '¿Por qué un jugador totalmente nuevo debería ensayar la mecánica de las manos y el ritmo de las apuestas en partidas de Club Arena con créditos de juego antes de arriesgar algo en una sala en vivo?',
@@ -345,7 +345,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     explanation: 'Practicar con créditos de juego hace que el orden de las manos, el orden de turnos y el tamaño de las apuestas se sientan naturales, así que tu primera sesión en vivo se siente tranquila y familiar en lugar de abrumadora.',
   },
   'c13-q9': {
-    prompt: 'En una partida 1/2 de Hold’em sin límite, el jugador A apuesta 10 en el flop y el jugador B sube a 30 (un aumento de 20). ¿Cuál es el total mínimo legal de resubida para el jugador C?',
+    prompt: 'En una partida 1/2 de Hold’em sin límite, el jugador A apuesta 10 en el flop y el jugador B sube a 30 (un aumento de 20). ¿Cuál es el total mínimo de una resubida completa para el jugador C?',
     options: {
       a: '40 fichas',
       b: '60 fichas',
@@ -356,14 +356,14 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     caption: 'Apuesta 10 -> Subida a 30 (aumento = +20) -> ¿Resubida mínima = ?',
   },
   'c13-q10': {
-    prompt: 'En una partida de cash 2/5, todos te pasan en el flop. ¿Cuál es la apuesta mínima legal que puedes hacer?',
+    prompt: 'En una partida de cash sin límite 2/5, tienes fichas para una apuesta completa. Todos pasan hasta que te toca en el flop. ¿Cuál es la apuesta mínima legal que puedes hacer?',
     options: {
       a: '5 fichas',
       b: '2 fichas',
       c: '7 fichas',
       d: '10 fichas',
     },
-    explanation: 'En Hold’em sin límite, la apuesta de apertura mínima en cualquier calle después del flop es siempre una ciega grande (5 fichas en una partida 2/5), salvo que vayas all-in por menos fichas.',
+    explanation: 'En Hold’em sin límite, la apuesta de apertura mínima en el flop, el turn o el river es siempre una ciega grande (5 fichas en una partida 2/5), salvo que vayas all-in por menos fichas.',
   },
   'c13-q7': {
     prompt: 'El jugador A tiene 60 fichas, el jugador B tiene 200 fichas y el jugador C tiene 250 fichas. Los tres van all-in en el preflop. ¿Cómo se forman y se pagan el bote principal y el bote secundario?',
@@ -394,7 +394,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'En cash compras un asiento, y en torneo compras fichas retirables',
       d: 'En cash los stacks se reinician cada hora, y en torneo se mantienen',
     },
-    explanation: 'En una partida de cash las ciegas no cambian, cada ficha conserva su valor y puedes agregar fichas o cobrar entre manos. Los torneos usan ciegas y antes crecientes y siguen hasta que un jugador tiene todas las fichas.',
+    explanation: 'En una partida de cash las ciegas no cambian, cada ficha conserva su valor y puedes agregar fichas o cobrar entre manos. En la mayoría de los torneos las ciegas suben según un horario. Los premios se pagan según la estructura del torneo.',
   },
   'c11-q8': {
     prompt: 'En un torneo, ¿qué suele pasar con las ciegas a medida que avanza el evento?',
@@ -420,17 +420,17 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     caption: 'Orden estándar de asientos 6-max',
   },
   'c14-q2': {
-    prompt: '¿Qué asiento está justo a la derecha del botón del repartidor?',
+    prompt: 'En una mesa de seis jugadores, ¿qué asiento está justo a la derecha del botón del repartidor?',
     options: {
       a: 'Ciega pequeña (SB)',
       b: 'Ciega grande (BB)',
       c: 'Under the gun (UTG)',
       d: 'Cutoff (CO)',
     },
-    explanation: 'El cutoff (CO) se sienta un asiento a la derecha del botón; se llama así porque subir desde ahí "corta" (cuts off) la oportunidad del botón de subir primero. La ciega pequeña se sienta a la izquierda del botón.',
+    explanation: 'El cutoff (CO) se sienta un asiento a la derecha del botón. Si ambos siguen en la mano, el cutoff actúa justo antes que el botón. La ciega pequeña se sienta a la izquierda del botón.',
   },
   'c14-q3': {
-    prompt: 'En el preflop, under the gun (UTG) actúa primero y la ciega grande actúa al final. ¿Por qué cambia ese orden una vez repartido el flop?',
+    prompt: 'En una mesa de seis jugadores, under the gun (UTG) actúa primero y la ciega grande tiene el último turno de la primera vuelta preflop. ¿Por qué cambia ese orden una vez repartido el flop?',
     options: {
       a: 'El preflop empieza después de la ciega grande. Después del flop empieza a la izquierda del botón',
       b: 'La acción empieza después de la apuesta más alta en cada calle',
@@ -458,7 +458,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Ves actuar al rival antes de comprometer fichas',
       d: 'Tienes la primera oportunidad de apostar en cada calle',
     },
-    explanation: 'No puedes ver las cartas de tu rival, así que cada acción que toma es información útil. Actuar al final te deja ver si pasa o apuesta primero, así que tú también puedes pasar y ver la siguiente carta gratis, mantener el bote pequeño o apostar cuando parece débil.',
+    explanation: 'No puedes ver las cartas de tu rival, así que cada acción que toma es información útil. Si pasa en el flop, puedes pasar para ver el turn gratis o apostar. Si apuesta, conoces el precio antes de decidir.',
   },
   'c14-q6': {
     prompt: 'Estás fuera de posición (OOP) en la ciega grande contra el botón en el flop. ¿Por qué es más difícil jugar OOP con ganancia?',
@@ -468,7 +468,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Tu apuesta máxima está limitada por el bote',
       d: 'Debes igualar cuando el botón pasa detrás',
     },
-    explanation: 'Actuar primero en el flop, el turn y el river te obliga a comprometer fichas o mostrar debilidad sin saber qué hará tu rival. Por eso deberías jugar menos manos desde las ciegas y los asientos tempranos.',
+    explanation: 'Actuar primero en el flop, el turn y el river significa decidir si pasas o apuestas antes de ver qué hace tu rival. También puedes pasar con manos fuertes.',
   },
   'c14-q7': {
     prompt: 'A lo largo de muchos miles de manos de cash de seis jugadores, ¿qué asiento suele ganar más y qué asientos suelen perder fichas?',
@@ -482,14 +482,14 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     caption: 'Qué asientos ganan y cuáles pierden a lo largo de muchas manos',
   },
   'c14-q8': {
-    prompt: 'Si te retiraras en cada mano en la ciega grande, perderías 100 ciegas grandes por cada 100 manos ahí. ¿Cómo manejan la ciega grande los jugadores ganadores?',
+    prompt: 'Sin antes, si enfrentaras una subida en cada mano en la ciega grande y siempre te retiraras, perderías 100 ciegas grandes por cada 100 manos ahí. ¿Cómo manejan la ciega grande los jugadores ganadores?',
     options: {
       a: 'Igualan cada subida porque la ciega ya está invertida',
       b: 'Siguen jugando cuando continuar pierde menos que retirarse',
       c: 'Siguen jugando solo cuando la mano va por delante de los ases',
       d: 'Se retiran en cada mano para evitar cualquier pérdida extra',
     },
-    explanation: 'No necesitas ganar fichas en la ciega grande para ser un jugador ganador. Reducir esa pérdida de 100 ciegas grandes por cada 100 manos a 30 ahorra 70 ciegas grandes por cada 100 manos, que se suman directamente a tus resultados generales.',
+    explanation: 'No necesitas ganar fichas en la ciega grande para ser un jugador ganador. Reducir esa pérdida de 100 ciegas grandes por cada 100 manos a 30 ahorra 70 ciegas grandes por cada 100 manos, en esa posición.',
   },
   'c14-q9': {
     prompt: '¿Por qué deberías jugar menos manos, y más fuertes, en under the gun (UTG) que en el botón (BTN)?',
@@ -499,11 +499,11 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'UTG juega al final después del flop contra todos los que igualan',
       d: 'Más jugadores pueden entrar detrás de UTG, a menudo con posición',
     },
-    explanation: 'Con cinco jugadores detrás de ti en UTG en una mesa de seis, es más probable que alguien tenga una mano fuerte, y la mayoría de quienes igualen actuarán después de ti una vez repartido el flop. En el botón solo quedan la SB y la BB, y actúas al final después del flop si una de ellas iguala.',
+    explanation: 'Con cinco jugadores detrás de ti en UTG en una mesa de seis, es más probable que alguien tenga una mano fuerte, y los que igualen sin estar en las ciegas actuarán después de ti una vez repartido el flop. En el botón solo quedan la SB y la BB, y actúas al final después del flop si una de ellas iguala.',
     caption: 'Con seis jugadores, UTG tiene 5 jugadores por actuar; el BTN solo enfrenta a SB y BB',
   },
   'c14-q10': {
-    prompt: 'Recibes K♣ 9♠ (un rey y un nueve de distinto palo). En una partida 6-max estándar, ¿cómo cambia tu asiento la decisión correcta preflop cuando todos se retiran hasta ti?',
+    prompt: 'Recibes K♣ 9♠ (un rey y un nueve de distinto palo). En una partida 6-max estándar, ¿cómo cambia tu asiento la decisión correcta preflop si nadie ha entrado en el bote?',
     options: {
       a: 'Por lo general abrir en UTG y retirarte en el botón',
       b: 'Por lo general retirarte en UTG y abrir en el botón',
@@ -516,7 +516,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
 
   // ─── Examen de la Fase 1 ───────────────────────────────────────────────────
   'ex1-q1': {
-    prompt: 'En una partida 2/5, entras con 500 fichas y ganas un bote de 150 fichas. ¿Cuántas ciegas grandes (BB) es tu nuevo stack de 650 fichas?',
+    prompt: 'En una partida 2/5, entras con 500 fichas y obtienes una ganancia neta de 150 fichas. ¿A cuántas ciegas grandes (BB) equivale tu nuevo stack de 650 fichas?',
     options: {
       a: '65 BB',
       b: '100 BB',
@@ -578,11 +578,11 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Bote repartido con dieces y reyes',
       d: 'Gana el jugador B con una escalera al rey',
     },
-    explanation: 'Solo uno de los pares del jugador A quedó fuera de las mejores cinco (los sietes). Las mejores 5 cartas del jugador A son Ts-Th-8s-8d-Ks (doble par), que le ganan a Ts-Th-Ks-Jc-8d (un par) del jugador B. Haría falta una mesa con dos pares (por ejemplo, T-T-K-K) para dejar fuera tanto el 8 como el 7.',
+    explanation: 'Solo uno de los pares del jugador A quedó fuera de las mejores cinco (los sietes). Las mejores 5 cartas del jugador A son Ts-Th-8s-8d-Ks (doble par), que le ganan a Ts-Th-Ks-Jc-8d (un par) del jugador B. El rey de la mesa es el kicker que acompaña a los dieces y ochos.',
     caption: 'La mesa emparejó los dieces en el turn: revisa las dos manos con cuidado',
   },
   'ex1-q7': {
-    prompt: 'En un torneo de Hold’em, tres jugadores empatan por 100 fichas. Los jugadores empatados ocupan el asiento 2 (botón), el asiento 4 (ciega grande) y el asiento 6 (cutoff). ¿Qué jugador recibe la ficha sobrante?',
+    prompt: 'En un torneo de Hold’em, tres jugadores empatan por 100 fichas. Los jugadores empatados ocupan el asiento 2 (botón), el asiento 4 (ciega grande) y el asiento 6. ¿Qué jugador recibe la ficha sobrante?',
     options: {
       a: 'El asiento 2, el jugador con el botón del repartidor',
       b: 'El asiento 6, el último asiento empatado antes del botón',
@@ -590,7 +590,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       d: 'El asiento 4, el primer asiento empatado a la izquierda del botón',
     },
     explanation: 'Empieza justo a la izquierda del botón (asiento 2) y avanza en sentido horario: asiento 3 (no empatado) -> asiento 4 (BB, empatado). El asiento 4 recibe la ficha sobrante (34, mientras que los otros dos reciben 33 cada uno).',
-    caption: 'Reparto de 100 fichas entre 3: BTN (asiento 2), BB (asiento 4), CO (asiento 6)',
+    caption: 'Reparto de 100 fichas entre 3: BTN (asiento 2), BB (asiento 4), asiento 6',
   },
   'ex1-q8': {
     prompt: '¿Cuál de estas combinaciones de cinco cartas no es una escalera legal en Texas Hold’em?',
@@ -600,7 +600,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: '9-T-J-Q-K',
       d: 'T-J-Q-K-A',
     },
-    explanation: 'Los ases pueden jugar abajo (A-2-3-4-5) o arriba (T-J-Q-K-A), nunca en medio de una escalera. K-A-2-3-4 es simplemente carta alta as-rey.',
+    explanation: 'Los ases pueden jugar abajo (A-2-3-4-5) o arriba (T-J-Q-K-A), nunca en medio de una escalera. K-A-2-3-4 no forma una escalera.',
   },
   'ex1-q9': {
     prompt: 'En una partida 1/2, el jugador A apuesta 12 en el turn y el jugador B sube a 38 (un aumento de 26). El jugador C quiere hacer una resubida mínima legal. ¿Qué total exacto debe poner el jugador C?',
@@ -621,7 +621,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'C se lleva el bote principal de 120 y A el secundario de 140',
       d: 'A se lleva el bote principal de 120 y también el secundario de 140',
     },
-    explanation: 'El jugador A arriesgó 40, así que gana 40 de cada jugador (bote principal de 120). En el bote secundario de 140 (70 de cada uno, B y C), solo compiten B y C, y C le gana a B y se lleva el bote secundario de 140.',
+    explanation: 'El jugador A arriesgó 40, así que recibe 40 de cada rival y recupera sus 40 (bote principal de 120). En el bote secundario de 140 (70 de cada uno, B y C), solo compiten B y C, y C le gana a B y se lleva el bote secundario de 140.',
     caption: 'Bote principal = 120 (A,B,C) | Bote secundario = 140 (solo B,C) | Fuerza de la mano: A > C > B',
   },
   'ex1-q11': {
@@ -632,7 +632,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'UTG primero y el botón al final en la ronda inicial',
       d: 'El botón primero y la ciega grande al final en la ronda inicial',
     },
-    explanation: 'El preflop siempre empieza justo a la izquierda de la ciega grande (UTG) y avanza en sentido horario alrededor de la mesa, terminando en la ciega grande salvo que alguien resuba.',
+    explanation: 'El preflop siempre empieza justo a la izquierda de la ciega grande (UTG) y avanza en sentido horario alrededor de la mesa, hasta llegar a la ciega grande al final de la primera vuelta. Una subida puede devolver la acción a jugadores anteriores.',
     caption: 'Orden de acción preflop 9-max',
   },
   'ex1-q12': {
@@ -674,7 +674,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
       c: 'Puedes responder a la acción del rival en cada calle',
       d: 'Puedes mover el botón después de elegir un tamaño de apuesta',
     },
-    explanation: 'Actuar al final ayuda en las tres calles después del flop: controlas el tamaño del bote, puedes pasar para ver una carta gratis con un proyecto y tomas decisiones en el river después de ver lo que hizo tu rival.',
+    explanation: 'Actuar al final ayuda en el flop, el turn y el river: controlas el tamaño del bote, puedes pasar para ver una carta gratis con un proyecto y tomas decisiones en el river después de ver lo que hizo tu rival.',
   },
 
   // ─── Examen final (capstone), temas de la Fase 1 ───────────────────────────
@@ -701,7 +701,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     caption: 'La mesa muestra la escalera 2-3-4-5-6: ¿alguno de los jugadores puede superar la escalera al 6?',
   },
   'cap-q3': {
-    prompt: 'En una partida 1/3 de Hold’em sin límite, el jugador A apuesta 15 en el flop y el jugador B sube a 55 (un aumento de 40). ¿Cuál es el total mínimo legal de resubida para el jugador C?',
+    prompt: 'En una partida 1/3 de Hold’em sin límite, el jugador A apuesta 15 en el flop y el jugador B sube a 55 (un aumento de 40). ¿Cuál es el total mínimo de una resubida completa para el jugador C?',
     options: {
       a: '95 fichas en total',
       b: '80 fichas en total',
@@ -723,7 +723,7 @@ export const QUESTIONS_ES_PHASE_1 = Object.freeze({
     caption: 'Flop a 3 jugadores: BB, HJ y CO activos (BTN y SB retirados)',
   },
   'cap-q5': {
-    prompt: 'El jugador A tiene 50 fichas, el jugador B tiene 150 fichas y el jugador C tiene 300 fichas. Los tres van all-in en el preflop. Si el jugador A gana el showdown con ases, el jugador B tiene reyes y el jugador C tiene reinas, ¿cuántas fichas en total gana el jugador B?',
+    prompt: 'El jugador A tiene 50 fichas, el jugador B tiene 150 fichas y el jugador C tiene 300 fichas. Los tres van all-in en el preflop. Si el jugador A gana el showdown con ases, B queda segundo con reyes y C tercero con reinas, ¿cuántas fichas cobra B antes de descontar su inversión?',
     options: {
       a: '150 fichas',
       b: '200 fichas',

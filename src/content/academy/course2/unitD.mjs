@@ -83,7 +83,7 @@ export const UNIT_D_LESSONS = {
     beginnerTrap:
       'Believing you are fine because you are not angry. Winning tilt and tired tilt feel calm but still cost money.',
     proTip:
-      'Put your reset plan and your stop-loss on the same note. When one triggers, read both before your next hand.',
+      'Put your reset plan and your stop-loss on the same note. If you reach your stop-loss, end the session.',
     lingoSlugs: ['tilt', 'bad-beat', 'variance', 'suckout'],
     actionLinks: [
       { label: 'Open Tilt Guard', href: '/hub/training/tilt-guard' },
@@ -152,7 +152,7 @@ export const UNIT_D_LESSONS = {
     beginnerTrap:
       'Staying “until I am even” at the end of a losing night. That turns a session plan into chasing.',
     proTip:
-      'Note your energy from 1 to 5 at the start and end of each session in your log. After a month, you will know your best session length.',
+      'Note your energy from 1 to 5 at the start and end of each session in your log. After a month, look for a pattern in when your energy drops.',
     lingoSlugs: ['tilt', 'variance'],
     actionLinks: [
       { label: 'Open the Session Planner', href: '/tools/session-planner' },
@@ -210,7 +210,7 @@ export const UNIT_D_LESSONS = {
     keyTakeaways: [
       `A few fixed weekly blocks, such as ${ROUTINE_MINUTES} minutes in total, are easier to keep than long, rare sessions.`,
       'Pick one focus each week from your own hands and notes.',
-      'Practise and revisit topics; keep a short study log.',
+      'Practice and revisit topics; keep a short study log.',
     ],
     mythBuster: {
       myth: 'You need hours every day to improve.',
@@ -368,7 +368,7 @@ export const UNIT_D_LESSONS = {
     keyTakeaways: [
       'Set goals about actions you control, because results swing too much week to week.',
       'Keep poker money and time within limits you set, and never play with money you need.',
-      'No strategy guarantees profit. If play feels hard to control, call or text 1-800-MY-RESET in the United States.',
+      'No strategy guarantees profit. If play feels hard to control, call or text 1-800-MY-RESET (1-800-697-3738) in the United States.',
     ],
     mythBuster: {
       myth: 'Finishing a poker course means you will win.',
