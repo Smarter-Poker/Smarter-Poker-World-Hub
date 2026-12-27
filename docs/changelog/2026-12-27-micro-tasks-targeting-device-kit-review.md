@@ -60,3 +60,10 @@ made three short descriptions fail. `/diamonds-terms` already shipped 82
 characters while it was absent from the sitemap. The three descriptions
 now meet the 110-character floor, and the review-page law refuses a
 shorter one.
+
+`/hub/personal-assistant` was already at 850KB of first-party JS. The app
+shell preloads the Earn Diamonds feed on every page, and that preload
+imported `FEED_PATH` from `unifiedEarnFeed.mjs`, so every page downloaded
+the task-list helpers. After offer intelligence added fields to that
+module, the route measured 851KB and the mobile budget failed. The
+preload now imports the address from `feedPath.mjs` only.

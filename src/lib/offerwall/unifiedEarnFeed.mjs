@@ -27,7 +27,7 @@ export function formatRemainingClaimCountdown(remainingHours) {
   return `${hours}h ${mins}m`;
 }
 
-export const FEED_PATH = '/api/offerwall/feed';
+export { FEED_PATH } from './feedPath.mjs';
 export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
 export const VIEW_EVENT = 'view';

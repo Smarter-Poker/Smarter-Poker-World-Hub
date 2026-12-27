@@ -43,3 +43,12 @@ the law never measured it. Adding the three review routes to the sitemap
 without lengthening those descriptions failed `Safety: tests 2/2`. The
 descriptions now meet the 110-character floor, and the review-page law
 measures them.
+
+## Mobile JS budget
+
+`pages/_app.js` preloads the Earn Diamonds feed on every route. The
+preload imported `FEED_PATH` from `unifiedEarnFeed.mjs`, which also loads
+the offer helpers. `/hub/personal-assistant` was already at the 850KB
+ceiling. One more field on that module made the measured transfer 851KB.
+The preload now imports `feedPath.mjs` only, and a law refuses a preload
+that imports the task-list module again.
