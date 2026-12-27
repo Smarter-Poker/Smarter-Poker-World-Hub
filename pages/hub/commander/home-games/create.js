@@ -1642,7 +1642,6 @@ function SetupWizard({owner}) {
                         ]);
                       }
                     }}
-                    aria-pressed={formData.schedules_tournaments}
                     className={`w-12 h-6 rounded-full transition-colors ${formData.schedules_tournaments ? 'bg-[#22D3EE]' : 'bg-[#445E77]'}`}
                   >
                     <div
