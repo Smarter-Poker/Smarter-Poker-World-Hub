@@ -14,6 +14,8 @@
  */
 
 import { reviewedTask } from '../reviewedTasks.mjs';
+import { publishableTask } from '../campaignScreen.mjs';
+import { dedupeOffersByReliability } from '../campaignIdentity.mjs';
 import { appImagePath } from '../appArt.mjs';
 import { clientIp } from '../crypto.mjs';
 import { microTaskArtSrc } from '../microTaskArt.mjs';
@@ -977,8 +979,8 @@ export async function buildOfferFeed({
 
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
-  const approved = reviewedOnly ? new Set(catalogRows.filter(reviewedTask).map(row => row.id)) : null;
-  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const approved = reviewedOnly ? new Set(catalogRows.filter((row) => publishableTask(row)).map(row => row.id)) : null;
+  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -1035,6 +1037,7 @@ export async function buildOfferFeed({
   for (const liveOffer of loaded.offers) {
     if (!liveOffer) continue;
     if (approved && !['smarter', 'smarterpoker'].includes(liveOffer.provider)) continue;
+    if (reviewedOnly && !['smarter', 'smarterpoker'].includes(liveOffer.provider) && !publishableTask(liveOffer)) continue;
     const prev = byExactId.get(liveOffer.id);
     if (!prev || (liveOffer.payoutDiamonds || 0) >= (prev.payoutDiamonds || 0)) {
       byExactId.set(liveOffer.id, liveOffer);
@@ -1061,7 +1064,9 @@ export async function buildOfferFeed({
   const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
 
   const unpaidDropped = dropHiddenHostedWalls(
-    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), playerRatings),
+    reviewedOnly
+      ? dedupeOffersByReliability(dropUnpaidOffers(unioned, env))
+      : dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), playerRatings),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(

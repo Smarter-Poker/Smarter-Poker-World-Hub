@@ -12,6 +12,7 @@ import { ensureOfferwallAdaptersLoaded, getOfferwallAdapter } from './adapters/i
 import { clearSharedFeedCaches, offerOpenIn, PARTNER_ENDED_REASON } from './feedIntelligence.mjs';
 import { CATALOG_COUNTRY } from './engine/registry.mjs';
 import { reviewedTask } from './reviewedTasks.mjs';
+import { publishableTask, screenCampaign } from './campaignScreen.mjs';
 import { rawOfferId } from './listedTerms.mjs';
 
 export const ASK_MS = 1200;
@@ -46,7 +47,7 @@ async function askPartner(provider, offerId, { env, fetchImpl, now }) {
 
 async function readRow(supabase, id) {
   try {
-    const { data, error } = await supabase.from('micro_task_offers').select('id, provider, offer_id, title, category, description, requirements, payout_diamonds, milestones, tracking_url, status, hidden_reason, geo').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('micro_task_offers').select('id, provider, offer_id, title, category, description, requirements, payout_diamonds, milestones, tracking_url, status, hidden_reason, geo, devices').eq('id', id).maybeSingle();
     return error ? null : data || null;
   } catch {
     return null;
@@ -80,8 +81,12 @@ export async function taskStanding(supabase, { provider: rawProvider, offerId: r
   if (!provider || !offerId || offerId === 'wall' || provider === 'smarterpoker' || provider === 'smarter') return 'open';
   const id = `${provider}:${offerId}`;
   const row = await readRow(supabase, id);
+  if (row) {
+    const decision = screenCampaign(row, { country });
+    if (!decision.publish && decision.state !== 'review' && decision.state !== 'closed') return 'ended';
+  }
   if (review) {
-    if (!reviewedTask(row) || row.id !== id) return 'ended';
+    if (!row || !publishableTask(row, { country }) || !reviewedTask(row) || row.id !== id) return 'ended';
     if (review !== 'start') {
       await ensureOfferwallAdaptersLoaded();
       if (!review(row)) return 'ended';
