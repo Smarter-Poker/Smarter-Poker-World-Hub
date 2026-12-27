@@ -168,6 +168,8 @@ export default function TaskSheet({
               {inProgress.claimSubmitted
                 ? `. Ticket ${inProgress.ticket || 'Recorded'}${inProgress.ticketStatusWords ? ` · ${inProgress.ticketStatusWords}` : ''}`
                 : ''}
+              {inProgress.creditedDiamonds > 0 ? ` Credited ${inProgress.creditedDiamonds.toLocaleString()} Diamonds.` : ''}
+              {inProgress.timeLeftWords ? ` ${inProgress.timeLeftWords}.` : ''}
             </p>
           ) : null}
           <TaskGoals milestones={offer.milestones} />

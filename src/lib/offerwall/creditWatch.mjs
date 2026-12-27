@@ -14,6 +14,7 @@ export const CREDIT_TYPES = Object.freeze([
   'player_profile_survey',
   'micro_task_streak_3',
   'micro_task_streak_7',
+  'micro_task_streak_day',
 ]);
 
 export const CREDIT_WATCH_MS = 30_000;

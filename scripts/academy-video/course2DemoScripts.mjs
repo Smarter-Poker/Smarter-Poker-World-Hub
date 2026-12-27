@@ -150,8 +150,8 @@ const AUTHORED = {
     'The flop comes king, eight, three. Board cards cannot be in a hand, so 77 combos remain.',
     'El flop es rey, ocho, tres. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.', 5),
     f('Each Action Is A Filter', [{ type: 'cards', groups: [{ label: 'Turn', cards: ['Ks', '8h', '3d', 'Tc'], hi: [3] }] }, { type: 'stat', items: [{ label: 'Bets flop and turn', value: '27 combos', tone: 'ice' }] }],
-    'They bet the flop and the turn only with top pair or better: 27 combos left.',
-    'Apuesta flop y turn solo con top pair o mejor: quedan 27 combos.', 5),
+    'Require top pair or better on each street. Tens check the flop, leaving twenty-seven combinations.',
+    'Exige pareja máxima o mejor en cada calle. Los dieces pasan en el flop. Quedan 27 combinaciones.', 5),
     f('Keep The Range Honest', [{ type: 'list', items: ['Keep the whole group', 'Weak read: remove less'], done: 2 }],
     'Never shrink a range to one hand. Compare your hand to the whole group.',
     'Nunca reduzcas un rango a una sola mano. Compara tu mano con todo el grupo.'),
@@ -237,9 +237,9 @@ const AUTHORED = {
     'Horas después, 30,000 en 1,000/2,000 con ante de 2,000 son 15 ciegas grandes, una M de 6.', 5),
     f('Late: Push Or Fold', [{ type: 'stat', items: [
       { label: '12,000 at 2,000/4,000', value: '3 big blinds', tone: 'red' }, { label: 'M', value: '1.2', tone: 'red' }] }],
-    'Below about 15 big blinds, most decisions become all in or fold.',
-    'Por debajo de unas 15 ciegas grandes, casi todas las decisiones son all in o fold.', 5),
-    f('Measure In Big Blinds', [{ type: 'list', items: ['Early: play like a cash game', 'Middle: open wider from late seats', 'Late: all in or fold'], done: 3 }],
+    'With three big blinds, look for a chance to shove first.',
+    'Con tres ciegas grandes, busca una oportunidad de ir all in primero.', 5),
+    f('Measure In Big Blinds', [{ type: 'list', items: ['Early: play like a cash game', 'Middle: open wider from late seats', 'Short: consider shoving'], done: 3 }],
     'Measure your stack in big blinds, not chips, at every level.',
     'Mide tu stack en ciegas grandes, no en fichas, en cada nivel.'),
   ],
@@ -302,8 +302,8 @@ const AUTHORED = {
 
   'c2-pot-sized-raise': [
     f('Count The Call First', [{ type: 'formula', lines: ['Blinds 1/2: pot 3, bet faced 2', 'Call 2: pot 5', 'Raise 5 more: raise to 7'] }],
-    'At 1/2, first in: call 2 to make the pot 5, then raise 5 more. Raise to 7.',
-    'En 1/2, primero en actuar: paga 2 y el bote es 5, luego sube 5 más. Sube a 7.', 5),
+    'At 1/2, first in: count 2 for the call to make the pot 5, then raise 5 more. Raise to 7.',
+    'En 1/2, primero en actuar: cuenta 2 para igualar y el bote es 5, luego sube 5 más. Sube a 7.', 5),
     f('On The Flop', [{ type: 'formula', lines: ['Pot 20, opponent bets 20', 'Your call: pot 60', 'Largest raise: to 80'] }],
     'Pot 20, an opponent bets 20. Your call makes 60, so the largest raise is to 80.',
     'Bote de 20 y el rival apuesta 20. Tu call deja 60, así que la subida máxima es a 80.', 5),
@@ -313,8 +313,8 @@ const AUTHORED = {
     f('Count The Outs With 45 Unseen', [{ type: 'bars', items: [
       { label: 'On the turn', value: 28.9, max: 50, display: '28.9%', tone: 'cyan' },
       { label: 'By the river', value: 49.9, max: 50, display: '49.9%', tone: 'ice' }] }],
-    'With 45 unseen cards, you hit on the turn 28.9% of the time and by the river 49.9%.',
-    'Con 45 cartas no vistas, ligas en el turn el 28.9% de las veces y al river el 49.9%.', 5),
+    'You hit one of these thirteen cards on the turn 28.9% of the time and by the river 49.9%.',
+    'Ligas una de estas trece cartas en el turn el 28.9% de las veces y al river el 49.9%.', 5),
   ],
 
   'c2-tilt-reset-plan': [
@@ -333,7 +333,7 @@ const AUTHORED = {
   ],
 
   'c2-session-plan': [
-    f('Plan The Session First', [{ type: 'list', items: ['Stop time set before you sit', 'Short break each hour', 'End early after two bad breaks'], done: 3 }],
+    f('Plan The Session First', [{ type: 'list', items: ['Stop time set before you sit', 'Short break each hour', 'Stop when focus slips'], done: 3 }],
     'Pick a stop time before you sit down, and keep it even when you are winning.',
     'Elige la hora de parar antes de sentarte, y cúmplela aunque vayas ganando.'),
     f('A Three-Hour Plan', [{ type: 'bars', items: [
@@ -345,7 +345,7 @@ const AUTHORED = {
     f('Second Break Check', [{ type: 'stat', items: [{ label: 'Missed two easy folds', value: 'End early', tone: 'red' }] }],
     'At the second break you notice two missed easy folds, so you end early.',
     'En el segundo descanso notas dos folds fáciles que no hiciste, así que terminas antes.'),
-    f('Your Body Is Preparation', [{ type: 'list', items: ['Sleep first', 'Eat and keep water nearby', 'Alcohol: play less'], done: 3 }],
+    f('Your Body Is Preparation', [{ type: 'list', items: ['Sleep first', 'Eat and keep water nearby', 'Skip play after drinking'], done: 3 }],
     'Sleep, food and movement are part of your preparation, like your bankroll.',
     'Dormir, comer y moverte forman parte de tu preparación, igual que tu bankroll.'),
   ],
@@ -396,9 +396,9 @@ const AUTHORED = {
     f('Play Responsibly', [{ type: 'list', items: ['Only money set aside for poker', 'Time limits as well as money limits', 'Never borrow to play'], done: 3 }],
     'Play only with money set aside for poker, and set time limits too.',
     'Juega solo con dinero reservado para el póker, y fija también límites de tiempo.'),
-    f('Help Is Free', [{ type: 'stat', items: [{ label: 'United States, 24 hours a day', value: '1-800-GAMBLER', tone: 'cyan' }] }],
-    'If play becomes a problem, talk to someone. In the United States, call 1-800-GAMBLER.',
-    'Si el juego se vuelve un problema, habla con alguien. En Estados Unidos, llama al 1-800-GAMBLER.', 5),
+    f('Help Is Free', [{ type: 'stat', items: [{ label: 'United States, 24 hours a day', value: '1-800-MY-RESET', tone: 'cyan' }] }],
+    'In the United States, call or text one eight hundred, six nine seven, three seven three eight.',
+    'Si el juego se vuelve un problema, habla con alguien. En Estados Unidos, llama al 1-800-MY-RESET.', 5),
   ],
 };
 

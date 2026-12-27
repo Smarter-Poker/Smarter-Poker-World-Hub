@@ -36,7 +36,7 @@ export const UNIT_B_LESSONS = {
     summary:
       'Start with every hand an opponent could hold for their first action, then remove the hands that would not take each later action. Count what is left in combos.',
     workedExample:
-      `A tight player raises first from early position. Their range of ${PRE_COMBOS} combos becomes ${FLOP_COMBOS} once the flop shows K♠ 8♥ 3♦, and if they bet the flop and turn only with top pair or better, ${TWO_BARREL_COMBOS} combos remain.`,
+      `A tight player raises first from early position. Their range of ${PRE_COMBOS} combos becomes ${FLOP_COMBOS} once the flop shows K♠ 8♥ 3♦, and if they need at least top pair on each street to bet twice, ${TWO_BARREL_COMBOS} combos remain.`,
     durationMin: 9,
     sections: [
       {
@@ -59,12 +59,12 @@ export const UNIT_B_LESSONS = {
         heading: 'Remove What the Actions Make Unlikely',
         paragraphs: [
           'Each action is a filter. Ask yourself which hands in this range would make this exact action, at this size, against you.',
-          `Suppose this player bets the flop and bets again when the turn is 10♣, and you have seen them do that only with top pair or better. The hands left are sets of kings and eights, aces, and the king hands ace-king and suited king-queen: ${TWO_BARREL_COMBOS} combos. Middle pairs such as queens and nines would more often check the turn.`,
+          `Suppose they bet the flop and the 10♣ turn only with hands that had at least top pair on both streets. Pocket tens made a set on the turn but would have checked the flop. Keep sets of kings and eights, pocket aces, ace-king and suited king-queen. That leaves ${TWO_BARREL_COMBOS} combos before counting your own cards.`,
         ],
         bullets: [
-          'A fold removes a range entirely. A call usually removes the strongest hands, which would often raise, and the weakest, which would fold.',
+          'A fold ends that player’s part in the hand. A call can make the hands they usually raise or fold less likely. Leave room for slow plays.',
           'A raise usually keeps strong hands and some draws or bluffs. Which ones depends on the player.',
-          'Use what you know about this player. A habit you have actually seen beats a general rule.',
+          'Look for repeated patterns in similar spots. Treat isolated examples cautiously.',
         ],
       },
       {
@@ -127,7 +127,7 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'Blockers Remove Combos',
         paragraphs: [
-          `When you hold an ace, only three aces are left for everyone else. Pocket aces drop from 6 combos to ${AA_WITH_ACE}, and ace-king drops from 16 to ${AK_WITH_ACE}.`,
+          `If just one ace is visible, pocket aces drop from 6 combos to ${AA_WITH_ACE} and ace-king from 16 to ${AK_WITH_ACE}. Now look at A♥ K♦. You also block a king. Only three aces and three kings remain.`,
           `Hold A♥ K♦ against a range of aces, kings, queens and ace-king and the range shrinks from ${BLOCK_FULL} combos to ${BLOCK_WITH_AK}. Queens keep all 6 combos, so they now make up a larger share of what is left.`,
         ],
         cards: { hero: ['Ah', 'Kd'] },
@@ -140,12 +140,12 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'Using Blockers in Decisions',
         bullets: [
-          'Calling: a card that blocks the hands that beat you, such as an ace when you fear aces, makes a call a little better.',
-          'Bluffing: a card that blocks your opponent’s strongest calls, such as the ace of a suit when a flush could be completed, makes a bluff a little better.',
-          'Value betting: a card that blocks the hands that would call you, such as holding a king when you want an opponent with a king to call, makes a value bet a little worse.',
+          'Calling: blocking likely value hands can help a call if you leave enough bluffs available.',
+          'Bluffing: when three hearts are on an unpaired board, the ace of hearts rules out opposing ace-high flushes. Consider whether your hand blocks folds too.',
+          'Value betting: holding a king leaves fewer kings for opponents. If you hope a weaker king will call, that reduces your potential customers.',
         ],
         paragraphs: [
-          'Blockers shift the odds slightly. They help break close decisions, but they never turn a clear fold into a call by themselves.',
+          'Blockers can matter a lot in narrow ranges. Weigh the hands they remove against the price.',
         ],
       },
     ],
@@ -189,7 +189,7 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'What Works Everywhere: Betting Patterns',
         paragraphs: [
-          'Every player shows you their range through their actions and their sizes. This is the information you get in every hand, live or online, and it is the most reliable.',
+          'Compare each bet size with the cards you see at showdown. Look for patterns across similar hands before you use a read to make a close decision. One example can be misleading.',
         ],
         bullets: [
           'Does this player bet bigger with strong hands and smaller with weak ones?',
@@ -212,12 +212,12 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'Online Tables: Timing and Settings',
         paragraphs: [
-          'Online there are no faces. You have bet sizes, timing and patterns over many hands.',
+          'Online you can usually observe bet sizes, timing and patterns across hands, even without seeing the players.',
         ],
         bullets: [
           'A very fast check or call can come from pre-selected buttons, so treat timing as a weak clue.',
           'A long pause followed by a big bet can mean a hard decision or a deliberate show. It depends on the player.',
-          'Players who play many tables at once tend to play a simpler, more standard strategy.',
+          'Someone playing multiple tables may pause because another table needs attention. Timing alone tells you little about their cards.',
         ],
       },
     ],
@@ -263,25 +263,25 @@ export const UNIT_B_LESSONS = {
         bullets: [
           'VPIP: the share of hands in which a player chooses to put money in before the flop. Posting a blind does not count. You met it in Course 1.',
           'PFR, short for preflop raise: the share of hands a player raises before the flop.',
-          '3-bet percentage: how often a player re-raises before the flop when they have the chance.',
+          'Preflop 3-bet percentage measures how often a player makes the first re-raise when given that opportunity.',
         ],
         paragraphs: [
-          'The gap between VPIP and PFR matters. A player at 45% VPIP and 5% PFR calls far more than they raise: a loose, passive player. A player at 22% VPIP and 18% PFR raises most hands they play: a tight, aggressive player.',
+          'Compare three preflop numbers. VPIP counts voluntary entries. PFR counts raises. A 3-bet is the first re-raise. At a full table, 45% VPIP and 5% PFR suggest loose, passive play. At 22% and 18%, the player raises most hands they enter.',
         ],
       },
       {
         heading: 'Numbers Need Enough Hands',
         paragraphs: [
-          'A statistic from a few hands mostly measures luck: which cards the player happened to get.',
+          'Small samples can be noisy. This rough margin assumes independent chances and a stable rate. It can be unreliable for rare actions in small samples.',
         ],
         mathBox: {
           formula: 'Margin (95%) ≈ 1.96 × √(share × (1 − share) ÷ chances)',
-          inputs: 'VPIP 30% over 50 and 500 hands; 3-bet 8% over 30 and 300 chances',
+          inputs: 'Assumed rates: 30% VPIP over 50 and 500 hands, 8% 3-bets over 30 and 300 chances',
           result: `VPIP: about ±${VPIP_50} points after 50 hands, ±${VPIP_500} after 500. 3-bet: about ±${TB_30} points after 30 chances, ±${TB_300} after 300.`,
         },
         bullets: [
-          'VPIP and PFR settle quickly, because every hand is a chance.',
-          '3-bet percentage needs many more hands, because a player only gets a chance to re-raise when someone raises first.',
+          'VPIP and PFR usually have more observations than 3-bets.',
+          'A 3-bet needs an earlier raise and a chance to re-raise.',
         ],
       },
       {
@@ -322,14 +322,14 @@ export const UNIT_B_LESSONS = {
       options: ['Too few chances to know yet', 'They never re-raise'],
       answerIndex: 0,
       explanation: 'In 20 hands they may have had only a few chances to re-raise. The number is mostly noise.',
-      retryExample: 'Even after 30 chances, an 8% 3-bet figure carries a margin of about ±' + TB_30 + ' points.',
+      retryExample: 'At an assumed 8% rate over 30 chances, the rough margin is ±' + TB_30 + ' points.',
     },
   },
 
   'c2-regulars-and-recreational': {
     headline: 'Adjust to Regulars and Recreational Players',
     summary:
-      'Recreational players usually call too much and bluff in patterns; regulars play more solidly. Make your biggest adjustments against the players who make the biggest mistakes.',
+      'Watch how often opponents call, raise and fold. Make your biggest adjustments when you have strong evidence of a repeated mistake.',
     workedExample:
       'A recreational player limps and calls a lot. You raise your strong hands to isolate them and bet for value on later streets. Against a solid regular in the same spot, you play closer to the standard strategy from Course 1.',
     durationMin: 8,
@@ -337,47 +337,47 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'Two Broad Types',
         bullets: [
-          'Recreational players play for fun. Many play too many hands, call too often and size bets by how strong they feel. Typical numbers: high VPIP, low PFR.',
-          'Regulars play often and study. They raise more of the hands they play, fold weak hands and adjust to you. Typical numbers: VPIP and PFR close together.',
+          'Recreational players play for fun. Some enter many pots by calling. Over a large sample, a high VPIP and low PFR can point to that habit.',
+          'Regulars play frequently. Some raise most hands they enter. Their VPIP and PFR will be close, but these numbers cannot tell you how often they visit.',
         ],
         paragraphs: [
-          'Most players sit somewhere between, so use these as starting points and update with what you see.',
+          'A regular can also play for fun. Use the betting patterns you see to guide your decisions.',
         ],
       },
       {
         heading: 'Against Recreational Players',
         bullets: [
-          'Value bet more often and a little bigger with good hands. They pay off too often.',
+          'Try a larger value bet when weaker hands will still call at that price.',
           'Bluff less. A player who does not like to fold makes bluffs expensive.',
-          'Raise to isolate them when they limp, so you play them alone with position.',
-          'Keep the game friendly. A relaxed recreational player stays at the table.',
+          'With a strong hand in position, raise over a loose limp to try to play heads-up.',
+          'Keep the game friendly. Show the same respect to everyone at the table.',
         ],
-        paragraphs: ['Their mistakes are mostly about calling, so your adjustments are mostly about value.'],
+        paragraphs: ['When a player calls too often, focus on getting value from weaker hands.'],
       },
       {
         heading: 'Against Regulars',
         bullets: [
-          'Avoid long battles of re-raises for pride. Your edge against them is smaller.',
+          'Avoid re-raising just to win a personal battle. Give each raise a purpose.',
           'Expect them to defend their blinds and to notice if you steal too often.',
-          'Look for their habits too. Many regulars fold too often to raises on the turn or river, or bluff too little.',
-          'When a table is full of regulars, the softest choice is often a different table.',
+          'Check your notes. Does this opponent fold too often to turn raises or rarely bluff the river?',
+          'Choose a table where you feel comfortable and the stakes fit your limits.',
         ],
-        paragraphs: ['Regulars adjust to you, so a simple, solid plan loses less to them than a fancy one.'],
+        paragraphs: ['Start with a sound plan. An observant opponent can adjust when you repeat a play.'],
       },
     ],
     keyTakeaways: [
-      'Recreational players usually call too much: value bet more, bluff less, isolate their limps.',
-      'Regulars make fewer mistakes: play closer to standard and avoid ego battles.',
-      'Seek out games and seats where recreational players act before you.',
+      'Against frequent callers, bluff less and bet for value more often.',
+      'Stay close to your usual strategy until you spot a pattern.',
+      'Position helps you see what an opponent does before you act after the flop.',
     ],
     mythBuster: {
       myth: 'To beat weak players you need fancy bluffs.',
-      truth: 'Their main mistake is calling too much. Simple value betting earns the most from that.',
+      truth: 'Against a player who calls too much, simple value bets often work well.',
     },
     beginnerTrap:
       'Treating every player the same way, or spending your energy trying to outplay the best regular at the table.',
     proTip:
-      'When a recreational player sits down, notice which seat they take. If you can move to act after them, ask for the seat change.',
+      'Watch one opponent for an orbit. Record a bet size and any hand shown.',
     lingoSlugs: ['fish', 'shark', 'isolation-raise', 'value-bet', 'exploitative-play'],
     quickCheck: {
       prompt: 'A recreational player who rarely folds calls your flop bet. You missed the turn and hold nothing. What is usually best?',

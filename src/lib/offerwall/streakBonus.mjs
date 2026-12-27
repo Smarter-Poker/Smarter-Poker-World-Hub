@@ -6,11 +6,28 @@
  * A streak day is an America/Chicago day with at least one partner-paid credit.
  * A large reward that is held was still reported by the partner that day, so it
  * counts. A screen-out consolation is house money and does not extend a streak.
+ * A credit with fraud flags does not count, and a streak bonus is not paid
+ * while any counted day of the run carries fraud flags.
+ *
+ * Amounts, funded from house margin, never from a partner postback:
+ *   5 Diamonds on each consecutive verified day from day 2
+ *     (at most 5 a day, at most 35 in any seven Chicago days)
+ *   50 Diamonds when the streak reaches 3 days
+ *   150 Diamonds when the streak reaches 7 days
+ * Each award is written to offerwall_ledger as kind streak_bonus.
  */
 export const STREAK_BONUSES = Object.freeze([
   Object.freeze({ days: 3, diamonds: 50, actionKey: 'micro_task_streak_3' }),
   Object.freeze({ days: 7, diamonds: 150, actionKey: 'micro_task_streak_7' }),
 ]);
+
+export const STREAK_DAILY = Object.freeze({
+  fromDay: 2,
+  diamonds: 5,
+  actionKey: 'micro_task_streak_day',
+  capPerDay: 5,
+  capPerWeek: 35,
+});
 
 const HISTORY_DAYS = 45;
 const HISTORY_ROWS = 1000;
@@ -24,12 +41,24 @@ function dayBefore(day) {
   return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
+function fraudHeld(row) {
+  const flags = row?.fraud_flags;
+  return Array.isArray(flags) ? flags.length > 0 : Boolean(flags && typeof flags === 'object' && Object.keys(flags).length);
+}
+
+function verifiedCredit(row) {
+  if (String(row?.kind || 'credit').trim().toLowerCase() !== 'credit') return false;
+  if (!['credited', 'held'].includes(String(row?.status || '').trim().toLowerCase())) return false;
+  if (fraudHeld(row)) return false;
+  return true;
+}
+
 export function computeStreak(ledgerRows = [], now = Date.now()) {
   const days = new Set();
   let earnedTodayCount = 0;
   const today = chicagoDay(now);
   for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
-    if (!['credited', 'held'].includes(String(row?.status || '').trim().toLowerCase())) continue;
+    if (!verifiedCredit(row)) continue;
     const at = Date.parse(row?.created_at || '');
     if (!Number.isFinite(at)) continue;
     const day = chicagoDay(at);
@@ -44,14 +73,53 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
     startDay = cursor;
     cursor = dayBefore(cursor);
   }
-  const next = STREAK_BONUSES.find((bonus) => bonus.days > currentDays) || null;
+  const nextMilestone = STREAK_BONUSES.find((bonus) => bonus.days > currentDays) || null;
+  const nextDaily = currentDays + (days.has(today) ? 0 : 1) >= STREAK_DAILY.fromDay - 1
+    ? STREAK_DAILY.diamonds
+    : 0;
+  const next = nextMilestone;
   return {
     currentDays,
     startDay,
     earnedTodayCount,
     nextMilestoneDays: next ? next.days : null,
     nextBonusDiamonds: next ? next.diamonds : 0,
+    nextDailyDiamonds: currentDays >= 1 ? STREAK_DAILY.diamonds : 0,
+    dailyBonusDiamonds: STREAK_DAILY.diamonds,
+    dailyCapDiamonds: STREAK_DAILY.capPerDay,
+    weeklyDailyCapDiamonds: STREAK_DAILY.capPerWeek,
+    nextDailyHint: nextDaily,
   };
+}
+
+async function recordLedger(supabase, { userId, actionKey, diamonds, day, runStart }) {
+  const reference = `${actionKey}:${userId}:${actionKey === STREAK_DAILY.actionKey ? day : runStart}`;
+  const { error } = await supabase.from('offerwall_ledger').insert({
+    provider: 'smarterpoker',
+    transaction_id: reference,
+    reference_id: reference,
+    user_id: userId,
+    kind: 'streak_bonus',
+    status: 'credited',
+    diamonds,
+    payout_usd: 0,
+    raw_payload: { source: 'earn_diamonds_streak', action_key: actionKey, streak_start: runStart, day },
+  });
+  if (error && error.code !== '23505') throw new Error(`streak ledger not written: ${error.message}`);
+}
+
+async function awardOnce(supabase, { userId, actionKey, reference, diamonds, metadata }) {
+  const { data: award, error: awardError } = await supabase.rpc('award_diamonds_v2', {
+    p_user_id: userId,
+    p_action_key: actionKey,
+    p_reference_id: reference,
+    p_target_id: null,
+    p_metadata: metadata,
+  });
+  if (awardError) throw new Error(`${actionKey} not paid: ${awardError.message}`);
+  if (award?.success) return { actionKey, diamonds: award.awarded ?? diamonds, paid: true };
+  if (award?.reason === 'duplicate' || award?.reason === 'action_limit') return { actionKey, diamonds: 0, paid: false };
+  throw new Error(`${actionKey} refused: ${award?.reason || 'no answer'}`);
 }
 
 /**
@@ -64,7 +132,7 @@ export function computeStreak(ledgerRows = [], now = Date.now()) {
 export async function payStreakBonuses(supabase, { userId, now = Date.now() } = {}) {
   const { data, error } = await supabase
     .from('offerwall_ledger')
-    .select('status, created_at')
+    .select('status, created_at, kind, fraud_flags')
     .eq('user_id', userId)
     .eq('kind', 'credit')
     .in('status', ['credited', 'held', 'reversed'])
@@ -81,21 +149,61 @@ export async function payStreakBonuses(supabase, { userId, now = Date.now() } = 
   const seen = new Set(data.map((row) => chicagoDay(Date.parse(row.created_at))));
   let runStart = streak.startDay;
   while (runStart && seen.has(dayBefore(runStart))) runStart = dayBefore(runStart);
-  if (runStart <= edgeDay || data.length >= HISTORY_ROWS) return [];
+  if (!runStart || runStart <= edgeDay || data.length >= HISTORY_ROWS) return [];
+  if (data.some((row) => fraudHeld(row) && chicagoDay(Date.parse(row.created_at)) >= runStart)) return [];
+
   const paid = [];
+  const today = chicagoDay(now);
+
+  if (streak.currentDays >= STREAK_DAILY.fromDay && streak.earnedTodayCount > 0) {
+    const weekStart = chicagoDay(now - 6 * 86_400_000);
+    const { data: weekRows, error: weekError } = await supabase
+      .from('offerwall_ledger')
+      .select('diamonds, created_at, kind, status')
+      .eq('user_id', userId)
+      .eq('kind', 'streak_bonus')
+      .eq('status', 'credited')
+      .gte('created_at', new Date(now - 8 * 86_400_000).toISOString())
+      .limit(50);
+    if (weekError) throw new Error(`streak bonus history unreadable: ${weekError.message}`);
+    const dailyRows = (weekRows || []).filter((row) => Math.floor(Number(row.diamonds) || 0) === STREAK_DAILY.diamonds);
+    const weekPaid = dailyRows
+      .filter((row) => chicagoDay(Date.parse(row.created_at)) >= weekStart)
+      .reduce((sum, row) => sum + STREAK_DAILY.diamonds, 0);
+    const alreadyToday = dailyRows.some((row) => chicagoDay(Date.parse(row.created_at)) === today);
+    if (!alreadyToday && weekPaid + STREAK_DAILY.diamonds <= STREAK_DAILY.capPerWeek) {
+      const reference = `${STREAK_DAILY.actionKey}:${userId}:${today}`;
+      const award = await awardOnce(supabase, {
+        userId,
+        actionKey: STREAK_DAILY.actionKey,
+        reference,
+        diamonds: STREAK_DAILY.diamonds,
+        metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: runStart, day: today },
+      });
+      if (award.paid) {
+        await recordLedger(supabase, {
+          userId, actionKey: STREAK_DAILY.actionKey, diamonds: award.diamonds, day: today, runStart,
+        });
+        paid.push({ actionKey: award.actionKey, diamonds: award.diamonds });
+      }
+    }
+  }
+
   for (const bonus of STREAK_BONUSES) {
     if (streak.currentDays < bonus.days) continue;
-    const { data: award, error: awardError } = await supabase.rpc('award_diamonds_v2', {
-      p_user_id: userId,
-      p_action_key: bonus.actionKey,
-      p_reference_id: `${bonus.actionKey}:${userId}:${runStart}`,
-      p_target_id: null,
-      p_metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: runStart },
+    const reference = `${bonus.actionKey}:${userId}:${runStart}`;
+    const award = await awardOnce(supabase, {
+      userId,
+      actionKey: bonus.actionKey,
+      reference,
+      diamonds: bonus.diamonds,
+      metadata: { source: 'earn_diamonds_streak', streak_days: streak.currentDays, streak_start: runStart },
     });
-    if (awardError) throw new Error(`${bonus.actionKey} not paid: ${awardError.message}`);
-    if (award?.success) paid.push({ actionKey: bonus.actionKey, diamonds: award.awarded });
-    else if (award?.reason !== 'duplicate' && award?.reason !== 'action_limit') {
-      throw new Error(`${bonus.actionKey} refused: ${award?.reason || 'no answer'}`);
+    if (award.paid) {
+      await recordLedger(supabase, {
+        userId, actionKey: bonus.actionKey, diamonds: award.diamonds, day: today, runStart,
+      });
+      paid.push({ actionKey: award.actionKey, diamonds: award.diamonds });
     }
   }
   return paid;

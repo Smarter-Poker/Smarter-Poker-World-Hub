@@ -65,22 +65,22 @@ export const UNIT_A_LESSONS = {
     summary:
       'A bankroll is money set aside only for poker. Measure it in buy-ins for the game you play, and size it from how much results swing, not from how good you feel.',
     workedExample:
-      `A player who truly wins 5 big blinds per 100 hands, with swings of 80 big blinds per 100 hands, needs about ${BI_5_AT_5} buy-ins to keep the chance of going broke near 5%, and about ${BI_5_AT_1} buy-ins to keep it near 1%.`,
+      `Assume a fixed game, a true win rate of 5 big blinds per 100 hands and a standard deviation of 80 for each 100-hand block. The model estimates ${BI_5_AT_5} buy-ins for a 5% risk of ruin and ${BI_5_AT_1} for 1%.`,
     durationMin: 8,
     sections: [
       {
         heading: 'A Bankroll Is Not a Session Budget',
         paragraphs: [
           'Course 1 had you set a play budget for one session. A bankroll is bigger and lasts longer: all the money you have set aside for poker, kept apart from rent, bills and savings. If you lost all of it, your everyday life would not change.',
-          'Players measure a cash-game bankroll in buy-ins. One buy-in is usually 100 big blinds, so at a game with a 2 big blind, one buy-in is 200 and a bankroll of 4,000 is 20 buy-ins.',
+          'Cash players often count buy-ins of 100 big blinds. A table may allow other amounts. With a big blind of 2, a 100-big-blind buy-in is 200. A bankroll of 4,000 then represents 20 buy-ins.',
         ],
       },
       {
         heading: 'Why Good Players Still Go Broke',
         paragraphs: [
-          'Poker results swing far more than most new players expect. Players describe the size of those swings with the standard deviation: a number that says how far a typical 100 hands lands from your average. In no-limit Hold’em cash games, 80 big blinds per 100 hands is a common figure, while a solid winner may average only a few big blinds per 100 hands.',
-          'Win rate is written as big blinds per 100 hands. A 5 big blind per 100 hand winner earns, on average, 5 big blinds every 100 hands, while a single 100 hands can easily swing 80 big blinds either way.',
-          'Risk of ruin is the chance that a losing stretch takes your whole bankroll before your edge shows up. The bigger the bankroll in buy-ins, the smaller that chance.',
+          'Standard deviation measures how widely results vary around the average. Suppose independent blocks of 100 hands have an average profit of 5 big blinds and a standard deviation of 80. We will use those numbers to estimate risk at fixed stakes. The estimate assumes a stable edge after costs.',
+          'A win rate of 5 big blinds per 100 hands means an average gain of 5 over each block of 100. Individual blocks can swing by 80 big blinds or more in either direction.',
+          'Risk of ruin is the probability of running out of poker funds if you continue indefinitely without adding money. With a positive edge and otherwise identical conditions, a bigger bankroll reduces this risk.',
         ],
         mathBox: {
           formula: 'Bankroll (big blinds) = standard deviation² × ln(1 ÷ risk) ÷ (2 × win rate)',
@@ -93,13 +93,13 @@ export const UNIT_A_LESSONS = {
         paragraphs: [
           `Cut the win rate from 5 to 2 big blinds per 100 hands and the bankroll for 1% risk grows to about ${BI_2_AT_1} buy-ins. With only 30 buy-ins, that smaller winner faces about a ${ROR_2_30BI} chance of going broke.`,
           'The formula also assumes you know your true win rate. You do not, and nobody does after a few thousand hands. That is why many players keep 30 or more buy-ins for cash games and treat 20 as a floor, not a target.',
-          'If you do not yet win at all, no bankroll protects you. The risk of ruin of a losing player is 100% over time. The bankroll rule keeps a winner in the game through bad luck. It does not turn a losing player into a winner.',
+          'At fixed stakes, a player with a negative win rate who keeps playing indefinitely without adding money faces a 100% risk of ruin in this model. A larger bankroll cannot create an edge.',
         ],
       },
       {
         heading: 'Tournaments Swing Even More',
         paragraphs: [
-          `Most tournament entries finish out of the money. Suppose you cash 15% of the time, which is a solid result. The chance of 10 entries in a row with no cash is about ${NO_CASH_10}, and the chance of 20 in a row is about ${NO_CASH_20}. Over a long tournament career, streaks like that are certain to happen.`,
+          `Suppose every tournament entry independently has a 15% chance of cashing. The chance of missing every payout over the next 10 entries is about ${NO_CASH_10}. Over the next 20 it is about ${NO_CASH_20}. Cash frequency alone does not tell you if a player is profitable.`,
           'Because a few deep runs pay for many empty entries, tournament players commonly keep 100 or more buy-ins for the events they play, and more for very large fields.',
         ],
       },
@@ -125,7 +125,7 @@ export const UNIT_A_LESSONS = {
       feedback: 'Divide the bankroll by one buy-in: 3,000 ÷ 200 = 15. That is below the 20 buy-in floor many players use for this game.',
     },
     transferExample: {
-      prompt: 'Two players both play 1/2. One wins about 5 big blinds per 100 hands, the other about 2. Who needs the larger bankroll for the same risk?',
+      prompt: 'Two players play 1/2 with the same standard deviation. One wins about 5 big blinds per 100 hands, the other about 2. Who needs the larger bankroll for the same risk?',
       options: ['The 2 big blind per 100 player', 'The 5 big blind per 100 player'],
       answerIndex: 0,
       explanation: 'A smaller edge takes longer to outrun the swings, so it needs more buy-ins for the same chance of going broke.',
@@ -144,14 +144,14 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'What a Shot Is',
         paragraphs: [
-          'Taking a shot means playing a bigger game than your bankroll normally supports, with a small part of your bankroll that you have set aside for the attempt. The shot ends when that part is gone or when you reach the point where your bankroll supports the bigger game on its own.',
+          'Taking a shot means trying higher stakes with a fixed loss limit that you can afford. Set two boundaries in advance. Stop when the trial budget runs out or when the bankroll meets your rule for regular play. You can always stop sooner.',
           'The point of a shot is to try a tougher game without risking the bankroll that keeps you in your normal game.',
         ],
       },
       {
         heading: 'Plan the Numbers Before You Sit',
         paragraphs: [
-          `For example, say your bankroll is ${A_SHOT.bankroll.toLocaleString('en-US')}. At 1/2 with a ${A_SHOT.lowBuyIn} buy-in, that is ${SHOT_LOW_BI} buy-ins, comfortable. At 2/5 with a ${A_SHOT.highBuyIn} buy-in, the same money is only ${SHOT_HIGH_BI} buy-ins, far too few to play there full time.`,
+          `For example, a bankroll of ${A_SHOT.bankroll.toLocaleString('en-US')} covers ${SHOT_LOW_BI} buy-ins of ${A_SHOT.lowBuyIn} at 1/2. At 2/5 with a ${A_SHOT.highBuyIn} buy-in, it covers only ${SHOT_HIGH_BI}. That falls below the example minimum of 20.`,
           `So you set a shot budget of ${A_SHOT.shotBuyIns} buy-ins at 2/5, which is ${SHOT_BUDGET.toLocaleString('en-US')}. If it is lost, you still hold ${AFTER_SHOT.toLocaleString('en-US')}, or ${AFTER_SHOT_LOW_BI} buy-ins of 1/2, and you go straight back to 1/2.`,
         ],
         mathBox: {
@@ -163,11 +163,11 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'Move Down Without Shame',
         paragraphs: [
-          'Moving down is part of the plan, not a defeat. Write the moving-down line next to the moving-up line, for example: “play 2/5 while the bankroll holds 25 buy-ins of 2/5, drop to 1/2 below 20.”',
+          'A separate rule for regular play might be to start at 2/5 with at least 25 buy-ins and return to 1/2 below 20. Between those thresholds you stay at your current level or move down.',
         ],
         bullets: [
           'Count a shot by buy-ins lost, never by how unlucky the hands felt.',
-          'Stop a shot early if you notice you are playing scared or chasing. Those are reasons to move down even with budget left.',
+          'If fear or the urge to chase losses takes over, end the session even with budget left.',
           'Check the bigger game first: who is playing, how big the pots are and how much rake it takes.',
           'Moving up because you are winning a lot this week is not a plan. A few good weeks are well inside normal swings.',
         ],
@@ -185,7 +185,7 @@ export const UNIT_A_LESSONS = {
     beginnerTrap:
       'Turning a three buy-in shot into five, then eight, after each loss. Every “one more” is a new decision made under pressure instead of the plan made at home.',
     proTip:
-      'Take shots when you are rested and the bigger game looks soft, not after a losing night at your usual stakes.',
+      'Keep any trial within your normal spending limits. Skip it if you are tired or tempted to chase losses.',
     lingoSlugs: ['buy-in', 'variance', 'tilt', 'cash-game'],
     quickCheck: {
       prompt: `Your shot budget is ${A_SHOT.shotBuyIns} buy-ins of ${A_SHOT.highBuyIn} at 2/5. You have lost all three. What does the plan say?`,
@@ -197,7 +197,7 @@ export const UNIT_A_LESSONS = {
       prompt: 'Your bankroll is 4,000. Your normal game has a 100 buy-in and the next game up has a 300 buy-in. How many buy-ins of the bigger game is your whole bankroll?',
       options: ['About 13', 'Exactly 40'],
       answerIndex: 0,
-      explanation: '4,000 ÷ 300 is about 13.3 buy-ins, too few to play the bigger game full time, but enough to set aside a small shot.',
+      explanation: '4,000 ÷ 300 is about 13.3 buy-ins, below the example minimum of 20. That calculation alone cannot tell you what you can afford.',
       retryExample: 'With 4,000 and a 100 buy-in game, you hold 40 buy-ins. A shot of three 300 buy-ins risks 900 and leaves 3,100, still 31 buy-ins of the smaller game.',
     },
   },
@@ -207,7 +207,7 @@ export const UNIT_A_LESSONS = {
     summary:
       'Log every session the same way, including the bad ones, and read your win rate with its range. A few thousand hands tell you very little.',
     workedExample:
-      `You are up 600 big blinds over 12,000 hands: ${num(TRACK_RATE)} big blinds per 100 hands. With swings of 80 per 100 hands, your true rate could reasonably be anywhere from ${TRACK_LOW} to ${TRACK_HIGH}.`,
+      `You won 600 big blinds in 12,000 hands, or ${num(TRACK_RATE)} big blinds per 100. Assume independent blocks of 100 hands with a stable standard deviation of 80. An approximate 95% confidence interval runs from ${TRACK_LOW} to ${TRACK_HIGH} big blinds per 100.`,
     durationMin: 8,
     sections: [
       {
@@ -218,7 +218,7 @@ export const UNIT_A_LESSONS = {
         bullets: [
           'Date, game, stakes and whether it was live or online.',
           'Start and end time, so you know the hours you played.',
-          'Total bought in and total cashed out. The difference is your result.',
+          'Cash-out minus total buy-ins gives your table result.',
           'Hands played, if the site shows them. Live, about 30 hands per hour is a common estimate for a full table.',
           'One sentence about how you played: rested, tired, focused, tilted.',
         ],
@@ -238,7 +238,7 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'Why Honesty Matters More Than the Number',
         paragraphs: [
-          `Even after 10,000 hands, a real 5 big blind per 100 winner could measure anywhere from about ${num(RANGE_10K.low)} to ${num(RANGE_10K.high)} big blinds per 100. Short samples flatter some players and crush others.`,
+          `Suppose independent blocks of 100 hands average 5 big blinds with a standard deviation of 80. A normal approximation puts about 95% of measured rates over 10,000 hands between ${num(RANGE_10K.low)} and ${num(RANGE_10K.high)} big blinds per 100. Results can also fall outside this range.`,
           'So never leave out a losing night because it felt unlucky, and never stop logging after a bad week. A log with gaps describes the player you wish you were.',
           'Use your log to spot patterns you can act on: which games you do best in, what time of night you start losing focus, and how often you broke your own stop rules.',
         ],
@@ -288,7 +288,7 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'How Cash-Game Rake Works',
         paragraphs: [
-          'In most live cash games the house takes a percentage of each pot, up to a maximum called the cap. Many rooms do not take rake from a pot that ends before the flop.',
+          'Many cash games take a percentage of eligible pots up to a maximum called the cap. Check the room rules. Some games charge for time instead. Under a no-flop, no-drop rule there is no pot rake if everyone folds before the flop.',
           `With 10% up to a cap of 5, a 40 pot pays ${RAKE_SMALL_POT} and a 120 pot pays ${RAKE_BIG_POT}. The cap means the big pot pays only ${RAKE_BIG_POT_SHARE} of itself, while small pots pay the full 10%.`,
         ],
       },
@@ -304,8 +304,8 @@ export const UNIT_A_LESSONS = {
         },
         bullets: [
           `Compare that with a solid winner’s 5 big blinds per 100 hands: the average seat pays more than three times that much to the house.`,
-          'Dealer tips are paid from your winnings too. They are a kind choice and a real cost, so count them in your log.',
-          'Online games usually take a smaller share per hand, but they deal many more hands per hour, so the total still adds up.',
+          'Include tips and rake in your results. If they already came out of the chips you cashed out, do not subtract them twice.',
+          'Online rake varies. Even a small fee per hand adds up at a fast table.',
         ],
       },
       {
@@ -317,17 +317,17 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'What Rake Means for How You Play',
         paragraphs: [
-          'You cannot avoid rake, but you can stop paying it for nothing.',
+          'Check which pots are subject to rake before you sit down.',
         ],
         bullets: [
-          'Small pots that you win without a showdown pay the full percentage, so loose limped pots are expensive for everyone.',
+          'When a pot qualifies for rake but stays below the cap, the full percentage can apply even if nobody shows a hand.',
           'Calling many small pots “to see a flop” adds up. Tight, purposeful play wastes less to the rake.',
           'When two games look equally soft, the one with the lower rake leaves more for the players.',
         ],
       },
     ],
     keyTakeaways: [
-      'Rake is a percentage of each pot up to a cap, or a fee added to each tournament entry.',
+      'Check the rake rules for cash games and the fee share for tournaments.',
       `Measured per 100 hands, a typical live table pays the house more than many winners earn: here ${RAKE_SEAT_BB} big blinds per seat.`,
       'Lower rake, fewer small pointless pots and counting tips in your log all help.',
     ],
@@ -361,7 +361,7 @@ export const UNIT_A_LESSONS = {
   'c2-game-and-seat-selection': {
     headline: 'Choose Your Game and Seat',
     summary:
-      'Your results depend on who you play against as much as on how you play. Choose the softest game you can and a seat with the loosest players acting before you.',
+      'Look for a game that fits your limits and experience. If seats are available, try to sit just left of a loose player so you often see their action first.',
     workedExample:
       'Two 1/2 tables have open seats. At the first, most hands see four or five players on the flop and several players call to the river. At the second, most pots end with one raise. The first table usually offers more chances to win chips with good hands.',
     durationMin: 7,
@@ -369,19 +369,19 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'Game Selection Is a Skill',
         paragraphs: [
-          'Your edge is the gap between your decisions and your opponents’ decisions. Sitting with players who make bigger mistakes makes that gap wider, without you changing anything about your play.',
-          'Phase 5 of Course 1 taught you to spot calling stations, nits and maniacs. Use those labels before you sit: watch a table for a few hands while you wait.',
+          'Your potential advantage depends on the mistakes other players make and how you respond. Similar decisions can have different results against opponents who call too often and opponents who fold too often.',
+          'Use the habits from Phase 5 of Course 1. Watch how many players enter pots and what hands they show down. Treat a few hands as clues.',
         ],
         bullets: [
           'Many players seeing each flop and calling down with weak pairs: usually a good sign.',
-          'Big stacks in front of loose players: more chips to win with your strong hands.',
-          'A table full of quiet, tight players who raise or fold: usually the toughest kind.',
+          'A loose player with a big stack can call larger bets, but only the effective stack is in play against you.',
+          'Selective players who raise or fold may offer fewer chances to bet for value against weak calls.',
         ],
       },
       {
         heading: 'Pick Your Seat',
         paragraphs: [
-          'Position is about who acts before you. A player directly to your right acts just before you on almost every hand, so you see what they did before you decide.',
+          'Position tells you who acts first. At a full table, a player on your right usually acts before you. The button and blinds create exceptions.',
         ],
         bullets: [
           'Loose players to your right: you can raise to isolate them and play pots against them with position.',
@@ -423,7 +423,7 @@ export const UNIT_A_LESSONS = {
       prompt: 'Which seat helps you most at a table with one very loose player?',
       options: ['The seat to the loose player’s left', 'The seat to the loose player’s right', 'Any seat, it makes no difference'],
       answerIndex: 0,
-      feedback: 'Sitting to their left means they act just before you, so you see their action before you decide.',
+      feedback: 'Sitting to their left means they usually act before you, so you see their action before you decide.',
     },
     transferExample: {
       prompt: 'Your table has turned into six tight, aggressive regulars. A softer game has a seat open. What is the better choice?',

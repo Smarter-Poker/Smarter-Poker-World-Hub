@@ -22,6 +22,7 @@ import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import { computeStreak } from '../streakBonus.mjs';
+import { withProgress } from '../progressTracker.mjs';
 import {
   buildPlayerRatings,
   cleanMicroTaskTitle,
@@ -1242,7 +1243,7 @@ export async function buildOfferFeed({
       });
     }
     const ticket = ticketAnswer(ticketForOffer(ticketRows, item.provider, item.offerId));
-    return {
+    return withProgress({
       ...item,
       category: historyCategory(item),
       typicalCreditMinutes,
@@ -1250,8 +1251,10 @@ export async function buildOfferFeed({
       ...(source?.payoutDiamonds > 0 ? { payoutDiamonds: source.payoutDiamonds, diamonds: source.payoutDiamonds } : {}),
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
+      ...(source?.requirements ? { requirements: source.requirements } : {}),
+      ...(source?.description ? { description: source.description } : {}),
       ...(source?.clickUrl && (!approved || offerById.has(item.id)) ? { startUrl: source.clickUrl } : {}),
-    };
+    }, source, now);
   });
 
   const enabled = enabledOfferwallAdapters(env);

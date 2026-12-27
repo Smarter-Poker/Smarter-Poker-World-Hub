@@ -18,7 +18,7 @@ import { isAllowedPartnerClickHost } from '../src/lib/offerwall/launchInspect.mj
 import { PRIME_POSTBACK_IPS, getProvider } from '../src/lib/offerwall/providers.mjs';
 import { MICRO_TASK_PROVIDERS, getMicroTaskProvider } from '../src/lib/offerwall/engine/registry.mjs';
 import { detectPartnerAnomalies } from '../src/lib/offerwall/engine/sync.mjs';
-import { STREAK_BONUSES, computeStreak, payStreakBonuses } from '../src/lib/offerwall/streakBonus.mjs';
+import { STREAK_BONUSES, STREAK_DAILY, computeStreak, payStreakBonuses } from '../src/lib/offerwall/streakBonus.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -114,7 +114,16 @@ test('a streak counts Chicago days with a partner-paid credit', () => {
 
 function ledgerDb(rows, award) {
   const calls = [];
-  const chain = { select: () => chain, eq: () => chain, in: () => chain, gte: () => chain, order: () => chain, limit: async () => ({ data: rows, error: null }) };
+  const chain = {
+    _kind: 'credit',
+    select: () => chain,
+    eq: (column, value) => { if (column === 'kind') chain._kind = value; return chain; },
+    in: () => chain,
+    gte: () => chain,
+    order: () => chain,
+    limit: async () => ({ data: chain._kind === 'streak_bonus' ? [] : rows, error: null }),
+    insert: async () => ({ error: null }),
+  };
   return { calls, from: () => chain, rpc: async (name, args) => { calls.push({ name, args }); return award(args); } };
 }
 
@@ -124,6 +133,7 @@ test('what the header promises is what the postback pays, once per streak', asyn
   const db = ledgerDb(rows, () => ({ data: { success: true, awarded: 1 }, error: null }));
   await payStreakBonuses(db, { userId: USER, now });
   assert.deepEqual(db.calls.map((call) => call.args.p_reference_id), [
+    `micro_task_streak_day:${USER}:2026-12-24`,
     `micro_task_streak_3:${USER}:2026-12-18`, `micro_task_streak_7:${USER}:2026-12-18`,
   ]);
   const short = ledgerDb(credits('2026-12-24T18:00:00Z'), () => { throw new Error('must not be called'); });
@@ -134,6 +144,10 @@ test('what the header promises is what the postback pays, once per streak', asyn
   await assert.rejects(payStreakBonuses(refused, { userId: USER, now }), /unknown_action/);
 
   assert.deepEqual(STREAK_BONUSES.map(({ days, diamonds }) => [days, diamonds]), [[3, 50], [7, 150]]);
+  assert.equal(STREAK_DAILY.diamonds, 5);
+  assert.equal(STREAK_DAILY.capPerWeek, 35);
+  assert.equal(REWARDS.micro_task_streak_day.diamonds, 5);
+  assert.match(read('supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql'), /\('micro_task_streak_day', 5, 1, false, false, 'daily', true\)/);
   const migration = read('supabase/migrations/20261224163920_micro_task_streak_bonuses_and_payout_boost.sql');
   for (const bonus of STREAK_BONUSES) {
     assert.equal(REWARDS[bonus.actionKey].diamonds, bonus.diamonds);
@@ -227,7 +241,7 @@ test('a streak longer than the history it reads is never paid again', async () =
   assert.deepEqual(await payStreakBonuses(db, { userId: USER, now }), []);
   const shorter = ledgerDb(rows.slice(0, 43), () => ({ data: { success: false, reason: 'duplicate' }, error: null }));
   await payStreakBonuses(shorter, { userId: USER, now });
-  assert.equal(shorter.calls.length, 2, 'inside the window the award itself refuses the repeat');
+  assert.equal(shorter.calls.length, 3, 'inside the window the award itself refuses the repeat');
 });
 
 const STEPS = [{ id: '1', title: 'Install', payoutDiamonds: 0 }, { id: 'lvl5', title: 'Level 5', payoutDiamonds: 100 }, { id: 'lvl9', title: 'Level 9', payoutDiamonds: 400 }];

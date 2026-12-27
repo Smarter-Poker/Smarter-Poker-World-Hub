@@ -572,11 +572,34 @@ export default function UnifiedEarnFeed() {
       {streak.currentDays > 0 ? (
         <p className={styles.streak}>
           {streak.currentDays} Day Streak
+          {streak.nextDailyDiamonds > 0
+            ? ` · +${streak.nextDailyDiamonds.toLocaleString()} Diamonds Each Further Day`
+            : ''}
           {streak.nextBonusDiamonds > 0
             ? ` · +${streak.nextBonusDiamonds.toLocaleString()} Diamonds At ${streak.nextMilestoneDays} Days`
             : ''}
         </p>
       ) : null}
+
+      <p className={styles.muted}>
+        <button
+          type="button"
+          className={styles.button}
+          aria-pressed={feed.bigOfferOptIn === true}
+          onClick={async () => {
+            const token = await readToken();
+            if (!token) return;
+            await fetch('/api/notifications/push-types', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ key: 'micro_task_big_offer', enabled: feed.bigOfferOptIn !== true }),
+            });
+            setReloadKey((value) => value + 1);
+          }}
+        >
+          {feed.bigOfferOptIn ? 'High Pay Alerts On' : 'Turn On High Pay Alerts'}
+        </button>
+      </p>
 
       {feed.historyUnread ? (
         <div className={styles.notice} role="status">

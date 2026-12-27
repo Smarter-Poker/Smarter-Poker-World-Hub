@@ -13,6 +13,7 @@ import { idBatches } from '../../inBatches.mjs';
 import { clearSharedFeedCaches, LAUNCH_FAILED_REASON, PARTNER_ENDED_REASON } from '../feedIntelligence.mjs';
 import { microTaskArtSrc } from './art.mjs';
 import { catalogHideReason } from '../campaignScreen.mjs';
+import { runBigOfferAlerts } from '../bigOfferAlerts.mjs';
 import {
   attachPartnerSteps,
   expireRows,
@@ -109,5 +110,9 @@ export async function runLightRefresh({ supabase, env = process.env, fetchImpl =
     expired: expiring.length,
     providers: providerReports.filter((report) => report.enabled)
       .map(({ id, ok, rawCount, health, error, keptLastGood, incomplete }) => ({ id, ok, rawCount, health, error, keptLastGood, incomplete })),
+    bigOfferAlerts: await runBigOfferAlerts(supabase, {
+      notify: async (db, args) => (await import('../../notify.js')).notify(db, args),
+      now,
+    }).catch((error) => ({ ok: false, error: error?.message || 'big_offer_alerts_failed' })),
   };
 }

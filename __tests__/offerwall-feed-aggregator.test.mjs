@@ -19,7 +19,7 @@ const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 
 const FEED_PARTS = [
-  'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
+  'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks', 'bigOfferAlerts',
   'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
