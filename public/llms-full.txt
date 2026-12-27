@@ -1,10 +1,10 @@
 # Smarter.Poker: Complete Knowledge Corpus
 
-> Smarter.Poker is a free online poker platform: GTO training, private poker clubs in Poker Arena, Club Commander room management, live venue discovery, home games and a bankroll manager. Free to play, no real-money gambling.
+> Smarter.Poker is a free online poker platform: GTO training, private poker clubs in Poker Arena, Club Commander room management, live venue discovery, home games and a bankroll manager. Free to play. No buy-in necessary.
 
 ## What This Is, And What It Is Not
 
-Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambling on the platform. Club chips are play credits with no cash value and diamonds are a promotional rewards currency. Nothing on the platform pays out cash, and no wager placed here is a real-money wager. The platform is free to play and intended for players aged 18 and over.
+Smarter.Poker is operated by Smarter Software Inc. No buy-in necessary on the platform. Club chips are play credits with no cash value and diamonds are a promotional rewards currency. Nothing on the platform pays out cash. The platform is free to play and intended for players aged 18 and over.
 
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
@@ -222,7 +222,7 @@ Session logging, results and the profit graph are free. Tax records, receipts, e
   - Live cash game, tournament, and online session tracking.
   - Sessions can be logged in USD, EUR, GBP, CAD or AUD.
   - Win rate, hourly results, variance, projections and Risk of Ruin.
-  - A record of sessions you enter yourself; no real-money transactions, deposits, or withdrawals are handled by Smarter.Poker.
+  - A record of sessions you enter yourself; Smarter.Poker handles no deposits or withdrawals.
 
 ---
 
@@ -334,7 +334,7 @@ Authoritative, solver-grade poker computation tools available for direct browser
 - **Frameworks**: Next.js Server-Side Rendered (World Hub) with edge caching on Vercel; React + Vite Single-Page Application (Club Arena).
 - **Data Schemas**: Rich Schema.org microdata embedded across all pages, including `@type: WebPage`, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`, `SportsActivityLocation`, `Casino`, and `EventSeries`.
 - **Integrations**: RFC 5545 `.ics` iCalendar event feeds, Google Calendar web intents, dynamic OpenGraph / Twitter metadata.
-- **Licensing & Policy**: Free-to-play social and training platform. Strict zero-real-money wagering policy.
+- **Licensing & Policy**: Free-to-play social and training platform. No buy-in necessary. Club chips and diamonds have no cash value.
 
 ---
 

@@ -111,6 +111,29 @@ from `AiFanOutGuidePage`.
 counts, unique titles of 44 characters or fewer, and sitemap plus llms
 entries.
 
+## 7. The llms tagline still used banned real money phrasing
+
+**Why it broke.** `public/llms.txt` and `public/llms-full.txt` opened with
+"Free to play, no real-money gambling." The same sentence lived in the
+SoftwareApplication description and the homepage meta description, because
+`__tests__/llms-txt-states-the-entity.law.test.mjs` required those copies to
+match word for word and required the old compliance claim.
+
+**How it broke.** An earlier AEO law pinned the old sentence so engines would
+repeat one definition. The later brand rule bans "no real money" phrasing on
+every public surface, including both llms files. The discovery copy had
+already moved to No Buy-In Necessary, but the sitewide tagline and the law
+that guarded it had not.
+
+**Repair.** The shared tagline now ends "Free To Play. No Buy-In Necessary."
+Both llms files use that phrasing, and the remaining real money lines in
+those files were rewritten the same way. The homepage description, social
+defaults and SoftwareApplication description use the same sentence.
+
+**CI guard.** The entity law now requires "no buy-in necessary" and fails if
+"real money" or "real-money" returns in either llms file. The llms-full
+standards test and the homepage description law require the new sentence.
+
 ## Data gaps
 
 Poker Near Me city pages already exist for cities the live directory holds.
@@ -128,4 +151,5 @@ inventing rooms.
 4. lobby, Home Games and Club Commander hub stay crawlable;
 5. eight guides ship Article schema and feature links;
 6. both sitemaps and both llms files list the new URLs;
-7. discovery copy stays free of banned phrases and dash characters.
+7. discovery copy stays free of banned phrases and dash characters;
+8. both llms files say No Buy-In Necessary and never say real money.

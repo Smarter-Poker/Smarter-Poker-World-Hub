@@ -5,7 +5,7 @@
  * verbatim, and it was the one surface still describing the platform in
  * the old words: "the ultimate poker platform ... 13+ integrated orbs".
  * It never said the thing that matters most about this business, which is
- * that there is no real-money gambling on it, never named the legal
+ * that play needs no buy-in, never named the legal
  * entity, and linked neither the About page nor the glossary.
  *
  * An engine repeats the definition it meets most often. The landing page,
@@ -45,13 +45,24 @@ test('the tagline is the definition the rest of the site gives, word for word', 
 
 test('it says what the platform is not, and who runs it', () => {
   const llms = normalise(read('public/llms.txt'));
+  const full = normalise(read('public/llms-full.txt'));
   for (const claim of [
-    'no real-money gambling',
+    'no buy-in necessary',
     'no cash value',
     'smarter software inc',
     'aged 18 and over',
   ]) {
     assert.ok(llms.includes(claim), `llms.txt states "${claim}"`);
+  }
+  for (const [name, text] of [
+    ['llms.txt', llms],
+    ['llms-full.txt', full],
+  ]) {
+    assert.doesNotMatch(
+      text,
+      /real[\s-]?money/,
+      `${name} must not use real money phrasing; say no buy-in necessary`,
+    );
   }
 });
 
