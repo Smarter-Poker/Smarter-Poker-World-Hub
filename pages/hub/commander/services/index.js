@@ -20,11 +20,6 @@ import {
   buildServiceRequestPayload,
 } from '../../../../src/lib/commander/serviceRequestFormat.mjs';
 import {
-  DINNER_PICKUP_WAVES,
-  DINNER_PAYMENT_METHODS,
-  buildDinnerPreorderPayload,
-} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
-import {
   Coffee,
   Coins,
   ArrowRightLeft,
@@ -45,6 +40,71 @@ import {
   Utensils,
   Trophy,
 } from 'lucide-react';
+
+const DINNER_PICKUP_WAVES = [
+  { value: 'Wave 1', label: 'Wave 1' },
+  { value: 'Wave 2', label: 'Wave 2' },
+  { value: 'Wave 3', label: 'Wave 3' },
+];
+
+const DINNER_PAYMENT_METHODS = [
+  { value: 'comps', label: 'Use Comps' },
+  { value: 'prepaid', label: 'Prepaid' },
+  { value: 'cash_at_counter', label: 'Cash At Counter' },
+];
+
+function buildDinnerPreorderPayload({
+  tournamentId,
+  venueId,
+  pickupWave,
+  paymentMethod,
+  notes,
+  cartEntries,
+} = {}) {
+  const cleanTournamentId = String(tournamentId || '').trim();
+  if (!cleanTournamentId || !/^[A-Za-z0-9_-]{1,64}$/.test(cleanTournamentId)) {
+    return { ok: false, error: 'Select Or Enter A Valid Active Tournament ID' };
+  }
+  if (!DINNER_PICKUP_WAVES.some((w) => w.value === pickupWave)) {
+    return { ok: false, error: 'Select A Valid Dinner Pickup Wave' };
+  }
+  if (!DINNER_PAYMENT_METHODS.some((p) => p.value === paymentMethod)) {
+    return { ok: false, error: 'Select A Valid Payment Method' };
+  }
+  const items = Array.isArray(cartEntries)
+    ? cartEntries.filter((e) => e?.item && Number(e.qty) > 0)
+    : [];
+  if (items.length === 0) {
+    return { ok: false, error: 'Select At Least One Menu Item For Dinner Break' };
+  }
+  const sanitizeAscii = (v) => String(v ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+  const formattedItems = items.map(({ item, qty }) => ({
+    menu_item_id: item.id,
+    id: item.id,
+    name: sanitizeAscii(item.name),
+    qty: Number(qty),
+    quantity: Number(qty),
+    price: Number(item.price) || 0,
+    price_cents: Math.round((Number(item.price) || 0) * 100),
+  }));
+  const cleanNotes = notes ? sanitizeAscii(String(notes).trim()).slice(0, 180) : '';
+  return {
+    ok: true,
+    tournamentId: cleanTournamentId,
+    endpoint: `/api/commander/tournaments/${encodeURIComponent(cleanTournamentId)}/dinner-preorders`,
+    payload: {
+      venue_id: venueId != null && String(venueId).trim() !== ''
+        ? (Number.isFinite(Number(venueId)) ? Number(venueId) : String(venueId).trim())
+        : undefined,
+      pickup_wave: pickupWave,
+      wave: pickupWave,
+      payment_method: paymentMethod,
+      notes: cleanNotes || undefined,
+      items: formattedItems,
+      menu_items: formattedItems,
+    },
+  };
+}
 
 const SERVICE_TYPES = [
   {
@@ -578,11 +638,11 @@ function TournamentDinnerPreOrderPanel({
   menuLoading,
   activeVenueId,
   initialTournamentId,
-  activeTournaments = [],
   resolveBearer,
 }) {
   const [expanded, setExpanded] = useState(Boolean(initialTournamentId));
   const [tournamentId, setTournamentId] = useState(initialTournamentId || '');
+  const [loadedTournaments, setLoadedTournaments] = useState([]);
   const [dinnerCart, setDinnerCart] = useState({});
   const [pickupWave, setPickupWave] = useState('Wave 1');
   const [paymentMethod, setPaymentMethod] = useState('comps');
@@ -597,6 +657,39 @@ function TournamentDinnerPreOrderPanel({
       setExpanded(true);
     }
   }, [initialTournamentId]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    let cancelled = false;
+    const loadActiveTournaments = async () => {
+      try {
+        const token = await resolveBearer();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch('/api/commander/tournaments?status=active', { headers }).catch(() => null);
+        if (!res || !res.ok || cancelled) return;
+        const json = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        const list = json?.data?.tournaments || json?.tournaments || [];
+        if (Array.isArray(list)) {
+          setLoadedTournaments(list);
+        }
+      } catch {
+        /* fallback to manual tournament ID input */
+      }
+    };
+    void loadActiveTournaments();
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, resolveBearer]);
+
+  const activeTournaments = useMemo(
+    () =>
+      activeVenueId
+        ? loadedTournaments.filter((t) => !t?.venue_id || String(t.venue_id) === String(activeVenueId))
+        : loadedTournaments,
+    [activeVenueId, loadedTournaments]
+  );
 
   useEffect(() => {
     if (!tournamentId && activeTournaments.length > 0) {
@@ -1136,47 +1229,30 @@ export default function ServicesPage() {
       const token = await resolveBearer();
       if (!token) return null;
       const h = { Authorization: `Bearer ${token}` };
-      const [sessRes, reqRes, venuesRes, tournRes] = await Promise.all([
+      const [sessRes, reqRes, venuesRes] = await Promise.all([
         fetch('/api/commander/sessions/current', { headers: h }).catch(() => null),
         fetch('/api/commander/services/my', { headers: h }).catch(() => null),
         fetch('/api/commander/venues?limit=40', { headers: h }).catch(() => null),
-        fetch('/api/commander/tournaments?status=active', { headers: h }).catch(() => null),
       ]);
-      if (!sessRes || !sessRes.ok) throw new Error(`Request failed (${sessRes?.status || 'network'})`);
-      const [sd, rd, vd, td] = await Promise.all([
+      if (!sessRes || !sessRes.ok) throw new Error(`Request Failed (${sessRes?.status || 'Network'})`);
+      const [sd, rd, vd] = await Promise.all([
         sessRes.json().catch(() => ({})),
         reqRes?.ok ? reqRes.json().catch(() => ({})) : Promise.resolve({}),
         venuesRes?.ok ? venuesRes.json().catch(() => ({})) : Promise.resolve({}),
-        tournRes?.ok ? tournRes.json().catch(() => ({})) : Promise.resolve({}),
       ]);
       const rawVenues = vd?.data?.venues || vd?.venues || [];
-      const rawTournaments = td?.data?.tournaments || td?.tournaments || [];
       return {
         session: sd?.success ? sd.data?.session : null,
         requests: rd?.success ? (rd.data?.requests || []).map(normalizeServiceRequestRecord).filter(Boolean) : [],
         venues: Array.isArray(rawVenues) ? rawVenues : [],
-        tournaments: Array.isArray(rawTournaments) ? rawTournaments : [],
       };
     }
   );
   const session = swrData?.session || null;
   const requests = swrData?.requests || [];
   const availableVenues = swrData?.venues || [];
-  const allActiveTournaments = swrData?.tournaments || [];
 
-  const matchedQueryTournament = queryTournamentId
-    ? allActiveTournaments.find((t) => String(t?.id) === queryTournamentId)
-    : null;
-
-  const activeVenueId =
-    session?.venue_id
-    || selectedPreviewVenueId
-    || matchedQueryTournament?.venue_id
-    || null;
-
-  const venueTournaments = activeVenueId
-    ? allActiveTournaments.filter((t) => !t?.venue_id || String(t.venue_id) === String(activeVenueId))
-    : allActiveTournaments;
+  const activeVenueId = session?.venue_id || selectedPreviewVenueId || null;
 
   // Hydration-gated F&B Menu fetch with Bearer auth whenever seated or venue selected
   const { data: menuItems = [], isLoading: menuLoading } = useSWR(
@@ -1372,7 +1448,6 @@ export default function ServicesPage() {
                   menuLoading={menuLoading}
                   activeVenueId={activeVenueId}
                   initialTournamentId={queryTournamentId}
-                  activeTournaments={venueTournaments}
                   resolveBearer={resolveBearer}
                 />
               )}
@@ -1447,7 +1522,6 @@ export default function ServicesPage() {
               menuLoading={menuLoading}
               activeVenueId={activeVenueId}
               initialTournamentId={queryTournamentId}
-              activeTournaments={venueTournaments}
               resolveBearer={resolveBearer}
             />
 

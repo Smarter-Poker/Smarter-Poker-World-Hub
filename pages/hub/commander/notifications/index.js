@@ -265,10 +265,10 @@ export default function PlayerNotificationsPage() {
         },
         body: target.body ? JSON.stringify(target.body) : undefined,
       });
-      if (!res.ok) throw new Error(`Mark read failed (${res.status})`);
+      if (!res.ok) throw new Error(`Mark Read Failed (${res.status})`);
       const json = await res.json().catch(() => null);
       if (json && json.success === false) {
-        throw new Error(json.error || 'Mark read rejected');
+        throw new Error(json.error || 'Mark Read Rejected');
       }
       busEmit.dataMutated('notifications');
     } catch (err) {
@@ -295,10 +295,10 @@ export default function PlayerNotificationsPage() {
         headers,
         body: target.body ? JSON.stringify(target.body) : undefined,
       });
-      if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+      if (!res.ok) throw new Error(`Delete Failed (${res.status})`);
       const json = await res.json().catch(() => null);
       if (json && json.success === false) {
-        throw new Error(json.error || 'Delete rejected');
+        throw new Error(json.error || 'Delete Rejected');
       }
       busEmit.dataMutated('notifications');
     } catch (err) {
@@ -351,7 +351,7 @@ export default function PlayerNotificationsPage() {
 
       const responses = await Promise.all(requests);
       for (const res of responses) {
-        if (!res.ok) throw new Error(`Mark all read failed (${res.status})`);
+        if (!res.ok) throw new Error(`Mark All Read Failed (${res.status})`);
       }
       busEmit.dataMutated('notifications');
     } catch (err) {

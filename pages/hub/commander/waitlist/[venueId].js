@@ -15,10 +15,97 @@ import { getAccessToken } from '../../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../../src/lib/poker-near-me/attribution';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
-import {
-  normalizeWaitTimePredictions,
-  matchWaitTimePrediction,
-} from '../../../../src/lib/commander/ecosystemHelpers.mjs';
+
+const WAIT_GAME_ALIASES = {
+  nlhe: 'nlh',
+  nlh: 'nlh',
+  plo4: 'plo',
+  plo: 'plo',
+  plo5: 'plo5',
+  plo8: 'plo8',
+  mixed: 'mix',
+  mix: 'mix',
+  limit: 'lhe',
+  lhe: 'lhe',
+};
+
+function sanitizeWaitHyphens(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+}
+
+function canonicalWaitKey(gameType, stakes) {
+  const rawGame = String(gameType || '').toLowerCase().trim();
+  const normGame = WAIT_GAME_ALIASES[rawGame] || rawGame || 'nlh';
+  const normStakes = sanitizeWaitHyphens(stakes)
+    .toLowerCase()
+    .replace(/\$/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  return `${normGame}|||${normStakes}`;
+}
+
+function normalizeWaitTimePredictions(payload) {
+  const root = payload?.data && typeof payload.data === 'object' ? payload.data : (payload || {});
+  const list = Array.isArray(root.predictions)
+    ? root.predictions
+    : Array.isArray(payload?.predictions)
+      ? payload.predictions
+      : [];
+  const byKey = {};
+  for (const pred of list) {
+    if (!pred || typeof pred !== 'object') continue;
+    const p50Raw = pred.p50_minutes ?? pred.p50 ?? null;
+    const p80Raw = pred.p80_minutes ?? pred.p80 ?? null;
+    const estRaw = pred.estimated_minutes ?? pred.estimated_wait ?? null;
+    let p50 = p50Raw != null && Number.isFinite(Number(p50Raw)) ? Math.max(0, Math.round(Number(p50Raw))) : null;
+    let p80 = p80Raw != null && Number.isFinite(Number(p80Raw)) ? Math.max(0, Math.round(Number(p80Raw))) : null;
+    if ((p50 === null || p80 === null) && estRaw != null && Number.isFinite(Number(estRaw))) {
+      const est = Math.max(0, Math.round(Number(estRaw)));
+      if (est === 0) {
+        p50 = 0;
+        p80 = 0;
+      } else {
+        p50 = Math.max(1, Math.round(est * 0.85));
+        p80 = Math.max(p50 + 5, Math.round(est * 1.35));
+      }
+    }
+    let rangeLabel = '';
+    if (typeof pred.range_label === 'string' && pred.range_label.trim()) {
+      rangeLabel = sanitizeWaitHyphens(pred.range_label.trim())
+        .replace(/\bmins?\b/gi, 'Min')
+        .replace(/\s*-\s*/g, '-');
+    } else if (p50 !== null && p80 !== null) {
+      if (p50 === 0 && p80 === 0) {
+        rangeLabel = Number(pred.current_waitlist) > 0 ? '0-5 Min' : 'Immediate Seating';
+      } else if (p50 === p80) {
+        rangeLabel = `${p50}-${p80 + 5} Min`;
+      } else {
+        rangeLabel = `${Math.min(p50, p80)}-${Math.max(p50, p80)} Min`;
+      }
+    }
+    if (!rangeLabel) continue;
+    const score = Number(pred.confidence);
+    const confidenceLabel = typeof pred.confidence_label === 'string' && pred.confidence_label.trim()
+      ? sanitizeWaitHyphens(pred.confidence_label.trim()).replace(/\b\w/g, (c) => c.toUpperCase())
+      : (Number.isFinite(score) && score >= 0.75
+        ? 'High Confidence'
+        : Number.isFinite(score) && score >= 0.5
+          ? 'Calibrated'
+          : 'Estimated');
+    byKey[canonicalWaitKey(pred.game_type, pred.stakes)] = {
+      p50_minutes: p50,
+      p80_minutes: p80,
+      range_label: rangeLabel,
+      confidence_label: confidenceLabel,
+    };
+  }
+  return byKey;
+}
+
+function matchWaitTimePrediction(byKey, gameType, stakes) {
+  if (!byKey || typeof byKey !== 'object') return null;
+  return byKey[canonicalWaitKey(gameType, stakes)] || null;
+}
 
 function PersonalStatus({ entry }) {
   if (!entry?.id) return null;

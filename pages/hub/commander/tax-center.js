@@ -26,7 +26,104 @@ import {
 import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
-import { normalizeW2gTaxEvent } from '../../../src/lib/commander/ecosystemHelpers.mjs';
+
+const SENSITIVE_TIN_KEYS = [
+  'tin',
+  'ssn',
+  'raw_tin',
+  'tax_id',
+  'taxpayer_tin',
+  'tin_ciphertext',
+  'tin_encrypted',
+  'encrypted_tin',
+  'ssn_encrypted',
+  'ssn_ciphertext',
+  'tin_iv',
+  'tin_auth_tag',
+  'tin_hash',
+  'signature_data',
+  'signature_svg',
+  'signature_image',
+];
+
+function sanitizeTaxAscii(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
+}
+
+function normalizeW2gTaxEvent(ev, idx = 0) {
+  if (!ev || typeof ev !== 'object') return null;
+
+  const readAmount = (dollars, cents) => {
+    if (cents !== undefined && cents !== null && Number.isFinite(Number(cents))) return Number(cents) / 100;
+    if (dollars !== undefined && dollars !== null && Number.isFinite(Number(dollars))) return Number(dollars);
+    return 0;
+  };
+
+  const grossWinnings = readAmount(
+    ev.gross_winnings ?? ev.payout_amount ?? ev.gross_amount ?? ev.amount,
+    ev.gross_amount_cents ?? ev.gross_winnings_cents
+  );
+  const buyinAmount = readAmount(
+    ev.buyin_amount ?? ev.wager_amount ?? ev.buy_in,
+    ev.buy_in_cents ?? ev.buyin_amount_cents
+  );
+  const netReportable = (ev.net_amount_cents != null || ev.net_reportable != null || ev.net_winnings != null || ev.net_amount != null)
+    ? readAmount(ev.net_reportable ?? ev.net_winnings ?? ev.net_amount, ev.net_amount_cents)
+    : Math.max(0, grossWinnings - buyinAmount);
+  const federalWithholding = readAmount(
+    ev.federal_withholding ?? ev.tax_withheld ?? ev.withholding_amount,
+    ev.withholding_amount_cents ?? ev.federal_withholding_cents
+  );
+
+  const candidateLast4 = ev.tin_last4 ?? ev.taxpayer_tin_last4 ?? null;
+  const cleanLast4 = candidateLast4 != null && /^\d{4}$/.test(String(candidateLast4).trim())
+    ? String(candidateLast4).trim()
+    : null;
+
+  const rawSignedAt = ev.signed_at ?? ev.player_signed_at ?? ev.signature_timestamp ?? null;
+  const signedMs = rawSignedAt ? Date.parse(String(rawSignedAt)) : NaN;
+  const signedAtIso = Number.isFinite(signedMs) ? new Date(signedMs).toISOString() : null;
+  const signedDateLabel = signedAtIso
+    ? new Date(signedMs).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : null;
+
+  const isCertified = Boolean(
+    ev.w2g_generated !== false
+    || ev.w2g_certified
+    || cleanLast4
+    || signedAtIso
+  );
+
+  const fallbackEventType = ev.event_type
+    ? String(ev.event_type).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'Reportable W-2G Event';
+
+  const safeRecord = {
+    id: ev.id || `w2g-${idx}`,
+    event_name: sanitizeTaxAscii(ev.event_name || ev.tournament_name || ev.description || fallbackEventType),
+    venue_name: sanitizeTaxAscii(ev.venue_name || ev.poker_venues?.name || 'Poker Venue'),
+    event_date: ev.event_date || ev.reported_at || ev.created_at || null,
+    gross_winnings: grossWinnings,
+    buyin_amount: buyinAmount,
+    net_reportable: netReportable,
+    federal_withholding: federalWithholding,
+    form_reference: ev.form_reference || ev.form_id || ev.receipt_code || null,
+    tin_last4: cleanLast4,
+    masked_tin_label: cleanLast4 ? `TIN On File: ***-**-${cleanLast4}` : null,
+    signed_at: signedAtIso,
+    signed_date_label: signedDateLabel ? `Signed ${signedDateLabel}` : null,
+    w2g_certified: isCertified,
+  };
+
+  for (const key of SENSITIVE_TIN_KEYS) {
+    delete safeRecord[key];
+  }
+  return safeRecord;
+}
 
 const CURRENT_YEAR = new Date().getFullYear();
 const AVAILABLE_YEARS = [
