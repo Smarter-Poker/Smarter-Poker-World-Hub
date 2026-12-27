@@ -20,6 +20,11 @@ export default Object.freeze({
     { title: 'Two-Way Text Alerts', description: 'Text A Player When A Seat Opens. A Reply Checks Them In, Holds The Seat Longer Or Drops Them From The List. Each Plan Has A Monthly Text Allowance.' },
     { title: 'Tournament Clocks', description: 'Set Blind Levels, Breaks And Payouts, With Sound When The Level Changes.' },
     { title: 'Dealer Rotation And Floor Map', description: 'Rotate Dealers And Open Or Close Tables From One Screen. Included With The Charity And Club Plans.' },
+    { title: 'FinCEN CTR XML, IRS FIRE Pub. 1220, SAR Vault And OFAC Gate', description: 'Generate FinCEN CTR XML And IRS FIRE Publication 1220 W-2G E-Filing Batches, Enforce OFAC Sanctions Screening At The Cage, And Seal Confidential 30-Day SAR Records.' },
+    { title: '4-Hour LAN Offline Relay And IndexedDB Cryptographic Queue', description: 'Keep Brush Desks, Waitlists And Tournament Clocks Running During A Venue Internet Outage With A 4-Hour LAN Offline Relay And Tamper-Evident IndexedDB Cryptographic Queue.' },
+    { title: 'Signed 1920x1080 RFID OBS Stream Overlay And 15-Minute Security Embargo', description: 'Drive A Cryptographically Signed 1920x1080 RFID OBS Broadcast Overlay For Feature Tables While Enforcing A 15-Minute Security Embargo Before Publishing Hole-Card Replays.' },
+    { title: '5-Locale Walk-Up Kiosk And Apple/Google Wallet Live Geofence Passes', description: 'Serve Players In English, Spanish, Vietnamese, Chinese And Korean (EN/ES/VI/ZH/KO) At Walk-Up Kiosks, With Apple Wallet And Google Wallet Live Push Updates And 250m Geofence Arrival Alerts.' },
+    { title: '10-Minute Bravo, PokerAtlas And Tournament Director .tdt Switchover Importer', description: 'Import Existing Member Lists, Blind Structures And .tdt Tournament Templates From Bravo Poker Live, PokerAtlas TableCaptain Or The Tournament Director In 10 Minutes.' },
     { title: `First Month ${usd(FIRST_MONTH_CENTS)}`, description: `${LIST} A Month After That. Players Never Pay To Join A List.` },
   ]),
 });

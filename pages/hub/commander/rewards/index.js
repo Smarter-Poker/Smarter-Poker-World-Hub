@@ -17,6 +17,8 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import FreerollQualificationCard from '../../../../src/components/commander/player/FreerollQualificationCard';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 const REWARD_CATEGORIES = [
   { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#22D3EE' },
@@ -53,6 +55,7 @@ export default function PlayerRewardsPage() {
 }
 
 function Rewards({ playerId }) {
+  const { t } = usePlayerLocale();
   const [active, setActive] = useState(null);
   const [venue, setVenue] = useState('');
   const [amount, setAmount] = useState('');
@@ -213,7 +216,7 @@ function Rewards({ playerId }) {
               <div className="cmd-icon-box cmd-icon-box-glow w-14 h-14">
                 <Gift className="w-7 h-7" />
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-wider cmd-text-glow">My Rewards</h1>
+              <h1 className="text-2xl font-extrabold text-white tracking-wider cmd-text-glow">{t('hub_rewards')}</h1>
             </div>
 
             {/* Balance Card */}
@@ -229,6 +232,10 @@ function Rewards({ playerId }) {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Stats */}
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
             <StatCard
@@ -315,7 +322,7 @@ function Rewards({ playerId }) {
           <div>
             <h2 className="font-bold text-white mb-3 flex items-center gap-2 uppercase tracking-wide text-sm">
               <History className="w-5 h-5 text-[#9FB3C8]" />
-              Recent Activity
+              {t('transactions_title')}
             </h2>
             {transactions ? <CompTransactionList
               transactions={transactions.map(tx => ({

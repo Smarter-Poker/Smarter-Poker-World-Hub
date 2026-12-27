@@ -12,6 +12,8 @@ import { Trophy, Clock, Medal, Star } from 'lucide-react';
 import LeaderboardDisplay from '../../../../src/components/commander/leaderboards/LeaderboardDisplay';
 import { supabase } from '../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { publicLeaderboardsUrl, publicPromotionsUrl, normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 
 /* Inline LeaderboardRow replaced by shared LeaderboardDisplay component */
@@ -57,6 +59,7 @@ function PromotionCard({ promo }) {
 export default function LeaderboardPage() {
   const router = useRouter();
   const { venueId } = router.query;
+  const { t } = usePlayerLocale();
 
   const [boardId, setBoardId] = useState(null);
   const [period, setPeriod] = useState('');
@@ -139,13 +142,16 @@ export default function LeaderboardPage() {
               <div className="cmd-icon-box cmd-icon-box-glow">
                 <Trophy className="w-8 h-8" />
               </div>
-              <h1 className="text-2xl font-bold">{venue?.name || 'Leaderboard'}</h1>
+              <h1 className="text-2xl font-bold">{venue?.name || t('leaderboard_title')}</h1>
             </div>
-            <p className="text-white/80">{selectedLeaderboard?.name || 'Top Players'}</p>
+            <p className="text-white/80">{selectedLeaderboard?.name || t('leaderboard_title')}</p>
           </div>
         </header>
 
         <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           {/* Active Promotions */}
           {promotions.length > 0 && (
             <div>

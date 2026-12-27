@@ -10,11 +10,14 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
 import { extractSquadFromPayload } from '../../../../../src/lib/commander/squadHelpers.mjs';
 import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
 export default function SquadJoinPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const rawCode = Array.isArray(router.query.code) ? router.query.code[0] : router.query.code;
   const inviteCode = typeof rawCode === 'string' && rawCode.trim() ? rawCode.trim() : '';
 
@@ -142,11 +145,14 @@ export default function SquadJoinPage() {
         </div>
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">Join Squad</h1>
+            <h1 className="text-lg font-bold text-white">{t('squad_join_title')}</h1>
           </div>
         </header>
 
-        <main className="max-w-lg mx-auto px-4 py-12">
+        <main className="max-w-lg mx-auto px-4 py-12 space-y-4">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           <div className="cmd-panel cmd-corner-lights p-8 text-center">
             {status === 'loading' && (
               <>

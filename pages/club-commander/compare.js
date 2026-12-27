@@ -66,6 +66,34 @@ const MATRIX_ROWS = [
   },
 ];
 
+const SHIPPED_ENTERPRISE_CAPABILITIES = [
+  {
+    title: 'FinCEN CTR XML & IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault & OFAC Gate',
+    detail:
+      'Cage And Compliance Officers Export FinCEN CTR XML And IRS FIRE Publication 1220 W-2G Files, Run OFAC Sanctions Screening Before Disbursement, And Seal Confidential 30-Day SAR Investigations.',
+  },
+  {
+    title: '4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue',
+    detail:
+      'Brush Desks, Table Timers, And Tournament Clocks Continue Operating Through A 4-Hour LAN Offline Relay Backed By A Tamper-Evident IndexedDB Cryptographic Queue During ISP Outages.',
+  },
+  {
+    title: 'Signed 1920x1080 RFID OBS Stream Overlay & 15-Minute Security Embargo',
+    detail:
+      'Feature Tables Output A Cryptographically Signed 1920x1080 RFID OBS Stream Overlay While Enforcing A 15-Minute Security Embargo Before Hole-Card Replays Reach Public Feeds.',
+  },
+  {
+    title: '5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk + Apple/Google Wallet Live Push & 250m Geofence Passes',
+    detail:
+      'Patrons Check In Across English, Spanish, Vietnamese, Chinese, And Korean Walk-Up Kiosks And Carry Apple Wallet Or Google Wallet Passes With Live Push Queue Updates And 250m Geofence Arrival Prompts.',
+  },
+  {
+    title: '10-Minute Bravo / PokerAtlas / Tournament Director .tdt Switchover Importer',
+    detail:
+      'Operators Migrate Existing Player Rosters, Blind Ladders, And .tdt Tournament Files Into Club Commander In 10 Minutes Without Re-Entering Member Cards By Hand.',
+  },
+];
+
 const FAQS = [
   {
     q: 'What Is The Best Modern Alternative To Bravo Poker Live And PokerAtlas TableCaptain?',
@@ -74,6 +102,14 @@ const FAQS = [
   {
     q: 'Can Social Poker Clubs And Charity Rooms Use Club Commander Without Buying Hardware?',
     a: 'Yes. Operators Launch Live Waitlists, Synced Tournament Clocks, And High-Hand Boards Directly In Any Modern Tablet Or Smart TV Browser With Zero Proprietary Hardware CapEx.',
+  },
+  {
+    q: 'How Fast Can A Cardroom Migrate Existing Rosters And .tdt Structures Into Club Commander?',
+    a: 'Club Commander Includes A 10-Minute Switchover Importer For Member CSVs, Blind Structures, And .tdt Tournament Templates, Alongside 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosks And Apple/Google Wallet Live Push Passes.',
+  },
+  {
+    q: 'Does Club Commander Support Cage Compliance, Offline Continuity, And RFID Feature Streams?',
+    a: 'Yes. Club Commander Ships FinCEN CTR XML And IRS FIRE Pub. 1220 E-Filing With A Confidential 30-Day SAR Vault And OFAC Gate, A 4-Hour LAN Offline Relay With IndexedDB Cryptographic Queueing, And A Signed 1920x1080 RFID OBS Stream Overlay With A 15-Minute Security Embargo.',
   },
 ];
 
@@ -95,6 +131,9 @@ export async function getServerSideProps({ req, res, query }) {
       ...MATRIX_ROWS.map((r) => `| ${r.feature} | ${r.commander} | ${r.bravo} | ${r.tablecaptain} | ${r.manual} |`),
       '',
       ...competitorSourcesMarkdown(CHECKED),
+      '',
+      '## Club Commander Shipped Enterprise Capabilities',
+      ...SHIPPED_ENTERPRISE_CAPABILITIES.map((item) => `- **${item.title}**: ${item.detail}`),
       '',
       '## Deep-Dive Migration Guides',
       '- Vs. Bravo Poker Live: https://smarter.poker/club-commander/vs-bravo-poker-live',
@@ -235,6 +274,29 @@ export default function ClubCommanderComparePage() {
           </table>
         </div>
         <CompetitorSources checked={CHECKED} />
+
+        <section
+          aria-label="Shipped Enterprise Capabilities"
+          style={{ background: '#0B1426', border: '1px solid #1054AE', padding: 22, marginBottom: 24 }}
+        >
+          <h2 style={{ fontSize: 20, color: '#F2F7FF', marginTop: 0 }}>
+            Club Commander Enterprise Compliance, Continuity And Broadcast Capabilities
+          </h2>
+          <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            Every Capability Below Ships Built Into Club Commander With Verified Source And Schema Enforcement:
+          </p>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {SHIPPED_ENTERPRISE_CAPABILITIES.map((cap) => (
+              <div
+                key={cap.title}
+                style={{ background: '#06101f', border: '1px solid rgba(56, 189, 248, 0.28)', padding: 14 }}
+              >
+                <h3 style={{ fontSize: 15, fontWeight: 800, color: '#F2F7FF', margin: '0 0 4px' }}>{cap.title}</h3>
+                <p style={{ fontSize: 13.5, color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>{cap.detail}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
           <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Club Commander Vs Spreadsheets And Group Chats</h2>

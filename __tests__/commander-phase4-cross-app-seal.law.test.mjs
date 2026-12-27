@@ -623,9 +623,9 @@ test('P4-27: FreerollQualificationCard normalizes hours/points tracks, hides cle
 
 // ── P4-28: Vendor 0.1.7, 12-Tile Hub Launcher, 5-Locale Wiring & Copy Hygiene ─
 
-test('P4-28: vendor/commander-shared@0.1.7 syncs lazy useCommanderSync, Cobalt WaitlistCard, logRedaction, and 5-locale catalog', () => {
+test('P4-28: vendor/commander-shared@0.1.8 syncs lazy useCommanderSync, Cobalt WaitlistCard, logRedaction, and 5-locale catalog', () => {
   const pkg = JSON.parse(read('vendor/commander-shared/package.json'));
-  assert.equal(pkg.version, '0.1.7');
+  assert.equal(pkg.version, '0.1.8');
 
   const syncSrc = read('vendor/commander-shared/src/lib/commander/useCommanderSync.js');
   assert.match(syncSrc, /import\('\.\/realtimeTabMultiplexer'\)/, 'useCommanderSync must lazy-load realtimeTabMultiplexer');
