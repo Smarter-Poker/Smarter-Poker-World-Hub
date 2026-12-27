@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { getAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 
 export function formatHandProfitDisplay(profit) {
   if (profit === null || profit === undefined || profit === '') {
@@ -281,6 +282,13 @@ export default function HandHistoryPage() {
         </header>
 
         <main className="max-w-2xl mx-auto px-4 py-6">
+          <div className="mb-4">
+            <PostSessionGtoFlywheelCard
+              session={selectedSession || sessions[0] || null}
+              hands={hands}
+            />
+          </div>
+
           {loading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />

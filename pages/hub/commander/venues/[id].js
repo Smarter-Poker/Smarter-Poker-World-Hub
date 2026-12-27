@@ -16,6 +16,8 @@ import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueAc
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
 
 function GameRow({ game, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -138,6 +140,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [venueTournaments, setVenueTournaments] = useState([]); // today's tournaments (from enriched venue payload)
   const [socialPageSlug, setSocialPageSlug] = useState(null); // linked social page slug/id
   const [viewerUserId, setViewerUserId] = useState(null);
+  const [activeYield, setActiveYield] = useState(null);
 
   useEffect(() => {
     const authUser = getAuthUser();
@@ -151,17 +154,20 @@ export default function VenueDetailPage({ seoVenue = null }) {
     if (!id) return;
 
     try {
-      const [publicRes, venueRes, promosRes, reviewsRes] = await Promise.all([
+      const [publicRes, venueRes, promosRes, reviewsRes, yieldRes] = await Promise.all([
         fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
         fetch(`/api/commander/promotions/active?venue_id=${encodeURIComponent(id)}`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false }))
+        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false })),
+        fetch(`/api/commander/venues/${encodeURIComponent(id)}/active-yield`, { cache: 'no-store' }).catch(() => ({ ok: false })),
       ]);
 
       const publicData = publicRes.ok ? await publicRes.json() : null;
       const venueData = venueRes.ok ? await venueRes.json() : null;
       const promosData = promosRes.ok ? await promosRes.json() : null;
       const reviewsData = reviewsRes.ok ? await reviewsRes.json() : null;
+      const yieldData = yieldRes.ok ? await yieldRes.json().catch(() => null) : null;
+      setActiveYield(yieldData ? normalizeActiveVenueYield(yieldData) : null);
 
       if (venueData?.success || venueData?.venue) {
         setVenue(venueData.venue || venueData.data?.venue);
@@ -296,6 +302,56 @@ export default function VenueDetailPage({ seoVenue = null }) {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
+          {activeYield && (
+            <section
+              role="status"
+              data-testid="venue-active-yield-banner"
+              className="cmd-panel p-4 border border-[#22D3EE]"
+              style={{
+                background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.25), rgba(16, 185, 129, 0.16))',
+              }}
+            >
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[#040D18] border border-[#22D3EE]/50 flex items-center justify-center shrink-0">
+                    <Zap className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-[#F2F7FF]">
+                      {activeYield.badge_label}
+                    </p>
+                    <p className="text-xs text-[#BDD0E2] mt-0.5">
+                      {activeYield.description || 'Live Off-Peak Yield Incentive Active At This Club'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {activeYield.comp_multiplier > 1 && (
+                    <span
+                      data-testid="venue-yield-comp-multiplier-pill"
+                      className="px-2.5 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981] text-[#10B981] text-xs font-extrabold"
+                    >
+                      {`${activeYield.comp_multiplier}x Comps`}
+                    </span>
+                  )}
+                  {activeYield.seat_fee_discount_pct > 0 && (
+                    <span
+                      data-testid="venue-yield-seat-discount-pill"
+                      className="px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF] text-[#86DAFF] text-xs font-extrabold"
+                    >
+                      {`${activeYield.seat_fee_discount_pct}% Seat Fee Off`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Check-In Button */}
           <button
             onClick={handleCheckIn}

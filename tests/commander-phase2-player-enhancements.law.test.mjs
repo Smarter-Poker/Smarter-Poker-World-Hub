@@ -203,6 +203,10 @@ test('Item #6: /hub/commander/player-card wires Apple Wallet (.pkpass) download,
     if (name.endsWith('/CommanderPageShell')) {
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
+    if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.endsWith('/usePlayerLocale')) {
+      return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
+    }
     if (name.includes('playerApiContracts')) return playerApiContracts;
     if (name.includes('serviceRequestFormat')) return serviceRequestFormat;
     return require(name);
@@ -379,6 +383,10 @@ test('Item #23: /hub/commander/services loads venue F&B menu, filters categories
     if (name.endsWith('/CommanderPageShell')) {
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
+    if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.endsWith('/usePlayerLocale')) {
+      return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
+    }
     if (name.includes('playerApiContracts')) return playerApiContracts;
     if (name.includes('serviceRequestFormat')) return serviceRequestFormat;
     return require(name);
@@ -539,6 +547,14 @@ test('Items #24 & #25: /hub/commander/waitlist/[venueId] wires 1-tap Seat-Call a
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
     if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
+    if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.endsWith('/usePlayerLocale')) {
+      return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
+    }
+    if (name.endsWith('/activeYieldUtils')) {
+      return { resolveWaitlistGameEtaLabel: () => null, normalizeActiveVenueYield: () => null };
+    }
+    if (name.includes('playerApiContracts')) return playerApiContracts;
     return require(name);
   };
 
