@@ -3691,17 +3691,6 @@ export default function LeakFinderPage() {
           title="Leak Finder For Poker Mistakes"
           description="Identify And Fix Repeated Expected Value Leaks In Your Poker Game With Deterministic Solver Audits And Spaced-Repetition Drills On Smarter.Poker."
           canonical="/hub/personal-assistant/leaks"
-          jsonLd={{
-            '@context': 'https://schema.org',
-            '@type': 'SoftwareApplication',
-            name: 'Smarter.Poker Leak Finder',
-            applicationCategory: 'EducationalApplication',
-            operatingSystem: 'Web, iOS, Android',
-            url: 'https://smarter.poker/hub/personal-assistant/leaks',
-            description: 'Groups Repeated Poker Mistakes By Position, Street And Action, Then Ranks Them By Cost. Post Session Review Only.',
-            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-            publisher: { '@id': 'https://smarter.poker/#organization' },
-          }}
         />
         <PAStyles />
         <div style={styles.shell} aria-busy="true">
@@ -3868,42 +3857,6 @@ export default function LeakFinderPage() {
         title="Leak Finder For Poker Mistakes"
         description="Identify And Fix Repeated Expected Value Leaks In Your Poker Game With Deterministic Solver Audits And Spaced-Repetition Drills On Smarter.Poker."
         canonical="/hub/personal-assistant/leaks"
-        jsonLd={{
-          '@context': 'https://schema.org',
-          '@graph': [
-            {
-              '@type': 'SoftwareApplication',
-              name: 'Smarter.Poker Leak Finder',
-              applicationCategory: 'EducationalApplication',
-              operatingSystem: 'Web, iOS, Android',
-              url: 'https://smarter.poker/hub/personal-assistant/leaks',
-              description: 'Groups Repeated Poker Mistakes By Position, Street And Action, Then Ranks Them By Cost. Post Session Review Only.',
-              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-              publisher: { '@id': 'https://smarter.poker/#organization' },
-            },
-            {
-              '@type': 'FAQPage',
-              mainEntity: [
-                {
-                  '@type': 'Question',
-                  name: 'How Do I Find Leaks In My Poker Game?',
-                  acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'Save Or Upload Finished Hands, Then Run Leak Finder. It Groups Repeated Mistakes By Position, Street And Action, And Ranks Them By What They Cost.',
-                  },
-                },
-                {
-                  '@type': 'Question',
-                  name: 'Is Leak Finder Free?',
-                  acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'Opening The Assistant And Replaying Hands Are Free. Running An Audit Needs VIP Or A 24 Hour Pass For 100 Diamonds.',
-                  },
-                },
-              ],
-            },
-          ],
-        }}
       />
 
       <div className={`leaks-page ${toolStyles.toolPage}`} style={styles.page}>

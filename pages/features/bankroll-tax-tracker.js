@@ -36,7 +36,7 @@ function BankrollTaxTrackerPage() {
     },
     {
       title: 'Free Session Logging',
-      description: facts.answer,
+      description: `${facts.answer} Receipt Scanning, Tax Reports And Exports Are Included With VIP Or A 24 Hour Pass For 25 Diamonds.`,
     },
   ];
 

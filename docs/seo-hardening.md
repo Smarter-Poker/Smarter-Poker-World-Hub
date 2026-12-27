@@ -220,8 +220,8 @@ FAQ schema on the first response.
 crawlers that do not run scripts never see.
 
 **Repair.** Both branches now use the title `Leak Finder For Poker Mistakes`.
-The loading branch emits SoftwareApplication schema. The mounted branch
-emits SoftwareApplication and FAQPage schema.
+The page keeps the graph that `HubPageSummary` already publishes, so a
+second page level graph is not added on top of it.
 
 **CI guard.** The study SEO law requires the Leak Finder title and
 canonical on the page source.
