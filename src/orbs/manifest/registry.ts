@@ -148,7 +148,7 @@ export const TOKE_TRACKER_ORB: OrbConfig = {
   label: 'Toke Tracker',
   gradient: ['#f59e0b', '#b45309'],
   imageUrl: '/cards/toke-tracker.webp?v=approved-v5-20261201',
-  description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS',
+  description: 'DEALER INCOME ENGINE - TRACK TOKES, DOWNS, EXPENSES & CAREER STATS. Every Player Gets 500+ Free Diamonds When They Sign Up',
 };
 
 // Cards that can never be hidden by the user (core identity cards).
