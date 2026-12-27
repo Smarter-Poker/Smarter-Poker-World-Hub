@@ -468,3 +468,9 @@ test('live table rulings use current TDA rules and preflop raises account for th
   const widget = read('src/components/training/academy/AcademyInlineWidgets.jsx');
   assert.ok(widget.includes('minLegalRaiseTo = facingBet + (facingBet - blinds.bb)'));
 });
+
+test('the button keeps position after limping and a turn draw has 46 unseen cards', () => {
+  const day = n => FIRST_WEEK_HANDS.find(h => h.day === n);
+  assert.match(day(3).explanation, /Limping keeps your position/);
+  assert.match(day(4).explanation, /46 unseen cards win, about 19\.6%/);
+});

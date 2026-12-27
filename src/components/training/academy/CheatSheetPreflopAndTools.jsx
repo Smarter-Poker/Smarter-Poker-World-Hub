@@ -203,7 +203,7 @@ const RAKE_STAKES = Object.freeze([
     handsPerHour: 30,
     avgRakeAndTipPerPot: 5.5,
     unitLabel: 'Chips',
-    note: 'Live 1/2 takes 10% up to 5 chips + 1-chip promo drop + typical 1-chip dealer tip (5.50 chips avg per raked pot).',
+    note: 'This 1/2 example assumes 30 hands per hour and an average cost of 5.5 chips per charged pot, including drop and tip.',
   },
   {
     id: 'live-2-5',
@@ -211,15 +211,15 @@ const RAKE_STAKES = Object.freeze([
     handsPerHour: 30,
     avgRakeAndTipPerPot: 6.5,
     unitLabel: 'Chips',
-    note: 'Live 2/5 hits the full 5-chip rake cap + 1-chip drop + 1-chip tip on almost every flopped pot.',
+    note: 'This 2/5 example assumes 30 hands per hour and an average cost of 6.5 chips per charged pot, including drop and tip.',
   },
   {
     id: 'club-arena',
-    label: 'Club Arena Play-Credit (5% Cap 2 BB)',
+    label: 'Online Example (5% Cap 2 BB)',
     handsPerHour: 60,
     avgRakeAndTipPerPot: 1.6,
     unitLabel: 'BB',
-    note: 'Online Club Arena deals about 60 hands/hr with low 5% play-credit rake capped at 2 BB and zero dealer tipping.',
+    note: 'This online example assumes 60 hands per hour, an average charge of 1.6 big blinds and no tips. Check the actual table settings.',
   },
 ]);
 
@@ -231,7 +231,7 @@ const VPIP_PRESETS = Object.freeze([
 
 export function calculateLiveRakeReality({ stakesId = 'live-1-2', userVpip = 45, baselineVpip = 22 }) {
   const stakes = RAKE_STAKES.find((s) => s.id === stakesId) || RAKE_STAKES[0];
-  // Fraction of played hands that see a raked flop and are attributable to your share of pots (roughly 45% of VPIP hands reach a raked pot you pay share of)
+  // Fraction of played hands that see a raked flop and are attributable to your share of pots (assume 48% of VPIP hands reach a raked pot you pay share of)
   const shareFactor = 0.48;
   const userHourlyRake = Number(
     (stakes.handsPerHour * (userVpip / 100) * shareFactor * stakes.avgRakeAndTipPerPot).toFixed(2)
@@ -643,7 +643,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           </h3>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          See How Much Rake &amp; Drop You Save Every Hour By Playing A Disciplined 22% TAG Preflop Range Instead Of Limping Loose.
+          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. Actual Fees And Results Vary.
         </p>
 
         {/* Stakes Selector */}
@@ -737,13 +737,13 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         <div style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.5, padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           {rakeResult.hourlySaved > 0 ? (
             <>
-              Tightening From <strong>{userVpip}%</strong> To A Disciplined <strong>22% TAG</strong> Saves Approximately{' '}
+              Tightening From <strong>{userVpip}%</strong> To <strong>22%</strong> Reduces Estimated Costs By{' '}
               <strong style={{ color: '#4ADE80' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
               <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours) In Avoided Rake &amp; Drop.
             </>
           ) : (
             <>
-              Great Discipline! Playing A <strong>22% TAG</strong> Range Minimizes Rake Drag To About <strong>{rakeResult.tightHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> ({rakeResult.tightDrag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel} / 100 Hrs).
+              At The <strong>22% Baseline</strong>, The Model Estimates <strong>{rakeResult.tightHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> ({rakeResult.tightDrag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel} / 100 Hrs).
             </>
           )}{' '}
           <span style={{ color: '#94A3B8' }}>{rakeResult.stakes.note}</span>

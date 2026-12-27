@@ -36,7 +36,7 @@ const FeltLabChampionRun = dynamic(() => import('../../../../src/components/trai
 
 const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
 
-const CheatSheetDrawer = dynamic(
+const CheatSheetDrawer = typeof window === 'undefined' ? () => null : dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
   { ssr: false }
 );

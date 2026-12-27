@@ -58,7 +58,7 @@ export const ETIQUETTE_RULES = Object.freeze([
   'No String Bets: Announce your raise amount verbally OR move all chips in ONE continuous motion.',
   'Verbal Is Binding: Saying "Call", "Raise", or "All-In" in turn locks your action immediately.',
   'Act In Turn: Never fold, check, or gesture before the action reaches your seat.',
-  'Protect Your Cards: Place a chip on your hole cards; cards touching the muck are dead.',
+  'Protect Your Cards: Keep your cards visible and protected. If swept away, they must be clearly identifiable to be recovered.',
   'One Player To A Hand: Never discuss folded cards, react to the board, or advise anyone mid-hand.',
   'Showdown Order: Last river aggressor shows first; if checked down, left of the Button shows first.',
   'No Slowrolling: Flip winning hands promptly at showdown - stalling to tease is bad form.',
@@ -72,7 +72,7 @@ export const TOP_FIVE_TDA = Object.freeze([
   { title: '1. Verbal Is Binding', detail: 'In-turn words ("Call", "Raise", "All-In") lock your action immediately.' },
   { title: '2. One-Chip Rule', detail: 'One silent oversized chip facing a bet is always a Call - announce "Raise" first.' },
   { title: '3. No String Bets', detail: 'Declare your total verbally OR push all chips in one single forward motion.' },
-  { title: '4. Protect Your Cards', detail: 'Keep a card protector or chip on your hand; mucked cards are dead.' },
+  { title: '4. Protect Your Cards', detail: 'Protect your cards with a chip. Call the floor immediately if they are swept away.' },
   { title: '5. One Player To A Hand', detail: 'Never coach, react to the board, or discuss folded cards during live action.' },
 ]);
 
@@ -195,6 +195,6 @@ export const POSITION_CHEAT_ROWS = Object.freeze([
   { seat: 'HJ / MP (Hijack / Middle)', open: 'About 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
   { seat: 'CO (Cutoff)', open: 'About 28%', note: 'Second-best seat. Only the Button has position on you.' },
   { seat: 'BTN (Dealer Button)', open: 'About 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
-  { seat: 'SB (Small Blind)', open: 'Raise Or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
+  { seat: 'SB (Small Blind)', open: 'Raise Or Fold', note: 'At a full table the small blind acts first after the flop if still in.' },
   { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
 ]);

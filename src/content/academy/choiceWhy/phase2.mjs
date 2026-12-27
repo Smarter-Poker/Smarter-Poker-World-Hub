@@ -63,7 +63,7 @@ export const PHASE_2_CHOICE_WHY = {
   },
   'call-with-one-chip': {
     check: [
-      'A raise must be announced. One oversized chip with no words counts as a call.',
+      'Facing this bet, announce a raise before putting out one oversized chip. Without that announcement, the chip counts as a call.',
       'Nothing was said, so the chip cannot be a raise of any size.',
       null,
       'Putting chips forward is not a fold. A fold means releasing your cards.',
@@ -113,7 +113,7 @@ export const PHASE_2_CHOICE_WHY = {
     check: [
       'What you say does not change your cards. The cards you show decide your hand.',
       null,
-      'The opponent does not decide your hand. The cards and the dealer’s reading do.',
+      'The cards you show determine your hand. Speak up if anyone reads them incorrectly.',
       'Naming it wrong does not cancel your hand. The cards still speak.',
     ],
     practice: [

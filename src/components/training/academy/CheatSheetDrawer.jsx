@@ -693,7 +693,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
   } else if (handBObj.rank < handAObj.rank) {
     whoWinsVerdict = `Hand B (${handBObj.name} #${handBObj.rank}) Beats Hand A (${handAObj.name} #${handAObj.rank}).`;
   } else {
-    whoWinsVerdict = `Same Category (${handAObj.name}): Highest Card / Kicker Breaks The Tie, Otherwise Split Pot (Suits Never Break Ties).`;
+    whoWinsVerdict = `Same Category (${handAObj.name}): Compare The Made Hands First, Then Any Kickers In Order. Split If All Five Ranks Tie. Suits Never Break Ties.`;
   }
 
   const drawerNode = (
@@ -1428,8 +1428,8 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
               <div style={{ padding: 12, borderRadius: 8, background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)' }}>
                 <strong style={{ fontSize: 13, color: '#00D4FF' }}>Action Order Shift (Crucial!)</strong>
                 <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  <strong>Preflop:</strong> Starts Immediately Left Of The Big Blind (<strong>UTG</strong>) And Ends With The Big Blind.<br />
-                  <strong>Postflop (Flop/Turn/River):</strong> Starts Immediately Left Of The Dealer Button (<strong>SB</strong>) And Ends With The <strong>Button (BTN)</strong>.
+                  <strong>Preflop:</strong> Without A Straddle, Start Left Of The Big Blind (<strong>UTG</strong>). The Big Blind Can Check If Nobody Raises. A Raise Can Bring Action Back Around.<br />
+                  <strong>Postflop (Flop/Turn/River):</strong> Start With The First Player Who Can Act Left Of The <strong>Button (BTN)</strong>. Heads-Up, The Button Posts The Small Blind And Acts First Preflop, Last Postflop.
                 </p>
               </div>
               {POSITION_CHEAT_ROWS.map((row) => (
@@ -2146,10 +2146,10 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   </button>
                 </div>
                 <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>
-                  <li><strong>Button &amp; Blinds:</strong> Move The Dealer Button Clockwise One Seat After Every Hand. Small Blind Sits Immediately Left Of The Button; Big Blind Sits Left Of Small Blind.</li>
-                  <li><strong>Deal One Card At A Time:</strong> Start With The Small Blind And Deal Clockwise Until Every Active Player Holds 2 Face-Down Hole Cards.</li>
-                  <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Place The Top Card Face Down Into The Muck (Burn Card) So Nobody Can Mark The Next Community Card.</li>
-                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> When A Short-Stacked Player Goes All-In, Cap The Main Pot At Their Stack Multiplied By Callers, Place Extra Bets Into Side Pot 1, And Return Any Uncalled Chips Returned To The Deepest Stack.</li>
+                  <li><strong>Button &amp; Blinds:</strong> With Three Or More Players And No Seat Changes, Move The Button One Seat Clockwise. The Next Two Seats Post The Small Blind And Big Blind In Order.</li>
+                  <li><strong>Deal One Card At A Time:</strong> Start Left Of The Button And Deal Clockwise Until Every Active Player Holds Two Face-Down Hole Cards.</li>
+                  <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Set Aside One Burn Card Face Down. Keep Burn Cards Separate From Folded Hands.</li>
+                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With Three Players All-In, Each Contributes The Shortest Stack To The Main Pot. The Other Two Match Chips Above That Level In A Side Pot. Return Any Unmatched Excess.</li>
                 </ol>
               </div>
 

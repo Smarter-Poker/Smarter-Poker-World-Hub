@@ -261,7 +261,7 @@ export default function PokerAcademyBilingualLingoPage({
                 letterSpacing: '0.07em',
               }}
             >
-              100% Always Free · {ACADEMY_LINGO.length} Poker Terms · English, Espanol &amp; Portugues
+              100% Always Free · {ACADEMY_LINGO.length} Poker Terms · English, Español &amp; Português
             </div>
             <h1 style={{ margin: 0, fontSize: 'var(--academy-heading)', fontWeight: 900, color: '#F8FAFC', lineHeight: 1.25 }}>
               Bilingual Poker Lingo Dictionary &amp; Spanish Academy Guide
@@ -272,7 +272,7 @@ export default function PokerAcademyBilingualLingoPage({
               <Link href="/hub/poker-academy" style={{ color: '#38BDF8', fontWeight: 700 }}>
                 Smarter.Poker Zero-To-Hero Poker Academy
               </Link>{' '}
-              Alongside 54 Narrated Coaching Films With English And Spanish Closed Captions And{' '}
+              Alongside Narrated Films With English Captions, Selected Spanish Tracks And{' '}
               <Link href="/hub/training/academy/felt-lab" style={{ color: '#38BDF8', fontWeight: 700 }}>
                 The Felt Lab Playable 6-Max Practice Table
               </Link>
@@ -292,12 +292,12 @@ export default function PokerAcademyBilingualLingoPage({
               }}
             >
               <strong style={{ fontSize: 'var(--academy-copy)', color: '#86EFAC' }}>
-                Academia De Poker Gratis En Espanol E Ingles (Sin Suscripcion)
+                Academia De Póker Gratis En Español E Inglés (Sin Suscripción)
               </strong>
               <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#E2E8F0', lineHeight: 1.55 }}>
-                Aprende Texas Holdem Desde Cero Con 5 Fases, 20 Cursos, 100 Micro-Lecciones, 54
-                Videos Con Subtitulos En Espanol, Mesa Interactiva 6-Max Con Fichas De
-                Practica Y Certificado Verificable Totalmente Gratis.
+                Aprende Texas Hold’em Desde Cero Con 100 Lecciones En Cinco Capítulos,
+                Vídeos Seleccionados Con Subtítulos En Español, Una Mesa De Práctica
+                Para Seis Jugadores Y Un Certificado Verificable Gratis.
               </p>
             </div>
 
@@ -373,7 +373,7 @@ export default function PokerAcademyBilingualLingoPage({
               id="bilingual-hand-rankings-heading"
               style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}
             >
-              Bilingual Poker Hand Rankings Ladder (English · Espanol · Portugues)
+              Bilingual Poker Hand Rankings Ladder (English · Español · Português)
             </h2>
             <div style={{ overflowX: 'auto' }}>
               <table className={referenceStyles.matrix} role="table"
@@ -1022,7 +1022,7 @@ export default function PokerAcademyBilingualLingoPage({
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
                   It Is Smarter.Poker Academy Free {ACADEMY_LINGO.length}-Term Reference Covering
                   Poker Hand Rankings, Table Shorthand, Preflop And Postflop Actions, Player Types,
-                  And Live Casino TDA Etiquette In English, Spanish, And Portuguese.
+                  And Tournament Rules In English And Spanish. Selected Terms Also Include Portuguese.
                 </p>
               </div>
               <div style={{ padding: '10px 12px', borderRadius: 6, background: '#06101F' }}>
@@ -1030,8 +1030,8 @@ export default function PokerAcademyBilingualLingoPage({
                   Does Smarter.Poker Academy Offer Spanish Poker Video Captions?
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Yes. All 54 Narrated Poker Academy Coaching Videos Include English WebVTT Closed
-                  Captions, And 13 Also Include Spanish Captions, Alongside Bilingual Hand Rankings.
+                  Yes. The Coaching Library Includes English Captions. Look For The Spanish Option
+                  On Videos With A Spanish Track.
                 </p>
               </div>
               <div style={{ padding: '10px 12px', borderRadius: 6, background: '#06101F' }}>

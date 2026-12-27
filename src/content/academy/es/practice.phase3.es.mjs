@@ -64,7 +64,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: '¿A qué nivel pertenece AKo?',
         options: ['Nivel 1', 'Nivel 2', 'Nivel 3', 'Nivel 5'],
         hint: 'El Nivel 1 es AA, KK, QQ, JJ y las dos versiones de as-rey.',
-        feedback: 'AKo está en el Nivel 1 con AA, KK, QQ, JJ y AKs. Sube con ella desde cualquier asiento.',
+        feedback: 'AKo está en el Nivel 1 con AA, KK, QQ, JJ y AKs. Según esta tabla, abre con ella si todos se retiran antes de tu turno.',
       },
       {
         prompt: '¿A qué nivel pertenece KJo?',
@@ -193,7 +193,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'Todos se retiran hasta ti en la ciega pequeña y decides jugar. ¿Qué tamaño usa la lección?',
         options: ['Completar por media ciega grande', '2 ciegas grandes', '3 ciegas grandes'],
         hint: 'La ciega grande hablará después de ti en todas las calles siguientes, así que encarece el call.',
-        feedback: 'Sube a 3 ciegas grandes o retírate. Completar invita a un call barato mientras hablas primero después del flop.',
+        feedback: 'Sube a 3 ciegas grandes o retírate. Si completas, la ciega grande puede pasar gratis o subir. Tú hablas primero después del flop.',
       },
     ],
   },
@@ -204,7 +204,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'Under the gun sube a 2.5 ciegas grandes. El bote tiene ahora 4 ciegas grandes y estás en el cutoff. ¿Qué parte del bote final es tu call?',
         options: ['27.3%', '38.5%', '62.5%'],
         hint: 'Divide tu call de 2.5 entre el bote después de tu call: 4 más 2.5.',
-        feedback: '2.5 dividido entre 6.5 es 38.5%. Necesitas esa equity contra un rango fuerte.',
+        feedback: '2.5 dividido entre 6.5 es 38.5%. Esa es la equidad necesaria si los demás se retiran y no hay más apuestas ni comisión.',
       },
       {
         prompt: 'Under the gun sube y tienes as-diez de palos distintos en el cutoff. ¿Qué hace la lección?',
@@ -245,7 +245,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'En la ciega grande enfrentas una subida de 2.5 ciegas grandes y el bote tiene 4 ciegas grandes. Igualas 1.5 más. ¿Con qué frecuencia debes ganar para quedar en equilibrio?',
         options: ['38.5%', '27.3%', '33.3%'],
         hint: 'Divide 1.5 entre el bote después de tu call: 4 más 1.5.',
-        feedback: '1.5 dividido entre 5.5 es 27.3%, mucho más barato que el 38.5% que paga un jugador fuera de las ciegas.',
+        feedback: '1.5 dividido entre 5.5 es 27.3% si no hay más apuestas ni comisión. La ciega que ya pusiste reduce el precio.',
       },
       {
         prompt: 'Ahora la subida es a 3 ciegas grandes, así que el bote tiene 4.5 e igualas 2 más. ¿Cuál es tu precio?',

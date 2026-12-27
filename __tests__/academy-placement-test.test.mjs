@@ -221,3 +221,11 @@ test('wiring: a full page, offered on the home, the key stays on the server', ()
   assert.match(content, /REWARDS: a placement pays no Diamonds/);
   assert.match(content, /GRADUATION: a placement credits lessons only/);
 });
+
+test('placement specifies street counts, blind exceptions and initial action', () => {
+  const byId = n => PLACEMENT_TEST_QUESTIONS.find(q => q.id === 'pt-' + n);
+  assert.match(byId(1).explanation, /Three arrive on the flop, one on the turn and one on the river/);
+  assert.match(byId(2).explanation, /Heads-up, the button posts the small blind/);
+  assert.match(byId(9).prompt, /no straddle/);
+  assert.match(byId(9).explanation, /A raise can bring the action back/);
+});

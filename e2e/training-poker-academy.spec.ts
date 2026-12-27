@@ -1,3 +1,5 @@
+import { supplementFilm } from '../src/components/training/academy/supplementFilm.mjs';
+import { foundationMediaFilename } from '../src/content/academy/videoEdition.mjs';
 import { test, expect, Page } from '@playwright/test';
 import { FIRST_TABLE_SKILLS, firstTableLessonHref } from '../src/lib/academy/firstTablePath.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
@@ -132,6 +134,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByText('Live Table Readiness')).toBeVisible();
     await page.getByText('Glossary & Study Tools', { exact: true }).click();
     const search = page.locator('input[placeholder*="Search 100 Lessons"]').first();
+    await expect(search).toHaveAccessibleName('Search 100 Lessons, 20 Courses And 146 Lingo Terms');
     await search.fill('pot odds');
     await expect(page.getByText(/Pot Odds/i).first()).toBeVisible();
 
@@ -295,6 +298,11 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(foundationPages.map(topic => topic.id)).toEqual([
       'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
     ]);
+    const movieRequests: string[] = [];
+    await page.route('**/storage/v1/object/public/academy-films/**/*.mp4', async route => {
+      movieRequests.push(route.request().url());
+      await route.abort();
+    });
     let activityCardsSeen = 0;
     for (const [index, topic] of foundationPages.entries()) {
       await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
@@ -317,8 +325,13 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
       await demo.click();
       const video = teaching.locator('video');
-      // A re-made card clip carries a cache revision (?v=..., videoEdition.mjs).
-      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=[0-9a-f]+)?$'));
+      // Check the exact HD selection and exercise the chapter-pack fallback
+      // in this isolated browser without depending on the external media host.
+      const local = '/academy/foundations/' + foundationMediaFilename(topic.videoId, 'mp4');
+      const movie = supplementFilm(local);
+      expect(movie).toBeTruthy();
+      await expect.poll(() => movieRequests.includes(movie!)).toBe(true);
+      await expect(video).toHaveAttribute('src', local);
       await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=[0-9a-f]+)?$'));
       if (index === 0) {
         await expect(illustration.getByRole('img', { name: 'queen of spades' })).toBeVisible();
@@ -1737,7 +1750,7 @@ test('A lesson demonstration plays inline only when its worked example is opened
   await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-3');
   const clipRequests: string[] = [];
   page.on('request', request => {
-    if (request.url().includes('/academy/clips/')) clipRequests.push(request.url());
+    if (request.url().includes('/academy/clips/') || request.url().includes('/academy-films/')) clipRequests.push(request.url());
   });
   await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2');
   const menu = await openCourseMenu(page);

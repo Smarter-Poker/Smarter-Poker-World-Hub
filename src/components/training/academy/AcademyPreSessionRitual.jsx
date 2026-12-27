@@ -73,7 +73,7 @@ const TILT_CHECKS = Object.freeze([
   {
     id: 'emotional',
     label: 'Zero Emotional Baggage',
-    detail: 'Not chasing yesterday losses or bringing outside stress to the felt.',
+    detail: 'I feel calm and have no urge to chase earlier losses.',
   },
   {
     id: 'discipline',
@@ -96,7 +96,7 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '50', label: '50%' },
     ],
     verdict:
-      'Exact Math: 50 To Call Divided By 200 Total Final Pot Equals 25%. A 9-Out Flush Draw (18% On One Card) Needs Implied Odds Or Fold Equity.',
+      'Exact Math: 50 To Call Divided By 200 Total Final Pot Equals 25%. With Nine Clean Outs And One Card Left, You Hit About 19.6% Of The Time. That Alone Falls Short.',
   },
   {
     id: 'warmup-position',

@@ -38,7 +38,7 @@ export const PHASE_5_CHOICE_WHY = {
     check: [
       'Players who raise often still get strong hands. Their bets are not all bluffs.',
       null,
-      'Their range has weaker hands too. Betting often means bluffs are in there as well.',
+      'Frequent bets can include weaker hands and bluffs. You still need to judge this particular bet.',
     ],
     practice: [
       'An aggressive player still gets dealt strong hands and bets them.',
@@ -81,7 +81,7 @@ export const PHASE_5_CHOICE_WHY = {
   'short-stack': {
     check: [
       'Three big blinds is what you put in, not what is left.',
-      'Eight is where you started. Three of it is now in the pot.',
+      'You started with eight big blinds and put three in the pot. Five remain.',
       null,
     ],
     practice: [
@@ -173,7 +173,7 @@ export const PHASE_5_CHOICE_WHY = {
       'Your seat did not change. The board did.',
     ],
     practice: [
-      'Hold’em has five shared cards at most. There is never a sixth.',
+      'The river is the fifth and final card on this board.',
       null,
     ],
   },

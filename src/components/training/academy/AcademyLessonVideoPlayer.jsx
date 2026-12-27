@@ -1,3 +1,4 @@
+import { supplementFilm, supplementPoster } from './supplementFilm.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Subtitles, Volume2, VolumeX } from 'lucide-react';
 import AcademyCopy from './AcademyCopy';
@@ -281,7 +282,8 @@ export default function AcademyLessonVideoPlayer({ media, lang = 'en', autoPlay 
     setVideoAttempt((n) => n + 1);
   }
 
-  const crossOrigin = /^https?:/i.test(safe.src) && origin && !safe.src.startsWith(origin + '/') ? 'anonymous' : undefined;
+  const cinema = videoAttempt === 0 && supplementFilm(safe.src);
+  const crossOrigin = cinema ? 'anonymous' : /^https?:/i.test(safe.src) && origin && !safe.src.startsWith(origin + '/') ? 'anonymous' : undefined;
   const statusText = loadError ? copy.loadFailed : note === 'blocked' ? copy.autoplayBlocked : note === 'narration' ? copy.waitingForNarration : '';
 
   return (
@@ -291,8 +293,9 @@ export default function AcademyLessonVideoPlayer({ media, lang = 'en', autoPlay 
         key={videoAttempt}
         ref={videoRef}
         className={styles.video}
-        src={safe.src}
-        poster={safe.poster}
+        src={cinema || safe.src}
+        style={cinema ? { aspectRatio: '16 / 9' } : undefined}
+        poster={supplementPoster(cinema) || safe.poster}
         crossOrigin={crossOrigin}
         controls
         controlsList="nodownload"
@@ -307,7 +310,11 @@ export default function AcademyLessonVideoPlayer({ media, lang = 'en', autoPlay 
         onPause={onPause}
         onEnded={() => { onPause(); onEndedRef.current?.(); }}
         onVolumeChange={onVolumeChange}
-        onError={() => setLoadError(true)}
+        onError={() => {
+          if (!cinema) { setLoadError(true); return; }
+          playAfterLoadRef.current = userPlayRef.current || playing;
+          setVideoAttempt((n) => n + 1);
+        }}
       >
         {track && (
           <track

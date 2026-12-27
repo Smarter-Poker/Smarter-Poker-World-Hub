@@ -56,7 +56,7 @@ export const SEAT_CONFIGS = [
     targetLabel: 'About 22%',
     accent: '#60A5FA',
     summary:
-      'One seat closer to the Button. Expand cleanly by adding 44-33, suited K8s-K7s/Q8s/J8s/T8s, suited connectors 97s-54s, and offsuit broadways ATo, KJo, and QJo.',
+      'One seat closer to the Button. Expand cleanly by adding 44-33, suited K8s-K7s/Q8s/J8s/T8s, the suited gapper 97s and suited connectors 87s through 54s, and offsuit broadways ATo, KJo, and QJo.',
     hands: new Set([
       'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33',
       'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
@@ -297,7 +297,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['AK', 'AQ', 'KK', 'QQ'],
     headline: 'Strong Broadway Open (Watch Out vs 3-Bets)',
     explanation:
-      'KQo is strong enough to open from every seat in 6-max because it makes commanding top pairs against blinds. Its main Reverse Implied Odds risk only appears when calling tight 3-bets where AK and AQ dominate you.',
+      'This six-handed chart opens K-Q offsuit from each listed seat. Against a tight reraise, consider how often a king or queen leaves you behind A-K or A-Q.',
   },
   {
     id: 'a5o',
@@ -309,9 +309,9 @@ const QUIZ_HANDS = [
     context: '6-Max Cash · Folded to you - where does A5o belong?',
     correct: 'late',
     dominatedBy: ['AK', 'AQ', 'AJ', 'AT', 'A9', 'A8', 'A7', 'A6'],
-    headline: 'Late Position Steal Only - Early-Seat Domination Trap',
+    headline: 'Button And Small Blind Opens In This Chart',
     explanation:
-      'Without the suitedness of A5s, A5o is a Reverse Implied Odds trap from UTG/HJ/CO: when an Ace hits the flop, stronger Aces win a big pot while worse hands fold. Reserve A5o strictly for Button blind steals.',
+      'In this chart A-5 offsuit opens on the button and in the small blind. Earlier, more opponents can wake up with a stronger ace. Both suited and offsuit versions can make a wheel.',
   },
   {
     id: 'jts',
@@ -325,7 +325,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['Rarely dominated when making straights & flushes'],
     headline: 'Premier Suited Connector - Open From All Seats',
     explanation:
-      'JTs is the king of suited connectors. It flops massive straight draws, flush draws, and combo draws with high equity realization and very low Reverse Implied Odds compared to offsuit face-rag hands.',
+      'J-T suited can make straights using both cards and can flop a flush draw. A higher flush is still a risk when several players see the flop.',
   },
   {
     id: 'q7o',
@@ -339,7 +339,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['AQ', 'KQ', 'QJ', 'QT', 'Q9', 'Q8'],
     headline: 'Textbook Dominated Trap - Pure Fold',
     explanation:
-      'Beginners see a shiny Queen and call or open, then bleed stacks when a Queen flops against KQ, AQ, or QJ. Offsuit Q7o has no flush draw, almost no straight connectivity, and terrible Reverse Implied Odds.',
+      'A queen on the flop can leave Q-7 offsuit behind A-Q, K-Q or Q-J. The ranks are too far apart to use both cards in a straight.',
   },
   {
     id: '77',
@@ -353,7 +353,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['Overpairs (88-AA) if you miss your set'],
     headline: 'Reliable Open & Set-Mining Powerhouse',
     explanation:
-      'Pocket 77 opens profitably from UTG through the Button. You start with a made pair and can win massive pots with high Implied Odds whenever you flop a disguised set of sevens against an opponent’s top pair.',
+      'This chart opens sevens from every listed seat. Flopping a set can pay well against a strong pair, though most flops miss your set.',
   },
   {
     id: 'aks',
@@ -367,7 +367,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['None (only AA/KK are ahead preflop)'],
     headline: 'Tier 1 Premium - You Are The Dominator',
     explanation:
-      'AKs sits at the top of the starting hand matrix. Instead of suffering Reverse Implied Odds, YOU inflict them on AQ, AJ, KQ, and KJ while also carrying nut flush and broadway straight equity.',
+      'A-K suited can dominate A-Q and K-Q. It can also make Broadway or the nut flush. It starts as ace-high and can still miss the flop.',
   },
   {
     id: 'k8o',
@@ -381,7 +381,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['AK', 'KQ', 'KJ', 'KT', 'K9'],
     headline: 'Dominated King Trap - Fold Pre',
     explanation:
-      'K8o looks tempting because of the King, yet you lose big pots whenever a King hits the board and an opponent holds AK, KQ, KJ, or KT. With no flush backup, folding K8o saves huge money at low stakes.',
+      'When a king flops, A-K, K-Q, K-J and K-T all beat your kicker. K-8 offsuit is outside the opening ranges in this chart.',
   },
   {
     id: '87s',
@@ -395,7 +395,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['Larger flushes if board runs out 4-to-a-suit'],
     headline: 'Middle-To-Late Speculative Gem (Fold UTG)',
     explanation:
-      '87s plays beautifully from HJ, CO, and BTN where fewer players remain behind and postflop position lets you realize straight and flush draws. From UTG, five players behind can 3-bet you out of your equity.',
+      'This chart adds 8-7 suited in the hijack. Fewer players remain behind you than under the gun. You can make a straight or flush, but a higher flush can still beat you.',
   },
   {
     id: 'ajo',
@@ -409,7 +409,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['AK', 'AQ (especially vs tight 3-bets)'],
     headline: 'Solid Open From All Seats (Respect Heavy 3-Bets)',
     explanation:
-      'AJo dominates AT, A9, KJ, and QJ and is a clear open in 6-max. Just remember its Reverse Implied Odds against tight 3-bettors who heavily weight AK, AQ, and AA/KK.',
+      'A-J offsuit can dominate A-T and Q-J. A tight reraiser can hold A-K or A-Q, making a pair of aces costly.',
   },
   {
     id: '84o',
@@ -423,7 +423,7 @@ const QUIZ_HANDS = [
     dominatedBy: ['Every stronger 8x, overpairs, and virtually any calling range'],
     headline: 'Zero-Playability Trash - Instant Fold',
     explanation:
-      '84o has a 3-card gap, is offsuit, and makes weak, easily dominated single pairs. Disciplined preflop folding is the fastest edge a new player can build.',
+      '8-4 offsuit needs all three missing ranks to make a straight using both cards. A single pair often has a weak kicker.',
   },
 ];
 
@@ -474,7 +474,7 @@ export const SB_SEAT_CONFIG = {
   targetLabel: 'About 40%',
   accent: '#22D3EE',
   summary:
-    'Folded to you in the Small Blind with only the Big Blind left, but you act out of position on every postflop street. Raise a crisp 39.7% subset of the Button range (folding fragile Button-only steals like A3o, A2o, T8o, 87o, 96s, 85s, 53s, and 43s).',
+    'Only the big blind remains, but you will act first after the flop. This practice chart opens roughly 40% of all starting combinations from the small blind. It leaves out button opens such as A-3 offsuit and 9-6 suited.',
   hands: new Set([...SEAT_CONFIGS[3].hands].filter((h) => !SB_EXCLUDED_FROM_BTN.has(h))),
 };
 
@@ -575,7 +575,7 @@ const FACING_RAISE_SPOTS = [
     correct: '3bet',
     headline: '3-Bet For Value In Position',
     explanation:
-      'Pocket Queens crushes a wide About 28% Cutoff opening range. Always 3-bet for value in position to build the pot immediately, deny equity to overcards, and punish weaker pairs and broadways.',
+      'Queens are ahead of much of the cutoff opening range. A value three-bet in position builds a pot against smaller pairs and high cards.',
   },
   {
     id: 'face-co-vs-utg-ajo',
@@ -591,7 +591,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'fold',
     headline: 'Disciplined Fold Against Early-Position Strength',
     explanation:
-      'UTG opens a tight About 15% range loaded with AA, KK, QQ, JJ, AK, and AQ. Flatting AJo in the Cutoff exposes you to heavy domination and squeezes from BTN and the blinds.',
+      'A tight opener under the gun can have A-K or A-Q. When you call with A-J offsuit, the button and blinds can still squeeze.',
   },
   {
     id: 'face-bb-vs-btn-98s',
@@ -607,7 +607,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'call',
     headline: 'Profitable Big Blind Defense Call',
     explanation:
-      'You already have 1 BB invested and close the action against a wide About 44.5% Button open. Calling 1.5 BB to contest a 5.5 BB pot with a suited connector realizes equity cleanly on many boards.',
+      'Calling 1.5 BB from the big blind closes the action and makes a 5.5 BB pot before rake. A suited connector can make straights and flushes against a wide button range.',
   },
   {
     id: 'face-btn-vs-co-a5s',
@@ -623,7 +623,7 @@ const FACING_RAISE_SPOTS = [
     correct: '3bet',
     headline: 'High-Equity In-Position 3-Bet Bluff',
     explanation:
-      'A5s is the textbook Button 3-bet bluff vs a Cutoff open. Your Ace blocks CO 4-betting hands (AA, AK, AQ), and whenever called you retain nut flush draws and wheel straight equity in position.',
+      'A-5 suited can work as a three-bet bluff. The ace reduces combinations of A-A, A-K and A-Q. You also have position and can make a wheel or a nut flush.',
   },
   {
     id: 'face-sb-vs-hj-kto',
@@ -639,7 +639,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'fold',
     headline: 'Fold Dominated Offsuit Broadways In SB',
     explanation:
-      'Calling from the Small Blind out of position with KTo against a Hijack open bleeds money. You do not close the action (BB can squeeze), and top-pair Kings frequently lose big pots to AK, KQ, and KJ.',
+      'The big blind can still raise if you call from the small blind. K-T offsuit often has the weaker kicker against a hijack opener holding A-K, K-Q or K-J.',
   },
   {
     id: 'face-btn-vs-utg-88',
@@ -655,7 +655,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'call',
     headline: 'In-Position Call & Set-Mine vs UTG',
     explanation:
-      'At 100 BB deep against a tight UTG range, 3-betting 88 isolates you against stronger hands. Calling on the Button locks in postflop position with strong implied odds whenever you flop a set.',
+      'Calling with eights on the button keeps weaker hands in and gives you position after the flop. The blinds can still squeeze. A set is possible but far from certain.',
   },
   {
     id: 'face-bb-vs-utg-k9o',
@@ -671,7 +671,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'fold',
     headline: 'Respect UTG Range Strength Even In BB',
     explanation:
-      'Even with the Big Blind discount, K9o performs poorly out of position against UTG (About 15% range). When you pair your King, UTG holds AK, KQ, and KJ far too often.',
+      'Even at a discount, K-9 offsuit plays poorly against a tight early opener. You act first after the flop and may have the worse kicker when a king lands.',
   },
   {
     id: 'face-sb-vs-btn-aqs',
@@ -687,7 +687,7 @@ const FACING_RAISE_SPOTS = [
     correct: '3bet',
     headline: '3-Bet-Or-Fold Discipline From Small Blind',
     explanation:
-      'In the Small Blind, stick to a 3-bet-or-fold strategy so you do not invite the Big Blind into a multiway pot out of position. Against a wide Button open, AQs is a clear value 3-bet to 10-11 BB.',
+      'This small blind strategy uses a three-bet or a fold. A-Q suited is strong against a wide button open. Raising to 10 or 11 BB can get value and discourage a call from the big blind.',
   },
   {
     id: 'face-btn-vs-hj-qjs',
@@ -703,7 +703,7 @@ const FACING_RAISE_SPOTS = [
     correct: 'call',
     headline: 'Smooth Call High-Playability Suited Broadway',
     explanation:
-      'QJs realizes equity beautifully in position at 100 BB deep. Calling keeps Hijack weaker dominated broadways in the hand and avoids getting forced off your great playability by a 4-bet.',
+      'Calling with Q-J suited in position can keep weaker hands in. Weigh that against the risk of a squeeze from the players behind you.',
   },
   {
     id: 'face-bb-vs-co-ako',
@@ -719,7 +719,7 @@ const FACING_RAISE_SPOTS = [
     correct: '3bet',
     headline: 'Never Slow-Play AKo Out Of Position',
     explanation:
-      'Flatting AKo in the Big Blind forfeits value and hands the betting initiative to the Cutoff. 3-bet to About 11 BB to build the pot with a premium holding and charge AQ, AJ, KQ, and pocket pairs.',
+      'Against this cutoff open, a three-bet to around 11 BB can build a pot with A-K offsuit while weaker aces and kings may still call.',
   },
 ];
 

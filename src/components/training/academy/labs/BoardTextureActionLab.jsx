@@ -29,6 +29,7 @@ const TEXTURE_SPOTS = [
   {
     id: 'tex-1',
     scenario: 'CO opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'A-A And A-K',
     board: [
       { rank: 'K', suit: 's' },
       { rank: '7', suit: 'd' },
@@ -37,11 +38,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'dry',
     correctAdvantage: 'pfr',
     explanation:
-      'K-7-2 rainbow is the textbook Dry / Static board: zero flush draws and zero open-ended straight draws. The Preflop Raiser holds all combos of AA, KK, AK, KQ, and KJ, commanding a massive Range Advantage.',
+      'On K-7-2 rainbow there is no immediate flush draw or open-ended straight draw. The raiser usually keeps more aces, kings and ace-king because the big blind often reraises them preflop.',
   },
   {
     id: 'tex-2',
     scenario: 'UTG opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: '9-7 Suited And J-8 Suited',
     board: [
       { rank: 'J', suit: 'h' },
       { rank: 'T', suit: 'h' },
@@ -50,11 +52,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'wet',
     correctAdvantage: 'bb',
     explanation:
-      'J-T-8 two-tone is soaking Wet / Dynamic: straights, flush draws, two pairs, and combo draws are everywhere. BB defends far more suited connectors and middle cards (97s, Q9s, J8s, T8s), giving BB the Nut & Range Advantage.',
+      'J-T-8 with two hearts allows straights and flush draws. The big blind can call with suited 9-7 and J-8 more often than a tight early player opens them. That helps the defender on this board.',
   },
   {
     id: 'tex-3',
     scenario: 'HJ opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'A-A And K-K',
     board: [
       { rank: 'Q', suit: 'd' },
       { rank: 'Q', suit: 'c' },
@@ -63,11 +66,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'paired',
     correctAdvantage: 'pfr',
     explanation:
-      'Q-Q-5 is a high Paired board. Because the Preflop Raiser carries far more strong Qx combos (AQ, KQ, QJ, QTs) plus AA/KK overpairs, PFR holds a clear Range Advantage and can C-bet small frequently.',
+      'Two queens make this a paired flop. The raiser often keeps more aces and kings because the big blind usually reraises those pairs. Either player can have trips.',
   },
   {
     id: 'tex-4',
     scenario: 'CO opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'Low Suited Hearts Like 7♥ 5♥',
     board: [
       { rank: '9', suit: 'h' },
       { rank: '6', suit: 'h' },
@@ -76,11 +80,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'monotone',
     correctAdvantage: 'bb',
     explanation:
-      'Three hearts on a low 9-6-2 board is Monotone. BB calls preflop with tons of low suited hands (75h, 85h, 54h, 9xh, 6xh), neutralizing the PFR’s high-card edge and swinging Range Advantage to the BB.',
+      'On 9♥ 6♥ 2♥, two hearts in hand make a flush. The defender can have low suited hands such as 7♥ 5♥ and 5♥ 4♥. That does not settle which player has more total equity.',
   },
   {
     id: 'tex-5',
     scenario: 'BTN opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'A-K And A-Q',
     board: [
       { rank: 'A', suit: 's' },
       { rank: '8', suit: 'c' },
@@ -89,11 +94,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'dry',
     correctAdvantage: 'pfr',
     explanation:
-      'A-8-3 rainbow is Dry / Static with almost no straight connectivity. The Preflop Raiser has AA, AK, AQ, AJ, and A8s heavily weighted, making this a strong PFR Range Advantage spot.',
+      'A-8-3 rainbow offers few immediate draws. The opener usually retains more A-A, A-K and A-Q because the defender often reraises them.',
   },
   {
     id: 'tex-6',
     scenario: 'UTG opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: '6-5 Suited And 9-7 Suited',
     board: [
       { rank: '9', suit: 'd' },
       { rank: '8', suit: 'd' },
@@ -102,11 +108,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'wet',
     correctAdvantage: 'bb',
     explanation:
-      '9-8-7 two-tone is one of the most Wet / Dynamic flops in Hold’em. UTG rarely holds 65s, T6s, 97s, or 87s, while BB defends almost all of them - overwhelming Range and Nut Advantage to the BB Caller.',
+      'On 9-8-7 two-tone the defender can have more low suited connectors like 6-5 and two pair like 9-7. The opener can still have a jack-high straight with J-T.',
   },
   {
     id: 'tex-7',
     scenario: 'CO opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'Hands Containing A Seven',
     board: [
       { rank: '7', suit: 's' },
       { rank: '7', suit: 'c' },
@@ -115,11 +122,12 @@ const TEXTURE_SPOTS = [
     correctTexture: 'paired',
     correctAdvantage: 'bb',
     explanation:
-      '7-7-4 is a low Paired flop! Unlike high paired boards (K-K-3 or Q-Q-5), BB defends way more 7x hands (A7o, K7s, 97s, 87s, 76s, 75s) than the preflop opener, giving BB a real trips density advantage.',
+      'The big blind often calls with more sevens than the cutoff opens, including hands like 7-5 suited. That gives the defender more ways to flop trips on 7-7-4.',
   },
   {
     id: 'tex-8',
     scenario: 'UTG opens 2.5BB · BB defends · Heads-Up Flop',
+    focus: 'A-A, K-K And A-K',
     board: [
       { rank: 'A', suit: 'c' },
       { rank: 'K', suit: 'c' },
@@ -128,7 +136,7 @@ const TEXTURE_SPOTS = [
     correctTexture: 'monotone',
     correctAdvantage: 'pfr',
     explanation:
-      'A-K-6 all clubs is Monotone, yet because it is Ace-King high, the Preflop Raiser dominates the top-end ranges (AA, KK, AK, QJc, JTc, QTc). Keep bet sizes disciplined, but PFR retains the Range Advantage.',
+      'The three clubs make flushes possible. The early raiser typically retains more A-A, K-K and A-K, while either player can hold a made flush.',
   },
 ];
 
@@ -163,7 +171,7 @@ const CBET_SPOTS = [
     ],
     correct: 'small',
     explanation:
-      'On K-7-2 rainbow, BTN crushes BB’s range. A Small C-Bet (33% pot) prints money with your entire range, folding out BB’s disconnected floats cheaply while risking very little when BB holds a King.',
+      'A small bet pressures hands that missed K-7-2 while risking little. With ace-high you can also check back against an opponent who rarely folds.',
   },
   {
     id: 'cb-2',
@@ -182,7 +190,7 @@ const CBET_SPOTS = [
     ],
     correct: 'large',
     explanation:
-      'Top pair top kicker on a dynamic K-J-9 two-tone board needs a Large C-Bet (70% pot). You extract maximum value from worse Kings, Jacks, and flush/straight draws while denying cheap turn cards.',
+      'Top pair with an ace kicker can get value from weaker kings and draws. A larger bet charges those draws. Watch for raises because Q-T already makes a straight.',
   },
   {
     id: 'cb-3',
@@ -201,14 +209,14 @@ const CBET_SPOTS = [
     ],
     correct: 'check',
     explanation:
-      'Multiway restraint is crucial! Against three opponents on an Ace-high wet flop, someone very frequently holds an Ace or strong draw. Checking Back protects your equity and keeps the pot manageable.',
+      'Only the big blind has checked. The cutoff and button can still act. With queens below the ace and three opponents, checking lets you see what the players behind do.',
   },
   {
     id: 'cb-4',
     heroPosition: 'BTN',
     opponents: ['BB'],
     tag: 'Thin Value on Safe River',
-    context: 'Heads-Up River · BB checked Flop, Turn, and River (capped range).',
+    context: 'Heads-Up River · Both players checked flop and turn. BB checks the river.',
     hero: [
       { rank: 'K', suit: 'c' },
       { rank: 'J', suit: 'c' },
@@ -222,14 +230,14 @@ const CBET_SPOTS = [
     ],
     correct: 'small',
     explanation:
-      'Classic Thin Value! Villain checked three times and is capped (unlikely to have sets or AK/KQ). A Small Bet (33% pot) gets called by pocket pairs, 9x, 6x, and weaker Kings that would fold to a 70% pot blast.',
+      'A small river bet can get called by a weaker king or a nine. A check from the big blind still leaves room for a strong hand, so consider how to respond to a raise.',
   },
   {
     id: 'cb-5',
     heroPosition: 'BTN',
     opponents: ['BB'],
     tag: 'The Baluga Theorem Fold',
-    context: 'Heads-Up Turn · Tight opponent check-raises your turn barrel 3× on a blank 6c.',
+    context: 'Heads-Up Turn · Tight opponent check-raises your turn barrel 3× on the 6c.',
     hero: [
       { rank: 'A', suit: 's' },
       { rank: 'K', suit: 'd' },
@@ -242,7 +250,7 @@ const CBET_SPOTS = [
     ],
     correct: 'fold',
     explanation:
-      'The Baluga Theorem: Re-evaluate the strength of one-pair hands when facing a turn raise! At low stakes, tight players almost never bluff-raise the turn - you are staring at sets (88, 66, 44) or two pair. Disciplined Fold!',
+      'Against a tight player who seldom raises draws, a large turn raise threatens one pair. Sets, two pair and 7-5 for a straight are possible. Fold against this read.',
   },
   {
     id: 'cb-6',
@@ -261,7 +269,7 @@ const CBET_SPOTS = [
     ],
     correct: 'large',
     explanation:
-      'You have a live flush draw plus backdoor straight draws and zero showdown value with 8-high. Firing a Large C-Bet (70% pot) as a Semi-Bluff gives you two ways to win: fold out better hands now, or spike your flush and win a big pot!',
+      'With eight-high, a bet can win now or improve to a flush later. A higher heart draw can still beat you, so consider who is likely to fold.',
   },
   {
     id: 'cb-7',
@@ -280,7 +288,7 @@ const CBET_SPOTS = [
     ],
     correct: 'check',
     explanation:
-      'Second pair with a solid kicker is the definition of a medium-strength showdown hand. Betting big folds out worse hands and gets called by Kings; Checking Back controls the pot and lets you comfortably call turn bets or value-bet later.',
+      'Second pair can win at showdown. Checking keeps weaker hands in and gives you a chance to improve before deciding how to respond on the turn.',
   },
   {
     id: 'cb-8',
@@ -299,14 +307,14 @@ const CBET_SPOTS = [
     ],
     correct: 'fold',
     explanation:
-      'You hold Ace-high with zero pair and zero draw on 9-8-7 two-tone facing a 75% lead into multiple players. Never donate chips out of stubbornness - Disciplined Fold!',
+      'You have ace-high with no immediate flush or straight draw. A large bet into two opponents on this connected flop gives you little reason to continue.',
   },
 ];
 
 const CBET_CHOICES = [
-  { id: 'small', label: 'Small C-Bet (33%)', sub: 'Range bet / thin value', color: '#00D4FF' },
-  { id: 'large', label: 'Large C-Bet (70%)', sub: 'Protect value / semi-bluff', color: '#4ADE80' },
-  { id: 'check', label: 'Check Back (Pot Control)', sub: 'Protect medium showdown / multiway', color: '#38BDF8' },
+  { id: 'small', label: 'Small Bet (33%)', sub: 'Range bet / thin value', color: '#00D4FF' },
+  { id: 'large', label: 'Large Bet (70%)', sub: 'Protect value / semi-bluff', color: '#4ADE80' },
+  { id: 'check', label: 'Check', sub: 'Protect medium showdown / multiway', color: '#38BDF8' },
   { id: 'fold', label: 'Disciplined Fold', sub: 'Beat or crushed equity', color: '#F87171' },
 ];
 
@@ -318,16 +326,16 @@ const EXPLOIT_SPOTS = [
     accent: '#4ADE80',
     tell: 'VPIP 52% · PFR 6% · Calls down three streets with any pair or Ace-high.',
     situation:
-      'You missed your flush draw on the river (J-high) on a K-9-4-2-7 rainbow board against Passive Pete, who called flop and turn instantly.',
+      'You missed your flush draw on the river (J-high) on a K-9-4-2-7 board with two hearts against Passive Pete, who called flop and turn instantly.',
     options: [
       { id: 'a', label: 'Fire a big 80% pot triple-barrel bluff to force him off 9x' },
-      { id: 'b', label: 'Check and give up - never bluff a Calling Station' },
+      { id: 'b', label: 'Check and give up - this opponent rarely folds' },
       { id: 'c', label: 'Min-bet the river hoping he folds a weak pair' },
       { id: 'd', label: 'Overbet shove 2× pot to look super scary' },
     ],
     correct: 'b',
     explanation:
-      'Rule #1 vs Calling Stations: STOP BLUFFING THEM. They love clicking Call with middle pair or bottom pair. Save your chips when you miss, and print money by value-betting relentlessly when you connect.',
+      'This opponent often calls with weak pairs. Check behind when the flush misses unless you have evidence that a river bet will win enough folds.',
   },
   {
     id: 'exp-2',
@@ -344,7 +352,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'Against a Calling Station, top pair top kicker is a three-street value monster! Size UP your value bets because they call with QJ, QT, Q9, 8x, and pocket pairs at huge frequencies.',
+      'With top pair and the best kicker, target weaker queens and second pairs. Choose a large size if this opponent will still call with those hands.',
   },
   {
     id: 'exp-3',
@@ -352,7 +360,7 @@ const EXPLOIT_SPOTS = [
     accent: '#38BDF8',
     tell: 'VPIP 11% · PFR 9% · Folds 75% to C-bets and only puts big money in with two pair+.',
     situation:
-      'Tight Tina cold-calls your open on K-8-3 rainbow and then suddenly check-raises you huge on the turn (2s) when you hold K-Q.',
+      'Tight Tina calls your preflop raise. The flop comes K-8-3 rainbow. She makes a large check-raise on the turn (2s) when you hold K-Q.',
     options: [
       { id: 'a', label: '3-bet jam because K-Q is top pair good kicker' },
       { id: 'b', label: 'Call turn and call any river shove to keep her honest' },
@@ -361,7 +369,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'c',
     explanation:
-      'Nits tell you the truth with their aggression. When a 11% VPIP player suddenly check-raises a dry turn, their range is overwhelmingly sets (88, 33) and slowplayed monsters. Exploitative folding saves full buy-ins!',
+      'This opponent rarely raises as a bluff. A large turn raise on a dry board can represent sets or two pair. Folding top pair is reasonable against that read.',
   },
   {
     id: 'exp-4',
@@ -378,7 +386,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'a',
     explanation:
-      'The optimal exploit against Nits is relentless small-ball stealing! Open wide into their blinds and take down uncontested pots preflop and on dry flops - then fold immediately if they ever play back.',
+      'When the blinds fold too often, a small open can win the pot cheaply. If called, reassess the flop before betting again.',
   },
   {
     id: 'exp-5',
@@ -389,13 +397,13 @@ const EXPLOIT_SPOTS = [
       'You hold A-J on J-7-2-5-9 rainbow (no flush) against Maniac Mike, who bet 75% pot on flop, 75% on turn, and jams river.',
     options: [
       { id: 'a', label: 'Fold top pair - triple barrels are always sets' },
-      { id: 'b', label: 'Call down as a bluff-catcher - let the Maniac hang himself' },
+      { id: 'b', label: 'Call down as a bluff-catcher - this opponent bluffs too often' },
       { id: 'c', label: 'Fold the flop to avoid high variance' },
       { id: 'd', label: 'Only call if you have a full house or better' },
     ],
     correct: 'b',
     explanation:
-      'Against a Maniac who over-bluffs every street, widen your calling/bluff-catching range with strong top pairs! Avoid bluffing them; instead tighten your preflop range and let them blast chips into your strong hands.',
+      'If this opponent bluffs too often for the price offered, top pair with the best kicker is a good bluff-catcher. Check the size of the shove before calling.',
   },
   {
     id: 'exp-6',
@@ -412,7 +420,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'When a Maniac sits on your left, tighten your marginal opens out of position (fold hands like K-9o that hate facing 3-bets) and wait for strong linear hands (AT+, KQ, 88+) that crush his wild 3-bet range.',
+      'A frequent reraiser to your left makes it harder to see a cheap flop. K-9 offsuit often pairs a king against a stronger kicker. Fold here and open stronger hands.',
   },
   {
     id: 'exp-7',
@@ -429,7 +437,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'Unlike Calling Stations, TAG regs actually fold medium pairs (8x, 99, TT, weak Qx) when overcards hit and you apply polarized turn pressure. Combining a King scare card with your nut flush draw is a textbook profitable semi-bluff.',
+      'A king can put pressure on medium pairs. If your opponent folds those hands often, betting again can win immediately. Your nut flush draw can also improve.',
   },
   {
     id: 'exp-8',
@@ -446,7 +454,7 @@ const EXPLOIT_SPOTS = [
     ],
     correct: 'c',
     explanation:
-      'Good table awareness beats ego! Against a tight TAG’s UTG opening range (loaded with AK, AQ, AJ, KQ, AA-JJ), offsuit K-J is heavily dominated. Folding saves chips for far more profitable spots.',
+      'A tight early opener often has A-K, K-Q or A-J. Those hands can dominate K-J offsuit. Folding avoids a costly second-best pair.',
   },
 ];
 
@@ -472,7 +480,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'a',
     explanation:
-      'Use the live isolation formula (3 BB base + 1 BB per limper, plus extra live tax): raising to 14-16 Chips punishes weak limping ranges, folds out trash hands, and builds a pot with A-Qo dominating weaker Aces and Queens in position.',
+      'With three limpers, raising to 14 or 16 can build a pot against weaker aces and queens. Adjust to how often this table calls.',
   },
   {
     id: 'mw-2',
@@ -494,7 +502,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'Pocket Jacks crushes passive limping ranges heads-up or 3-way, but loses massive equity if you let 5 random hands see a free flop with overcards. Sizing up to 15-18 Chips prints long-term value.',
+      'A raise with jacks can get value from smaller pairs and reduce the field. Use a size that weaker hands will still call.',
   },
   {
     id: 'mw-3',
@@ -520,7 +528,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'In a 4-way pot on K-J-9 two-tone, Top Pair weak kicker (K-8) is a fragile bluff-catcher. Betting bloats the pot against stronger Kings (KJ, KT, K9), two pairs, straights (QT), and combo draws. Check back and keep the pot small!',
+      'Top pair with an eight kicker is vulnerable against three opponents. K-T has a stronger kicker, K-J makes two pair and Q-T makes a straight. Check back.',
   },
   {
     id: 'mw-4',
@@ -528,7 +536,7 @@ const MULTIWAY_SPOTS = [
     opponents: ['SB', 'BB', 'UTG'],
     tag: 'Folding Middle Pair To Lead + Call',
     stakes: '1/2 Chips Live · 4-Way Flop',
-    context: '4-way limped pot (10 Chips). Flop is Q-9-6 two-tone. Small Blind leads 8 Chips, UTG calls 8 Chips, and action is on you in the Cutoff with 9-8s (middle pair, no flush draw).',
+    context: '4-way limped pot (8 Chips). Flop is Q-9-6 two-tone. Small Blind leads 8 Chips, Big Blind folds, UTG calls 8 Chips, and action is on you in the Cutoff with 9-8s (middle pair, no flush draw).',
     hero: [
       { rank: '9', suit: 'd' },
       { rank: '8', suit: 'd' },
@@ -546,7 +554,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'a',
     explanation:
-      'Multiway survival rule: when one player leads into three opponents AND a second player already calls, at least one of them almost certainly holds top pair (Qx), two pair, a set, or a dominating draw. Fold middle pair cleanly and save your stack.',
+      'The lead and call suggest strength. A queen or a higher nine beats you. The 8♠ would improve you to two pair while completing possible flushes.',
   },
   {
     id: 'mw-5',
@@ -567,12 +575,12 @@ const MULTIWAY_SPOTS = [
     options: [
       { id: 'a', label: 'Check back to slowplay and trap the whole table' },
       { id: 'b', label: 'Bet tiny 3 Chips so nobody folds' },
-      { id: 'c', label: 'Bet big (12-14 Chips, 75%-85% pot) for thick value and protection' },
+      { id: 'c', label: 'Bet big (12-14 Chips, 75%-87.5% pot) for thick value and protection' },
       { id: 'd', label: 'Check flop and hope someone bluffs the turn' },
     ],
     correct: 'c',
     explanation:
-      'Never slowplay vulnerable monsters in a 4-way pot! Live 1/2-Chip opponents happily call big flop bets with any Jack (KJ, QJ, JT), any Nine, gutshots (QT, T8), and heart flush draws. Build the pot immediately while charging draws.',
+      'Top two pair can get calls from a jack, a heart draw or a straight draw such as Q-T. Bet for value while those hands will pay.',
   },
   {
     id: 'mw-6',
@@ -580,7 +588,7 @@ const MULTIWAY_SPOTS = [
     opponents: ['SB', 'BB', 'HJ'],
     tag: 'Fast-Playing A Set In A 4-Way Limped Pot',
     stakes: '1/2 Chips Live · 4-Way Limped Flop',
-    context: '4-way limped pot (10 Chips). You overlimped 6-6 on the Button and drill a Set of Sixes on T-8-6 two-tone. Checked to you.',
+    context: '4-way limped pot (8 Chips). You overlimped 6-6 on the Button and drill a Set of Sixes on T-8-6 two-tone. Checked to you.',
     hero: [
       { rank: '6', suit: 'h' },
       { rank: '6', suit: 'd' },
@@ -592,13 +600,13 @@ const MULTIWAY_SPOTS = [
     ],
     options: [
       { id: 'a', label: 'Slowplay by checking back because sets are super disguised' },
-      { id: 'b', label: 'Bet big (8-10 Chips, 80%-100% pot) to stack Top Pairs and charge draws' },
+      { id: 'b', label: 'Bet big (6-8 Chips, 75%-100% pot) to stack Top Pairs and charge draws' },
       { id: 'c', label: 'Min-bet 2 Chips to induce a bluff from 3 passive limpers' },
       { id: 'd', label: 'Check flop and turn to avoid getting outdrawn' },
     ],
     correct: 'b',
     explanation:
-      'On a connected T-8-6 two-tone board 4-way, half the deck (7, 9, J, Q, or any club) kills your action or completes a straight/flush! Fast-play your set aggressively right now to build a massive pot while ahead.',
+      'Bottom set can get value from top pair, two pair and club draws. A player with 9-7 already has a straight, so pay attention to any raise.',
   },
   {
     id: 'mw-7',
@@ -624,7 +632,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'Automatic range C-betting works heads-up, NOT 4-way! With three opponents seeing a K-7-2 flop, someone holds a King, a Seven, or a pocket pair far too often. Checking back with zero equity preserves your stack for profitable spots.',
+      'A bluff has to get through three players. Check back with ace-high. You can still pair the ace or make a backdoor straight.',
   },
   {
     id: 'mw-8',
@@ -646,7 +654,7 @@ const MULTIWAY_SPOTS = [
     ],
     correct: 'b',
     explanation:
-      'Unlike premiums (AQ, JJ) that MUST raise big to isolate limpers, small suited connectors (6-5s, 5-4s) love cheap, deep-stacked multiway pots in position! Overlimping 2 Chips on the Button risks almost nothing while letting you stack passive players whenever you flop straights, flushes, or two pair.',
+      'With deep stacks and tight blinds, calling 2 gives you a chance to see a flop in position. A raise behind you could change the price, and a low flush can lose to a higher one.',
   },
 ];
 
@@ -1209,7 +1217,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             {/* Part 2: Range Advantage */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#cbd5e1', marginBottom: 8 }}>
-                B. Who Holds The Range Advantage?
+                B. Whose Range Usually Includes More {texSpot.focus}?
               </div>
               <div className="sp-bt-grid-2">
                 {ADVANTAGE_CHOICES.map((opt) => {
@@ -1388,7 +1396,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     <AlertTriangle size={18} color="#F87171" />
                   )}
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
-                    {cbetChoice === cbetSpot.correct ? 'Optimal Street Action!' : 'Higher-EV Line Available'}
+                    {cbetChoice === cbetSpot.correct ? 'Suggested Street Action' : 'Consider Another Line'}
                   </strong>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
@@ -1705,7 +1713,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   )}
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {mwChoice === mwSpot.correct
-                      ? 'Optimal Live Multi-Way Adjustment!'
+                      ? 'Suggested Multiway Adjustment'
                       : 'Tighten Up Your Multi-Way Survival Line'}
                   </strong>
                 </div>

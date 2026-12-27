@@ -76,10 +76,10 @@ async function encodePass({plan,frames,backdrop,title,topic,index},paced){
     let previous;
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
-      if(previous!==beat)caption(beat,title,shot);
+      if(previous!==beat&&topic!=='supplement')caption(beat,title,shot);
       previous=beat;
       ctx.drawImage(screen,0,0);
-      ctx.drawImage(plate,0,0);
+      if(topic!=='supplement')ctx.drawImage(plate,0,0);
       const frame=new VideoFrame(film,{timestamp:Math.round(i*1e6/30),duration:33333});
       try{encoder.encode(frame,{keyFrame:i%60===0})}finally{frame.close()}
       if(paced&&i%30===29)await encoder.flush();

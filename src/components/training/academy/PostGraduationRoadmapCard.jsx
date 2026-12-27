@@ -173,7 +173,7 @@ const DEFAULT_ROADMAPS = {
         week: 5,
         days: 'Days 31-37',
         title: '10bb-20bb Push/Fold Mastery',
-        focus: 'Stop Blinding Out Short-Stacked With Verified Nash Push/Fold Thresholds.',
+        focus: 'Compare Short-Stack Shoves By Position, Stack Size And Payout Pressure.',
         gameId: 'mtt-001',
         toolHref: '/tools/push-fold-calculator',
         toolLabel: 'Push/Fold Calculator',

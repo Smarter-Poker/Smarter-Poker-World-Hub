@@ -22,7 +22,7 @@ export const PHASE_1_CHOICE_WHY = {
     check: [
       'No more cards are dealt once everyone else has folded. The hand is already over.',
       null,
-      'Nobody shows cards when everyone else folds. The last player with cards wins with any hand.',
+      'You can win without showing your cards when everyone else folds. The last player with cards wins with any hand.',
     ],
     practice: [
       'One opponent still holds cards and has not acted on your bet. The pot is not yours yet.',
@@ -46,7 +46,7 @@ export const PHASE_1_CHOICE_WHY = {
       null,
       'The turn is a single card. Two more would skip ahead to a five-card board at once.',
       'Three cards arrive together only on the flop. The turn adds one.',
-      'Private cards are dealt once, at the start of the hand. Every later card is shared.',
+      'Private cards are dealt once, at the start of the hand. The flop, turn and river are shared.',
     ],
     practice: [
       'The board never holds more than five shared cards. Four are out, so only one is left.',
@@ -62,7 +62,7 @@ export const PHASE_1_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'Checking is only allowed when nobody has bet this round. Facing a bet of 6, you must call, raise or fold.',
+      'You can check when you owe nothing to stay in. Facing a bet of 6, you must call, raise or fold.',
     ],
   },
   'spot-a-pair': {
@@ -176,7 +176,7 @@ export const PHASE_1_CHOICE_WHY = {
   'choose-a-game-format': {
     check: [
       null,
-      'Tournament chips cannot be taken away. You leave with what your finishing place pays.',
+      'You cannot cash out your stack in this tournament. You leave with what your finishing place pays.',
       'The dealer cannot change how the format works. Only cash-game chips can be taken with you.',
       'A cash game allows it: you may leave between hands with the chips in front of you.',
     ],
@@ -217,14 +217,14 @@ export const PHASE_1_CHOICE_WHY = {
       'Blinds are posted only before the cards are dealt, never on the flop.',
     ],
     practice: [
-      'Checking is not allowed once someone has bet. You must call, raise or fold.',
+      'You cannot check while facing a bet. You must call, raise or fold.',
       null,
     ],
   },
   'play-from-the-button': {
     check: [
       null,
-      'The big blind acts first after the flop when the button is still in.',
+      'With only the big blind and button left, the big blind acts first after the flop.',
       'Chip count never changes who acts last.',
       'Order after the flop follows the seats, not who called before the flop.',
     ],

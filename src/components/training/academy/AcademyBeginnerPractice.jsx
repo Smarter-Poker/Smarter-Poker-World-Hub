@@ -110,7 +110,7 @@ const PRACTICE = Object.freeze({
         options: ['Two more', 'None', 'One more, the river'],
         answer: 2,
         hint: 'The board stops at five shared cards.',
-        feedback: 'The river is the fifth and last shared card. After its betting round, the hand is over.',
+        feedback: 'The river is the fifth and last shared card. If two or more players remain after the final bets, they go to showdown.',
       },
       {
         prompt: 'What does the dealer do just before turning up the flop, the turn and the river?',
@@ -165,7 +165,7 @@ const PRACTICE = Object.freeze({
     title: 'Count One Chip Stack',
     rounds: [
       {
-        prompt: 'What is the total: five 1-chip, four 5-chip, and two 25-chip chips?',
+        prompt: 'Five chips are worth 1 each, four are worth 5 each and two are worth 25 each. What is their total value?',
         chips: [
           { denomination: 1, count: 5 },
           { denomination: 5, count: 4 },
@@ -174,7 +174,7 @@ const PRACTICE = Object.freeze({
         options: ['45 chips', '75 chips', '100 chips'],
         answer: 1,
         hint: 'Multiply each chip value by its count, then add the three amounts.',
-        feedback: 'Five plus twenty plus fifty equals 75 chips.',
+        feedback: 'The eleven chips are worth 5 + 20 + 50, or 75 in total.',
       },
       {
         prompt: 'You have 60 chips. The big blind is 3. How many big blinds is your stack?',
@@ -212,11 +212,11 @@ const PRACTICE = Object.freeze({
         chips: [{ denomination: 5, count: 20 }],
         options: ['25 chips', '100 chips', '200 chips'],
         answer: 1,
-        hint: 'There are twenty pieces. Count five chips of value for every piece.',
-        feedback: 'Twenty chips times five chips each equals 100 chips.',
+        hint: 'Multiply the number of chips by the value of each one.',
+        feedback: 'The stack holds 20 chips worth 5 each. Its total value is 100.',
       },
       {
-        prompt: 'Add two more 5-chip chips to that stack. What is the new total?',
+        prompt: 'Add two more chips worth 5 each to that stack. What is the new total?',
         chips: [
           { denomination: 5, count: 20 },
           { denomination: 5, count: 2 },
@@ -293,7 +293,7 @@ const PRACTICE = Object.freeze({
         options: ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 5'],
         answer: 0,
         hint: 'Tier 1 is AA, KK, QQ, JJ and both versions of ace-king.',
-        feedback: 'AKo sits in Tier 1 with AA, KK, QQ, JJ and AKs. Raise it from every seat.',
+        feedback: 'AKo sits in Tier 1 with AA, KK, QQ, JJ and AKs. In this chart, open with it when everyone folds to you.',
       },
       {
         prompt: 'Which tier does KJo belong to?',
@@ -446,7 +446,7 @@ const PRACTICE = Object.freeze({
         options: ['Complete for half a big blind', '2 big blinds', '3 big blinds'],
         answer: 2,
         hint: 'The big blind will act after you on every later street, so make the call more expensive.',
-        feedback: 'Raise to 3 big blinds or fold. Completing invites a cheap call while you act first after the flop.',
+        feedback: 'Raise to 3 big blinds or fold. If you complete, the big blind can check for free or raise. You act first after the flop.',
       },
     ],
   },
@@ -458,7 +458,7 @@ const PRACTICE = Object.freeze({
         options: ['27.3%', '38.5%', '62.5%'],
         answer: 1,
         hint: 'Divide your call of 2.5 by the pot after your call: 4 plus 2.5.',
-        feedback: '2.5 divided by 6.5 is 38.5%. You need that much equity against a strong range.',
+        feedback: '2.5 divided by 6.5 is 38.5%. That is the break-even equity if everyone behind folds and there are no more bets or fees.',
       },
       {
         prompt: 'Under the gun raises and you hold ace-ten of different suits in the cutoff. What does the lesson do?',
@@ -507,7 +507,7 @@ const PRACTICE = Object.freeze({
         options: ['38.5%', '27.3%', '33.3%'],
         answer: 1,
         hint: 'Divide 1.5 by the pot after your call: 4 plus 1.5.',
-        feedback: '1.5 divided by 5.5 is 27.3%, far cheaper than the 38.5% a player outside the blinds pays.',
+        feedback: '1.5 divided by 5.5 is 27.3%. This assumes no later bets or fees. Your posted blind lowers the price.',
       },
       {
         prompt: 'Now the raise is to 3 big blinds, so the pot holds 4.5 and you call 2 more. What is your price?',

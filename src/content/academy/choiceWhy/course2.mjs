@@ -10,7 +10,7 @@ export const COURSE_2_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'A bigger edge beats the swings faster, so the 5 big blind winner needs fewer buy-ins.',
+      'With similar swings and the same risk target, the player with the higher long-term win rate can use a smaller bankroll.',
     ],
   },
   'c2-move-up-and-down': {
@@ -49,7 +49,7 @@ export const COURSE_2_CHOICE_WHY = {
   'c2-game-and-seat-selection': {
     check: [
       null,
-      'On their right, the loose player acts after you, so you decide without seeing their action.',
+      'If you sit on the loose player’s right, you usually act before them after the flop.',
       'Seat matters: acting after the loose player lets you see what they do first.',
     ],
     practice: [
@@ -65,7 +65,7 @@ export const COURSE_2_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'Draws usually just call, so a call keeps them in the range.',
+      'A player can call with a draw, so you still need to consider draws after the call.',
     ],
   },
   'c2-combos-and-blockers': {
@@ -103,7 +103,7 @@ export const COURSE_2_CHOICE_WHY = {
   },
   'c2-regulars-and-recreational': {
     check: [
-      'A player who rarely folds will not fold to a bigger bet. It just costs you more.',
+      'A larger bluff risks more chips. You need a reason to think this frequent caller will fold often enough.',
       null,
       'Betting again still needs a fold from a player who rarely folds.',
     ],
@@ -131,7 +131,7 @@ export const COURSE_2_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'The medium stack needs a strong hand to call you, so raising rarely wastes that pressure.',
+      'The medium stack risks elimination by calling. If you raise only your strongest hands, you miss chances to use that pressure.',
     ],
   },
   'c2-satellites-and-bounties': {
@@ -149,7 +149,7 @@ export const COURSE_2_CHOICE_WHY = {
     check: [
       'Two sevens with a king and a deuce barely connect, and a lone pair rarely wins in Omaha.',
       null,
-      'Four hearts waste two cards: you can only use two of them, and they block your own flush.',
+      'You must use exactly two hole cards. Holding four hearts leaves fewer hearts available to complete your flush.',
     ],
     practice: [
       null,
@@ -208,7 +208,7 @@ export const COURSE_2_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'Your hand won more often than the price needed. Losing once does not make it a mistake.',
+      'Your chance of winning exceeded the break-even point for the call. Losing this time does not make the call a mistake.',
     ],
   },
   'c2-process-goals': {

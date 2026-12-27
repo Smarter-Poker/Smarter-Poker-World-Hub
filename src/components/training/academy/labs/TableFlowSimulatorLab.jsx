@@ -274,7 +274,7 @@ function generateActionOrderQuestion(roundNum) {
                     options,
                     answer,
                     explanation:
-                        'Because the Big Blind already posted a live forced bet, preflop action closes on the BB - who can check for free or raise ("the option").',
+                        'The callers matched the big blind. The big blind has the option to check and close the round or raise and continue the betting.',
                 };
             }
             const answer = 'UTG (Under The Gun)';
@@ -293,7 +293,7 @@ function generateActionOrderQuestion(roundNum) {
                 options,
                 answer,
                 explanation:
-                    'Preflop action always starts immediately clockwise (to the left) of the Big Blind - Under The Gun (UTG).',
+                    'At this table without a straddle, the player immediately left of the big blind acts first preflop. That seat is under the gun.',
             };
         }
 

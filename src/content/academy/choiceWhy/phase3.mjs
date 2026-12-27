@@ -49,7 +49,7 @@ export const PHASE_3_CHOICE_WHY = {
     check: [
       null,
       'Folding never puts more chips in. Only chips you already bet stay in the pot.',
-      'Your chips never move to another player when you fold.',
+      'Folding costs no extra chips. Your earlier bets remain in the pot.',
     ],
     practice: [
       null,
@@ -69,7 +69,7 @@ export const PHASE_3_CHOICE_WHY = {
   },
   'open-early-position': {
     check: [
-      'Every player gets the same two cards, whatever the seat.',
+      'Each player receives two private cards. Your seat changes when you act, never how many cards you get.',
       'Any player may fold on their turn, not only the button.',
       null,
     ],
@@ -103,7 +103,7 @@ export const PHASE_3_CHOICE_WHY = {
   'opening-size': {
     check: [
       null,
-      'Two would be a raise to 4. Six chips divided by a 2-chip big blind is three.',
+      'Two big blinds would be a raise to 4. Six chips divided by a 2-chip big blind is three.',
       'Six is the chip count. In big blinds it is 6 divided by 2.',
     ],
     practice: [
@@ -119,7 +119,7 @@ export const PHASE_3_CHOICE_WHY = {
     ],
     practice: [
       null,
-      'Seats after the flop do not change because someone raised. What changes is the strength of their hands.',
+      'A raise gives you a clue about the hands the raiser might hold. The seats still determine who acts first after the flop.',
     ],
   },
   'understand-a-re-raise': {

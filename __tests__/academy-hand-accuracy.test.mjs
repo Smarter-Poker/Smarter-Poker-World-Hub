@@ -316,3 +316,31 @@ test('curated raise, pot-size and oversized-chip answers match the exercise pric
     if (d.id === 'pot-6') assert.equal(amounts[1], 25 - potAnswers[d.id]);
   }
 });
+
+test('both bomb pot boards constrain the draw and aces full can lose to quads', () => {
+  const { VARIANT_SCENARIOS: spots } = readLabBanks('PloVariantTrapLab', 'VARIANT_SCENARIOS');
+  const answer = s => s.options.find(o => o.id === s.correctId).label;
+  const known = ['Kc','Qh','Kd','9d','4s','Jc','Ts','8s'];
+  const outs = deck.filter(c => !known.includes(c) &&
+    evaluateBestHand(['Kc','Qh','Jc','Ts','8s',c]).categoryName === 'Straight');
+  assert.deepEqual(outs.sort(), ['9c','9h','9s','Ac','Ad','Ah','As']);
+  assert.match(spots[0].prompt, /K♣ Q♥.*K♦ 9♦ 4♠.*J♣ T♠ 8♠/);
+  assert.match(answer(spots[0]), /Open-Ended Straight Draw/);
+  const board = ['As','Tc','Td'];
+  const full = evaluateFiveCards(['Ac','Ad',...board]);
+  const quads = evaluateFiveCards(['Th','Ts',...board]);
+  assert.ok(quads.score > full.score);
+  assert.match(spots[1].prompt, /A♣ A♦ Q♥ 7♥.*A♠ T♣ T♦/);
+  assert.match(answer(spots[1]), /Quad Tens/);
+  assert.match(answer(spots[2]), /100 Big Blinds Or 50 Straddles/);
+  assert.doesNotMatch(JSON.stringify(ICM_SPOTS), /Nash|12 BB effective vs a 7|forced all-in immediately|costs 2.5 BB/i);
+});
+
+test('the decoder demonstrates a set, a blocker and a lead after a flop call', () => {
+  const { LINGO_SCENARIOS: scenarios } = readLabBanks('LingoDecoderLab','LINGO_SCENARIOS');
+  const text = id => scenarios.find(s => s.id === id).sentence;
+  assert.match(text('set-slowplay-jam'), /4♠ 4♥ on K♦ 9♣ 4♦/);
+  assert.match(text('nut-blocker-barrel'), /K♠ 8♦ 3♠.*6♠/);
+  assert.match(text('complete-monotone-donk'), /button bets and the big blind calls/);
+  for (const s of scenarios) for (const q of s.questions) assert.ok(q.options.includes(q.answer), s.id);
+});

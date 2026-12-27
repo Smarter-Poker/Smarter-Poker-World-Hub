@@ -14,7 +14,7 @@ const RAW = [
   {
     day: 1,
     id: 'fw-1',
-    prompt: 'You saved a 60 minute time limit and a stop-loss of 2 buy-ins. After 40 minutes you have lost 2 buy-ins, and you feel the cards are about to turn. What now?',
+    prompt: 'You saved a 60-minute time limit and a stop-loss of 2 buy-ins. After 40 minutes you have lost 2 buy-ins, and you feel the cards are about to turn. What now?',
     options: [
       { id: 'a', label: 'End the session and review a few hands later' },
       { id: 'b', label: 'Play until the 60 minutes are up' },
@@ -48,12 +48,12 @@ const RAW = [
       { id: 'd', label: 'Fold' },
     ],
     correctOptionId: 'b',
-    explanation: 'Ace-nine of one suit is a good hand on the button. Raising to about two and a half big blinds can win the blinds right away, and if a blind calls you act last after the flop. Limping gives up both.',
+    explanation: 'Raising ace-nine suited to 5 chips can win the blinds immediately. Limping keeps your position on the button but lets the big blind check for free. If you see a flop here, you act after the blinds.',
   },
   {
     day: 4,
     id: 'fw-4',
-    prompt: 'On the turn you have a flush draw with 9 cards that complete it and one card to come. The pot is 100 and your opponent bets 100. Do the pot odds alone justify a call?',
+    prompt: 'On the turn you have a flush draw with 9 cards that complete it and one card to come. The pot is 100 and your opponent bets 100. Assume only these nine cards win and there are no ties. Do the pot odds alone justify a call?',
     visual: { heroCards: ['Ah', '6h'], board: ['Kh', '9h', '3c', '2d'] },
     options: [
       { id: 'a', label: 'No. You must win a third of the time, and the draw hits only about one time in five' },
@@ -61,7 +61,7 @@ const RAW = [
       { id: 'c', label: 'Yes. You need to win only one time in ten' },
     ],
     correctOptionId: 'a',
-    explanation: 'You call 100 to win a pot of 300, so you need to win about 33 percent of the time. Nine outs with one card to come hit about 20 percent of the time. The price is too high, so fold unless you expect to win much more when you hit.',
+    explanation: 'A call of 100 makes the final pot 300 if there is no more betting. You need 100 divided by 300, or one third. Nine of the 46 unseen cards win, about 19.6%. The direct price favors folding.',
   },
   {
     day: 5,
@@ -92,7 +92,7 @@ const RAW = [
   {
     day: 7,
     id: 'fw-7',
-    prompt: 'Before the flop you got all your chips in with two aces against two kings, and you lost when a king came on the river. Was your decision a mistake?',
+    prompt: 'In a cash game you got all your chips in before the flop with two aces against two kings, and you lost when a king came on the river. Was your decision a mistake?',
     visual: { heroCards: ['As', 'Ah'], villainCards: ['Kc', 'Kd'] },
     options: [
       { id: 'a', label: 'No. Aces win about four times out of five here, so it was a good decision with a bad result' },

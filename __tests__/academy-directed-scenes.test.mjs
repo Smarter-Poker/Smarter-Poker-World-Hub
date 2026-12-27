@@ -261,3 +261,39 @@ test('a paused choice cannot masquerade as instruction in either language',()=>{
     assert.deepEqual(plan.beats.map(b=>b.text),['?',prompt,...['A','B','C','D'].map((c,i)=>label+' '+c+' · '+(i+1))]);
   }
 });
+
+test('every published demonstration has one distinct HD cut tied to its exact local edition', async () => {
+  const { reelKeys } = await import('../scripts/academy-video/direction.mjs');
+  const { supplementFilm, supplementPoster } = await import('../src/components/training/academy/supplementFilm.mjs');
+  const { academyMediaFilename, foundationMediaFilename } = await import('../src/content/academy/videoEdition.mjs');
+  const { COURSE2_DEMO_REVISIONS } = await import('../src/content/academy/course2/course2DemoRevisions.mjs');
+  const { readFileSync } = await import('node:fs');
+  const movies = new Set(), scenes = new Set();
+  for (const [i,key] of reelKeys.entries()) {
+    const [folder,slug] = key.split('/');
+    const version = folder === 'course2' ? slug + '.mp4?v=' + COURSE2_DEMO_REVISIONS[slug]
+      : (folder === 'clips' ? academyMediaFilename : foundationMediaFilename)(slug, 'mp4');
+    const src = '/academy/' + folder + '/' + version;
+    const url = supplementFilm(src);
+    assert.ok(url?.endsWith('.mp4'), key);
+    assert.equal(supplementFilm(src + '0'), null);
+    assert.equal(supplementFilm('https://example.org' + src), null);
+    const poster = new URL('../public' + supplementPoster(url),import.meta.url);
+    assert.equal(readFileSync(poster).toString('ascii',8,12),'WEBP',key);
+    movies.add(url);
+    const shot = direction('supplement',i);
+    scenes.add(shot.name);
+    const vtt = readFileSync(new URL('../public/academy/'+key+'.vtt',import.meta.url),'utf8');
+    const cues = vtt.match(/ --> /g).map((_,start)=>({start,cards:[]}));
+    const stage = blocking(shot,cues,cues.length);
+    for (const c of stage.codes) assert.match(c,/^[2-9TJQKA][shdc]$/,key);
+    for (let t=.5;t<cues.length;t+=.25) {
+      const {cards,i,p} = stage.frame(t);
+      for (const v of cards.values()) assert.ok(v.every(Number.isFinite), key);
+      assert.ok(cards.size || shot.rack?.(i,p)?.length || shot.table?.(i,p) ||
+        shot.plot || shot.instrument || shot.inscription || shot.guard || shot.burn, key+' cue '+t);
+    }
+  }
+  assert.equal(scenes.size,88);
+  assert.equal(movies.size,88);
+});

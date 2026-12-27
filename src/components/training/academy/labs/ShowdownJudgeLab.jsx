@@ -369,7 +369,7 @@ const PUZZLES = [
         winner: 'SPLIT',
         winningCards: ['Ts', 'Th', 'Td', '6c', '6s'],
         explanation:
-            'A Full House uses ALL FIVE cards (T-T-T-6-6), leaving ZERO room for a kicker! Player A\'s Ace is completely unused. Only holding a Ten (Quads) or a pair higher than Sixes could beat the board.',
+            'The board makes tens full of sixes. Neither player can add a kicker. A ten or two sixes in hand would make quads. A pocket pair above sixes would also improve on the board.',
         oddChipExplanation:
             'The 37-Chip pot splits 18 Chips each with 1 odd chip. Player B (SB) is first to the left of the Dealer Button (Player A), so Player B wins 19 Chips and Player A wins 18 Chips.',
     },

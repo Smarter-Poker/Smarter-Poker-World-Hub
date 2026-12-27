@@ -42,21 +42,6 @@ const dynamicLab = (loader) =>
     loading: () => <LabLoadingFallback />,
   });
 
-const LAB_COMPONENTS = {
-  'showdown-judge': dynamicLab(() => import('./ShowdownJudgeLab')),
-  'table-flow': dynamicLab(() => import('./TableFlowSimulatorLab')),
-  'position-radar': dynamicLab(() => import('./PositionRadarLab')),
-  'lingo-decoder': dynamicLab(() => import('./LingoDecoderLab')),
-  'floor-ruling': dynamicLab(() => import('./FloorRulingLab')),
-  'hand-matrix': dynamicLab(() => import('./HandMatrixTierLab')),
-  'pot-odds-outs': dynamicLab(() => import('./PotOddsOutsLab')),
-  'board-texture': dynamicLab(() => import('./BoardTextureActionLab')),
-  'chip-stack-speed': dynamicLab(() => import('./ChipStackSpeedLab')),
-  'felt-lab': dynamicLab(() => import('./FeltLabPracticeTable')),
-  'plo-variant-trap': dynamicLab(() => import('./PloVariantTrapLab')),
-  'villain-story': dynamicLab(() => import('./VillainStoryLab')),
-};
-
 // The video above each lab shows what that lab practises. table-flow walks one
 // hand from the blinds to the pot (Course 1.1), so it plays the deal-to-pot
 // clip; the six-max orbit clip is about opening ranges by seat, which the lab
@@ -76,6 +61,27 @@ export const LAB_DEMO_VIDEO_SLUGS = Object.freeze({
   'plo-variant-trap': 'omaha-two-cards',
   'villain-story': 'semi-bluffs-blockers-and-river-reads',
 });
+
+// ssr:false controls rendering. Guard the imports too, so webpack does
+// not compile the twelve browser-only tables in the server worker.
+const LAB_COMPONENTS = {
+  ...(typeof window === 'undefined'
+    ? Object.fromEntries(Object.keys(LAB_DEMO_VIDEO_SLUGS).map(id => [id, LabLoadingFallback]))
+    : {
+        'showdown-judge': dynamicLab(() => import('./ShowdownJudgeLab')),
+        'table-flow': dynamicLab(() => import('./TableFlowSimulatorLab')),
+        'position-radar': dynamicLab(() => import('./PositionRadarLab')),
+        'lingo-decoder': dynamicLab(() => import('./LingoDecoderLab')),
+        'floor-ruling': dynamicLab(() => import('./FloorRulingLab')),
+        'hand-matrix': dynamicLab(() => import('./HandMatrixTierLab')),
+        'pot-odds-outs': dynamicLab(() => import('./PotOddsOutsLab')),
+        'board-texture': dynamicLab(() => import('./BoardTextureActionLab')),
+        'chip-stack-speed': dynamicLab(() => import('./ChipStackSpeedLab')),
+        'felt-lab': dynamicLab(() => import('./FeltLabPracticeTable')),
+        'plo-variant-trap': dynamicLab(() => import('./PloVariantTrapLab')),
+        'villain-story': dynamicLab(() => import('./VillainStoryLab')),
+      }),
+};
 
 // The clips above are lab quick-starts and lesson examples, not Club Arena demos.
 const LAB_DEMO_LABEL = 'Watch The Lab Demo';

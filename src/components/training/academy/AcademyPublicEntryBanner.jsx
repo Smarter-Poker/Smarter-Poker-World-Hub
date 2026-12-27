@@ -23,7 +23,7 @@ const PROOF_STRIP =
 const TOPIC_MICRO_SPOTS = Object.freeze({
   learn: {
     eyebrow: 'Position Basics',
-    prompt: 'In 6-Max Texas Holdem, which seat acts LAST on the flop, turn, and river?',
+    prompt: 'In six-handed Texas Hold’em, which seat acts last on the first pass around the table after the flop if all six players still have chips and cards?',
     options: [
       { id: 'utg', label: 'Under The Gun (UTG)' },
       { id: 'btn', label: 'The Button (BTN)' },
@@ -32,7 +32,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: 'btn',
     verdict:
-      'The Button acts last on every postflop street, letting you see every opponent act before risking a single chip.',
+      'If still in the hand, the button sees the other players act before making the first decision on each postflop street.',
     ctaHref: '/hub/training/academy/phase-1/course-1-4?tab=lab',
     ctaLabel: 'Play Position Radar Lab Free',
   },
@@ -55,7 +55,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
   'poker-math': {
     eyebrow: 'Rule Of 4 And 2 + Pot Odds',
     prompt:
-      'You hold a 9-out flush draw on the flop (2 cards to come). What is your approximate equity, and can you call a half-pot bet needing 25% equity?',
+      'On the flop your opponent goes all-in for half the pot. You win only if one of nine clean outs hits by the river. With no fees, what does the rule of four suggest?',
     options: [
       { id: '18-fold', label: 'About 18% equity - fold to the half-pot bet' },
       { id: '36-call', label: 'About 36% equity - profitable call against 25% needed' },
@@ -64,7 +64,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: '36-call',
     verdict:
-      'With 2 cards to come on the flop, multiply outs by 4 (9 x 4 = 36%). Since 36% beats the 25% breakeven equity needed for a half-pot bet, calling is clearly profitable.',
+      'Nine times four estimates 36%. The exact chance is about 35%. Both exceed the 25% needed because calling buys both remaining cards.',
     ctaHref: '/hub/training/academy/phase-3/course-3-4?tab=lab',
     ctaLabel: 'Practice Pot Odds Lab Free',
   },
@@ -80,7 +80,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: 'call-25',
     verdict:
-      'Under the universal TDA One-Chip Rule, tossing a single oversized chip silently is always a Call. Always state "Raise" clearly before moving chips.',
+      'Under TDA Rule 46, one silent oversized chip facing this bet calls 25. To raise with that chip, declare the raise before it hits the table.',
     ctaHref: '/hub/training/academy/phase-2/course-2-2?tab=lab',
     ctaLabel: 'Rehearse TDA Floor Rulings',
   },

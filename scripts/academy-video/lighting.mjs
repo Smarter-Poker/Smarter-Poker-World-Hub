@@ -300,6 +300,7 @@ export function lightStage(shot,beats,duration){
     }
     function playTable(i,p,burst){
       if(contactPlaque){
+        contactPlaque.visible=i>=(shot.inscriptionAt??0);
         contactPlaque.scale.setScalar(burst);
         contactPlaque.rotation.y=.2*Math.sin((i+p)*1.4);
         contactPlaque.rotation.x=.065*Math.cos(i+p);
@@ -483,7 +484,7 @@ export function lightStage(shot,beats,duration){
       const t=time/opening;
       const wave=Math.max(0,t-.18);
       const burst=1-Math.exp(-wave*4.5);
-      if(dial)dial(time,burst,i,p);
+      if(dial)dial(time,i>=shot.inscriptionAt?0:burst,i,p);
       const shine=Math.exp(-((t-.28)**2)*36);
       const orbit=spin*(.13*time+.11*Math.sin(time)+2.4*burst);
       const slide=Math.sin(time*.57)*.32;
