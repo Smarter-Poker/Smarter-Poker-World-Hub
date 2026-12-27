@@ -13,7 +13,7 @@
  *   `OFFERWALL_DAILY_DIAMOND_CAP` override is set in `env`.
  */
 
-import { reviewedTask } from '../reviewedTasks.mjs';
+import { hiddenMilestonesOf, publishedReviewedOffer } from '../reviewedTasks.mjs';
 import { publishableTask } from '../campaignScreen.mjs';
 import { dedupeOffersByReliability } from '../campaignIdentity.mjs';
 import { appImagePath } from '../appArt.mjs';
@@ -717,7 +717,9 @@ export function buildUserOfferHistory({
   for (const [key, catRow] of catalogByKey) {
     if (!completedOfferIds.has(key)) continue;
     const paying = payingMilestones(catRow.milestones);
-    const paidCount = countPaidMilestones(paying, paidMilestones.get(key.toLowerCase()));
+    const paidTokens = paidMilestones.get(key.toLowerCase());
+    const paidCount = countPaidMilestones(paying, paidTokens)
+      + countPaidMilestones(hiddenMilestonesOf({ ...catRow, milestones: catRow.storedMilestones || catRow.milestones }), paidTokens);
     // A step that paid under one Diamond leaves the other steps open.
     const onlyUnpaid = paying.length > 1 && NOT_PAID_STATUSES.has(verdicts.get(key)?.status);
     if ((paidCount === 0 && !onlyUnpaid) || paidCount >= paying.length) continue;
@@ -861,31 +863,32 @@ export function normalizeCatalogOfferRows(catalogRows, { userId, env = process.e
     const clickUrl = stampCatalogRowClickUrl(row, { userId, env });
     if (!offerId || !clickUrl) continue;
 
+    const published = publishedReviewedOffer(row);
     const normalized = normalizeOffer({
       id: offerId,
       provider,
-      title: row.title,
-      description: row.description || row.requirements || '',
-      image: row.hero_image || '',
-      category: row.category || 'other',
-      payoutDiamonds: row.payout_diamonds,
-      payoutUsd: row.payout_usd,
-      estimatedMinutes: row.estimated_minutes ?? row.claimed_minutes,
-      devices: Array.isArray(row.devices) ? row.devices : [],
-      geo: Array.isArray(row.geo) ? row.geo : [],
+      title: published.title,
+      description: published.description || published.requirements || '',
+      image: published.hero_image || '',
+      category: published.category || 'other',
+      payoutDiamonds: published.payout_diamonds,
+      payoutUsd: published.payout_usd,
+      estimatedMinutes: published.estimated_minutes ?? published.claimed_minutes,
+      devices: Array.isArray(published.devices) ? published.devices : [],
+      geo: Array.isArray(published.geo) ? published.geo : [],
       repeatable: false,
-      milestones: Array.isArray(row.milestones) ? row.milestones : [],
+      milestones: Array.isArray(published.milestones) ? published.milestones : [],
       clickUrl,
-      rating: row.rating,
-      conversion: row.conversion,
-      requirements: row.requirements || '',
-      createdAt: row.first_seen_at || row.updated_at || '',
-      expiresAt: row.expires_at ?? row.expiresAt ?? row.ends_at ?? row.endsAt
-        ?? row.metadata?.expiresAt ?? row.metadata?.expires_at ?? null,
-      successRate: row.measured_success_rate,
+      rating: published.rating,
+      conversion: published.conversion,
+      requirements: published.requirements || '',
+      createdAt: published.first_seen_at || published.updated_at || '',
+      expiresAt: published.expires_at ?? published.expiresAt ?? published.ends_at ?? published.endsAt
+        ?? published.metadata?.expiresAt ?? published.metadata?.expires_at ?? null,
+      successRate: published.measured_success_rate,
     }, env);
     if (!normalized) continue;
-    const previousPayout = Math.floor(Number(row.previous_payout_diamonds) || 0);
+    const previousPayout = Math.floor(Number(published.previous_payout_diamonds) || 0);
     out.push(previousPayout > 0 ? { ...normalized, previousPayoutDiamonds: previousPayout } : normalized);
   }
   return out;
@@ -968,18 +971,25 @@ export async function buildOfferFeed({
   const country = countryOf(req);
   const forceLive = String(req?.query?.live || '') === '1';
 
+  const approved = reviewedOnly ? new Set(catalogRows.filter((row) => publishableTask(row)).map(row => row.id)) : null;
+  // Approval still hashes the stored partner terms. Players only see the
+  // published milestones, so a later sync that restores the full ladder cannot
+  // put a withheld step back on the feed.
+  const playerCatalogRows = reviewedOnly
+    ? (Array.isArray(catalogRows) ? catalogRows : []).map((row) => (approved.has(row?.id) ? publishedReviewedOffer(row) : row))
+    : catalogRows;
+
   const history = buildUserOfferHistory({
     surveyRow,
     surveyCompleted: completedFlag,
     ledgerRows,
     activityRows,
-    catalogRows,
+    catalogRows: playerCatalogRows,
     now,
   });
 
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
-  const approved = reviewedOnly ? new Set(catalogRows.filter((row) => publishableTask(row)).map(row => row.id)) : null;
   const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
@@ -999,8 +1009,8 @@ export async function buildOfferFeed({
   // track for United States players. Everyone else gets offers the partners
   // return for their own address and country.
   const catalogServesPlayer = !country || country === CATALOG_COUNTRY;
-  const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(catalogRows, { userId, env }) : [];
-  const catalogIds = new Set((Array.isArray(catalogRows) ? catalogRows : []).map((row) => String(row?.id || '')));
+  const catalogNormalized = catalogServesPlayer ? normalizeCatalogOfferRows(playerCatalogRows, { userId, env }) : [];
+  const catalogIds = new Set((Array.isArray(playerCatalogRows) ? playerCatalogRows : []).map((row) => String(row?.id || '')));
   const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
   const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
   // Unreviewed live offers must neither replace the reviewed terms nor
@@ -1079,7 +1089,7 @@ export async function buildOfferFeed({
       .map((row) => `${row.provider}:${cleanRawOfferId(row.provider, row.offer_id)}`.toLowerCase()),
   );
 
-  const withPicture = new Set((Array.isArray(catalogRows) ? catalogRows : []).filter((row) => row?.app_image).map((row) => row.id));
+  const withPicture = new Set((Array.isArray(playerCatalogRows) ? playerCatalogRows : []).filter((row) => row?.app_image).map((row) => row.id));
   const clientDevice = detectClientDevice(userAgent, surveyRow);
   const userRatingsByKey = new Map();
   for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
@@ -1168,11 +1178,15 @@ export async function buildOfferFeed({
     const current = offerById.get(item.id) || catalogOfferById.get(item.id);
     return current?.category && current.category !== 'other' ? current.category : item.category;
   };
+  const storedById = new Map((Array.isArray(catalogRows) ? catalogRows : []).map((row) => [row.id, row]));
   const inProgress = history.inProgress.map((item) => {
     const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
     const source = offerById.get(item.id) || catalogOfferById.get(item.id) || null;
     const paidTokens = paidMilestonesByOffer.get(String(item.id || '').toLowerCase()) || null;
     let milestones = Array.isArray(source?.milestones) ? source.milestones : [];
+    // A step hidden from new players still belongs on a card that already paid it.
+    const paidHidden = hiddenMilestonesOf(storedById.get(item.id)).filter((step) => isMilestonePaid(step, paidTokens));
+    if (paidHidden.length) milestones = [...milestones, ...paidHidden];
     let paidMilestones = 0;
     if (milestones.length > 0) {
       milestones = milestones.map((m) => {
@@ -1185,6 +1199,7 @@ export async function buildOfferFeed({
       ...item,
       category: historyCategory(item),
       typicalCreditMinutes,
+      ...(source?.payoutDiamonds > 0 ? { payoutDiamonds: source.payoutDiamonds, diamonds: source.payoutDiamonds } : {}),
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
       ...(source?.clickUrl && (!approved || offerById.has(item.id)) ? { startUrl: source.clickUrl } : {}),
