@@ -222,6 +222,9 @@ test('owner surfaces stay behind admin auth and never rewrite the ledger', () =>
   assert.match(read('pages/api/cron/micro-task-weekly-payout-match.js'), /runWeeklyPayoutMatch/);
   assert.match(read('pages/api/cron/micro-task-weekly-owner-summary.js'), /runWeeklyOwnerSummary/);
   assert.match(read('src/lib/offerwall/runWeeklyOwnerSummary.mjs'), /sendTransactionalEmail/);
+  const producers = JSON.parse(read('docs/reliability-controller/worldhub-alert-producers.json'));
+  assert.equal(producers.sources['worldhub.offerwall-weekly-payout-match']?.kind, 'twin-event');
+  assert.match(read('src/lib/offerwall/runWeeklyPayoutMatch.mjs'), /status: 'resolved'/);
   assert.match(read('src/lib/offerwall/runWeeklyOwnerSummary.mjs'), /OWNER_SUMMARY_EMAIL/);
   assert.match(read('scripts/openclaw-cron-dispatcher.py'), /micro-task-weekly-payout-match/);
   assert.match(read('scripts/openclaw-cron-dispatcher.py'), /micro-task-weekly-owner-summary/);
