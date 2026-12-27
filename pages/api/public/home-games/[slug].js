@@ -195,7 +195,7 @@ export default async function handler(req, res) {
       // here without confirming they exist — selecting a missing column
       // 42703's the whole query, silently emptying upcoming_games.
       .select(
-        'id, title, description, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, scheduled_date, start_time, end_time, max_players, min_players, allow_guests, guest_limit, rsvp_yes, rsvp_maybe, waitlist_count, status, food_drinks, neighborhood, approximate_lat, approximate_lng, timezone'
+        'id, title, description, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, scheduled_date, start_time, end_time, max_players, min_players, allow_guests, guest_limit, rsvps_closed, rsvp_closes_at, rsvp_yes, rsvp_maybe, waitlist_count, status, food_drinks, neighborhood, approximate_lat, approximate_lng, timezone'
       )
       .eq('group_id', group.id)
       .gte('scheduled_date', today)
@@ -219,7 +219,6 @@ export default async function handler(req, res) {
     // home-game geoPrivacy primitive so raw host coordinates never leak here.
     const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, gamesAhead(upcomingGames, group.timezone));
     const upcomingGamesOut = upcomingGamesWithSeats.map((ev) => {
-      if (ev?.approximate_lat == null || ev?.approximate_lng == null) return ev;
       const jittered = jitterCoord(ev.id || group.id, ev.approximate_lat, ev.approximate_lng);
       return {
         ...ev,

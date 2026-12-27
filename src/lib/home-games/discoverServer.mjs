@@ -491,7 +491,7 @@ export async function discoverHomeGames(db, params = {}) {
       next_game_type: next?.game_type || null,
       next_game_stakes: next?.stakes || null,
       next_game_zone: next?.timezone || g.timezone || null,
-      next_game_rsvp_closed: !!next && (next.rsvps_closed === true || (!!next.rsvp_closes_at && Date.parse(next.rsvp_closes_at) <= Date.now())),
+      next_game_rsvp_closed: next?.rsvp_closed === true,
       next_game_title: next?.title || null,
       next_game_format: next?.format || null,
       next_game_structure: next?.structure || null,
@@ -499,7 +499,7 @@ export async function discoverHomeGames(db, params = {}) {
       next_game_buyin_min: next?.buyin_min ?? null,
       next_game_buyin_max: next?.buyin_max ?? null,
       next_game_seats_left:
-        next && next.max_players != null ? Math.max(0, next.max_players - next.rsvp_seats) : null,
+        next && !next.rsvp_closed && next.max_players != null ? Math.max(0, next.max_players - next.rsvp_seats) : null,
       host: g.profiles
         ? { id: g.profiles.id, display_name: g.profiles.display_name, avatar_url: g.profiles.avatar_url }
         : null,

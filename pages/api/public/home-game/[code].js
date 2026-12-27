@@ -180,6 +180,8 @@ export default async function handler(req, res) {
           scheduled_date,
           start_time,
           max_players,
+          rsvps_closed,
+          rsvp_closes_at,
           rsvp_yes,
           rsvp_maybe,
           status,

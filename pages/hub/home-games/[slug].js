@@ -746,8 +746,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // Open the seat-picker overlay for a specific upcoming game. If the user
   // isn't signed in, bounce them to login with ?seatEvent=<id> in the return
   // URL so we can auto-open the picker on their way back.
+  const seatRequestsClosed = game => game?.rsvp_closed === true
+    || (!!game?.rsvp_closes_at && Date.parse(game.rsvp_closes_at) <= Date.now());
   const openRequestSeat = async (gameObj) => {
     if (!gameObj || !gameObj.id) return;
+    if (seatRequestsClosed(gameObj)) return toast.error('Seat Requests Closed');
     const token = await getAccessToken();
     if (!token) {
       const returnTo = typeof window !== 'undefined'
@@ -800,7 +803,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
     const match = games.find((g) => String(g.id) === String(q));
     if (!match) return;
     autoOpenedSeatIdsRef.current.add(String(q));
-    setSeatEvent(match);
+    if (seatRequestsClosed(match)) toast.error('Seat Requests Closed');
+    else setSeatEvent(match);
     // Clean the query string so a refresh doesn't re-open the modal.
     if (typeof window !== 'undefined' && window.history?.replaceState) {
       const cleanUrl = window.location.pathname;
@@ -1155,6 +1159,10 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // host by push + DM.
   const submitSeatRequest = async () => {
     if (!seatEvent?.id || seatRequestBusy || seatRequestLockRef.current) return;
+    if (seatRequestsClosed(seatEvent)) {
+      closeRequestSeat();
+      return toast.error('Seat Requests Closed');
+    }
     const token = await getAccessToken();
     if (!token) {
       const returnTo = typeof window !== 'undefined'
@@ -1551,7 +1559,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
               ) : (
                 <div className="hgs-games-list">
                   {(upcoming_games || []).filter((g) => g.format !== 'tournament').map((g) => {
-                    const seatsLeft = g.max_players
+                    const closed = seatRequestsClosed(g);
+                    const seatsLeft = !closed && g.max_players
                       ? Math.max(0, g.max_players - (g.rsvp_seats ?? g.rsvp_yes ?? 0))
                       : null;
                     const dparts = formatDate(g.scheduled_date).split(' ');
@@ -1570,19 +1579,20 @@ export default function PublicHomeGamePage({ data, serverError }) {
                             {seatsLeft !== null && <span>· {seatsLeft} seat{seatsLeft === 1 ? '' : 's'} Left</span>}
                             {g.neighborhood && <span>· {g.neighborhood}</span>}
                           </div>
-                          <button type="button" className="hgs-ghost-btn" onClick={async () => {
+                          {!closed && <button type="button" className="hgs-ghost-btn" onClick={async () => {
                             const copied = await safeCopyToClipboard(shareUrl + '?seatEvent=' + encodeURIComponent(g.id));
                             if (copied) toast.success('Game Link Copied');
                             else toast.error('Could Not Copy Game Link');
-                          }}>Copy Game Link</button>
+                          }}>Copy Game Link</button>}
                           {g.description && <p className="hgs-game-desc">{g.description}</p>}
                         </div>
                         <button
                           className="hgs-game-rsvp"
                           onClick={() => openRequestSeat(g)}
-                          aria-label={`Pick A Seat At ${g.title || 'This Game'}`}
+                          disabled={closed}
+                          aria-label={closed ? 'Seat Requests Closed' : `Pick A Seat At ${g.title || 'This Game'}`}
                         >
-                          Pick A Seat
+                          {closed ? 'Seat Requests Closed' : 'Pick A Seat'}
                         </button>
                       </div>
                     );
