@@ -16,7 +16,7 @@ import AttentionSettings from './AttentionSettings';
 import JoinDeliverySettings from './JoinDeliverySettings';
 import Switch from '../ui/Switch';
 import {
-    enablePush, disablePush, sendTestPush,
+    enablePush, disablePush, sendTestPush, requestLockScreenTest,
     isWebPushSupported, notificationPermission,
     hasLocalSubscription, isIos, isIosStandalonePwa,
     thisDeviceServerEnrolled, isOptedOut,
@@ -62,6 +62,7 @@ function DevicePreferences({
     const [permission, setPermission] = useState('default');
     const [subscribed, setSubscribed] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [lockTest, setLockTest] = useState(null);
     const [testing, setTesting] = useState(false);
     const [prefs, setPrefs] = useState({});
     const [muteAll, setMuteAll] = useState(false);
@@ -237,6 +238,21 @@ function DevicePreferences({
                 toast('error', result.error || 'The test could not be sent. Try again.');
             }
             loadDevices();
+        } finally {
+            if (mounted.current) setTesting(false);
+        }
+    };
+
+    const handleLockTest = async () => {
+        if (testing || lockTest || muteAll) return;
+        setTesting(true);
+        try {
+            const result = await requestLockScreenTest();
+            if (!mounted.current) return;
+            if (result?.testId) setLockTest(result);
+            else toast('error', 'Check notification permissions and device enrollment.');
+        } catch {
+            if (mounted.current) toast('info', 'Request unconfirmed. Check this phone before trying again.');
         } finally {
             if (mounted.current) setTesting(false);
         }
@@ -430,6 +446,20 @@ function DevicePreferences({
                 >
                     {testing ? 'Sending...' : 'Send Test Notification'}
                 </button>
+            )}
+            {subscribed && !muteAll && (
+                <div className="mt-3 rounded-xl border border-sky-300/30 bg-gradient-to-b from-slate-800 to-slate-950 p-3 shadow-lg">
+                    {lockTest ? (
+                        <p role="status" className="text-sm text-white">
+                            Close The App And Lock This Phone Now. Look For Lock Screen Test {lockTest.testId} In About {lockTest.delaySeconds} Seconds. Delivery Is Unconfirmed.
+                        </p>
+                    ) : (
+                        <button type="button" disabled={testing || busy || loadingPrefs} onClick={handleLockTest}
+                            className="min-h-11 w-full rounded-lg border border-sky-200/40 bg-gradient-to-b from-blue-600 to-blue-950 px-3 py-2 text-sm font-semibold text-white shadow-inner disabled:opacity-50">
+                            Test Lock Screen In 40 Seconds
+                        </button>
+                    )}
+                </div>
             )}
             {subscribed && isIos() && (
                 <p className="mt-2 text-xs text-gray-400">

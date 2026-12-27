@@ -1,4 +1,4 @@
-import { localRows, matchesBlinds } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { localRows, matchesBlinds, cashRoomSearch } from '../../lib/poker-near-me/localDiscovery.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
@@ -361,7 +361,6 @@ function LiveGamesFeed({
     
     // Single Venue drill-down (from autocomplete or clicking a card)
     const [searchQuery, setSearchQuery] = useState('');
-    const [searchSuggestions, setSearchSuggestions] = useState([]);
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [selectedVenue, setSelectedVenue] = useState(null);
     
@@ -589,7 +588,7 @@ function LiveGamesFeed({
     }, [fetchGlobalLiveData]);
 
     // ─── FILTER & MERGE (with fallback to last-known data) ───
-    const mergedVenues = useMemo(() => {
+    const eligibleVenues = useMemo(() => {
         const liveEntries = Object.values(liveData || {});
 
         const directoryIndex = buildVenueDirectoryIdentityIndex(venues);
@@ -735,12 +734,6 @@ function LiveGamesFeed({
         // Combine them so the feed has both active live tables and static known poker rooms
         list = [...liveMapped, ...catalogMapped];
 
-        // Single venue override
-        if (selectedVenue) {
-            const selectedSlug = selectedVenue.bravo_slug || selectedVenue.id;
-            list = list.filter(v => v.bravo_slug === selectedSlug || v.id === selectedVenue.id);
-        }
-
         // 1. Filter by State
         if (filterState !== 'all') {
             list = list.filter(v => v.state === filterState);
@@ -803,34 +796,24 @@ function LiveGamesFeed({
         });
 
         return list;
-    }, [venues, liveData, filterState, filterRadius, filterSort, filterGameType, filterStakes, effectiveLocation, selectedVenue, calcDist]);
+    }, [venues, liveData, filterState, filterRadius, filterSort, filterGameType, filterStakes, effectiveLocation, calcDist]);
 
     // ─── SEARCH LOGIC ───
-    // While `selectedVenue` is set, mergedVenues collapses to that one venue, so
-    // searching it would return no suggestion for any other room. Keep the last
-    // un-drilled-down list to match against, so editing the query keeps working.
-    const searchPoolRef = useRef([]);
-    useEffect(() => {
-        if (!selectedVenue) searchPoolRef.current = mergedVenues;
-    }, [selectedVenue, mergedVenues]);
+    // Suggestions, map, count and cards share the same current result set.
+    const mergedVenues = useMemo(() =>
+        cashRoomSearch(eligibleVenues, searchQuery, selectedVenue, decodeHtmlEntities),
+    [eligibleVenues, searchQuery, selectedVenue]);
+    const searchSuggestions = searchQuery.trim().length >= 2 && !selectedVenue
+        ? mergedVenues.slice(0, 8).map(v => ({
+            id: v.id || v.bravo_slug, bravo_slug: v.bravo_slug || v.id,
+            name: decodeHtmlEntities(v.name), totalTables: v.totalTables || 0,
+        }))
+        : [];
 
     const handleSearchInput = (value) => {
         setSearchQuery(value);
-        // Editing the query also releases the single-venue drill-down.
         if (selectedVenue) setSelectedVenue(null);
-        const searchPool = selectedVenue ? searchPoolRef.current : mergedVenues;
-        if (value.trim().length >= 2) {
-            const q = value.trim().toLowerCase();
-            const matches = searchPool
-                .filter(v => decodeHtmlEntities(v.name || '').toLowerCase().includes(q))
-                .slice(0, 8)
-                .map(v => ({ id: v.id || v.bravo_slug, bravo_slug: v.bravo_slug || v.id, name: decodeHtmlEntities(v.name), totalTables: v.totalTables || 0 }));
-            setSearchSuggestions(matches);
-            setShowSuggestions(matches.length > 0);
-        } else {
-            setSearchSuggestions([]);
-            setShowSuggestions(false);
-        }
+        setShowSuggestions(value.trim().length >= 2);
     };
 
     const handleSelectSuggestion = (v) => {

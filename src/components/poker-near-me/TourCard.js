@@ -1,7 +1,7 @@
 import React from 'react';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell, usePnmConsoleFitText } from './PokerNearMeConsole';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
-import { discoveryDate, nextTourSchedule } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
+import { discoveryDate, nextTourSchedule, scheduleDateBucket } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
 
 /**
  * TourCard - Poker tour card for Poker Near Me page
@@ -84,8 +84,13 @@ function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
     // Support both poker_tours objects (with tour_code) and poker_venues entries (venue_type='tour')
     const isVenueEntry = !tour.tour_code && tour.venue_type === 'tour';
     const displayName = tour.tour_name || tour.name || 'Unknown Tour';
-    const displayLocation = tour.headquarters || ((tour.city || '') + (tour.city && tour.state ? ', ' : '') + (tour.state || ''));
+    const [expanded, setExpanded] = React.useState(false);
+    const stops = tour.areaStops;
+    const first = stops?.[0];
+    const place = row => row.location || [row.city, row.state].filter(Boolean).join(', ') || row.venue;
+    const displayLocation = first ? place(first) : tour.headquarters || ((tour.city || '') + (tour.city && tour.state ? ', ' : '') + (tour.state || ''));
     const detailUrl = tour.tour_code ? '/hub/tours/' + tour.tour_code : '/hub/venues/' + tour.id;
+    const openDetails = () => first ? setExpanded(value => !value) : onNavigate?.(detailUrl);
     const nextSchedule = nextTourSchedule(tour);
     const scheduleLabel = nextSchedule?.start_date < discoveryDate() ? 'Ongoing' : 'Next';
 
@@ -102,7 +107,7 @@ function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
         <PokerNearMePanelShell
             className="pnm-console-card pnm-console-card--tour"
             bodyClassName="pnm-console-card__body"
-            onClick={() => onNavigate && onNavigate(detailUrl)}
+            onClick={openDetails}
         >
             <button
                 type="button"
@@ -160,18 +165,35 @@ function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
                     <span className="upcoming-date">{formatDate(nextSchedule.start_date || nextSchedule.event_date)}</span>
                 </div>
             )}
+            {first && expanded && (
+                <section aria-label="Local Tour Stops" onClick={event => event.stopPropagation()}>
+                    {stops.map((stop, index) => (
+                        <div key={index} className="upcoming-series">
+                            <strong>{stop.venue || stop.name || stop.series_name}</strong>
+                            <p>{place(stop)}</p>
+                            <p>{scheduleDateBucket(stop).group === 2 ? 'Past · ' : ''}
+                                {stop.dates || [stop.start_date || stop.event_date, stop.end_date].filter(Boolean).join(' to ') || 'Dates Pending'}
+                            </p>
+                        </div>
+                    ))}
+                    <button type="button" className="action-btn" onClick={() => onNavigate?.(detailUrl)}>
+                        <PnmPlateLabel label="All Locations" />
+                    </button>
+                </section>
+            )}
             <div className="card-footer">
                 {tour.established && <span className="established">Est. {tour.established}</span>}
                 <div className="card-actions">
                     <button
                         type="button"
                         className="action-btn primary"
+                        aria-expanded={first ? expanded : undefined}
                         onClick={(event) => {
                             event.stopPropagation();
-                            onNavigate?.(detailUrl);
+                            openDetails();
                         }}
                     >
-                        <PnmPlateLabel label="Details" />
+                        <PnmPlateLabel label={first && expanded ? "Hide Stops" : "Details"} />
                     </button>
                     {(tour.official_website || tour.website) && (() => {
                         // BUG FIX: Sanitize URL — block javascript: protocol XSS

@@ -5,7 +5,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
-import { orderDiscoverySchedules, nextTourSchedule } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
+import { orderDiscoverySchedules, nextTourSchedule, tourStopsInArea } from '../../lib/poker-near-me/scheduleDiscovery.mjs';
 
 const TourCard = dynamic(() => import('./TourCard'), { ssr: false });
 
@@ -88,18 +88,30 @@ export default function ToursTabPanel({
     // Guard against literal string 'undefined' persisting from a buggy state
     if (tourStateVal === 'undefined') tourStateVal = 'all';
 
-    const safeTours = Array.isArray(tours) ? tours : [];
+    const scoped = filters.radius !== 'any' && filters.radius !== 'all';
+    const available = React.useMemo(() => (Array.isArray(tours) ? tours : []).map(tour => {
+        if (!scoped) return tour;
+        const areaStops = tourStopsInArea(tour);
+        const regions = areaStops.map(row => row.state || stateFromLocation(row.location)).filter(Boolean);
+        return { ...tour, state: null, headquarters: null, regions: [...new Set(regions)], areaStops };
+    }), [tours, scoped]);
+    const safeTours = scoped ? available.flatMap(tour => {
+        const stops = tourStopsInArea(tour, tourStateVal);
+        if (!stops.length) return [];
+        return [{ ...tour, areaStops: stops, stops_2026: stops, series_2026: [], upcoming_series: [],
+            regions: tourStateVal === 'all' ? tour.regions : [tourStateVal] }];
+    }) : available;
 
     // Derive each tour's states once per tours change, and offer only states that
     // actually have tours — the old 51-option list guaranteed empty results.
     const stateOptions = React.useMemo(() => {
         const present = new Set();
-        safeTours.forEach((t) => {
+        available.forEach((t) => {
             const codes = tourStateCodes(t);
             codes.forEach(c => present.add(c));
         });
         return US_STATES.filter(st => present.has(st));
-    }, [safeTours]);
+    }, [available]);
 
     let filteredTours = orderDiscoverySchedules(safeTours, undefined, nextTourSchedule);
     if (tourStateVal !== 'all') {
