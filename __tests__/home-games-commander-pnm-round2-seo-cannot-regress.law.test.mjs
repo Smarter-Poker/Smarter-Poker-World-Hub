@@ -196,6 +196,12 @@ test('major metros with nearby directory rooms do not 404', async () => {
   assert.match(cityPage, /findMajorMetro/);
   assert.match(cityPage, /majorMetroRooms/);
   assert.match(cityPage, /Poker Rooms Near/);
+  const locationPage = read('src/components/poker-near-me/PokerNearMeLocationPage.jsx');
+  assert.match(locationPage, /metroPage \? `Poker Rooms Near \$\{placeLabel\}`/);
+  assert.match(locationPage, /metroPage \? `More Poker Rooms Near \$\{placeLabel\}`/);
+  assert.match(locationPage, /city && !metroPage && nearbyRadiusMiles && nearbyVenues\.length === 0/);
+  assert.doesNotMatch(locationPage, /heading="Nearby States With Listed Poker Rooms"/);
+  assert.match(read('pages/club-commander/badges.js'), /overflowWrap: 'anywhere'/);
   for (const metro of MAJOR_METRO_PAGES) {
     const nearby = majorMetroRooms(metro, venues);
     assert.ok(nearby.length > 0, `${metro.city} has no nearby directory rooms`);

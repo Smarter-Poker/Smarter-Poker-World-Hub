@@ -250,9 +250,9 @@ function DirectoryIndex({ headingId, heading, items }) {
     <PokerNearMePanelShell
       as="section"
       className="pnm-location-index"
-      aria-labelledby={headingId}
+      aria-labelledby={heading ? headingId : undefined}
     >
-      <h3 id={headingId} className="pnm-location-index__heading">{heading}</h3>
+      {heading ? <h3 id={headingId} className="pnm-location-index__heading">{heading}</h3> : null}
       <ul className="pnm-location-index__list">
         {items.map((item) => (
           <li key={item.href}>
@@ -291,6 +291,7 @@ export default function PokerNearMeLocationPage({
   fetchedAt,
   conversionCta = null,
   searchLinks = [],
+  metroPage = false,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveCashIndex, setLiveCashIndex] = useState({});
@@ -577,8 +578,10 @@ export default function PokerNearMeLocationPage({
           <section aria-labelledby="pnm-venues-heading">
             <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
               <span>Directory Room Signals</span>
-              <h2 id="pnm-venues-heading">Poker Venues In {placeLabel}</h2>
-              <p>Open A Room Profile For Schedules, Games, Venue Details, And Current Discovery Signals.</p>
+              <h2 id="pnm-venues-heading">{metroPage ? `Poker Rooms Near ${placeLabel}` : `Poker Venues In ${placeLabel}`}</h2>
+              <p>{metroPage
+                ? `The Live Directory Lists No Poker Room In ${city} Itself. These Rooms Are Within ${nearbyRadiusMiles || 60} Miles.`
+                : 'Open A Room Profile For Schedules, Games, Venue Details, And Current Discovery Signals.'}</p>
             </PokerNearMePanelShell>
             <div className="pnm-location-listing__grid">
               {cardVenues.map((venue) => <VenueCard key={venue.id} venue={venue} />)}
@@ -592,7 +595,7 @@ export default function PokerNearMeLocationPage({
                 nothing is dropped. */}
             <DirectoryIndex
               headingId="pnm-venue-index-heading"
-              heading={`Every Other Poker Venue In ${placeLabel}`}
+              heading={metroPage ? `More Poker Rooms Near ${placeLabel}` : `Every Other Poker Venue In ${placeLabel}`}
               items={indexVenues.map((venue) => ({
                 href: `/hub/venues/${venue.id}${(venue.commander_enabled || venue.commander_venue_id) ? '?ref=pnm_location' : ''}`,
                 name: venue.name,
@@ -629,7 +632,6 @@ export default function PokerNearMeLocationPage({
             </PokerNearMePanelShell>
             <DirectoryIndex
               headingId="pnm-sibling-cities-index-heading"
-              heading={`Every Other City With Poker Rooms In ${stateName || stateCode}`}
               items={siblingCities.slice(0, 16).map((entry) => ({
                 href: entry.href,
                 name: entry.name,
@@ -647,7 +649,6 @@ export default function PokerNearMeLocationPage({
             </PokerNearMePanelShell>
             <DirectoryIndex
               headingId="pnm-nearby-states-index-heading"
-              heading="Nearby States With Listed Poker Rooms"
               items={nearbyStates.map((entry) => ({
                 href: entry.href,
                 name: entry.name,
@@ -657,7 +658,7 @@ export default function PokerNearMeLocationPage({
           </section>
         )}
 
-        {city && nearbyRadiusMiles && nearbyVenues.length === 0 && (
+        {city && !metroPage && nearbyRadiusMiles && nearbyVenues.length === 0 && (
           <section aria-labelledby="pnm-nearby-venues-heading">
             <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
               <span>Regional Coverage</span>
