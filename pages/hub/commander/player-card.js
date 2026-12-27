@@ -47,7 +47,7 @@ const TIER_COLORS = {
 export default function PlayerCard() {
   const router = useRouter();
   const [selectedVenueId, setSelectedVenueId] = useState('');
-  const [qrToken, setQrToken] = useState(null);
+  const qrTimerRef = useRef(null);
   const [qrImageUrl, setQrImageUrl] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState(null);
@@ -149,12 +149,12 @@ export default function PlayerCard() {
     || null;
 
   const fetchSignedQr = useCallback(async () => {
+    clearTimeout(qrTimerRef.current);
     const seq = ++qrSeqRef.current;
     setQrLoading(true);
     setQrError(null);
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setQrToken(null);
       setQrImageUrl(null);
       setQrLoading(false);
       setQrError('Offline - Reconnect To Load Your Signed Check-In Code');
@@ -165,7 +165,6 @@ export default function PlayerCard() {
       const token = await resolveBearerToken();
       if (!token) {
         if (seq !== qrSeqRef.current) return;
-        setQrToken(null);
         setQrImageUrl(null);
         setQrError('Sign In Required To Load Check-In Code');
         return;
@@ -188,16 +187,24 @@ export default function PlayerCard() {
       }
 
       const QRCode = await import('qrcode');
-      const dataUrl = await (QRCode.default || QRCode).toDataURL(candidate, { width: 180, margin: 1 });
+      const dataUrl = await (QRCode.default || QRCode).toDataURL(candidate, { width: 360, margin: 4 });
       if (seq !== qrSeqRef.current) return;
 
-      setQrToken(candidate);
+      // A code minted near the edge of a five-minute window can expire
+      // before the usual refresh. Measure against the server clock.
+      const serverNow = Date.parse(res.headers.get('date'));
+      const remaining = Date.parse(json.data?.expires_at) - serverNow;
+      const delay = remaining > 0 ? Math.min(remaining, QR_REFRESH_MS) : QR_REFRESH_MS;
+      qrTimerRef.current = setTimeout(() => {
+        if (seq !== qrSeqRef.current) return;
+        setQrImageUrl(null);
+        if (!document.hidden) fetchSignedQr();
+      }, delay);
       setQrImageUrl(dataUrl);
       setQrError(null);
     } catch (err) {
       if (seq !== qrSeqRef.current) return;
       console.warn('[player-card] Signed QR fetch failed:', err?.message || err);
-      setQrToken(null);
       setQrImageUrl(null);
       setQrError('Could Not Load Check-In Code. Check Connection And Retry.');
     } finally {
@@ -209,25 +216,16 @@ export default function PlayerCard() {
   useEffect(() => {
     if (authChecking) return undefined;
     fetchSignedQr();
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      fetchSignedQr();
-    }, QR_REFRESH_MS);
     const onVisible = () => {
-      if (typeof document !== 'undefined' && !document.hidden && !qrToken) {
-        fetchSignedQr();
-      }
+      if (!document.hidden) fetchSignedQr();
     };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onVisible);
-    }
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      clearInterval(interval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVisible);
-      }
+      ++qrSeqRef.current;
+      clearTimeout(qrTimerRef.current);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authChecking, fetchSignedQr, qrToken]);
+  }, [authChecking, fetchSignedQr]);
 
   // Derive most recent venue/table context for Rate Table so players never hit a queryless dead-end
   const recentSessionWithVenue = sessions.find((s) => s?.venue_id);
@@ -528,7 +526,7 @@ export default function PlayerCard() {
               ) : (
                 <>
                   <div style={{ display: 'inline-block', padding: 8, background: 'white', borderRadius: 8 }}>
-                    {qrToken && qrImageUrl ? (
+                    {qrImageUrl ? (
                       <div style={{ position: 'relative' }}>
                         <img
                           src={qrImageUrl}
@@ -537,7 +535,7 @@ export default function PlayerCard() {
                           height={180}
                           style={{ display: 'block' }}
                         />
-                        <div style={{ position: 'absolute', bottom: -4, right: -4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
                           <button
                             type="button"
                             onClick={() => fetchSignedQr()}
@@ -571,7 +569,7 @@ export default function PlayerCard() {
                     )}
                   </div>
                   <div style={{ marginTop: 8, fontSize: 12, color: '#2A4560' }}>
-                    Scan At Kiosk Or Show To Staff • Signed Token Auto-Refreshes Every 4m
+                    Scan At Kiosk Or Show To Staff • Code Refreshes Automatically
                   </div>
                 </>
               )}

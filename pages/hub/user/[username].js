@@ -7,7 +7,6 @@
 import PassportProfileAccents from '../../../src/components/rewards/PassportProfileAccents';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { useState, useEffect, useRef } from 'react';
@@ -250,12 +249,27 @@ function ProfileReelMedia({ reel }) {
   );
 }
 
+function ProfileAvatarImage({ src, ...props }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  const fallback = '/default-avatar.png';
+  const url = src && src !== failedSrc ? src : fallback;
+  return (
+    <img
+      {...props}
+      src={url}
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={url === fallback ? undefined : () => setFailedSrc(src)}
+    />
+  );
+}
+
 // Avatar Component with online status
 function Avatar({ src, name, size = 120 }) {
   return (
     <div style={{ position: 'relative', display: 'inline-block' }}>
-      <img
-        src={src || '/default-avatar.png'}
+      <ProfileAvatarImage
+        src={src}
         alt={name || 'Player'}
         style={{
           width: size,
@@ -265,11 +279,6 @@ function Avatar({ src, name, size = 120 }) {
           border: '4px solid white',
           boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
           background: '#1a1a2e',
-        }}
-        loading="lazy"
-        onError={(e) => {
-          e.target.onerror = null;
-          e.target.src = '/default-avatar.png';
         }}
       />
     </div>
@@ -284,18 +293,18 @@ function FriendAvatar({ friend }) {
       href={`/hub/user/${friend.username}`}
       style={{ textDecoration: 'none', textAlign: 'center' }}
     >
-      <div style={{ position: 'relative', marginBottom: 8 }}>
-        <Image
-          src={friend.avatar_url || '/default-avatar.png'}
-          alt={friend.username || 'Friend'}
-          fill
-          sizes="(max-width: 768px) 100px, 120px"
-          style={{
-            objectFit: 'cover',
-            borderRadius: '50%',
-          }}
-        />
-      </div>
+      <ProfileAvatarImage
+        src={friend.avatar_url}
+        alt={friend.username || 'Friend'}
+        style={{
+          display: 'block',
+          marginBottom: 8,
+          width: '100%',
+          aspectRatio: '1 / 1',
+          objectFit: 'cover',
+          borderRadius: '50%',
+        }}
+      />
       <div
         style={{
           fontSize: 13,
@@ -706,8 +715,8 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
                   transition: 'background 0.1s',
                 }}
               >
-                <img
-                  src={friend.avatar_url || '/default-avatar.png'}
+                <ProfileAvatarImage
+                  src={friend.avatar_url}
                   alt={friend.username}
                   style={{
                     width: 56,
