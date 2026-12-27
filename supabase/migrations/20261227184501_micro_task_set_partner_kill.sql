@@ -8,10 +8,12 @@
 --
 -- WHY:
 --   The kill switch must write current state and the audit row together.
---   The function is new. It ships after the tables exist.
+--   The function is new. It ships after the relations exist.
 --
 -- HOW:
---   CREATE FUNCTION, not CREATE OR REPLACE. Pre-flight refuses if it exists.
+--   CREATE FUNCTION when the function is absent. If it is already present,
+--   refuse unless md5(pg_get_functiondef(...)) matches the installed body.
+--   Never CREATE OR REPLACE.
 -- =======================================================================
 
 BEGIN;
@@ -24,11 +26,17 @@ BEGIN
   IF to_regclass('public.micro_task_partner_kills') IS NULL THEN
     RAISE EXCEPTION 'pre-flight failed: public.micro_task_partner_kills is missing';
   END IF;
-  IF to_regprocedure('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: public.fn_micro_task_set_partner_kill already exists';
+  IF to_regprocedure('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)') IS NOT NULL
+     AND md5(pg_get_functiondef('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)'::regprocedure))
+         <> '88e1ad3442e4e35d7484f4a1b5e6f799' THEN
+    RAISE EXCEPTION 'pre-flight failed: installed fn_micro_task_set_partner_kill body does not match';
   END IF;
 END $$;
 
+DO $install$
+BEGIN
+  IF to_regprocedure('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)') IS NULL THEN
+    EXECUTE $create$
 CREATE FUNCTION public.fn_micro_task_set_partner_kill(
   p_provider text,
   p_killed boolean,
@@ -86,6 +94,10 @@ BEGIN
   RETURN v_row;
 END;
 $$;
+$create$;
+  END IF;
+END
+$install$;
 
 REVOKE ALL ON FUNCTION public.fn_micro_task_set_partner_kill(text, boolean, text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_micro_task_set_partner_kill(text, boolean, text, uuid) TO service_role;
@@ -94,6 +106,10 @@ DO $$
 BEGIN
   IF to_regprocedure('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)') IS NULL THEN
     RAISE EXCEPTION 'post-apply failed: fn_micro_task_set_partner_kill is missing';
+  END IF;
+  IF md5(pg_get_functiondef('public.fn_micro_task_set_partner_kill(text,boolean,text,uuid)'::regprocedure))
+       <> '88e1ad3442e4e35d7484f4a1b5e6f799' THEN
+    RAISE EXCEPTION 'post-apply failed: fn_micro_task_set_partner_kill body does not match';
   END IF;
 END $$;
 

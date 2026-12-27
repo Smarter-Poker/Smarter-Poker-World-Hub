@@ -5,6 +5,7 @@
  * Payment rules stay $1 = 100 Diamonds.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -227,13 +228,43 @@ test('owner surfaces stay behind admin auth and never rewrite the ledger', () =>
   assert.doesNotMatch(read('pages/admin/micro-task-owner-ops.js'), /push Micro Tasks right after signup/i);
   const tables = read('supabase/migrations/20261227184500_micro_task_owner_ops_kill_weekly_books.sql');
   const killFn = read('supabase/migrations/20261227184501_micro_task_set_partner_kill.sql');
-  assert.match(tables, /CREATE TABLE public\.micro_task_partner_kills/);
+  assert.match(tables, /CREATE TABLE IF NOT EXISTS public\.micro_task_partner_kills/);
   assert.doesNotMatch(tables, /CREATE FUNCTION/);
   assert.doesNotMatch(tables, /ON TABLE/);
   assert.doesNotMatch(tables.replace(/--[^\n]*/g, ' '), /\btables\b/);
   assert.match(killFn, /CREATE FUNCTION public\.fn_micro_task_set_partner_kill/);
-  assert.match(killFn, /already exists/);
+  assert.match(killFn, /88e1ad3442e4e35d7484f4a1b5e6f799/);
   assert.doesNotMatch(killFn, /CREATE OR REPLACE FUNCTION/);
+});
+
+test('owner operations migrations are recorded only after production install', () => {
+  const history = JSON.parse(read('supabase/history/installed-after-baseline.json'));
+  const files = [
+    'supabase/migrations/20261227184500_micro_task_owner_ops_kill_weekly_books.sql',
+    'supabase/migrations/20261227184501_micro_task_set_partner_kill.sql',
+  ];
+  for (const path of files) {
+    const entry = history.files.find((row) => row.path === path);
+    assert.ok(entry, `${path} must be recorded in installed-after-baseline.json`);
+    assert.match(entry.installedVersion, /^\d{14}$/);
+    assert.equal(entry.sha256, createHash('sha256').update(read(path)).digest('hex'));
+  }
+  assert.equal(
+    history.files.find((row) => row.path === files[0]).installedVersion,
+    '20261227180350',
+  );
+  assert.equal(
+    history.files.find((row) => row.path === files[1]).installedVersion,
+    '20261227180357',
+  );
+  assert.equal(
+    history.files.find((row) => row.path === files[0]).installedName,
+    'micro_task_owner_ops_kill_weekly_books',
+  );
+  assert.equal(
+    history.files.find((row) => row.path === files[1]).installedName,
+    'micro_task_set_partner_kill',
+  );
 });
 
 test('Chicago week helpers agree on Monday starts', () => {

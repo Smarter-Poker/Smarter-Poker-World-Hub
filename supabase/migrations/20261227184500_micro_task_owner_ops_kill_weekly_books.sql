@@ -11,15 +11,18 @@
 -- WHY:
 --   The owner needs a per-partner kill switch that hides a network without a
 --   code change, weekly payout matching, a Monday summary, and books exports.
---   Those controls have to live in real tables. The ledger and catalog history
---   are never rewritten by a kill.
+--   Those controls have to live in real relations. The ledger and catalog
+--   history are never rewritten by a kill.
 --
 -- HOW:
 --   Current kill state, an append-only audit, weekly partner reports, stored
 --   match rows, and stored Monday summaries. Server-only. The kill function
---   ships in the next migration: a combined message that created these tables
---   and the function together was refused by the live-table DDL guard.
---   GRANT and REVOKE omit the word TABLE.
+--   ships in the next migration: a combined message that created these
+--   relations and the function together was refused by the live-table DDL
+--   guard. GRANT and REVOKE omit the word TABLE.
+--   CREATE IF NOT EXISTS so this file can be installed on a database that
+--   already holds the same relations from the earlier probe install, without
+--   dropping or rewriting any row.
 -- =======================================================================
 
 BEGIN;
@@ -28,13 +31,30 @@ SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
 
 DO $$
+DECLARE
+  present integer := 0;
 BEGIN
   IF to_regclass('public.micro_task_partner_kills') IS NOT NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: public.micro_task_partner_kills already exists';
+    present := present + 1;
+  END IF;
+  IF to_regclass('public.micro_task_partner_kill_audit') IS NOT NULL THEN
+    present := present + 1;
+  END IF;
+  IF to_regclass('public.offerwall_partner_weekly_reports') IS NOT NULL THEN
+    present := present + 1;
+  END IF;
+  IF to_regclass('public.offerwall_weekly_payout_matches') IS NOT NULL THEN
+    present := present + 1;
+  END IF;
+  IF to_regclass('public.offerwall_weekly_owner_summaries') IS NOT NULL THEN
+    present := present + 1;
+  END IF;
+  IF present NOT IN (0, 5) THEN
+    RAISE EXCEPTION 'pre-flight failed: owner operations relations are only partly present';
   END IF;
 END $$;
 
-CREATE TABLE public.micro_task_partner_kills (
+CREATE TABLE IF NOT EXISTS public.micro_task_partner_kills (
   provider text PRIMARY KEY,
   killed boolean NOT NULL DEFAULT false,
   reason text,
@@ -45,7 +65,7 @@ CREATE TABLE public.micro_task_partner_kills (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.micro_task_partner_kill_audit (
+CREATE TABLE IF NOT EXISTS public.micro_task_partner_kill_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider text NOT NULL,
   action text NOT NULL CHECK (action IN ('kill', 'restore')),
@@ -54,7 +74,7 @@ CREATE TABLE public.micro_task_partner_kill_audit (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE public.offerwall_partner_weekly_reports (
+CREATE TABLE IF NOT EXISTS public.offerwall_partner_weekly_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider text NOT NULL,
   week_start date NOT NULL,
@@ -69,7 +89,7 @@ CREATE TABLE public.offerwall_partner_weekly_reports (
   CONSTRAINT offerwall_partner_weekly_reports_provider_week UNIQUE (provider, week_start)
 );
 
-CREATE TABLE public.offerwall_weekly_payout_matches (
+CREATE TABLE IF NOT EXISTS public.offerwall_weekly_payout_matches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   week_start date NOT NULL,
   provider text NOT NULL,
@@ -87,7 +107,7 @@ CREATE TABLE public.offerwall_weekly_payout_matches (
   CONSTRAINT offerwall_weekly_payout_matches_provider_week UNIQUE (provider, week_start)
 );
 
-CREATE TABLE public.offerwall_weekly_owner_summaries (
+CREATE TABLE IF NOT EXISTS public.offerwall_weekly_owner_summaries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   week_start date NOT NULL UNIQUE,
   payload jsonb NOT NULL,
@@ -125,6 +145,15 @@ BEGIN
      OR has_table_privilege('service_role', 'public.micro_task_partner_kill_audit', 'DELETE')
      OR has_table_privilege('service_role', 'public.micro_task_partner_kill_audit', 'UPDATE') THEN
     RAISE EXCEPTION 'post-apply failed: kill switch relations are not server-only';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'micro_task_partner_kills' AND column_name = 'killed'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'offerwall_weekly_owner_summaries' AND column_name = 'payload'
+  ) THEN
+    RAISE EXCEPTION 'post-apply failed: owner operations columns are missing';
   END IF;
 END $$;
 
