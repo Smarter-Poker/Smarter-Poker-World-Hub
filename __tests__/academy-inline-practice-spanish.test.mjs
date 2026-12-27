@@ -179,3 +179,24 @@ test('practice distinguishes illustrative tournament ranges and the oversized-ch
   assert.match(banner, /calling buys both remaining cards/);
   assert.doesNotMatch(readFileSync(new URL('cheatSheetData.js', directory), 'utf8'), /cards touching the muck are dead/i);
 });
+
+test('server renders lab placeholders and only a browser registers practice imports', () => {
+  const source = readFileSync(new URL('labs/LabDispatcher.jsx', directory), 'utf8');
+  const table = source.match(/const LAB_COMPONENTS = (\{[\s\S]*?\n\});/)[1];
+  const demos = source.match(/const LAB_DEMO_VIDEO_SLUGS = Object.freeze\((\{[\s\S]*?\n\})\);/)[1];
+  const exercise = new vm.Script('const LAB_DEMO_VIDEO_SLUGS = ' + demos + '; (' + table + ')');
+  const ids = Object.keys(vm.runInNewContext('(' + demos + ')')).sort();
+  assert.equal(ids.length, 12);
+  const placeholder = () => null;
+  const server = exercise.runInNewContext({ LabLoadingFallback: placeholder });
+  assert.deepEqual(Object.keys(server).sort(), ids);
+  assert.ok(Object.values(server).every(render => render === placeholder));
+  const browser = exercise.runInNewContext({ window: {}, dynamicLab: load => load });
+  assert.deepEqual(Object.keys(browser).sort(), ids);
+  assert.ok(Object.values(browser).every(load => typeof load === 'function' && load !== placeholder));
+
+  const canvas = readFileSync(new URL('LessonCanvas.jsx', directory), 'utf8');
+  const imports = /import\('\.\/Academy(?:Inline|PhaseFinal)Widgets'\)/g;
+  assert.equal(canvas.match(imports).length, 18);
+  assert.equal(canvas.match(/typeof window === 'undefined' \? EmptyPractice : dynamic\(\s*\(\) => import\('\.\/Academy(?:Inline|PhaseFinal)Widgets'\)/g).length, 18);
+});

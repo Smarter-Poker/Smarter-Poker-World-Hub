@@ -234,7 +234,7 @@ const AcademyAttemptHistoryCard = dynamic(
   () => import('../../../../src/components/training/academy/AcademyAttemptHistoryCard'),
   { ssr: false }
 );
-const AcademyDailyHandCard = dynamic(
+const AcademyDailyHandCard = typeof window === 'undefined' ? () => null : dynamic(
   () => import('../../../../src/components/training/academy/AcademyDailyHandCard'),
   { ssr: false }
 );
@@ -255,7 +255,7 @@ const AcademyStudyDataDrawer = dynamic(
   { ssr: false }
 );
 
-const CheatSheetDrawer = dynamic(
+const CheatSheetDrawer = typeof window === 'undefined' ? () => null : dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
   { ssr: false }
 );

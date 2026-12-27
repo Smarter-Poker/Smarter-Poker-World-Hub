@@ -212,63 +212,67 @@ const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
   loading: () => <div data-academy-voice-slot="" style={{ minHeight: 70 }} />,
 });
 
-const SvgOvalPokerTable = dynamic(
+// Match the empty SSR output of these on-demand widgets without pulling
+// the practice implementations into the server compilation.
+function EmptyPractice() { return null; }
+
+const SvgOvalPokerTable = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
   { ssr: false }
 );
-const InlineHandRankingsExplorer = dynamic(
+const InlineHandRankingsExplorer = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineHandRankingsExplorer),
   { ssr: false }
 );
-const InlineBetSizingSimulator = dynamic(
+const InlineBetSizingSimulator = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineBetSizingSimulator),
   { ssr: false }
 );
-const InlinePositionRangeHeatStrip = dynamic(
+const InlinePositionRangeHeatStrip = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlinePositionRangeHeatStrip),
   { ssr: false }
 );
-const InlineVerbalActionSimulator = dynamic(
+const InlineVerbalActionSimulator = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineVerbalActionSimulator),
   { ssr: false }
 );
-const InlineFirstCasinoWalkthrough = dynamic(
+const InlineFirstCasinoWalkthrough = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineFirstCasinoWalkthrough),
   { ssr: false }
 );
-const InlineMatchupVisualizer = dynamic(
+const InlineMatchupVisualizer = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineMatchupVisualizer),
   { ssr: false }
 );
-const InlinePotOddsSandbox = dynamic(
+const InlinePotOddsSandbox = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlinePotOddsSandbox),
   { ssr: false }
 );
-const InlineBoardTextureClassifier = dynamic(
+const InlineBoardTextureClassifier = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineBoardTextureClassifier),
   { ssr: false }
 );
-const InlineTurnRiverDecisionTree = dynamic(
+const InlineTurnRiverDecisionTree = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineTurnRiverDecisionTree),
   { ssr: false }
 );
-const InlineExploitAndPloWidget = dynamic(
+const InlineExploitAndPloWidget = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineExploitAndPloWidget),
   { ssr: false }
 );
-const InlineTiltResetTimer = dynamic(
+const InlineTiltResetTimer = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineTiltResetTimer),
   { ssr: false }
 );
-const InlineVarianceSimulator = dynamic(
+const InlineVarianceSimulator = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineVarianceSimulator),
   { ssr: false }
 );
-const InlineMttPushFoldWidget = dynamic(
+const InlineMttPushFoldWidget = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineMttPushFoldWidget),
   { ssr: false }
 );
-const InlineDeckAndChipsExplorer = dynamic(
+const InlineDeckAndChipsExplorer = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
@@ -288,15 +292,15 @@ const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'
   ssr: false,
   loading: () => <p role="status" style={{ margin: 0, color: '#bdd0e2' }}>Preparing Your Practice…</p>,
 });
-const InlineTableTalkTranslator = dynamic(
+const InlineTableTalkTranslator = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
   { ssr: false }
 );
-const InlineEtiquetteMeter = dynamic(
+const InlineEtiquetteMeter = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineEtiquetteMeter),
   { ssr: false }
 );
-const InlineFacingRaiseMatrix = dynamic(
+const InlineFacingRaiseMatrix = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineFacingRaiseMatrix),
   { ssr: false }
 );
