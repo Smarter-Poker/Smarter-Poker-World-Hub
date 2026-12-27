@@ -132,6 +132,15 @@ async function velocity(db, query) {
   return { state: truncated ? 'velocity.truncated' : 'velocity.ready', hours, rowCount: included.length, amount: sumDecimal(included, 'amount'), truncated, cap, since };
 }
 
+// fn_ca_mint_register_vs_supply RETURNS TABLE. Empty and ambiguous
+// results must never be treated as a measured zero.
+function meterReading(data) {
+  if (!Array.isArray(data) || data.length !== 1) return null;
+  const [row] = data;
+  const fields = ['register_net_at_meter', 'meter_total', 'difference', 'unexplained_since_baseline'];
+  return fields.every(key => row?.[key] != null && /^-?\d+(?:\.\d+)?$/.test(String(row[key]))) ? row : null;
+}
+
 async function register(db, query) {
   const page = paging(query, PAGE);
   const [rows, reconciliation, approvals, audit] = await Promise.all([
@@ -142,7 +151,7 @@ async function register(db, query) {
   ]);
   fail(rows.error, 'The Issuance Register Could Not Be Read', 'register_unavailable');
   fail(reconciliation.error, 'The Register Reconciliation Could Not Be Read', 'register_reconciliation_unavailable');
-  return { ...pagedResult(rows, page), reconciliation: reconciliation.data || null, approvalCount: approvals.error ? null : approvals.count, auditCount: audit.error ? null : audit.count, auditState: audit.error ? 'mint.audit_unknown' : audit.count === 0 ? 'mint.no_audit_trail' : 'mint.audit_present', disclosure: approvals.error ? 'Issuance Approval Coverage Is Unknown' : approvals.count === 0 ? 'Approvals Have Never Been Enabled For Money On This Platform' : 'Approval Rows Exist. Review Their Outcomes Before Relying On Coverage', unregisteredPaths: null, grantState: 'unknown' };
+  return { ...pagedResult(rows, page), reconciliation: meterReading(reconciliation.data), approvalCount: approvals.error ? null : approvals.count, auditCount: audit.error ? null : audit.count, auditState: audit.error ? 'mint.audit_unknown' : audit.count === 0 ? 'mint.no_audit_trail' : 'mint.audit_present', disclosure: approvals.error ? 'Issuance Approval Coverage Is Unknown' : approvals.count === 0 ? 'Approvals Have Never Been Enabled For Money On This Platform' : 'Approval Rows Exist. Review Their Outcomes Before Relying On Coverage', unregisteredPaths: null, grantState: 'unknown' };
 }
 
 async function treasury(db) {
@@ -154,7 +163,8 @@ async function treasury(db) {
 async function conservation(db) {
   const result = await db.rpc('fn_ca_mint_register_vs_supply');
   fail(result.error, 'Conservation Could Not Be Read', 'conservation_unavailable');
-  return { state: result.data ? 'conservation.measured' : 'conservation.unknown', operands: result.data || null };
+  const operands = meterReading(result.data);
+  return { state: operands ? 'conservation.measured' : 'conservation.unknown', operands };
 }
 
 async function drift(db, query) {

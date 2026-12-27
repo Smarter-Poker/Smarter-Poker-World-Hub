@@ -1623,6 +1623,9 @@
     "pages/api/store/purchase-with-diamonds.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/store/signature-shop.js": {
+      "write ? LIMITS.write : LIMITS.read": "Sized for one signed-in buyer opening the catalog, previewing initials and downloading owned avatars by hand (120 reads per minute), with one explicit checkout per cart (30 writes per minute)."
+    },
     "pages/api/store/switch-vip-plan.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

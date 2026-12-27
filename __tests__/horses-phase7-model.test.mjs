@@ -43,3 +43,18 @@ test('stale financial evidence and missed cadences never become recorded', () =>
   assert.equal(cadenceState('2026-09-20T12:00:00Z', 7 * 86400000, 86400000, now), 'job.run_missed');
   assert.equal(cadenceState('2026-10-01T12:00:00Z', 7 * 86400000, 86400000, now), 'job.evidence_recorded');
 });
+
+test('a reconciled reading retains baseline drift and rejects incomplete or contradictory totals', () => {
+  const reading = { register_net_at_meter: '198377986.21', meter_total: '198369708.60',
+    difference: '-8277.61', unexplained_since_baseline: '-12645.06' };
+  assert.equal(conservationModel(reading).residue, '4367.45');
+  const reconciled = { ...reading, unexplained_since_baseline: '-8277.61' };
+  assert.equal(conservationModel(reconciled).balanced, true);
+  assert.equal(conservationModel({ ...reconciled, meter_total: '198369708.61' }).balanced, false);
+  assert.equal(conservationModel({ ...reconciled, unexplained_since_baseline: '-8277.60' }).residue, '-0.01');
+  for (const field of Object.keys(reading)) {
+    for (const bad of [null, undefined, '', false, '0.001']) {
+      assert.equal(conservationModel({ ...reconciled, [field]: bad }).balanced, null);
+    }
+  }
+});
