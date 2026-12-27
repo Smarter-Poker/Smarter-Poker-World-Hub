@@ -60,5 +60,6 @@ test('the kit is wired to feed, APIs, admin, privacy deletion, and the evidence 
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /DeviceTestKit/);
   assert.match(read('src/lib/account/earnPrivacyRows.mjs'), /micro_task_device_test_evidence/);
   assert.match(read('supabase/migrations/20261227173917_micro_task_device_test_evidence.sql'), /REVOKE ALL ON public\.micro_task_device_test_evidence FROM PUBLIC, anon, authenticated, service_role/);
+  assert.match(read('supabase/history/installed-after-baseline.json'), /20261227173917_micro_task_device_test_evidence\.sql/);
   assert.doesNotMatch(read('src/lib/offerwall/deviceTestKit.mjs'), /certified: true/);
 });

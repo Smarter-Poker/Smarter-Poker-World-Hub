@@ -27,3 +27,10 @@ plus an App Review section on the privacy policy.
 Several feed tests used User-Agent `test`. After device targeting, those
 requests hid iOS fixture offers. The fixtures now send a real User-Agent.
 That is a test input fix, not a timeout or a skipped assertion.
+
+## Installed history
+
+The evidence table was installed, and CHECK 17 would have passed, but
+shared-schema lineage admits a new migration only after
+`installed-after-baseline.json` records the production version. The first
+push omitted that record. The history entry is now required by the kit law.

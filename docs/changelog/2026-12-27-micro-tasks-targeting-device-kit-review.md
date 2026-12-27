@@ -44,3 +44,12 @@ unknown. Tests that asked standing with no country now pass `US`.
 
 The Title Case gate read `3.2.2(x)` as the word `x` and wanted `X`. The
 disclosure page writes `3.2.2`.
+
+Shared-schema lineage refused the pull request because the evidence
+migration was installed in production and not recorded in
+`supabase/history/installed-after-baseline.json`. CHECK 17 only asks that
+the table exists. Lineage also requires the installed version, name, and
+file hash. The history entry was added only after
+`SELECT version, name FROM supabase_migrations.schema_migrations WHERE version = '20261227173917'`
+returned that row. The kit law now refuses a tree that ships the migration
+without that record.

@@ -3301,6 +3301,12 @@
       "sha256": "6e9053b6b47ef0fcc807555c376174e01a9869045305e5b3943a14363834c327",
       "installedVersion": "20261227104606",
       "installedName": "earn_diamonds_consent"
+    },
+    {
+      "path": "supabase/migrations/20261227173917_micro_task_device_test_evidence.sql",
+      "sha256": "579686f005dbe754b44aab288a0763b22485a3428f3eec0bc5d2e7084bae5953",
+      "installedVersion": "20261227173917",
+      "installedName": "micro_task_device_test_evidence"
     }
   ]
 }
