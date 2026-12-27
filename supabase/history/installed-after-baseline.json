@@ -3277,6 +3277,12 @@
       "sha256": "95cfb82d9f35309194d6f95a425eca6eb4564e60c8743d688305c750ea058544",
       "installedVersion": "20261227014640",
       "installedName": "academy_page_films"
+    },
+    {
+      "path": "supabase/migrations/20261227070000_offerwall_partner_statements.sql",
+      "sha256": "223ddde386e7a4b42b57c72041f45020ed84efc6bb58e389eb4ed57a71d7a3b1",
+      "installedVersion": "20261227101946",
+      "installedName": "offerwall_partner_statements"
     }
   ]
 }

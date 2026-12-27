@@ -67,6 +67,15 @@
     "pages/api/admin/micro-task-health.js": {
       "LIMITS.read": "Sized for one staff member on /admin/micro-task-health viewing provider health, catalog counts, P&L scorecard, and open Missing Diamonds claims by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-postback-health.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-postback-health viewing partner postback health by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-reconciliation.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one staff member on /admin/micro-task-reconciliation viewing the monthly report or entering a partner statement by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-revenue.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-revenue viewing partner and offer revenue by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/micro-task-sync.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
