@@ -19,6 +19,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
@@ -579,6 +580,15 @@ export default function HomeGameKitPage({
               title="Home Game Chip Set & Setup Calculator"
               canonicalUrl={canonicalUrl}
               markdownUrl={`${canonicalUrl}.md`}
+            />
+
+            <HomeGameSeoFooterKit
+              canonicalPath="/tools/home-game-kit"
+              title="Home Game Chip Set & Setup Calculator"
+              slug="home-game-kit"
+              includeUnlockGate={false}
+              includeAiPrompt={false}
+              includeCitation={false}
             />
           </>
         )}

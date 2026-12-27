@@ -23,6 +23,7 @@ import Head from 'next/head';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import FaqSection from '../../../src/components/seo/FaqSection';
+import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
 import {
   DEFAULT_EVENT_IMAGE,
@@ -1698,6 +1699,15 @@ export default function PublicHomeGamePage({ data, serverError }) {
               </button>
             </div>
           </aside>
+        </div>
+
+        <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px 40px' }}>
+          <HomeGameSeoFooterKit
+            canonicalPath={`/hub/home-games/${page.slug || ''}`}
+            title={`${page.name || 'Local Poker Home Game'} On Smarter.Poker`}
+            slug={`game-${page.slug || 'listing'}`}
+            summary={`${page.name || 'This Poker Home Game'} Is Listed Free On Smarter.Poker Home Games With Zero Rake. Hosts And Recurring Poker Leagues Can Upgrade To Club Commander Home Game Software ($49 A Month After A $1 First Month) For Smart TV Blind Clocks, Seat Waitlists, And Season Standings.`}
+          />
         </div>
 
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} worldKey="hub" />

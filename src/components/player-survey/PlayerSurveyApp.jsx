@@ -53,7 +53,7 @@ async function api(path, options = {}) {
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
     throw Object.assign(new Error(payload?.error || 'Survey request failed.'), {
-      questionId: payload?.questionId, status: response.status,
+      questionId: payload?.questionId, reason: payload?.reason, status: response.status,
     });
   }
   return payload;
@@ -87,6 +87,15 @@ export default function PlayerSurveyApp() {
   const answeredCount = questions.filter((item) => session.answers?.[item.id] != null).length;
   const answer = draft ?? session?.answers?.[question?.id] ??
     (question?.type === 'multi' ? [] : question?.type === 'grid' ? {} : '');
+
+  function showAccessIssue(err) {
+    if (err.reason === 'verify_phone' || err.reason === 'phone_changed') {
+      setError(err.message);
+      setPhase(err.reason);
+      return true;
+    }
+    return false;
+  }
 
   function showResult(done) {
     setResult(done);
@@ -127,7 +136,7 @@ export default function PlayerSurveyApp() {
         }
         setPhase('consent');
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !showAccessIssue(err)) {
           setError(err.message || 'Survey Could Not Load.');
           setPhase('error');
         }
@@ -157,7 +166,7 @@ export default function PlayerSurveyApp() {
     setBusy(true);
     setError('');
     try {
-      const started = session || await api('/api/player-survey/session', {
+      const started = await api('/api/player-survey/session', {
         method: 'POST', body: JSON.stringify({ consent: true }),
       });
       if (!started.questions?.length) throw new Error('Survey Could Not Be Started.');
@@ -165,6 +174,7 @@ export default function PlayerSurveyApp() {
       goTo(firstOpen(started));
       setPhase('survey');
     } catch (err) {
+      if (showAccessIssue(err)) return;
       setError(err.message);
       if (err.status === 409) setPhase('error');
     } finally {
@@ -203,6 +213,7 @@ export default function PlayerSurveyApp() {
         goTo(index + 1);
       }
     } catch (err) {
+      if (showAccessIssue(err)) return;
       const at = questions.findIndex((item) => item.id === err.questionId);
       if (at >= 0 && at !== index) goTo(at);
       // A lost completion response can mean the attempt is already paid.
@@ -222,6 +233,7 @@ export default function PlayerSurveyApp() {
       if (soundEnabled) synthAudio.play('button_click');
       showResult({ ...await complete(), questionCount: result.questionCount });
     } catch (err) {
+      if (showAccessIssue(err)) return;
       setPhase('error');
       setError(err.message);
     } finally {
@@ -242,6 +254,19 @@ export default function PlayerSurveyApp() {
   const issue = error && <p role="alert" className={styles.error}>{error}</p>;
 
   if (phase === 'loading') return <main className={wrap}><p role="status">Loading Survey...</p></main>;
+  if (phase === 'verify_phone' || phase === 'phone_changed') return (
+    <main className={wrap}>
+      <SurveyHeader />
+      <section className={panel}>
+        {issue}
+        {phase === 'verify_phone' ? (
+          <a className="sd-button sd-primary" href="/hub/verify-phone?choice=phone&from=survey-check&next=%2Fhub%2Fplayer-survey">
+            Verify Phone And Return
+          </a>
+        ) : <a className="sd-button sd-primary" href="/hub/help">Get Help</a>}
+      </section>
+    </main>
+  );
   if (phase === 'error') return (
     <main className={wrap}>
       <section className={panel}>{issue}<button className="sd-button" type="button" onClick={() => window.location.reload()}>Check Survey Status</button></section>
@@ -263,7 +288,7 @@ export default function PlayerSurveyApp() {
           <p>Read Each Question And Answer Honestly. Some Questions Check That You Are Reading. If You Fail, You Wait 24 Hours Before Your One Retake.</p>
         </div>
         <p>Tell Us About Your Background, Devices, Interests, Spending Ranges And Poker Play. We Save Your Answers Privately On Your Account To Personalize Offers, Suggest Tasks And Improve Smarter.Poker. We Never Sell This Data.</p>
-        <p>Only One Account Can Take This Survey On Each Device. We Use Device Cookies To Prevent Repeat Rewards. Pass The Quality Check To Earn The Reward Once. Diamonds Are Play Money With No Cash Value.</p>
+        <p>A Verified Phone Is Required. One Survey Reward Per Account, Device And Verified Phone Number. We Check Device Cookies And A Private Code Derived From Your Verified Number To Prevent Repeat Rewards. Pass The Quality Check To Earn The Reward Once. Diamonds Are Play Money With No Cash Value.</p>
         <a className={styles.link} href="/privacy">Read The Privacy Policy</a>
         {issue}
         <button type="button" className="sd-button sd-primary" disabled={busy} onClick={startSurvey}>

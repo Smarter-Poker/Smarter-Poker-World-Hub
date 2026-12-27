@@ -76,7 +76,7 @@ test('The resumable survey shows the real choices, sends only what changed, and 
   const before = globalThis.fetch;
   globalThis.fetch = async (_path, init) => {
     assert.ok(!_path.endsWith('/profile'));
-    if (init.method === 'POST') {
+    if (init.method === 'POST' && !_path.endsWith('/session')) {
       assert.ok(_path.endsWith('/answer'));
       sent = JSON.parse(init.body);
       return { ok: true, status: 200, json: async () => ({ saved: true, answers: sent }) };
@@ -117,4 +117,15 @@ test('each survey device key has one owner and only the service may claim it', (
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_player_survey_device\(uuid,text,text,boolean\) FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /ON CONFLICT \(device_hash\) DO NOTHING;[\s\S]+device_hash IN \(p_signed_hash, p_login_hash\) AND user_id <> p_user_id/);
   assert.match(sql, /EXCEPTION WHEN SQLSTATE 'PS001' THEN\s+RETURN false/);
+});
+
+test('a fresh browser still has to claim the server-recorded phone in the same transaction', () => {
+  const sql = read('supabase/migrations/20261227014145_player_survey_verified_phone.sql');
+  assert.match(sql, /JOIN public\.ca_signup_promo_verified_phones v ON v\.user_id = s\.user_id/);
+  assert.match(sql, /p\.phone_verified IS TRUE/);
+  assert.match(sql, /phone_key IS NULL OR current_binding IS NULL[\s\S]+original_binding IS DISTINCT FROM current_binding/);
+  assert.match(sql, /ARRAY\[p_signed_hash, p_login_hash, phone_key\][\s\S]+ON CONFLICT \(device_hash\) DO NOTHING/);
+  assert.match(sql, /device_hash IN \(p_signed_hash, p_login_hash, phone_key\) AND user_id <> p_user_id/);
+  assert.match(sql, /EXCEPTION WHEN SQLSTATE 'PS001' THEN\s+RETURN false/);
+  assert.match(read('pages/hub/verify-phone.js'), /phone_verified === true && !surveyCheck/);
 });

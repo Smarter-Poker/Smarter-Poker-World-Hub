@@ -37,12 +37,20 @@ export async function checkSurveyDevice(req, res, db, userId, claim) {
     p_login_hash: digest('login', login),
     p_claim: claim,
   });
+  if (error?.code === 'PS002') {
+    res.status(403).json({ reason: 'verify_phone', error: 'Verify Your Phone To Continue The Survey.' });
+    return false;
+  }
+  if (error?.code === 'PS003') {
+    res.status(403).json({ reason: 'phone_changed', error: 'Your Phone Has Changed. Contact Support To Check Survey Eligibility.' });
+    return false;
+  }
   if (error || typeof data !== 'boolean') {
     res.status(503).json({ error: 'Device Check Unavailable. Please Try Again.' });
     return false;
   }
   if (!data) {
-    res.status(409).json({ error: 'Only One Account Can Take This Survey On Each Device. Sign In With The Account That Started It.' });
+    res.status(409).json({ error: 'This Survey Is Limited To One Account Per Device And Verified Phone Number. Use The Account That Started It.' });
     return false;
   }
   return true;
