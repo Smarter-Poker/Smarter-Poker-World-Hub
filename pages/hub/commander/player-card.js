@@ -48,7 +48,7 @@ const TIER_COLORS = {
 
 export default function PlayerCard() {
   const router = useRouter();
-  const { t } = usePlayerLocale();
+  const { locale, t } = usePlayerLocale();
   const [selectedVenueId, setSelectedVenueId] = useState('');
   const qrTimerRef = useRef(null);
   const [qrImageUrl, setQrImageUrl] = useState(null);
@@ -663,7 +663,7 @@ export default function PlayerCard() {
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-bold"
                   >
                     <CheckCircle size={12} aria-hidden="true" />
-                    <span>{t('wallet_live_push_ready')}</span>
+                    <span>{locale === 'en' ? 'PassKit APNs Auto-Update Active' : t('wallet_live_push_ready')}</span>
                   </span>
                 )}
                 {walletProbe.geofenceEnabled && (
@@ -674,8 +674,8 @@ export default function PlayerCard() {
                     <MapPin size={12} aria-hidden="true" />
                     <span>
                       {walletProbe.radiusMeters
-                        ? `${t('wallet_geofence_ready')} (${walletProbe.radiusMeters}m)`
-                        : t('wallet_geofence_ready')}
+                        ? `${locale === 'en' ? 'Parking-Lot Lock-Screen Geofence' : t('wallet_geofence_ready')} (${walletProbe.radiusMeters}m)`
+                        : (locale === 'en' ? 'Parking-Lot Lock-Screen Geofence' : t('wallet_geofence_ready'))}
                     </span>
                   </span>
                 )}
