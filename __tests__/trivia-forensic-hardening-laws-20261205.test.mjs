@@ -52,7 +52,7 @@ function createMemoryStorage() {
 
 test('FORENSIC 2026-12-05 LAW 1: [mode].js obeys React Rules of Hooks (zero hooks after early returns) and surfaces friend ghost state', () => {
     const modeSrc = read('pages/hub/trivia/[mode].js');
-    const firstEarlyReturnIdx = modeSrc.indexOf('if (isSurvivalSlug) return null;');
+    const firstEarlyReturnIdx = modeSrc.indexOf('if (isSurvivalSlug) {');
     assert.ok(firstEarlyReturnIdx > 0, '[mode].js must keep survival early return anchor');
 
     const afterEarlyReturn = modeSrc.slice(firstEarlyReturnIdx);
@@ -67,7 +67,7 @@ test('FORENSIC 2026-12-05 LAW 1: [mode].js obeys React Rules of Hooks (zero hook
         assert.equal(
             re.test(afterEarlyReturn),
             false,
-            `[mode].js MUST NOT call ${re} after conditional early return 'if (isSurvivalSlug) return null;'`,
+            `[mode].js MUST NOT call ${re} after conditional early return 'if (isSurvivalSlug)'`,
         );
     }
 
