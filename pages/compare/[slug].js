@@ -49,15 +49,24 @@ import {
 } from '../../src/content/compare/pages';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
+import Round3ComparePage from '../../src/components/compare/Round3ComparePage';
+import { ROUND3_COMPARE_PATHS } from '../../src/lib/seo/round3DiscoveryPaths.mjs';
+import { getRound3ComparePage } from '../../src/content/compare/round3Pages.mjs';
 
 export async function getStaticPaths() {
   return {
-    paths: COMPARE_PAGES.map((page) => ({ params: { slug: page.slug } })),
+    paths: [
+      ...COMPARE_PAGES.map((page) => ({ params: { slug: page.slug } })),
+      ...ROUND3_COMPARE_PATHS.map((route) => ({ params: { slug: route.replace('/compare/', '') } })),
+    ],
     fallback: false,
   };
 }
 
 export async function getStaticProps({ params }) {
+  if (getRound3ComparePage(params.slug)) {
+    return { props: { slug: params.slug, round3: true, venueStats: await getVenueStatsProps() }, revalidate: VENUE_STATS_REVALIDATE_S };
+  }
   const page = getComparePage(params.slug);
   if (!page) return { notFound: true };
   // ISR: the room count is re-read at most once an hour (venueStats).
@@ -483,5 +492,10 @@ function ComparePage({ slug }) {
   );
 }
 
+function CompareRoute(props) {
+  if (props.round3) return <Round3ComparePage slug={props.slug} />;
+  return <ComparePage {...props} />;
+}
+
 // The venueStats prop is the room-count read every component on this page states.
-export default withPageVenueStats(ComparePage);
+export default withPageVenueStats(CompareRoute);

@@ -26,7 +26,7 @@ const roomsWord = (n) => `${n} ${n === 1 ? 'Room' : 'Rooms'}`;
 /**
  * Builds conversational PAA questions and answers for a state or city poker directory.
  */
-export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues = [] }) {
+export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues = [], metro = false, radiusMiles = null }) {
   const stateLabel = clean(stateName || stateCode);
   const loc = city ? (stateLabel ? `${clean(city)}, ${stateLabel}` : clean(city)) : (stateLabel || 'The United States');
   const count = Number(venueCount) || 0;
@@ -38,7 +38,9 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
   if (city) {
     questions.push({
       question: `Are There Poker Rooms In ${loc}?`,
-      answer: count > 0
+      answer: metro && count > 0
+        ? `The Live Directory Lists No Poker Room In ${clean(city)} Itself. Smarter.Poker Lists ${count} Poker ${count === 1 ? 'Room' : 'Rooms'} Within ${radiusMiles || 60} Miles Of ${loc}${venuesSample.length ? `: ${list(venuesSample)}${count > venuesSample.length ? ', Among Others' : ''}` : ''}.`
+        : count > 0
         ? `Yes. Smarter.Poker Has ${count} Listed Poker ${count === 1 ? 'Room' : 'Rooms'} In ${loc}${venuesSample.length ? `: ${list(venuesSample)}${count > venuesSample.length ? ', Among Others' : ''}` : ''}.`
         : `Smarter.Poker Has No Listed Poker Room In ${loc} Today.`,
     });
@@ -118,8 +120,11 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
 /**
  * Builds Schema.org FAQPage structured data for a location page.
  */
-export function buildLocationFaqJsonLd({ stateName, stateCode, city, venueCount, topVenues = [], canonicalUrl }) {
-  const questions = buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues });
+export function buildLocationFaqJsonLd({ stateName, stateCode, city, venueCount, topVenues = [], canonicalUrl, metro = false, radiusMiles = null, extraFaqs = [] }) {
+  const questions = [
+    ...buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues, metro, radiusMiles }),
+    ...(Array.isArray(extraFaqs) ? extraFaqs : []),
+  ];
   if (!questions.length) return null;
   const url = clean(canonicalUrl);
 

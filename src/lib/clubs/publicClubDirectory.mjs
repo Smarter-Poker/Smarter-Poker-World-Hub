@@ -16,7 +16,19 @@ export function isPublicDirectoryClub(club) {
 }
 
 export function publicClubPath(club) {
-  return `/features/private-poker-clubs?club=${encodeURIComponent(String(club.club_id))}`;
+  const stored = String(club?.slug || '').trim().toLowerCase();
+  if (stored && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(stored)) return `/hub/poker-clubs/${stored}`;
+  const id = Number(club?.club_id);
+  const nameSlug = String(club?.name || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w\s-]+/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+  if (nameSlug && Number.isSafeInteger(id) && id > 0) return `/hub/poker-clubs/${nameSlug}-${id}`;
+  return `/hub/poker-clubs/club-${encodeURIComponent(String(club.club_id))}`;
 }
 
 export function publicClubSummary(club) {

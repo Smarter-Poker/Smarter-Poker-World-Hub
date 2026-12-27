@@ -26,6 +26,8 @@ export const HOME_GAME_MESH_LINKS = [
   { href: '/tools/blind-structure-calculator', label: 'Blind Structure Calculator' },
   { href: '/tools/side-pot-calculator', label: 'Side Pot Calculator' },
   { href: '/compare/best-poker-home-game-apps', label: 'Best Home Game Apps (2027)' },
+  { href: '/compare/best-home-game-poker-apps', label: 'Best Home Game Poker Apps' },
+  { href: '/hub/poker-clubs', label: 'Public Poker Clubs' },
   { href: '/guides/how-to-run-a-poker-home-game-league', label: 'How To Run A Home Game League' },
 ];
 

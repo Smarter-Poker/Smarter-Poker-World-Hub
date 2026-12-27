@@ -10,23 +10,28 @@
 import {
   buildHomeGameUrls,
   buildPokerVenueUrls,
+  buildPublicClubSitemapUrls,
+  buildRound3WeekendSitemapUrls,
   generateSitemapXml,
   sendSitemapXmlResponse,
 } from '../src/lib/seo/sitemapBuilders.mjs';
 import { fetchTournamentIntentInventory, requestOrigin } from '../src/lib/poker-near-me/intentPagesServer.mjs';
+import { fetchPokerVenueLocation } from '../src/lib/poker-near-me/locationPages.js';
 
 export async function getServerSideProps({ req, res }) {
-  const [homeGameUrls, pokerVenueUrls, tournamentIntent] = await Promise.all([
+  const [homeGameUrls, pokerVenueUrls, tournamentIntent, clubUrls, national] = await Promise.all([
     buildHomeGameUrls(),
     buildPokerVenueUrls(),
-    // Tournament landing pages that exist this week (intentPages.mjs). An
-    // incomplete schedule read lists none rather than a page that may 404.
     fetchTournamentIntentInventory({ origin: requestOrigin(req) }).catch(() => ({ complete: false, pages: [] })),
+    buildPublicClubSitemapUrls(),
+    fetchPokerVenueLocation({ state: undefined }).catch(() => ({ venues: [] })),
   ]);
 
   const allUrls = [
     ...homeGameUrls,
     ...pokerVenueUrls,
+    ...clubUrls,
+    ...buildRound3WeekendSitemapUrls(national.venues || []),
     ...tournamentIntent.pages.map((page) => ({ path: page.path, priority: '0.6', changefreq: 'daily' })),
   ];
   if (allUrls.length === 0) {

@@ -937,4 +937,10 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - Open Datasets Repository: `swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f` (https://archive.softwareheritage.org/swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f)
   - MCP Server Repository: `swh:1:snp:02b8992833424620305edcfb730b3cf8add15747` (https://archive.softwareheritage.org/swh:1:snp:02b8992833424620305edcfb730b3cf8add15747)
 - **Press Kit, Data Journalism & Media Resources**: https://smarter.poker/press ([Markdown](https://smarter.poker/press.md))
+- **Round 3 Organic Page**: https://smarter.poker/hub/poker-clubs
+- **Round 3 Organic Page**: https://smarter.poker/compare/clubgg-vs-smarter-poker
+- **Round 3 Organic Page**: https://smarter.poker/compare/pppoker-vs-smarter-poker
+- **Round 3 Organic Page**: https://smarter.poker/compare/pokeratlas-alternative
+- **Round 3 Organic Page**: https://smarter.poker/compare/best-free-poker-club-software
+- **Round 3 Organic Page**: https://smarter.poker/compare/best-home-game-poker-apps
 - **RFC 9116 Security Disclosure Policy**: https://smarter.poker/.well-known/security.txt

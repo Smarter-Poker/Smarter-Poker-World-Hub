@@ -70,6 +70,10 @@ import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.
 import { buildMagazineStorySitemapEntries } from '../magazine/magazineStoryPages.mjs';
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
 import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
+import { ROUND3_COMPARE_PATHS, ROUND3_STATIC_PATHS } from './round3DiscoveryPaths.mjs';
+import { rankPokerCitiesByVenueCount, statesWithPokerRooms } from './topPokerCities.mjs';
+import { publicClubProfile } from '../clubs/publicClubProfile.mjs';
+import { isPublicDirectoryClub } from '../clubs/publicClubDirectory.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -623,6 +627,12 @@ export const COMPARE_PAGES = [
   { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/finder', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  ...ROUND3_COMPARE_PATHS.map((path) => ({
+    path,
+    priority: '0.85',
+    changefreq: 'monthly',
+    lastmod: '2026-12-27',
+  })),
 ];
 
 export const AUTHORITY_PAGES = [
@@ -1096,6 +1106,54 @@ export async function buildPokerVenueUrls() {
   } catch (err) {
     console.warn('[sitemap] poker venue URL build failed:', err.message);
     return [];
+  }
+}
+
+export function buildRound3WeekendSitemapUrls(venues = []) {
+  const urls = [];
+  for (const state of statesWithPokerRooms(venues)) {
+    urls.push({
+      path: `/hub/poker-near-me/in/${state.toLowerCase()}/tournaments/this-weekend`,
+      priority: '0.65',
+      changefreq: 'daily',
+    });
+  }
+  for (const city of rankPokerCitiesByVenueCount(venues)) {
+    urls.push({
+      path: city.weekendPath,
+      priority: '0.65',
+      changefreq: 'daily',
+    });
+  }
+  return urls;
+}
+
+export async function buildPublicClubSitemapUrls() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
+  const urls = ROUND3_STATIC_PATHS.filter((path) => path.startsWith('/hub/')).map((path) => ({
+    path,
+    priority: '0.7',
+    changefreq: 'daily',
+  }));
+  if (!url || !key) return urls;
+  try {
+    const supabase = getSitemapNewsServerClient(url, key);
+    const { data, error } = await supabase
+      .from('clubs')
+      .select('club_id, name, slug, description, member_count, is_public, is_private, status, lifecycle_status')
+      .eq('is_public', true)
+      .limit(100);
+    if (error || !Array.isArray(data)) return urls;
+    for (const row of data) {
+      if (!isPublicDirectoryClub(row)) continue;
+      const profile = publicClubProfile(row);
+      if (profile?.href) urls.push({ path: profile.href, priority: '0.65', changefreq: 'weekly' });
+    }
+    return urls;
+  } catch (err) {
+    console.warn('[sitemap] public club URL build failed:', err.message);
+    return urls;
   }
 }
 

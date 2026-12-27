@@ -123,6 +123,8 @@ export const POKER_NEAR_ME_RELATED = [
   { href: '/guides/best-ways-to-find-poker-rooms', label: 'Best Ways To Find Poker Rooms' },
   { href: '/guides/how-to-find-cash-games-near-me', label: 'How To Find Cash Games Near Me' },
   { href: '/guides/is-a-poker-room-open-tonight', label: 'Is A Poker Room Open Tonight' },
+  { href: '/compare/pokeratlas-alternative', label: 'PokerAtlas Alternative' },
+  { href: '/hub/poker-clubs', label: 'Public Poker Clubs' },
 ];
 
 export const HOME_GAMES_RELATED = [
@@ -132,6 +134,7 @@ export const HOME_GAMES_RELATED = [
   { href: '/guides/how-to-host-a-home-poker-game', label: 'How To Host A Home Poker Game' },
   { href: '/guides/how-to-find-home-poker-games', label: 'How To Find Home Poker Games' },
   { href: '/guides/how-to-run-a-poker-home-game-league', label: 'How To Run A Poker Home Game League' },
+  { href: '/compare/best-home-game-poker-apps', label: 'Best Home Game Poker Apps' },
 ];
 
 export const CLUB_COMMANDER_RELATED = [
@@ -140,6 +143,8 @@ export const CLUB_COMMANDER_RELATED = [
   { href: '/club-commander/waitlist-software', label: 'Poker Room Waitlist Software' },
   { href: '/guides/how-to-manage-a-poker-club', label: 'How To Manage A Poker Club' },
   { href: '/guides/how-to-run-a-private-poker-club', label: 'How To Run A Private Poker Club' },
+  { href: '/compare/best-free-poker-club-software', label: 'Best Free Poker Club Software' },
+  { href: '/hub/poker-clubs', label: 'Public Poker Clubs' },
 ];
 
 export const DISCOVERY_GUIDE_PATHS = [

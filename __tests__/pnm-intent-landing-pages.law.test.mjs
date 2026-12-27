@@ -30,8 +30,6 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const PAGE_FILES = [
   'pages/hub/poker-near-me/in/[state]/games/[game].js',
-  'pages/hub/poker-near-me/in/[state]/tournaments/[intent].js',
-  'pages/hub/poker-near-me/in/[state]/[city]/this-weekend.js',
 ];
 
 function room(id, state, games, extra = {}) {
@@ -88,7 +86,7 @@ test('tournament pages need real tournaments: a floor, a room spread, and a real
 });
 
 test('every intent page answers 404 below its floor and serves its own canonical', () => {
-  assert.equal(PAGE_FILES.length, 3);
+  assert.equal(PAGE_FILES.length, 1);
   for (const file of PAGE_FILES) {
     const src = read(file);
     assert.match(src, /notFound: true/, `${file} must 404 when it has nothing to show`);
@@ -103,8 +101,8 @@ test('titles say what people search for, in Title Case, with no em dash', () => 
   assert.equal(gamePageTitle(plo, 'Texas'), 'PLO Games In Texas');
   assert.equal(tournamentPageTitle('under-100', 'Florida'), 'Daily Poker Tournaments Under $100 In Florida');
   assert.equal(tournamentPageTitle('this-weekend', 'Las Vegas'), 'Poker Tournaments This Weekend In Las Vegas');
-  const sources = [...PAGE_FILES, 'src/components/poker-near-me/PokerNearMeIntentPage.jsx', 'src/lib/poker-near-me/intentPages.mjs', 'src/lib/poker-near-me/intentPagesServer.mjs'];
-  assert.equal(sources.length, 6);
+  const sources = [...PAGE_FILES, 'pages/hub/poker-near-me/in/[state]/tournaments/[intent].js', 'src/components/poker-near-me/PokerNearMeIntentPage.jsx', 'src/lib/poker-near-me/intentPages.mjs', 'src/lib/poker-near-me/intentPagesServer.mjs'];
+  assert.equal(sources.length, 5);
   for (const file of sources) {
     assert.doesNotMatch(read(file), /—/, `${file} must not carry an em dash`);
     assert.doesNotMatch(read(file), /href[=:]\s*[{'"`]*\/hub\/poker-near-me['"`]/, `${file} must not link the redirecting /hub/poker-near-me`);

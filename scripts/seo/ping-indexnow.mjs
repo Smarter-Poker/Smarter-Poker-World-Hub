@@ -155,6 +155,12 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
 
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/',
+  '/hub/poker-clubs',
+  '/compare/clubgg-vs-smarter-poker',
+  '/compare/pppoker-vs-smarter-poker',
+  '/compare/pokeratlas-alternative',
+  '/compare/best-free-poker-club-software',
+  '/compare/best-home-game-poker-apps',
   ...ACADEMY_INDEXNOW_PATHS,
   ...WAVE18_DISCOVERY_PATHS,
   '/features',

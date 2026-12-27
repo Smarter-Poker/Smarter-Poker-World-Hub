@@ -541,6 +541,16 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Club Commander Public Room Membership & Rewards Feed**: https://smarter.poker/api/commander/public/venue-offerings?venue_id=1828
 - **Subscribable Live iCalendar (.ics) Schedule Feeds**: https://smarter.poker/api/poker/calendar-feed?state=NV&day=all
 
+## Round 3 Organic Pages
+
+- Public Poker Clubs: https://smarter.poker/hub/poker-clubs
+- ClubGG Vs Smarter.Poker: https://smarter.poker/compare/clubgg-vs-smarter-poker
+- PPPoker Vs Smarter.Poker: https://smarter.poker/compare/pppoker-vs-smarter-poker
+- PokerAtlas Alternative: https://smarter.poker/compare/pokeratlas-alternative
+- Best Free Poker Club Software: https://smarter.poker/compare/best-free-poker-club-software
+- Best Home Game Poker Apps: https://smarter.poker/compare/best-home-game-poker-apps
+- City And Weekend Tournament Pages Live Under https://smarter.poker/hub/poker-near-me/in
+
 ## The company
 
 - Legal entity: Smarter Software Inc.

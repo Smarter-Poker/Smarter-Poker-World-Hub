@@ -29,6 +29,7 @@ import { MCP_TOOLS, MCP_PROMPTS, MCP_RESOURCE_TEMPLATES } from '../src/lib/mcp/m
 import { STREAMER_BOT_COMMANDS } from '../pages/api/stream/cmd.js';
 import { categoryAnchor } from '../src/lib/learn/learnSite.js';
 import { ZENODO_RECORDS } from '../src/lib/seo/datasetCatalog.mjs';
+import { ROUND3_STATIC_PATHS } from '../src/lib/seo/round3DiscoveryPaths.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LLMS_FULL_PATH = path.join(ROOT, 'public', 'llms-full.txt');
@@ -246,6 +247,7 @@ export function buildCatalogAppendix() {
     '  - Open Datasets Repository: `swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f` (https://archive.softwareheritage.org/swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f)',
     '  - MCP Server Repository: `swh:1:snp:02b8992833424620305edcfb730b3cf8add15747` (https://archive.softwareheritage.org/swh:1:snp:02b8992833424620305edcfb730b3cf8add15747)',
     '- **Press Kit, Data Journalism & Media Resources**: https://smarter.poker/press ([Markdown](https://smarter.poker/press.md))',
+    ...ROUND3_STATIC_PATHS.map((route) => `- **Round 3 Organic Page**: https://smarter.poker${route}`),
     '- **RFC 9116 Security Disclosure Policy**: https://smarter.poker/.well-known/security.txt',
     '',
   ];

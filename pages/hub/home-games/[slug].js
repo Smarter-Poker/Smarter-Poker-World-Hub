@@ -985,7 +985,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // long city ran past what a result shows and the city was what got cut.
   // Saturday Night Poker Club in Las Vegas rendered at 70.
   const metaTitle = firstThatFits([
-    `${page.name} - Home Game${page.city ? ` In ${page.city}, ${page.state}` : ''}`,
+    `${page.name} Home Game${page.city ? ` In ${page.city}, ${page.state}` : ''}`,
     `${page.name}, Home Game${page.city ? ` In ${page.city}, ${page.state}` : ''}`,
     `${page.name}${page.city ? `, ${page.city}, ${page.state}` : ''}`,
     `${page.name}${page.state ? `, ${page.state}` : ''}`,
@@ -1408,6 +1408,14 @@ export default function PublicHomeGamePage({ data, serverError }) {
               <div style={{ flexBasis: '100%', maxWidth: '100%' }}>
                 <AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} />
               </div>
+            )}
+            {!currentUserId && (
+              <a
+                className="hgs-primary-btn"
+                href={`/auth/signup?redirect=${encodeURIComponent(canonical)}&src=home-game-profile`}
+              >
+                Sign Up To Request A Seat
+              </a>
             )}
             {memberStatus === 'banned' ? null : (
               <button

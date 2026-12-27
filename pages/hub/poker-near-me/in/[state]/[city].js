@@ -10,6 +10,8 @@ import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMe
 import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { findMajorMetro, majorMetroRooms } from '../../../../../src/lib/seo/majorMetroPages.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { fetchCityPageExtras } from '../../../../../src/lib/seo/fetchCityPageExtras.mjs';
+import { cityFaqExtras } from '../../../../../src/lib/seo/cityPageExtras.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
 // longest live combination, "Poker Rooms in Multiple Locations, North
 // Carolina", rendered at 65 characters once SEOHead appends the brand, so
@@ -94,7 +96,16 @@ export async function getServerSideProps({ params, req, res, query }) {
     });
     const national = await fetchPokerVenueLocation({ req, state: undefined }).catch(() => ({ venues: [] }));
     const nearbyStates = nearbyStatesWithRooms(state.code, national.venues || []);
-    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage } };
+    const extras = await fetchCityPageExtras({ req, state: state.code, city: canonicalCity });
+    const extraFaqs = cityFaqExtras({
+      city: canonicalCity,
+      stateName: state.name,
+      homeGames: extras.homeGames,
+      clubs: extras.clubs,
+      weekendCount: extras.weekendTournaments.length,
+      metro: metroPage,
+    });
+    return { props: { ...result, state, city: canonicalCity, locationIntro, nearbyStates, searchLinks, metroPage, extras, extraFaqs } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');
@@ -118,6 +129,11 @@ export default function PokerCityPage({ state, city, ...props }) {
         ? `${props.locationIntro.venueCount} Poker Rooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.code}. ${((props.locationIntro.stakes || []).slice(0, 3).join(', ') || (props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
         : `Find Casino Poker Rooms And Cardrooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
       canonical={venueLocationCanonical(state.code, city)}
+      searchLinks={[
+        ...(props.searchLinks || []),
+        { href: `${cityPath}/this-weekend`, name: `Poker Tournaments This Weekend In ${city}` },
+        { href: '/hub/poker-clubs', name: 'Public Poker Clubs' },
+      ]}
       conversionCta={(
         <div style={{ display: 'grid', gap: 18 }}>
           <SmarterLocalGeoActionBar

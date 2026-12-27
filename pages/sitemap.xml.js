@@ -576,12 +576,19 @@ const glossaryPages = [
 // on those pages was fetched and read (AS_OF), which is real change evidence,
 // not the generation time. __tests__/a-comparison-cites-what-it-claims.law
 // fails if this block stops listing the module's routes.
-const comparePages = compareRoutes().map((path) => ({
-  path,
-  priority: '0.7',
-  changefreq: 'monthly',
-  lastmod: COMPARE_AS_OF,
-}));
+const comparePages = [
+  ...compareRoutes().map((path) => ({
+    path,
+    priority: '0.7',
+    changefreq: 'monthly',
+    lastmod: COMPARE_AS_OF,
+  })),
+  { path: '/compare/clubgg-vs-smarter-poker', priority: '0.85', changefreq: 'monthly', lastmod: '2026-12-27' },
+  { path: '/compare/pppoker-vs-smarter-poker', priority: '0.85', changefreq: 'monthly', lastmod: '2026-12-27' },
+  { path: '/compare/pokeratlas-alternative', priority: '0.85', changefreq: 'monthly', lastmod: '2026-12-27' },
+  { path: '/compare/best-free-poker-club-software', priority: '0.85', changefreq: 'monthly', lastmod: '2026-12-27' },
+  { path: '/compare/best-home-game-poker-apps', priority: '0.85', changefreq: 'monthly', lastmod: '2026-12-27' },
+];
 
 // ─── Dynamic Home-Game URLs ──────────────────────────────────────────────────
 // Pulled from social_pages at request time. The complete sitemap shares the
@@ -950,13 +957,23 @@ export async function getServerSideProps({ req, res }) {
     supabase = null;
   }
 
-  const [homeGameUrls, pokerVenueUrls, pokerEventDetailUrls, wireEditionUrls, magazineIssueUrls] = await Promise.all([
+  const [homeGameUrls, pokerVenueUrls, pokerEventDetailUrls, wireEditionUrls, magazineIssueUrls, clubUrls] = await Promise.all([
     buildHomeGameUrls(),
     buildPokerVenueUrls(),
     buildPokerEventDetailUrls(),
     buildWireEditionUrls(supabase),
     buildMagazineIssueUrls(supabase),
+    import('../src/lib/seo/sitemapBuilders.mjs').then((mod) => mod.buildPublicClubSitemapUrls()),
   ]);
+  let weekendUrls = [];
+  try {
+    const { fetchPokerVenueLocation } = await import('../src/lib/poker-near-me/locationPages.js');
+    const { buildRound3WeekendSitemapUrls } = await import('../src/lib/seo/sitemapBuilders.mjs');
+    const national = await fetchPokerVenueLocation({ state: undefined });
+    weekendUrls = buildRound3WeekendSitemapUrls(national.venues || []);
+  } catch (_) {
+    weekendUrls = [];
+  }
   // A page the release gate is currently redirecting is not a page. The
   // gate is read here, from the same functions the pages read, so the
   // sitemap can never advertise a feature that is switched off.
@@ -983,6 +1000,8 @@ export async function getServerSideProps({ req, res }) {
     ...researchPages,
     ...homeGameUrls,
     ...pokerVenueUrls,
+    ...clubUrls,
+    ...weekendUrls,
     ...pokerEventDetailUrls,
     ...wireEditionUrls,
     ...magazineIssueUrls,

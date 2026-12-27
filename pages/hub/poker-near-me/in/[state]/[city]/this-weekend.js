@@ -1,123 +1,90 @@
 /**
- * "Poker Tournaments This Weekend In <City>" (intentPages.mjs). 404 below
- * the tournament floor; 503 when the schedule could not be read.
+ * Poker Tournaments This Weekend In A City. ISR keeps dates current.
+ * A city with rooms always answers 200: this weekend, else upcoming, else
+ * the rooms themselves. Unknown cities 404. A failed schedule read is 503
+ * only when the directory itself could not be read.
  */
 import PokerNearMeIntentPage from '../../../../../../src/components/poker-near-me/PokerNearMeIntentPage';
-import { resolveStateSlug } from '../../../../../../src/lib/poker-near-me/locationPages';
 import { cityTitleToSlug } from '../../../../../../src/lib/home-games/locationUtils';
-import {
-  cityWeekendPagePath,
-  roomCount,
-  tournamentPageQualifies,
-  tournamentPageTitle,
-  tournamentsForIntent,
-} from '../../../../../../src/lib/poker-near-me/intentPages.mjs';
-import {
-  fetchIntentRows,
-  intentRelatedLinks,
-  publicTournamentRow,
-  requestOrigin,
-  weekendWindowDates,
-} from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
+import { cityWeekendPagePath } from '../../../../../../src/lib/poker-near-me/intentPages.mjs';
+import { loadWeekendTournamentPage } from '../../../../../../src/lib/seo/loadWeekendTournamentPage.mjs';
+import { WEEKEND_PAGE_REVALIDATE_S, weekendEventJsonLd } from '../../../../../../src/lib/seo/weekendTournamentPages.mjs';
+import { SIGNUP_DIAMONDS_SENTENCE } from '../../../../../../src/lib/seo/round3Copy.mjs';
 
-export async function getServerSideProps({ params, req, res, query }) {
-  const state = resolveStateSlug(params?.state);
-  const citySlug = String(params?.city || '');
-  if (!state || !citySlug) return { notFound: true };
-  const dates = weekendWindowDates();
-  if (dates.length === 0) return { notFound: true };
-  const origin = requestOrigin(req);
-  const { complete, rows } = await fetchIntentRows({ origin, dates, state: state.code });
-  const cityName = rows.map((row) => String(row.city || '').trim()).find((city) => city && cityTitleToSlug(city) === cityTitleToSlug(citySlug)) || null;
-  if (!cityName) {
-    if (complete) return { notFound: true };
-    res.statusCode = 503;
-    res.setHeader('Retry-After', '120');
-    res.setHeader('Cache-Control', 'no-store');
-    return { props: { state, city: null, tournaments: [], related: [], unavailable: true } };
-  }
-  const canonicalPath = cityWeekendPagePath(state.code, cityName);
-  if (`/hub/poker-near-me/in/${params.state}/${citySlug}/this-weekend` !== canonicalPath) {
-    return { redirect: { destination: canonicalPath, permanent: true } };
-  }
-  const tournaments = tournamentsForIntent(rows, { state: state.code, city: cityName, intent: 'this-weekend', dates });
-  if (!tournamentPageQualifies(tournaments, { city: cityName }) && complete) return { notFound: true };
-  const publicRows = complete ? tournaments.map(publicTournamentRow) : [];
-  const related = await intentRelatedLinks({ origin, state, city: cityName, excludePath: canonicalPath });
+export async function getStaticPaths() {
+  return { paths: [], fallback: 'blocking' };
+}
 
-  res.setHeader('Vary', 'Accept');
-  if (!complete) {
-    res.statusCode = 503;
-    res.setHeader('Retry-After', '120');
-    res.setHeader('Cache-Control', 'no-store');
-  } else {
-    res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+export async function getStaticProps({ params }) {
+  const loaded = await loadWeekendTournamentPage({
+    stateSlug: params?.state,
+    citySlug: params?.city,
+  });
+  if (loaded.notFound) return { notFound: true, revalidate: 60 };
+  if (loaded.unavailable && !(loaded.rooms || []).length) {
+    return { props: { unavailable: true, state: loaded.state, city: loaded.city, tournaments: [], rooms: [], mode: 'rooms' }, revalidate: 60 };
   }
-
-  const acceptHeader = String(req?.headers?.accept || '');
-  const isMarkdownRequested = acceptHeader.includes('text/markdown') || query?.format === 'md' || String(req?.url || '').includes('format=md');
-  if (isMarkdownRequested && complete) {
-    const { renderIntentPageMarkdown } = await import('../../../../../../src/lib/seo/markdownIngestion.mjs');
-    const title = tournamentPageTitle('this-weekend', cityName);
-    const rooms = roomCount(publicRows);
-    const md = renderIntentPageMarkdown({
-      title,
-      description: `${publicRows.length} Live Poker Tournaments At ${rooms} ${cityName}, ${state.code} Poker ${rooms === 1 ? 'Room' : 'Rooms'} This Friday To Sunday.`,
-      canonicalUrl: `https://smarter.poker${canonicalPath}`,
-      kind: 'tournaments',
-      tournaments: publicRows,
-      related,
-    });
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.write(md);
-    res.end();
-    return { props: {} };
-  }
-
+  const city = loaded.city;
+  const canonicalPath = cityWeekendPagePath(loaded.state.code, city);
   return {
     props: {
-      state,
-      city: cityName,
-      tournaments: publicRows,
-      related,
-      unavailable: !complete,
+      state: loaded.state,
+      city,
+      canonicalPath,
+      tournaments: loaded.content.tournaments,
+      rooms: loaded.content.rooms,
+      mode: loaded.content.mode,
+      unavailable: Boolean(loaded.unavailable),
     },
+    revalidate: WEEKEND_PAGE_REVALIDATE_S,
   };
 }
 
-export default function CityWeekendTournamentsPage({ state, city, tournaments, related, unavailable }) {
-  const place = city || state.name;
-  const title = tournamentPageTitle('this-weekend', place);
-  const rooms = roomCount(tournaments);
-  const path = city ? cityWeekendPagePath(state.code, city) : `/hub/poker-near-me/in/${state.slug}`;
+export default function CityWeekendTournamentsPage({ state, city, canonicalPath, tournaments = [], rooms = [], mode, unavailable }) {
+  const place = city || state?.name || 'This City';
+  const title = `Poker Tournaments This Weekend In ${place}`;
+  const path = canonicalPath || `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}/this-weekend`;
+  const summary = unavailable
+    ? 'The Tournament Schedule Is Temporarily Unavailable. The Rooms In This Area Are Listed Below.'
+    : mode === 'weekend'
+      ? `${tournaments.length} Tournaments In ${place} This Friday To Sunday, From The Schedules Each Room Publishes.`
+      : mode === 'upcoming'
+        ? `No Published Tournament Is On File For ${place} This Weekend. These Upcoming Tournaments Are The Next Events Rooms Have Published.`
+        : `No Published Tournament Is On File For ${place} Right Now. These Are The Listed Rooms In This Area. Call Before You Travel.`;
+
   return (
-    <PokerNearMeIntentPage
-      title={title}
-      description={`${tournaments.length} Live Poker Tournaments At ${rooms} ${place}, ${state.code} Poker ${rooms === 1 ? 'Room' : 'Rooms'} This Friday To Sunday, With Start Times, Buy-Ins, And Room Details.`}
-      canonical={`https://smarter.poker${path}`}
-      geoRegion={`US-${String(state.code).toUpperCase()}`}
-      geoPlacename={`${place}, ${state.code}`}
-      summary={unavailable
-        ? 'The Tournament Schedule Is Temporarily Unavailable. Please Check Back Shortly.'
-        : `${tournaments.length} Tournaments At ${rooms} ${rooms === 1 ? 'Room' : 'Rooms'} In ${place} This Friday To Sunday, From The Schedules Each Room Publishes.`}
-      breadcrumbs={[
-        { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
-        { name: 'United States', href: '/hub/poker-near-me/in' },
-        { name: state.name, href: `/hub/poker-near-me/in/${state.slug}` },
-        ...(city ? [{ name: city, href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}` }] : []),
-        { name: title, href: path },
-      ]}
-      tournaments={tournaments}
-      related={[
-        ...related,
-        // The state page, never the city page: a city page exists only while a
-        // public home game does, and answers 404 the rest of the time.
-        {
-          name: `Commander Home Games In ${state.name}`,
-          href: `/hub/home-games/in/${state.code.toLowerCase()}`,
-          meta: 'General Location · Contact The Host Directly For The Address',
-        },
-      ]}
-    />
+    <>
+      <PokerNearMeIntentPage
+        title={title}
+        description={`${title}. ${summary} ${SIGNUP_DIAMONDS_SENTENCE}`}
+        canonical={`https://smarter.poker${path}`}
+        geoRegion={`US-${String(state.code).toUpperCase()}`}
+        geoPlacename={`${place}, ${state.code}`}
+        summary={summary}
+        breadcrumbs={[
+          { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
+          { name: 'United States', href: '/hub/poker-near-me/in' },
+          { name: state.name, href: `/hub/poker-near-me/in/${state.slug}` },
+          { name: city, href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}` },
+          { name: title, href: path },
+        ]}
+        tournaments={tournaments}
+        rooms={tournaments.length ? null : rooms}
+        related={[
+          { name: `Poker Rooms In ${city}`, href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}` },
+          { name: `Poker Tournaments This Weekend In ${state.name}`, href: `/hub/poker-near-me/in/${state.slug}/tournaments/this-weekend` },
+          { name: 'Public Poker Clubs', href: '/hub/poker-clubs' },
+        ]}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@graph': weekendEventJsonLd(tournaments, `https://smarter.poker${path}`),
+          }).replace(/</g, '\\u003c'),
+        }}
+      />
+    </>
   );
 }

@@ -292,6 +292,8 @@ export default function PokerNearMeLocationPage({
   conversionCta = null,
   searchLinks = [],
   metroPage = false,
+  extras = null,
+  extraFaqs = [],
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveCashIndex, setLiveCashIndex] = useState({});
@@ -391,7 +393,10 @@ export default function PokerNearMeLocationPage({
     venueCount: directoryCount,
     topVenues: venues,
     canonicalUrl: canonical,
-  }), [stateName, stateCode, city, directoryCount, venues, canonical]);
+    metro: metroPage,
+    radiusMiles: nearbyRadiusMiles,
+    extraFaqs,
+  }), [stateName, stateCode, city, directoryCount, venues, canonical, metroPage, nearbyRadiusMiles, extraFaqs]);
 
   const geoRegion = stateCode ? `US-${String(stateCode).trim().toUpperCase()}` : null;
   const geoPlacename = city && (stateName || stateCode) ? `${city}, ${stateName || stateCode}` : stateName || stateCode || null;
@@ -679,6 +684,55 @@ export default function PokerNearMeLocationPage({
           heading={`Popular Poker Searches In ${placeLabel}`}
           items={searchLinks}
         />
+
+        {city && extras && (
+          <section aria-labelledby="pnm-city-extras-heading">
+            <PokerNearMePanelShell as="header" className="pnm-location-listing__section-head">
+              <span>This Area</span>
+              <h2 id="pnm-city-extras-heading">Tournaments, Home Games And Clubs Near {city}</h2>
+              <p>These Lists Come From Published Room Schedules, Public Home Games And Opted In Clubs. Nothing Here Is Invented.</p>
+            </PokerNearMePanelShell>
+            {(extras.weekendTournaments || []).length > 0 ? (
+              <DirectoryIndex
+                headingId="pnm-city-weekend-heading"
+                heading={`Poker Tournaments This Weekend In ${city}`}
+                items={(extras.weekendTournaments || []).slice(0, 8).map((row) => ({
+                  href: `/hub/venues/${row.venue_id}`,
+                  name: row.tournament_name,
+                  meta: `${row.venue_name}${row.buy_in ? ` · $${row.buy_in} Buy-In` : ''}`,
+                }))}
+              />
+            ) : (
+              <p>No Published Weekend Tournament Is On File For {city} Right Now. <Link href={`${currentPath}/this-weekend`}>See Upcoming Tournaments</Link>.</p>
+            )}
+            {(extras.homeGames || []).length > 0 ? (
+              <DirectoryIndex
+                headingId="pnm-city-home-games-heading"
+                heading={`Public Home Games In ${city}`}
+                items={(extras.homeGames || []).map((game) => ({
+                  href: game.href,
+                  name: game.name,
+                  meta: [game.city, game.state].filter(Boolean).join(', '),
+                }))}
+              />
+            ) : (
+              <p>No Public Home Game Lists {city} Today. Public Pages Show City And State Only.</p>
+            )}
+            {(extras.clubs || []).length > 0 ? (
+              <DirectoryIndex
+                headingId="pnm-city-clubs-heading"
+                heading="Public Online Poker Clubs"
+                items={(extras.clubs || []).slice(0, 8).map((club) => ({
+                  href: club.href,
+                  name: club.name,
+                  meta: club.memberCount ? `${club.memberCount} Members` : 'Public Club',
+                }))}
+              />
+            ) : (
+              <p>No Public Club Has Opted Into The Directory Yet.</p>
+            )}
+          </section>
+        )}
 
         {conversionCta && (
           <div style={{ margin: '20px 0' }}>

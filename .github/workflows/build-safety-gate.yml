@@ -1910,6 +1910,7 @@ jobs:
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/home-games-commander-pnm-seo-cannot-regress.law.test.mjs \
             __tests__/home-games-commander-pnm-round2-seo-cannot-regress.law.test.mjs \
+            __tests__/round3-organic-pages.law.test.mjs \
             __tests__/public-hub-seo-cannot-regress.law.test.mjs \
             __tests__/bankroll-training-assistant-seo-cannot-regress.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
@@ -2047,6 +2048,7 @@ jobs:
             __tests__/location-aeo.test.mjs \
             __tests__/cwv-performance-hardening.test.mjs \
             tests/club-arena-public-routes-are-prerendered.test.mjs
+          node scripts/ci/round3-organic-pages-route-check.mjs
 
   safety-training:
     name: "Safety: training authority and React rules"

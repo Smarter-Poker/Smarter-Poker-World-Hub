@@ -10,7 +10,7 @@ export async function fetchPublicDirectoryClubs(caller = 'public-club-directory'
     const supabase = createClient(url, key);
     const { data, error } = await supabase
       .from('clubs')
-      .select('club_id, name, description, member_count, is_public, is_private, status, lifecycle_status')
+      .select('club_id, name, slug, description, member_count, is_public, is_private, status, lifecycle_status')
       .eq('is_public', true)
       .order('member_count', { ascending: false })
       .limit(100);

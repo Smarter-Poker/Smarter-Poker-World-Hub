@@ -26,9 +26,9 @@ const CLUB_CARD_STYLE = {
 function clubOrganizationJsonLd(clubs) {
   return (Array.isArray(clubs) ? clubs : []).map((club) => ({
     '@type': 'Organization',
-    '@id': `https://smarter.poker/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`,
+    '@id': `https://smarter.poker${club.href || '/hub/poker-clubs'}`,
     name: club.name,
-    url: `https://smarter.poker${club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`}`,
+    url: `https://smarter.poker${club.href || '/hub/poker-clubs'}`,
     ...(club.description ? { description: club.description } : {}),
   }));
 }
@@ -47,7 +47,7 @@ function PublicClubDirectory({ publicClubs = [], clubsDegraded = false }) {
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {publicClubs.map((club) => (
           <li key={club.clubId} id={`club-${club.clubId}`}>
-            <a href={club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`} style={CLUB_CARD_STYLE}>
+            <a href={club.href || `/hub/poker-clubs`} style={CLUB_CARD_STYLE}>
               <strong style={{ color: '#f8fafc' }}>{club.name}</strong>
               {club.memberCount ? ` · ${club.memberCount} Members` : ''}
               {club.description ? <p style={{ margin: '8px 0 0', color: '#bdd0e2' }}>{club.description}</p> : null}
