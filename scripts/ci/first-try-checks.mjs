@@ -14,6 +14,9 @@
  *                                                   GitHub requests; about once a month)
  *   node scripts/ci/first-try-checks.mjs --time     time every test on this machine (about 20 minutes)
  *
+ * Measured on December 27: 25 tests refused somebody on GitHub in the first day of this check, and it had
+ * run 2 of them. It stopped after 60 seconds of work. Replayed with every due test, it finds all 27.
+ *
  * Nothing here is asked of GitHub when somebody pushes. The record only decides
  * what goes first: a stale one catches less and refuses nothing wrongly.
  * exit 0 passed; 1 CI would refuse this; 3 could not tell.
@@ -24,11 +27,17 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commitMessages, evaluate } from './check-sensitive-paths-reviewed.mjs';
+import { rpcCallsInSource } from './lib/rpc-calls.mjs';
 
 const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url));
-/** Seconds of one worker that a push may spend on tests: 24 to 41 seconds measured on two processors. */
-export const LIMIT = 60;
-/** One test slower than this would crowd out dozens. It is left to CI, unless the change edits it. */
+/**
+ * Seconds of one worker that a push may spend on tests. It was 60, and that was the mistake: on its
+ * first day it skipped 157 to 487 tests of every push that then failed on GitHub, and 23 of the 25
+ * tests that refused somebody were among them, most of them under three seconds long. A minute saved
+ * here cost a whole round there. Now every test the change can have broken fits, at worst.
+ */
+export const LIMIT = 900;
+/** A test slower than this is left to CI, unless the change edits it or it refused somebody lately. */
 const SLOW = 5;
 /** What starting a test file costs, and what one without a recorded time is taken to need. */
 const START = 0.35;
@@ -37,7 +46,10 @@ const QUICK = 0.07;
 const RECORDED_FROM = 0.15;
 
 const NEEDS_POSTGRES = /\binitdb\b|\bPG17_BIN\b|\bPG_BIN\b/;
-const LISTS_A_FOLDER = /readdirSync\(|\breaddir\(|globSync\(|ls-files|git grep/;
+const ASKS_GIT = /ls-files|git grep|['"]grep['"]/;
+const LISTS_A_FOLDER = new RegExp(`readdirSync\\(|\\breaddir\\(|globSync\\(|${ASKS_GIT.source}`);
+/** A test that refused this many pushes lately runs on every push: what it reads could not be told from its text. */
+const OFTEN = 2;
 const TEST = /\.test\.m?js$/;
 
 const isFolder = (path) => {
@@ -64,7 +76,7 @@ export function foldersNamed(root, source) {
 }
 
 /** Every test the change can have broken: `{ path, own, names }`, own when the change edits the test itself, names when the test names a changed file. */
-export function due(root, changed) {
+export function due(root, changed, refusals = {}) {
   const found = [];
   for (const dir of ['__tests__', 'tests']) {
     if (!isFolder(join(root, dir))) continue;
@@ -81,17 +93,34 @@ export function due(root, changed) {
       if (NEEDS_POSTGRES.test(all)) continue;
       const own = changed.includes(path);
       const names = changed.some((file) => source.includes(file));
-      if (own || names) {
+      if (own || names || refusals[path] >= OFTEN) {
         found.push({ path, own, names });
         continue;
       }
       if (!LISTS_A_FOLDER.test(all)) continue;
       const folders = [...foldersNamed(root, all)];
       // `git ls-files` with no folder named reads the whole repository.
-      if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : /ls-files|git grep/.test(all)) found.push({ path, own, names });
+      if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : ASKS_GIT.test(all)) found.push({ path, own, names });
     }
   }
   return found;
+}
+
+/**
+ * Database functions this change starts to call and no file here creates. GitHub refuses the call of
+ * a function production does not have, ten minutes after the push; on December 27 a shop change sat
+ * failed for 45 minutes because its other half was still open in Club Arena.
+ */
+export function newDatabaseCalls(root, base, changed) {
+  const show = (file) => spawnSync('git', ['show', `${base}:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout ?? '';
+  const calls = (source) => new Set(rpcCallsInSource(source).map(({ name }) => name));
+  const added = new Set();
+  for (const file of changed.filter((path) => /^(?:pages\/api|src|server)\/.*\.[mc]?[jt]sx?$/.test(path) && existsSync(join(root, path)))) {
+    const before = calls(show(file));
+    for (const name of calls(readFileSync(join(root, file), 'utf8'))) if (!before.has(name)) added.add(name);
+  }
+  const known = (name, where, ...folders) => spawnSync('git', ['grep', '-qw', name, where, '--', ...folders], { cwd: root }).status === 0;
+  return [...added].filter((name) => !known(name, base, 'pages', 'src', 'server') && !known(name, 'HEAD', 'supabase/migrations')).sort();
 }
 
 export const readRecord = () => JSON.parse(readFileSync(RECORD, 'utf8'));
@@ -108,7 +137,7 @@ export function pick(tests, { refusals = {}, seconds = {} } = readRecord(), limi
   let spent = 0;
   for (const { path, own } of order) {
     const needs = cost(path, seconds);
-    if (spent + needs > limit || (needs > SLOW && !own)) continue;
+    if (spent + needs > limit || (needs > SLOW && !own && !refusals[path])) continue;
     spent += needs;
     run.push(path);
   }
@@ -170,7 +199,7 @@ function failedBefore(root, base, files) {
 export function main(root, { list = false } = {}) {
   const base = git(root, 'merge-base', 'origin/main', 'HEAD');
   const changed = git(root, 'diff', '--name-only', '--no-renames', base, 'HEAD').split('\n').filter(Boolean);
-  const { run, left } = pick(due(root, changed));
+  const { run, left } = pick(due(root, changed, readRecord().refusals));
   if (list) {
     console.log(run.join('\n'));
     console.log(`# ${left} more are left to CI`);
@@ -187,6 +216,8 @@ export function main(root, { list = false } = {}) {
         '    Security review: who can call the changed code, what it can move or expose, and which test proves the refusal.\n'
     );
   }
+  const unknown = newDatabaseCalls(root, base, changed);
+  if (unknown.length) console.error(`[first try] New here: this push calls ${unknown.join(', ')} in the database. If production does not have ${unknown.length > 1 ? 'them' : 'it'} yet, GitHub will refuse this change. Merge the change that installs ${unknown.length > 1 ? 'them' : 'it'} first, then push.`);
   const started = Date.now();
   let { failed, output } = runTests(root, run);
   // Asked once more, with nothing beside them: a busy machine must not refuse a push.
