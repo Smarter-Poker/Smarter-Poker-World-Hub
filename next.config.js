@@ -2457,13 +2457,7 @@ const nextConfig = {
       },
       {
         // These five literal aliases share one permanent redirect and one route slot.
-        source: '/:academyAlias(' + [
-          '/poker-academy',
-          '/academy',
-          '/free-poker-course',
-          '/learn-poker',
-          '/learn/poker',
-        ].map(alias => alias.slice(1)).join('|') + ')',
+        source: '/:academyAlias(poker-academy|academy|free-poker-course|learn-poker|learn/poker)',
         destination: '/hub/poker-academy',
         permanent: true,
       },
