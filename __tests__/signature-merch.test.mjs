@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { signatureMerch, spadeDecks } from '../src/data/signatureMerch.mjs';
+import { signatureMerch, spadeDecks, cuffedBeanies } from '../src/data/signatureMerch.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 45);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 45);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 45);
+  assert.equal(signatureMerch.length, 48);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 48);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 48);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -35,4 +35,20 @@ test('sort by displayed prices within sections, leaving unpriced concepts last',
     assert.deepEqual(sorted.filter(i => spadeDecks.includes(i)), spadeDecks);
   }
   assert.equal(rows[0], concept);
+});
+
+test('approved beanies retain their distinct artwork, price and one-line brand', () => {
+  assert.deepEqual(cuffedBeanies.map(i => i.key), ['beanie-sapphire-black', 'beanie-platinum-navy', 'beanie-signature-charcoal']);
+  const images = new Set();
+  for (const item of cuffedBeanies) {
+    assert.ok(signatureMerch.includes(item));
+    assert.equal(item.category, 'headwear');
+    assert.equal(item.launchUsd, 35);
+    assert.match(item.name, /^Smarter[.]Poker Cuffed Beanie/);
+    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
 });
