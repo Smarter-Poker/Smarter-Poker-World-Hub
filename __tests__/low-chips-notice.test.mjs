@@ -339,20 +339,39 @@ test('the route hands out the exact words with the version it accepts, from the 
     assert.match(route, /if \(on && wordingVersion !== LOW_CHIP_TEXTS_VERSION\) return res\.status\(409\)/);
 });
 
-test('signup states the 4x and 2x rule in the words Club Arena uses', () => {
-    const signup = readFileSync(new URL('../pages/auth/signup.js', import.meta.url), 'utf8');
-    assert.ok(signup.includes('All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup.'));
-    assert.doesNotMatch(signup, /Four Equal Parts|A Quarter Of The Promo/);
-    // Dan, 2026-12-26: the rules stay on after a deposit and the limit is 100 times. This page still
-    // said 10x and that 25 deposited ended them, a day after Club Arena's Terms had changed.
-    const help = readFileSync(new URL('../src/lib/geevesKB/clubsAndFinancials.js', import.meta.url), 'utf8');
-    for (const [name, text] of [['signup', signup], ['help', help]]) {
-        assert.ok(text.includes('A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them.'), name);
-        assert.ok(text.includes('Total Cashouts Are Limited To 100 Times The Promo Chips Received Plus Net Deposits Until Net Deposits Reach 100 Chips'), name);
-        assert.ok(text.includes('Return To Their Fund If The Player Plays No Hand Or Event Within 7 Days.'), name);
-        assert.doesNotMatch(text, /\d+x The Promo|Promo Chips Are Locked|A Promo Unlocks/, name);
+test('the promo rules have one copy, and it is what Club Arena enforces', async () => {
+    const { PROMO_CHIP_RULES, VIP_RENEWAL_BONUS_ANSWER } = await import('../src/lib/promo/promoChipRules.mjs');
+    const { CLUB_ARENA_ENTRIES } = await import('../src/lib/geevesKB/clubsAndFinancials.js');
+    const help = CLUB_ARENA_ENTRIES.find((entry) => entry.id === 'ca-promo-cashout').answer;
+    assert.ok(help.includes(PROMO_CHIP_RULES));
+    assert.ok(help.includes('There Is No Part Release'));
+    for (const line of [
+        'A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First.',
+        'Cashouts Open 14 Days After Signup.',
+        'A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them.',
+        'Promo Chips Can Be Used At Any Cash Stakes And For Tournament Entries, Rebuys, Re-Entries And Add-Ons Of Any Price.',
+        'Total Cashouts Are Limited To 100 Times The Promo Chips Received Plus Net Deposits Until Net Deposits Reach 100 Chips',
+        'Return To Their Fund If The Player Plays No Hand Or Event Within 7 Days.',
+        'Promo Chips Do Not Expire,',
+    ]) assert.ok(PROMO_CHIP_RULES.includes(line), line);
+
+    // Dan, 2026-12-26: "7 days never used = expired. if they played one cent = never expired". On
+    // December 27 signup and help still said 30 days, 0.25/0.50 and 50 chip events, and the store
+    // said the VIP chips expire: each page had its own typed copy and only some were changed.
+    const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const pages = {
+        signup: read('../pages/auth/signup.js'),
+        help: read('../src/lib/geevesKB/clubsAndFinancials.js'),
+        store: read('../pages/hub/diamond-store.js'),
+    };
+    assert.match(pages.signup, /const promoPlayThroughTerms = PROMO_CHIP_RULES;/);
+    assert.match(pages.store, /a: VIP_RENEWAL_BONUS_ANSWER,/);
+    for (const [name, text] of Object.entries({ ...pages, rules: PROMO_CHIP_RULES, answer: help, vip: VIP_RENEWAL_BONUS_ANSWER })) {
+        assert.doesNotMatch(text, /Up To 0\.25\/0\.50|Events Up To 50 Chips|Promo Chips[^.]{0,60} Expire (After )?30 Days(?! Without)|\d+x The Promo|Promo Chips Are Locked|A Promo Unlocks/, name);
     }
-    assert.doesNotMatch(signup, /Qualifying Fees Equal To Four Times All Promo Chips Received/);
+    for (const [name, text] of Object.entries(pages)) {
+        assert.doesNotMatch(text, /Four Times The Promo Chips Received|Total Cashouts Are Limited To/, `${name} types the rule itself`);
+    }
 });
 
 test('it rides the hourly route, outside the once-a-day hour, with no new cron', () => {
