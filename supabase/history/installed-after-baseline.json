@@ -3261,6 +3261,18 @@
       "installedName": "player_survey_device_claims"
     },
     {
+      "path": "supabase/migrations/20261227014145_player_survey_verified_phone.sql",
+      "sha256": "50903700b652bcbe42b60c7f1464f9a38cfdfc8fbf11e47133e83f94a0d86d5b",
+      "installedVersion": "20261227014604",
+      "installedName": "player_survey_verified_phone"
+    },
+    {
+      "path": "supabase/migrations/20261227014334_refresh_repeat_friend_request_notification.sql",
+      "sha256": "2acf3c5e5cd6e70a897b8887dd8d4079fa40799cb4f1bf136a004dd6468fb9b7",
+      "installedVersion": "20261227014334",
+      "installedName": "refresh_repeat_friend_request_notification"
+    },
+    {
       "path": "supabase/migrations/20261227014640_academy_page_films.sql",
       "sha256": "95cfb82d9f35309194d6f95a425eca6eb4564e60c8743d688305c750ea058544",
       "installedVersion": "20261227014640",

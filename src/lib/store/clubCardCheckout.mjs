@@ -366,6 +366,7 @@ export function normalizeVerifiedClubPurchaseSuccess(raw, expected) {
 
 const INVENTORY_REFRESH_REASONS = new Set([
   'already_owned',
+  'lifetime_included',
   'fulfillment_unavailable',
   'inactive',
   'limit_reached',
@@ -415,6 +416,7 @@ export const UNCERTAIN_CLUB_PURCHASE_MESSAGE =
 // success receipt instead of one of these.
 const DEFINITIVE_CLUB_REFUSAL_REASONS = new Set([
   'already_owned',
+  'lifetime_included',
   'fulfillment_unavailable',
   'inactive',
   'insufficient_diamonds',

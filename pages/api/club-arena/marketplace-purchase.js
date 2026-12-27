@@ -46,6 +46,7 @@ const PURCHASE_ERRORS = {
   not_yet_available: ['This item is not on sale yet', 400],
   no_longer_available: ['This offer has ended', 400],
   sold_out: ['This item is sold out', 400],
+  lifetime_included: ['Lifetime VIP Already Includes Unlimited Use Of This Item.', 409],
   already_owned: [
     'You already own an unused copy of this item. Redeem it before buying another.',
     400,

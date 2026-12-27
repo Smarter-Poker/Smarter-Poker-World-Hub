@@ -35,6 +35,7 @@ import React, {
 import Link from 'next/link';
 
 import merchStyles from './MerchStore.module.css';
+import { facetedSnapbacks } from '../../data/facetedSnapbacks.mjs';
 import { MERCHANDISE } from '../../data/diamondStoreData';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
@@ -344,12 +345,14 @@ const previewOrder = [
   'river-read-polarized-sunglasses', 'final-table-voltage-hoodie', 'dead-money-detector-tee',
 ];
 
-const previews = previewOrder
+const concepts = previewOrder
   .map((key) => STATIC_PRODUCTS.find((item) => item.key === key))
   .filter((item) => item?.image)
   .map(({ key, name, description, image, category }) => {
     return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
   });
+
+const previews = [...facetedSnapbacks, ...concepts];
 
 function PreviewCollection({ items }) {
   const dialog = useRef(null);
@@ -364,7 +367,7 @@ function PreviewCollection({ items }) {
             aria-haspopup="dialog" aria-label={`Preview ${item.name}`}
             onClick={() => { setIndex(position); dialog.current.showModal(); }}>
             <img alt="" src={item.image} loading="lazy" decoding="async" />
-            <span>{categoryLabel(item.category)} / Preview</span>
+            <span>{item.launchUsd ? usd(item.launchUsd) + ' · Coming Soon' : categoryLabel(item.category) + ' / Preview'}</span>
             <strong>{item.name}</strong>
           </button>
         ))}
@@ -379,7 +382,7 @@ function PreviewCollection({ items }) {
           <img src={current.image} loading="lazy" alt={current.name} />
           <h4 id={heading}>{current.name}</h4>
           <p>{current.description}</p>
-          <strong>Concept Only · Not For Sale</strong>
+          <strong>{current.launchUsd ? usd(current.launchUsd) + ' · Coming Soon' : 'Concept Only · Not For Sale'}</strong>
         </div>
         {items.length > 1 && <div className={merchStyles.viewerBar}>
           {['Previous', 'Next'].map((label, direction) => (
@@ -1751,7 +1754,7 @@ export default function MerchStore({
             {!detailMode && <h3 className={merchStyles.categoryTitle}>{section.label}</h3>}
             {section.key === 'previews' ? (
               <>
-                <p className={merchStyles.previewNote}>Explore The Concepts. These Items Are Not For Sale.</p>
+                <p className={merchStyles.previewNote}>Preview Images · Ordering Is Unavailable For These Items.</p>
                 <PreviewCollection items={section.items} />
               </>
             ) : (

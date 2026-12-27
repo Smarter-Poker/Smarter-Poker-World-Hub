@@ -159,12 +159,12 @@ function normalizePurchaseCategory(raw) {
 }
 
 // The throwable catalog is a platform contract, not club-authored inventory.
-// A member buys ten generic uses and may spend them on any of the 49 table
+// A member buys ten generic uses and may spend them on any of the 79 table
 // throwables. The database enforces the same identity; these API rules turn a
 // constraint failure into an intentional, actionable response.
 const ALL_THROWABLES_NAME = 'All Throwables Pack (10)';
 const ALL_THROWABLES_DESCRIPTION =
-  'Ten Uses Across All 49 Table Throwables, Including Boxing Gloves, Water Guns, Eggs, Tomatoes, Snowballs, And More.';
+  'Ten Uses Across All 79 Table Throwables, Including Boxing Gloves, Water Guns, Eggs, Tomatoes, Snowballs, And More.';
 const ALL_THROWABLES_IMAGE_URL =
   '/hub/club-arena/images/marketplace/throwables/all-throwables-access-v1.png';
 const ALL_THROWABLES_GRANT_SPEC = Object.freeze({ type: 'throwable', qty: 10 });
@@ -227,7 +227,9 @@ function enforceAllThrowablesMutation(action, body = {}, existingItem = null) {
     const conflicts = [
       body.name !== undefined && String(body.name).trim() !== ALL_THROWABLES_NAME,
       body.description !== undefined &&
-        String(body.description ?? '').trim() !== ALL_THROWABLES_DESCRIPTION,
+        ![ALL_THROWABLES_DESCRIPTION, ALL_THROWABLES_DESCRIPTION.replace('All 79', 'All 49')].includes(
+          String(body.description ?? '').trim()
+        ),
       body.category !== undefined && body.category !== 'Throwables',
       body.imageUrl !== undefined && body.imageUrl !== ALL_THROWABLES_IMAGE_URL,
       body.grantType !== undefined && body.grantType !== 'throwable',

@@ -61,11 +61,20 @@ export function playerActions({ first, second, fetchImpl = fetch }) {
       }
     }],
     ['Decline A Friend Request', async () => {
-      ok(await first.db.from('friendships').insert({ user_id: first.id, friend_id: second.id, status: 'pending' }), 'request');
-      const { followed } = await declineFriendship(second.db, { requesterId: first.id, userId: second.id });
-      assert.equal(followed, true, 'the request was not declined');
-      assert.equal(ok(await second.db.from('friendships').select('id').eq('user_id', first.id).eq('friend_id', second.id), 'read').length, 0, 'the request is still there');
-      ok(await first.db.from('social_follows').delete().eq('follower_id', first.id).eq('following_id', second.id), 'unfollow');
+      // Declining removes the friendship but keeps the bell entry. A second
+      // request must refresh that same entry and still be actionable.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const [request] = ok(await first.db.from('friendships')
+          .insert({ user_id: first.id, friend_id: second.id, status: 'pending' }).select('id'), 'request');
+        const notices = ok(await second.db.from('notifications').select('data')
+          .eq('user_id', second.id).eq('type', 'friend_request').eq('data->>sender_id', first.id), 'notice');
+        assert.equal(notices.length, 1, 'expected one request notice');
+        assert.equal(notices[0].data.friendship_id, request.id, 'notice points at a stale request');
+        const { followed } = await declineFriendship(second.db, { requesterId: first.id, userId: second.id });
+        assert.equal(followed, true, 'the request was not declined');
+        assert.equal(ok(await second.db.from('friendships').select('id').eq('user_id', first.id).eq('friend_id', second.id), 'read').length, 0, 'the request is still there');
+        ok(await first.db.from('social_follows').delete().eq('follower_id', first.id).eq('following_id', second.id), 'unfollow');
+      }
     }],
     ['Report A Player', async () => {
       ok(await first.db.from('user_reports').insert({ reporter_id: first.id, reported_user_id: second.id, reason: 'Automatic Check Of The Report Button' }), 'report');

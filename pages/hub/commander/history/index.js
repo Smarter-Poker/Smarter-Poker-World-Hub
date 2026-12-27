@@ -13,6 +13,8 @@ import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 
 function SessionCard({ session }) {
   const checkIn = new Date(session.check_in_at);
@@ -163,6 +165,12 @@ export default function PlayerHistoryPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
+          <PostSessionGtoFlywheelCard session={sessions[0] || null} />
+
           {/* Certified Win/Loss & W-2G Tax Center Link */}
           <button
             type="button"

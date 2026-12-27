@@ -48,6 +48,9 @@ async function mount(t, mockFetch, auth = {token:'fixture'}, visits = []) {
     if (name.endsWith('/SEOHead')) return () => null;
     if (name.endsWith('/CommanderPageShell')) return ({children}) => children;
     if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
+    if (name.endsWith('/PlayerLocaleSwitcher')) return () => null;
+    if (name.endsWith('/usePlayerLocale')) return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k, fb) => fb || k }) };
+    if (name.endsWith('/activeYieldUtils')) return { resolveWaitlistGameEtaLabel: () => null, normalizeActiveVenueYield: () => null };
     return require(name);
   };
   vm.runInNewContext(outputText, { require: load, module, exports: module.exports, fetch: mockFetch, localStorage: { getItem: () => null },

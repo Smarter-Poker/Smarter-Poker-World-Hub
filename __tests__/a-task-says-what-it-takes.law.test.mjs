@@ -283,7 +283,7 @@ async function feedRoute(db, { settle = async () => ({}), release = async () => 
       [`${dir}/postbackInbox.mjs`]: { settleUnfinishedFor: settle },
       [`${dir}/payoutHold.mjs`]: { releaseDueHolds: release },
     },
-    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
+    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, `${dir}/campaignScreen.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' }, query: {} }), res);
@@ -294,6 +294,13 @@ test('the route settles and releases before it reads, and answers starters, goal
   const order = [];
   const db = fakeDb({
     micro_task_offers: [
+      {
+        id: 'admantum:19670967', provider: 'admantum', offer_id: '19670967',
+        title: 'Ipsos iSay', category: 'surveys', status: 'live', estimated_minutes: 2,
+        description: 'Open the app, complete the registration process and complete 2 surveys successfully.',
+        requirements: 'Open the app, complete the registration process and complete 2 surveys successfully.',
+        payout_diamonds: 90, milestones: null, tracking_url: 'https://example.org/ipsos/[USER_ID]',
+      },
       {
         "id": "admantum:19670839",
         "title": "Fun Surveys",
@@ -341,8 +348,13 @@ test('the route settles and releases before it reads, and answers starters, goal
   assert.equal(res.statusCode, 200);
   // The club-wide "recently paid" read may run first; the player's own read may not.
   assert.ok(order.indexOf('settle') < order.indexOf('release') && order.lastIndexOf('ledger') > order.indexOf('release'), order.join());
-  assert.deepEqual(res.body.starters, ['offerwallgg:1783']);
-  assert.deepEqual(res.body.goal, { label: 'A Diamond Spins Entry', target: 25, have: 4, need: 21, offerIds: ['offerwallgg:1783'] });
+  for (const id of ['offerwallgg:1783', 'admantum:19670839']) {
+    assert.equal(res.body.offers.some(offer => offer.id === id), false, id);
+  }
+  // The only remaining partner survey requires registration and two surveys.
+  assert.equal(res.body.offers.find(o => o.id === 'admantum:19670967').effort, 'medium');
+  assert.deepEqual(res.body.starters, []);
+  assert.deepEqual(res.body.goal, { label: 'A Diamond Spins Entry', target: 25, have: 4, need: 21, offerIds: ['admantum:19670967'] });
   assert.deepEqual(res.body.recentPayouts, [{ name: 'ro***', diamonds: 10, at: hoursAgo(1) }]);
   assert.deepEqual([res.body.saved, res.body.savedKnown], [[`${P}:2`], true]);
   // One read a table, whatever the number of offers.

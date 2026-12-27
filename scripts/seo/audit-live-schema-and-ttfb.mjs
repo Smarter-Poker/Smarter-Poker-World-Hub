@@ -36,6 +36,8 @@ export const CANARY_URLS = [
   '/hub/home-games/in',
   '/hub/home-games/host-guide',
   '/club-commander/home-game-partners',
+  '/club-commander/home-game-templates',
+  '/club-commander/bar-poker-league-software',
   '/features/home-poker-games',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',

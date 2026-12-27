@@ -12,13 +12,14 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../../../../src/lib/supabase';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import TournamentStoryCard from '../../../../../src/components/social/TournamentStoryCard';
-import { Trophy, Users, Loader2, CheckCircle2, ChevronLeft, Coins, TrendingUp, Hash, Bell, Share2, Camera } from 'lucide-react';
+import { Trophy, Users, Loader2, CheckCircle2, ChevronLeft, Coins, TrendingUp, Hash, Bell, Share2, Camera, ShieldCheck } from 'lucide-react';
 import useTournamentRealtime from '../../../../../src/hooks/useTournamentRealtime';
 import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
+import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -30,6 +31,7 @@ export default function MyTournamentStatus() {
     const router = useRouter();
     const { id } = router.query;
     const { user: authUser, checking: authChecking } = useRequireAuth(`/hub/commander/tournament/${id}/my-status`);
+    const authUserId = authUser?.id || null;
     useTrainingBus('tournament-my-status');
     const [tournament, setTournament] = useState(null);
     const [myEntry, setMyEntry] = useState(null);
@@ -48,9 +50,10 @@ export default function MyTournamentStatus() {
     const [sharingStory, setSharingStory] = useState(false);
     const [storyShared, setStoryShared] = useState(false);
     const [showStoryPreview, setShowStoryPreview] = useState(false);
+    const [stakingSplits, setStakingSplits] = useState(null);
 
     const fetchData = useCallback(async () => {
-        if (!id || !authUser) return;
+        if (!id || !authUserId) return;
         try {
 
             // Fetch all data directly from Supabase (tournament APIs require staff auth)
@@ -68,7 +71,7 @@ export default function MyTournamentStatus() {
                     .from('commander_tournament_entries')
                     .select('*')
                     .eq('tournament_id', id)
-                    .eq('player_id', authUser.id)
+                    .eq('player_id', authUserId)
                     .neq('status', 'cancelled')
                     .order('registered_at', { ascending: false, nullsFirst: false })
                     .limit(1)
@@ -128,9 +131,14 @@ export default function MyTournamentStatus() {
             try {
                 const token = getAccessToken();
                 if (token) {
-                    const res = await fetch(`/api/commander/tournaments/${id}/my-chips`, {
-                        headers: { Authorization: `Bearer ${token}` }
-                    });
+                    const [res, stakingRes] = await Promise.all([
+                        fetch(`/api/commander/tournaments/${id}/my-chips`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        }).catch(() => ({ ok: false })),
+                        fetch(`/api/commander/tournaments/${encodeURIComponent(id)}/staking-splits`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        }).catch(() => ({ ok: false })),
+                    ]);
                     if (res.ok) {
                         const json = await res.json();
                         if (json?.success) {
@@ -138,6 +146,43 @@ export default function MyTournamentStatus() {
                             position = json.data?.queue_position ?? null;
                             ahead = json.data?.alternates_ahead ?? null;
                         }
+                    }
+                    if (stakingRes.ok) {
+                        const sJson = await stakingRes.json().catch(() => null);
+                        const root = sJson?.data && typeof sJson.data === 'object' ? sJson.data : sJson;
+                        const rawSplits = Array.isArray(root?.splits)
+                            ? root.splits
+                            : Array.isArray(root?.backers)
+                                ? root.backers
+                                : Array.isArray(root?.shares)
+                                    ? root.shares
+                                    : Array.isArray(root?.staking_splits)
+                                        ? root.staking_splits
+                                        : [];
+                        if (rawSplits.length > 0) {
+                            const normalized = rawSplits.map((item, idx) => ({
+                                id: item?.id || `split-${idx}`,
+                                backer_name: String(item?.backer_name || item?.investor_name || item?.display_name || 'Verified Backer').replace(/\u2014/g, '-'),
+                                share_pct: Number(item?.share_pct ?? item?.percentage ?? 0) || 0,
+                                markup: Number(item?.markup ?? 1) || 1,
+                                payout_amount: item?.payout_amount ?? item?.estimated_payout ?? null,
+                                status: String(item?.status || 'verified').toLowerCase(),
+                            }));
+                            const soldPct = Number(root?.total_sold_pct ?? root?.sold_pct)
+                                || normalized.reduce((acc, s) => acc + s.share_pct, 0);
+                            const retainedPct = Number(root?.player_retained_pct ?? root?.retained_pct)
+                                || Math.max(0, Number((100 - soldPct).toFixed(2)));
+                            setStakingSplits({
+                                splits: normalized,
+                                total_sold_pct: Number(soldPct.toFixed(2)),
+                                player_retained_pct: Number(retainedPct.toFixed(2)),
+                                escrow_verified: root?.escrow_verified !== false,
+                            });
+                        } else {
+                            setStakingSplits(null);
+                        }
+                    } else {
+                        setStakingSplits(null);
                     }
                 }
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
@@ -157,7 +202,7 @@ export default function MyTournamentStatus() {
             }
         } catch (err) { console.warn(err); setError('Failed To Load Tournament Data'); }
         finally { setLoading(false); }
-    }, [id, authUser]);
+    }, [id, authUserId]);
 
     useEffect(() => { if (authChecking) return; let active = true; fetchData(); return () => { active = false; }; }, [fetchData, authChecking]);
     // PERF 2026-08-24: a raw channel used to live here subscribing to
@@ -627,6 +672,71 @@ export default function MyTournamentStatus() {
                         )}
                     </>
                 )}
+
+                {/* Verified Tournament Staking & Action-Selling Splits (#16) */}
+                {stakingSplits?.splits?.length > 0 && (
+                    <section
+                        data-testid="tournament-staking-splits-card"
+                        aria-labelledby="tournament-staking-splits-heading"
+                        className="mx-4 mt-4 bg-[#0A1829] border border-[#445E77] rounded-2xl overflow-hidden"
+                    >
+                        <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                                <ShieldCheck className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
+                                <h2 id="tournament-staking-splits-heading" className="text-sm font-bold text-[#F2F7FF]">
+                                    Verified Tournament Staking Splits
+                                </h2>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
+                                <span className="px-2 py-0.5 rounded-full bg-[#0C55C0]/30 border border-[#86DAFF]/50 text-[#86DAFF]">
+                                    {`Retained ${stakingSplits.player_retained_pct}%`}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981]">
+                                    {`Sold ${stakingSplits.total_sold_pct}%`}
+                                </span>
+                            </div>
+                        </div>
+                        <div className="p-4 space-y-2">
+                            {stakingSplits.splits.map((sp) => (
+                                <div
+                                    key={sp.id}
+                                    data-testid={`staking-split-row-${sp.id}`}
+                                    className="px-3 py-2.5 rounded-xl bg-[#040D18] border border-[#2A4560] flex items-center justify-between gap-3"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-[#F2F7FF] truncate">
+                                            {sp.backer_name}
+                                        </p>
+                                        <p className="text-[11px] text-[#9FB3C8]">
+                                            {`${sp.share_pct}% Share · ${sp.markup.toFixed(2)}x Markup`}
+                                        </p>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                        {sp.payout_amount != null && Number(sp.payout_amount) > 0 ? (
+                                            <p className="text-sm font-bold text-[#10B981] tabular-nums">
+                                                {`$${Number(sp.payout_amount).toLocaleString('en-US')}`}
+                                            </p>
+                                        ) : (
+                                            <span className="px-2 py-0.5 rounded bg-[#132A42] border border-[#445E77] text-[11px] font-semibold text-[#BDD0E2]">
+                                                Cage Escrow Verified
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                            <p className="text-[11px] text-[#9FB3C8] pt-1">
+                                Cage Payouts And W-2G Tax Allocations Settle Directly Per Verified Share Split
+                            </p>
+                        </div>
+                    </section>
+                )}
+
+                {/* Live Tournament Media Blog & Public Chip-Count Leaderboard (#7) */}
+                <TournamentLiveMediaCard
+                    tournamentId={id}
+                    tournamentName={t.name}
+                    className="mx-4 mt-4"
+                />
 
                 {/* Branding */}
                 <div className="mt-8 text-center">
