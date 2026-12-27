@@ -15,3 +15,7 @@ Order: this first, then Club Arena's migration `a_free_month_that_ends_shows_the
 Until that is installed nothing is due and nothing changes.
 
 Two copy laws list the title as what it is, the status of a term the member already held, not an offer.
+
+The low chips PostgreSQL suite (`scripts/qualify-low-chips-pg17.mjs`) stopped this release once: it guessed its
+port from its process number, and that port already belonged to another suite. It now asks the system for a
+free one, like the other suites.
