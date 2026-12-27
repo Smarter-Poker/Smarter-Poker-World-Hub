@@ -75,6 +75,8 @@ export default function MicroTaskReconciliationPage() {
           <a href="/admin/micro-task-revenue">Owner Revenue</a>
           {' · '}
           <a href="/admin/micro-task-postback-health">Postback Health</a>
+          {' · '}
+          <a href="/admin/micro-task-owner-ops">Owner Operations</a>
         </p>
         <label>
           Month
