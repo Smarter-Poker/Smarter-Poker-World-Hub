@@ -3331,6 +3331,12 @@
       "sha256": "0145a0eee238d2676b996d8a906b469c48a77689f7b729eb93c7693e4fcee4e9",
       "installedVersion": "20261227180357",
       "installedName": "micro_task_set_partner_kill"
+    },
+    {
+      "path": "supabase/migrations/20261227192608_club_page_posts_realtime.sql",
+      "sha256": "e9cf65f9e6adf76cd258b27b16212ca676f7d2cf093f16767749464b3d03d159",
+      "installedVersion": "20261227192608",
+      "installedName": "club_page_posts_realtime"
     }
   ]
 }
