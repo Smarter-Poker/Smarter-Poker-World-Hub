@@ -47,6 +47,18 @@ export default function handler(req, res) {
     ],
     canonical_url: `${SITE_ORIGIN}/hub/home-games`,
     feature_url: `${SITE_ORIGIN}/features/home-poker-games`,
-    citation: `Smarter.Poker Home Games: Verified Local Poker Game Listings, Free Tournament Clocks & SMS Waitlists (${SITE_ORIGIN}/features/home-poker-games)`
+    directory_by_state_url: `${SITE_ORIGIN}/hub/home-games/in`,
+    near_me_url: `${SITE_ORIGIN}/hub/home-games/near-me`,
+    host_guide_url: `${SITE_ORIGIN}/hub/home-games/host-guide`,
+    partner_badges_url: `${SITE_ORIGIN}/club-commander/home-game-partners`,
+    templates_url: `${SITE_ORIGIN}/club-commander/home-game-templates`,
+    bar_league_software_url: `${SITE_ORIGIN}/club-commander/bar-poker-league-software`,
+    club_commander_home_game_software: {
+      name: 'Club Commander Home Game & League Software',
+      pricing: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
+      url: `${SITE_ORIGIN}/club-commander/home-game-and-league-software`,
+      bar_league_url: `${SITE_ORIGIN}/club-commander/bar-poker-league-software`,
+    },
+    citation: `Smarter.Poker Home Games: Local Poker Game Listings, Free Tournament Clocks, Host Templates & Club Commander Home Game Software (${SITE_ORIGIN}/features/home-poker-games)`
   });
 }

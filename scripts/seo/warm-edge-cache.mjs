@@ -60,6 +60,7 @@ export const PRIORITY_EDGE_URLS = [
   '/hub/home-games/host-guide',
   '/club-commander/home-game-partners',
   '/club-commander/home-game-templates',
+  '/club-commander/bar-poker-league-software',
   '/features/home-poker-games',
   '/compare/best-poker-home-game-apps',
   '/compare/smarter-poker-vs-chips-of-fury',
