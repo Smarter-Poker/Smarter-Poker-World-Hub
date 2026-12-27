@@ -259,8 +259,8 @@ test('P4-22: normalizeStakingSplitsPayload parses both share_bps/payout_share_ce
   assert.equal(pctParsed.total_sold_pct, 20);
   assert.equal(pctParsed.player_retained_pct, 80);
 
-  // Canonical /hub/commander/tournament/[id]/index.js verification
-  const overviewSrc = read('pages/hub/commander/tournament/[id]/index.js');
+  // Canonical /hub/commander/tournament-hub.js verification (static route preserving Vercel 1950 route budget)
+  const overviewSrc = read('pages/hub/commander/tournament-hub.js');
   assert.match(overviewSrc, /<CommanderPageShell>/);
   assert.match(overviewSrc, /TournamentOverviewPage\.getLayout = commanderPageLayout;/);
   assert.match(overviewSrc, /Live Clock/);
@@ -700,7 +700,7 @@ test('P4-28: index.js renders 12-tile Next <Link> launcher with zero raw venue <
   // Rule 0: zero em-dashes or en-dashes across all touched files
   const touchedFiles = [
     ...localizedPages,
-    'pages/hub/commander/tournament/[id]/index.js',
+    'pages/hub/commander/tournament-hub.js',
     'pages/hub/commander/faq.js',
     'pages/hub/commander/rewards/index.js',
     'pages/hub/commander/profile/index.js',

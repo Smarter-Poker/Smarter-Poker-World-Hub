@@ -1,6 +1,6 @@
 /**
  * Canonical Tournament Overview Hub (`P4-22`)
- * `/hub/commander/tournament/[id]`
+ * `/hub/commander/tournament-hub`
  *
  * Prevents 404s on `/hub/commander/tournament/<id>` and connects players to
  * Live Clock, My Tournament Status & Staking, Register / Check-In, Live Media &
@@ -22,12 +22,12 @@ import {
   Users,
   DollarSign,
 } from 'lucide-react';
-import SEOHead from '../../../../../src/components/seo/SEOHead';
-import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
-import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
-import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
-import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
-import { getAccessToken } from '../../../../../src/lib/authUtils';
+import SEOHead from '../../../src/components/seo/SEOHead';
+import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import TournamentLiveMediaCard from '../../../src/components/commander/player/TournamentLiveMediaCard';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
+import { getAccessToken } from '../../../src/lib/authUtils';
 
 function sanitizeAscii(value) {
   return String(value ?? '').replace(/[\u2012\u2013\u2014\u2015]/g, '-').trim();

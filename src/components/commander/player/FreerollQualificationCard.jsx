@@ -183,7 +183,7 @@ export default function FreerollQualificationCard({ className = '' }) {
             ? `${fr.current_value} / ${fr.target_value} ${unitLabel}`
             : `${fr.current_value} ${unitLabel} Logged`;
           const targetHref = fr.tournament_id
-            ? `/hub/commander/tournament/${encodeURIComponent(String(fr.tournament_id))}`
+            ? `/hub/commander/tournament-hub?id=${encodeURIComponent(String(fr.tournament_id))}`
             : '/hub/commander/tournaments';
 
           return (
