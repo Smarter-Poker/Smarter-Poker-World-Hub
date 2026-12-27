@@ -7,12 +7,12 @@
 #
 # Files must already be edited in your local working tree. Script copies
 # their current content into a fresh worktree off origin/main, commits ONLY
-# those paths, opens a PR, and squash-merges.
+# those paths, opens a PR, and arms GitHub's own squash merge.
 #
 # Required env (one of):
 #   GITHUB_TOKEN | GH_TOKEN — PAT with repo + admin scope
 #
-# Exit codes: 0=landed, 1=push/merge failed, 2=env/arg error.
+# Exit codes: 0=pushed with the merge armed, 1=push/arming failed, 2=env/arg error.
 
 set -euo pipefail
 
@@ -103,29 +103,15 @@ if [[ -z "$PR_NUM" ]]; then
 fi
 echo "[agent-push] PR #$PR_NUM"
 
-for i in $(seq 1 30); do
-  sleep 3
-  STATUS_RESP="$(curl -sS "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/pulls/${PR_NUM}" -H "Authorization: Bearer ${TOKEN}")"
-  MS="$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).mergeable_state||'')}catch(e){}" <<<"$STATUS_RESP")"
-  if [[ "$MS" == "clean" || "$MS" == "unstable" ]]; then echo "[agent-push] mergeable_state=$MS"; break; fi
-done
-
-MERGE_RESP="$(curl -sS -X PUT "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/pulls/${PR_NUM}/merge" \
-  -H "Authorization: Bearer ${TOKEN}" -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2022-11-28" \
-  -d "{\"merge_method\":\"squash\",\"commit_title\":\"$PR_TITLE (#${PR_NUM})\"}")"
-MERGED="$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).merged||'')}catch(e){}" <<<"$MERGE_RESP")"
-if [[ "$MERGED" != "true" ]]; then
-  echo "[agent-push] merge failed:" >&2; echo "$MERGE_RESP" >&2
-  echo "  PR is open at https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${PR_NUM}" >&2
-  echo "  If branch protection regressed: node scripts/check-branch-protection.mjs --fix" >&2
+# GitHub merges the pull request the moment its required checks pass
+# (PUBLISHING.md). This used to look for 90 seconds and then try to merge, which
+# the ten minutes of checks always refused (2026-12-26).
+# A fine-grained token may push but not arm, so gh's own login is asked too.
+arm() { "$@" gh pr merge "$PR_NUM" --repo "${REPO_OWNER}/${REPO_NAME}" --squash --auto; }
+if ! arm env GH_TOKEN="$TOKEN" && ! arm env -u GH_TOKEN -u GITHUB_TOKEN; then
+  echo "[agent-push] the merge was not armed. PR is open at https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${PR_NUM}" >&2
+  echo "  Arm it with: gh pr merge ${PR_NUM} --squash --auto" >&2
   exit 1
 fi
-MERGE_SHA="$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).sha||"")}catch(e){}' <<<"$MERGE_RESP")"
-if [[ -z "$MERGE_SHA" ]]; then
-  echo "[agent-push] merge succeeded but the response did not include a merge SHA" >&2
-  exit 1
-fi
-echo "[agent-push] merged $MERGE_SHA"
-curl -sS -X DELETE "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/refs/heads/${BRANCH}" -H "Authorization: Bearer ${TOKEN}" >/dev/null || true
+echo "[agent-push] merge armed: read back that #$PR_NUM merged, then verify it live (PUBLISHING.md)"
 echo "[agent-push] DONE"

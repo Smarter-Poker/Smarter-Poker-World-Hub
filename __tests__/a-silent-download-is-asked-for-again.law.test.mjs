@@ -111,7 +111,7 @@ const DECIDES = [
     'supabase-invariants.yml',
     'undefined-identifier-guard.yml',
 ];
-const REQUIRED = ['No Conflict Markers', 'No New Undefined Identifiers', 'Audit-marker registry vs. tree', 'U4.2: No phantom tables', 'U4.3: Scheduled jobs actually succeed',
+const REQUIRED = ['No Conflict Markers', 'No New Undefined Identifiers', 'Audit-marker registry vs. tree', 'U4.2: No phantom tables', 'U4.3: Scheduled jobs actually succeed', 'U4.4: Policy functions are executable',
     'TypeScript Check', 'Pre-Deploy Safety Checks', 'Top bars own their safe-area inset', 'Required browser gates'];
 
 test('every job behind a required check asks again for a download that did not finish', () => {

@@ -64,6 +64,7 @@ jobs:
     # the same tree. Club Arena made the same call on 2026-08-23.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 12
     steps:
       # Two commits: the comparison needs main as it was before this change.
       - name: Checkout
@@ -82,6 +83,7 @@ jobs:
           fetch-depth: 2
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        timeout-minutes: 3
         with:
           node-version: '20'
 
@@ -104,36 +106,43 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
     steps:
+      # Two commits: the change against main as it was before it. Until
+      # 2026-12-26 this took every commit of all 541 branches (3.6 GB, 78
+      # seconds, and on #4921 it hung past both limits below) for one diff.
       - name: Checkout
         id: source
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
       - name: Check out once more when the first try did not finish
         if: steps.source.outcome != 'success'
         timeout-minutes: 5
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        timeout-minutes: 3
         with:
           node-version: '20'
 
       - name: New tables declare explicit access without Supabase defaults
         env:
-          TABLE_ACCESS_BASE: ${{ github.event.pull_request.base.sha }}
+          # The checkout is this change merged into main; its first parent is main.
+          TABLE_ACCESS_BASE: HEAD^1
         run: |
           node --test __tests__/explicit-table-access.test.mjs __tests__/public-rpc-names-do-not-trip-orphaned-checks.law.test.mjs
           node scripts/ci/check-explicit-table-access.mjs
 
       - name: Install PostgreSQL 17 from the signed PGDG source only
+        timeout-minutes: 4
         run: |
           set -euo pipefail
           pg_sources="$(mktemp -d "$RUNNER_TEMP/ca-postgres-apt.XXXXXX")"
@@ -154,6 +163,7 @@ jobs:
           printf 'create_main_cluster = false\n' | sudo tee /etc/postgresql-common/createcluster.conf >/dev/null
           sudo apt-get "${pg_apt[@]}" install -y --no-install-recommends postgresql-17
       - name: Verify crash-log access on isolated PostgreSQL without default grants
+        timeout-minutes: 4
         run: |
           PG_BIN=/usr/lib/postgresql/17/bin python3 scripts/ci/test-explicit-crash-log-access.py
           PG_BIN=/usr/lib/postgresql/17/bin python3 scripts/ci/test-explicit-direct-caller-access.py
@@ -198,6 +208,7 @@ jobs:
     # the same tree. Club Arena made the same call on 2026-08-23.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 12
     steps:
       - name: Checkout
         id: source
@@ -211,6 +222,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        timeout-minutes: 3
         with:
           node-version: '20'
 
