@@ -30,6 +30,7 @@ import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
 import { catalogHideReason } from '../campaignScreen.mjs';
+import { runBigOfferAlerts } from '../bigOfferAlerts.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
 export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
@@ -619,6 +620,10 @@ export async function runMicroTaskSync({
     payoutBoosts: upserts.filter((row) => row.payout_boosted_at === now.toISOString()).length,
     referralSweep,
     heldRewards: { released: holds.released.length, failed: holds.failed },
+    bigOfferAlerts: await runBigOfferAlerts(supabase, {
+      notify: async (db, args) => (await import('../../notify.js')).notify(db, args),
+      now,
+    }).catch((error) => ({ ok: false, error: error?.message || 'big_offer_alerts_failed' })),
   };
 }
 

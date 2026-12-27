@@ -97,13 +97,14 @@ test('a payment taken back never pays the streak bonuses again', async () => {
     paid.add(ref);
     return { data: { success: true, awarded: 1 }, error: null };
   } });
-  assert.equal((await payStreakBonuses(db, { userId: USER, now: now - DAY })).length, 2);
+  assert.equal((await payStreakBonuses(db, { userId: USER, now: now - DAY })).length, 3);
   for (const day of [0, 3]) {
     rows[day].status = 'reversed';
     rows.push({ user_id: USER, kind: 'credit', status: 'credited', created_at: new Date(now).toISOString() });
-    assert.deepEqual(await payStreakBonuses(db, { userId: USER, now }), [], `day ${day + 1} taken back`);
+    const again = await payStreakBonuses(db, { userId: USER, now });
+    assert.equal(again.some((row) => row.actionKey === 'micro_task_streak_3' || row.actionKey === 'micro_task_streak_7'), false, `day ${day + 1} taken back`);
   }
-  assert.equal(paid.size, 2);
+  assert.equal([...paid].filter((ref) => ref.includes('micro_task_streak_3') || ref.includes('micro_task_streak_7')).length, 2);
 });
 
 test('whether a task repeats is ours to say, never the request', async () => {

@@ -22,6 +22,7 @@ import {
     eventToTypeKey, pushTypeAllowed, phonePushOff,
     legacyPrefAllowed, LEGACY_PREF_COLUMNS,
     choseQuietHours, isQuietNow, isUrgentType, isDiagnosticEvent,
+    OPT_IN_PUSH_TYPES,
 } from './push-prefs.js';
 export { HELD_UNTIL_MORNING_EVENTS } from './push-prefs.js';
 // Extension is REQUIRED, not stylistic. webpack resolves either form, but raw
@@ -83,6 +84,8 @@ export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = 
     const topic = attentionTopic(key);
     if (topic && unavailable) return { allowed: false, reason:'preferences_unavailable' };
     if (!prefs) {
+        // High-pay alerts stay off until the player turns the switch on.
+        if (OPT_IN_PUSH_TYPES.has(key)) return { allowed: false, reason: `type_opt_in:${key}` };
         // No new-style row, but a legacy opt-out must still be honoured.
         if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
         // A failed read is not "never chose": it silences nobody.
@@ -205,7 +208,7 @@ export default { loadGateContext, gateDecision, needsDailyCount, countSentToday,
 function attentionTopic(key) {
     if (['like','comment','new_follow','friend_request','friend_accept','mention'].includes(key)) return 'social';
     if (['live','video_library_upload'].includes(key)) return 'streams';
-    if (['academy_reminder','micro_task_reminder','personal_assistant_review_due','personal_assistant_weekly_digest','daily_challenge','nightly_invites'].includes(key)) return 'reminders';
+    if (['academy_reminder','micro_task_reminder','micro_task_big_offer','personal_assistant_review_due','personal_assistant_weekly_digest','daily_challenge','nightly_invites'].includes(key)) return 'reminders';
     return null;
 }
 

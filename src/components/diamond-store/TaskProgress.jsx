@@ -12,6 +12,8 @@ export function InProgressTasks({ items, message, claimingId, onContinue, onClai
         <article key={item.id} className={styles.row}>
           <h3>{item.title}</h3>
           {item.payoutDiamonds > 0 ? <p className={styles.diamonds}>{item.payoutDiamonds.toLocaleString()} Diamonds</p> : null}
+          {item.creditedDiamonds > 0 ? <p>Credited {item.creditedDiamonds.toLocaleString()} Diamonds</p> : <p>Credited 0 Diamonds</p>}
+          {item.timeLeftWords ? <p>{item.timeLeftWords}</p> : <p className={styles.muted}>No Deadline Listed</p>}
           {item.stageNote ? <p>{item.stageNote}</p> : null}
           <TaskGoals milestones={item.milestones} />
           {item.stage === 'held' ? null : (

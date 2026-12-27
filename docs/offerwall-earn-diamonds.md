@@ -38,6 +38,10 @@ A star rating is the average of `micro_task_player_ratings`, and only a player w
 
 `estimatedMinutes` is the partner's number, or the measured median, or `null`. Screens show no time for `null`, and it sorts last by time.
 
+## Progress, alerts and streak
+
+A started task shows its reachable milestones, Diamonds already credited, and time left only when the partner published a day window. High-pay alerts stay off until the player turns on High Pay Task Alerts. The streak pays 5 Diamonds from day 2 of consecutive verified credits (cap 5 a day, 35 in seven days), plus the existing 50 at 3 days and 150 at 7 days. Amounts and caps live in `src/lib/offerwall/streakBonus.mjs`.
+
 ## Postback URLs
 
 | Provider | Postback URL |

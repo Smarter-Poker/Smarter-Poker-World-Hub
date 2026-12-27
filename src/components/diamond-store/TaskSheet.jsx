@@ -166,6 +166,8 @@ export default function TaskSheet({
             <p className={styles.notice}>
               {inProgress.stageNote || 'Waiting For The Partner To Confirm'}
               {inProgress.claimSubmitted ? '. We Have Your Missing Diamonds Report' : ''}
+              {inProgress.creditedDiamonds > 0 ? ` Credited ${inProgress.creditedDiamonds.toLocaleString()} Diamonds.` : ''}
+              {inProgress.timeLeftWords ? ` ${inProgress.timeLeftWords}.` : ''}
             </p>
           ) : null}
           <TaskGoals milestones={offer.milestones} />

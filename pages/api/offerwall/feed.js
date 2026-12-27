@@ -39,6 +39,7 @@ import { settleUnfinishedFor } from '../../../src/lib/offerwall/postbackInbox.mj
 import { readSavedTasks } from '../../../src/lib/offerwall/savedTasks.mjs';
 import { publishableTask } from '../../../src/lib/offerwall/campaignScreen.mjs';
 import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
+import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -287,6 +288,7 @@ export default async function handler(req, res) {
     // An unread list is not an empty one: a page keeps what it holds.
     savedKnown: saved !== null,
     streak: feed.streak,
+    bigOfferOptIn: await readBigOfferOptIn(supabase, stableId),
     referralProgress: feed.referralProgress,
     anomalies: feed.anomalies,
     failures: feed.failures,
