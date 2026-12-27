@@ -725,7 +725,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Instead, use one standardized open size for your entire range in each environment, and add 1BB for every limper already in the pot:',
         ],
         bullets: [
-          'Online / Club Arena 6-Max Standard: Open to 2.5BB outside the blinds. From the small blind, open to 3BB to give the big blind a higher price.',
+          'Online / Club Arena 6-Max Standard: Open to 2.5BB from every seat outside the blinds. From the small blind, use 3BB.',
           'Live Cash Game Standard (blinds of 1 and 2 or 1 and 3): 3BB to 4BB (for example, 9 to 12 chips with blinds of 1 and 3) when folded to you, because live players usually call much wider than online players. Some live games open even larger; watch what the table calls before going bigger.',
           'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus 1BB extra if you are out of position). Example: with blinds of 1 and 2 and two limpers (2 chips each), raise to 10 to 12 chips (6 to 8 base plus 4 for two limpers), or 12 to 14 chips with the extra 2 chips when out of position.',
         ],

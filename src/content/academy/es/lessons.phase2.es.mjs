@@ -1083,7 +1083,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Además de tu buy-in, cuenta con dos gastos. La sala cobra rake (la comisión de la casa), que conociste en el Curso 2.1. En muchas salas no se cobra nada cuando una mano termina antes del flop, y la comisión sale de los botes más grandes, hasta el tope anunciado. Algunas salas cobran por tiempo en su lugar. En muchas salas de Estados Unidos, los ganadores también le dan propina al crupier, como se explica en “Mantén el juego en marcha”. Las dos cosas salen de tus fichas, así que inclúyelas en tu presupuesto.',
         ],
         bullets: [
-          'Edad e identificación con foto: el póker con dinero real es solo para adultos. La edad mínima depende del lugar y del establecimiento. Revisa la ley local y los requisitos de la sala antes de ir. Las salas suelen pedir identificación con foto en la entrada y cuando compras o cambias fichas.',
+          'Edad e identificación con foto: el póker con dinero real es solo para adultos. Tener 18 años no basta si la sala exige 21. Revisa la ley local y los requisitos de la sala antes de ir. Las salas suelen pedir identificación con foto en la entrada y cuando compras o cambias fichas.',
           'Una chaqueta ligera: las salas de póker suelen estar frescas.',
           'Una cantidad fija que puedas permitirte cómodamente y tratar como entretenimiento. Nunca lleves dinero que necesitas para la renta o las cuentas.',
           'Preguntas: está bien decir en el mostrador “Es mi primera vez aquí. ¿Dónde consigo fichas?”. El personal está acostumbrado a ayudar a los recién llegados.',
@@ -1380,7 +1380,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Repasa la Fase 2 en el orden en que la vas a encontrar en una sala de póker real. Ensaya cada paso primero en una mesa con créditos de juego, para que el día de la visita te resulte familiar.',
         ],
         bullets: [
-          'Antes de ir: asegúrate de cumplir la edad mínima de la sala y la que exige la ley local y lleva identificación con foto; luego comprueba que el juego sea No-Limit Hold’em, las ciegas, el buy-in mínimo y máximo y la lista de espera.',
+          'Antes de ir, consulta la ley local y la edad mínima de la sala. Si alguna exige 21 años, tener 18 no basta. Lleva identificación con foto. Confirma que sea No-Limit Hold’em y revisa las ciegas, los límites de entrada y la lista de espera.',
           'Al llegar: regístrate en el mostrador, compra fichas y espera a la ciega grande.',
           'En cada turno: espera tu turno, di tu acción y la cantidad, y luego mueve tus fichas en un solo movimiento.',
           'En cada mano: mantén una ficha sobre tus cartas y, en el showdown, pon las dos cartas en la mesa y deja que hablen.',

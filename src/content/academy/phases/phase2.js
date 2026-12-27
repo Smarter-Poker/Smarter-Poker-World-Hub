@@ -1010,7 +1010,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Besides your buy-in, expect two costs. The room takes rake, which you met in Course 2.1. In many rooms nothing is taken when a hand ends before the flop, and the fee comes out of larger pots, up to the posted cap. Some rooms charge for time instead. In many US rooms, winners also tip the dealer, as described in “Keep the Game Moving.” Both come out of your chips, so include them in your budget.',
         ],
         bullets: [
-          'Age and photo ID: real-money poker is for adults only. Minimum ages depend on the location and venue. Check the local law and the room’s own age requirement before visiting. Rooms usually ask for photo ID at entry and when you buy or cash chips.',
+          'Age and photo ID: real-money poker is for adults only. Being 18 does not qualify you at a room that requires you to be 21. Check the local law and the room’s own age requirement before visiting. Rooms usually ask for photo ID at entry and when you buy or cash chips.',
           'A light jacket: cardrooms are often kept cool.',
           'A set amount you can comfortably afford to treat as entertainment. Never bring money you need for rent or bills.',
           'Questions: it is fine to tell the desk, “This is my first time here. Where do I get chips?” Staff are used to helping newcomers.',
@@ -1293,7 +1293,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Run through Phase 2 in the order you will meet it at a real cardroom. Rehearse each step at a play-credit table first, so it feels familiar on the day.',
         ],
         bullets: [
-          'Before you go: make sure you meet the room’s minimum age and the legal minimum where you will play and pack photo ID, then check the game is No-Limit Hold’em, the blinds, the minimum and maximum buy-in and the waiting list.',
+          'Before you go, check the local law and the room’s minimum age. If either requires 21, being 18 is insufficient. Bring photo ID. Confirm the game is No-Limit Hold’em and check the blinds, buy-in limits and waiting list.',
           'Arrive: check in at the desk, buy chips and wait for the big blind.',
           'Each turn: wait for your turn, say your action and amount, then move your chips in one motion.',
           'Each hand: keep a chip on your cards, and at showdown table both cards and let them speak.',
