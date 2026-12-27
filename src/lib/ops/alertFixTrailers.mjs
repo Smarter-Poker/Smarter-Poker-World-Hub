@@ -162,13 +162,19 @@ export async function reconcileDeployedAlertFixes({
     throw new Error('Supabase client is required to reconcile operational_alert_events');
   }
 
-  const { data: rows, error: readError } = await supabase
-    .from('operational_alert_events')
-    .select('id, status, investigation_status, investigation')
-    .in('id', alertIds);
+  const rows = [];
+  const BATCH_SIZE = 100;
+  for (let offset = 0; offset < alertIds.length; offset += BATCH_SIZE) {
+    const batch = alertIds.slice(offset, offset + BATCH_SIZE);
+    const { data: batchRows, error: readError } = await supabase
+      .from('operational_alert_events')
+      .select('id, status, investigation_status, investigation')
+      .in('id', batch);
 
-  if (readError) {
-    throw new Error(`Failed reading operational_alert_events: ${readError.message || readError}`);
+    if (readError) {
+      throw new Error(`Failed reading operational_alert_events: ${readError.message || readError}`);
+    }
+    if (Array.isArray(batchRows)) rows.push(...batchRows);
   }
 
   const foundById = new Map((Array.isArray(rows) ? rows : []).map((r) => [Number(r.id), r]));
