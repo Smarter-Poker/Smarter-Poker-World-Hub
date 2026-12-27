@@ -574,6 +574,10 @@ export const STATIC_PAGES = [
   { path: '/club-commander/home-game-partners', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/home-game-templates', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/bar-poker-league-software', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/charity-poker-tournament-software', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/home-game-qr-poster', priority: '0.8', changefreq: 'weekly' },
+  { path: '/es/juegos-poker-caseros', priority: '0.75', changefreq: 'weekly' },
+  { path: '/pt/jogos-poker-caseiros', priority: '0.75', changefreq: 'weekly' },
 ];
 
 export const GLOSSARY_PAGES = [
