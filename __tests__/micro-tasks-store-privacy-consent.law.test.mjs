@@ -95,6 +95,11 @@ test('feed, launch, start, privacy, export, and deletion stay wired', () => {
   assert.match(read('src/lib/offerwall/feed/aggregate.mjs'), /storeSafe \? 'store' : 'web'/);
   assert.match(read('pages/terms.js'), /Survey Matching/);
   assert.match(read('pages/terms.js'), /We Never Sell This Data/);
+  assert.match(read('pages/terms.js'), /Account ID/);
+  assert.match(read('pages/terms.js'), /href="\/diamonds-terms"/);
+  assert.doesNotMatch(read('pages/terms.js'), /Account Id/);
+  assert.doesNotMatch(read('pages/terms.js'), /iSay/);
+  assert.doesNotMatch(read('pages/terms.js'), /Are At \/diamonds-terms/);
   assert.match(read('pages/diamonds-terms.js'), /DIAMONDS_TERMS_SECTIONS/);
   assert.match(read('pages/api/account/export-data.js'), /buildPlayerDataExport/);
   assert.match(read('pages/hub/settings.js'), /\/api\/account\/export-data/);
