@@ -4,7 +4,7 @@ import SmarterConversionCta from '../../../../../src/components/seo/SmarterConve
 import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterLocalGeoActionBar';
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
-import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { firstThatFits, roomsDescription } from '../../../../../src/lib/seo/titleFit';
 import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
 import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
@@ -91,7 +91,7 @@ function PokerStatePage({ state, venueStats: _venueStats, ...props }) {
         `Poker Rooms In ${state.code}`,
       ])}
       description={props.locationIntro?.venueCount
-        ? `${props.locationIntro.venueCount} Poker Rooms In ${state.name}. ${((props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
+        ? roomsDescription({ count: props.locationIntro.venueCount, place: state.name, facts: props.locationIntro.games })
         : `Explore Casino Poker Rooms And Cardrooms Across ${state.name}, With Direct Venue Profiles, Room Details, Schedules, And Live Discovery Tools.`}
       canonical={venueLocationCanonical(state.code)}
       conversionCta={(

@@ -5,7 +5,7 @@ import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterL
 import { cityTitleToSlug, citySlugToTitle } from '../../../../../src/lib/home-games/locationUtils';
 import { fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
-import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { firstThatFits, roomsDescription } from '../../../../../src/lib/seo/titleFit';
 import { pokerNearMeLocationIntro } from '../../../../../src/lib/seo/pokerNearMeLocationIntro.mjs';
 import { nearbyStatesWithRooms } from '../../../../../src/lib/seo/nearbyPokerPlaces.mjs';
 import { findMajorMetro, majorMetroRooms } from '../../../../../src/lib/seo/majorMetroPages.mjs';
@@ -115,7 +115,12 @@ export default function PokerCityPage({ state, city, ...props }) {
         `${props.metroPage ? 'Poker Rooms Near' : 'Poker Rooms In'} ${city}`,
       ])}
       description={props.locationIntro?.venueCount
-        ? `${props.locationIntro.venueCount} Poker Rooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.code}. ${((props.locationIntro.stakes || []).slice(0, 3).join(', ') || (props.locationIntro.games || []).slice(0, 3).join(', ') || 'Open A Room Profile For Games, Hours And Directions')}.`
+        ? roomsDescription({
+          count: props.locationIntro.venueCount,
+          near: props.metroPage,
+          place: `${city}, ${state.code}`,
+          facts: props.locationIntro.stakes?.length ? props.locationIntro.stakes : props.locationIntro.games,
+        })
         : `Find Casino Poker Rooms And Cardrooms ${props.metroPage ? 'Near' : 'In'} ${city}, ${state.name}. Compare Venue Profiles, Schedules, Room Details, And Current Discovery Signals.`}
       canonical={venueLocationCanonical(state.code, city)}
       conversionCta={(

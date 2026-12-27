@@ -26,6 +26,7 @@ const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { frameSrcDirective: framePolicy } = require('./src/lib/security/frameHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
 const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
+const { compactRetiredWatchRedirects } = require('./src/lib/build/retiredWatchRedirectGroups');
 const { buildMergedPageRedirects } = require('./src/lib/seo/mergedPages');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
@@ -5095,6 +5096,11 @@ const nextConfig = {
     return rewritesConfig;
   },
 };
+
+// Vercel allows 2048 routes in total. The retired videos stay written one by one
+// in redirects() above; src/lib/build/retiredWatchRedirectGroups.js joins them.
+const everyRedirect = nextConfig.redirects;
+nextConfig.redirects = async () => compactRetiredWatchRedirects(await everyRedirect());
 
 // Keep the existing service-worker and cache policy, while gating next-pwa's
 // custom-worker ChildCompilationPlugin + GenerateSW setup strictly to the
