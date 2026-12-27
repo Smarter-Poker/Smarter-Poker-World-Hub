@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { commitMessages, evaluate } from './check-sensitive-paths-reviewed.mjs';
 
 const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url));
-/** Seconds of one worker that a push may spend on tests: about 30 seconds on two, 10 on six. */
+/** Seconds of one worker that a push may spend on tests: 24 to 41 seconds measured on two processors. */
 export const LIMIT = 60;
 /** One test slower than this would crowd out dozens. It is left to CI, unless the change edits it. */
 const SLOW = 5;

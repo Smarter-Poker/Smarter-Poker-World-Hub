@@ -129,7 +129,7 @@ were left to CI. A test that also fails without the change does not stop the pus
 **How much it catches.** Tried on days it had not learned from, it would have stopped 40 of 61 failed
 runs (66%): 11 of 18 on December 25, 24 of 32 on the 26th, 5 of 11 on the 27th. With no limit it would
 have been 58. Half as much time again would give 48. It used today's tests for those days, so the figure
-is an estimate. On seven merges replayed as they were it refused none.
+is an estimate. On three merges replayed as they were it refused none.
 
 `--learn` reads the lately refused from GitHub and `--time` measures the tests; both write
 `scripts/ci/first-try-record.json`. A push asks GitHub nothing. An old record only catches less.
