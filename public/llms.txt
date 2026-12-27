@@ -522,11 +522,11 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 ## Round 2 Discovery Pages
 
 - Poker Near Me Claim Or Update This Room: https://smarter.poker/hub/poker-near-me/claim-venue
-- Host A Game: https://smarter.poker/hub/home-games/host
-- Find Us On Smarter.Poker Widgets: https://smarter.poker/widgets
-- Public Poker Clubs: https://smarter.poker/club-commander/clubs
-- Club Commander Vs Spreadsheets And Group Chats: https://smarter.poker/club-commander/vs-spreadsheets-and-group-chats
-- Club Commander Pricing FAQ: https://smarter.poker/club-commander/pricing-faq
+- Host A Game: https://smarter.poker/hub/home-games/host-guide
+- Find Us On Smarter.Poker Widgets: https://smarter.poker/club-commander/badges
+- Public Poker Clubs: https://smarter.poker/features/private-poker-clubs
+- Club Commander Vs Spreadsheets And Group Chats: https://smarter.poker/club-commander/compare
+- Club Commander Pricing FAQ: https://smarter.poker/club-commander/pricing
 - Example State Directory: https://smarter.poker/hub/poker-near-me/in/nv
 - Example City Directory: https://smarter.poker/hub/poker-near-me/in/nv/las-vegas
 - Example Venue Profile: https://smarter.poker/hub/venues/2499

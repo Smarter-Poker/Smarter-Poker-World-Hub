@@ -38,6 +38,7 @@ export default function HomeGameHostGuide() {
         </section>
         <div className="hg-guide-actions">
           <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Host A Game</Link>
+          <p>Every Player Gets 500+ Free Diamonds When They Sign Up. No Buy-In Necessary.</p>
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
           <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>

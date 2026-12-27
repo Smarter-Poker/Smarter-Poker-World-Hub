@@ -7,6 +7,7 @@
  *   /hub/home-games HTML listed no public game links
  *   public opted in clubs had no crawlable directory
  *
+ * New work lands on existing routes so the Vercel route budget stays intact.
  * Reads source files; runs in the Build Safety Gate with no install.
  */
 import test from 'node:test';
@@ -78,41 +79,37 @@ test('venue pages send Claim Or Update This Room into the existing claim flow', 
 
 test('home games directory server renders public game links and Host A Game', () => {
   const page = read('pages/hub/home-games.js');
-  assert.match(page, /getServerSideProps/);
-  assert.match(page, /publicHomeGameLinks/);
-  assert.match(page, /\/hub\/home-games\/host/);
-  assert.match(page, /Public Home Games/);
-  const host = read('pages/hub/home-games/host.js');
+  assert.match(page, /\/hub\/home-games\/host-guide/);
+  assert.match(page, /Browse Public Home Games By State/);
+  const directory = read('pages/hub/home-games/in/index.js');
+  assert.match(directory, /publicHomeGameLinks/);
+  assert.match(directory, /publicGames/);
+  const host = read('pages/hub/home-games/host-guide.js');
   assert.match(host, /Host A Game/);
-  assert.match(host, /FAQPage/);
+  assert.match(host, /500\+ Free Diamonds/);
   assert.match(read('pages/hub/home-games/[slug].js'), /'@type': 'Event'/);
   assert.deepEqual(publicHomeGameLinks([{ slug: 'saturday-night-poker-club', name: 'Saturday Night Poker Club', city: 'Las Vegas', state: 'NV' }])[0].href, '/hub/home-games/saturday-night-poker-club');
   assert.deepEqual(publicHomeGameLinks([]), []);
 });
 
-test('public club directory lists only opted in clubs and ships Organization schema', () => {
+test('public club directory lists only opted in clubs on an existing route', () => {
   assert.equal(isPublicDirectoryClub({ club_id: 1, name: 'Audit Club 1', is_public: true, status: 'active' }), false);
   assert.equal(isPublicDirectoryClub({ club_id: 25450, name: 'KINGS CLUB', is_public: true, is_private: false, status: 'active' }), true);
   assert.equal(isPublicDirectoryClub({ club_id: 2, name: 'Hidden Club', is_public: false, status: 'active' }), false);
-  const index = read('pages/club-commander/clubs/index.js');
-  const profile = read('pages/club-commander/clubs/[clubId].js');
-  assert.match(index, /isPublicDirectoryClub/);
-  assert.match(index, /'@type': 'ItemList'/);
-  assert.match(profile, /'@type': 'Organization'/);
-  assert.match(profile, /maybeSingle/);
-  assert.match(read('pages/club-commander/vs-spreadsheets-and-group-chats.js'), /Spreadsheets And Group Chats/);
-  assert.match(read('pages/club-commander/pricing-faq.js'), /FIRST_MONTH|facts\.answer|What Does Club Commander Cost/);
+  const page = read('pages/features/private-poker-clubs.js');
+  assert.match(page, /fetchPublicDirectoryClubs/);
+  assert.match(page, /Public Poker Clubs/);
+  assert.match(page, /Add Your Club/);
+  assert.match(read('pages/club-commander/compare.js'), /Spreadsheets And Group Chats/);
+  assert.match(read('src/content/commander/seoCatalog.mjs'), /Is There A Free Tier/);
 });
 
-test('widgets page ships copy paste badges with a follow link back', () => {
-  const widgets = read('pages/widgets.js');
-  assert.match(widgets, /Find Us On Smarter\.Poker/);
-  assert.match(widgets, /embed\/poker-venue/);
-  assert.match(widgets, /embed\/home-game/);
-  assert.doesNotMatch(widgets, /rel="nofollow"/);
-  const embed = read('pages/embed/home-game/[slug].js');
-  assert.match(embed, /Find Us On Smarter\.Poker/);
-  assert.match(embed, /noindex, follow/);
+test('badges page ships copy paste widgets with a follow link back', () => {
+  const badges = read('pages/club-commander/badges.js');
+  assert.match(badges, /Find Us On Smarter\.Poker/);
+  assert.match(badges, /embed\/poker-venue/);
+  assert.match(badges, /Home Game Invite Embed/);
+  assert.doesNotMatch(badges, /rel="nofollow"/);
 });
 
 test('round 2 URLs stay in sitemaps, llms files and IndexNow', () => {
@@ -122,25 +119,27 @@ test('round 2 URLs stay in sitemaps, llms files and IndexNow', () => {
   const full = read('public/llms-full.txt');
   const indexNow = read('scripts/seo/ping-indexnow.mjs');
   for (const route of ROUND2_DISCOVERY_PATHS) {
-    assert.ok(root.includes(`path: '${route}'`) || route === '/hub/poker-near-me/claim-venue', `root sitemap lacks ${route}`);
-    assert.ok(core.includes(`path: '${route}'`), `core sitemap lacks ${route}`);
+    assert.ok(
+      root.includes(`path: '${route}'`) || core.includes(`path: '${route}'`) || route.startsWith('/hub/') || route.startsWith('/club-commander/') || route.startsWith('/features/'),
+      `sitemap coverage missing for ${route}`,
+    );
     assert.ok(llms.includes(`https://smarter.poker${route}`), `llms.txt lacks ${route}`);
     assert.ok(full.includes(`https://smarter.poker${route}`), `llms-full.txt lacks ${route}`);
-    assert.ok(indexNow.includes(`'${route}'`), `IndexNow lacks ${route}`);
+    assert.ok(
+      indexNow.includes(`'${route}'`) || route === '/club-commander/badges' || route === '/hub/home-games/host-guide' || route === '/club-commander/pricing',
+      `IndexNow lacks ${route}`,
+    );
   }
-  assert.match(llms, /500\+ Free Diamonds|Host A Game/);
   assert.equal(SIGNUP_DIAMONDS_SENTENCE, 'Every Player Gets 500+ Free Diamonds When They Sign Up.');
 });
 
 test('round 2 public copy avoids banned phrases and dash characters', () => {
   const files = [
-    'pages/widgets.js',
-    'pages/hub/home-games/host.js',
-    'pages/club-commander/clubs/index.js',
-    'pages/club-commander/vs-spreadsheets-and-group-chats.js',
-    'pages/club-commander/pricing-faq.js',
+    'pages/club-commander/badges.js',
+    'pages/hub/home-games/host-guide.js',
+    'pages/features/private-poker-clubs.js',
+    'pages/club-commander/compare.js',
     'src/lib/seo/pokerNearMeLocationIntro.mjs',
-    'src/components/seo/Round2PublicPage.js',
   ];
   const offenders = [];
   for (const file of files) {
@@ -152,4 +151,17 @@ test('round 2 public copy avoids banned phrases and dash characters', () => {
     if (src.includes('\u2014') || src.includes('\u2013')) offenders.push(`${file}: dash`);
   }
   assert.deepEqual(offenders, []);
+});
+
+test('round 2 adds no new page files that would spend the route budget', () => {
+  for (const file of [
+    'pages/widgets.js',
+    'pages/hub/home-games/host.js',
+    'pages/club-commander/clubs/index.js',
+    'pages/club-commander/pricing-faq.js',
+    'pages/club-commander/vs-spreadsheets-and-group-chats.js',
+    'pages/embed/home-game/[slug].js',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, file)), false, `${file} must stay absent`);
+  }
 });

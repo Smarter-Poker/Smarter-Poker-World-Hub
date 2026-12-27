@@ -253,21 +253,7 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
 // with social_pages. See migration unify_home_games_with_social_pages.
 // ═══════════════════════════════════════════════════════════════════
 
-export async function getServerSideProps({ req }) {
-    const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'smarter.poker').split(',')[0];
-    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
-    try {
-        const apiRes = await fetch(`${proto}://${host}/api/public/home-games/discover?limit=50`);
-        const json = apiRes.ok ? await apiRes.json() : null;
-        const rows = Array.isArray(json?.groups) ? json.groups : [];
-        const { publicHomeGameLinks } = await import('../../src/lib/home-games/publicHomeGameLinks.mjs');
-        return { props: { publicGames: publicHomeGameLinks(rows) } };
-    } catch (_) {
-        return { props: { publicGames: [] } };
-    }
-}
-
-export default function HomeGamesPage({ publicGames = [] }) {
+export default function HomeGamesPage() {
     const distanceUnit = useDistanceUnit();
     const router = useRouter();
     const { user } = useAvatar();
@@ -1104,23 +1090,13 @@ export default function HomeGamesPage({ publicGames = [] }) {
                 {HOME_GAMES_INTRO}
             </p>
             <p style={{ maxWidth: 920, margin: '0 auto 16px', padding: '0 16px' }}>
-                <Link href="/hub/home-games/host">Host A Game</Link>
+                <Link href="/hub/home-games/host-guide">Host A Game</Link>
                 {' · '}
                 Every Player Gets 500+ Free Diamonds When They Sign Up.
             </p>
-            {publicGames.length > 0 && (
-                <nav aria-label="Public Home Games" style={{ maxWidth: 920, margin: '0 auto 24px', padding: '0 16px' }}>
-                    <h2>Public Home Games</h2>
-                    <ul>
-                        {publicGames.map((game) => (
-                            <li key={game.slug}>
-                                <Link href={game.href}>{game.name}</Link>
-                                {game.city || game.state ? ` · ${[game.city, game.state].filter(Boolean).join(', ')}` : ''}
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
-            )}
+            <p style={{ maxWidth: 920, margin: '0 auto 24px', padding: '0 16px' }}>
+                <Link href="/hub/home-games/in">Browse Public Home Games By State</Link>
+            </p>
             <FaqSection faqs={HOME_GAMES_FAQS} />
             <HubPageSummary page="home-games" />
         </>

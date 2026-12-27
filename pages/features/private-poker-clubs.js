@@ -7,7 +7,7 @@ import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
-function PrivatePokerClubsFeaturePage() {
+function PrivatePokerClubsFeaturePage({ publicClubs = [], clubsDegraded = false }) {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
@@ -45,6 +45,7 @@ function PrivatePokerClubsFeaturePage() {
   ];
 
   return (
+    <>
     <FeatureLanderLayout
       title="Private Poker Clubs and Union Hosting"
       metaTitle="Private Poker Clubs and Union Hosting | Smarter.Poker"
@@ -62,6 +63,29 @@ function PrivatePokerClubsFeaturePage() {
       howItWorks={howItWorks}
       faqs={faqs}
     />
+    <section style={{ maxWidth: 920, margin: '0 auto', padding: '0 20px 64px' }}>
+      <h2>Public Poker Clubs</h2>
+      <p>
+        {clubsDegraded
+          ? 'The Public Club Directory Is Temporarily Unavailable. No Club Is Invented While The Read Is Down.'
+          : `Smarter.Poker Lists ${publicClubs.length} Public ${publicClubs.length === 1 ? 'Club' : 'Clubs'} That Opted Into This Directory.`}
+      </p>
+      <ul>
+        {publicClubs.map((club) => (
+          <li key={club.clubId} id={`club-${club.clubId}`}>
+            <strong>{club.name}</strong>
+            {club.memberCount ? ` · ${club.memberCount} Members` : ''}
+            {club.description ? <p>{club.description}</p> : null}
+          </li>
+        ))}
+      </ul>
+      <p>
+        <a href="/hub/commander">Add Your Club</a>
+        {' · '}
+        Every Player Gets 500+ Free Diamonds When They Sign Up.
+      </p>
+    </section>
+    </>
   );
 }
 
@@ -83,9 +107,15 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
+  const { fetchPublicDirectoryClubs } = await import('../../src/lib/clubs/fetchPublicDirectoryClubs.mjs');
+  const directory = await fetchPublicDirectoryClubs('page:features/private-poker-clubs');
   // FeatureLanderLayout states this read (venueStatsContext).
   return {
-    props: { venueStats: await getVenueStatsProps() },
+    props: {
+      venueStats: await getVenueStatsProps(),
+      publicClubs: directory.clubs,
+      clubsDegraded: directory.degraded,
+    },
   };
 }
 

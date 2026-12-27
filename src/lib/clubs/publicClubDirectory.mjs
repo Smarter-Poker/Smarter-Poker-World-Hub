@@ -16,7 +16,7 @@ export function isPublicDirectoryClub(club) {
 }
 
 export function publicClubPath(club) {
-  return `/club-commander/clubs/${encodeURIComponent(String(club.club_id))}`;
+  return `/features/private-poker-clubs?club=${encodeURIComponent(String(club.club_id))}`;
 }
 
 export function publicClubSummary(club) {
