@@ -140,7 +140,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                 {sessionId && (
                   <p data-phase-practice-intro={sessionId}>
                     <strong>{`Phase ${sessionHandoff.phase} Practice Session`}</strong>
-                    {' · '}Play 20 Practice Hands With Play Credits Against Practice Opponents. No Real Money. A Review Of Every Decision Follows The Last Hand.
+                    {' · '}Play 20 Practice Hands With Play Credits Against Practice Opponents. No Buy-In Necessary. A Review Of Every Decision Follows The Last Hand.
                   </p>
                 )}
                 {championRun ? (

@@ -148,7 +148,7 @@ export function buildLocationDirectorySchema({
         additionalProperty: {
           '@type': 'PropertyValue',
           name: 'Poker venue count',
-          value: Number(resultCount) || 0,
+          value: typeof resultCount === 'string' && resultCount.endsWith('+') ? resultCount : (Number(resultCount) || 0),
         },
       },
       {

@@ -116,8 +116,15 @@ export default function GodModePage() {
   if (!handId) {
     return (
       <div className="cmd-page flex items-center justify-center min-h-screen">
+        <SEOHead
+          title="God Mode Hand Analysis"
+          description="Review A Saved Poker Hand With God Mode Analysis On Smarter.Poker."
+          canonical="/hub/godmode"
+          noindex={true}
+        />
         <div className="text-center">
           <Lightbulb className="w-12 h-12 text-[#4A5E78] mx-auto mb-3" />
+          <h1 className="text-lg font-bold text-white">God Mode Hand Analysis</h1>
           <h2 className="text-lg font-bold text-white">No Hand Selected</h2>
           <p className="text-[#64748B] mt-1">Select A Hand From Your History To Analyze</p>
           <button

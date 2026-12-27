@@ -7,6 +7,7 @@
  */
 
 import { serviceRoleKeyOrNull } from '../src/lib/server/serviceRoleKey';
+import { publicHubSitemapEntries } from '../src/lib/seo/publicHubRoutes.mjs';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../src/lib/poker-near-me/sitemapRoutes';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms';
 import { isTriviaPvpReleased } from '../src/lib/trivia/pvpReleaseControl.mjs';
@@ -302,6 +303,7 @@ const staticPages = [
   { path: '/hub/smarter-rewards', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/club-shop', priority: '0.5', changefreq: 'weekly' },
   { path: '/hub/bankroll-manager', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/toke-tracker', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/preflop-charts', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/poker-tools', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/training/icm-calculator', priority: '0.8', changefreq: 'weekly' },
@@ -405,12 +407,15 @@ const staticPages = [
   { path: '/hub/poker-series', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/social-media', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/leaderboards', priority: '0.7', changefreq: 'daily' },
-  // Poker Arena is NOT listed here (discoverability phase 2, 2026-09-17).
+  // /hub/club-arena is NOT listed here (discoverability phase 2, 2026-09-17).
   // The arena publishes its own sitemap from what it prerenders, dated from
   // its git history, at https://smarter.poker/hub/club-arena/sitemap.xml
   // (Smarter-Poker-Club-Arena scripts/generate-arena-sitemap.mjs), and
   // public/robots.txt names it beside this one. Two repositories no longer
   // keep one hand-typed list.
+  // /hub/poker-arena IS a World Hub invite page, not an arena route, and
+  // belongs in this sitemap. publicHubSitemapEntries() is the source of
+  // truth for every public /hub URL this file offers.
   // Club Commander, player side. The pages that need no session and were
   // noindex until 2026-09-16 (see pages/hub/commander/index.js). Pages that
   // show one player's own rewards, services, profile or history stay out.
@@ -954,8 +959,12 @@ export async function getServerSideProps({ req, res }) {
       : []),
   ];
 
+  const listedPaths = new Set(staticPages.map((page) => page.path));
+  const catalogHubPages = publicHubSitemapEntries().filter((page) => !listedPaths.has(page.path));
+
   const sitemap = generateSitemapXml([
     ...staticPages,
+    ...catalogHubPages,
     ...glossaryPages,
 
     ...comparePages,

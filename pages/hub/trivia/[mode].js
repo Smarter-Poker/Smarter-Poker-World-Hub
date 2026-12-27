@@ -182,10 +182,15 @@ const PHASE9_KNOWLEDGE_MODES = new Set(['arcade', 'history', 'rules', 'pro']);
 // ZERO SILENT SPENDING: ?autostart=1 is strictly restricted to FREE (diamondCost === 0) modes.
 const FREE_AUTOSTART_MODES = Object.freeze(new Set(['daily', 'history', 'rules', 'pro']));
 
-export default function TriviaModePage() {
+export async function getServerSideProps({ params }) {
+    const mode = typeof params?.mode === 'string' ? params.mode : null;
+    return { props: { initialMode: mode } };
+}
+
+export default function TriviaModePage({ initialMode = null }) {
     useTrainingBus('trivia-mode');
     const router = useRouter();
-    const { mode } = router.query;
+    const mode = (typeof router.query.mode === 'string' && router.query.mode) || initialMode;
     const { user: avatarUser, loading: authLoading } = useAvatar();
     const soloJourneyTrackerRef = useRef(null);
     if (!soloJourneyTrackerRef.current) soloJourneyTrackerRef.current = createSoloJourneyTracker();
@@ -2029,12 +2034,56 @@ export default function TriviaModePage() {
     // redirect effect above is already in flight. Render nothing so the paid
     // lobby (and its Start charge) can never appear for this slug. This
     // return sits after all hooks, so hook order is stable across renders.
-    if (isSurvivalSlug) return null;
+    const modeSeo = {
+        daily: {
+            title: 'Daily Poker Trivia Challenge',
+            description: 'Play The Daily Poker Trivia Challenge On Smarter.Poker. Ten Fresh Questions Every Day On Rules, Odds And Strategy.',
+        },
+        arcade: {
+            title: 'Quick Stakes Poker Trivia',
+            description: 'Play Quick Stakes Poker Trivia On Smarter.Poker. Twenty Timed Questions With Diamond Entry And A Three Minute Clock.',
+        },
+        history: {
+            title: 'Poker History Trivia Quiz',
+            description: 'Play The Poker History Trivia Quiz On Smarter.Poker. Twenty Questions On Iconic Hands, Players And Tournament Moments.',
+        },
+        rules: {
+            title: 'Poker Rules Trivia Quiz',
+            description: 'Play The Poker Rules Trivia Quiz On Smarter.Poker. Twenty Questions On Official Poker Rules And Table Procedure.',
+        },
+        pro: {
+            title: 'Pro Poker Knowledge Trivia',
+            description: 'Play Pro Poker Knowledge Trivia On Smarter.Poker. Twenty Questions On Strategy Concepts And GTO Basics.',
+        },
+    };
+    const seo = modeSeo[mode] || {
+        title: 'Poker Trivia Game',
+        description: 'Play Poker Trivia On Smarter.Poker. Test Your Knowledge Across Multiple Game Modes.',
+    };
+    const triviaHead = (
+            <SEOHead
+                title={seo.title}
+                description={seo.description}
+                canonical={mode === 'daily' ? '/hub/trivia/daily' : `/hub/trivia/${mode || ''}`}
+                noindex={mode === 'survival' || !mode}
+            />
+    );
 
-    // While the router hydrates, show a skeleton instead of a blank flash
-    if (!router.isReady) {
+    if (isSurvivalSlug) {
+        return (
+            <>
+                {triviaHead}
+                <h1>Poker Trivia Survival</h1>
+            </>
+        );
+    }
+
+    // Server render uses initialMode from getServerSideProps. The skeleton is
+    // only for a client navigation that has not resolved the slug yet.
+    if (!mode) {
         return (
             <div className="trivia-console-standalone">
+                {triviaHead}
                 <TriviaConsole title="Poker Trivia" eyebrow="Preparing Table" pill="Loading" titleAs="h1">
                     <TriviaSkeleton />
                 </TriviaConsole>
@@ -2047,6 +2096,7 @@ export default function TriviaModePage() {
     if (!mode || !modeConfig) {
         return (
             <div className="trivia-console-standalone">
+                {triviaHead}
                 <TriviaConsole
                     title="Mode Not Found"
                     eyebrow="Trivia Directory"
@@ -2197,11 +2247,10 @@ export default function TriviaModePage() {
     return (
         <TriviaErrorBoundary pageName={`Trivia - ${modeConfig?.name || mode}`}>
             <SEOHead
-                title={seoTargetScore ? `Beat ${seoTargetScore} Correct - Poker Trivia` : 'Poker Trivia Game'}
-                description="Play Poker Trivia On Smarter.Poker. Test Your Knowledge Across Multiple Game Modes."
+                title={seoTargetScore ? `Beat ${seoTargetScore} Correct - Poker Trivia` : seo.title}
+                description={seo.description}
                 canonical={mode === 'daily' ? '/hub/trivia/daily' : `/hub/trivia/${mode}`}
                 ogImage={dynamicModeOgImage}
-                noindex={true}
             />
 
             <div className={`smarterdesign trivia-mode-page ${mode === 'daily' ? 'trivia-daily-casino' : ''}`} data-mode={mode}>

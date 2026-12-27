@@ -94,6 +94,8 @@ test('the sitemap lists the public commander pages, no account-only pages, and n
     assert.ok(src.includes(`path: '${p}'`), `sitemap lacks ${p}`);
   }
   assert.ok(!/path: '\/hub\/club-arena/.test(src), 'arena URLs belong to the arena sitemap now');
+  assert.match(src, /publicHubSitemapEntries/, 'World Hub sitemap reads the public hub route catalog');
+  assert.match(read('src/lib/seo/publicHubRoutes.mjs'), /path: '\/hub\/poker-arena'/, 'the invite page is a World Hub URL, not an arena rewrite');
   assert.match(read('public/robots.txt'), /Sitemap: https:\/\/smarter\.poker\/hub\/club-arena\/sitemap\.xml/);
   for (const p of ['/hub/messenger', '/hub/notifications', '/hub/settings', '/hub/profile-edit', '/hub/diamond-store/cart', '/hub/diamond-store/orders', '/hub/diamond-store/wishlist', '/hub/reels/saved', '/hub/reels/my-reels', '/hub/trivia/settings']) {
     assert.ok(!src.includes(`path: '${p}'`), `sitemap still lists account-only ${p}`);

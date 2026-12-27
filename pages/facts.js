@@ -211,7 +211,7 @@ function CanonicalEntityFactsPage({ venueStats } = {}) {
                 </tr>
                 <tr style={styles.trBody}>
                   <td style={styles.tdTitle}>Listed Live Poker Venues Count</td>
-                  <td style={styles.tdEmerald}>{f.listedVenuesCount} Listed Cardrooms, Casinos &amp; Social Clubs</td>
+                  <td style={styles.tdEmerald}>{f.listedVenuesLabel} Listed Cardrooms, Casinos &amp; Social Clubs</td>
                   <td style={styles.td}>{'https://smarter.poker/hub/poker-near-me'}</td>
                 </tr>
                 <tr style={styles.trBody}>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
 
 function formatAge(minutes) {
   if (!Number.isFinite(minutes) || minutes < 0) return null;
@@ -51,7 +52,7 @@ export default function DiscoveryStatusRail({
     <dl className="pnm-status-rail" aria-label="Discovery data status" aria-live="polite">
       <div className="pnm-status-rail__item">
         <dt>Public Directory</dt>
-        <dd>{venueCount > 0 ? `${venueCount.toLocaleString()} playable` : 'Loading'}</dd>
+        <dd>{venueCount > 0 ? `${VENUE_COUNT_LABEL} Playable` : 'Loading'}</dd>
       </div>
       <div className="pnm-status-rail__item">
         <dt>Map Coverage</dt>

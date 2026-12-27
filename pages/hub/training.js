@@ -47,7 +47,7 @@ const TRAINING_SCHEMA = hubProductSchema({
   path: '/hub/training',
   name: 'Smarter.Poker GTO Training',
   description:
-    'Free GTO Poker Training: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Over 100 Scenario-Based Games Coached By Jarvis. Free To Play, No Real-Money Gambling.',
+    'Free GTO Poker Training: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Over 100 Scenario-Based Games Coached By Jarvis. Free To Play, No Buy-In Necessary.',
   trail: [['Hub', '/hub'], ['Training', '/hub/training']],
 });
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -797,7 +797,7 @@ export default function TrainingPage() {
     <PageTransition disableInitialAnimation>
       <SEOHead
         title="Free GTO Poker Training And Leak Detection"
-        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Reviewed Exercises. No Real-Money Gambling."
+        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Reviewed Exercises. No Buy-In Necessary."
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       >

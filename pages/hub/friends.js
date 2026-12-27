@@ -916,8 +916,19 @@ function FriendsPage() {
     // RENDER
     // ═══════════════════════════════════════════════════════════════════════
 
+    const friendsHead = (
+            <SEOHead
+                title="Friends And Poker Network"
+                description="Manage Your Poker Friends Network. Add Friends, View Their Stats, Challenge Them To Games, And Stay Connected."
+                canonical="/hub/friends"
+                noindex={true}
+            />
+    );
+
     if (loading) return (
         <div style={{ minHeight: '100vh', background: C.bg }}>
+            {friendsHead}
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Friends And Poker Network</h1>
             <style>{`
                 @keyframes fr-shimmer {
                     0%   { background-position: -600px 0; }
@@ -970,7 +981,9 @@ function FriendsPage() {
 
     if (!user) return (
         <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {friendsHead}
             <div style={{ textAlign: 'center', color: C.text }}>
+                <h1>Friends And Poker Network</h1>
                 <h2>Please Log In To View Friends</h2>
                 <Link href="/auth/login" style={{ color: C.blue }}>Log In</Link>
             </div>
@@ -1160,11 +1173,8 @@ function FriendsPage() {
 
     return (
         <PageTransition>
-            <SEOHead
-                title="Friends - Your Poker Network"
-                description="Manage Your Poker Friends Network. Add Friends, View Their Stats, Challenge Them To Games, And Stay Connected."
-                canonical="/hub/friends"
-            />
+            {friendsHead}
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Friends And Poker Network</h1>
             <div className="friends-page" style={{
                 minHeight: '100vh',
                 background: C.bg,

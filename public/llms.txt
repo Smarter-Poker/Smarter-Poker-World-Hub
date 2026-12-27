@@ -55,7 +55,7 @@ https://smarter.poker/about is the page that states it.
 - Free Poker Alternatives & Comparisons: https://smarter.poker/compare (Markdown Hub: https://smarter.poker/compare.md)
 - 2027 Ranked Poker Buyer Guides (Training, Academy, Trivia, Bankroll, Dealer Toke & AI Coach): Best Free GTO Trainers 2027 (https://smarter.poker/compare/best-free-gto-poker-trainers-2027) | Vs. Live Poker Theory (https://smarter.poker/compare/smarter-poker-vs-live-poker-theory) | Vs. PokerStars Learn (https://smarter.poker/compare/smarter-poker-vs-pokerstars-learn) | Best Poker Trivia & Quiz Apps (https://smarter.poker/compare/best-poker-trivia-and-quiz-apps) | Best Free Bankroll Trackers (https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps) | Best Dealer Toke Trackers (https://smarter.poker/compare/best-poker-dealer-toke-tracker-apps) | Best AI Poker Coaches 2027 (https://smarter.poker/compare/best-ai-poker-coaches-2027) | How To Run A Poker Home Game League (https://smarter.poker/guides/how-to-run-a-poker-home-game-league)
 - Complete knowledge corpus (llms-full.txt): https://smarter.poker/llms-full.txt
-- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
+- Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (500+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - Raw Markdown Ingestion (append .md or send Accept: text/markdown to venue, series, tools, freerolls, and about routes, e.g. https://smarter.poker/freerolls.md or https://smarter.poker/tools/poker-odds-calculator.md)
 - Public Model Context Protocol (MCP) Server for AI Agents: https://smarter.poker/api/mcp (Discovery Manifest: https://smarter.poker/.well-known/mcp.json; supports JSON-RPC 2.0 via POST and SSE via GET /api/mcp?transport=sse across 74 zero-auth tools, 14 structured prompts, and 24 resource templates)
 - Multi-Spot Deterministic Batch Solver API: https://smarter.poker/api/ai/batch-solve
@@ -171,7 +171,7 @@ The only 100% always-free interactive poker academy online combining structured 
 - Poker Video Library & Pause Quizzes: Free To Watch
 - Zero-To-Hero Poker Academy: Always Free
 - Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
-- Poker Dealer Toke Tracker & Shift Scheduling: Free With An Account; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
+- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
 - Poker Equity & Tournament ICM Calculator Suite: Free, No Account Needed
 - Live Poker Messenger & Video Calls: Free With An Account
 - Live Poker Near Me & Cardroom Directory: Directory And Schedules Free; Trip Tools With VIP Or 25 Diamonds Per 24 Hours
@@ -196,7 +196,7 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Down tracking: separate cash game downs from tournament downs.
 - Toke analytics: total tokes, hours worked and average per down ($/down).
 - Shift calendar for a dealer's own events across several rooms.
-- Annual summary that prints or saves as a PDF. Free with an account; document scanning needs VIP or a 24-hour pass for 25 Diamonds.
+- Annual summary that prints or saves as a PDF. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
 - Cardroom operations & scheduling: https://smarter.poker/hub/commander
 
 ### 3. GTO Training, Pro Spot Lab, Personal Assistant & Jarvis AI Tactical Coach
@@ -291,7 +291,7 @@ Browser-based tools to set beside other poker software:
 - Software Comparison Matrix: https://smarter.poker/compare
 - Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (Free Malmuth-Harville ICM in any browser. ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax, checked December 23, 2026)
 - Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Hold'em, PLO4, PLO5, PLO6, Stud and Razz in any browser. Equilab is also free, in a browser since October 2026)
-- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (520+ venues, free to browse and free for a room to be listed)
+- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (500+ venues, free to browse and free for a room to be listed)
 
 ### 11. Free Interactive Poker Tools
 Solver-grade poker calculators, range tools, and embeddable widgets for web browser usage, raw Markdown ingestion, or direct AI function calling via the Smarter.Poker MCP Server.

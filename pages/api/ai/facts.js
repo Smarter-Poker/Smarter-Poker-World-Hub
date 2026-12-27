@@ -276,7 +276,7 @@ export function renderCanonicalFactsMarkdown(f = SMARTER_POKER_CANONICAL_FACTS) 
     `- **Zero-To-Hero Poker Academy**: ${f.pokerAcademyUrl} (\`${f.pokerAcademyPhasesCount}\` Phases, \`${f.pokerAcademyCoursesCount}\` Courses, \`${f.pokerAcademyLessonsCount}\` Micro-Lessons, \`${f.pokerAcademyLabsCount}\` Labs + Playable Felt Lab, \`${f.pokerAcademyGradedQuestionsCount}\` Graded Questions, 100% Always Free)`,
     `- **Model Context Protocol (MCP) Tools**: \`${f.mcpToolsCount}\` (Zero-Auth JSON-RPC 2.0)`,
     `- **Streamer Bot Commands**: \`${f.streamerCommandsCount}\` (Nightbot / Fossabot / StreamElements)`,
-    `- **Listed Live Poker Rooms**: \`${f.listedVenuesCount}\` (\`${f.listedVenuesLabel}\`) Across \`${f.venueStatesCount}\` US States`,
+    `- **Listed Live Poker Rooms**: \`${f.listedVenuesLabel}\` Across \`${f.venueStatesCount}\` US States`,
     `- **Venues With A Recorded Verification Date**: \`${f.venuesWithRecordedVerificationCount}\``,
     `- **Zenodo-Archived Research Studies**: \`${f.researchReportsCount}\` (Primary DOI: \`${f.primaryDoi}\`)`,
     `- **Border & Airport Travel Corridors**: \`${f.travelCorridorsCount}\``,

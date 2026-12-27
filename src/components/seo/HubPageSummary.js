@@ -49,7 +49,7 @@ export const HUB_PAGE_SUMMARIES = {
   hub: {
     heading: 'The Smarter Poker World Hub',
     lead:
-      'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
+      'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. Smarter.Poker Is Free To Play: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
     links: [
       { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Beginner-To-Winner Poker Course With The Playable Felt Lab.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Online Poker Clubs With Chips, Tournaments And Hand Histories.' },
@@ -100,7 +100,7 @@ export const HUB_PAGE_SUMMARIES = {
   training: {
     heading: 'About GTO Training On Smarter Poker',
     lead:
-      'Practice With Solved Flop Decisions, Poker Math And Mental Game Scenarios. The Server Grades Each Answer. Solver Drills Use The Strategy For The Specified Hand And Ranges. Math Exercises Use The Given Numbers. Mental Game Questions Ask Which Response Fits The Situation. The First Three Levels Of Each Game Are Free. Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
+      'Practice With Solved Flop Decisions, Poker Math And Mental Game Scenarios. The Server Grades Each Answer. Solver Drills Use The Strategy For The Specified Hand And Ranges. Math Exercises Use The Given Numbers. Mental Game Questions Ask Which Response Fits The Situation. The First Three Levels Of Each Game Are Free. Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. Smarter Poker Is Free To Play Throughout.',
     links: [
       { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Curriculum With 10 Skill Labs And The Playable Felt Lab.' },
       { name: 'Pro Spot & Range Lab', href: '/hub/training/spot-lab', text: 'Inspect 52-Card Runout Shift Matrices, Equity Realization, And Solver Lines.' },
