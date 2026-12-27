@@ -1,3 +1,4 @@
+import { supplementFilm, supplementPoster } from './supplementFilm.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import AcademyCopy from './AcademyCopy';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
@@ -82,6 +83,7 @@ export default function AcademyInlineVideoButton({
   const buttonLabel = label || defaultLabel;
 
   const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
+  const cinema = supplementFilm(mp4Url);
   const webpUrl = getClipAssetUrl(clip.slug, 'webp');
   const enVttUrl = getClipAssetUrl(clip.slug, 'vtt');
 
@@ -174,7 +176,7 @@ export default function AcademyInlineVideoButton({
             controls
             playsInline
             preload="none"
-            poster={webpUrl}
+            poster={supplementPoster(cinema) || webpUrl}
             aria-label={captionLang === 'es' && esEntry?.titleEs ? esEntry.titleEs : clip.title}
             onLoadedMetadata={() => {
               if (videoRef.current) {
@@ -196,14 +198,15 @@ export default function AcademyInlineVideoButton({
             onError={() => setFailed(true)}
             style={{
               width: '100%',
-              maxWidth: 420,
+              maxWidth: cinema ? 850 : 420,
               height: 'auto',
               maxHeight: '56svh',
-              aspectRatio: '660 / 864',
+              aspectRatio: cinema ? '16 / 9' : '660 / 864',
               borderRadius: 8,
               background: '#08111c',
             }}
           >
+            {cinema && <source src={cinema} type="video/mp4" />}
             <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
             <track
               key={activeTrackLang}

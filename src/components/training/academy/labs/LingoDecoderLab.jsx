@@ -37,7 +37,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'co-3bet-rainbow',
         sentence:
-            'Action folds to the CO who opens 3x, BTN 3-bets with AQs, BB cold-calls, dry K-high rainbow flop.',
+            'Action folds to the CO who opens 3x, BTN 3-bets with AQs, BB cold-calls, CO folds. The flop is a dry K-high rainbow flop.',
         questions: [
             {
                 token: 'BTN 3-bets',
@@ -116,20 +116,20 @@ const LINGO_SCENARIOS = [
                 ],
                 answer: 'Re-raises to knock out other players and play heads-up against the short stack',
                 explanation:
-                    'Isolating ("iso-raising") forces players behind to fold so you battle one targeted opponent heads-up instead of multiway.',
+                    'Isolating ("iso-raising") aims to get the remaining players to fold so you battle one targeted opponent heads-up instead of multiway.',
             },
             {
                 token: 'classic flip',
                 prompt: 'Why is AKo vs QQ called a "flip"?',
                 options: [
-                    'Both hands have roughly about 50% equity (like a coin flip) before the board runs out',
+                    'The hands have fairly close chances of winning (like a coin flip) before the board runs out',
                     'The dealer accidentally flipped a card face-up',
                     'One player flips their stack upside down',
                     'AKo is a 90% favorite over pocket Queens',
                 ],
-                answer: 'Both hands have roughly about 50% equity (like a coin flip) before the board runs out',
+                answer: 'The hands have fairly close chances of winning (like a coin flip) before the board runs out',
                 explanation:
-                    'Two overcards (AK) vs an underpair (QQ) is roughly 43% vs 57% - close to a 50/50 "coin flip" or "race."',
+                    'A-K offsuit against pocket queens is roughly 43% versus 57% - close to a 50/50 "coin flip" or "race."',
             },
         ],
     },
@@ -169,11 +169,11 @@ const LINGO_SCENARIOS = [
     {
         id: 'nut-blocker-barrel',
         sentence:
-            'Turn brings the fourth spade - Hero holds the nut flush blocker and fires a 75% pot barrel.',
+            'Hero bets the K♠ 8♦ 3♠ flop. The turn is 6♠. Holding the nut flush blocker with a red kicker, Hero fires a barrel for 75% of the pot.',
         questions: [
             {
                 token: 'nut flush blocker',
-                prompt: 'Which card is the "nut flush blocker" on a four-spade board?',
+                prompt: 'Which card is the "nut flush blocker" on K♠ 8♦ 3♠ 6♠?',
                 options: [
                     'The Ace of Spades (which prevents anyone else from holding the Ace-high Nut Flush)',
                     'Any low spade like the 2♠',
@@ -182,7 +182,7 @@ const LINGO_SCENARIOS = [
                 ],
                 answer: 'The Ace of Spades (which prevents anyone else from holding the Ace-high Nut Flush)',
                 explanation:
-                    '"The Nuts" = the absolute best possible hand. Holding the A♠ blocks opponents from having the Nut Flush.',
+                    'A♠ blocks the highest possible flush. With three board spades and only one in hand, Hero still needs another spade to make a flush.',
             },
             {
                 token: 'fires a barrel',
@@ -202,7 +202,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'set-slowplay-jam',
         sentence:
-            'Hero flops bottom set on a paired board, slow-plays by checking back, then jams for value on the river.',
+            'Hero flops bottom set with 4♠ 4♥ on K♦ 9♣ 4♦, slow-plays by checking back, then jams for value on the river.',
         questions: [
             {
                 token: 'bottom set',
@@ -235,7 +235,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'complete-monotone-donk',
         sentence:
-            'SB completes, BB checks his option, monotone flop checks through, Villain leads a donk bet on the turn.',
+            'The button raises and the big blind calls. On a monotone flop the big blind checks, the button bets and the big blind calls. The big blind leads the turn with a donk bet.',
         questions: [
             {
                 token: 'monotone flop',

@@ -1,4 +1,4 @@
-import { direction, readingCards } from './direction.mjs';
+import { direction, readingCards, reelKeys } from './direction.mjs';
 // Render the complete catalogue or a zero-based slice. All I/O stays in
 // the supplied external work directory. No credentials or publishing.
 import fs from 'node:fs/promises';
@@ -49,7 +49,21 @@ for(const lesson of [...c1,...c1.map(l=>lessonForCourseLang(l,'es',topics)),...O
 if(catalogue.length!==2497)throw Error('Review the new catalogue before rendering');
 // Optional fifth argument: render the five closing pages in a separate
 // directory using renderNarration.py --timings-out for the limits voices.
-if(limitsTimings){
+// Use 'supplement' in place of a timings path to cut the demo library.
+// Preserve the exact audio stream, duration and external caption tracks.
+if(limitsTimings==='supplement'){
+  catalogue.length=0;
+  for(const key of reelKeys){
+    const source='public/academy/'+key;
+    const vtt=await fs.readFile(source+'.vtt','utf8');
+    const beats=[...vtt.matchAll(/^(\d+):(\d+):([\d.]+) --> .+$/gm)].map((m,i)=>({
+      start:i?+m[1]*3600 + +m[2]*60 + +m[3]:0,cards:[],text:''
+    }));
+    if(!beats.length)throw Error(key);
+    const index=catalogue.length;
+    catalogue.push({topic:'supplement',index,lang:'en',page:{title:key},url:source+'.mp4',beats});
+  }
+}else if(limitsTimings){
   const measured=JSON.parse(await fs.readFile(limitsTimings,'utf8'));
   catalogue.length=0;
   PLAY_LIMITS_PAGES.forEach((page,index)=>{
@@ -82,8 +96,10 @@ const probe=async file=>JSON.parse((await command('ffprobe',['-v','error','-show
 const exists=file=>fs.stat(file).then(stat=>stat.size>0,()=>false);
 async function prepare(n){
   const item=catalogue[n];
-  const hash=path.basename(item.url,'.m4a');
+  const demo=item.topic==='supplement';
+  const hash=demo?createHash('sha256').update(await fs.readFile(item.url)).digest('hex'):path.basename(item.url,'.m4a');
   const audio=path.join(source,hash+'.m4a');
+  if(demo&&!await exists(audio))await command('ffmpeg',['-v','error','-nostdin','-i',item.url,'-vn','-c:a','copy',audio]);
   if(!await exists(audio)){
     const res=await fetch(item.url,{signal:AbortSignal.timeout(60000)});
     if(!res.ok)throw Error('Audio '+res.status+' '+hash);
@@ -92,7 +108,7 @@ async function prepare(n){
     await fs.writeFile(audio,bytes);
   }
   const [voice]=await probe(audio);
-  const duration=Number(voice.duration);
+  const duration=demo?Number((await probe(item.url))[0].duration):Number(voice.duration);
   const plan=item.beats?{beats:item.beats,seed:147+item.index*158}:filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
   readingCards(plan,item.topic,item.index,item.lang);
   const backdrop='/images/smarterdesign/headers/'+(item.beats?'tool-session-planner':scenes[item.topic])+'-scene.webp';
@@ -107,7 +123,7 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
     if(prior.renderEdition===renderEdition && prior.direction===direction(item.topic,item.index)?.name && (prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
   }
   const {topic,index,lang,page}=item;
-  const frames=Math.ceil(duration*30);
+  const frames=topic==='supplement'?Math.round(duration*30):Math.ceil(duration*30);
   const video=base+'.h264';
   const mp4=base+'.tmp.mp4';
   const chunks=await tab.evaluate(async data=>{

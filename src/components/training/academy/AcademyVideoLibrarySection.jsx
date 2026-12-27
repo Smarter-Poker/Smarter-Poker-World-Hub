@@ -1,3 +1,4 @@
+import { supplementFilm, supplementPoster } from './supplementFilm.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import AcademyCopy from './AcademyCopy';
 import Link from 'next/link';
@@ -40,6 +41,7 @@ function AcademyClipPlayer({ clip }) {
   const [esEntry, setEsEntry] = useState(null);
 
   const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
+  const cinema = supplementFilm(mp4Url);
   const webpUrl = getClipAssetUrl(clip.slug, 'webp');
   const enVttUrl = getClipAssetUrl(clip.slug, 'vtt');
 
@@ -101,7 +103,7 @@ function AcademyClipPlayer({ clip }) {
         controls
         playsInline
         preload="none"
-        poster={webpUrl}
+        poster={supplementPoster(cinema) || webpUrl}
         aria-label={captionLang === 'es' && esEntry?.titleEs ? esEntry.titleEs : clip.title}
         onLoadedMetadata={() => {
           if (videoRef.current) {
@@ -119,8 +121,10 @@ function AcademyClipPlayer({ clip }) {
         }}
         onError={() => setFailed(true)}
         className={styles.screen}
+        style={cinema ? { aspectRatio: '16 / 9' } : undefined}
       >
-        <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
+        {cinema && <source src={cinema} type="video/mp4" />}
+            <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
         <track
           key={activeTrackLang}
           onLoad={event => { event.currentTarget.track.mode = 'showing'; }}

@@ -57,7 +57,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'Tap the seat that acts FIRST preflop (Under the Gun / UTG).',
         explanation:
-            'Preflop action always starts immediately clockwise (to the left) of the Big Blind. Because SB and BB already posted forced bets, UTG must make the very first voluntary decision.',
+            'At this six-handed table without a straddle, the player immediately left of the big blind acts first preflop.',
     },
     {
         id: 'first-postflop',
@@ -66,7 +66,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'Tap the seat that acts FIRST postflop (Flop, Turn, and River).',
         explanation:
-            'From the Flop onward, action starts with the first active seat clockwise from the Dealer Button (D) - which is the Small Blind.',
+            'After the flop, start clockwise from the button and skip any player who folded or is all-in. Here the small blind is still able to act.',
     },
     {
         id: 'cutoff',
@@ -75,7 +75,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'Tap the Cutoff (CO) - one seat to the right of the Dealer Button.',
         explanation:
-            'The Cutoff sits immediately counter-clockwise (right) of the Dealer Button. It is the second-most profitable seat at the table.',
+            'The cutoff sits immediately to the right of the button. If the button folds, the cutoff has position on everyone left.',
     },
     {
         id: 'in-position-btn-bb',
@@ -84,16 +84,16 @@ const PROMPTS_6MAX = [
         activeRoles: ['BTN', 'BB'],
         prompt: 'On the Flop, only the highlighted seats remain in the pot. Tap the player who is IN POSITION (acts last).',
         explanation:
-            'The Dealer Button ALWAYS acts last on every postflop street (Flop, Turn, River), giving maximum information before committing chips.',
+            'On this flop the button can act and has position on the other players. A raise can bring the action back around.',
     },
     {
         id: 'last-preflop',
         btnSeat: 5,
         targetRole: 'BB',
         activeRoles: null,
-        prompt: 'If nobody raises preflop, tap the seat that acts LAST preflop ("has the option").',
+        prompt: 'If one player limps and nobody raises, tap the seat that acts LAST preflop ("has the option").',
         explanation:
-            'The Big Blind already has a live forced bet in the pot, so preflop action closes on the BB - who can check for free or raise if everyone only limped.',
+            'The limpers matched the big blind. The big blind can check to close the round or raise and give the others another decision.',
     },
     {
         id: 'hijack',
@@ -120,7 +120,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'After this hand finishes, the Dealer Button moves clockwise. Tap who becomes the NEW Button next hand.',
         explanation:
-            'The Dealer Button moves exactly one seat clockwise every hand - so the current Small Blind becomes the Button next hand!',
+            'With the same players staying in their seats, the button moves clockwise to the current small blind.',
     },
     {
         id: 'next-bb',
@@ -129,7 +129,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'Look ahead one hand: tap the seat that will be forced to post the Big Blind NEXT hand.',
         explanation:
-            'Every role shifts one seat clockwise each hand. Whoever is UTG right now will post the Big Blind on the very next deal!',
+            'With no change in seats, the next big blind is the player immediately left of the current big blind. That is UTG.',
     },
     {
         id: 'threeway-ip',
@@ -159,7 +159,7 @@ const PROMPTS_9MAX = [
         activeRoles: null,
         prompt: '9-Max Table: Tap the seat that acts FIRST postflop.',
         explanation:
-            'Postflop action always starts with the Small Blind (first seat clockwise from the Dealer Button).',
+            'Start with the first player who can act clockwise from the button. In this hand the small blind is still in.',
     },
     {
         id: '9-cutoff',
@@ -222,16 +222,16 @@ const PROMPTS_9MAX = [
         activeRoles: null,
         prompt: '9-Max Rotation: Tap who receives the Dealer Button on the NEXT hand.',
         explanation:
-            'The button always rotates one seat clockwise - from BTN to the current SB.',
+            'With everyone staying in the game, the current small blind gets the button next hand.',
     },
     {
         id: '9-last-preflop',
         btnSeat: 3,
         targetRole: 'BB',
         activeRoles: null,
-        prompt: '9-Max Table: Tap the seat that closes preflop action if nobody raises.',
+        prompt: '9-Max Table: Tap the seat that can check after one limp and no raise.',
         explanation:
-            'The Big Blind acts last preflop unless a player behind raises and reopens the betting.',
+            'With at least one caller and no raise, the big blind can close the betting by checking or can raise.',
     },
 ];
 

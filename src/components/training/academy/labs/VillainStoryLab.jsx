@@ -110,7 +110,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '9.5 BB',
         actionText: 'On 2c, both players check. An opponent with 5-3 has a straight.',
         funnelWidthPct: 40,
-        funnelLabel: 'Turn Check: Capped Pairs & Unimproved Draws',
+        funnelLabel: 'Turn Check: Pairs, Draws And Straights',
         rangeBuckets: ['Medium Ax & 9x', 'Unimproved Spade Draws', '5-3 Straights'],
       },
       {
@@ -126,7 +126,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'hero_call',
     explanation:
-      'Your ace and king beat the missed spade draws. You hold no spade, so none of those cards is blocked. An opponent can also hold 5-3 or 6-5 for a straight. Calling 19 makes a 47.5 BB pot and needs a win more than 40% of the time to show a profit. The observed bluffs are the reason to consider calling.',
+      'Your pair of aces beats many missed spade draws. You hold no spade, so none of those cards is blocked. An opponent can also hold 5-3 or 6-5 for a straight. Calling 19 makes a 47.5 BB pot and needs a win more than 40% of the time to show a profit. The observed bluffs are the reason to consider calling.',
     keyTell: 'Compare the price with how often this specific opponent bluffs. The large bet alone cannot settle the decision.',
   },
   {
@@ -176,7 +176,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'On Kd, you check. The opener bets 9.75 BB and you call.',
         funnelWidthPct: 24,
         funnelLabel: 'Turn Barrel: King Smashes UTG Value Range',
-        rangeBuckets: ['AK, KQ, KK', 'AA, QQ, 77', 'Almost Zero Natural Draws'],
+        rangeBuckets: ['AK, KQ, KK', 'AA, QQ, 77', 'J-T Open-Ended, A-J Gutshot'],
       },
       {
         key: 'river',
@@ -186,12 +186,12 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'On 4h, you check. The opener bets 26 BB into 32.5 BB.',
         funnelWidthPct: 12,
         funnelLabel: 'River Triple Barrel: Pure Value-Heavy UTG Story',
-        rangeBuckets: ['AK, KQ Two Pair', 'AA, KK, QQ, 77', 'Almost No Plausible Bluffs'],
+        rangeBuckets: ['AK Top Pair, KQ Two Pair', 'AA, KK, QQ, 77', 'Almost No Plausible Bluffs'],
       },
     ],
     correctId: 'value_heavy',
     explanation:
-      'On a rainbow Qh 7c 2s Kd 4h runout, there are zero missed flush draws and almost no natural straight draws in a tight UTG opening range. When the Kd hits the turn, Villain range explodes with AK, KQ, and KK alongside AA and QQ. Firing three clean value streets from UTG tells a rock-solid value story. Fold your second-pair bluff catcher.',
+      'The king improves A-K to top pair and K-Q to two pair. J-T and A-J can miss straight draws, but there was no flush draw on the turn. Against a tight opener who rarely bluffs the river, fold second pair.',
     keyTell: 'Respect triple barrels from tight early-position ranges on dry boards where natural draws do not exist.',
   },
   {
@@ -240,7 +240,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '9.5 BB',
         actionText: 'On 5s, you check and the cutoff checks behind.',
         funnelWidthPct: 32,
-        funnelLabel: 'Turn Check-Back: Capped Range (No Monster Value)',
+        funnelLabel: 'Turn Check-Back: More Medium Hands, Some Traps',
         rangeBuckets: ['Weak Kx (KJ, KT, K9)', 'Medium Pairs 99-JJ', '8x Bluff Catchers'],
       },
       {
@@ -250,13 +250,13 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '9.5 BB (Action On Hero)',
         actionText: 'On 2h, you act first with top pair. The cutoff has called small river bets with weaker kings before.',
         funnelWidthPct: 24,
-        funnelLabel: 'River Spot: Attack Villain Capped Medium Pairs',
-        rangeBuckets: ['Weak Kx That Must Call', '8x & 99-JJ Showdown Hands', 'Very Few AA/AK/Sets'],
+        funnelLabel: 'River Spot: Target Weaker Pairs',
+        rangeBuckets: ['Weak Kx That May Call', '8x & 99-JJ Showdown Hands', 'Very Few AA/AK/Sets'],
       },
     ],
     correctId: 'value_raise',
     explanation:
-      'When Villain checks back the 5s turn in position, their range becomes heavily capped: monsters like AA, AK, KK, 88, and 33 almost always keep betting to build a pot. Their check-back bucket is packed with weaker Kings (KJ, KT, K9), 8x, and pocket pairs 99 through JJ. Do not check passively here; lead out with a crisp river value bet to get paid by worse pairs!',
+      'The turn check makes a weaker king or a medium pair plausible. K-J, K-T and some pocket pairs may pay off a small river bet. A slow-played set is still possible.',
     keyTell: 'When an aggressive opponent checks back a dry turn, their range is capped and ripe for a thin river value bet.',
   },
   {
@@ -306,7 +306,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'On 8c, the big blind checks. You bet 6 BB, the big blind raises to 19 BB, and you call.',
         funnelWidthPct: 18,
         funnelLabel: 'Turn Check-Raise: Polarized Trips & Full Houses',
-        rangeBuckets: ['8x Trips (K8, 98, 87)', 'A8 Or 55 Full House', 'Possible 76c Draw'],
+        rangeBuckets: ['8x Trips (K8, 98, 87)', 'A8, 85 Or 55 Full House', '7♣ 6♣ Straight And Flush Draw'],
       },
       {
         key: 'river',
@@ -321,7 +321,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'value_heavy',
     explanation:
-      'A passive BB defender who flat-calls an Ace-high flop and suddenly explodes with a turn check-raise the exact moment the middle card pairs (8c) is telling the truest value story in poker. Big Blind ranges hold tons of 8x combos (A8, K8, Q8s, J8s, T8s, 98, 87s, 86s) plus 55. Top Pair Good Kicker is crushed here; make the disciplined fold.',
+      'You have aces and eights with a queen kicker. The turn raise and large river shove from a passive player suggest trips or better. A-8 and 5-5 make full houses. Fold against that read.',
     keyTell: 'A turn check-raise on a middle-card pairing card followed by a river jam is massively under-bluffed. Fold one pair.',
   },
   {
@@ -416,7 +416,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         actionText: 'You open to 2.5 BB on the button. The big blind calls.',
         funnelWidthPct: 84,
         funnelLabel: 'Preflop: Wide BB Defense (38% Range)',
-        rangeBuckets: ['All Jx, 9x, 6x Hands', 'Small & Medium Pairs', 'Suited Connectors'],
+        rangeBuckets: ['Selected Jx, 9x And 6x Hands', 'Small & Medium Pairs', 'Suited Connectors'],
       },
       {
         key: 'flop',
@@ -516,7 +516,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
     ],
     correctId: 'value_heavy',
     explanation:
-      'Button flatting ranges are packed with suited club combinations (AcXc, QcJc, Jc9c, 9c7c, 7c6c, 6c5c) plus KT, 88, and 44. You hold zero clubs (unblocking every single flush) and hold Qd (blocking QJ missed straight bluffs!). When Villain calls the flop, bets big as soon as the third club arrives on the turn, and fires a textbook 75% value size on the river, their story is overwhelmingly value-heavy. Fold Top Pair.',
+      'With no club in hand you leave all the possible club flushes available. Your queen removes some missed Q-J draws. Against a player who seldom bluffs this line, fold top pair. Bet size alone cannot tell you what they hold.',
     keyTell: 'Holding zero cards of the flush suit while blocking missed straight draws makes folding one pair to a 2-street flush story easy.',
   },
   {

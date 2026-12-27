@@ -65,12 +65,12 @@ export const PLO_TRAP_SPOTS = [
     options: [
       { id: 'a', label: 'Ace-High Nut Flush (Spades)' },
       { id: 'b', label: 'One Pair Of Kings (Ace Kicker) - NO Flush!' },
-      { id: 'c', label: 'Broadway Straight (A-K-Q-J-9)' },
+      { id: 'c', label: 'Broadway Straight (A-K-Q-J-T)' },
       { id: 'd', label: 'Two Pair (Kings And Nines)' },
     ],
     correctId: 'b',
     explanation:
-      'In PLO you MUST use EXACTLY TWO of your four hole cards and EXACTLY THREE board cards. Because you hold only ONE spade (As), you can never combine it with four board spades. Your best legal hand is As + Kd with Ks-9s-6s: just One Pair Of Kings!',
+      'Use exactly two hole cards and three board cards. Your lone spade cannot make a flush. A♠ K♦ with K♠ 9♠ 6♠ makes kings with an ace kicker.',
   },
   {
     id: 'plo-three-card-straight-trap',
@@ -91,13 +91,13 @@ export const PLO_TRAP_SPOTS = [
     ],
     options: [
       { id: 'a', label: 'Jack-High Straight (J-T-9-8-7)' },
-      { id: 'b', label: 'One Pair Of Kings (Jack-Ten Kickers) - NO Straight!' },
+      { id: 'b', label: 'One Pair Of Kings (J-T-8 Kickers)' },
       { id: 'c', label: 'Two Pair (Kings And Jacks)' },
       { id: 'd', label: 'Heart Flush' },
     ],
     correctId: 'b',
     explanation:
-      'Making J-T-9-8-7 would require THREE cards from your hand (Jh, Td, 9c) and only TWO from the board (8s, 7h), which is illegal in PLO. Using two hole cards (Jh + Td) with three board cards (Kh-Kd-8s) leaves you with just One Pair Of Kings.',
+      'The tempting straight would use three hole cards. Use J♥ T♦ with K♥ K♦ 8♠ instead. Your best hand is a pair of kings with jack, ten and eight kickers.',
   },
   {
     id: 'plo-play-the-board-trap',
@@ -124,7 +124,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'c',
     explanation:
-      'Unlike Texas Holdem, you can NEVER play all five board cards in PLO. You are forced to use two hole cards (Ah + Ad) and only three board cards (Qs-Jc-Td), giving you One Pair Of Aces while any opponent with K-x or 7-x scoops with a straight.',
+      'You cannot play the board in Omaha. Your aces combine with Q-J-T for one pair. An opponent can use A-K with Q-J-T for Broadway. A king alone does not make a straight.',
   },
   {
     id: 'plo-four-hearts-in-hand',
@@ -151,7 +151,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'c',
     explanation:
-      'Even with four hearts in your hand, you can ONLY play two of them (plus two hearts on the board = 4 hearts, not 5!). Nor can you use three broadways from your hand with Jc to make a straight. Your actual best hand is just Ace-High (Ah-Kh-Jc-9h-7d)!',
+      'You can use only two of your hearts. With two hearts on the board you fall one short of a flush. Your best five are A♥ K♥ J♣ 9♥ 7♦.',
   },
   {
     id: 'plo-counterfeited-two-pair',
@@ -178,7 +178,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'b',
     explanation:
-      'Using both pairs on the board (As-Ad-Kc-Kd) requires FOUR board cards, which is illegal in PLO! Because none of your four hole cards pair the board or each other, your best legal 2+3 hand is 7s + 6d with As-Ad-Kc: just One Pair Of Aces!',
+      'Using both board pairs would take four board cards. Use 7♠ 6♦ with A♠ A♦ K♣ for a pair of aces.',
   },
   {
     id: 'plo-legal-quads-check',
@@ -205,7 +205,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'a',
     explanation:
-      'Always count carefully! Here you legally combine TWO hole cards (Qs + Jd kicker) with THREE board cards (Qc-Qd-Qh) to make Four Of A Kind Queens with a Jack kicker. The 2+3 rule is satisfied cleanly.',
+      'The three queens on the board join Q♠ and J♦ from your hand. That makes four queens with a jack kicker.',
   },
   {
     id: 'plo-trips-not-full-house',
@@ -232,7 +232,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'b',
     explanation:
-      'Making Kings Full Of Aces requires Kh-Kd-Kc-As (FOUR board cards) plus Ah, which violates the 2+3 rule! Your best legal hand uses Ah + 9s with Kh-Kd-Kc for Three Of A Kind Kings. You would need a pocket pair in hand (like A-A or 9-9) to make a full house with board trips.',
+      'A♥ and 9♠ with the three kings make trips. Using the board ace too would require four board cards. Pocket nines could make kings full of nines on this board.',
   },
   {
     id: 'plo-valid-nut-flush',
@@ -259,7 +259,7 @@ export const PLO_TRAP_SPOTS = [
     ],
     correctId: 'b',
     explanation:
-      'Bingo! You hold EXACTLY TWO spades (As + 5s) and combine them with EXACTLY THREE spades on the board (Js-8s-3s) to lock up the Ace-High Nut Flush. Always verify two of the suit in your hand before betting a flush in PLO.',
+      'Use A♠ 5♠ with J♠ 8♠ 3♠ for the nut flush. You can ignore the king and queen in your hand.',
   },
 ];
 
@@ -269,52 +269,52 @@ export const VARIANT_SCENARIOS = [
     id: 'var-bomb-pot-one-board',
     badge: 'Double-Board Bomb Pot',
     venue: 'Club Arena · 6-Max 1/2 Chips (5 BB Ante Each)',
-    title: 'Top Pair On Board A, Complete Air On Board B',
+    title: 'Read Both Flops',
     prompt:
-      'All 6 players ante 5 BB (10 Chips) for a 60-Chip Double-Board Bomb Pot with NO preflop betting. On Board A you flop Top Pair (K-9-4 with K-Q), while on Board B (J-T-8 two-tone) you have zero pair and zero draw. An opponent pots 60 Chips and another calls.',
+      'Six players each post 10 chips in a Hold’em bomb pot. You have K♣ Q♥. Board A is K♦ 9♦ 4♠ and B is J♣ T♠ 8♠. One player bets the pot of 60 and another calls. What do you hold?',
     options: [
-      { id: 'a', label: 'Fold Immediately - Never Stack Off Fighting For Half With A Vulnerable One-Pair Hand' },
-      { id: 'b', label: 'Re-Raise All-In To Protect Your Top Pair On Board A' },
-      { id: 'c', label: 'Call 60 Chips Because Top Pair Usually Wins Board A' },
-      { id: 'd', label: 'Call And Hope To Backdoor A Pair On Board B' },
+      { id: 'a', label: 'Top Pair On A And An Open-Ended Straight Draw On B' },
+      { id: 'b', label: 'Two Pair On A And A Straight On B' },
+      { id: 'c', label: 'Top Pair On A And No Draw On B' },
+      { id: 'd', label: 'Top Pair On A And A Flush Draw On B' },
     ],
     correctId: 'a',
     explanation:
-      'In a 6-way Double-Board Bomb Pot, you are ONLY competing for half the pot on Board A with a fragile one-pair hand that is already crushed by two pair or sets, while drawing nearly dead on Board B. Stacking off risks losing 100% to win at best 50% (or get quartered). Easy fold!',
+      'You have top pair on A and a straight draw on B. An ace or a nine completes a straight on B, but the 9♦ on A is already out. With two opponents showing strength, neither half is secure.',
   },
   {
     id: 'var-bomb-pot-nut-lock',
     badge: 'Double-Board Bomb Pot',
     venue: 'Club Arena · 6-Max PLO Double-Board Bomb Pot',
-    title: 'Locking Up The Absolute Nuts On Board A',
+    title: 'Can Aces Full Lose?',
     prompt:
-      'In a Double-Board PLO Bomb Pot, you flop the absolute Nut Full House (Aces full of Tens) on Board A and hold a Queen-high flush draw on Board B. Facing a full-pot bet from a loose opponent, what is your strategic mindset?',
+      'You hold A♣ A♦ Q♥ 7♥ in Omaha. Flop A is A♠ T♣ T♦. Flop B is J♥ 8♥ 3♣. Facing a pot-sized bet, what should you check before counting on half the pot?',
     options: [
       { id: 'a', label: 'Fold Because You Do Not Have The Nuts On Board B Yet' },
-      { id: 'b', label: 'Play Aggressively - You Are Freerolling With Half The Pot Locked Up And Scoop Equity On Board B' },
+      { id: 'b', label: 'Check For Quad Tens On A And Higher Heart Draws On B' },
       { id: 'c', label: 'Check-Fold The Turn If Board B Misses Your Flush' },
       { id: 'd', label: 'Never Raise In Double-Board Bomb Pots Unless You Have Both Nuts' },
     ],
     correctId: 'b',
     explanation:
-      'Locking up the unbeatable nuts on one board transforms your risk profile: you can almost never get scooped! Putting chips in lets you freeroll your opponent for the entire pot while already guaranteeing half of every chip that goes in.',
+      'On A, your two aces make aces full of tens. An opponent holding both remaining tens has quads. On B, a higher heart draw can beat yours. Consider the price and the possible hands on both boards.',
   },
   {
     id: 'var-utg-straddle-depth',
     badge: 'Live UTG Straddle',
     venue: 'Club Arena · 1/2 Chips + 4-Chip UTG Straddle',
-    title: 'Effective Stack Shrinkage Under A Live Straddle',
+    title: 'Measuring Your Stack In Straddles',
     prompt:
-      'You sit down with 200 Chips (100 BB) at a 1/2-Chip table. UTG posts a live 4-Chip straddle (2x Big Blind) every orbit. How does the straddle mathematically transform your stack depth and starting-hand selection?',
+      'You have 200 chips at a 1/2 table. A player under the gun posts a live straddle of 4. How deep is your stack relative to this opening price?',
     options: [
       { id: 'a', label: 'Your Stack Depth Stays 100 BB, So Play More Speculative Suited Connectors' },
-      { id: 'b', label: 'Your Effective Stack Cuts In Half To 50 BB - Favor High-Card Strength Over Low Implied-Odds Hands' },
+      { id: 'b', label: '100 Big Blinds Or 50 Straddles' },
       { id: 'c', label: 'Your Effective Stack Doubles To 200 BB Because There Are More Chips In The Pot' },
       { id: 'd', label: 'Straddles Only Affect Small Blind And Big Blind Players' },
     ],
     correctId: 'b',
     explanation:
-      'A 4-Chip live straddle doubles the active big blind from 2 to 4 Chips, instantly slicing your 200-Chip stack from 100 BB down to 50 BB effective! Shallower stacks reduce implied odds for small pairs and low suited connectors while increasing the value of big broadways and high pairs.',
+      'Your stack still contains 100 big blinds. Measured against the live straddle it is 200 ÷ 4 = 50 straddles. A larger forced bet leaves less room to win a big multiple of the entry price with speculative hands.',
   },
   {
     id: 'var-btn-mississippi-straddle',
@@ -322,16 +322,16 @@ export const VARIANT_SCENARIOS = [
     venue: 'Club Arena · 2/5 Chips + 10-Chip Button Straddle',
     title: 'Preflop Action Order With A Button Straddle',
     prompt:
-      'The Button posts a live 10-Chip Mississippi Straddle in a 2/5-Chip game. Who acts FIRST preflop, and why is the Button Straddle far stronger than an Under-The-Gun straddle?',
+      'The button straddles to 10 in a 2/5 game. This room starts the action immediately left of the straddler. Who acts first, and who has the option if everyone calls?',
     options: [
       { id: 'a', label: 'UTG Still Acts First, And The Big Blind Acts Last' },
-      { id: 'b', label: 'Small Blind Acts First Preflop, And The Button Acts LAST Both Preflop And Postflop' },
+      { id: 'b', label: 'Small Blind First, Button Has The Option' },
       { id: 'c', label: 'Cutoff Acts First Preflop And Small Blind Gets Skipped' },
       { id: 'd', label: 'Button Must Act First Preflop Because They Posted The Biggest Blind' },
     ],
     correctId: 'b',
     explanation:
-      'Under standard Mississippi Straddle rules, action starts immediately left of the Button (Small Blind acts first!), giving the Button last action preflop AND postflop. That massive positional edge is why players love straddling the Button.',
+      'In this room the small blind acts first. The button gets the last option if nobody raises and acts last after the flop when still in the hand. Check local rules before posting.',
   },
   {
     id: 'var-run-it-twice',
@@ -339,16 +339,16 @@ export const VARIANT_SCENARIOS = [
     venue: 'Club Arena · All-In On The Flop (400-Chip Pot)',
     title: 'Expected Value vs. Variance When Running It Twice',
     prompt:
-      'You get all-in on the flop as a 60% favorite with Top Set against a Combo Draw (400-Chip pot). Your opponent offers to Run-It-Twice (dealing two separate turn/river runouts for 200 Chips each). How does Run-It-Twice affect your long-term EV?',
+      'You are all-in with 60% equity in a 400-chip pot after fees. There is no extra fee for two runs. What changes when each run awards 200 chips?',
     options: [
       { id: 'a', label: 'It Lowers Your EV Because Your Opponent Gets Two Chances To Hit Their Draw' },
       { id: 'b', label: 'It Increases Your EV By Guaranteeing At Least One Board Holds Up' },
-      { id: 'c', label: 'Your Mathematical EV Stays Identical (240 Chips), While Your Variance (Swings) Drops Sharply' },
-      { id: 'd', label: 'Club Arena Charges Double Rake Whenever Players Run It Twice' },
+      { id: 'c', label: 'Same Expected Share Of 240 Chips With Lower Variance' },
+      { id: 'd', label: 'You Win Exactly 240 Chips Every Time' },
     ],
     correctId: 'c',
     explanation:
-      'Running It Twice leaves your Expected Value 100% unchanged (60% of 400 = 240 Chips whether dealt once or twice), and Smarter.Poker never charges extra rake for RIT. It purely smooths out variance by letting you chop more often instead of suffering huge all-or-nothing swings.',
+      'With no change in fees, your expected share is 0.60 × 400 = 240 chips. Two runs give 0.60 × 200 on each, or 120 + 120. Splitting the pot across two runouts reduces variance. Neither run is guaranteed.',
   },
   {
     id: 'var-bomb-pot-non-nut-flush',
@@ -356,16 +356,16 @@ export const VARIANT_SCENARIOS = [
     venue: 'Club Arena · 6-Max Double-Board Bomb Pot',
     title: 'The Danger Of Non-Nut Draws Multiway',
     prompt:
-      'In a 6-way Double-Board Bomb Pot, you hold 8s-7s on Board A (Ks-Qs-2d) for a low 8-high flush draw, and nothing on Board B. Why is calling big bets with a low flush draw a major leak in Bomb Pots?',
+      'Six players post for a Hold’em bomb pot. You hold 8♠ 7♠. Board A is K♠ Q♠ 2♦ and board B is A♥ J♦ 3♣. What is the main risk of calling a large bet for the spade draw?',
     options: [
-      { id: 'a', label: 'Because With 6 Players Seeing Every Flop, Someone Frequently Holds A Higher Flush Draw (Dominated) While You Have Zero Scoop Equity' },
+      { id: 'a', label: 'A Higher Spade Draw Could Win Even When You Make A Flush' },
       { id: 'b', label: 'Because Flushes Do Not Count In Double-Board Bomb Pots' },
       { id: 'c', label: 'Because Only Board B Pays Out Flushes' },
-      { id: 'd', label: 'Because 8-High Flush Draws Are Always Ahead Of Top Set' },
+      { id: 'd', label: 'You Already Have A Made Flush' },
     ],
     correctId: 'a',
     explanation:
-      'When 6 players see a free Bomb Pot flop with random hands, higher flush draws (Ace-high, Jack-high, Ten-high) show up constantly. Paying big bets with a dominated one-board draw invites reverse implied odds. Target nutted hands and two-way scoop draws instead!',
+      'Both the king and queen of spades are on board A. A player with A♠ J♠ can beat your flush even when you hit. You may pay more on later streets with the second-best hand, with little help from board B.',
   },
 ];
 
@@ -813,7 +813,7 @@ export default function PloVariantTrapLab({
             >
               <span>
                 <strong style={{ color: '#00D4FF' }}>Golden PLO Rule: </strong>
-                You MUST Use EXACTLY TWO Of Your Four Hole Cards And EXACTLY THREE Board Cards.
+                Use Exactly Two Of Your Four Hole Cards And Exactly Three Board Cards.
               </span>
               <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#38BDF8' }}>
                 Hand {ploIdx + 1} Of {PLO_TRAP_SPOTS.length}

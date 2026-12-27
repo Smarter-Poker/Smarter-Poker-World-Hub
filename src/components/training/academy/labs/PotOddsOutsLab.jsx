@@ -202,12 +202,12 @@ const SCENARIOS = [
     cleanOuts: 6,
     outsOptions: [4, 6, 8, 10],
     outsExplanation:
-      'You have 8 raw straight cards (four Queens + four Sevens), BUT three spades are already on board! The Qs and 7s put a 4-flush out there and are DIRTY outs: 8 - 2 = 6 clean outs.',
+      'Assume the opponent holds exactly one spade and a straight wins on a non-spade river. Four queens and four sevens complete your straight. Q♠ and 7♠ give the opponent a flush, leaving six winning cards.',
     pot: 100,
     bet: 50,
-    situation: 'Third spade lands on the turn and villain bets 50 Chips into 100 Chips.',
+    situation: 'An opponent with exactly one spade bets 50 into 100. Count only non-spade straight outs.',
     decisionTip:
-      'Always discount dirty outs that improve your opponent to a stronger hand. Six clean outs on the turn falls far short of the 25% required equity.',
+      'Six of 46 unseen cards is about 13%. Calling 50 to make a final pot of 200 requires 25%. Fold under these assumptions.',
   },
   {
     id: 'flush-turn-overbet',
@@ -544,7 +544,7 @@ const ICM_SPOTS = [
       'Action folds to you on the Button with 8 BB (1 BB ante in play). SB has 18 BB and BB has 22 BB. Still 120 players away from the money.',
     correct: 'push',
     explanation:
-      'With 8 BB on the Button in a normal chip-EV stage, Nash equilibrium shoves over 55% of hands including all Ax offsuit. Your Ace blocks villain calling ranges (AA, AK, AQ, AJ), and winning the 2.5 BB blinds and ante uncontested adds over 30% to your stack immediately.',
+      'The blinds and ante total 2.5 BB. Winning them adds 31.25% to an 8 BB stack. Your ace reduces the combinations of strong aces that can call. With two players left, this drill favors a shove.',
   },
   {
     id: 'icm-utg-kjo-bubble',
@@ -561,7 +561,7 @@ const ICM_SPOTS = [
       'You are UTG at a 9-max table with 11 BB on the exact money bubble. Big stacks behind hold 35 to 55 BB, and two 2 BB micro-stacks at other tables are about to blind out.',
     correct: 'fold',
     explanation:
-      'In pure chip-EV, KJo at 11 BB is close, but on the stone money bubble with 2 BB stacks about to bust, ICM risk premium skyrockets. Busting from UTG destroys massive Tournament EV while folding virtually locks up a cash. Disciplined ICM fold.',
+      'Eight players can still act and several cover you. Two very short stacks make survival valuable. Folding K-J offsuit avoids a costly confrontation, though the cash is never guaranteed.',
   },
   {
     id: 'icm-sb-q8s-ft-cover',
@@ -575,10 +575,10 @@ const ICM_SPOTS = [
       { rank: '8', suit: 's' },
     ],
     context:
-      'Folded to you in the Small Blind with 12 BB effective vs a 7 BB Big Blind. Another player sits on 6 BB with steep Final Table pay jumps ahead.',
+      'You have 12 BB in the small blind. The big blind has 7 BB and tends to fold to shoves. Another player has 6 BB, with a steep pay jump coming.',
     correct: 'push',
     explanation:
-      'When you cover the Big Blind at a Final Table, ICM pressure works FOR you, not against you! Because the 7 BB Big Blind risks busting before the next pay jump, they must fold strong hands like K7o, Q9o, and J8s. Shoving Q8s prints Tournament EV through huge fold equity.',
+      'Only 7 BB is effective between you. The big blind risks elimination before the shorter stack and may fold more often. Q-8 suited can benefit from that pressure. A wider calling range reduces the appeal of shoving.',
   },
   {
     id: 'icm-co-a9s-14bb',
@@ -592,10 +592,10 @@ const ICM_SPOTS = [
       { rank: '9', suit: 'd' },
     ],
     context:
-      'Action folds to you in the Cutoff with 14 BB (1 BB ante). BTN (26 BB), SB (19 BB), and BB (30 BB) remain to act behind you.',
+      'You have 14 BB in the cutoff with a 1 BB big blind ante. The button (26 BB), small blind (19 BB) and big blind (30 BB) have been folding often. The next pay jump is small.',
     correct: 'push',
     explanation:
-      'Even with Final Table bubble ICM in effect, A9s in the Cutoff at 14 BB has too much raw equity, flush playability, and Ace-blocker fold equity to fold. Shoving captures 2.5 BB dead money cleanly and holds live equity whenever called.',
+      'In this push-or-fold exercise, A-9 suited blocks some strong aces and can make a nut flush when called. Tight opponents give you chances to win 2.5 BB uncontested. Other strategies may include a small raise.',
   },
   {
     id: 'icm-co-44-4left',
@@ -609,10 +609,10 @@ const ICM_SPOTS = [
       { rank: '4', suit: 'c' },
     ],
     context:
-      'Four players remain with huge pay jumps. You hold 12 BB in CO, BTN holds 42 BB, SB holds 38 BB, and the BB is crippled with just 2.5 BB total.',
+      'Four players remain. The next pay jump is large. You have 12 BB in the cutoff. The button has 42 BB and the small blind has 38 BB. Both call widely. The big blind starts the hand with 2.5 BB.',
     correct: 'fold',
     explanation:
-      'Pocket Fours is a clear chip-EV jam at 12 BB, but this is a textbook ICM trap! With the 2.5 BB short stack forced all-in immediately, risking your 12 BB stack against two 40 BB chip leaders burns huge Tournament EV. Fold and let the micro-stack bust first.',
+      'The big blind is short but still has chips behind after posting a blind. Both larger stacks can eliminate you. With frequent calls and a large pay jump, this drill favors folding fours.',
   },
   {
     id: 'icm-utg-a7o-6bb',
@@ -626,14 +626,14 @@ const ICM_SPOTS = [
       { rank: '7', suit: 'h' },
     ],
     context:
-      'You are UTG at a 6-max table with 6 BB remaining (1 BB ante). You pay the Big Blind plus Ante on the very next hand, and the money bubble is far away.',
+      'You have 6 BB under the gun at a six-handed table. The big blind posts a 1 BB ante. You are due to post next hand and the money bubble is far away.',
     correct: 'push',
     explanation:
-      'At 6 BB in chip-EV, waiting one more hand costs 2.5 BB in blinds and ante and destroys your remaining fold equity. A7o blocks top calling hands and is a mandatory all-in shove from 6-max UTG.',
+      'The next big blind and ante cost 2 BB in total. A-7 offsuit blocks some strong calling hands. Moving in now gives you a chance to win the pot before your stack gets shorter.',
   },
   {
     id: 'icm-sb-k6o-9bb',
-    title: 'Blind-vs-Blind 9 BB Nash Shove',
+    title: 'Blind Versus Blind With 9 BB',
     seat: 'SB',
     stackBb: 9,
     stage: 'Normal MTT (1 BB Ante)',
@@ -646,7 +646,7 @@ const ICM_SPOTS = [
       'Everyone folds to you in the Small Blind with 9 BB. Only the Big Blind (20 BB) is left to act with 2.5 BB already in the middle.',
     correct: 'push',
     explanation:
-      'Blind-vs-Blind at 9 BB with a Big Blind ante is one of the widest shove spots in poker. Facing just one random hand, Nash shoves over 75% of hands including K6o. Folding forfeits huge chip-EV.',
+      'Only the big blind remains. K-6 offsuit can win uncontested or make a pair when called. The ante rewards aggression here, though the best action depends on how often the big blind calls.',
   },
   {
     id: 'icm-utg-qto-15bb-bubble',
@@ -663,7 +663,7 @@ const ICM_SPOTS = [
       'You are UTG at a full 9-max table with 15 BB, two eliminations away from cashing. Eight players act behind you including 50 BB big stacks in CO and BTN.',
     correct: 'fold',
     explanation:
-      'QTo is already too weak to open-shove 15 BB from 9-max UTG in chip-EV because callers dominate you with AQ, KQ, AT, KT, QQ, and TT. Under money-bubble ICM pressure, folding protects your entire tournament equity.',
+      'With eight players behind, a call can put you up against hands such as A-Q or K-Q that share a high card and have a better kicker. Close to the money, folding preserves your stack.',
   },
 ];
 
@@ -1519,7 +1519,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       <AlertTriangle size={18} color="#F87171" />
                     )}
                     <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
-                      {icmChoice === icmSpot.correct ? 'Optimal ICM Verdict: ' : 'ICM Tournament EV Verdict: '}
+                      {icmChoice === icmSpot.correct ? 'Practice Line: ' : 'Suggested Line: '}
                       {icmSpot.correct === 'push' ? 'Push All-In' : 'Fold'}
                     </span>
                   </div>
@@ -1563,7 +1563,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               Short-Stack Push/Fold &amp; ICM Bubble Drill Complete
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              Remember The Golden ICM Law: Chips Lost Hurt Your Tournament EV Far More Than Chips Won Help It. Shove Aggressively When You Cover Short Stacks And Tighten Up Whenever Micro-Stacks Are About To Bust.
+              These Are Push-Or-Fold Examples. Exact ICM Decisions Depend On All Stacks, Payouts And Calling Ranges. Consider Who Can Eliminate You And How Much The Next Pay Jump Matters.
             </p>
             <button
               type="button"
