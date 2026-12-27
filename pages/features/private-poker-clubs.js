@@ -1,5 +1,4 @@
 import React from 'react';
-import Link from 'next/link';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/private-poker-clubs.mjs';
 import comparison from '../../src/content/compare/tables/private-poker-clubs.mjs';
@@ -48,16 +47,16 @@ function PublicClubDirectory({ publicClubs = [], clubsDegraded = false }) {
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {publicClubs.map((club) => (
           <li key={club.clubId} id={`club-${club.clubId}`}>
-            <Link href={club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`} style={CLUB_CARD_STYLE}>
+            <a href={club.href || `/features/private-poker-clubs?club=${encodeURIComponent(String(club.clubId))}`} style={CLUB_CARD_STYLE}>
               <strong style={{ color: '#f8fafc' }}>{club.name}</strong>
               {club.memberCount ? ` · ${club.memberCount} Members` : ''}
               {club.description ? <p style={{ margin: '8px 0 0', color: '#bdd0e2' }}>{club.description}</p> : null}
-            </Link>
+            </a>
           </li>
         ))}
       </ul>
       <p style={{ marginTop: 18 }}>
-        <Link
+        <a
           href="/hub/commander"
           style={{
             display: 'inline-flex',
@@ -72,7 +71,7 @@ function PublicClubDirectory({ publicClubs = [], clubsDegraded = false }) {
           }}
         >
           Add Your Club
-        </Link>
+        </a>
         {' · '}
         Every Player Gets 500+ Free Diamonds When They Sign Up.
       </p>

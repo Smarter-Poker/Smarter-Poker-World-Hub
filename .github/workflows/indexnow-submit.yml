@@ -50,7 +50,8 @@ jobs:
     name: Submit changed public URLs
     if: >-
       github.event_name == 'push' ||
-      (github.event.deployment_status.state == 'success' &&
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
        contains(github.event.deployment_status.environment, 'Production'))
     runs-on: ubuntu-latest
     timeout-minutes: 5

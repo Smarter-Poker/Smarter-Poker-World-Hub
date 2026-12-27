@@ -206,6 +206,7 @@ test('IndexNow submits Round 2 URLs after a production deploy', () => {
   const workflow = read('.github/workflows/indexnow-submit.yml');
   const script = read('scripts/indexnow-submit.mjs');
   assert.match(workflow, /deployment_status/);
+  assert.match(workflow, /github\.event_name == 'deployment_status'/);
   assert.match(workflow, /--round2/);
   assert.match(script, /urlsForRound2/);
   assert.match(script, /\/hub\/poker-near-me\/in\/il\/chicago/);
