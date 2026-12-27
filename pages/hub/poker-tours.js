@@ -849,6 +849,10 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         return count;
     }, [searchQuery, dateRange, selectedType, selectedRegion, selectedState, minGuaranteed, buyinFilter, distanceFilter, liveOnly]);
 
+    // Stationary directory entries carry no verified stop coordinates.
+    // Keep their crawlable links on the full directory only.
+    const directorySeries = activeFilterCount === 0 ? houseSeries : [];
+
     // ─── Favorites toggle ───
     const toggleFavorite = useCallback((tourCode, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
@@ -911,7 +915,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     "@context": "https://schema.org",
                     "@type": "ItemList",
-                    "itemListElement": [...tours, ...houseSeries]
+                    "itemListElement": [...filteredTours, ...directorySeries]
                         .filter(t => t && t.detail_path && t.tour_name)
                         .map((t, i) => ({
                             "@type": "ListItem",
@@ -981,7 +985,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 {/* ═══ PAGE TITLE ═══ */}
                 <div className="pnm-title-bar pnm-sd-titlebar">
                     <div className="smarterdesign"><PnmImageHeader route="tours" /></div>
-                    <p className="pnm-subtitle">{tours.length} Tours &bull; {availableTypes.length} Types{seasonLabel ? <> &bull; {seasonLabel}</> : null}</p>
+                    <p className="pnm-subtitle">{filteredTours.length} {filteredTours.length === 1 ? 'Tour' : 'Tours'} &bull; {availableTypes.length} {availableTypes.length === 1 ? 'Type' : 'Types'}{seasonLabel ? <> &bull; {seasonLabel}</> : null}</p>
 
                     {/* ═══ MAIN SEARCH BAR + DATE DROPDOWN ═══ */}
                     <form className="tours-search-bar" onSubmit={e => e.preventDefault()}>
@@ -1235,7 +1239,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             nothing on the site linked to them and a crawler
                             following links never reached any of the six.
                             Server rendered, plain links, no filters. */}
-                        {houseSeries.length > 0 && (
+                        {directorySeries.length > 0 && (
                             <section className="house-series" aria-labelledby="house-series-heading">
                                 <h2 id="house-series-heading" className="house-series-title">House Series At One Venue</h2>
                                 <p className="house-series-note">
@@ -1244,7 +1248,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                     Keeps Its Own Schedule Page.
                                 </p>
                                 <ul className="house-series-list">
-                                    {houseSeries.filter(h => h && h.detail_path).map(h => (
+                                    {directorySeries.filter(h => h && h.detail_path).map(h => (
                                         <li key={h.tour_code}>
                                             <Link href={h.detail_path} className="house-series-link">
                                                 <span className="house-series-name">{h.tour_name || h.tour_code}</span>
