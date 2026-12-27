@@ -3,6 +3,7 @@
 // player or poker room by its own id. Addresses are always built here and never
 // stored, so saved data cannot become a link to somewhere else.
 import { getHubDestination } from './navigation.mjs';
+import { venuePlateUrl } from '../../components/poker-near-me/venuePlates.js';
 import { phrase } from './words.mjs';
 
 export const MAX_PINS = 4;
@@ -32,8 +33,8 @@ export const isLookedUp = id => ['page', 'player', 'room'].includes(placeKind(id
 /** Kinds the row remembers after a visit. A profile you looked at is nobody else's business. */
 export const isRemembered = id => ['page', 'room'].includes(placeKind(id));
 const name = value => String(value ?? '');
-export const pagePlace = page => ({ id: pagePlaceId(page.id), name: name(page.name), image: page.avatar_url ?? null });
-export const roomPlace = venue => ({ id: 'room:' + venue.id, name: name(venue.name), image: venue.profile_photo_url ?? venue.logo_url ?? null });
+export const pagePlace = page => ({ id: pagePlaceId(page.id), name: name(page.name), image: venuePlateUrl(page.linked_venue_id) || cleanImage(page.logo_url) || cleanImage(page.avatar_url) });
+export const roomPlace = venue => ({ id: 'room:' + venue.id, name: name(venue.name), image: venuePlateUrl(venue.id) || cleanImage(venue.host_venue_logo_url) || cleanImage(venue.logo_url) || cleanImage(venue.profile_photo_url) });
 export const playerPlace = profile => ({
   id: 'player:' + String(profile.id).toLowerCase(), slug: profile.username, name: name(profile.display_name || profile.username),
   image: (profile.use_avatar_as_profile_pic ? profile.arena_avatar_url : null) || profile.avatar_url || null,
@@ -42,7 +43,7 @@ export const playerPlace = profile => ({
 /** True for anything a player can pin: a directory page, a social page or a club. */
 export const isPlace = id => typeof id === 'string' && (PLACE.test(id) || Boolean(getHubDestination(id)?.href));
 
-const cleanName = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 60) : '');
+const cleanName = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 const cleanImage = value => (typeof value === 'string' && value.length < 500 && /^(https:\/\/|\/(?!\/))/.test(value) ? value : null);
 
 function cleanPlaces(value) {
