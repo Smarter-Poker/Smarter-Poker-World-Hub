@@ -40,3 +40,5 @@ House-funded, conservative, outside the partner share:
 - Daily component cap: 5 a day, 35 in any seven Chicago days
 
 The SQL is held in `__tests__/fixtures/20261227120000_micro_task_progress_alerts_and_daily_streak.sql` until production records the install. The shared-schema lineage check admits a file under `supabase/migrations/` only after that. The nightly freeze runs until 04:15 America/Chicago.
+
+`src/config/diamondRewards.js` does not list `micro_task_streak_day` while that catalog row is absent from production. The drift check compares the two, and `award_diamonds_v2` pays only a catalog row. The 5 Diamond amount stays in `streakBonus.mjs`. After the freeze ends, the catalog row is installed first, then the config key is added so main and production stay in agreement.

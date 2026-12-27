@@ -712,20 +712,10 @@ export const REWARDS = {
     verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per streak. Never claimable from the browser.',
   },
 
-  micro_task_streak_day: {
-    key: 'micro_task_streak_day',
-    label: 'Daily Micro Task Streak',
-    description: 'Complete a paid Micro Task on consecutive days. 5 Diamonds from day 2, at most 35 in seven days. Diamonds have no cash value.',
-    diamonds: 5,
-    maxPerDay: 1,
-    category: 'daily',
-    countsTowardDailyCap: false,
-    lifetime: false,
-    icon: 'ClipboardList',
-    gate: 'free',
-    serverOnly: true,
-    verifyNote: 'Awarded by the partner postback route from credited offerwall_ledger rows. Once per Chicago day. Never claimable from the browser.',
-  },
+  // micro_task_streak_day stays out of this file until diamond_reward_catalog
+  // holds the same row. award_diamonds_v2 reads the database. The nightly
+  // freeze holds that install, and a config key with no catalog row fails
+  // the reward-catalog drift check. The amount lives in streakBonus.mjs.
 
   micro_task_streak_7: {
     key: 'micro_task_streak_7',
