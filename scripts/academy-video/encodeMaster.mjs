@@ -1,3 +1,4 @@
+import {exposureFor} from './exposure.mjs';
 import { direction } from './direction.mjs';
 import { lightStage } from './lighting.mjs';
 import { studio } from '../../src/components/training/academy/filmStudio.mjs';
@@ -71,7 +72,7 @@ async function encodePass({plan,frames,backdrop,title,topic,index},paced){
   });
   try{
     const shot=direction(topic,index);
-    const draw=await studio(screen,plan,backdrop,controller.signal,shot&&lightStage(shot,plan.beats,frames/30));
+    const draw=await studio(screen,plan,backdrop,controller.signal,lightStage(shot,plan.beats,frames/30,exposureFor(topic,index)));
     encoder.configure({codec:'avc1.640028',width:1920,height:1080,framerate:30,bitrate:paced?8200000:5400000,hardwareAcceleration:'prefer-hardware',latencyMode:'realtime',avc:{format:'annexb'}});
     let previous;
     for(let i=0;i<frames;i++){
